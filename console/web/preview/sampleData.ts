@@ -19,6 +19,12 @@ export function sampleResponse(url:URL):unknown {
  const path=url.pathname;
  if(path==='/api/auth/state')return {authenticated:true,csrfToken:'preview-only',config:{version:'1.4.59',port:8088}};
  if(path==='/api/health')return {ok:true};
+ // Read-only preview panels also request their initial UI state.
+ if(path==='/api/admin/player-login-messages')return {messages:[]};
+ if(path==='/api/maps/idle')return {defaultSeconds:0,overrides:{},countdowns:[],now:Date.now()};
+ if(path==='/api/addons/testing')return {enabled:false,current:null,previous:null,maxUploadBytes:0};
+ if(path==='/api/settings/webhooks')return {webhooks:[],mapCategories:[],limits:{maxWebhooks:10,updateCheckMinutes:{min:5,max:1440}},updateCheckMinutes:10};
+ if(path==='/api/setup/community-stats')return {available:false};
  if(path==='/api/setup/state')return {files:{complete:true,env:true,token:true,battlegroup:true},config:{}};
  if(path==='/api/server/status')return {...output(status+'\nServer IP: 198.51.100.42\nBattlegroup: Dawnspire'),ok:true};
  if(path==='/api/server/readiness')return output(readiness);
@@ -26,7 +32,7 @@ export function sampleResponse(url:URL):unknown {
  if(path==='/api/server/performance')return {cpuPercent:24,memory:{usedBytes:mapMemoryRows.reduce((sum,row)=>sum+row.usedBytes,4*2**30),totalBytes:64*2**30,availableBytes:64*2**30-mapMemoryRows.reduce((sum,row)=>sum+row.usedBytes,4*2**30),percent:mapMemoryRows.reduce((sum,row)=>sum+row.usedBytes,4*2**30)/(64*2**30)*100},disk:{usedBytes:120*2**30,totalBytes:512*2**30,freeBytes:392*2**30,percent:23},uptimeSeconds:172800,uptime:'2 days',sampledAt:now()};
  if(path==='/api/server/restart-history'){
   const row={id:'sample-restart',startedAt:new Date(Date.now()-172800000).toISOString(),finishedAt:new Date(Date.now()-172710000).toISOString(),durationSeconds:90,scope:'battlegroup',target:'Dawnspire',map:'',partitionId:'',source:'Schedule',reason:'Scheduled Restart',result:'Succeeded'};
-  return {rows:[row],lastBattlegroupRestart:row};
+  return {rows:[row],lastBattlegroupRestart:row,page:1,pageSize:25,total:1,totalPages:1};
  }
  if(path==='/api/players/list-settings')return {settings:{inactiveWeeks:null},limits:{inactiveWeeks:{min:1,max:8}},canConfigure:false};
  if(path==='/api/logs/services')return {services:[...containers.map(name=>name.replace(/^dune-/,'')),'autoscaler']};

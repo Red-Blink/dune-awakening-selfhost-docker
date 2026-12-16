@@ -8,6 +8,49 @@ anyone noticing.
 `runtime/data/market-seed-exclusions.json` is that record, and
 `console/api/test/marketSeedCoverage.test.js` (run in CI with the rest of the API tests) enforces it.
 
+## Runtime exclusions
+
+The Market Bot applies the combined list to seeding, buyback, the picker, overrides and plan imports. Processed Ice and Solari are always blocked, even without the generated file. Glacial Ice remains available. A CSV import names skipped Exchange rows. A file with no eligible rows cannot replace the active plan. Clear an old blocked override with an empty patch.
+
+The game list uses `Items.ExcludeFromExchange` and `Items.HideFromExchange`. The Console keeps the last valid list in memory if a reload fails. The market status field `exchangeExclusions` reports whether the list is current, degraded or unavailable. A cold start without the file can enforce only the built-in currencies and the independent plan restrictions.
+
+After a catalog update, run `node scripts/market-exchange-exclusions.mjs --items /path/to/items.json --build BUILD` and repeat with `--check`. Review `runtime/data/market-exchange-exclusions.json`, preserve the Console additions and keep the raw game input private.
+
+The bundled plan no longer seeds `Cine_Minotaur_Sword` or `Minotaur_Sword`. For build 1.6.0.1 the following 32 catalog IDs remain excluded by the existing plan even though the game tags do not exclude them. Any change to that decision needs a separate review.
+
+- `BuggyBoost_7`
+- `BuggyChassis_7`
+- `BuggyEngine_7`
+- `BuggyGenerator_PolarCap_6`
+- `BuggyHullBackExtra_7`
+- `BuggyHullBack_7`
+- `BuggyHullFront_7`
+- `BuggyInventory_7`
+- `BuggyLocomotion_7`
+- `BuggyMining_Polarcap_6`
+- `ChoamStaticCompactorSchematic`
+- `Combat_Heavy_B1C4_Unique_Top1`
+- `Combat_Light_B1C4_Unique_Helmet1`
+- `Combat_Light_B1C4_Unique_Top1`
+- `Corpse`
+- `HarkArEliteNPC`
+- `Mouse_Corpse`
+- `OrnithopterLightGenerator_PolarCap_6`
+- `OrnithopterMediumGenerator_PolarCap_6`
+- `OrnithopterTransportGenerator_PolarCap_6`
+- `SandbikeBoost_7`
+- `SandbikeChassis_7`
+- `SandbikeEngine_7`
+- `SandbikeGenerator_PolarCap_6`
+- `SandbikeHull_7`
+- `SandbikeInventory_7`
+- `SandbikeLocomotion_7`
+- `SandbikeScanner_7`
+- `ScattergunEliteNPC`
+- `SmugDmrParaNPC`
+- `SmugShotEliteNPC`
+- `TreadwheelGenerator_PolarCap_6`
+
 ## The rule
 
 Every catalog item must be exactly one of:

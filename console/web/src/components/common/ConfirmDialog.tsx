@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
-
+import { modalFocus } from "./accessibility";
 export type ConfirmDialogDetail = { label: string; value: string; tone?: "accent" | "success" | "danger" };
 
 // "tertiary" is an optional third choice (e.g. the restart queue's "Restart
@@ -42,13 +42,13 @@ export function ConfirmDialog({ request, onClose }: { request: ConfirmDialogRequ
   // RestartMessagesModal's action row does, for every dialog that ever adds
   // a third or fourth choice, not just this one caller.
   const modalClassName = ["confirm-modal", request.danger ? "danger" : "", (request.tertiaryLabel || request.quaternaryLabel) ? "confirm-modal-wide" : ""].filter(Boolean).join(" ");
-  return <div className="modal-overlay" role="presentation" onMouseDown={() => onClose("cancel")}>
-    <section className={modalClassName} role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+  return <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => onClose("cancel")}>
+    <section className={modalClassName} role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-message" onMouseDown={(event) => event.stopPropagation()}>
       <div className="confirm-modal-title">
         <h3 id="confirm-modal-title">{request.title}</h3>
         <button ref={closeButtonRef} className="icon-action" aria-label="Close dialog" onClick={() => onClose("cancel")}><X size={18} /></button>
       </div>
-      <p>{request.message}</p>
+      <p id="confirm-modal-message">{request.message}</p>
       {request.warning && <div className="confirm-modal-warning">
         {request.warning}
       </div>}

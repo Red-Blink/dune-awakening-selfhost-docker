@@ -1,8 +1,25 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { supportsBloodAndIce } from "./services/installedGameBuild.js";
+import { listedTemplateId } from "./duneDb/typedContainerRules.js";
 
 const adminItemsCache = new Map();
+const catalogSpellings = new WeakMap();
+
+// Index each catalog snapshot once. Exact IDs win, and custom IDs keep their spelling.
+export function canonicalCatalogItemId(byId, id) {
+  if (byId.has(id)) return id;
+  let spellings = catalogSpellings.get(byId);
+  if (!spellings) {
+    spellings = new Map();
+    for (const key of byId.keys()) {
+      const folded = key.toLowerCase();
+      if (!spellings.has(folded)) spellings.set(folded, key);
+    }
+    catalogSpellings.set(byId, spellings);
+  }
+  return spellings.get(id.toLowerCase()) ?? id;
+}
 
 function loadAdminItemsCatalog(repoRoot) {
   const file = resolve(repoRoot, "runtime/data/admin-items.json");
@@ -45,8 +62,6 @@ function addGrantIdLookups(byId, items) {
     if (grantId && !byId.has(grantId)) byId.set(grantId, item);
   }
 }
-
-const FILLABLE_GROUPS = new Set(["refined_resource", "component", "raw_resource"]);
 
 // These are actor customization IDs, not inventory token templates (#270).
 const DIRECT_CUSTOMIZATION_IDS = new Set([
@@ -115,14 +130,14 @@ function pickNameMatch(rows, typed) {
   return null;
 }
 
-export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}) {
+export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}, { container = false } = {}) {
   const value = String(itemId || itemName || "").trim();
   if (!value || value.length > 240 || /[\r\n]/.test(value)) throw new Error("Item name or id is required");
 
   const { items, byId } = loadAdminItemsCatalog(repoRoot);
   const mode = itemId ? "id" : "name";
   if (mode === "id") {
-    const exact = byId.get(value);
+    const exact = byId.get(container ? canonicalCatalogItemId(byId, value) : value);
     return normalizeItem(exact || { id: value, name: value, category: "manual", source: "manual" }, repoRoot, { forGrant: true });
   }
 
@@ -193,42 +208,21 @@ export function checkCatalogItemName(repoRoot, itemName) {
   return { ok: false, error: failure };
 }
 
-export function resolveFillableCatalogItem(repoRoot, query = {}) {
-  const resolved = resolveCatalogItem(repoRoot, query);
-  if (!resolved.group || !FILLABLE_GROUPS.has(resolved.group)) {
-    throw new Error("Item type not allowed for fill operation");
-  }
-  // Every FILLABLE_GROUPS item is expected to carry real catalog volume
-  // data (raw_resource/refined_resource/component -- see the item-tagging
-  // this restriction shipped with). Found during code review (2026-08-19):
-  // a catalog entry missing or reset to 0 volume would silently resolve
-  // here anyway, and every downstream volume-cap check in
-  // giveItemToBaseContainer/fillItemToBaseContainer/
-  // giveMultipleItemsToBaseContainer treats itemVolume <= 0 as "this item
-  // is not volume-tracked, skip the cap" -- correct for the standalone
-  // Storage tab's much broader catalog (most weapons/gear/schematics
-  // genuinely have no volume data, by design), but wrong here: it would let
-  // an operator give/fill an unbounded quantity of a fillable resource into
-  // a volume-capped container. Not currently triggerable -- verified
-  // 2026-08-20 (post-merge review of upstream PR #182, which expanded
-  // FILLABLE_GROUPS to include raw_resource) that all 99 currently-fillable
-  // items have a non-zero catalogued volume -- but this closes the gap at
-  // the one layer both Give and Fill share, rather than trusting every
-  // future catalog edit to keep that invariant by hand. Note this is a
-  // presence/non-zero check, not per-item verification against the live
-  // engine the way a small, hand-reviewed set could be -- at 99 items and
-  // growing, some entries' catalogued volume may not have been individually
-  // confirmed in-game the way MelangeSpice's was (see
-  // docs/incidents/INC-2026-08-19-VOLUME-OVERRIDE-DOUBLE-MULTIPLIED.md).
-  const volume = Number(resolved.volume) || resolveItemVolume(repoRoot, resolved.itemId);
-  if (!(volume > 0)) {
-    throw new Error(`Item ${resolved.itemId} is missing catalogued volume data and cannot be given or filled into a volume-tracked container.`);
+// Resolve the candidate before opening a transaction. Only the locked
+// destination can determine whether a non-resource item is eligible.
+export function resolveContainerCatalogItem(repoRoot, query = {}) {
+  const resolved = resolveCatalogItem(repoRoot, query, { container: true });
+  const { byId } = loadAdminItemsCatalog(repoRoot);
+  // The catalog lookup by id ignores case (an engine template id's case is not stable), so a case variant of a
+  // catalogued id is that item and carries the catalog's spelling, volume and stack size.
+  if (resolved.source === "manual" && !listedTemplateId(resolved.itemId)) throw new Error(`No item found for: ${resolved.itemId}`);
+  // The picker hides these (listCatalogItems), and the server refuses them too: patent tokens that are progression
+  // unlocks, actor customization ids that are not inventory templates, and ended-event items.
+  const row = byId.get(resolved.catalogId || resolved.itemId);
+  if (row && ((isBuildingUnlockItem(row) && !isSharedCatalogBuildingItem(row)) || isDirectCustomizationUnlock(row) || isEndedEventItem(row, repoRoot))) {
+    throw new Error(`${resolved.name || resolved.itemId} is not an item that can be given to a container.`);
   }
   return resolved;
-}
-
-export function isFillableItem(item = {}) {
-  return FILLABLE_GROUPS.has(String(item.group || ""));
 }
 
 export function resolveItemVolume(repoRoot, templateId) {
@@ -442,20 +436,52 @@ export function grantSkipOptions(body) {
   return { single: Boolean(body?.itemId) };
 }
 
+// Keep discovery out of the grant allowlist, including the "all" mutation.
+const DECEMBER_CUSTOMIZATIONS = [
+  ["DLC_B1C2_Renegade_Light_Set", "Renegade"],
+  ["DLC_B1C2_WaterCrisis_Social_outfit_Set", "Water Crisis"],
+  ["DLC_B1C2_ScrapGlassKnife_Variant", "December 2026"],
+  ["WaterShipperLight", "Water Shipper"],
+  ["MTX_B1C4_WaterS_Light_Orni_Variant", "Water Shipper"],
+  ["MTX_PS_Swatch", "PlayStation"],
+  ["MTX_Xbox_Swatch", "Xbox"],
+  // New in 1.6.05.0. Keep these out of the general item delivery catalog.
+  ["MTX_Manta_Light_Orni_Variant", "Manta", "Manta Scout Ornithopter"],
+  ["MTX_Manta_Swatch", "Manta", "Manta Universal Swatch"],
+  ["MTX_Scytale_Dirk_Variant", "December 2026", "Final Courtesy"]
+];
+
 // The answer of GET /api/players/{playerId}/customizations. state is playerCustomizationGrantState(); library is null when the
 // character has no customization library (libraryAvailable false), and libraryCount counts distinct lower-cased ids.
 export function buildCustomizationsAnswer(state, repoRoot) {
   const library = customizationLibrarySet(state?.library);
   const unlocks = loadCustomizationUnlocks(repoRoot);
+  const grants = listCustomizationGrantItems(repoRoot);
+  const grantIds = new Set(grants.map((row) => row.itemId));
+  const group = { id: "december-2026", name: "December 2026", readOnly: true };
+  const catalog = new Map(loadAdminItemsCatalog(repoRoot).items.filter(isCustomizationGrantItem).map((item) => [item.id, item]));
+  const previews = DECEMBER_CUSTOMIZATIONS
+    .flatMap(([id, collection, name]) => {
+      if (grantIds.has(id)) return [];
+      const item = catalog.get(id);
+      if (!item && !(name && unlocks.has(id.toLowerCase()))) return [];
+      const preview = item || { id, name, category: "customizations", source: "Customizations" };
+      return [{ ...normalizeItem(preview, repoRoot), groupId: group.id, group: group.name, readOnly: true, collection }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const groups = customizationGrantGroups(repoRoot);
+  if (previews.length) groups.push({ ...group, count: previews.length });
   return {
     capabilities: state?.capabilities,
     libraryAvailable: library !== null,
     libraryCount: library ? library.size : 0,
-    groups: customizationGrantGroups(repoRoot),
-    rows: listCustomizationGrantItems(repoRoot).map((item) => ({
-      ...item,
-      status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
-    }))
+    groups,
+    rows: [...grants, ...previews].map((item) => {
+      const status = customizationGrantStatus(item.itemId, { ...state, library, unlocks });
+      if (!item.readOnly || status !== "Available") return { ...item, status };
+      const known = library && unlocks.get(item.itemId.toLowerCase())?.length;
+      return { ...item, status: known ? "Not Unlocked" : "Unknown" };
+    })
   };
 }
 

@@ -115,6 +115,9 @@ export type WaterContainerEntry = {
   bloodStored?: number;
   bloodCapacity?: number;
   bloodPercent?: number;
+  // Present and false only for a water holder the console has no capacity for (capacity and percent are 0
+  // then and mean "unknown", not "empty"). Absent for every known type.
+  capacityKnown?: boolean;
 };
 
 export type BaseWater = {
@@ -194,6 +197,9 @@ export type BaseInventoryContainer = {
   // Lowercase dune.placeables.building_type (e.g. "spicesilo_placeable"); picks the game
   // picture. Absent from an older API.
   buildingType?: string;
+  // The item ids a type-restricted container takes (Schematic Archive, Mineral Vault, Sand Silo,
+  // Salvage Locker, Medical Storage Bin, Ammunition Chest); null or absent for any other container.
+  acceptedItemIds?: string[] | null;
   group: BaseInventoryGroupKey;
   usedSlots: number;
   maxSlots: number;
@@ -635,7 +641,7 @@ export const basesApi = {
     }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/items/${encodeURIComponent(itemId)}`,
       { method: "DELETE", body: JSON.stringify(count === undefined ? { confirmation } : { confirmation, count }) }),
   // Creates a stored item. Always inserts a NEW row -- it never tops up a
-  // matching stack -- and always appends to the next free slot. There is no
+  // matching stack. Fixed grids use the highest free slot. There is no
   // slot parameter by design: clicking an empty cell in the grid is a shortcut
   // to the form, not a placement target, so nothing in the UI may promise one.
   addContainerItem: (baseId: string, placeableId: string, item: AddContainerItemRequest, confirmation: string) =>
@@ -720,12 +726,8 @@ export const basesApi = {
   // one confirmation and one server-side transaction -- not N sequential
   // calls, which would let some items succeed and others fail on the same
   // click. Capped at 50 distinct items per batch by the backend.
-  // Never rejects on hitting a capacity limit: once one item in the batch
-  // does not fully fit (clamped, or zero room), the batch stops there --
-  // every requested item still appears in `results`, including ones never
-  // attempted because an earlier item already stopped the batch
-  // (`attempted: false`). `inserted` is only present on items that were
-  // actually given a row (`given > 0`).
+  // Current servers reject the whole batch before writing if any item cannot
+  // be given in full. Keep the partial-result fields for older backends.
   giveContainerItems: (baseId: string, placeableId: string, items: { itemName?: string; itemId?: string; quantity: number }[], confirmation: string) =>
     api<{
       supported: boolean;
@@ -754,9 +756,9 @@ export const basesApi = {
       reason?: string;
     }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/give-items`,
       { method: "POST", body: JSON.stringify({ items, confirmation }) }),
-  // Fills a Storage-group container with a raw resource, refined resource,
-  // or component -- the same server-side allowlist the standalone Storage
-  // tab's Fill action already enforces (FILLABLE_GROUPS in adminCatalog.js).
+  // Fills a Storage-group container with any catalog item (a type-restricted
+  // container takes only the items on its own list; fill to capacity needs the
+  // item to have a stack size or a volume).
   // Same clamp-and-inform contract as giveContainerItem. `requested` is
   // null for a "Fill to Capacity" call (quantity: 0, no specific amount was
   // ever asked for to compare against) and a real number for "Fill

@@ -679,17 +679,16 @@ handle_auto_update() {
 }
 
 online_player_count() {
-  docker ps --format '{{.Names}}' 2>/dev/null | grep -qx dune-postgres || {
-    echo 0
-    return 0
-  }
-
-  docker exec dune-postgres psql -U dune -d dune -Atc "
+  # A missing database, failed query or empty response is not a player count.
+  local count
+  count="$(timeout --kill-after=2s 8s docker exec dune-postgres psql -X -U dune -d dune -Atc "
     select greatest(
       coalesce((select sum(coalesce(connected_players, 0)) from dune.farm_state where coalesce(alive, false)), 0),
       coalesce((select count(*) from dune.player_state where coalesce(online_status::text, '') = 'Online'), 0)
     );
-  " 2>/dev/null | tr -d '[:space:]' || echo 0
+  " 2>/dev/null)" || return 1
+  [[ "$count" =~ ^[0-9]+$ ]] || return 1
+  printf '%s\n' "$count"
 }
 
 write_auto_pending() {
@@ -728,6 +727,7 @@ run_auto_update_notification_countdown() {
   local first_seen="$2"
   local sent_checkpoints="${3:-}"
   local checkpoints deadline now remaining checkpoint threshold next_sleep due_checkpoint
+  local players
   local -a marks=()
 
   checkpoints="$(normalize_auto_notify_minutes "${DUNE_AUTO_UPDATE_NOTIFY_MINUTES:-15,10,5,1}")"
@@ -738,6 +738,11 @@ run_auto_update_notification_countdown() {
     now="$(date +%s)"
     remaining="$((deadline - now))"
     due_checkpoint=""
+
+    if players="$(online_player_count)" && [ "$players" = 0 ]; then
+      echo "Server is empty. Skipping remaining automatic game update warnings."
+      break
+    fi
 
     for checkpoint in "${marks[@]}"; do
       if [ "$remaining" -le "$((checkpoint * 60))" ] && ! checkpoint_was_sent "$sent_checkpoints" "$checkpoint"; then
@@ -762,7 +767,9 @@ run_auto_update_notification_countdown() {
         next_sleep="$((threshold - now))"
       fi
     done
-    echo "Waiting $next_sleep second(s) until the next automatic game update warning or restart."
+    # Recheck between warning marks without shifting the original deadline.
+    if [ "$next_sleep" -gt 30 ]; then next_sleep=30; fi
+    echo "Checking player count again in $next_sleep second(s). Restart countdown: $remaining second(s)."
     sleep "$next_sleep"
   done
 
@@ -1017,16 +1024,19 @@ run_auto_update_policy() {
   fi
 
   if [ "${DUNE_AUTO_UPDATE_WAIT_EMPTY:-0}" = "1" ]; then
-    players="$(online_player_count)"
-    players="${players:-0}"
     max_wait_seconds="$((${DUNE_AUTO_UPDATE_MAX_WAIT_MINUTES:-360} * 60))"
     now="$(date +%s)"
     age_seconds="$((now - first_seen))"
-    if [ "$players" -gt 0 ] 2>/dev/null && { [ "$max_wait_seconds" -eq 0 ] || [ "$age_seconds" -lt "$max_wait_seconds" ]; }; then
+    if ! players="$(online_player_count)"; then
+      if [ "$max_wait_seconds" -eq 0 ] || [ "$age_seconds" -lt "$max_wait_seconds" ]; then
+        echo "Update is pending. Could not verify the player count. Waiting for the next check."
+        return 0
+      fi
+      echo "Max wait reached with the player count unavailable. Applying update now."
+    elif [ "$players" -gt 0 ] && { [ "$max_wait_seconds" -eq 0 ] || [ "$age_seconds" -lt "$max_wait_seconds" ]; }; then
       echo "Update is pending, but $players player(s) are online. Waiting for the server to empty."
       return 0
-    fi
-    if [ "$players" -gt 0 ] 2>/dev/null; then
+    elif [ "$players" -gt 0 ]; then
       echo "Max wait reached with $players player(s) online; applying update now."
     else
       echo "Server is empty; applying pending update."

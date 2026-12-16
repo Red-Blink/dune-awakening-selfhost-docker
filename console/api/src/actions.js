@@ -681,12 +681,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // shipped read-only, so bases:mutate (refills, permission edits) was never
   // agreed to cover item creation either. Kept separate from each other
   // (give-item vs fill-item) rather than one combined "bases:add-item" so a
-  // policy author can grant/revoke them independently, even though, as of
-  // 2026-08-19, Give and Fill are both restricted to the same
-  // raw_resource/refined_resource/component groups (FILLABLE_GROUPS) --
-  // Give previously accepted any catalog item, corrected after a real
-  // catalog item ("Robe of the Sisterhood", clothing) showed up in the Give
-  // combobox despite being out of scope for this feature.
+  // policy author can grant/revoke them independently, even though
+  // Give and Fill share the same destination-specific item rules.
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/give-item$/, action: "bases:give-item" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/give-items$/, action: "bases:give-item" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/fill-item$/, action: "bases:fill-item" },
@@ -816,8 +812,10 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "DELETE", pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:delete-item" },
   { method: "PATCH",  pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:edit-item" },
 
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-items$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-gear$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-faction-reputation$/, action: "players:repair" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-third-ability-slot$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-landsraad-quests$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-login-queue$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-vehicle-decay$/, action: "players:repair" },

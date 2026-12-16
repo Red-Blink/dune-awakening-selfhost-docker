@@ -4,7 +4,7 @@ import { marketBotItemsApi, type MarketBotItemRow, type MarketCatalogPickItem } 
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import type { MarketContentPack } from "../../api/marketBot";
 import { EXCHANGE_CATEGORY_LABELS } from "./display";
-
+import { NamedInput, dismissModal, modalFocus } from "../../components/common/accessibility";
 type BotItemsTabProps = {
   onError: (text: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -72,7 +72,7 @@ function ItemPickerOverlay({ onClose, onPick, alreadyAdded }: { onClose: () => v
   const categories = useMemo(() => [...new Set(rows.map((r) => r.category).filter(Boolean))].sort(), [rows]);
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Add Bot Item" onClick={onClose}>
+    <div onKeyDown={(event) => dismissModal(event, onClose)} ref={modalFocus} className="modal-overlay" role="dialog" aria-modal="true" aria-label="Add Bot Item" onClick={onClose}>
       <div className="confirm-modal exchange-config-modal" onClick={(event) => event.stopPropagation()}>
         <div className="confirm-modal-title">
           <h3>Add Bot Item</h3>
@@ -80,7 +80,7 @@ function ItemPickerOverlay({ onClose, onPick, alreadyAdded }: { onClose: () => v
         </div>
         <p>Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.</p>
         <div className="action-row exchange-search-row">
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Item Name" />
+          <NamedInput value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Item Name" />
           <label className="compact-select exchange-category-select">
             Category
             <select value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -408,7 +408,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0 }: BotItems
   return (
     <>
       <div className="action-row exchange-search-row bot-items-toolbar">
-        <input value={search} onChange={(event) => changeSearch(event.target.value)} placeholder="Search Bot Items" />
+        <NamedInput value={search} onChange={(event) => changeSearch(event.target.value)} placeholder="Search Bot Items" />
         <label className="compact-select exchange-category-select">
           Category
           <select value={category} onChange={(event) => changeCategory(event.target.value)}>

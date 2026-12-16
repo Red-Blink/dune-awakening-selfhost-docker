@@ -19,6 +19,7 @@ export type CatalogItem = {
   // From the item table, when it has them (see resolveItemStackSize in the API).
   // The give forms ask before sending a quantity above the stack size.
   stackSize?: number;
+  takesGrade?: boolean;
   volume?: number;
 };
 
@@ -41,9 +42,9 @@ export async function loadFullCatalog(): Promise<CatalogItem[]> {
   return cachedCatalogPromise;
 }
 
-export function ItemCatalogSelector({ label = "Select Item", selected, onSelect, placeholder = "Filter loaded item catalog" }: { label?: string; selected: CatalogItem | null; onSelect: (item: CatalogItem | null) => void; placeholder?: string }) {
+export function ItemCatalogSelector({ label = "Select Item", selected, onSelect, allowedIds, placeholder = "Filter loaded item catalog" }: { label?: string; allowedIds?: ReadonlySet<string>; selected: CatalogItem | null; onSelect: (item: CatalogItem | null) => void; placeholder?: string }) {
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [catalog, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -62,6 +63,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
     void load();
   }, []);
 
+  const items = useMemo(() => allowedIds ? catalog.filter(item => allowedIds.has(item.id.toLowerCase())) : catalog, [allowedIds, catalog]);
   const categoryCounts = items.reduce<Record<string, number>>((counts, item) => {
     const key = item.category || "uncategorized";
     counts[key] = (counts[key] || 0) + 1;
@@ -151,24 +153,23 @@ function UnfinishedNameFlag() {
 // catalog id of whichever item was chosen), just never as something the
 // player types or reads.
 //
-// `filterGroups`, when set, restricts results to catalog items whose
-// `group` field is in the set -- used by the Fill panel to show only
-// raw/refined resources and components, mirroring FILLABLE_GROUPS
-// (adminCatalog.js) so a player never sees an option the server would
-// reject anyway.
+// `allowedIds`, when set, restricts results to the catalog items whose id is in
+// the set (lower-case ids) -- used for a type-restricted storage container, which
+// takes only the items on its own list, so the operator is never offered an item
+// the server would refuse. Unset, every catalog item is offered.
 const MAX_COMBOBOX_RESULTS = 40;
 
 export function ItemCatalogCombobox({
   value,
   onChange,
-  filterGroups,
+  allowedIds,
   ariaLabel,
   placeholder = "Type to search items…",
   disabled = false
 }: {
   value: CatalogItem | null;
   onChange: (item: CatalogItem | null) => void;
-  filterGroups?: Set<string>;
+  allowedIds?: ReadonlySet<string>;
   ariaLabel: string;
   placeholder?: string;
   disabled?: boolean;
@@ -202,7 +203,7 @@ export function ItemCatalogCombobox({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const pool = filterGroups ? items.filter((item) => item.group && filterGroups.has(item.group)) : items;
+  const pool = allowedIds ? items.filter((item) => allowedIds.has((item.itemId || item.id).toLowerCase())) : items;
   const term = query.trim().toLowerCase();
   const results = (term
     ? pool.filter((item) => item.name.toLowerCase().includes(term))
@@ -311,7 +312,8 @@ export function grantItemDurability() {
   return 1;
 }
 
-export function catalogItemMinimumGrade(item?: { itemId?: string; id?: string; source?: string; category?: string } | null) {
+export function catalogItemMinimumGrade(item?: { itemId?: string; id?: string; source?: string; category?: string; takesGrade?: boolean } | null) {
+  if (item?.takesGrade === false || catalogItemIsSchematic(item)) return 0;
   const id = String(item?.itemId || item?.id || "");
   const source = String(item?.source || "").toLowerCase();
   const category = String(item?.category || "").toLowerCase();

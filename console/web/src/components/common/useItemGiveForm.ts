@@ -7,7 +7,7 @@ import { itemDefaultGrade, itemDefaultQuantity, parseGiveQuantity, quantityNeeds
 //   - setItem(item) always replaces quantity and grade with that item's
 //     defaults, so a value typed for one item never reaches another.
 //   - submit(run) runs one request at a time; when run() resolves true the
-//     whole form goes back to its defaults, and when it resolves false or
+//     form resets unless resetOnSuccess is false. When it resolves false or
 //     the request throws, the values stay so the user can fix or retry.
 //     The reset happens only if the draft is still the one the request was
 //     started with: an item, quantity or grade chosen while the request was
@@ -16,8 +16,9 @@ import { itemDefaultGrade, itemDefaultQuantity, parseGiveQuantity, quantityNeeds
 //     typed name, a queued list); touch() marks such a part as changed.
 //   - needsConfirm says the quantity is above the item's confirmation
 //     threshold (see itemGiveRules.ts); the panel asks before it sends.
-export function useItemGiveForm(options: { defaultQuantity?: string; maxQuantity?: number } = {}) {
+export function useItemGiveForm(options: { defaultQuantity?: string; maxQuantity?: number; resetOnSuccess?: boolean } = {}) {
   const defaultQuantity = options.defaultQuantity ?? itemDefaultQuantity();
+  const resetOnSuccess = options.resetOnSuccess ?? true;
   const [item, setItemState] = useState<CatalogItem | null>(null);
   const [quantity, setQuantityState] = useState(defaultQuantity);
   const [grade, setGradeState] = useState(itemDefaultGrade(null));
@@ -51,13 +52,13 @@ export function useItemGiveForm(options: { defaultQuantity?: string; maxQuantity
     const isCurrent = () => draftRevision.current === startedAt;
     try {
       const succeeded = await run(isCurrent);
-      if (succeeded && isCurrent()) reset();
+      if (succeeded && resetOnSuccess && isCurrent()) reset();
       return succeeded;
     } finally {
       inFlight.current = false;
       setSubmitting(false);
     }
-  }, [reset]);
+  }, [reset, resetOnSuccess]);
 
   function submitQuantity(run: (quantity: number, isCurrent: () => boolean) => Promise<boolean>) {
     if (!parsed.ok) return Promise.resolve(false);

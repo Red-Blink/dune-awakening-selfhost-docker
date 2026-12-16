@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
@@ -14,8 +14,12 @@ vi.mock("../../api/admin", () => ({
 
 vi.mock("../../api/players", () => ({
   playersApi: {
+    characterRecovery: vi.fn(),
+    repairThirdAbilitySlot: vi.fn(),
     inventory: vi.fn(),
     journey: vi.fn(),
+    completeJourneyNode: vi.fn(),
+    resetJourneyNode: vi.fn(),
     specs: vi.fn()
   }
 }));
@@ -46,6 +50,7 @@ const categories = [
 
 beforeEach(() => {
   vi.resetAllMocks();
+  baseProps.confirmAction.mockResolvedValue(true);
   vi.mocked(adminApi.itemCatalog).mockResolvedValue({ rows: [] });
   vi.mocked(adminApi.structuredVehicles).mockResolvedValue({ vehicles: [] });
   vi.mocked(adminApi.skillModules).mockResolvedValue({ stdout: "" });
@@ -64,6 +69,68 @@ async function openJourney() {
   fireEvent.click(screen.getByRole("button", { name: "Journey" }));
   return await screen.findByRole("button", { name: "Story (1)" });
 }
+
+describe("Third ability slot repair", () => {
+  async function openRepair(status: string) {
+    const confirmAction = vi.fn().mockResolvedValue(true);
+    vi.mocked(playersApi.characterRecovery).mockResolvedValue({ candidates: [] } as never);
+    render(<CharacterAdminUI {...baseProps} confirmAction={confirmAction}
+      formatMutationResult={(response: unknown) => (response as { message?: string }).message || ""}
+      detail={{ player: { actual_online_status: status } }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    const button = await screen.findByRole("button", { name: "Repair Slot" });
+    return { button, confirmAction };
+  }
+
+  it.each(["Online", "LoggingOut", "Unknown"])("blocks the action while %s", async (status) => {
+    const { button } = await openRepair(status);
+    expect(button).toBeDisabled();
+  });
+
+  it("asks for confirmation and respects cancellation", async () => {
+    const { button, confirmAction } = await openRepair("Offline");
+    confirmAction.mockResolvedValueOnce(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining("OfflinePlayer"),
+      expect.objectContaining({ title: "Repair Third Ability Slot" })));
+    expect(playersApi.repairThirdAbilitySlot).not.toHaveBeenCalled();
+  });
+
+  it("uses the selected DB player, reports the result and leaves progress alone", async () => {
+    const { button } = await openRepair("Offline");
+    vi.mocked(playersApi.repairThirdAbilitySlot).mockResolvedValue({
+      supported: true, backupCreated: false, result: { repairCount: 0, message: "No repair was needed." }
+    });
+    fireEvent.click(button);
+    expect(await screen.findByText("No repair was needed.")).toBeVisible();
+    expect(playersApi.repairThirdAbilitySlot).toHaveBeenCalledWith("101", "REPAIR THIRD ABILITY SLOT");
+  });
+});
+
+describe("Journey results", () => {
+  it.each([[9, 1], [0, 10]])("reports %i granted and %i locked recipes after refreshing the row", async (granted, locked) => {
+    vi.mocked(playersApi.completeJourneyNode).mockResolvedValue({
+      supported: true, result: { updatedRows: 1, recipesGranted: granted, recipesSkippedLocked: locked }
+    });
+    await openJourney();
+    fireEvent.click(screen.getByRole("button", { name: "Story (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete" }));
+    await waitFor(() => expect(playersApi.journey).toHaveBeenCalledTimes(2));
+    const result = await screen.findByText(new RegExp(`${granted} granted, ${locked} locked`));
+    expect(result).toHaveClass("neutral");
+  });
+
+  it("reports an unchanged contract without claiming that it was reset", async () => {
+    vi.mocked(playersApi.resetJourneyNode).mockResolvedValue({
+      supported: true, result: { contract: true, tagsRemoved: 0, skillsRemoved: 0 }
+    });
+    await openJourney();
+    fireEvent.click(screen.getByRole("button", { name: "Contracts (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(await screen.findByText(/No contract progress to reset/)).toBeVisible();
+    expect(baseProps.confirmAction).toHaveBeenCalledWith(expect.stringContaining("Learned skills"), expect.anything());
+  });
+});
 
 describe("CharacterAdminUI Journey category icons", () => {
   it("shows each Journey category with its game icon and keeps its name as text", async () => {

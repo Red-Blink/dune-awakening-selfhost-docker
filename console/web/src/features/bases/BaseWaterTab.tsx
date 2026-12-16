@@ -32,8 +32,10 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function liters(milliliters: number) {
-  return (milliliters / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 });
+const waterVolumeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+
+function waterVolume(stored: number, capacity: number) {
+  return `${waterVolumeFormat.format(stored / 1000)} / ${waterVolumeFormat.format(capacity / 1000)} L`;
 }
 
 export function BaseWaterTab({ baseId, autoRefill, refreshToken, onCargoChange }: BaseWaterTabProps) {
@@ -155,14 +157,18 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken, onCargoChange }
                 <dt>Containers</dt>
                 <dd>{container.count.toLocaleString()}</dd>
                 <dt>Water Volume</dt>
-                <dd>{container.stored.toLocaleString()} / {container.capacity.toLocaleString()}</dd>
-                <dt>Water Fill</dt>
-                <dd>
-                  <div className="progress-row">
-                    <div className="progress-track"><div className="progress-fill progress-fill-water" style={{ width: `${container.percent}%` }} /></div>
-                    <span>{container.percent}%</span>
-                  </div>
-                </dd>
+                {container.capacityKnown === false
+                  ? <dd>{`${waterVolumeFormat.format(container.stored / 1000)} L`} (capacity unknown)</dd>
+                  : <>
+                    <dd>{waterVolume(container.stored, container.capacity)}</dd>
+                    <dt>Water Fill</dt>
+                    <dd>
+                      <div className="progress-row">
+                        <div className="progress-track"><div className="progress-fill progress-fill-water" style={{ width: `${container.percent}%` }} /></div>
+                        <span>{container.percent}%</span>
+                      </div>
+                    </dd>
+                  </>}
                 {container.bloodCapacity !== undefined && <>
                   <dt>Blood Volume</dt>
                   <dd>{(container.bloodStored ?? 0).toLocaleString()} / {container.bloodCapacity.toLocaleString()}</dd>
@@ -190,7 +196,7 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken, onCargoChange }
                 <div className="bases-card-title">{cargo.name}</div>
                 <dl className="bases-card-stats">
                   <dt>Water Volume</dt>
-                  <dd>{liters(cargo.stored)} / {liters(cargo.capacity)} L</dd>
+                  <dd>{waterVolume(cargo.stored, cargo.capacity)}</dd>
                   <dt>Water Fill</dt>
                   <dd>
                     <div className="progress-row">

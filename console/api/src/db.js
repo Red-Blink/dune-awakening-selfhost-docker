@@ -211,7 +211,9 @@ export function createDb(config) {
     } catch (error) {
       try { await client.query("rollback"); } catch {}
       if (ranDdl) schemaCache.invalidate();
-      throw new Error(redactDbError(error));
+      const safeError = new Error(redactDbError(error));
+      if (error?.severity === undefined && error?.statusCode === 400) safeError.statusCode = 400;
+      throw safeError;
     } finally {
       client.release();
     }

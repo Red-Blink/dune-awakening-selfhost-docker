@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { exchangeApi, type ExchangeConfig } from "../../api/exchange";
-
+import { dismissModal, modalFocus } from "../../components/common/accessibility";
 type ExchangeConfigOverlayProps = {
   onClose: () => void;
   onSaved: (config: ExchangeConfig) => void;
@@ -105,7 +105,7 @@ export function ExchangeConfigOverlay({ onClose, onSaved, onError }: ExchangeCon
   }
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Exchange Filter Settings" onClick={onClose}>
+    <div onKeyDown={(event) => dismissModal(event, onClose)} ref={modalFocus} className="modal-overlay" role="dialog" aria-modal="true" aria-label="Exchange Filter Settings" onClick={onClose}>
       <div className="confirm-modal exchange-config-modal" onClick={(event) => event.stopPropagation()}>
         <div className="confirm-modal-title">
           <h3>Exchange Filter Settings</h3>

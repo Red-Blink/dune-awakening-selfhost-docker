@@ -1,6 +1,6 @@
 import { lazy, useState } from "react";
 import { Columns, Wand2 } from "lucide-react";
-import { LazyTabBoundary } from "../components/common/LazyTabBoundary";
+import { LazyDialogBoundary } from "../components/common/LazyTabBoundary";
 import { useSkinConfig } from "./useSkinConfig";
 
 const SkinStudioModal = lazy(() =>
@@ -41,11 +41,9 @@ export function SkinStudioLauncher({ onOpen }: { onOpen?: () => void }) {
         </button>
       )}
       {open && (
-        <div className="theme-launcher-status" data-no-translate>
-          <LazyTabBoundary label="Loading Skin Studio" onDismiss={() => setOpen(false)}>
-            <SkinStudioModal onClose={() => setOpen(false)} />
-          </LazyTabBoundary>
-        </div>
+        <LazyDialogBoundary label="Loading Skin Studio" data-no-translate onDismiss={() => setOpen(false)}>
+          <SkinStudioModal onClose={() => setOpen(false)} />
+        </LazyDialogBoundary>
       )}
     </>
   );

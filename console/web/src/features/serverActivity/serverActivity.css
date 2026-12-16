@@ -149,6 +149,7 @@
 .activity-flag-dialog dt { color: var(--muted); }
 .activity-flag-dialog dd { margin: 0; overflow-wrap: anywhere; }
 .activity-flag-dialog code { font-size: .82rem; white-space: normal; }
+.activity-flag-combat-link { margin-top: .75rem; }
 
 @container server-activity (max-width: 570px) {
   .activity-cheat-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

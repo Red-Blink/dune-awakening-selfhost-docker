@@ -6754,20 +6754,6 @@
       "durability_max": 165.0
     },
     {
-      "template_id": "Cine_Minotaur_Sword",
-      "display_name": "Cinematic Minotaur Sword",
-      "kind": "equippable",
-      "stack_size": 1,
-      "price": 500000,
-      "category_mask": 16777472,
-      "category_depth": 3,
-      "quality_level": 0,
-      "special_boost": false,
-      "listings": 2,
-      "durability_cur": 100.0,
-      "durability_max": 100.0
-    },
-    {
       "template_id": "Combat_Heavy_Unique_PowerEfficient_Gloves_06",
       "display_name": "Circuit Gauntlets",
       "kind": "equippable",
@@ -21592,20 +21578,6 @@
       "listings": 2,
       "durability_cur": 145.0,
       "durability_max": 145.0
-    },
-    {
-      "template_id": "Minotaur_Sword",
-      "display_name": "Minotaur Sword",
-      "kind": "equippable",
-      "stack_size": 1,
-      "price": 500000,
-      "category_mask": 16777472,
-      "category_depth": 3,
-      "quality_level": 0,
-      "special_boost": false,
-      "listings": 2,
-      "durability_cur": 100.0,
-      "durability_max": 100.0
     },
     {
       "template_id": "InfantryRocketAmmo",
@@ -54336,6 +54308,7 @@
     "CHOAMSword_2_Poison_NPC",
     "ChoamFlameThrower_T4",
     "ChoamStaticCompactorSchematic",
+    "Cine_Minotaur_Sword",
     "Combat_Heavy_B1C4_Unique_Top1",
     "Combat_Light_B1C4_Unique_Helmet1",
     "Combat_Light_B1C4_Unique_Top1",
@@ -54681,6 +54654,7 @@
     "HoltzmanShieldActiveDrain_Unique_B1C4_1",
     "Hook_01",
     "Minotaur_Memento",
+    "Minotaur_Sword",
     "Mouse_Corpse",
     "NPE_ScrapMetalKnife",
     "OrnithopterLightChassis_0",
@@ -54781,6 +54755,15 @@
     "steam_build": 27097626,
     "world_image_build": 2196818,
     "assumed_compatible_world_image_builds": [2201293],
+    "verified_builds": {
+      "2205802": {
+        "steam_build": 27415414,
+        "additional_solari_prices": [
+          ["MTX_Atre_Troopship_Relief_Placeable_Patent", 0, 10000],
+          ["MTX_Neut_MuralPainting_01_Patent", 0, 10000]
+        ]
+      }
+    },
     "polar_cap_scrip_or_ice_templates": [
       "B1C4_Unique_RepairTool1_Schematic",
       "B1C6_Unique_HarkAr1_Schematic",

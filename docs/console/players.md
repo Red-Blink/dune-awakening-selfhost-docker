@@ -77,10 +77,20 @@ Four collapsible boxes; Quick Rewards is open by default.
 
 ### Give Items
 
-Pick an item from the catalog, set Quantity and Grade, and for gear that takes augments choose Augments and Aug. Grade. **Give Item** grants it directly; **Add Item** queues it, and with a queue the button becomes **Give Package**. Queued rows can be edited or removed. All grants call `POST …/give-items` (`players:give-item`).
+The Console uses the game item table for durability on new player and container grants. Items that wear start at 100. Resources such as Salvaged Metal and non-wearing tools keep an empty durability record. Unknown IDs and missing or invalid data use the previous name-based fallback. Existing saves do not need a migration.
 
-- Grade 0 items and Grade 0 physical schematics use the live path: player online.
-- Item Grades 1-5, ranked schematics and standalone augments use a database grant and work offline; relog after granting to an online player.
+Inventory edits use the same grade and durability rules. An old grade on a resource can stay or be cleared to 0. The editor cannot set a new grade on that resource or give it durability. Crafted equipment keeps its stored maximum, even above 100. Repair Gear skips items the table marks as having no durability.
+
+After a successful **Give Item**, the selected item, quantity and grade stay ready for another grant to the same character. Choosing another item loads its defaults. Switching characters clears the selection and any queued items. A successful package grant clears the delivered queue.
+
+Pick an item and enter a quantity. **Grade** stays at 0 for resources such as Salvaged Metal and Granite Stone. Equipment that takes augments, standalone augments and schematic ranks support grades. **Add Item** queues the item and clears the entry fields for the next one. Edit or remove queued rows before clicking **Give Package**. The form uses `POST …/give-items` with the `players:give-item` permission.
+
+For example, you can give 1,000 Granite Stone, move it into storage in the game and click **Give Item** again. If the backpack has too little room, the Console leaves your selection in place. Make room or reduce the quantity and retry.
+
+- The Console checks the entire request against the backpack's stored slot and volume limits before delivery. Each new stack needs a slot. Zero or negative limits are unlimited. An item with zero or unknown volume only counts toward the slot limit.
+- A capacity refusal grants nothing. Database-only packages use a single transaction. For a live game command, the player can change the backpack after the check. Review the delivery result before retrying.
+- Ordinary Grade 0 items can go to an offline player's backpack. Online players receive them through the live game. A Grade 0 physical schematic requires an online player.
+- Ranked schematics, standalone augments and graded equipment use the database. An online player may need to log back in.
 - Pre-augmented items require the player to be offline. See [PRE-AUGMENTED-GEAR.md](PRE-AUGMENTED-GEAR.md).
 
 ### Inventory
@@ -149,11 +159,17 @@ Track icons: [game-pictures.md](game-pictures.md#specialization-tracks-specializ
 
 ## Journey tab
 
+Completing the final altar of the Fourth Trial of Aql also enables the character's Spice system. This includes completing the entire **Find the Fremen** journey. Earlier trials do not activate it, and resetting a journey leaves the character's Spice state alone.
+
+If the fourth trial is already complete and the third ability slot is locked, check that the server has **Spice Addiction** enabled. With the player fully offline, open **Players → Admin → Repair → Third Ability Slot** and choose **Repair Slot**. This requires `players:repair`. The Console checks the final altar and the saved Spice status, creates a safety backup only if needed, then rechecks both before writing. It preserves Spice Vision, Journey progress and rewards. Have the player check the slot at the next login.
+
 **Journey Browser**: Story, Contracts, Codex and Tutorial boxes. Changes require the player to be fully offline and take effect on the next login; Reset keeps rewards already granted and cannot recreate a consumed Contract item. Read with `GET …/journey`.
 
 - **Category selector**: an icon rail with All Categories plus the game's Story, Contracts, Codex and Tutorial pictures. Nothing is selected by default, so all four boxes show; choosing one shows only that box and opens it.
 - **Filter** (name, ID, status or dependency) keeps each matching entry with its parents and children. Curly apostrophes in game titles match a typed straight apostrophe.
 - Columns: Name (expandable tree), Type, ID, Depends On, Status (`/ Pending Reward` when applicable), Tags, Result, Action.
+- **Complete** updates progress and known unlocks. When a step grants recipes, Result shows how many were granted and how many the game kept locked. XP, Solaris and inventory items are excluded.
+- **Contract Reset** clears completion flags and keeps learned skills, including those shared by multiple contracts. Result tells you when there was no progress to reset.
 - **Contract titles**: contract rows show the game's own title from `contract_titles` in `runtime/data/journey-tags.json`, falling back to a name derived from the contract id.
 - **Tags**: the number of journey tags the entry carries (`-` for Tutorial). A contract with no known tags is shown **Read-only** (hover: the game manages related rewards, schematics, and tags). Completing an entry sets the tags of it and everything under it from `journey_node_tags`, falling back to the tags on the game's journey card for a node that map has no entry for.
 
@@ -195,8 +211,13 @@ All Offline.
 | Recover Deleted Character | Restores a selected deleted character's saved data under the current Funcom identity, with a safety backup and a Sietch restart | `GET …/character-recovery`, `POST …/character-recovery` | `players:read`, `players:recover` |
 | Repair Faction | Restores earned story progression and synchronizes reputation; relog required | `POST …/repair-faction-reputation` | `players:repair` |
 | Repair Landsraad Quests | Repairs recognized stuck Landsraad quest states; a safety backup is created only when a repair is needed | `POST …/repair-landsraad-quests` | `players:repair` |
+| Repair Items | Checks only the selected offline character for unsupported grades and durability. Shows a preview and takes a backup before saving. | `GET / POST /api/players/{playerId}/repair-items` | `players:repair` |
 | Repair Gear | Equipped and carried gear durability; relog required | `POST …/repair-gear` | `players:repair` |
 | Repair Vehicle Durability | Repairs owned vehicle modules below the **Repair Below** percentage (1-100) and restarts only the affected running maps | `POST …/repair-vehicle-decay` | `players:repair` |
+
+In **Players**, select the affected character and open **Admin > Repair**. With the player fully offline, choose **Repair Items**. Review the character name, affected items and counts. One stack can need both corrections. Select **Back Up and Repair** to clear the unsupported fields. A clean inventory needs no backup. Canceling leaves everything unchanged.
+
+The check covers equipped and carried items, including schematics. It preserves quantities, slots, supported grades, augments and normal gear wear. Base storage, vehicles and other players are outside this repair. If the player logs in, the selected items change or the backup fails, the Console stops the repair. Check again once the player is offline. Use **Repair Gear** for worn equipment.
 
 ### Danger Zone
 
