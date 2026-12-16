@@ -62,6 +62,31 @@ test("native vendor prices apply to the reference build and explicitly listed co
   });
 });
 
+test("bundled prices keep 1.6.05.0 mural offers separate from older and unknown builds", () => {
+  withRepo(repo => {
+    const dir = join(repo, "runtime/generated");
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(join(repo, "runtime/data"), { recursive: true });
+    const source = new URL("../../../runtime/data/market-seed-plan.json", import.meta.url);
+    writeFileSync(join(repo, "runtime/data/market-seed-plan.json"), readFileSync(source));
+    function capsFor(build) {
+      writeFileSync(join(dir, "image-tags.env"), `DUNE_WORLD_IMAGE_TAG=${build}-0-shipping\n`);
+      return readMarketVendorCaps(repo);
+    }
+    const previous = capsFor(2201293);
+    const current = capsFor(2205802);
+    assert.equal(previous.size, 305);
+    assert.equal(current.size, 307);
+    for (const [key, cap] of previous) assert.equal(current.get(key), cap);
+    for (const id of ["MTX_Atre_Troopship_Relief_Placeable_Patent", "MTX_Neut_MuralPainting_01_Patent"]) {
+      assert.equal(current.get(id + "\0" + "0"), 9999);
+      assert.equal(current.has(id + "\0" + "1"), false);
+      assert.equal(previous.has(id + "\0" + "0"), false);
+    }
+    assert.equal(capsFor(2205803).size, 0);
+  });
+});
+
 function withRepo(run) {
   const repo = mkdtempSync(join(tmpdir(), "market-item-overrides-"));
   try {

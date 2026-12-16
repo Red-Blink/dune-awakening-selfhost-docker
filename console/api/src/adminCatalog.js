@@ -437,15 +437,19 @@ export function grantSkipOptions(body) {
 }
 
 // Keep discovery out of the grant allowlist, including the "all" mutation.
-const DECEMBER_CUSTOMIZATIONS = new Map([
+const DECEMBER_CUSTOMIZATIONS = [
   ["DLC_B1C2_Renegade_Light_Set", "Renegade"],
   ["DLC_B1C2_WaterCrisis_Social_outfit_Set", "Water Crisis"],
   ["DLC_B1C2_ScrapGlassKnife_Variant", "December 2026"],
   ["WaterShipperLight", "Water Shipper"],
   ["MTX_B1C4_WaterS_Light_Orni_Variant", "Water Shipper"],
   ["MTX_PS_Swatch", "PlayStation"],
-  ["MTX_Xbox_Swatch", "Xbox"]
-]);
+  ["MTX_Xbox_Swatch", "Xbox"],
+  // New in 1.6.05.0. Keep these out of the general item delivery catalog.
+  ["MTX_Manta_Light_Orni_Variant", "Manta", "Manta Scout Ornithopter"],
+  ["MTX_Manta_Swatch", "Manta", "Manta Universal Swatch"],
+  ["MTX_Scytale_Dirk_Variant", "December 2026", "Final Courtesy"]
+];
 
 // The answer of GET /api/players/{playerId}/customizations. state is playerCustomizationGrantState(); library is null when the
 // character has no customization library (libraryAvailable false), and libraryCount counts distinct lower-cased ids.
@@ -455,12 +459,15 @@ export function buildCustomizationsAnswer(state, repoRoot) {
   const grants = listCustomizationGrantItems(repoRoot);
   const grantIds = new Set(grants.map((row) => row.itemId));
   const group = { id: "december-2026", name: "December 2026", readOnly: true };
-  const previews = loadAdminItemsCatalog(repoRoot).items
-    .filter((item) => isCustomizationGrantItem(item) && DECEMBER_CUSTOMIZATIONS.has(item.id) && !grantIds.has(item.id))
-    .map((item) => ({
-      ...normalizeItem(item, repoRoot), groupId: group.id, group: group.name,
-      readOnly: true, collection: DECEMBER_CUSTOMIZATIONS.get(item.id)
-    }))
+  const catalog = new Map(loadAdminItemsCatalog(repoRoot).items.filter(isCustomizationGrantItem).map((item) => [item.id, item]));
+  const previews = DECEMBER_CUSTOMIZATIONS
+    .flatMap(([id, collection, name]) => {
+      if (grantIds.has(id)) return [];
+      const item = catalog.get(id);
+      if (!item && !(name && unlocks.has(id.toLowerCase()))) return [];
+      const preview = item || { id, name, category: "customizations", source: "Customizations" };
+      return [{ ...normalizeItem(preview, repoRoot), groupId: group.id, group: group.name, readOnly: true, collection }];
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
   const groups = customizationGrantGroups(repoRoot);
   if (previews.length) groups.push({ ...group, count: previews.length });
