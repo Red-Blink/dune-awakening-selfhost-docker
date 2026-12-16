@@ -9,7 +9,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pgConnectionConfig, pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
-import { repairThirdAbilitySlot } from "../src/duneDb.js";
+import { repairThirdAbilitySlot, resetJourneyNode } from "../src/duneDb.js";
+import { loadJourneyTagsData } from "../src/services/journeyTags.js";
 
 const API_ROOT = resolve(import.meta.dirname, "..");
 const PLAYER = 71001;
@@ -121,6 +122,37 @@ echo backup >> backups
       clearTimeout(force);
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+test("trainer resets preserve existing and shared skills and count only removed flags", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "dune_trainer", unavailableLabel: "trainer reset" }, async (pool) => {
+    await pool.query(SCHEMA);
+    const db = pgTransactionalDb(pool);
+    const catalog = loadJourneyTagsData(resolve(API_ROOT, "../.."));
+    const trainer = "DA_CT_Trainer_Trooper2_03";
+    const shared = "DA_CT_Trainer_Swordmaster2_06";
+    const alternate = shared + "_dummy";
+    assert.deepEqual(catalog.contract_skill_grants[shared], catalog.contract_skill_grants[alternate]);
+    const modules = Object.fromEntries([trainer, shared].map(id => [
+      `(TagName="${catalog.contract_skill_grants[id][0]}")`, { SkillPointsSpent: 1 }
+    ]));
+    const components = { FLevelComponent: [1, { ModuleData: modules }] };
+    await pool.query("update dune.fgl_entities set components=$1 where entity_id=20", [components]);
+    const reset = async (nodeId, expectedCount) => {
+      const result = await resetJourneyNode(db, PLAYER, { nodeId }, catalog);
+      assert.deepEqual((await pool.query("select components from dune.fgl_entities where entity_id=20")).rows[0].components, components);
+      assert.equal(result.tagsRemoved, expectedCount);
+      assert.equal(result.skillsRemoved, 0);
+    };
+    await reset(trainer, 0);
+    for (const id of [trainer, shared, alternate]) {
+      await pool.query("insert into dune.player_tags values (5,$1)", [catalog.contract_tags[id][0]]);
+    }
+    await reset(trainer, 1);
+    await reset(trainer, 0);
+    await reset(shared, 1);
+    assert.deepEqual((await pool.query("select tag from dune.player_tags")).rows, [{ tag: catalog.contract_tags[alternate][0] }]);
   });
 });
 

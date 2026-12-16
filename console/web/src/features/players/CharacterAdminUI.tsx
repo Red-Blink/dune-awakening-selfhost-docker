@@ -973,8 +973,13 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         ? await playersApi.completeTutorial(dbPlayerId, { tutorialId: row.id, confirmation: "COMPLETE TUTORIAL" })
         : await playersApi.completeJourneyNode(dbPlayerId, { nodeId: row.id, confirmation: "COMPLETE JOURNEY NODE", confirmedBuild: unverifiedJourneyBuild });
       const changed = Number(response.result?.updatedRows ?? response.result?.deletedRows ?? 1);
-      playerAdmin_showResult(key, `${row.name} was completed for ${playerName}.`, "success");
-      playerAdmin_addLog(`Complete ${row.category}`, row.rawName || row.id, String(changed), "Succeeded");
+      const granted = Number(response.result?.recipesGranted ?? 0);
+      const locked = Number(response.result?.recipesSkippedLocked ?? 0);
+      const outcome = granted || locked
+        ? `Completed. Recipe rewards (${granted} granted, ${locked} locked).`
+        : `${row.name} was completed for ${playerName}.`;
+      playerAdmin_showResult(key, outcome, locked ? "neutral" : "success");
+      playerAdmin_addLog(`Complete ${row.category}`, row.rawName || row.id, String(changed), outcome);
       await playerAdmin_loadJourneyRows();
     } catch (error) {
       const message = friendlyInlineError(error);
@@ -985,7 +990,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   async function playerAdmin_resetJourney(row: JourneyRow) {
     const key = `journey:${row.category}:${row.id}`;
     onError("");
-    if (!(await confirmAction(`Reset "${row.name}" for ${playerName}? The player must be fully offline. Rewards already granted are kept, and a consumed Contract item cannot be recreated.`, {
+    const resetNote = row.category === "Contract"
+      ? "Learned skills are kept. Consumed contract items are not restored."
+      : "Previously granted rewards are kept.";
+    if (!(await confirmAction(`Reset "${row.name}" for ${playerName}? The player must be fully offline. ${resetNote}`, {
       title: "Reset Journey Node",
       confirmLabel: "Reset",
       danger: true,
@@ -997,9 +1005,11 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const response = row.category === "Tutorial"
         ? await playersApi.resetTutorial(dbPlayerId, { tutorialId: row.id, confirmation: "RESET TUTORIAL" })
         : await playersApi.resetJourneyNode(dbPlayerId, { nodeId: row.id, confirmation: "RESET JOURNEY NODE", confirmedBuild: unverifiedJourneyBuild });
-      const changed = Number(response.result?.updatedRows || response.result?.deletedRows || 0);
-      playerAdmin_showResult(key, `${row.name} was reset for ${playerName}.`, "neutral");
-      playerAdmin_addLog(`Reset ${row.category}`, row.rawName || row.id, String(changed), "Succeeded");
+      const contract = response.result?.contract === true;
+      const changed = Number(contract ? response.result?.tagsRemoved : response.result?.updatedRows || response.result?.deletedRows || 0);
+      const outcome = contract && changed === 0 ? "No contract progress to reset." : `${row.name} was reset for ${playerName}.`;
+      playerAdmin_showResult(key, outcome, "neutral");
+      playerAdmin_addLog(`Reset ${row.category}`, row.rawName || row.id, String(changed), outcome);
       await playerAdmin_loadJourneyRows();
     } catch (error) {
       const message = friendlyInlineError(error);

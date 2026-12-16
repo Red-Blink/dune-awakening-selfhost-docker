@@ -11174,7 +11174,7 @@ export async function completeJourneyNode(db, id, { nodeId }, journeyTagsData = 
       const removed = await applyDirectJourneyTags(tx, player, removeTags, "remove", schema.tagIdColumn, tagIdentityId);
       const changedTags = [...tagResult.changedTags, ...removed.changedTags];
       if (changedTags.length) await changeJourneyCard(tx, player, schema, null, true, changedTags);
-      const skillsGranted = await mutateContractSkills(tx, player.actorId, skills, "add");
+      const skillsGranted = await grantContractSkills(tx, player.actorId, skills);
       const dismissedContracts = await dismissActiveContracts(tx, player.actorId, contractShortNames(safeNodeId, journeyTagsData));
       const trackedContractCleared = await clearDanglingTrackedContract(tx, player.actorId);
       return { ok: true, player, nodeId: safeNodeId, updatedRows: 0, tagsApplied: tags.length, tagsRemoved: removeTags.length,
@@ -11218,12 +11218,14 @@ export async function resetJourneyNode(db, id, { nodeId }, journeyTagsData = {})
     const tagIdentityId = playerJourneyIdentity(player, schema.tagIdColumn);
     if (isContractNode(safeNodeId, journeyTagsData)) {
       const tags = contractTagsForNode(safeNodeId, journeyTagsData);
-      const skills = catalogStrings(journeyTagsData?.contract_skill_grants?.[safeNodeId]);
       const removed = await applyDirectJourneyTags(tx, player, tags, "remove", schema.tagIdColumn, tagIdentityId);
       if (removed.changedTags.length) await changeJourneyCard(tx, player, schema, null, false, removed.changedTags);
-      const skillsRemoved = await mutateContractSkills(tx, player.actorId, skills, "remove");
-      return { ok: true, player, nodeId: safeNodeId, updatedRows: 0, tagsRemoved: tags.length, skillsRemoved, contract: true,
-        message: "Contract flags were reset for the next login. A contract item already consumed by completion is not recreated." };
+      // A skill can predate this contract or be shared with another one. Its rank cannot establish its source.
+      const tagsRemoved = removed.changedTags.length;
+      return { ok: true, player, nodeId: safeNodeId, updatedRows: 0, tagsRemoved, skillsRemoved: 0, contract: true,
+        message: tagsRemoved
+          ? "Contract progress was reset for the next login. Learned skills are kept. Consumed contract items are not restored."
+          : "No contract progress to reset." };
     }
     if (Object.hasOwn(journeyCards, safeNodeId)) return changeJourneyCard(tx, player, schema, safeNodeId, false);
     const journeyIdColumn = quoteIdentifier(schema.journeyIdColumn);
@@ -17010,19 +17012,14 @@ async function grantJourneyTechRecipe(db, actorId, recipeId) {
   return changed;
 }
 
-async function mutateContractSkills(db, actorId, skills, mode) {
+async function grantContractSkills(db, actorId, skills) {
   let changed = 0;
   for (const skill of skills) {
     const key = `(TagName="${skill}")`;
-    const result = mode === "add"
-      ? await db.query(`update dune.fgl_entities fe
-          set components = jsonb_set(fe.components, array['FLevelComponent','1','ModuleData',$2], '{"SkillPointsSpent":1}'::jsonb, true)
-          where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
-            and coalesce((fe.components->'FLevelComponent'->1->'ModuleData'->$2->>'SkillPointsSpent')::int, 0) < 1`, [actorId, key])
-      : await db.query(`update dune.fgl_entities fe
-          set components = jsonb_set(fe.components, array['FLevelComponent','1','ModuleData'], (fe.components->'FLevelComponent'->1->'ModuleData') - $2)
-          where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
-            and coalesce((fe.components->'FLevelComponent'->1->'ModuleData'->$2->>'SkillPointsSpent')::int, 0) <= 1`, [actorId, key]);
+    const result = await db.query(`update dune.fgl_entities fe
+      set components = jsonb_set(fe.components, array['FLevelComponent','1','ModuleData',$2], '{"SkillPointsSpent":1}'::jsonb, true)
+      where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
+        and coalesce((fe.components->'FLevelComponent'->1->'ModuleData'->$2->>'SkillPointsSpent')::int, 0) < 1`, [actorId, key]);
     changed += Number(result.rowCount || 0);
   }
   return changed;
