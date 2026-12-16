@@ -8515,7 +8515,7 @@
     "All Groups": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 156,
+        "line": 159,
         "nearby": [
           "Unlocks",
           "Building Set Group",
@@ -8827,7 +8827,7 @@
     "Already owned. No duplicate token was granted.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 107,
+        "line": 110,
         "nearby": [
           "Requires",
           "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.",
@@ -8839,7 +8839,7 @@
     "Already pending in the player's inventory. No duplicate token was granted.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 109,
+        "line": 112,
         "nearby": [
           "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.",
           "Already owned. No duplicate token was granted.",
@@ -12996,7 +12996,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 88,
+        "line": 91,
         "nearby": [
           "Grant Building Set",
           "Grant",
@@ -13008,7 +13008,7 @@
     "Building Set Group": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 155,
+        "line": 158,
         "nearby": [
           "of",
           "Unlocks",
@@ -13040,7 +13040,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 143,
+        "line": 146,
         "nearby": [
           "Token delivery verified. Reload after Dune processes it to confirm the building unlock.",
           "Queued in the player's inventory. Dune will process it on the next login.",
@@ -20930,7 +20930,7 @@
     "Delivered": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Owned",
           "Pending",
@@ -20972,7 +20972,7 @@
     "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 145,
+        "line": 148,
         "nearby": [
           "Queued in the player's inventory. Dune will process it on the next login.",
           "Building Sets",
@@ -25878,7 +25878,7 @@
     "Filter Building Sets": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 150,
+        "line": 153,
         "nearby": [
           "This game database cannot report building-set ownership. Grants are disabled to prevent duplicate or misleading entries.",
           "Filter by name, item ID, group, or status",
@@ -25946,7 +25946,7 @@
     "Filter by name, item ID, group, or status": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 150,
+        "line": 153,
         "nearby": [
           "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.",
           "This game database cannot report building-set ownership. Grants are disabled to prevent duplicate or misleading entries.",
@@ -28462,7 +28462,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 86,
+        "line": 89,
         "nearby": [
           "Grant Experimental Building Set",
           "Grant Building Set",
@@ -28472,7 +28472,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Delivered",
           "Unavailable"
@@ -28555,7 +28555,7 @@
     "Grant Building Set": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 85,
+        "line": 88,
         "nearby": [
           "Grant Experimental Building Set",
           "Grant",
@@ -28611,7 +28611,7 @@
     "Grant Experimental Building Set": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 85,
+        "line": 88,
         "nearby": [
           "Grant Building Set",
           "Grant"
@@ -28758,10 +28758,10 @@
     "Granting...": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
-          "Pending Login",
           "Recorded",
+          "View Only",
           "Owned"
         ]
       },
@@ -31317,7 +31317,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 89,
+        "line": 92,
         "nearby": [
           "Grant",
           "Building Set",
@@ -33441,7 +33441,7 @@
     "Loading building sets...": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 167,
+        "line": 170,
         "nearby": [
           "Loading...",
           "Reload",
@@ -34461,7 +34461,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 160,
+        "line": 163,
         "nearby": [
           "All Groups",
           "Show Experimental",
@@ -37862,7 +37862,7 @@
     "No building sets match this filter.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 167,
+        "line": 170,
         "nearby": [
           "Reload",
           "Loading building sets...",
@@ -41714,7 +41714,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Granting...",
           "Recorded",
@@ -42852,7 +42852,7 @@
     "Pending": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Recorded",
           "Owned",
@@ -42894,12 +42894,12 @@
     "Pending Login": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 179,
+        "line": 182,
         "nearby": [
           "Loading building sets...",
           "No building sets match this filter.",
           "Recorded",
-          "Granting..."
+          "View Only"
         ]
       },
       {
@@ -45768,7 +45768,7 @@
     "Queued in the player's inventory. Dune will process it on the next login.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 114,
+        "line": 117,
         "nearby": [
           "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.",
           "Token delivery verified. Reload after Dune processes it to confirm the building unlock.",
@@ -46565,17 +46565,19 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 179,
+        "line": 182,
         "nearby": [
           "No building sets match this filter.",
           "Pending Login",
+          "View Only",
           "Granting..."
         ]
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
+          "View Only",
           "Granting...",
           "Owned",
           "Pending"
@@ -46597,7 +46599,7 @@
     "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 106,
+        "line": 109,
         "nearby": [
           "Item ID",
           "Requires",
@@ -47850,7 +47852,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 160,
+        "line": 163,
         "nearby": [
           "Show Experimental",
           "Loading...",
@@ -48845,7 +48847,7 @@
     "Requires": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 90,
+        "line": 93,
         "nearby": [
           "Building Set",
           "Item ID",
@@ -56625,7 +56627,7 @@
     "Show Experimental": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 159,
+        "line": 162,
         "nearby": [
           "Building Set Group",
           "All Groups",
@@ -62288,7 +62290,7 @@
     "This game database cannot report building-set ownership. Grants are disabled to prevent duplicate or misleading entries.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 147,
+        "line": 150,
         "nearby": [
           "Building Sets",
           "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.",
@@ -62905,7 +62907,7 @@
     "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 112,
+        "line": 115,
         "nearby": [
           "Already owned. No duplicate token was granted.",
           "Already pending in the player's inventory. No duplicate token was granted.",
@@ -62917,7 +62919,7 @@
     "Token delivery verified. Reload after Dune processes it to confirm the building unlock.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 113,
+        "line": 116,
         "nearby": [
           "Already pending in the player's inventory. No duplicate token was granted.",
           "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.",
@@ -63860,7 +63862,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Pending",
           "Delivered",
@@ -64398,7 +64400,7 @@
     "Unlocks": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 152,
+        "line": 155,
         "nearby": [
           "Clear",
           "of",
@@ -66280,6 +66282,15 @@
       }
     ],
     "View Only": [
+      {
+        "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
+        "line": 190,
+        "nearby": [
+          "Pending Login",
+          "Recorded",
+          "Granting..."
+        ]
+      },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
         "line": 221,
