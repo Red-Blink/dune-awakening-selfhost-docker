@@ -36,6 +36,7 @@ import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups,
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
+import { activityResponse, collectGmActivity, gateInstalled } from "./gmActivity.js";
 import { buildMapStatusResponse, buildMapsListResponse, buildServerStatusResponse, parseBackupAutoStatus, parseBackupListRows, parseSystemBackupAutoStatus } from "./statusParsers.js";
 import { assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
 import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
@@ -826,7 +827,6 @@ async function handleApi(req, res) {
   if (isPublicOrMeshI18nRoute(path, req.method)) {
     return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
   }
-
   // Runs BEFORE requireAuth: that couples session lookup with a CSRF check,
   // and CSRF does not apply to bearer auth. Returns null when there is no
   // bearer header so cookie requests fall through untouched; an invalid one
@@ -1724,6 +1724,25 @@ async function handleApi(req, res) {
   if (path === "/api/settings/experimental-tanks" && req.method === "POST") {
     return task(req, res, "settings", "experimentalTanksApply", await readJson(req));
   }
+  // --- GM Ingame Console (experimental feature) ---------------------------
+  if (path === "/api/gm-console/status" && req.method === "GET") return gmConsoleJson(res, "gmConsoleStatus");
+  if (path === "/api/gm-console/whitelist" && req.method === "GET") return gmConsoleJson(res, "gmConsoleWhitelistList");
+  if (path === "/api/gm-console/client-status" && req.method === "GET") return gmConsoleJson(res, "gmConsoleClientStatus");
+  if (path === "/api/gm-console/client-setup" && req.method === "GET") return gmConsoleClientSetupRoute(res);
+  if (path === "/api/gm-console/client-files.zip" && req.method === "GET") return gmConsoleClientDownloadRoute(res);
+  if (path === "/api/gm-console/player-lookup" && req.method === "GET") {
+    return gmConsoleJson(res, "gmConsolePlayerLookup", { fls: url.searchParams.get("fls") || "" });
+  }
+  if (path === "/api/gm-console/whitelist" && req.method === "POST") {
+    if (!applyMutationRateLimit(req, res, "gm-console.whitelist")) return;
+    const body = await readJson(req);
+    return gmConsoleJson(res, "gmConsoleWhitelistAdd", { fls: body.fls, force: body.force === true }, req, "gm-console.whitelist-add");
+  }
+  if (path === "/api/gm-console/whitelist" && req.method === "DELETE") {
+    if (!applyMutationRateLimit(req, res, "gm-console.whitelist")) return;
+    return gmConsoleJson(res, "gmConsoleWhitelistRemove", { fls: url.searchParams.get("fls") || "" }, req, "gm-console.whitelist-remove");
+  }
+  if (path === "/api/gm-console/activity" && req.method === "GET") return gmActivityRoute(res);
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req)));
   if (path === "/api/i18n/translate" && req.method === "POST") return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
@@ -2276,6 +2295,90 @@ async function commandJson(res, operation, payload = {}) {
   const args = buildDuneArgs(operation, payload);
   const result = await readCommandCache.run(JSON.stringify(args), () => runDune(config, args));
   return json(res, 200, { operation, stdout: result.stdout, stderr: result.stderr, exitCode: result.code });
+}
+
+// GM Ingame Console: run a gm-console operation and return its JSON stdout.
+// gm-console.sh always exits 0 and prints exactly one JSON object whose "ok"
+// flag carries logical success; no secret ever appears in that output, so we
+// skip output redaction (it would otherwise risk mangling the JSON).
+async function runGmConsoleJson(args) {
+  const result = await runDune(config, args, { redactOutput: false });
+  return JSON.parse(String(result.stdout || "").trim() || "{}");
+}
+
+// GM activity: the gate's activity files in each map's Saved folder, re-read
+// only when a file changed.
+function gmActivityRoute(res) {
+  const installed = !config.mockMode && gateInstalled(config.repoRoot);
+  let events = [];
+  let error = null;
+  if (installed) {
+    try {
+      events = collectGmActivity(config.repoRoot);
+    } catch {
+      error = "The GM activity files could not be read.";
+    }
+  }
+  return json(res, 200, { ok: true, installed, collectedAt: new Date().toISOString(), error, ...activityResponse(events) });
+}
+
+async function gmConsoleJson(res, operation, payload = {}, req = null, auditAction = null) {
+  if (config.mockMode) return json(res, 200, { ok: true, mock: true, operation });
+  let args;
+  try {
+    args = buildDuneArgs(operation, payload);
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err instanceof Error ? err.message : "The request is not valid." });
+  }
+  let parsed;
+  try {
+    parsed = await runGmConsoleJson(args);
+  } catch (err) {
+    parsed = { ok: false, error: err instanceof Error ? err.message : "GM console command failed." };
+  }
+  if (req && auditAction) {
+    audit(config, req, auditAction, { ok: parsed.ok === true });
+  }
+  return json(res, parsed.ok === true ? 200 : 422, parsed);
+}
+
+function gmConsoleClientSetupRoute(res) {
+  const file = join(config.repoRoot, "runtime/gm-console/CLIENT-SETUP-EN.md");
+  try {
+    const markdown = readFileSync(file, "utf8");
+    return json(res, 200, { ok: true, markdown });
+  } catch {
+    return json(res, 200, { ok: true, markdown: "" });
+  }
+}
+
+// The client package (UE4SS + the in-game GM interface) is the same for every
+// player; access is decided by the server's whitelist, not by the package.
+async function gmConsoleClientDownloadRoute(res) {
+  let pack;
+  try {
+    pack = await runGmConsoleJson(buildDuneArgs("gmConsolePack"));
+  } catch (err) {
+    return json(res, 503, { ok: false, error: err instanceof Error ? err.message : "Could not build the client archive." });
+  }
+  if (!pack.ok || !pack.path) {
+    return json(res, 404, { ok: false, error: pack.error || "The client payload is not staged on this server yet." });
+  }
+  const zipPath = join(config.repoRoot, pack.path);
+  let stats;
+  try {
+    stats = statSync(zipPath);
+    if (!stats.isFile()) throw new Error("not a file");
+  } catch {
+    return json(res, 404, { ok: false, error: "The client archive could not be found after packing." });
+  }
+  res.writeHead(200, withSecurityHeaders({
+    "Content-Type": "application/zip",
+    "Content-Length": String(stats.size),
+    "Content-Disposition": 'attachment; filename="dune-gm-ingame-console-client.zip"',
+    "Cache-Control": "no-store"
+  }));
+  createReadStream(zipPath).pipe(res);
 }
 
 async function mapsListRoute(res, url) {

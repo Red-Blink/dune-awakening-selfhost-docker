@@ -10225,3 +10225,129 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .maps-overview-actions > button { flex: 1 1 auto; }
   .maps-search, .maps-search input { width: 100%; }
 }
+
+/* ===========================================================================
+   Experimental Features -> GM Ingame Console
+   Community add-on panel. Uses existing theme tokens so it themes in every skin.
+   =========================================================================== */
+.experimental-panel .panel-header { margin-bottom: 8px; }
+.experimental-tab-body { margin-top: 16px; }
+
+.gm-console { display: grid; gap: 22px; }
+.gm-console .gm-section { display: grid; gap: 12px; }
+.gm-console .gm-section > h4 { margin: 0; color: var(--title); font-size: 17px; }
+.gm-console .gm-section > h5 { margin: 0 0 4px; color: var(--text-strong); font-size: 14px; }
+.gm-ok-text { color: var(--success-text); font-weight: 600; }
+.gm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.spin { animation: gm-spin 1s linear infinite; }
+@keyframes gm-spin { to { transform: rotate(360deg); } }
+
+/* Status card (requirement: show integrated + active/disabled) */
+.gm-status-card { border: 2px solid var(--border-strong); border-radius: 12px; background: var(--panel-soft); padding: 16px; display: grid; gap: 14px; }
+.gm-status-card.active { border-color: var(--success); }
+.gm-status-card.idle { border-color: var(--warning); }
+.gm-status-card.absent { border-color: var(--danger); }
+.gm-status-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.gm-status-head h4 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--title); }
+.gm-status-headline { margin: 4px 0 0; font-weight: 600; color: var(--muted-warm); }
+.gm-status-card.active .gm-status-headline { color: var(--success-text); }
+.gm-status-card.absent .gm-status-headline { color: var(--danger-text); }
+.gm-refresh { background: transparent; border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px; color: var(--text); cursor: pointer; }
+.gm-status-dots { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.gm-status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-warm); }
+.gm-status-dot.ok { color: var(--success-text); }
+.gm-status-dot.off { color: var(--danger-text); }
+.gm-status-dot.warn { color: var(--warning); }
+.gm-status-meta { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.gm-status-meta div { display: grid; }
+.gm-status-meta dt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-faint); }
+.gm-status-meta dd { margin: 0; font-weight: 600; color: var(--text-strong); }
+
+/* Guide */
+.gm-guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.gm-guide-grid article { border: 1px solid var(--border); border-radius: 10px; background: var(--panel-muted); padding: 12px; }
+.gm-guide-grid p { margin: 0; color: var(--muted-warm); font-size: 13px; }
+.gm-warning { display: flex; align-items: center; gap: 8px; color: var(--warning); font-size: 13px; margin: 0; }
+
+/* Screenshot gallery */
+.gm-shot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.gm-shot { margin: 0; display: grid; gap: 6px; }
+.gm-shot-button { padding: 0; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; background: var(--panel-muted); cursor: zoom-in; }
+.gm-shot-button img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.gm-shot figcaption { display: grid; gap: 2px; font-size: 12px; }
+.gm-shot figcaption strong { color: var(--text-strong); }
+.gm-shot figcaption span { color: var(--muted-warm); }
+.gm-lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: grid; place-items: center; z-index: 1000; padding: 24px; cursor: zoom-out; }
+.gm-lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+
+/* Download + buttons */
+.gm-primary { display: inline-flex; align-items: center; gap: 8px; }
+.gm-download-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.gm-doc { border: 1px solid var(--border); border-radius: 10px; background: var(--panel-muted); padding: 8px 12px; }
+.gm-doc summary { cursor: pointer; font-weight: 600; color: var(--text-strong); }
+.gm-markdown { margin-top: 8px; max-width: 860px; font-size: 13px; line-height: 1.55; color: var(--muted-warm); }
+.gm-markdown h5 { margin: 4px 0 8px; font-size: 16px; color: var(--title); }
+.gm-markdown h6 { margin: 14px 0 6px; font-size: 14px; color: var(--text-strong); }
+.gm-markdown p, .gm-markdown blockquote { margin: 0 0 8px; }
+.gm-markdown strong { color: var(--text-strong); }
+.gm-markdown ul, .gm-markdown ol { margin: 0 0 8px; padding-left: 20px; }
+.gm-markdown li { margin: 2px 0; }
+.gm-markdown li > ul, .gm-markdown li > ol { margin: 2px 0 0; }
+.gm-markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--panel); overflow-wrap: anywhere; }
+.gm-markdown pre { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel); overflow-x: auto; }
+.gm-markdown pre code { padding: 0; background: none; white-space: pre; }
+.gm-markdown blockquote { padding: 4px 10px; border-left: 3px solid var(--warning); border-radius: 0; color: var(--text-strong); }
+.gm-markdown hr { border: 0; border-top: 1px solid var(--border); margin: 10px 0; }
+
+/* Whitelist */
+.gm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gm-add-row input { flex: 1 1 220px; min-width: 180px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.gm-add-row button { display: inline-flex; align-items: center; gap: 6px; }
+.gm-lookup { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 0; }
+.gm-lookup.found { color: var(--success-text); }
+.gm-lookup.missing { color: var(--warning); }
+.gm-wl-table { display: grid; gap: 2px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.gm-wl-head, .gm-wl-row { display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(120px, 1.4fr) minmax(70px, .7fr) 44px; align-items: center; gap: 8px; padding: 8px 12px; }
+.gm-wl-head { background: var(--panel-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-faint); }
+.gm-wl-row { border-top: 1px solid var(--border); }
+.gm-wl-empty { padding: 12px; margin: 0; }
+.gm-online.on { color: var(--success-text); font-weight: 600; }
+.gm-online.off { color: var(--text-faint); }
+.gm-icon-danger { background: transparent; border: none; color: var(--danger-text); cursor: pointer; padding: 4px; }
+
+@media (max-width: 640px) {
+  .gm-wl-head { display: none; }
+  .gm-wl-row { grid-template-columns: 1fr auto; grid-template-areas: "fls remove" "name name" "status status"; }
+  .gm-wl-row > :nth-child(1) { grid-area: fls; }
+  .gm-wl-row > :nth-child(2) { grid-area: name; }
+  .gm-wl-row > :nth-child(3) { grid-area: status; }
+  .gm-wl-row > :nth-child(4) { grid-area: remove; }
+}
+
+/* GM Ingame Console: activity log (adapted from drkshrk's dune2 build) */
+.gm-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.gm-section-head h4 { margin: 0; color: var(--title); font-size: 17px; }
+.gm-player-list { display: grid; gap: 10px; }
+.gm-player-card { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.gm-player-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.gm-player-name { color: var(--text-strong); font-weight: 600; }
+.gm-player-meta { font-size: 12.5px; color: var(--muted-warm); }
+.gm-switch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gm-switch-label { font-size: 12px; color: var(--text-faint); min-width: 150px; }
+.gm-switch { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--warning); color: var(--warning); }
+.gm-switch.inferred { border-style: dashed; }
+.gm-switch-none { font-size: 12.5px; color: var(--text-faint); }
+.gm-log { display: grid; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.gm-log-head, .gm-log-row { display: grid; grid-template-columns: 120px minmax(90px, 1fr) minmax(90px, .8fr) minmax(0, 2.4fr); align-items: center; gap: 8px; padding: 7px 12px; font-size: 13px; }
+.gm-log-head { background: var(--panel-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-faint); }
+.gm-log-row { border-top: 1px solid var(--border); }
+.gm-log-row > span { min-width: 0; overflow-wrap: anywhere; }
+.gm-log-row .gm-faint { color: var(--muted-warm); }
+.gm-log-row.granted .gm-log-what { color: var(--success-text); }
+.gm-log-row.refused { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.gm-log-row.refused .gm-log-what { color: var(--danger-text); }
+@media (max-width: 640px) {
+  .gm-log-head { display: none; }
+  .gm-log-row { grid-template-columns: 1fr 1fr; }
+  .gm-log-row > .gm-log-what { grid-column: 1 / -1; }
+}

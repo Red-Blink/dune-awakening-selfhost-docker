@@ -1,0 +1,2 @@
+# Keep this folder; the real client payload is staged here by the operator.
+# Binaries are intentionally not committed (third-party UE4SS, licence-bundled).

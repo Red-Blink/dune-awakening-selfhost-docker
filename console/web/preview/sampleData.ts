@@ -5,6 +5,7 @@ import { operationsData, mapNames, mapMemoryRows } from './data/operations';
 import { landsraadData } from './data/landsraad';
 import { communityData } from './data/community';
 import { liveMapData } from './data/liveMap';
+import { gmConsoleData } from './data/gmConsole';
 const now = () => new Date().toISOString();
 const containers=['dune-postgres','dune-rmq-admin','dune-rmq-game','dune-text-router','dune-director','dune-server-gateway',...mapNames.map(map=>'dune-server-'+map.toLowerCase())];
 const status=['=== Dune status ===','Overall: READY','Title: Docker Community','Region: Europe','Mode: Public','Population: 4/60','','=== Containers ===','SERVICE STATUS',...containers.map(name=>name+' Up 2 days'),'','=== Listeners ===','CHECK PORT STATUS','Postgres localhost 15432/tcp OK','Director 11717/tcp OK','TextRouter 5059/tcp OK','RabbitMQ game 31982/tcp OK','','=== Database ===','World partitions: '+mapNames.length,'','=== Game servers ===','MAP STATE UPTIME',...mapNames.map(map=>map+' READY Up 2 days'),'','=== Funcom/FLS summary ===','Director heartbeat: OK','Population declaration: OK','Max capacity declaration: OK','Gateway DB monitoring: OK'].join('\n');
@@ -12,7 +13,7 @@ const readiness=[...containers.map(name=>'OK container '+name),'OK world_partiti
 const output=(stdout:string)=>({stdout,stderr:'',exitCode:0,sampledAt:now()});
 export const sampleLogs=['[Info] Docker Community is ready.','[Info] Director heartbeat acknowledged.','[Info] Hagga Basin: 3 explorers online.','[Info] Deep Desert: 1 explorer online.','[Info] Community expedition reminder delivered.','[Info] Desert Starter Pack delivered to Aster Vale.','[Info] Map memory balanced: '+mapNames.length+' servers within budget.','[Info] Scheduled market refresh completed: 24 orders.','[Info] Database backup completed: 1.79 MB.','[Info] All services passed the readiness check.','[Info] Sample log — no live server is connected.'].join('\n');
 export function sampleResponse(url:URL):unknown {
- for (const handler of [liveMapData,worldData,playerData,operationsData,landsraadData,communityData]) {
+ for (const handler of [liveMapData,worldData,playerData,operationsData,landsraadData,communityData,gmConsoleData]) {
   const response=handler(url);if(response!==undefined)return response;
  }
  const path=url.pathname;

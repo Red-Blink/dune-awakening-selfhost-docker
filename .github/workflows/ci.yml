@@ -141,6 +141,8 @@ jobs:
           python3 tests/test_experimental_tanks.py
           python3 tests/test_tank_scoped_module_ids.py
           python3 tests/test_admin_spawn_freshness.py
+      - name: Test the GM gate hook health check
+        run: python3 tests/test_fls_gm_gate_health.py
       - name: Test database updater role restoration
         run: bash tests/update-db-role-privilege-test.sh
       - name: Test the security-checks script's fail-closed behaviour

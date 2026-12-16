@@ -210,6 +210,11 @@ case "$cmd" in
     runtime/scripts/experimental-tanks.sh "${@:2}"
     ;;
 
+  gm-console)
+    shift || true
+    runtime/scripts/gm-console.sh "$@"
+    ;;
+
   manager|menu)
     cat <<'EOF'
 The interactive CLI manager has moved to Dune Docker Console.
@@ -578,6 +583,7 @@ Usage:
   dune maps set <map> <dynamic|always-on|overmap-active|disabled>
   dune maps reconcile
   dune deepdesert dual [status|enable|disable|bootstrap|repair]
+  dune gm-console [status|player-lookup <fls>|whitelist-list|whitelist-add <fls>|whitelist-remove <fls>|client-status|pack]
   dune coriolis [status|scan-once]
   dune admin login-queues [--all]
   dune admin repair-login-queue <player-fls-id|queue-name> [--yes] [--force]

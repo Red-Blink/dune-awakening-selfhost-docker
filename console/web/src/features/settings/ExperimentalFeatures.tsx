@@ -54,8 +54,7 @@ export function ExperimentalFeatures({ confirmAction }: { confirmAction: Confirm
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
     finally { setSubmitting(false); }
   }
-  return <section className="experimental-features-section" aria-labelledby="experimental-features-title">
-    <h3 id="experimental-features-title">Experimental Features</h3>
+  return <section className="experimental-features-section" aria-label="Regis Tanks">
     <div className="experimental-features-grid">
     <article className={`experimental-feature-card ${!status ? "loading" : displayedEnabled ? "enabled" : "disabled"}`} aria-labelledby="regis-tanks-title" aria-busy={busy}>
       <img className="experimental-feature-image" src="/images/features/regis-tank.jpg" alt="Regis Tanks in the desert" width={1672} height={941} />

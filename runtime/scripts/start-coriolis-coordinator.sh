@@ -38,8 +38,14 @@ if [ "${DUNE_CORIOLIS_COORDINATOR_ENABLED:-1}" = "0" ]; then
   echo "Coriolis Coordinator is disabled."
   exit 0
 fi
-if [ "$HOST_UID" = "0" ] && [ "$REPO_UID" != "0" ]; then HOST_UID="$REPO_UID"; fi
-if [ "$HOST_GID" = "0" ] && [ "$REPO_GID" != "0" ]; then HOST_GID="$REPO_GID"; fi
+# Run as the checkout owner only when the permission repair above left
+# runtime/ to that owner too. With DUNE_HOST_UID=0 exported from .env the
+# repair hands runtime/ to root, and a container started as the checkout owner
+# could then not write runtime/generated.
+RUNTIME_UID="$(stat -c '%u' runtime 2>/dev/null || echo "$REPO_UID")"
+RUNTIME_GID="$(stat -c '%g' runtime 2>/dev/null || echo "$REPO_GID")"
+if [ "$HOST_UID" = "0" ] && [ "$REPO_UID" != "0" ] && [ "$RUNTIME_UID" = "$REPO_UID" ]; then HOST_UID="$REPO_UID"; fi
+if [ "$HOST_GID" = "0" ] && [ "$REPO_GID" != "0" ] && [ "$RUNTIME_GID" = "$REPO_GID" ]; then HOST_GID="$REPO_GID"; fi
 if [ -z "$DOCKER_SOCK_GID" ] && [ -S /var/run/docker.sock ]; then
   DOCKER_SOCK_GID="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || true)"
 fi

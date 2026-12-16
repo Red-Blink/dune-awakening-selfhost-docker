@@ -1,0 +1,4 @@
+# Allowed Funcom Live Services (FLS) IDs for in-game GM/Mod Menu elevation.
+# Format: one 16-char FLS ID per line (case-insensitive; lines starting with # are ignored).
+# Add one line per authorized admin/tester, e.g.:
+# AABBCCDDEEFF0011

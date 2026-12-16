@@ -5,7 +5,6 @@ import { SecretInput } from "../../components/SecretInput";
 import { InfoTooltip, KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
 import { firstDefined, formatUiSentence, friendlyColumnName } from "../../lib/display";
 import { ApiKeysSection } from "./ApiKeysSection";
-import { ExperimentalFeatures } from "./ExperimentalFeatures";
 import { EncryptedApiSection } from "./EncryptedApiSection";
 import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
@@ -348,9 +347,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
       {shows("settings.runtime") && <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
         <RuntimeSettingsSummary settings={settings} />
       </LayoutWidget>}
-      {shows("settings.access") && <LayoutWidget id="settings.access" widgetTitle="Console Access & Experimental Features">
+      {shows("settings.access") && <LayoutWidget id="settings.access" widgetTitle="Console Access">
         <ConsoleAccessNotice status={settings?.consoleAccess as ConsoleAccessStatus | undefined} confirmAction={confirmAction} onConfirmed={refresh} />
-        <ExperimentalFeatures confirmAction={confirmAction} />
       </LayoutWidget>}
       {shows("settings.webPort") && <LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
         <div className={`playerAdmin_toggle settings-web-port-toggle ${webPortOpen ? "open" : ""}`}>

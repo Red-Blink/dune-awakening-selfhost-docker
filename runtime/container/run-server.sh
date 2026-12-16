@@ -63,6 +63,8 @@ main() {
     launch_script=/home/dune/server/DuneSandbox/Saved/dune-launch.sh
     {
         printf '#!/bin/bash\n'
+        # Optional FLS GM gate (patches/fls-gm-gate): loaded only when its .so is staged.
+        printf 'if [ -f /opt/dune-local/libdune_fls_gm_gate.so ]; then export LD_PRELOAD=/opt/dune-local/libdune_fls_gm_gate.so; fi\n'
         printf 'exec '
         printf '%q ' /home/dune/server/DuneSandboxServer.sh "${server_args[@]}"
         printf '\n'

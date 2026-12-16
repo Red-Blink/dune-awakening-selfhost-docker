@@ -58,6 +58,7 @@ export const DEFAULT_NAVIGATION_GROUPS: NavGroupConfig[] = [
       { tab: "Logs" },
       { tab: "Chat" },
       { tab: "Settings" },
+      { tab: "Experimental Features" },
     ],
   },
   {
@@ -118,7 +119,7 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
       { id: "settings.publicProfile", title: String("Public Listing Profile"), span: 6, hidden: false },
       { id: "settings.serverStartup", title: String("Server Startup"), span: 6, hidden: false },
       { id: "settings.runtime", title: String("Runtime Configuration & Files"), span: 12, hidden: false },
-      { id: "settings.access", title: String("Console Access & Experimental Features"), span: 12, hidden: false },
+      { id: "settings.access", title: String("Console Access"), span: 12, hidden: false },
       { id: "settings.webPort", title: String("Web Console Port"), span: 6, hidden: false },
       { id: "settings.password", title: String("Login Password"), span: 6, hidden: false },
       { id: "settings.encryptedApi", title: String("Encrypted API Access"), span: 6, hidden: false },
@@ -228,6 +229,14 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
     gap: 16,
     widgets: [
       { id: "panel.carePackage", title: String("Care Package Delivery"), span: 12, hidden: false, sourcePage: "Care Package" },
+    ],
+  },
+  "Experimental Features": {
+    page: "Experimental Features",
+    columns: 12,
+    gap: 16,
+    widgets: [
+      { id: "panel.experimental", title: String("Experimental Features"), span: 12, hidden: false, sourcePage: "Experimental Features" },
     ],
   },
   Addons: {
@@ -450,6 +459,7 @@ export const BUILTIN_SKIN_PRESETS: DuneSkinProfile[] = [
           { tab: "Updates" },
           { tab: "Chat" },
           { tab: "Settings" },
+          { tab: "Experimental Features" },
         ],
       },
       {
