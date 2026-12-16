@@ -266,7 +266,7 @@ describe("credential-state robustness (, , )", () => {
     const retry = await screen.findByRole("button", { name: "Try again" });
     fail = false;
     fireEvent.click(retry);
-    expect(await screen.findByLabelText("Expand Two-Factor Authentication")).toBeTruthy();
+    expect(await screen.findByLabelText(/Expand Two[- ]Factor Authentication/)).toBeTruthy();
     expect(screen.queryByText(/could not check your two-factor status/i)).toBeNull();
   });
 
