@@ -87,7 +87,7 @@ test("ordinary storage refuses typed-only grants and rolls back a mixed batch", 
       await assert.rejects(fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, item), /Item type not allowed/);
       await assert.rejects(giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, {
         items: [{ templateId: "ScrapMetal", quantity: 1 }, item]
-      }), /Nothing was given.*Item 2.*not allowed/);
+      }), { message: "Nothing was given. Item 2: Item type not allowed for fill operation" });
       assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
     }
   });

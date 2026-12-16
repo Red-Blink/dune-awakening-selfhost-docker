@@ -12944,7 +12944,7 @@ function planContainerBatch(entries, container, inventory, occupiedCount, curren
       requireBaseGrant(container.building_type, id, quantity);
       requireKnownVolumeForCappedContainer(id, inventory.max_item_volume);
     } catch (error) {
-      throw new Error(`${prefix}: ${error.message}`.replace(/^Nothing was given\. /, "Nothing was given. "));
+      throw new Error(`${prefix}: ${error.message}`);
     }
 
     const volumeFit = inventory.max_item_volume > 0 && volume > 0
