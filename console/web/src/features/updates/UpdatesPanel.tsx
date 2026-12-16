@@ -1,6 +1,7 @@
 import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Copy, LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { copyText } from "../../lib/clipboard";
 import { fetchConsoleAuthState } from "../../api/client";
 import { setupApi, type Task } from "../../api/setup";
 import { updatesApi, type QaBuild, type QaStatus, type StackUpdateProgress as StackUpdateRunProgress } from "../../api/updates";
@@ -27,6 +28,7 @@ import {
 
 type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 const STACK_UPDATE_REFRESH_SECONDS = 5;
+type ConsoleUpdateTask = Task & { failureProgress?: Pick<StackUpdateRunProgress, "percent" | "events"> };
 const STACK_UPDATE_EXPECTED_VERSION_KEY = "arrakis.stackUpdateExpectedVersion";
 
 type UpdatesPanelProps = {
@@ -62,7 +64,7 @@ export function UpdatesPanel({
   formatResultMessage
 }: UpdatesPanelProps) {
   const [gameUpdateTask, setGameUpdateTask] = useState<Task | null>(() => loadPersistedUpdateTask(GAME_UPDATE_TASK_KEY));
-  const [stackUpdateTask, setStackUpdateTask] = useState<Task | null>(() => loadPersistedUpdateTask(STACK_UPDATE_TASK_KEY));
+  const [stackUpdateTask, setStackUpdateTask] = useState<ConsoleUpdateTask | null>(() => loadPersistedUpdateTask(STACK_UPDATE_TASK_KEY));
   const [gameStatus, setGameStatus] = useState<Record<string, string>>(() => gameUpdateTask && !isTerminalTask(gameUpdateTask.status) ? { status: "Updating", current: "", latest: "", reason: "Game update is running." } : { status: "Not checked", current: "", latest: "", reason: "" });
   const [stackStatus, setStackStatus] = useState<Record<string, string>>(() => stackUpdateTask && !isTerminalTask(stackUpdateTask.status) ? { status: "Updating", current: "", latest: "", reason: "Console update is running." } : { status: "Not checked", current: "", latest: "", reason: "" });
   const [gameSteamcmdFixTask, setGameSteamcmdFixTask] = useState<Task | null>(null);
@@ -403,9 +405,10 @@ export function UpdatesPanel({
           if (cancelled) return;
           setStackHelperProgress(progress);
           if (progress.state === "failed") {
-            const failedTask: Task = {
+            const failedTask: ConsoleUpdateTask = {
               ...stackUpdateTask,
               status: "failed",
+              failureProgress: { percent: progress.percent, events: progress.events },
               currentStep: progress.stage || "Failed",
               progressMessage: progress.message || "Console update failed.",
               errorMessage: progress.message || "Console update failed.",
@@ -828,8 +831,46 @@ function StackUpdateProgress({
   onDismiss,
   formatResultTitle,
   formatResultMessage
-}: { task: Task; helperProgress: StackUpdateRunProgress | null; refreshCountdown: number | null; onRetry: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
+}: { task: ConsoleUpdateTask; helperProgress: StackUpdateRunProgress | null; refreshCountdown: number | null; onRetry: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
   const progress = summarizeStackUpdateProgress(task, helperProgress, refreshCountdown);
+  const [copyState, setCopyState] = useState("");
+  if (task.status === "failed" && isDetachedStackUpdateTask(task)) {
+    const failure = helperProgress?.state === "failed" ? helperProgress : task.failureProgress;
+    const stage = task.currentStep === "interrupted" ? "" : stackUpdateStageTitle(task.currentStep);
+    const step = [stage, failure && `${failure.percent}%`].filter(Boolean).join(" · ");
+    const logPath = "runtime/generated/web-self-update.log";
+    const message = progress.message.startsWith("Console update failed. Review runtime/")
+      ? "Check the server log in Update Details before retrying."
+      : progress.message;
+    const events = failure?.events || [];
+    const report = [progress.title, step, task.finishedAt, ...events, message, logPath].filter(Boolean).join("\n");
+    return <div className="result-panel stack-update-progress result-fail console-update-failure" role="alert">
+      <div className="panel-title">
+        <h4><CircleAlert size={19} aria-hidden="true" />{progress.title}</h4>
+        {step && <strong>{step}</strong>}
+      </div>
+      <p>{formatResultMessage(message)}</p>
+      <div className="action-line">
+        {task.currentStep !== "interrupted" && <button onClick={() => void onRetry()}>Retry Console Update</button>}
+        <button onClick={onDismiss}>Dismiss</button>
+      </div>
+      <details className="task-technical-details">
+        <summary>Update Details</summary>
+        {events.length > 0 && <ul>{events.map(event => <li key={event}>{event}</li>)}</ul>}
+        <div className="update-diagnostics">
+          <div>
+            {task.finishedAt && <time dateTime={task.finishedAt}>{new Date(task.finishedAt).toLocaleString()}</time>}
+            <span>Server Log</span>
+            <code dir="ltr">{logPath}</code>
+          </div>
+          <button onClick={async () => {
+            try { await copyText(report); setCopyState("Copied"); }
+            catch { setCopyState("Copy Failed"); }
+          }}><Copy size={16} aria-hidden="true" />{copyState || "Copy Details"}</button>
+        </div>
+      </details>
+    </div>;
+  }
   const running = !["failed", "cancelled"].includes(task.status) && (!isTerminalTask(task.status) || (isDetachedStackUpdateTask(task) && refreshCountdown === null));
   const resultState = task.status === "failed" ? "fail" : refreshCountdown !== null || (task.status === "succeeded" && !isDetachedStackUpdateTask(task)) ? "ok" : "running";
   return <div className={`result-panel stack-update-progress result-${resultState}`} aria-live="polite">

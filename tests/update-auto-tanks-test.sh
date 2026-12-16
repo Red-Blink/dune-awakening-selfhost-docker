@@ -156,4 +156,67 @@ seed_legacy_restore
 MOCK_APPLY_TRUE_UNSETTLED=1 auto_run >/dev/null
 [ -f "$tanks_file" ]
 
+# Exercise the actual pending-file and notice flow without waiting on wall time.
+export CLOCK_FILE="$test_root/state/time" CALLS_FILE="$log"
+cat > "$test_root/bin/date" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = +%s ]; then cat "$CLOCK_FILE"; else exec /bin/date "$@"; fi
+EOF
+cat > "$test_root/bin/sleep" <<'EOF'
+#!/usr/bin/env bash
+echo "sleep $1" >> "$CALLS_FILE"
+echo "$(( $(cat "$CLOCK_FILE") + $1 ))" > "$CLOCK_FILE"
+EOF
+cat > "$test_root/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = ps ]; then echo dune-postgres; exit 0; fi
+[ "$1" = exec ] && [ "$2" = dune-postgres ] || exit 0
+case "$MOCK_COUNT" in
+  disconnect) if [ "$(cat "$CLOCK_FILE")" -gt 1000 ]; then echo 0; else echo 1; fi ;;
+  failed) echo 0; exit 1 ;;
+  *) echo "$MOCK_COUNT" ;;
+esac
+EOF
+cat > "$project/runtime/scripts/dune" <<'EOF'
+#!/usr/bin/env bash
+echo "notice $3" >> "$CALLS_FILE"
+EOF
+chmod +x "$test_root/bin/"{date,docker,sleep} "$project/runtime/scripts/dune"
+
+notice_run() {
+  reset 0 0 off
+  echo 1000 > "$CLOCK_FILE"
+  printf 'DUNE_AUTO_UPDATE_NOTIFY_ENABLED=1\nDUNE_AUTO_UPDATE_NOTIFY_MINUTES=2,1\nDUNE_AUTO_UPDATE_WAIT_EMPTY=%s\nDUNE_AUTO_UPDATE_MAX_WAIT_MINUTES=%s\n' "$2" "${3:-360}" >> "$state_file"
+  MOCK_COUNT="$1" auto_run >"$test_root/notice.log"
+}
+
+notice_run 0 0
+expect_order "GAME UPDATE APPLIED"
+[ "$(cat "$CLOCK_FILE")" -eq 1000 ]
+if grep -q notice "$log"; then exit 1; fi
+
+notice_run disconnect 1
+expect_order "notice 2" "sleep 30" "GAME UPDATE APPLIED"
+[ "$(cat "$CLOCK_FILE")" -eq 1030 ]
+
+notice_run 1 0
+expect_order "notice 2" "notice 1" "GAME UPDATE APPLIED"
+[ "$(cat "$CLOCK_FILE")" -eq 1120 ]
+[ "$(grep -c notice "$log")" -eq 2 ]
+
+for count in 2 '' bad failed; do
+  notice_run "$count" 1
+  expect_order "notice 2" "notice 1"
+  [ "$(cat "$CLOCK_FILE")" -eq 1120 ]
+  [ -f "$pending_file" ] && [ ! -f "$test_root/state/game-applied" ] || exit 1
+done
+
+# An explicit finite maximum wait still bounds a failed occupancy check.
+notice_run failed 1 1
+expect_order "notice 2" "notice 1" "GAME UPDATE APPLIED"
+
+notice_run failed 0
+expect_order "notice 2" "notice 1" "GAME UPDATE APPLIED"
+[ "$(cat "$CLOCK_FILE")" -eq 1120 ]
+
 echo "update-auto-tanks tests passed"

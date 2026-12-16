@@ -7,6 +7,7 @@ export type StackUpdateProgress = {
   stage: string;
   percent: number;
   message: string;
+  events?: string[];
   startedAt?: string | null;
   updatedAt?: string | null;
   finishedAt?: string | null;

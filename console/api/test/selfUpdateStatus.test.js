@@ -22,6 +22,45 @@ test("failed detached updates expose provider limits only from the matching run"
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("installation failures report only matching, safe milestones and advice", () => {
+  const root = mkdtempSync(join(tmpdir(), "dune-install-failure-"));
+  try {
+    const path = initializeSelfUpdateStatus(root, RUN_ID);
+    const state = readFileSync(path, "utf8").replace("state=running", "state=failed")
+      .replace("stage=launching", "stage=installing").replace("percent=1", "percent=62")
+      .replace("Starting the update helper.", "Console update failed. Review runtime/generated/web-self-update.log for details.");
+    writeFileSync(path, state);
+    const log = join(root, "runtime/generated/web-self-update.log");
+    const header = "Console update run: " + RUN_ID + "\n";
+    const read = () => readSelfUpdateStatus(root, RUN_ID);
+    assert.match(read().message, /did not report a specific cause/);
+    writeFileSync(log, "Console update run: other\n" + header + "Blocked project file:\n");
+    assert.match(read().message, /did not report a specific cause/);
+    writeFileSync(log, header + "Backing up current stack files to:\n/private/location\nRemoving project-managed files from the current release...\nBlocked project file:\nprivate-token\n");
+    const failure = read();
+    assert.equal(failure.percent, 62);
+    assert.match(failure.message, /ownership/);
+    assert.deepEqual(failure.events, ["Started backing up the current files.", "Started replacing the previous release files."]);
+    assert.doesNotMatch(JSON.stringify(failure), /private|token/);
+    for (const [error, expected] of [
+      ["tar: No space left on device", /storage space/],
+      ["Read-only file system", /read-only/],
+      ["Downloaded release tag v1, but installed VERSION is v2.", /release tag/],
+      ["Could not resolve host: private", /DNS/],
+      ["Dune Docker Console build timed out after 900 seconds.", /timed out/],
+      ["Cannot connect to the Docker daemon", /Docker is running/],
+      ["tar: Permission denied", /denied access/],
+      ["unrecognized output", /did not report a specific cause/]
+    ]) {
+      writeFileSync(log, header + "noise\n".repeat(14000) + error);
+      assert.match(read().message, expected);
+    }
+    writeFileSync(path, state.replace(/^message=.*$/m, "message=Specific helper failure."));
+    writeFileSync(log, header + "Permission denied");
+    assert.equal(read().message, "Specific helper failure.");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("self-update status returns a bounded pending result before the helper writes", () => {
   const root = mkdtempSync(join(tmpdir(), "dune-self-update-status-"));
   try {
