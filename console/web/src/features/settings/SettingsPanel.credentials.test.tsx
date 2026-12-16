@@ -263,8 +263,9 @@ describe("credential-state robustness (, , )", () => {
       return Promise.resolve({ config: { port: 8088 }, publicDirectory: {}, serverConfig: {} } as never);
     });
     render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
     fail = false;
+    fireEvent.click(retry);
     expect(await screen.findByLabelText("Expand Two-Factor Authentication")).toBeTruthy();
     expect(screen.queryByText(/could not check your two-factor status/i)).toBeNull();
   });
