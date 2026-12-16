@@ -12147,6 +12147,15 @@ function maxStackSizeForTemplate(templateId) {
 // (every other container, and anything the Console cannot prove the game
 // refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
 // removes an item the database wrote into a restricted container is unverified.
+// A volume-capped container cannot take an item whose volume the catalog does not know: the row would be written with
+// no volume, and every later volume-tracked write into the container would then be refused ("Storage volume cannot
+// be calculated safely"). Add Item refuses the same case. An item whose catalogued volume is 0 is a known volume.
+export function requireKnownVolumeForCappedContainer(templateId, maxItemVolume) {
+  if (!(Number(maxItemVolume) > 0)) return;
+  if (adminItemMetadata().get(String(templateId || ""))?.volume != null) return;
+  throw new Error(`Item ${templateId} is missing catalogued volume data and cannot be given or filled into a volume-tracked container.`);
+}
+
 // The stack size a base container give, fill or batch splits rows by. A catalogued item with no stack size (unique
 // gear, contracts, vehicles, journey items) is treated as stack size 1, so a quantity becomes one row per unit,
 // bounded by the container's slots and the per-operation row cap, never one row of the whole quantity (any catalog
@@ -12591,6 +12600,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let stackSize = requestedQuantity;
     let clamped = false;
+    requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
       const volume = await inventoryVolumeState(tx, inventory.id);
       requireCompleteInventoryVolume(volume);
@@ -12828,6 +12838,7 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     const currentCount = Number(count.rows[0]?.count || 0);
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let clamped = false;
+    requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (toCapacity) {
       requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
       let volumeRemaining = 1000000;
@@ -12907,6 +12918,11 @@ function planContainerBatch(entries, container, inventory, occupiedCount, curren
     const refused = notAcceptedEntry(container.building_type, id, container.type_name);
     const prefix = `Nothing was given. Item ${index + 1}`;
     if (refused) throw new Error(`${prefix} is not allowed. ${refused.reason}`);
+    try {
+      requireKnownVolumeForCappedContainer(id, inventory.max_item_volume);
+    } catch (error) {
+      throw new Error(`${prefix}: ${error.message}`.replace(/^Nothing was given\. /, "Nothing was given. "));
+    }
 
     const volumeFit = inventory.max_item_volume > 0 && volume > 0
       ? quantityThatFitsByVolume(inventory.max_item_volume, currentVolume, volume)

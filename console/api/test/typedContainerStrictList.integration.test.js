@@ -111,3 +111,20 @@ test("real PostgreSQL: an item the catalog gives no stack size is written one un
     assert.equal((await rowsOf()).length, 7, "the refused fill to capacity wrote nothing");
   });
 });
+
+test("real PostgreSQL: a volume-capped container refuses an item of unknown catalogued volume on Give, Fill and Give Multiple, and still takes ore afterwards", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await prepare(pool, "StorageContainer_Placeable");
+    await pool.query("update dune.inventories set max_item_volume = 500 where id = $1", [CHEST_INVENTORY]);
+    const unknownVolume = "Combat_Heavy_B1C4_Unique_Top1";
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    await assert.rejects(giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: unknownVolume, quantity: 1 }), /missing catalogued volume data/);
+    await assert.rejects(fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, { templateId: unknownVolume, quantity: 1 }), /missing catalogued volume data/);
+    await assert.rejects(giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: unknownVolume, quantity: 1 }] }), /Nothing was given.*missing catalogued volume data/);
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before, "a refused item writes nothing, so the container never holds an unknown-volume row");
+    const ore = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "CopperBar", quantity: 5, itemVolume: 0.25 });
+    assert.equal(ore.skippedNotAccepted, undefined);
+    assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, before.length + 1);
+  });
+});
