@@ -5162,18 +5162,6 @@
         ]
       }
     ],
-    ", \"Give\", () => void playerAdmin_factionForm.submitQuantity((amount) => playerAdmin_runAction(\"faction\", `Giving $": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          "About Faction Reputation",
-          "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
-          "reputation to $",
-          "`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId,"
-        ]
-      }
-    ],
     ", {count0} item(s) transferred": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -5383,30 +5371,6 @@
           "The Custom PvP Mode written to disk is",
           ". A file on disk does not confirm what a running map has loaded.",
           "This summary excludes your unsaved edits below."
-        ]
-      }
-    ],
-    ": \"Give Faction Reputation\", target: playerAdmin_faction.name, amount: String(amount) })), playerAdmin_factionForm.quantityValue === null || playerAdmin_factionForm.submitting || !dbPlayerId || playerAdmin_isOnline, \"The player must be offline for this database edit.\")}": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          ": playerAdmin_faction.id, amount: amount, confirmation: \"ADD FACTION REPUTATION\" })), `$",
-          "'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`,",
-          "Give Items",
-          "Selected Item"
-        ]
-      }
-    ],
-    ": playerAdmin_faction.id, amount: amount, confirmation: \"ADD FACTION REPUTATION\" })), `$": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          "reputation to $",
-          "`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId,",
-          "'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`,",
-          ": \"Give Faction Reputation\", target: playerAdmin_faction.name, amount: String(amount) })), playerAdmin_factionForm.quantityValue === null || playerAdmin_factionForm.submitting || !dbPlayerId || playerAdmin_isOnline, \"The player must be offline for this database edit.\")}"
         ]
       }
     ],
@@ -5754,18 +5718,6 @@
           "the player",
           "Loading blueprints...",
           "No blueprints found. Import a blueprint above."
-        ]
-      }
-    ],
-    "'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`,": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          "`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId,",
-          ": playerAdmin_faction.id, amount: amount, confirmation: \"ADD FACTION REPUTATION\" })), `$",
-          ": \"Give Faction Reputation\", target: playerAdmin_faction.name, amount: String(amount) })), playerAdmin_factionForm.quantityValue === null || playerAdmin_factionForm.submitting || !dbPlayerId || playerAdmin_isOnline, \"The player must be offline for this database edit.\")}",
-          "Give Items"
         ]
       }
     ],
@@ -6372,18 +6324,6 @@
           "at the",
           "price basis.",
           "Player Listings Checked"
-        ]
-      }
-    ],
-    "`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId,": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          ", \"Give\", () => void playerAdmin_factionForm.submitQuantity((amount) => playerAdmin_runAction(\"faction\", `Giving $",
-          "reputation to $",
-          ": playerAdmin_faction.id, amount: amount, confirmation: \"ADD FACTION REPUTATION\" })), `$",
-          "'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`,"
         ]
       }
     ],
@@ -7054,10 +6994,10 @@
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 1543,
         "nearby": [
-          "playerAdmin_actionRow(\"faction\",",
+          "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
           "Give Faction Reputation",
           "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
-          ", \"Give\", () => void playerAdmin_factionForm.submitQuantity((amount) => playerAdmin_runAction(\"faction\", `Giving $"
+          "Give Items"
         ]
       }
     ],
@@ -7081,7 +7021,7 @@
           "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.",
           "Give Intel",
           "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
-          "playerAdmin_actionRow(\"faction\","
+          "Give Faction Reputation"
         ]
       }
     ],
@@ -8533,8 +8473,8 @@
         "nearby": [
           "Give Intel",
           "About Give Intel",
-          "playerAdmin_actionRow(\"faction\",",
-          "Give Faction Reputation"
+          "Give Faction Reputation",
+          "About Faction Reputation"
         ]
       }
     ],
@@ -27897,8 +27837,8 @@
         "nearby": [
           "Give Faction Reputation",
           "About Faction Reputation",
-          ", \"Give\", () => void playerAdmin_factionForm.submitQuantity((amount) => playerAdmin_runAction(\"faction\", `Giving $",
-          "reputation to $"
+          "Give Items",
+          "Selected Item"
         ]
       }
     ],
@@ -30531,8 +30471,8 @@
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 1543,
         "nearby": [
+          "About Give Intel",
           "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
-          "playerAdmin_actionRow(\"faction\",",
           "About Faction Reputation",
           "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely."
         ]
@@ -30631,8 +30571,8 @@
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 1545,
         "nearby": [
-          "'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`,",
-          ": \"Give Faction Reputation\", target: playerAdmin_faction.name, amount: String(amount) })), playerAdmin_factionForm.quantityValue === null || playerAdmin_factionForm.submitting || !dbPlayerId || playerAdmin_isOnline, \"The player must be offline for this database edit.\")}",
+          "About Faction Reputation",
+          "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
           "Selected Item",
           "Quantity"
         ]
@@ -47237,18 +47177,6 @@
         ]
       }
     ],
-    "playerAdmin_actionRow(\"faction\",": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          "About Give Intel",
-          "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
-          "Give Faction Reputation",
-          "About Faction Reputation"
-        ]
-      }
-    ],
     "Players": [
       {
         "file": "console/web/src/App.tsx",
@@ -52641,18 +52569,6 @@
           "Requests",
           "Get Help",
           "Community links"
-        ]
-      }
-    ],
-    "reputation to $": [
-      {
-        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
-        "nearby": [
-          "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
-          ", \"Give\", () => void playerAdmin_factionForm.submitQuantity((amount) => playerAdmin_runAction(\"faction\", `Giving $",
-          "`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId,",
-          ": playerAdmin_faction.id, amount: amount, confirmation: \"ADD FACTION REPUTATION\" })), `$"
         ]
       }
     ],
@@ -59071,7 +58987,7 @@
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 1545,
         "nearby": [
-          ": \"Give Faction Reputation\", target: playerAdmin_faction.name, amount: String(amount) })), playerAdmin_factionForm.quantityValue === null || playerAdmin_factionForm.submitting || !dbPlayerId || playerAdmin_isOnline, \"The player must be offline for this database edit.\")}",
+          "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
           "Give Items",
           "Quantity",
           "Grade"
