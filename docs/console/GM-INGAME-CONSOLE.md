@@ -11,7 +11,7 @@ an operator installs the server gate and authorizes players.
 | :--- | :--- |
 | **Status** | Shows whether the server gate is installed and loaded by `run-server.sh`, whether it is loaded in the live server processes (and which running maps have not loaded it yet), the build id, and how many players are authorized. |
 | **Guide + screenshots** | Plain-language explanation of what the in-game GM interface unlocks, with the nine panel screenshots (Quick Cheats first). No console commands are shown. |
-| **Client download** | Serves the client mod package (UE4SS + the in-game GM interface) as a ZIP, with English setup instructions. Built on demand from an operator-staged payload. The package is the same for every player; the server's allow-list decides who can use it. |
+| **Client download** | Serves the client mod package (UE4SS + the in-game GM interface) as a ZIP, with the English setup instructions at the ZIP's root (also shown formatted in the tab). Built on demand from an operator-staged payload. The package is the same for every player; the server's allow-list decides who can use it. |
 | **Authorized players** | Add players by 16-char FLS ID; the Console checks the ID against the server and shows the matching character name before you add it, so you never authorize the wrong account. Removing a player who is online offers to kick them too. |
 | **Activity** | What each authorized player has switched on, and a log of recent GM commands across all maps, read from the gate's log lines. |
 
@@ -62,9 +62,16 @@ For each player, the page shows the state since their latest GM grant:
 * **Server** (solid tags): no stamina cost, no power cost, infinite ammo and
   infinite ammo without reload, read from the server at the player's last
   command and updated by the gate's own switch lines.
-* **As last set** (dashed tags): God, Fly, Ghost, Demigod and other switches,
+* **As last set** (dashed tags): Fly, Ghost, Demigod and other switches,
   worked out from the commands sent. The game can clear these without a
   command, for example on death or map travel.
+* **God mode** is read from the server: when God runs, the gate reads the
+  pawn's `bCanBeDamaged` flag before and after and records `turned on`,
+  `turned off` or `no change`; the tag then shows with the server state. The
+  pawn must point back to the controller and be a Dune character, and the flag
+  must flip the first time God runs; if it does not, the read-back switches
+  itself off for that server process and God falls back to "as last set".
+  (Idea from drkshrk's dune2 build.)
 
 A removal, a refused command or a new grant ends the earlier state. An offline
 player shows nothing active.

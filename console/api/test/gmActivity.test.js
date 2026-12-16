@@ -162,7 +162,25 @@ test("the gate source still writes the fields the console reads", () => {
   const source = readFileSync(join(fileURLToPath(new URL("../../../", import.meta.url)), "patches/fls-gm-gate/fls_gm_gate.c"), "utf8");
   for (const field of ['\\"type\\":\\"exec\\"', '\\"allowed\\"', '\\"fls\\"', '\\"priv\\"', '\\"cheats\\"', '\\"command\\"',
     '\\"type\\":\\"switch\\"', '\\"mode\\"', '\\"clear\\"', '\\"value\\"', '\\"type\\":\\"granted\\"', '\\"type\\":\\"denied\\"',
-    '\\"type\\":\\"revoked\\"', '\\"type\\":\\"suppressed\\"', '\\"count\\"']) {
+    '\\"type\\":\\"revoked\\"', '\\"type\\":\\"suppressed\\"', '\\"count\\"',
+    '\\"type\\":\\"god\\"', '\\"before\\"', '\\"after\\"']) {
     assert.ok(source.includes(field), `fls_gm_gate.c no longer writes ${field}`);
   }
+});
+
+test("God read back by the gate replaces the inferred state and shows as server state", () => {
+  const god = (at, before, after) => normalizeEvent({ at, type: "god", fls: FLS, before, after }, MAP);
+  const events = [granted("2026-12-16T10:00:00Z"), exec("2026-12-16T10:01:00Z", "God"), god("2026-12-16T10:01:00.001Z", false, true)];
+  let [player] = deriveActivity(events);
+  assert.deepEqual(player.godRead, { checkedAt: "2026-12-16T10:01:00.001Z", on: true });
+  assert.deepEqual(player.lastSet, [], "god is not listed as inferred once the server state is known");
+
+  // The command was sent but God did not change: the read-back wins over the toggle.
+  [player] = deriveActivity([...events, exec("2026-12-16T10:02:00Z", "God"), god("2026-12-16T10:02:00.001Z", true, true)]);
+  assert.equal(player.godRead.on, true);
+  assert.equal(activityResponse([...events]).events[0].type, "god");
+
+  // A revoke clears it.
+  [player] = deriveActivity([...events, normalizeEvent({ at: "2026-12-16T10:03:00Z", type: "revoked", fls: FLS }, MAP)]);
+  assert.equal(player.godRead, null);
 });

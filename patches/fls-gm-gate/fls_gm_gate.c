@@ -215,6 +215,14 @@ static const DuneBuildOffsets kBuiltinBuilds[] = {
 #define OFF_UOBJ_CLASS_PRIVATE        0x0010ULL
 #define OFF_UOBJ_OUTER_PRIVATE        0x0020ULL
 #define OFF_PAWN_CONTROLLER           0x0380ULL
+/* God read-back (activity log): APlayerController::Pawn and AActor's
+ * bCanBeDamaged bit, from the 2181988 / 2196818 reflection dumps (idea from
+ * drkshrk's dune2 build). Not trusted blindly: the pawn must point back to the
+ * controller and be a Dune character, and the flag must actually flip when God
+ * runs; otherwise the read-back switches itself off for this process. */
+#define OFF_CONTROLLER_PAWN           0x0388ULL
+#define OFF_ACTOR_CAN_BE_DAMAGED      0x00BAULL
+#define MASK_ACTOR_CAN_BE_DAMAGED     0x04U
 
 #define ECHEAT_DISABLE_STAMINA        3
 #define ECHEAT_DISABLE_POWER          4
@@ -1526,6 +1534,54 @@ static int parse_utf16_bool_cmd(const uint16_t *cmd, const char *prefix, uint8_t
     return 1;
 }
 
+/* ----------------------------------------------------------------------------
+ * God read-back. 1 = confirmed for this process (the flag flipped when God
+ * ran), 0 = not yet confirmed, -1 = switched off (offsets do not fit).
+ * ------------------------------------------------------------------------- */
+static int g_god_readback = 0;
+static int g_god_misses = 0;
+
+/* The controller's pawn, only if it is a live Dune character that points back
+ * to this controller; NULL otherwise. */
+static void *pc_checked_pawn(void *pc) {
+    if (!pc || !g_get_dune_char_class) return NULL;
+    void *pawn = *(void * const *)((const uint8_t *)pc + OFF_CONTROLLER_PAWN);
+    if (!pawn) return NULL;
+    if ((*(const uint8_t *)((const uint8_t *)pawn + 0x0bULL) & 0x60U) != 0) return NULL;
+    if (!uobj_is_a(pawn, g_get_dune_char_class())) return NULL;
+    if (*(void * const *)((const uint8_t *)pawn + OFF_PAWN_CONTROLLER) != pc) return NULL;
+    return pawn;
+}
+
+/* 1 when God is on (the pawn cannot be damaged), 0 when off, -1 unknown. */
+static int pawn_god_state(void *pawn) {
+    if (!pawn) return -1;
+    uint8_t bits = *(const uint8_t *)((const uint8_t *)pawn + OFF_ACTOR_CAN_BE_DAMAGED);
+    return (bits & MASK_ACTOR_CAN_BE_DAMAGED) ? 0 : 1;
+}
+
+/* Runs the God command and records the state before and after it. */
+static uint8_t run_god_with_readback(void *pc, void *CheatManager, const uint16_t *Cmd, void *Ar, void *Executor) {
+    int before = pawn_god_state(pc_checked_pawn(pc));
+    uint8_t result = g_super_cm_process_exec(CheatManager, Cmd, Ar, Executor);
+    int after = pawn_god_state(pc_checked_pawn(pc));
+    if (before < 0 || after < 0) return result;
+    if (before != after) {
+        if (g_god_readback == 0) fprintf(stderr, "[FLS-GM-Gate] God read-back confirmed for this build\n");
+        g_god_readback = 1;
+    } else if (g_god_readback == 0 && ++g_god_misses >= 2) {
+        g_god_readback = -1;
+        fprintf(stderr, "[FLS-GM-Gate] God read-back switched off: the flag did not change, offsets do not fit this build\n");
+        return result;
+    }
+    if (g_god_readback == 1) {
+        char fls_buf[65];
+        activity_write("\"type\":\"god\",\"fls\":\"%s\",\"before\":%s,\"after\":%s",
+                       pc_fls_or_unknown(pc, fls_buf), before ? "true" : "false", after ? "true" : "false");
+    }
+    return result;
+}
+
 /* Cheat toggles the gate implements itself; "clear" is switched off when the
  * toggle is switched on (infinite ammo and no-reload exclude each other). */
 static const struct { const char *cmd; uint8_t mode; int clear; } k_gate_cheats[] = {
@@ -1557,6 +1613,10 @@ static uint8_t Hook_CheatManager_ProcessConsoleExec(void *CheatManager, const ui
                        fls, (unsigned)k_gate_cheats[i].mode, k_gate_cheats[i].clear, flag_val ? "true" : "false");
         return 1;
     }
+    uint8_t god_arg = 0;
+    if (g_god_readback >= 0 && parse_utf16_bool_cmd(Cmd, "God", &god_arg)) {
+        return run_god_with_readback(pc, CheatManager, Cmd, Ar, Executor);
+    }
     return g_super_cm_process_exec(CheatManager, Cmd, Ar, Executor);
 }
 
@@ -1565,14 +1625,20 @@ static uint8_t Hook_TryElevatePlayerPermissions(void *GameSession, void *PlayerC
 
     if (!GameSession || !PlayerController || !g_build || !g_set_privs) return 4;
 
+    /* Refused unlock attempts count against the strangers' log budget, so a
+     * player who is not on the whitelist cannot fill the log by retrying. */
     char fls_ascii[65];
     if (!pc_fls_ascii(PlayerController, fls_ascii)) {
-        fprintf(stderr, "[FLS-GM-Gate] DENIED: invalid or empty FLS ID on PlayerController=%p\n", PlayerController);
+        if (exec_log_budget("?", 1)) {
+            fprintf(stderr, "[FLS-GM-Gate] DENIED: invalid or empty FLS ID on PlayerController=%p\n", PlayerController);
+        }
         return 4;
     }
     if (!is_fls_whitelisted(fls_ascii)) {
-        fprintf(stderr, "[FLS-GM-Gate] DENIED elevation for FLS=%s\n", fls_ascii);
-        activity_write("\"type\":\"denied\",\"fls\":\"%s\"", fls_ascii);
+        if (exec_log_budget(fls_ascii, 1)) {
+            fprintf(stderr, "[FLS-GM-Gate] DENIED elevation for FLS=%s\n", fls_ascii);
+            activity_write("\"type\":\"denied\",\"fls\":\"%s\"", fls_ascii);
+        }
         return 4;
     }
 

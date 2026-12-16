@@ -14,7 +14,7 @@ authoritative server whitelist. It does not modify the official Docker image:
 
 | File | Purpose |
 | :--- | :--- |
-| `fls_gm_gate.c` | The gate: FLS-gated privilege elevation with a 3-stage auto-offset resolver (external cache → built-in table → live runtime resolver), fail-safe (skips hooks on any uncertainty). Records each GM command in `Saved/Logs/fls-gm-activity.jsonl` for the Console's Activity log. |
+| `fls_gm_gate.c` | The gate: FLS-gated privilege elevation with a 3-stage auto-offset resolver (external cache → built-in table → live runtime resolver), fail-safe (skips hooks on any uncertainty). Records each GM command in `Saved/Logs/fls-gm-activity.jsonl` for the Console's Activity log, including God mode read back from the server (self-checking, switches itself off if the offsets do not fit the build). |
 | `build-and-stage.sh` | Compiles the `.so` inside `ubuntu:24.04` (glibc 2.39) and stages it, plus the whitelist template if none exists yet, into `runtime/container/`. |
 | `fls-gm-whitelist.txt` | Template whitelist (one 16-char FLS ID per line). The live, authoritative copy lives in `runtime/container/` and is checked on every GM command. |
 | `offsets.conf` | Build-ID-keyed offset cache / manual override. |

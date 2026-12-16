@@ -4583,7 +4583,6 @@
     "files ·",
     "unknown on this server",
     "· already on the allow-list",
-    "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
     "Command",
     "Demigod",
     "Fly",
@@ -4614,7 +4613,8 @@
     "Client download & setup",
     "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
     "Not loaded on",
-    "yet: GM commands there are refused until that map restarts."
+    "yet: GM commands there are refused until that map restarts.",
+    "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. The client package is the same for every player; the allow-list decides who can use it."
   ],
   "translations": {
     "FR": {

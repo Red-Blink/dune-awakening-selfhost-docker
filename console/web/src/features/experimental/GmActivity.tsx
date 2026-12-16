@@ -112,6 +112,7 @@ export function GmActivitySection({ whitelist, onRefreshPlayers }: { whitelist: 
 function PlayerCard({ entry, player }: { entry: GmWhitelistEntry; player?: GmActivityPlayer }) {
   const online = isOnline(entry);
   const live = online && player?.elevated && player.live ? player.live.cheats : [];
+  const godOn = online && player?.elevated && player.godRead?.on === true;
   const lastSet = online && player?.elevated ? player.lastSet : [];
   let meta: string;
   if (!online) meta = "Offline · nothing active";
@@ -127,7 +128,8 @@ function PlayerCard({ entry, player }: { entry: GmWhitelistEntry; player?: GmAct
         <>
           <div className="gm-switch-row">
             <span className="gm-switch-label">{player.live ? `Server, at ${formatTime(player.live.checkedAt)}` : "Server"}</span>
-            {live.length === 0 && <span className="gm-switch-none">{player.live ? "None" : "Not read yet"}</span>}
+            {live.length === 0 && !godOn && <span className="gm-switch-none">{player.live ? "None" : "Not read yet"}</span>}
+            {godOn && <span className="gm-switch">God mode</span>}
             {live.map((mode) => <span key={mode} className="gm-switch">{LIVE_LABELS[mode] || `Cheat mode ${mode}`}</span>)}
           </div>
           <div className="gm-switch-row">
@@ -148,6 +150,9 @@ function LogRow({ event, name }: { event: GmActivityEvent; name: string }) {
     case "exec":
       what = event.allowed ? event.command : `Refused: ${event.command}`;
       tone = event.allowed ? "" : "refused";
+      break;
+    case "god":
+      what = event.before === event.after ? `God mode: no change (${event.after ? "on" : "off"})` : `God mode turned ${event.after ? "on" : "off"}`;
       break;
     case "granted":
       what = "GM rights granted";

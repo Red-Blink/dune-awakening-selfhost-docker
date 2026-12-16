@@ -11,7 +11,7 @@ const GAME_DIR = "runtime/game";
 const ACTIVITY_FILE = "fls-gm-activity.jsonl";
 const GATE_FILE = "runtime/container/libdune_fls_gm_gate.so";
 const MAX_EVENTS = 5000;
-const EVENT_TYPES = new Set(["exec", "switch", "granted", "denied", "revoked", "suppressed"]);
+const EVENT_TYPES = new Set(["exec", "switch", "god", "granted", "denied", "revoked", "suppressed"]);
 
 // Commands whose state the page infers from the command itself ("as last set").
 // on/off take the first argument (0/false = off); a toggle flips; fly and ghost
@@ -53,6 +53,8 @@ export function normalizeEvent(row, map) {
   if (row.type === "switch") {
     return { ...event, mode: Number(row.mode) || 0, clear: Number.isInteger(row.clear) ? row.clear : -1, value: row.value === true };
   }
+  // God read back from the server by the gate: on (cannot be damaged) before and after the command.
+  if (row.type === "god") return { ...event, before: row.before === true, after: row.after === true };
   if (row.type === "granted") return { ...event, priv: Number.isInteger(row.priv) ? row.priv : 0 };
   if (row.type === "suppressed") return { ...event, count: Number(row.count) || 0 };
   return event;
@@ -134,7 +136,7 @@ function applyCommand(state, event) {
 }
 
 function endGm(player, at) {
-  Object.assign(player, { elevated: false, endedAt: at, live: null, lastSet: {} });
+  Object.assign(player, { elevated: false, endedAt: at, live: null, lastSet: {}, godRead: null });
 }
 
 // Per player, the state since their latest GM grant. "live" comes from the
@@ -148,7 +150,7 @@ export function deriveActivity(events) {
     if (event.type === "granted") {
       players.set(event.fls, {
         fls: event.fls, map: event.map, grantedAt: event.at, elevated: true,
-        live: null, lastSet: {}, lastCommandAt: null,
+        live: null, lastSet: {}, lastCommandAt: null, godRead: null,
       });
       continue;
     }
@@ -165,6 +167,10 @@ export function deriveActivity(events) {
       player.elevated = true;
       player.live = { checkedAt: event.at, cheats: [...event.cheats] };
       applyCommand(player.lastSet, event);
+    } else if (event.type === "god" && event.map === player.map && player.elevated) {
+      // Read from the server, so it replaces the state inferred from the command.
+      player.lastSet.god = event.after;
+      player.godRead = { checkedAt: event.at, on: event.after };
     } else if (event.type === "switch" && event.map === player.map && player.live && event.mode) {
       // The gate reports which mode it set and which one it cleared with it.
       const cheats = new Set(player.live.cheats);
@@ -175,7 +181,8 @@ export function deriveActivity(events) {
   }
   return [...players.values()].map((player) => ({
     ...player,
-    lastSet: Object.entries(player.lastSet).filter(([, on]) => on).map(([key]) => key).sort(),
+    // God read from the server is shown with the server state, not as inferred.
+    lastSet: Object.entries(player.lastSet).filter(([key, on]) => on && !(key === "god" && player.godRead)).map(([key]) => key).sort(),
   }));
 }
 

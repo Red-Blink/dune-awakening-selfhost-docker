@@ -4,6 +4,7 @@ import { friendlyApiError } from "../../api/client";
 import { gmConsoleApi, isOnline, type GmConsoleStatus, type GmWhitelistEntry, type GmClientStatus, type GmPlayerLookup } from "./gmConsoleApi";
 import { GmActivitySection } from "./GmActivity";
 import { saveDownload } from "../bases/saveDownload";
+import { SetupMarkdown } from "./SetupMarkdown";
 
 type Confirm = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>;
 
@@ -141,7 +142,7 @@ function IntroGuide() {
       </p>
       <div className="gm-guide-grid">
         <article><h5>Who can use it</h5><p>Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.</p></article>
-        <article><h5>How access is gated</h5><p>The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.</p></article>
+        <article><h5>How access is gated</h5><p>The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. The client package is the same for every player; the allow-list decides who can use it.</p></article>
         <article><h5>What it needs</h5><p>The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.</p></article>
         <article><h5>Reversible</h5><p>Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.</p></article>
       </div>
@@ -209,7 +210,7 @@ function ClientDownload({ clientStatus, setupDoc }: { clientStatus: GmClientStat
       {setupDoc && (
         <details className="gm-doc">
           <summary>Client setup instructions (English)</summary>
-          <pre className="gm-doc-body">{setupDoc}</pre>
+          <SetupMarkdown markdown={setupDoc} />
         </details>
       )}
     </section>

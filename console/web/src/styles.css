@@ -10267,7 +10267,19 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .gm-download-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .gm-doc { border: 1px solid var(--border); border-radius: 10px; background: var(--panel-muted); padding: 8px 12px; }
 .gm-doc summary { cursor: pointer; font-weight: 600; color: var(--text-strong); }
-.gm-doc-body { margin: 10px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.5; color: var(--muted-warm); max-height: 420px; overflow: auto; }
+.gm-markdown { margin-top: 8px; max-width: 860px; font-size: 13px; line-height: 1.55; color: var(--muted-warm); }
+.gm-markdown h5 { margin: 4px 0 8px; font-size: 16px; color: var(--title); }
+.gm-markdown h6 { margin: 14px 0 6px; font-size: 14px; color: var(--text-strong); }
+.gm-markdown p, .gm-markdown blockquote { margin: 0 0 8px; }
+.gm-markdown strong { color: var(--text-strong); }
+.gm-markdown ul, .gm-markdown ol { margin: 0 0 8px; padding-left: 20px; }
+.gm-markdown li { margin: 2px 0; }
+.gm-markdown li > ul, .gm-markdown li > ol { margin: 2px 0 0; }
+.gm-markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--panel); overflow-wrap: anywhere; }
+.gm-markdown pre { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel); overflow-x: auto; }
+.gm-markdown pre code { padding: 0; background: none; white-space: pre; }
+.gm-markdown blockquote { padding: 4px 10px; border-left: 3px solid var(--warning); border-radius: 0; color: var(--text-strong); }
+.gm-markdown hr { border: 0; border-top: 1px solid var(--border); margin: 10px 0; }
 
 /* Whitelist */
 .gm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
