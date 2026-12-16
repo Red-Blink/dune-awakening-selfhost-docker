@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Gamepad2, Loader2, Plus, RefreshCw, ShieldAlert, Trash2, UserCheck, XCircle } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
-import { gmConsoleApi, isOnline, type GmConsoleStatus, type GmWhitelistEntry, type GmClientStatus, type GmPlayerLookup } from "./gmConsoleApi";
+import { gmConsoleApi, isOnline, type GmConsoleStatus, type GmWhitelistEntry, type GmClientStatus, type GmPlayerLookup, type GmHookHealth, type GmHookState } from "./gmConsoleApi";
 import { GmActivitySection } from "./GmActivity";
 import { saveDownload } from "../bases/saveDownload";
 import { SetupMarkdown } from "./SetupMarkdown";
@@ -115,6 +115,7 @@ function StatusCard({ status, loading, onRefresh }: { status: GmConsoleStatus | 
         <StatusDot ok={installed} label="Server gate installed" />
         <StatusDot ok={status?.preloadConfigured === true} label="Preload configured" />
         <StatusDot ok={status?.liveLoaded === "loaded"} warn={status?.liveLoaded === "unknown"} label={status?.liveLoaded === "unknown" ? "Live state unknown" : status?.liveLoaded === "loaded" ? "Active in live server" : "Not loaded in live server"} />
+        {installed && (status?.hookHealth || status?.vaultPresent) && <HookHealthDot health={status?.hookHealth} />}
       </div>
       {status && (
         <dl className="gm-status-meta">
@@ -125,7 +126,38 @@ function StatusCard({ status, loading, onRefresh }: { status: GmConsoleStatus | 
       {(status?.mapsWithoutGate?.length ?? 0) > 0 && (
         <p className="attention-text" role="status">Not loaded on {status?.mapsWithoutGate?.join(", ")} yet: GM commands there are refused until that map restarts.</p>
       )}
+      {installed && <HookHealthIssues health={status?.hookHealth} />}
     </section>
+  );
+}
+
+const HOOK_LABELS: Partial<Record<GmHookState, string>> = {
+  OK: "Hooks found on every map",
+  PENDING: "Hook check: maps starting",
+  NO_SERVERS: "Hook check: no map running",
+  STALE: "Hook check stopped running",
+  UNKNOWN: "Hook check result unreadable",
+};
+
+// The safeguard checks after every map server start (for example after a game
+// update) whether the gate found its vtable slots, and repairs what it can.
+function HookHealthDot({ health }: { health?: GmHookHealth | null }) {
+  // Only reached with the safeguard's vault present: the check belongs to it.
+  if (!health) return <StatusDot ok={false} warn label="Hook check not installed" />;
+  const waiting = health.overall === "PENDING" || health.overall === "NO_SERVERS";
+  return <StatusDot ok={health.overall === "OK"} warn={waiting} label={HOOK_LABELS[health.overall] ?? "Hooks need attention"} />;
+}
+
+// NOT_LOADED maps are already listed by the mapsWithoutGate notice above.
+function HookHealthIssues({ health }: { health?: GmHookHealth | null }) {
+  const issues = health?.maps.filter((m) => !["OK", "PENDING", "NOT_LOADED"].includes(m.state)) ?? [];
+  if (issues.length === 0) return null;
+  return (
+    <ul className="attention-text gm-hook-issues" role="status">
+      {issues.map((m) => (
+        <li key={m.map}><strong>{m.map}</strong>: {m.reason}{m.nextStep ? ` (${m.nextStep})` : ""}</li>
+      ))}
+    </ul>
   );
 }
 

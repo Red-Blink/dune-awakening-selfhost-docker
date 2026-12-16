@@ -79,6 +79,34 @@ player shows nothing active.
 **Not seen:** actions that never reach `CanServerExec`, such as the game's own
 admin panel buttons or cheats that call their own server functions.
 
+## After a game server update
+
+A Funcom update replaces the server binary, so the vtable slots the gate hooks
+move. The gate looks them up again by itself when a map server starts (3-stage
+resolver: `offsets.conf` cache, built-in table, live resolver) and caches what
+it found in `offsets.conf`. The optional safeguard (`install-safeguard.sh`)
+checks every minute that this worked:
+
+* **File guard** (`ensure-dune-fls-gm-gate.sh`): restores the `.so`, whitelist
+  and offsets from its vault, and puts the gate's `LD_PRELOAD` line back into
+  `runtime/container/run-server.sh` if a stack update shipped one without it.
+* **Hook health check** (`check-dune-fls-gm-gate-health.py`): after every map
+  server start it rates the gate's start-up summary as `OK`, `DEGRADED`
+  (GM works, some optional hooks missing), `FAILED`, `UNSUPPORTED` (no vtable
+  slot matched the build) or `NOT_LOADED`, and repairs what it can, each at most
+  once per map server and server image:
+  * gate not loaded: restart that map server (once more after the file guard
+    repaired `run-server.sh`);
+  * cached offsets that do not fit the build: drop that build's cache section
+    and restart, so the gate resolves the slots from scratch.
+
+  Anything else is reported, never retried in a loop: the gate source then needs
+  an update for that build. The result is written to
+  `runtime/generated/fls-gm-gate-health.json` and shown in the status card
+  (**Hooks found on every map** / **Hooks need attention**, with the reason and
+  next step per map). On the host: `check-dune-fls-gm-gate-health.py --status`
+  and `journalctl -t dune-fls-gm-gate-health`.
+
 ## Security
 
 * The server-side gate checks the player's FLS id (as the server knows it, not

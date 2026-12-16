@@ -35,9 +35,12 @@ if [ -f "$SCRIPT_DIR/offsets.conf" ]; then
 fi
 sed -i 's/\r$//' "$VAULT/fls-gm-whitelist.txt" "$VAULT/build-and-stage.sh"
 
-echo "[2/4] Installing self-healing guard script at /usr/local/sbin/ensure-dune-fls-gm-gate.sh ..."
+echo "[2/4] Installing self-healing guard and hook health check into /usr/local/sbin ..."
 install -m 0755 "$SCRIPT_DIR/ensure-dune-fls-gm-gate.sh" /usr/local/sbin/ensure-dune-fls-gm-gate.sh
-sed -i 's/\r$//' /usr/local/sbin/ensure-dune-fls-gm-gate.sh
+# Hook health check: rates each map server's gate start-up output after every
+# (re)start, e.g. after a game server update, and repairs what it can.
+install -m 0755 "$SCRIPT_DIR/check-dune-fls-gm-gate-health.py" /usr/local/sbin/check-dune-fls-gm-gate-health.py
+sed -i 's/\r$//' /usr/local/sbin/ensure-dune-fls-gm-gate.sh /usr/local/sbin/check-dune-fls-gm-gate-health.py
 
 echo "[3/4] Installing systemd service + 60s watchdog timer ..."
 cat > /etc/systemd/system/dune-fls-gm-gate-guard.service <<'EOF'
@@ -50,6 +53,8 @@ Requires=docker.service
 Type=oneshot
 Environment="DUNE_STACK_DIR=__STACK_DIR__"
 ExecStart=/usr/local/sbin/ensure-dune-fls-gm-gate.sh
+ExecStart=-/usr/local/sbin/check-dune-fls-gm-gate-health.py
+TimeoutStartSec=10min
 EOF
 
 cat > /etc/systemd/system/dune-fls-gm-gate-guard.timer <<'EOF'
@@ -74,3 +79,4 @@ echo "[4/4] Running guard now and activating hooks ..."
 DUNE_STACK_DIR="$STACK_DIR" /usr/local/sbin/ensure-dune-fls-gm-gate.sh --force-restart
 echo "Done! Check live hooks with:"
 echo "  docker logs --since 1m dune-server-survival-1 2>&1 | grep -a -i FLS-GM-Gate"
+echo "  /usr/local/sbin/check-dune-fls-gm-gate-health.py --status"

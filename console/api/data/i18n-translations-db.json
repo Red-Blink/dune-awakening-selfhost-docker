@@ -4633,7 +4633,14 @@
     "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
     "Not loaded on",
     "yet: GM commands there are refused until that map restarts.",
-    "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. The client package is the same for every player; the allow-list decides who can use it."
+    "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. The client package is the same for every player; the allow-list decides who can use it.",
+    "Hook check not installed",
+    "Hook check result unreadable",
+    "Hook check stopped running",
+    "Hook check: maps starting",
+    "Hook check: no map running",
+    "Hooks found on every map",
+    "Hooks need attention"
   ],
   "translations": {
     "FR": {

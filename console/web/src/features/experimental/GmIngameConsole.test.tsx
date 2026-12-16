@@ -47,6 +47,49 @@ test("shows active status, screenshots and the authorized player", async () => {
   await waitFor(() => expect(screen.getAllByText("aster-vale").length).toBeGreaterThan(0));
 });
 
+test("shows the hook health check and explains maps whose hooks were not found", async () => {
+  vi.mocked(gmConsoleApi.status).mockResolvedValue({
+    ok: true, installed: true, preloadConfigured: true, liveLoaded: "loaded",
+    active: true, buildId: "5084bf6342d8", whitelistCount: 1, vaultPresent: true,
+    hookHealth: {
+      overall: "UNSUPPORTED", checkedAt: now,
+      maps: [
+        { map: "survival-1", state: "OK", buildId: "5084bf6342d8", reason: "all vtable slots and helpers found", nextStep: null },
+        { map: "overmap", state: "UNSUPPORTED", buildId: "5084bf6342d8", reason: "no vtable slots matched this server build", nextStep: "the gate source needs an update" },
+      ],
+    },
+  });
+  render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);
+  expect(await screen.findByText("Hooks need attention")).toBeInTheDocument();
+  expect(screen.getByText(/no vtable slots matched this server build/)).toBeInTheDocument();
+  expect(screen.queryByText(/all vtable slots and helpers found/)).not.toBeInTheDocument();
+});
+
+test("says when the hook check stopped running", async () => {
+  vi.mocked(gmConsoleApi.status).mockResolvedValue({
+    ok: true, installed: true, preloadConfigured: true, liveLoaded: "loaded",
+    active: true, buildId: "5084bf6342d8", whitelistCount: 1, vaultPresent: true,
+    hookHealth: { overall: "STALE", checkedAt: now, maps: [] },
+  });
+  render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);
+  expect(await screen.findByText("Hook check stopped running")).toBeInTheDocument();
+});
+
+test("shows no hook check without the optional safeguard", async () => {
+  vi.mocked(gmConsoleApi.status).mockResolvedValue({
+    ok: true, installed: true, preloadConfigured: true, liveLoaded: "loaded",
+    active: true, buildId: "auto:834ff7eeb118", whitelistCount: 1, vaultPresent: false,
+  });
+  render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);
+  expect(await screen.findByText("Integrated and active")).toBeInTheDocument();
+  expect(screen.queryByText(/Hook check/)).not.toBeInTheDocument();
+});
+
+test("asks for the hook check when the safeguard is installed but has not reported", async () => {
+  render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);
+  expect(await screen.findByText("Hook check not installed")).toBeInTheDocument();
+});
+
 test("checks an FLS id against the server before adding and shows the resolved name", async () => {
   vi.mocked(gmConsoleApi.lookup).mockResolvedValue({ ok: true, fls: "AABBCCDDEEFF0011", found: true, name: "TestGuy", online: "Online", whitelisted: false });
   render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);

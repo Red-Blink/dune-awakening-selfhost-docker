@@ -92,8 +92,19 @@ if [ -d "$STACK/patches" ]; then
     done
 fi
 
-# 4. runtime/container/run-server.sh loads the gate whenever the .so is staged,
-#    so nothing has to be patched there.
+# 4. runtime/container/run-server.sh writes the LD_PRELOAD line into each map
+#    server's launch script. Stopgap until that line ships in every stack
+#    release: an update that brings a run-server.sh without it would start every
+#    map server without the gate, so put the line back. The map servers load it
+#    on their next start (the hook health check restarts those still without it).
+HEALTH_CHECK="$(dirname "$0")/check-dune-fls-gm-gate-health.py"
+if [ -f "$RUNTIME/run-server.sh" ] && ! grep -q "libdune_fls_gm_gate.so" "$RUNTIME/run-server.sh"; then
+    if [ -x "$HEALTH_CHECK" ]; then
+        "$HEALTH_CHECK" --repair-loader "$RUNTIME/run-server.sh" || true
+    else
+        log "ERROR: $RUNTIME/run-server.sh has no gate LD_PRELOAD line; rerun install-safeguard.sh"
+    fi
+fi
 
 # 5. Only inspect / restart container if files were actually repaired or --force-restart was passed
 if [ "$repaired" = "1" ] || [ "$FORCE_RESTART" = "--force-restart" ]; then

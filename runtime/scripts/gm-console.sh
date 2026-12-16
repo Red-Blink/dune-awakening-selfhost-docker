@@ -26,6 +26,8 @@ SO_FILE="$RUNTIME_DIR/libdune_fls_gm_gate.so"
 OFFSETS_FILE="$RUNTIME_DIR/offsets.conf"
 RUN_SERVER_SH="$RUNTIME_DIR/run-server.sh"
 VAULT_DIR="/opt/dune-fls-gm-gate"
+# Written every minute by the safeguard's hook health check (install-safeguard.sh).
+HEALTH_FILE="runtime/generated/fls-gm-gate-health.json"
 
 # Operator-populated client payload + generated download archive.
 CLIENT_DIR="runtime/gm-console/client-files"
@@ -175,21 +177,57 @@ cmd_status() {
   rm -rf "$probe_dir"
   local active=false
   { [ "$so_present" = true ] && [ "$ld_preload_line" = true ] && [ "$live_loaded" = "loaded" ]; } && active=true
-  python3 - "$so_present" "$ld_preload_line" "$live_loaded" "$build_id" "$wl_count" "$vault" "$active" "$maps_without" <<'PY'
+  python3 - "$so_present" "$ld_preload_line" "$live_loaded" "$build_id" "$wl_count" "$vault" "$active" "$maps_without" "$HEALTH_FILE" <<'PY'
 import json, sys
-so, ld, live, build, wl, vault, active, without = sys.argv[1:9]
+from datetime import datetime, timezone
+so, ld, live, build, wl, vault, active, without, health_file = sys.argv[1:10]
+
+# The check runs every minute; an older result means the safeguard stopped.
+STALE_AFTER_S = 600
+
+def hook_health(path):
+    """Summary of the safeguard's last hook health check, or None without one."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {"overall": "UNKNOWN", "checkedAt": None, "maps": []}
+    try:
+        checked = datetime.fromisoformat(data["checkedAt"])
+        stale = (datetime.now(timezone.utc) - checked).total_seconds() > STALE_AFTER_S
+        return {
+            "overall": "STALE" if stale else data["overall"],
+            "checkedAt": data.get("checkedAt"),
+            "maps": [{
+                "map": name.removeprefix("dune-server-"),
+                "state": e["state"],
+                "buildId": e.get("buildId"),
+                "reason": e.get("reason") or "",
+                "nextStep": e.get("nextStep"),
+            } for name, e in sorted(data["servers"].items())],
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {"overall": "UNKNOWN", "checkedAt": None, "maps": []}
+
+health = hook_health(health_file)
+live_builds = sorted({m["buildId"] for m in (health or {}).get("maps", []) if m["buildId"]})
 print(json.dumps({
   "ok": True,
   "installed": so == "true",
   "preloadConfigured": ld == "true",
   "liveLoaded": live,            # loaded | notloaded | unknown
   "active": active == "true",
-  "buildId": build or None,
+  # The build the running map servers report; offsets.conf can still hold an older one.
+  "buildId": ",".join(live_builds) or build or None,
   "whitelistCount": int(wl),
   "vaultPresent": vault == "true",
   # Running maps whose game process has not loaded the gate (not restarted
   # since it was staged); GM commands there are refused.
   "mapsWithoutGate": [m for m in without.split(",") if m],
+  # Did each map server find its vtable slots after its last start?
+  "hookHealth": health,
 }, separators=(",", ":")))
 PY
 }

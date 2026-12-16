@@ -12,6 +12,16 @@ export type GmConsoleStatus = {
   vaultPresent: boolean;
   // Running maps whose game process has not loaded the gate yet.
   mapsWithoutGate?: string[];
+  // Last hook health check of the safeguard; null when it is not installed.
+  hookHealth?: GmHookHealth | null;
+};
+
+export type GmHookState = "OK" | "PENDING" | "DEGRADED" | "FAILED" | "UNSUPPORTED" | "NOT_LOADED" | "NO_SERVERS" | "STALE" | "UNKNOWN";
+
+export type GmHookHealth = {
+  overall: GmHookState;
+  checkedAt: string | null;
+  maps: { map: string; state: GmHookState; buildId: string | null; reason: string; nextStep: string | null }[];
 };
 
 export type GmWhitelistEntry = {

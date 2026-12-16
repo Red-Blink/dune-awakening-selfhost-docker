@@ -10,7 +10,7 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000).t
 
 export function gmConsoleData(url: URL): unknown {
   const path = url.pathname;
-  if (path === '/api/gm-console/status') return { ok: true, installed: true, preloadConfigured: true, liveLoaded: 'loaded', active: true, buildId: 'auto:2168446', whitelistCount: 2, vaultPresent: true };
+  if (path === '/api/gm-console/status') return { ok: true, installed: true, preloadConfigured: true, liveLoaded: 'loaded', active: true, buildId: '5084bf6342d8', whitelistCount: 2, vaultPresent: true, hookHealth: { overall: 'OK', checkedAt: new Date().toISOString(), maps: [{ map: 'survival-1', state: 'OK', buildId: '5084bf6342d8', reason: 'all vtable slots and helpers found', nextStep: null }] } };
   if (path === '/api/gm-console/whitelist') return { ok: true, entries: [
     { fls: ASTER, found: true, name: 'Aster Vale', online: 'Online' },
     { fls: KESTREL, found: true, name: 'Kestrel', online: 'Offline' },
