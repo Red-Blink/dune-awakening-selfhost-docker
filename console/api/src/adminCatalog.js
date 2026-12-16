@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { supportsBloodAndIce } from "./services/installedGameBuild.js";
+import { listedTemplateId } from "./duneDb/typedContainerRules.js";
 
 const adminItemsCache = new Map();
 const catalogSpellings = new WeakMap();
@@ -61,8 +62,6 @@ function addGrantIdLookups(byId, items) {
     if (grantId && !byId.has(grantId)) byId.set(grantId, item);
   }
 }
-
-const FILLABLE_GROUPS = new Set(["refined_resource", "component", "raw_resource"]);
 
 // These are actor customization IDs, not inventory token templates (#270).
 const DIRECT_CUSTOMIZATION_IDS = new Set([
@@ -209,42 +208,21 @@ export function checkCatalogItemName(repoRoot, itemName) {
   return { ok: false, error: failure };
 }
 
-export function resolveFillableCatalogItem(repoRoot, query = {}) {
+// Resolve the candidate before opening a transaction. Only the locked
+// destination can determine whether a non-resource item is eligible.
+export function resolveContainerCatalogItem(repoRoot, query = {}) {
   const resolved = resolveCatalogItem(repoRoot, query, { container: true });
-  if (!resolved.group || !FILLABLE_GROUPS.has(resolved.group)) {
-    throw new Error("Item type not allowed for fill operation");
-  }
-  // Every FILLABLE_GROUPS item is expected to carry real catalog volume
-  // data (raw_resource/refined_resource/component -- see the item-tagging
-  // this restriction shipped with). Found during code review (2026-08-19):
-  // a catalog entry missing or reset to 0 volume would silently resolve
-  // here anyway, and every downstream volume-cap check in
-  // giveItemToBaseContainer/fillItemToBaseContainer/
-  // giveMultipleItemsToBaseContainer treats itemVolume <= 0 as "this item
-  // is not volume-tracked, skip the cap" -- correct for the standalone
-  // Storage tab's much broader catalog (most weapons/gear/schematics
-  // genuinely have no volume data, by design), but wrong here: it would let
-  // an operator give/fill an unbounded quantity of a fillable resource into
-  // a volume-capped container. Not currently triggerable -- verified
-  // 2026-08-20 (post-merge review of upstream PR #182, which expanded
-  // FILLABLE_GROUPS to include raw_resource) that all 99 currently-fillable
-  // items have a non-zero catalogued volume -- but this closes the gap at
-  // the one layer both Give and Fill share, rather than trusting every
-  // future catalog edit to keep that invariant by hand. Note this is a
-  // presence/non-zero check, not per-item verification against the live
-  // engine the way a small, hand-reviewed set could be -- at 99 items and
-  // growing, some entries' catalogued volume may not have been individually
-  // confirmed in-game the way MelangeSpice's was (see
-  // docs/incidents/INC-2026-08-19-VOLUME-OVERRIDE-DOUBLE-MULTIPLIED.md).
-  const volume = Number(resolved.volume) || resolveItemVolume(repoRoot, resolved.itemId);
-  if (!(volume > 0)) {
-    throw new Error(`Item ${resolved.itemId} is missing catalogued volume data and cannot be given or filled into a volume-tracked container.`);
+  const { byId } = loadAdminItemsCatalog(repoRoot);
+  // The catalog lookup by id ignores case (an engine template id's case is not stable), so a case variant of a
+  // catalogued id is that item and carries the catalog's spelling, volume and stack size.
+  if (resolved.source === "manual" && !listedTemplateId(resolved.itemId)) throw new Error(`No item found for: ${resolved.itemId}`);
+  // The picker hides these (listCatalogItems), and the server refuses them too: patent tokens that are progression
+  // unlocks, actor customization ids that are not inventory templates, and ended-event items.
+  const row = byId.get(resolved.catalogId || resolved.itemId);
+  if (row && ((isBuildingUnlockItem(row) && !isSharedCatalogBuildingItem(row)) || isDirectCustomizationUnlock(row) || isEndedEventItem(row, repoRoot))) {
+    throw new Error(`${resolved.name || resolved.itemId} is not an item that can be given to a container.`);
   }
   return resolved;
-}
-
-export function isFillableItem(item = {}) {
-  return FILLABLE_GROUPS.has(String(item.group || ""));
 }
 
 export function resolveItemVolume(repoRoot, templateId) {
