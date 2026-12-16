@@ -76,6 +76,9 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   // Hiding the controls then is the worst possible response -- that is exactly
   // when the operator needs them.
   const [secondFactorUnavailable, setSecondFactorUnavailable] = useState(false);
+  // True when the status read itself failed (network, rate limit). That is not
+  // the server reporting a damaged store, so it gets neutral wording and a retry.
+  const [credentialReadFailed, setCredentialReadFailed] = useState(false);
   const [passwordTotpCode, setPasswordTotpCode] = useState("");
   const [twoFactorOpen, setTwoFactorOpen] = useState(false);
   const [totpEnablePassword, setTotpEnablePassword] = useState("");
@@ -124,6 +127,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
       const me = await api<{ secondFactorEnrolled?: boolean; secondFactorUnavailable?: boolean; user?: { id?: string } }>("/api/auth/me");
       setSecondFactorEnrolled(Boolean(me.secondFactorEnrolled));
       setSecondFactorUnavailable(Boolean(me.secondFactorUnavailable));
+      setCredentialReadFailed(false);
     } catch {
       // Unknown, not "no". Mirror the server's canonical unknown shape --
       // {enrolled:false, unavailable:true}, BOTH flags. Setting only
@@ -133,6 +137,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
       // banner AND the interactive regenerate form it just declared unavailable.
       setSecondFactorEnrolled(false);
       setSecondFactorUnavailable(true);
+      setCredentialReadFailed(true);
     }
   }
   useEffect(() => { if (credentialRevision) void refreshCredentialState(); }, [credentialRevision]);
@@ -467,7 +472,12 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
           </div>
         </div>
       </div>}
-      {secondFactorUnavailable && <p className="attention-text">
+      {secondFactorUnavailable && credentialReadFailed && <p className="attention-text">
+        Could not check your two-factor status, so password changes and recovery-code
+        regeneration are unavailable right now. Check your connection and try again.{" "}
+        <button type="button" onClick={() => { void refreshCredentialState(); }}>Try again</button>
+      </p>}
+      {secondFactorUnavailable && !credentialReadFailed && <p className="attention-text">
         This console&apos;s two-factor state could not be read, so password changes and
         recovery-code regeneration are unavailable right now. Do not delete
         <code> runtime/generated/console-second-factor.json</code> &mdash; see the sign-in
