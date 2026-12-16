@@ -250,7 +250,26 @@ describe("credential-state robustness (, , )", () => {
     });
     render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
 
-    expect(await screen.findByText(/two-factor state could not be read/i)).toBeTruthy();
+    // A failed read is a connection problem, not a damaged store: neutral
+    // wording with a retry, and no "do not delete the file" advice.
+    expect(await screen.findByText(/could not check your two-factor status/i)).toBeTruthy();
+    expect(screen.queryByText(/two-factor state could not be read/i)).toBeNull();
+    expect(screen.queryByText(/do not delete/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("recovers when the retry after a failed /api/auth/me succeeds", async () => {
+    let fail = true;
+    mockApi.mockImplementation((path: string) => {
+      if (path === "/api/auth/me") return fail ? Promise.reject(new Error("blip")) : Promise.resolve({ secondFactorEnrolled: true, secondFactorUnavailable: false } as never);
+      return Promise.resolve({ config: { port: 8088 }, publicDirectory: {}, serverConfig: {} } as never);
+    });
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    fail = false;
+    fireEvent.click(retry);
+    expect(await screen.findByLabelText(/Expand Two[- ]Factor Authentication/)).toBeTruthy();
+    expect(screen.queryByText(/could not check your two-factor status/i)).toBeNull();
   });
 
   // authenticator apps show "123 456" and the server strips whitespace so
@@ -392,7 +411,7 @@ describe("stale credential state after a transient /me failure", () => {
     });
     fireEvent.click(screen.getByText("Refresh"));
 
-    await waitFor(() => expect(screen.queryByText(/two-factor state could not be read/i)).toBeTruthy());
+    await waitFor(() => expect(screen.queryByText(/could not check your two-factor status/i)).toBeTruthy());
     // The contradiction: the section must NOT still be offering itself.
     expect(screen.queryByLabelText("Expand Two Factor Authentication")).toBeNull();
   });

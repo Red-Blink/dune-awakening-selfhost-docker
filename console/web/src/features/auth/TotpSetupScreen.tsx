@@ -44,6 +44,7 @@ interface ConfirmResponse {
 // RFC §2.3: "After 3 consecutive failed TOTP entries in one session, the
 // error message must name the most common real cause -- device clock skew."
 const CLOCK_SKEW_THRESHOLD = 3;
+const SESSION_ERROR = /sign in again|no longer signed in|session expired/i;
 const CLOCK_SKEW_MESSAGE =
   "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.";
 
@@ -137,9 +138,17 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
       setAuthenticated(Boolean(result.authenticated));
       setRecoveryCodes(result.recoveryCodes);
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // Only a rejected code counts toward the clock-skew hint. A rate limit,
+      // an expired or already-finished setup and a network failure keep their
+      // own message (and, in the dialog, the Sign In Again button).
+      const status = (err as { status?: number } | null)?.status;
+      const wrongCode = !(err instanceof TypeError)
+        && (status === undefined || status === 400 || status === 401)
+        && !SESSION_ERROR.test(message);
+      if (!wrongCode) { setError(message); return; }
       const nextFailureCount = failureCount + 1;
       setFailureCount(nextFailureCount);
-      const message = err instanceof Error ? err.message : String(err);
       setError(nextFailureCount >= CLOCK_SKEW_THRESHOLD ? CLOCK_SKEW_MESSAGE : message);
     } finally {
       setConfirming(false);
@@ -205,7 +214,7 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
           </p>
         )}
         <button type="button" className="login-password-toggle" disabled={confirming} onClick={() => { void cancel(); }}>{dialog ? "Cancel" : "Back to sign in"}</button>
-        {dialog && /sign in again|no longer signed in|session expired/i.test(error) && <button type="button" onClick={() => onCancel(false)}>Sign In Again</button>}
+        {dialog && SESSION_ERROR.test(error) && <button type="button" onClick={() => onCancel(false)}>Sign In Again</button>}
       </form>
   );
 }
