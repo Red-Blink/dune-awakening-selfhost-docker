@@ -1,5 +1,6 @@
 {
   "sourceStrings": [
+    "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.",
     "% Coverage",
     "% threshold using the",
     "'s backpack as Solido Replicator items. The player must relog to see them in-game, and must unlock every building piece and placeable included in a blueprint before it can be placed.",
@@ -144,6 +145,7 @@
     "Above Price Threshold",
     "Access",
     "Access Control",
+    "Access Roles",
     "Account",
     "Account Approval Needed",
     "Account Entitlement",
@@ -179,17 +181,20 @@
     "Add Owner ID",
     "Add Package",
     "Add Schedule",
+    "Add To Discord",
     "Add Verified Peer & Sync",
     "Add Webhook",
     "Add XP",
     "Add an authenticator code to your Console password.",
     "Add an item to this container",
     "Add as",
+    "Add bot to Discord",
     "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.",
     "Add more Polar Sink worlds? The Console will refresh the server automatically. Players in the primary Hagga Basin Sietch may briefly disconnect.",
     "Add one to get notified in Discord or in your own tools.",
     "Add the redirect URI shown below to the Redirects list.",
     "Add this address to your application's OAuth2 redirects.",
+    "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.",
     "Add to Batch",
     "Add to Guild",
     "Add to container",
@@ -220,6 +225,7 @@
     "Admin Panel",
     "Admin Password",
     "Admin Role ID",
+    "Admin Role ID (Optional)",
     "Admin Tools",
     "Admin Tools sections",
     "Admin action ID",
@@ -314,6 +320,7 @@
     "Another Player",
     "Any map or guild",
     "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.",
+    "Application Details",
     "Application Saved. Continue with Discord to choose your server and access roles.",
     "Applied Successfully",
     "Applied To Term",
@@ -381,6 +388,7 @@
     "Authenticator code",
     "Author",
     "Authorization Failed",
+    "Authorize",
     "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.",
     "Auto Grant",
     "Auto Grant Rule Already Exists.",
@@ -544,8 +552,10 @@
     "Body",
     "Body is required.",
     "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
+    "Bot Hosting",
     "Bot Items",
     "Bot Listings",
+    "Bot Setup Progress",
     "Bot User IDs",
     "Both actions below ask for your password and a current authenticator code. Enter them once here.",
     "Both servers run the same game database patch level (",
@@ -755,6 +765,8 @@
     "Choose the language for this browser. Translations are included with project updates.",
     "Choose what admins, moderators, and players can do in the Console.",
     "Choose what each access level can do. Assign people to these levels using Discord roles.",
+    "Choose where your bot will run.",
+    "Choose which Discord roles can use bot commands. These fields are optional.",
     "Choose which layers -- and sub-types -- are on when the map first loads.",
     "Choose…",
     "Choosing the wrong identity can make restored characters unavailable in game. Adoption will be blocked unless the current Funcom token matches the backup Battlegroup.",
@@ -788,6 +800,14 @@
     "Clearing…",
     "Click",
     "Click a dotted cell to add it. New cells must remain connected edge-to-edge.",
+    "Click here to continue in a new tab",
+    "Click to repair",
+    "Click to repair the unlock of the pieces that are missing it",
+    "Click to repair the unlock: the building this entry gives is missing",
+    "Click to repair the unlock: the recipe this entry gives is missing",
+    "Click to unlock",
+    "Click to unlock all {count0} pieces",
+    "Click to unlock the pieces left",
     "Client \"",
     "Client ID",
     "Client Secret",
@@ -825,6 +845,7 @@
     "Collapse Public Listing Profile",
     "Collapse Schedule Server Restart",
     "Collapse Select Items",
+    "Collapse Server Bot",
     "Collapse Server Startup",
     "Collapse Two Factor Authentication",
     "Collapse Two-Factor Authentication",
@@ -849,6 +870,7 @@
     "Combined RAM and swap usage",
     "Command History",
     "Command history will appear here after an admin action runs.",
+    "Commands and notifications in your Discord server.",
     "Commodity Stack Quantities",
     "Community",
     "Community Addons",
@@ -886,17 +908,24 @@
     "Confirming the character held still across that save",
     "Conflict",
     "Congratulations",
+    "Connect",
+    "Connect Bot",
     "Connect DBeaver or another PostgreSQL application without exposing the database to your network. PostgreSQL remains bound to the server loopback interface, and the encrypted SSH connection carries database traffic.",
     "Connect DBeaver to PostgreSQL",
     "Connect Hosted Bot",
+    "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.",
+    "Connect Your Bot",
     "Connect securely before continuing setup.",
     "Connect your Discord application, or create one to get started.",
     "Connect your community and manage Discord access.",
     "Connected",
     "Connected Players",
     "Connected over SSH to",
+    "Connected to hosted bot for",
     "Connecting",
     "Connecting To Steam",
+    "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
+    "Connecting…",
     "Connection",
     "Connection Details",
     "Connection Unavailable",
@@ -908,6 +937,7 @@
     "Console Still Rebuilding",
     "Console Theme",
     "Console Transfer in Interval",
+    "Console URL",
     "Console Update",
     "Console Update Already Running",
     "Console Update Cancelled",
@@ -933,6 +963,8 @@
     "Continue",
     "Continue With Discord",
     "Continue With Tailscale",
+    "Continue unlocks once the bot is connected above.",
+    "Continue unlocks once you confirm you've invited the bot.",
     "Continue?",
     "Contract",
     "Contract Abandon Cooldown",
@@ -957,6 +989,7 @@
     "Copy the",
     "Copy the token and paste it here.",
     "Copy this key now. It will not be shown again.",
+    "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
     "Core Map",
     "Core World",
     "Coriolis Coordinator",
@@ -965,6 +998,7 @@
     "Cosmetics",
     "Could Not Load Access Rules",
     "Could Not Start Setup",
+    "Could not connect. Try again, or use the advanced setup below.",
     "Could not copy automatically. Select the codes and copy them by hand.",
     "Could not fill missing translations.",
     "Could not load API status:",
@@ -972,6 +1006,7 @@
     "Could not load this section.",
     "Could not load translation database status.",
     "Could not load webhook settings:",
+    "Could not reach Discord. Try again in a moment.",
     "Could not refresh API status:",
     "Could not save DeepL API key.",
     "Could not save mesh enrollment secret.",
@@ -1197,6 +1232,7 @@
     "Diagnostic Note",
     "Diagnostic Warning",
     "Dialogue",
+    "Didn't hear back in time. Check Discord directly, or click Start Again to try again.",
     "Died Where Death Is Disabled",
     "Difficulty",
     "Dimension",
@@ -1207,6 +1243,7 @@
     "Director heartbeat not recently observed",
     "Disable",
     "Disable Backups",
+    "Disable Bot",
     "Disable Discord Sign In",
     "Disable Discord Sign In?",
     "Disable Failed",
@@ -1254,7 +1291,9 @@
     "Discord User",
     "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.",
     "Discord application client ID",
+    "Discord application client secret",
     "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
+    "Discord says you don't own this server. Only the server owner can connect it.",
     "Discord sign in requires HTTPS.",
     "Discord sign-in is connected",
     "Discord's Developer Portal",
@@ -1394,6 +1433,7 @@
     "Enable Addon Testing",
     "Enable All Items on This Page",
     "Enable Automatic Docker Cleanup?",
+    "Enable Bot",
     "Enable Cleanup",
     "Enable Discord Sign In",
     "Enable Encrypted API Access",
@@ -1407,10 +1447,12 @@
     "Enable Two-Factor Authentication",
     "Enable all {count0} matching items",
     "Enable or disable all items on this page",
+    "Enable the connection, then copy the token into your bot configuration.",
     "Enable weekly cleanup of unused images and build cache across this Docker host? Docker keeps images used by running or stopped containers and configured startup images. Future builds may need to download or rebuild removed images.",
     "Enabled",
     "Enabled (Token Saver)",
     "Enabled (Traffic Saver)",
+    "Enabled.",
     "Enabling Discord Sign In...",
     "Enabling Memory Swap...",
     "Enabling Message of the Day",
@@ -1505,6 +1547,7 @@
     "Expand Public Listing Profile",
     "Expand Schedule Server Restart",
     "Expand Select Items",
+    "Expand Server Bot",
     "Expand Server Startup",
     "Expand Two Factor Authentication",
     "Expand Two-Factor Authentication",
@@ -1597,6 +1640,7 @@
     "Find in JSON",
     "Find the Incorrect Text",
     "Finish",
+    "Finish in the Discord popup, then come back here.",
     "Finish the first-time setup to unlock the console.",
     "Finishing Console Update",
     "Finishing the console update and recording the backup location.",
@@ -1816,6 +1860,7 @@
     "Host Swappiness",
     "Host Uptime",
     "Host installation detection is unavailable. Docker connectors were checked.",
+    "Hosted Bot",
     "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
     "Hours",
     "House Credit",
@@ -1830,6 +1875,7 @@
     "I have saved these codes somewhere safe",
     "I know this console's admin password",
     "I've Saved It",
+    "I've invited the bot to this Discord server",
     "ID",
     "IGW/S2S UDP ports start at",
     "INFO",
@@ -1906,6 +1952,7 @@
     "Install Terminals",
     "Install mode",
     "Install or remove this trade post's terminal in one partition",
+    "Installation Guide",
     "Installed",
     "Installed Phrase Catalog",
     "Installing Console Release",
@@ -2200,11 +2247,13 @@
     "Macedonian",
     "Malay",
     "Manage",
+    "Manage Discord bot commands, notifications and access to in-game data.",
     "Manage Member Access",
     "Manage your Console password and authenticator protection.",
     "Managed Swap",
     "Manual",
     "Manual Backup",
+    "Manual Connection",
     "Manual Grant",
     "Manual Template",
     "Manual Vehicle ID",
@@ -2324,6 +2373,7 @@
     "Mode",
     "Mode and memory settings saved successfully.",
     "Moderator Role ID",
+    "Moderator Role ID (Optional)",
     "Modified",
     "Modifier",
     "Modifier Category",
@@ -2384,6 +2434,7 @@
     "New",
     "New Application",
     "New Automatic Backup Passphrase",
+    "New Bot Token",
     "New Faction",
     "New Owner",
     "New Package Name",
@@ -2749,6 +2800,7 @@
     "Passwords do not match.",
     "Paste a new one only if you want to replace it.",
     "Paste a new one to replace",
+    "Paste new to replace",
     "Paste new token",
     "Paste token",
     "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.",
@@ -2817,6 +2869,7 @@
     "Player Must Be Offline",
     "Player Notice",
     "Player Role ID",
+    "Player Role ID (Optional)",
     "Player Search Failed",
     "Player State",
     "Player Summary",
@@ -3083,9 +3136,12 @@
     "Refreshing generated map catalogs.",
     "Refreshing...",
     "Refreshing…",
+    "Regenerate",
+    "Regenerate Discord Bot Token",
     "Regenerate Per Player Loot Enabled",
     "Regenerate Recovery Codes",
     "Regenerate Server Bot Token",
+    "Regenerate Token",
     "Regeneration Failed",
     "Region",
     "Regions",
@@ -3095,6 +3151,7 @@
     "Regis Tanks in Hagga Basin",
     "Regis Tanks in the desert",
     "Regis Tanks restore:",
+    "Register",
     "Register Hosted Bot",
     "Registering Polar Sink Worlds",
     "Registers your Discord server with the hosted bot.",
@@ -3318,7 +3375,9 @@
     "Rewards Grant",
     "Right-drag to tilt and rotate.",
     "Roasted brown with spice orange and cool turquoise.",
+    "Role/token actions are paused while a Discord connection request is in progress.",
     "Role:",
+    "Roles saved.",
     "Romanian",
     "Roster",
     "Router / Firewall",
@@ -3348,6 +3407,7 @@
     "Run port checks to see listener status.",
     "Run the command on the computer running DBeaver",
     "Run the command shown in Doctor manually, then restart the battlegroup.",
+    "Run your own bot and connect it to this Console.",
     "Running",
     "Running Only",
     "Running a dry run (nothing is saved)",
@@ -3407,7 +3467,9 @@
     "Save Buyback Schedule",
     "Save Changes",
     "Save Collection Settings",
+    "Save Connection",
     "Save Custom Settings",
+    "Save Discord Bot Role IDs",
     "Save Encrypted Key",
     "Save Enrollment Secret",
     "Save IP Monitor",
@@ -3424,6 +3486,7 @@
     "Save Protection Settings",
     "Save Queue",
     "Save Reseed Schedule",
+    "Save Roles",
     "Save Row",
     "Save Schedule",
     "Save Settings",
@@ -3601,6 +3664,7 @@
     "Selected player has no Admin action ID, so CLI-backed grants are disabled.",
     "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
     "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+    "Self Hosted",
     "Self-Deaths",
     "Self-Host Management Console",
     "Seller",
@@ -3622,6 +3686,7 @@
     "Server",
     "Server & Game Mode",
     "Server Activity",
+    "Server Bot",
     "Server Broadcast",
     "Server Browser Preview",
     "Server Configurations",
@@ -3702,6 +3767,7 @@
     "Setting Category",
     "Setting Key",
     "Setting Up...",
+    "Setting up your console's connection…",
     "Settings",
     "Settings Save Failed",
     "Settings Saved Successfully",
@@ -3829,6 +3895,7 @@
     "Standalone manager for playtime, daily streak,.....",
     "Standard",
     "Start",
+    "Start Again",
     "Start All",
     "Start Battlegroup Automatically",
     "Start Deployment",
@@ -4014,6 +4081,7 @@
     "The backend is using the repository path configured by",
     "The backup file must end with .backup.",
     "The bot cannot seed until an available plan is active.",
+    "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.",
     "The bundled market seed plan is missing. Repair or reinstall the console release.",
     "The character's library holds 1 unlocked customization id.",
     "The console cannot unlock the pieces left",
@@ -4052,6 +4120,7 @@
     "The game's base backup data may have changed between these versions. Importing anyway can leave a backup that fails to redeploy or loses parts of the base.",
     "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
     "The group entry is marked purchased.",
+    "The hosted bot service is not configured on this console.",
     "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
     "The key did not have this permission when the request arrived.",
     "The live admin command failed. Make sure the selected player is online and try again.",
@@ -4092,6 +4161,8 @@
     "The saved UserGame combat selection could not be determined.",
     "The saved position could not be loaded.",
     "The selected players and bases are written into this server's game database. A database safety backup is created first.",
+    "The server owner denied the request on Discord. Click Start Again to try again.",
+    "The server owner didn't respond in time. Click Start Again to try again.",
     "The server was installed successfully. The full console is ready to open.",
     "The servers run different game database patch levels (source",
     "The slider covers common values. You can type a value beyond it.",
@@ -4138,6 +4209,7 @@
     "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
     "This claim already exceeds a limit for this map.",
     "This claim contains",
+    "This connection attempt expired. Try again.",
     "This console now requires an authenticator app. Scan the code below with an app like Google Authenticator or Authy, then enter the 6-digit code it shows.",
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
     "This container does not accept these items, so they were skipped:",
@@ -4154,7 +4226,9 @@
     "This game database has no cheat log.",
     "This guild has no members.",
     "This host is limited to",
+    "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
     "This installation does not include the encrypted API access. Update Dune Docker to get it.",
+    "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
     "This is an administrative parking owner. Verify building access in-game after the transfer before using it broadly.",
     "This is an administrative parking owner. Verify the vehicle can still be entered and driven in-game after the transfer before using it broadly.",
     "This is how players will see your server.",
@@ -4162,6 +4236,7 @@
     "This is the port guidance most users need.",
     "This item's stored maximum durability is invalid and cannot be edited safely.",
     "This key has expired. Create a new key to restore access.",
+    "This lets the configured Discord roles issue bot commands against this console.",
     "This location is from the nearby death record. The game flag has no location.",
     "This map always runs; its mode cannot be changed",
     "This map is configured Always On and is waiting for the autoscaler to start it.",
@@ -4177,14 +4252,18 @@
     "This reapplies your server identity and Funcom token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.",
     "This section encountered an unexpected error. Refresh and try again.",
     "This server has no map partition for",
+    "This server is already connected:",
+    "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.",
     "This server's build",
     "This server's database patches",
     "This server's own game database is not running, so there is nothing to import into. Start the server under Server Control, then analyze again.",
+    "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.",
     "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.",
     "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
     "This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.",
     "This summary excludes your unsaved edits below.",
     "This table has no rows to preview.",
+    "This takes effect immediately for new bot commands.",
     "This vehicle has a pending delete queued and cannot be modified. Cancel the delete first.",
     "This vehicle has no Owner. Set one before saving.",
     "This vehicle is not shared with anyone else.",
@@ -4385,13 +4464,17 @@
     "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
     "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
     "Use Saved Passphrase",
+    "Use a Discord application for this bot connection. Console sign-in is configured separately.",
     "Use a credit name of up to 60 plain-text characters.",
     "Use inherited or game defaults",
     "Use only letters, numbers, dots, and hyphens.",
     "Use the default memory limit for this Polar Sink world?",
+    "Use the hosted bot without running another service.",
+    "Use this Console URL and the token above in your bot configuration.",
     "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.",
     "Use this dashboard for setup, service health, logs, backups, updates, and player admin actions.",
     "Use your authenticator instead",
+    "Use your own Discord application to connect the same hosted bot.",
     "Used)",
     "UserEngine",
     "UserEngine settings",
@@ -4505,6 +4588,7 @@
     "Weekly",
     "Weeks",
     "Welcome",
+    "Welcome back. Click Authorize once you've invited the bot.",
     "Welcome to Dune Docker Console",
     "What Enabling and Disabling Does",
     "What should this host do?",
@@ -4514,6 +4598,8 @@
     "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
     "Where does the AMP server run?",
     "Whether per-player loot is regenerated each time a player interacts with a loot container. Field-confirmed. Enabling this can make a single container farmable indefinitely.",
+    "Which are you using?",
+    "Which server is this for?",
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
     "Whisper Message",
     "Who Should Be Able to Join?",
@@ -4540,6 +4626,7 @@
     "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
     "Yes",
     "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
+    "You cancelled on Discord's consent screen. Try again whenever you're ready.",
     "You have the option to enter and use your own personal DeepL API key here if you own one. Otherwise, please leave this setting untouched — the console already includes a pre-populated 53-language database, automatic fallback translation, and Dune-Docker peer synchronization.",
     "You have unsaved Landsraad changes.",
     "You just signed in with Discord for the first time on this console. Since your password login also has two-factor authentication turned on, you may want to review whether you still need both.",
@@ -4551,6 +4638,7 @@
     "Your Correction",
     "Your DeepL API key has been encrypted with AES-256-GCM (scrypt) and stored in the local host vault.",
     "Your Discord account isn't linked to a character yet.",
+    "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
     "Your Guild",
     "Your PvP Statistics",
     "Your Server",
@@ -4560,6 +4648,8 @@
     "Your access level has no pages enabled. Ask the Console owner to review your access.",
     "Your application and access roles are saved. Enable Discord sign in whenever you are ready.",
     "Your application is ready. Add its Client ID and Client Secret below to connect it.",
+    "Your bot is connected. Save these role permissions to finish setup.",
+    "Your browser blocked the popup.",
     "Your browser login session expired.",
     "Your browser login session expired. Sign in again to continue.",
     "Your character isn't in a guild.",
@@ -4646,6 +4736,7 @@
     "held",
     "here: only as a base backup.",
     "host RAM",
+    "idle",
     "ies",
     "imported as base backup",
     "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
@@ -5284,7 +5375,7 @@
     ", then paste it below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 975,
+        "line": 982,
         "nearby": [
           "[Your Server Page]",
           "Generated Claim Code",
@@ -5412,7 +5503,7 @@
     ". Follow the recovery guidance shown on the sign in page.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 869,
+        "line": 872,
         "nearby": [
           "Server listing issue:",
           "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
@@ -5484,7 +5575,7 @@
     ". Open the new address shown in the result message.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 930,
+        "line": 937,
         "nearby": [
           "Change the browser port used by this web console.",
           "After saving, this page will stop responding on port",
@@ -5580,7 +5671,7 @@
     ". Update the environment value to change it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 623,
+        "line": 626,
         "nearby": [
           "Change the password used to sign in to this web console.",
           "The login password is managed by",
@@ -5718,6 +5809,18 @@
           "the player",
           "Loading blueprints...",
           "No blueprints found. Import a blueprint above."
+        ]
+      }
+    ],
+    "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1089,
+        "nearby": [
+          "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.",
+          "Start Again",
+          "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
+          "Connecting…"
         ]
       }
     ],
@@ -5924,7 +6027,7 @@
     "[Your Server Page]": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 975,
+        "line": 982,
         "nearby": [
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
@@ -5933,7 +6036,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 974,
+        "line": 981,
         "nearby": [
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
           ", then paste it below.",
@@ -6608,7 +6711,7 @@
     "6-digit code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 636,
+        "line": 639,
         "nearby": [
           "Confirm new password",
           "Authenticator Code",
@@ -6899,7 +7002,7 @@
     "ABCD-EF12-3456": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 982,
+        "line": 989,
         "nearby": [
           ", then paste it below.",
           "Generated Claim Code",
@@ -6935,7 +7038,7 @@
     "About Anonymous Count": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 816,
+        "line": 819,
         "nearby": [
           "Disable Discord Sign In",
           "Settings",
@@ -7243,6 +7346,18 @@
         ]
       }
     ],
+    "Access Roles": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1308,
+        "nearby": [
+          "Continue unlocks once the bot is connected above.",
+          "Continue unlocks once you confirm you've invited the bot.",
+          "Choose which Discord roles can use bot commands. These fields are optional.",
+          "Player Role ID (Optional)"
+        ]
+      }
+    ],
     "access.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
@@ -7304,7 +7419,7 @@
     "Account Security": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 884,
+        "line": 887,
         "nearby": [
           ". Follow the recovery guidance shown on the sign in page.",
           "Settings sections",
@@ -7845,7 +7960,7 @@
     "Add an authenticator code to your Console password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 657,
+        "line": 660,
         "nearby": [
           "Expand Two Factor Authentication",
           "Two Factor Authentication",
@@ -7922,6 +8037,18 @@
           "Standard",
           "Close",
           "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable."
+        ]
+      }
+    ],
+    "Add bot to Discord": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1252,
+        "nearby": [
+          "Change",
+          "Which are you using?",
+          "Setting up your console's connection…",
+          "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection."
         ]
       }
     ],
@@ -8096,6 +8223,18 @@
         ]
       }
     ],
+    "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1139,
+        "nearby": [
+          "Discord application client secret",
+          "Redirect URI",
+          "Saving...",
+          "Save Connection"
+        ]
+      }
+    ],
     "Add to Batch": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
@@ -8117,6 +8256,18 @@
           "Adding…",
           "Cancel",
           "Deleting…"
+        ]
+      }
+    ],
+    "Add To Discord": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1145,
+        "nearby": [
+          "Saving...",
+          "Save Connection",
+          "Authorize",
+          "Welcome back. Click Authorize once you've invited the bot."
         ]
       }
     ],
@@ -8580,6 +8731,27 @@
           "(Required)",
           "Discord Role ID"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1392,
+        "nearby": [
+          "Player Role ID",
+          "Moderator Role ID",
+          "Save Roles",
+          "Regenerate Token"
+        ]
+      }
+    ],
+    "Admin Role ID (Optional)": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1313,
+        "nearby": [
+          "Moderator Role ID (Optional)",
+          "Discord Role ID",
+          "Back"
+        ]
       }
     ],
     "Admin Tools": [
@@ -8828,7 +9000,7 @@
     "After saving, this page will stop responding on port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 930,
+        "line": 937,
         "nearby": [
           "Web Console Port",
           "Change the browser port used by this web console.",
@@ -9964,7 +10136,7 @@
     "Anonymous Count:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 824,
+        "line": 827,
         "nearby": [
           "About Anonymous Count",
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
@@ -10000,7 +10172,7 @@
     "API & Integrations": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "General",
           "Security",
@@ -10012,12 +10184,24 @@
     "API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 947,
+        "line": 954,
         "nearby": [
           "Collapse API Keys",
           "Expand API Keys",
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access"
+        ]
+      }
+    ],
+    "Application Details": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1127,
+        "nearby": [
+          "Your browser blocked the popup.",
+          "Click here to continue in a new tab",
+          "Use a Discord application for this bot connection. Console sign-in is configured separately.",
+          "Client ID"
         ]
       }
     ],
@@ -10647,7 +10831,7 @@
     "At Least 13 Characters": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 626,
+        "line": 629,
         "nearby": [
           "Current password",
           "New Password",
@@ -10657,7 +10841,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1020,
+        "line": 1027,
         "nearby": [
           "Verifying...",
           "Verify Generated Code",
@@ -11023,7 +11207,7 @@
     "Authenticator Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 628,
+        "line": 631,
         "nearby": [
           "Passwords do not match",
           "Confirm new password",
@@ -11033,7 +11217,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 664,
+        "line": 667,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -11043,7 +11227,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 743,
+        "line": 746,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -11053,7 +11237,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 790,
+        "line": 793,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -11100,6 +11284,28 @@
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Unset"
+        ]
+      }
+    ],
+    "Authorize": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 985,
+        "nearby": [
+          "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
+          "Regenerate",
+          "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
+          "Connect"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1146,
+        "nearby": [
+          "Save Connection",
+          "Add To Discord",
+          "Welcome back. Click Authorize once you've invited the bot.",
+          "Connected to hosted bot for"
         ]
       }
     ],
@@ -11544,7 +11750,7 @@
     "Automatic Startup:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 915,
+        "line": 922,
         "nearby": [
           "Start Battlegroup Automatically",
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
@@ -11737,6 +11943,36 @@
           "Save",
           "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.",
           "Discord Settings Actions"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1316,
+        "nearby": [
+          "Admin Role ID (Optional)",
+          "Discord Role ID",
+          "Continue",
+          "Save"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1332,
+        "nearby": [
+          "Save",
+          "Your bot is connected. Save these role permissions to finish setup.",
+          "Save Roles",
+          "Enable"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1343,
+        "nearby": [
+          "Enable",
+          "Enable the connection, then copy the token into your bot configuration.",
+          "Enable Bot",
+          "Retry"
         ]
       }
     ],
@@ -13572,6 +13808,15 @@
         ]
       }
     ],
+    "Bot Hosting": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 12,
+        "nearby": [
+          "Self Hosted"
+        ]
+      }
+    ],
     "Bot Items": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
@@ -13596,6 +13841,18 @@
         ]
       }
     ],
+    "Bot Setup Progress": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1209,
+        "nearby": [
+          "Copy",
+          "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
+          "Hosted Bot",
+          "Self Hosted"
+        ]
+      }
+    ],
     "Bot User IDs": [
       {
         "file": "console/web/src/features/exchange/ExchangeConfigOverlay.tsx",
@@ -13611,7 +13868,7 @@
     "Both actions below ask for your password and a current authenticator code. Enter them once here.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 661,
+        "line": 664,
         "nearby": [
           "On",
           "Off",
@@ -14302,7 +14559,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 692,
+        "line": 695,
         "nearby": [
           "Disabling...",
           "Disable anyway",
@@ -14969,6 +15226,16 @@
           "Rank",
           "Member"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1231,
+        "nearby": [
+          "Hosted Bot",
+          "Self Hosted",
+          "Which are you using?",
+          "Add bot to Discord"
+        ]
       }
     ],
     "Change After Admin Adjustments": [
@@ -15050,7 +15317,7 @@
     "Change Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 647,
+        "line": 650,
         "nearby": [
           "Password requirements",
           "Saving...",
@@ -15082,7 +15349,7 @@
     "Change the browser port used by this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 929,
+        "line": 936,
         "nearby": [
           "Expand Web Console Port",
           "Web Console Port",
@@ -15106,7 +15373,7 @@
     "Change the password used to sign in to this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 622,
+        "line": 625,
         "nearby": [
           "Expand Login Password",
           "Login Password",
@@ -15249,7 +15516,7 @@
     "Changing Login Password...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 291,
+        "line": 294,
         "nearby": [
           "Password Change Failed",
           "Enter your current authenticator code.",
@@ -16623,12 +16890,12 @@
     "Choose what admins, moderators, and players can do in the Console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 893,
+        "line": 896,
         "nearby": [
           "Connect your community and manage Discord access.",
           "Manage Member Access",
           "Open Access Control",
-          "Collapse Server Startup"
+          "Collapse Server Bot"
         ]
       }
     ],
@@ -16641,6 +16908,30 @@
           "Access Control",
           "Policy tier",
           "Access"
+        ]
+      }
+    ],
+    "Choose where your bot will run.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 15,
+        "nearby": [
+          "Run your own bot and connect it to this Console.",
+          "Use the hosted bot without running another service.",
+          "idle",
+          "You cancelled on Discord's consent screen. Try again whenever you're ready."
+        ]
+      }
+    ],
+    "Choose which Discord roles can use bot commands. These fields are optional.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1309,
+        "nearby": [
+          "Continue unlocks once you confirm you've invited the bot.",
+          "Access Roles",
+          "Player Role ID (Optional)",
+          "Discord Role ID"
         ]
       }
     ],
@@ -17190,6 +17481,18 @@
         ]
       }
     ],
+    "Click here to continue in a new tab": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1104,
+        "nearby": [
+          "Finish in the Discord popup, then come back here.",
+          "Your browser blocked the popup.",
+          "Application Details",
+          "Use a Discord application for this bot connection. Console sign-in is configured separately."
+        ]
+      }
+    ],
     "Client \"": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -17232,6 +17535,16 @@
           "Discord application client ID",
           "Client Secret"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1133,
+        "nearby": [
+          "Application Details",
+          "Use a Discord application for this bot connection. Console sign-in is configured separately.",
+          "Discord application client ID",
+          "Client Secret"
+        ]
       }
     ],
     "Client secret": [
@@ -17265,6 +17578,16 @@
           "Discord application client ID",
           "(saved)",
           "Paste a new one to replace"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1134,
+        "nearby": [
+          "Client ID",
+          "Discord application client ID",
+          "Paste new to replace",
+          "Discord application client secret"
         ]
       }
     ],
@@ -17706,7 +18029,7 @@
     "Collapse API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 947,
+        "line": 954,
         "nearby": [
           "Saving...",
           "Save And Restart Console",
@@ -17730,7 +18053,7 @@
     "Collapse Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 770,
+        "line": 773,
         "nearby": [
           "Removing...",
           "Remove Discord Connection",
@@ -17754,7 +18077,7 @@
     "Collapse Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 953,
+        "line": 960,
         "nearby": [
           "Expand API Keys",
           "API Keys",
@@ -17778,7 +18101,7 @@
     "Collapse Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 620,
+        "line": 623,
         "nearby": [
           "Listing Claim Failed",
           "Keep your Console password available so you can sign in if Discord is unavailable. Manage its authenticator protection below.",
@@ -17802,7 +18125,7 @@
     "Collapse Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 968,
+        "line": 975,
         "nearby": [
           "Expand Webhooks",
           "Webhooks",
@@ -17823,13 +18146,25 @@
         ]
       }
     ],
-    "Collapse Server Startup": [
+    "Collapse Server Bot": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 899,
+        "line": 898,
         "nearby": [
           "Choose what admins, moderators, and players can do in the Console.",
           "Open Access Control",
+          "Expand Server Bot",
+          "Server Bot"
+        ]
+      }
+    ],
+    "Collapse Server Startup": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 906,
+        "nearby": [
+          "Server Bot",
+          "Commands and notifications in your Discord server.",
           "Expand Server Startup",
           "Server Startup"
         ]
@@ -17838,7 +18173,7 @@
     "Collapse Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 656,
+        "line": 659,
         "nearby": [
           "Saving...",
           "Change Password",
@@ -17850,7 +18185,7 @@
     "Collapse Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 927,
+        "line": 934,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -17862,7 +18197,7 @@
     "Collapse Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 962,
+        "line": 969,
         "nearby": [
           "Expand Encrypted API Access",
           "Encrypted API Access",
@@ -18143,6 +18478,18 @@
           "Clear",
           "Advanced history output",
           "Not Installed"
+        ]
+      }
+    ],
+    "Commands and notifications in your Discord server.": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 898,
+        "nearby": [
+          "Expand Server Bot",
+          "Server Bot",
+          "Collapse Server Startup",
+          "Expand Server Startup"
         ]
       }
     ],
@@ -18533,7 +18880,7 @@
     "Confirm new password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 627,
+        "line": 630,
         "nearby": [
           "Matches",
           "Passwords do not match",
@@ -18545,7 +18892,7 @@
     "Confirm New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 627,
+        "line": 630,
         "nearby": [
           "New Password",
           "At Least 13 Characters",
@@ -18648,6 +18995,30 @@
         ]
       }
     ],
+    "Connect": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 987,
+        "nearby": [
+          "Authorize",
+          "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
+          "The server owner denied the request on Discord. Click Start Again to try again.",
+          "This server's ownership changed on Discord since the request was sent. Click Start Again to try again."
+        ]
+      }
+    ],
+    "Connect Bot": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1097,
+        "nearby": [
+          "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
+          "Connecting…",
+          "Finish in the Discord popup, then come back here.",
+          "Your browser blocked the popup."
+        ]
+      }
+    ],
     "Connect DBeaver or another PostgreSQL application without exposing the database to your network. PostgreSQL remains bound to the server loopback interface, and the encrypted SSH connection carries database traffic.": [
       {
         "file": "console/web/src/features/database/DatabasePanel.tsx",
@@ -18672,6 +19043,18 @@
         ]
       }
     ],
+    "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1259,
+        "nearby": [
+          "Add bot to Discord",
+          "Setting up your console's connection…",
+          "This server is already connected:",
+          "Manual Connection"
+        ]
+      }
+    ],
     "Connect securely before continuing setup.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
@@ -18684,10 +19067,22 @@
         ]
       }
     ],
+    "Connect Your Bot": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1421,
+        "nearby": [
+          "Manual Connection",
+          "Use your own Discord application to connect the same hosted bot.",
+          "Use this Console URL and the token above in your bot configuration.",
+          "Console URL"
+        ]
+      }
+    ],
     "Connect your community and manage Discord access.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 890,
+        "line": 893,
         "nearby": [
           "Manage your Console password and authenticator protection.",
           "Discord",
@@ -18711,7 +19106,7 @@
     "Connected": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 770,
+        "line": 773,
         "nearby": [
           "Discord Sign In",
           "Let members use their Discord account to access the Console.",
@@ -18729,6 +19124,18 @@
           "Analyze Source Server",
           ", AMP instance",
           ", database port"
+        ]
+      }
+    ],
+    "Connected to hosted bot for": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1150,
+        "nearby": [
+          "Authorize",
+          "Welcome back. Click Authorize once you've invited the bot.",
+          "Which server is this for?",
+          "Register"
         ]
       }
     ],
@@ -18763,6 +19170,18 @@
         ]
       }
     ],
+    "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1095,
+        "nearby": [
+          "Start Again",
+          "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.",
+          "Connecting…",
+          "Connect Bot"
+        ]
+      }
+    ],
     "Connecting To Steam": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -18772,6 +19191,18 @@
           "Downloading Server Files",
           "Loading Steam Metadata",
           "Logging In To Steam"
+        ]
+      }
+    ],
+    "Connecting…": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1097,
+        "nearby": [
+          "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.",
+          "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
+          "Connect Bot",
+          "Finish in the Discord popup, then come back here."
         ]
       }
     ],
@@ -18907,7 +19338,7 @@
     "Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 932,
+        "line": 939,
         "nearby": [
           "After saving, this page will stop responding on port",
           ". Open the new address shown in the result message.",
@@ -18919,7 +19350,7 @@
     "Console Still Rebuilding": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 436,
+        "line": 439,
         "nearby": [
           "Disabling Discord Sign In...",
           "Rebuilding Console...",
@@ -18929,7 +19360,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 454,
+        "line": 457,
         "nearby": [
           "Enabling Discord Sign In...",
           "Rebuilding Console...",
@@ -18939,7 +19370,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 488,
+        "line": 491,
         "nearby": [
           "Removing Discord Connection...",
           "Rebuilding Console...",
@@ -19099,6 +19530,17 @@
           "Update Log",
           "Console Update Failed",
           "Console Update Cancelled"
+        ]
+      }
+    ],
+    "Console URL": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1423,
+        "nearby": [
+          "Connect Your Bot",
+          "Use this Console URL and the token above in your bot configuration.",
+          "Installation Guide"
         ]
       }
     ],
@@ -19384,6 +19826,50 @@
           "Complete Journey Node",
           "Complete"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1300,
+        "nearby": [
+          "Use your own Discord application to connect the same hosted bot.",
+          "I've invited the bot to this Discord server",
+          "Continue unlocks once the bot is connected above.",
+          "Continue unlocks once you confirm you've invited the bot."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1317,
+        "nearby": [
+          "Discord Role ID",
+          "Back",
+          "Save",
+          "Your bot is connected. Save these role permissions to finish setup."
+        ]
+      }
+    ],
+    "Continue unlocks once the bot is connected above.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1301,
+        "nearby": [
+          "I've invited the bot to this Discord server",
+          "Continue",
+          "Continue unlocks once you confirm you've invited the bot.",
+          "Access Roles"
+        ]
+      }
+    ],
+    "Continue unlocks once you confirm you've invited the bot.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1302,
+        "nearby": [
+          "Continue",
+          "Continue unlocks once the bot is connected above.",
+          "Access Roles",
+          "Choose which Discord roles can use bot commands. These fields are optional."
+        ]
       }
     ],
     "Continue With Discord": [
@@ -19666,6 +20152,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1200,
+        "nearby": [
+          "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.",
+          "New Bot Token",
+          "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
+          "Bot Setup Progress"
+        ]
+      },
+      {
         "file": "console/web/src/features/auth/RecoveryCodesPanel.tsx",
         "line": 68,
         "nearby": [
@@ -19766,6 +20262,18 @@
           "Create Key",
           "Copied",
           "Copy"
+        ]
+      }
+    ],
+    "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1202,
+        "nearby": [
+          "New Bot Token",
+          "Copy",
+          "Bot Setup Progress",
+          "Hosted Bot"
         ]
       }
     ],
@@ -19894,6 +20402,18 @@
         ]
       }
     ],
+    "Could not connect. Try again, or use the advanced setup below.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 537,
+        "nearby": [
+          "This connection attempt expired. Try again.",
+          "Could not reach Discord. Try again in a moment.",
+          "Enable Bot",
+          "This lets the configured Discord roles issue bot commands against this console."
+        ]
+      }
+    ],
     "Could not copy automatically. Select the codes and copy them by hand.": [
       {
         "file": "console/web/src/features/auth/RecoveryCodesPanel.tsx",
@@ -19961,6 +20481,18 @@
         ]
       }
     ],
+    "Could not reach Discord. Try again in a moment.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 536,
+        "nearby": [
+          "Discord says you don't own this server. Only the server owner can connect it.",
+          "This connection attempt expired. Try again.",
+          "Could not connect. Try again, or use the advanced setup below.",
+          "Enable Bot"
+        ]
+      }
+    ],
     "Could not refresh API status:": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -19976,7 +20508,7 @@
     "Could Not Start Setup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 346,
+        "line": 349,
         "nearby": [
           "Generating New Recovery Codes...",
           "Regeneration Failed",
@@ -19986,7 +20518,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 360,
+        "line": 363,
         "nearby": [
           "Enter your current login password.",
           "Starting Two-Factor Setup...",
@@ -20476,7 +21008,7 @@
     "Current 6-digit code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 672,
+        "line": 675,
         "nearby": [
           "Your login password",
           "Authenticator Code",
@@ -20486,7 +21018,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 751,
+        "line": 754,
         "nearby": [
           "Your login password",
           "Authenticator Code",
@@ -20496,7 +21028,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 798,
+        "line": 801,
         "nearby": [
           "Your login password",
           "Authenticator Code",
@@ -20532,7 +21064,7 @@
     "Current Console Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 663,
+        "line": 666,
         "nearby": [
           "Off",
           "Both actions below ask for your password and a current authenticator code. Enter them once here.",
@@ -20542,7 +21074,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 709,
+        "line": 712,
         "nearby": [
           "This protects the console's separate password login. Don't know it? Check",
           "on the host, or ask whoever manages the server.",
@@ -20552,7 +21084,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 742,
+        "line": 745,
         "nearby": [
           "Remove Discord Connection",
           "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.",
@@ -20562,7 +21094,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 789,
+        "line": 792,
         "nearby": [
           "Pause Discord Access",
           "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.",
@@ -20595,7 +21127,7 @@
     "Current password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 625,
+        "line": 628,
         "nearby": [
           ". Update the environment value to change it.",
           "Current Password",
@@ -20607,7 +21139,7 @@
     "Current Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 625,
+        "line": 628,
         "nearby": [
           "The login password is managed by",
           ". Update the environment value to change it.",
@@ -23134,6 +23666,18 @@
         ]
       }
     ],
+    "Didn't hear back in time. Check Discord directly, or click Start Again to try again.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1040,
+        "nearby": [
+          "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.",
+          "The server owner didn't respond in time. Click Start Again to try again.",
+          "The hosted bot service is not configured on this console.",
+          "Start Again"
+        ]
+      }
+    ],
     "Died Where Death Is Disabled": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
@@ -23232,7 +23776,7 @@
     "Disable": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 380,
+        "line": 383,
         "nearby": [
           "Enter your current authenticator code.",
           "Disable two-factor authentication?",
@@ -23242,7 +23786,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 422,
+        "line": 425,
         "nearby": [
           "Enter your current login password.",
           "Disable Discord Sign In?",
@@ -23258,6 +23802,16 @@
           "Send Now",
           "Enable",
           "Delete"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 867,
+        "nearby": [
+          "Disable Bot",
+          "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
+          "Regenerate Discord Bot Token",
+          "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone."
         ]
       }
     ],
@@ -23276,7 +23830,7 @@
     "Disable anyway": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 691,
+        "line": 694,
         "nearby": [
           "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
           "Disabling...",
@@ -23296,10 +23850,32 @@
         ]
       }
     ],
+    "Disable Bot": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 865,
+        "nearby": [
+          "This takes effect immediately for new bot commands.",
+          "Save",
+          "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
+          "Disable"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1397,
+        "nearby": [
+          "Save Roles",
+          "Regenerate Token",
+          "Roles saved.",
+          "Role/token actions are paused while a Discord connection request is in progress."
+        ]
+      }
+    ],
     "Disable Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 785,
+        "line": 788,
         "nearby": [
           "Not Set Up",
           "Hide Disable Options",
@@ -23309,7 +23885,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 802,
+        "line": 805,
         "nearby": [
           "Current 6-digit code",
           "Disabling...",
@@ -23321,7 +23897,7 @@
     "Disable Discord Sign In?": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 422,
+        "line": 425,
         "nearby": [
           "Disable Failed",
           "Enter your current login password.",
@@ -23343,7 +23919,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 370,
+        "line": 373,
         "nearby": [
           "Starting Two-Factor Setup...",
           "Could Not Start Setup",
@@ -23352,7 +23928,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 374,
+        "line": 377,
         "nearby": [
           "Enter your current login password.",
           "Enter your current authenticator code.",
@@ -23361,7 +23937,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 405,
+        "line": 408,
         "nearby": [
           "Disabling Two Factor Authentication...",
           "Two Factor Authentication Disabled",
@@ -23370,7 +23946,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 417,
+        "line": 420,
         "nearby": [
           "Two Factor Authentication Disabled",
           "Enter your current login password.",
@@ -23379,7 +23955,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 439,
+        "line": 442,
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
@@ -23467,7 +24043,7 @@
     "Disable Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 685,
+        "line": 688,
         "nearby": [
           "Generating...",
           "Regenerate Recovery Codes",
@@ -23477,7 +24053,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 696,
+        "line": 699,
         "nearby": [
           "Cancel",
           "Disabling...",
@@ -23489,7 +24065,7 @@
     "Disable two-factor authentication?": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 380,
+        "line": 383,
         "nearby": [
           "Disable Failed",
           "Enter your current authenticator code.",
@@ -23639,7 +24215,7 @@
     "Disabling Discord Sign In...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 426,
+        "line": 429,
         "nearby": [
           "Disable Discord Sign In?",
           "Disable",
@@ -23670,7 +24246,7 @@
     "Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 688,
+        "line": 691,
         "nearby": [
           "Disable Two Factor Authentication",
           "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
@@ -23682,7 +24258,7 @@
     "Disabling Two Factor Authentication...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 386,
+        "line": 389,
         "nearby": [
           "Disable two-factor authentication?",
           "Disable",
@@ -23694,7 +24270,7 @@
     "Disabling...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 691,
+        "line": 694,
         "nearby": [
           "Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.",
           "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
@@ -23704,7 +24280,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 696,
+        "line": 699,
         "nearby": [
           "Disable anyway",
           "Cancel",
@@ -23714,7 +24290,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 802,
+        "line": 805,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code",
@@ -23986,7 +24562,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 890,
+        "line": 893,
         "nearby": [
           "Account Security",
           "Manage your Console password and authenticator protection.",
@@ -23998,7 +24574,7 @@
     "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 787,
+        "line": 790,
         "nearby": [
           "Disable Discord Sign In",
           "Pause Discord Access",
@@ -24016,6 +24592,28 @@
           "Client ID",
           "Client Secret",
           "(saved)"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1133,
+        "nearby": [
+          "Use a Discord application for this bot connection. Console sign-in is configured separately.",
+          "Client ID",
+          "Client Secret",
+          "Paste new to replace"
+        ]
+      }
+    ],
+    "Discord application client secret": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1134,
+        "nearby": [
+          "Client Secret",
+          "Paste new to replace",
+          "Redirect URI",
+          "Add this redirect URI to your Discord application. Change it only if you use a different public Console address."
         ]
       }
     ],
@@ -24081,6 +24679,44 @@
           "Require Discord 2FA For Owners And Admins",
           "Recommended"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1311,
+        "nearby": [
+          "Choose which Discord roles can use bot commands. These fields are optional.",
+          "Player Role ID (Optional)",
+          "Moderator Role ID (Optional)"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1312,
+        "nearby": [
+          "Moderator Role ID (Optional)",
+          "Admin Role ID (Optional)"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1313,
+        "nearby": [
+          "Admin Role ID (Optional)",
+          "Back",
+          "Continue"
+        ]
+      }
+    ],
+    "Discord says you don't own this server. Only the server owner can connect it.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 534,
+        "nearby": [
+          "idle",
+          "You cancelled on Discord's consent screen. Try again whenever you're ready.",
+          "This connection attempt expired. Try again.",
+          "Could not reach Discord. Try again in a moment."
+        ]
       }
     ],
     "Discord Settings Actions": [
@@ -24098,7 +24734,7 @@
     "Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 728,
+        "line": 731,
         "nearby": [
           "Starting...",
           "Enable 2FA",
@@ -24108,7 +24744,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 770,
+        "line": 773,
         "nearby": [
           "Collapse Discord Sign In",
           "Expand Discord Sign In",
@@ -25939,12 +26575,31 @@
           "Delete",
           "Not scheduled"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 776,
+        "nearby": [
+          "Enable Bot",
+          "This lets the configured Discord roles issue bot commands against this console.",
+          "Save Discord Bot Role IDs",
+          "This takes effect immediately for new bot commands."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1340,
+        "nearby": [
+          "Back",
+          "Save Roles",
+          "Enable the connection, then copy the token into your bot configuration."
+        ]
       }
     ],
     "Enable 2FA": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 713,
+        "line": 716,
         "nearby": [
           "Scan the QR code and confirm your authenticator code to finish. You'll stay signed in.",
           "Starting...",
@@ -26020,6 +26675,28 @@
         ]
       }
     ],
+    "Enable Bot": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 774,
+        "nearby": [
+          "Could not reach Discord. Try again in a moment.",
+          "Could not connect. Try again, or use the advanced setup below.",
+          "This lets the configured Discord roles issue bot commands against this console.",
+          "Enable"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1344,
+        "nearby": [
+          "Enable the connection, then copy the token into your bot configuration.",
+          "Back",
+          "Retry",
+          "Token"
+        ]
+      }
+    ],
     "Enable Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -26035,7 +26712,7 @@
     "Enable Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 731,
+        "line": 734,
         "nearby": [
           "Your application and access roles are saved. Enable Discord sign in whenever you are ready.",
           "Enabling...",
@@ -26078,7 +26755,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 457,
+        "line": 460,
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
@@ -26184,6 +26861,18 @@
           "Six Tier 6 Presets · Hagga Basin",
           "Settings → Experimental Features → Regis Tanks. Enable and wait for Hagga to finish restarting.",
           "Spawn Your Tank"
+        ]
+      }
+    ],
+    "Enable the connection, then copy the token into your bot configuration.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1341,
+        "nearby": [
+          "Save Roles",
+          "Enable",
+          "Back",
+          "Enable Bot"
         ]
       }
     ],
@@ -26304,7 +26993,7 @@
     "Enabling Discord Sign In...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 449,
+        "line": 452,
         "nearby": [
           "Console Still Rebuilding",
           "Disable Failed",
@@ -26346,7 +27035,7 @@
     "Enabling...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 731,
+        "line": 734,
         "nearby": [
           "Disabled",
           "Your application and access roles are saved. Enable Discord sign in whenever you are ready.",
@@ -26368,7 +27057,7 @@
     "Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 953,
+        "line": 960,
         "nearby": [
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access",
@@ -26449,7 +27138,7 @@
     "Enter a port number between 1 and 65535.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 500,
+        "line": 503,
         "nearby": [
           "Removal Failed",
           "Port Change Failed",
@@ -26633,7 +27322,7 @@
     "Enter your current authenticator code.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 287,
+        "line": 290,
         "nearby": [
           "New password and confirmation do not match.",
           "Password Change Failed",
@@ -26643,7 +27332,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 319,
+        "line": 322,
         "nearby": [
           "Enter your current login password.",
           "Regeneration Failed",
@@ -26652,7 +27341,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 374,
+        "line": 377,
         "nearby": [
           "Enter your current login password.",
           "Disable Failed",
@@ -26664,7 +27353,7 @@
     "Enter your current Console password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 473,
+        "line": 476,
         "nearby": [
           "Type \"forget\" to confirm.",
           "Removal Failed",
@@ -26676,7 +27365,7 @@
     "Enter your current login password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 272,
+        "line": 275,
         "nearby": [
           "System",
           "Password Change Failed",
@@ -26685,7 +27374,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 315,
+        "line": 318,
         "nearby": [
           "Password Change Failed",
           "Regeneration Failed",
@@ -26694,7 +27383,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 346,
+        "line": 349,
         "nearby": [
           "Regeneration Failed",
           "Could Not Start Setup",
@@ -26703,7 +27392,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 370,
+        "line": 373,
         "nearby": [
           "Could Not Start Setup",
           "Disable Failed",
@@ -26712,7 +27401,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 417,
+        "line": 420,
         "nearby": [
           "Disable Failed",
           "Disable Discord Sign In?",
@@ -27391,7 +28080,7 @@
     "Expand API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 947,
+        "line": 954,
         "nearby": [
           "Save And Restart Console",
           "Collapse API Keys",
@@ -27415,7 +28104,7 @@
     "Expand Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 770,
+        "line": 773,
         "nearby": [
           "Remove Discord Connection",
           "Collapse Discord Sign In",
@@ -27439,7 +28128,7 @@
     "Expand Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 953,
+        "line": 960,
         "nearby": [
           "API Keys",
           "Collapse Encrypted API Access",
@@ -27463,7 +28152,7 @@
     "Expand Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 620,
+        "line": 623,
         "nearby": [
           "Keep your Console password available so you can sign in if Discord is unavailable. Manage its authenticator protection below.",
           "Collapse Login Password",
@@ -27487,7 +28176,7 @@
     "Expand Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 968,
+        "line": 975,
         "nearby": [
           "Webhooks",
           "Collapse Public Listing Profile",
@@ -27508,12 +28197,24 @@
         ]
       }
     ],
+    "Expand Server Bot": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 898,
+        "nearby": [
+          "Open Access Control",
+          "Collapse Server Bot",
+          "Server Bot",
+          "Commands and notifications in your Discord server."
+        ]
+      }
+    ],
     "Expand Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 899,
+        "line": 906,
         "nearby": [
-          "Open Access Control",
+          "Commands and notifications in your Discord server.",
           "Collapse Server Startup",
           "Server Startup",
           "Start Battlegroup Automatically"
@@ -27523,7 +28224,7 @@
     "Expand Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 656,
+        "line": 659,
         "nearby": [
           "Change Password",
           "Collapse Two Factor Authentication",
@@ -27535,7 +28236,7 @@
     "Expand Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 927,
+        "line": 934,
         "nearby": [
           "Disabled",
           "Collapse Web Console Port",
@@ -27547,7 +28248,7 @@
     "Expand Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 962,
+        "line": 969,
         "nearby": [
           "Encrypted API Access",
           "Collapse Webhooks",
@@ -28091,7 +28792,7 @@
     "Files Checklist": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1033,
+        "line": 1040,
         "nearby": [
           "Number",
           "Special Character",
@@ -28668,6 +29369,18 @@
           "Restore",
           "Installing game files",
           "Checking the archive"
+        ]
+      }
+    ],
+    "Finish in the Discord popup, then come back here.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1099,
+        "nearby": [
+          "Connecting…",
+          "Connect Bot",
+          "Your browser blocked the popup.",
+          "Click here to continue in a new tab"
         ]
       }
     ],
@@ -29412,7 +30125,7 @@
     "forget": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 753,
+        "line": 756,
         "nearby": [
           "Current 6-digit code",
           "Type &ldquo;forget&rdquo; To Confirm",
@@ -29447,7 +30160,7 @@
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1034,
+        "line": 1041,
         "nearby": [
           "Special Character",
           "Files Checklist",
@@ -30204,7 +30917,7 @@
     "General": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 22,
+        "line": 23,
         "nearby": [
           "Security",
           "API & Integrations"
@@ -30214,7 +30927,7 @@
     "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 675,
+        "line": 678,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code",
@@ -30226,7 +30939,7 @@
     "Generated Claim Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 977,
+        "line": 984,
         "nearby": [
           "[Your Server Page]",
           ", then paste it below.",
@@ -30238,7 +30951,7 @@
     "Generating New Recovery Codes...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Regeneration Failed",
           "Enter your current authenticator code.",
@@ -30249,7 +30962,7 @@
     "Generating...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 678,
+        "line": 681,
         "nearby": [
           "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.",
           "Your existing recovery codes stop working the moment new ones are issued.",
@@ -31652,7 +32365,7 @@
     "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 816,
+        "line": 819,
         "nearby": [
           "Settings",
           "About Anonymous Count",
@@ -31688,7 +32401,7 @@
     "Hide": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 738,
+        "line": 741,
         "nearby": [
           "Enabling...",
           "Enable Discord Sign In",
@@ -31700,7 +32413,7 @@
     "Hide Disable Options": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 785,
+        "line": 788,
         "nearby": [
           "Connected",
           "Not Set Up",
@@ -32013,6 +32726,26 @@
         ]
       }
     ],
+    "Hosted Bot": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 14,
+        "nearby": [
+          "Self Hosted",
+          "Run your own bot and connect it to this Console."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1230,
+        "nearby": [
+          "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
+          "Bot Setup Progress",
+          "Self Hosted",
+          "Change"
+        ]
+      }
+    ],
     "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
@@ -32234,6 +32967,18 @@
         ]
       }
     ],
+    "I've invited the bot to this Discord server": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1297,
+        "nearby": [
+          "Manual Connection",
+          "Use your own Discord application to connect the same hosted bot.",
+          "Continue",
+          "Continue unlocks once the bot is connected above."
+        ]
+      }
+    ],
     "I've Saved It": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
@@ -32297,6 +33042,18 @@
           "Show All {count0} Items",
           "Close dialog",
           "Platform Identity"
+        ]
+      }
+    ],
+    "idle": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 333,
+        "nearby": [
+          "Use the hosted bot without running another service.",
+          "Choose where your bot will run.",
+          "You cancelled on Discord's consent screen. Try again whenever you're ready.",
+          "Discord says you don't own this server. Only the server owner can connect it."
         ]
       }
     ],
@@ -33321,6 +34078,16 @@
           "This database schema does not support CHOAM terminal placement.",
           "CHOAM Terminals Installed",
           "CHOAM Terminals Already Installed"
+        ]
+      }
+    ],
+    "Installation Guide": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1424,
+        "nearby": [
+          "Use this Console URL and the token above in your bot configuration.",
+          "Console URL"
         ]
       }
     ],
@@ -34732,7 +35499,7 @@
     "Keep your Console password available so you can sign in if Discord is unavailable. Manage its authenticator protection below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 617,
+        "line": 620,
         "nearby": [
           "Public Listing Claimed",
           "Listing Claim Failed",
@@ -35597,7 +36364,7 @@
     "Let members use their Discord account to access the Console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 770,
+        "line": 773,
         "nearby": [
           "Expand Discord Sign In",
           "Discord Sign In",
@@ -35820,7 +36587,7 @@
     "Listing Claim Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 583,
+        "line": 586,
         "nearby": [
           "Verifying Listing Claim...",
           "Public Listing Claimed",
@@ -37652,7 +38419,7 @@
     "Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 620,
+        "line": 623,
         "nearby": [
           "Collapse Login Password",
           "Expand Login Password",
@@ -37664,7 +38431,7 @@
     "Login Password Changed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Enter your current authenticator code.",
           "Changing Login Password...",
@@ -37782,7 +38549,7 @@
     "Lowercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1021,
+        "line": 1028,
         "nearby": [
           "Verify Generated Code",
           "At Least 13 Characters",
@@ -37874,10 +38641,22 @@
         ]
       }
     ],
+    "Manage Discord bot commands, notifications and access to in-game data.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1176,
+        "nearby": [
+          "Which server is this for?",
+          "Register",
+          "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.",
+          "New Bot Token"
+        ]
+      }
+    ],
     "Manage Member Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 893,
+        "line": 896,
         "nearby": [
           "Discord",
           "Connect your community and manage Discord access.",
@@ -37889,7 +38668,7 @@
     "Manage your Console password and authenticator protection.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 884,
+        "line": 887,
         "nearby": [
           "Settings sections",
           "Account Security",
@@ -37930,6 +38709,28 @@
           "SQL Safety Backup",
           "Imported Backup",
           "Unknown"
+        ]
+      }
+    ],
+    "Manual Connection": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1272,
+        "nearby": [
+          "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.",
+          "This server is already connected:",
+          "Use your own Discord application to connect the same hosted bot.",
+          "I've invited the bot to this Discord server"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1412,
+        "nearby": [
+          "Role/token actions are paused while a Discord connection request is in progress.",
+          "This server is already connected:",
+          "Use your own Discord application to connect the same hosted bot.",
+          "Connect Your Bot"
         ]
       }
     ],
@@ -38695,7 +39496,7 @@
     "Matches": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 627,
+        "line": 630,
         "nearby": [
           "At Least 13 Characters",
           "Confirm New Password",
@@ -39504,7 +40305,7 @@
     "Missing": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1034,
+        "line": 1041,
         "nearby": [
           "Files Checklist",
           "Found",
@@ -39575,6 +40376,27 @@
           "(Required)",
           "Discord Role ID",
           "(Optional)"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1391,
+        "nearby": [
+          "Token",
+          "Player Role ID",
+          "Admin Role ID",
+          "Save Roles"
+        ]
+      }
+    ],
+    "Moderator Role ID (Optional)": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1312,
+        "nearby": [
+          "Player Role ID (Optional)",
+          "Discord Role ID",
+          "Admin Role ID (Optional)"
         ]
       }
     ],
@@ -40330,6 +41152,18 @@
         ]
       }
     ],
+    "New Bot Token": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1198,
+        "nearby": [
+          "Manage Discord bot commands, notifications and access to in-game data.",
+          "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.",
+          "Copy",
+          "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it."
+        ]
+      }
+    ],
     "New Faction": [
       {
         "file": "console/web/src/features/players/PlayerFactionAssignment.tsx",
@@ -40425,7 +41259,7 @@
     "New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 626,
+        "line": 629,
         "nearby": [
           "Current Password",
           "Current password",
@@ -40447,7 +41281,7 @@
     "New password and confirmation do not match.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 280,
+        "line": 283,
         "nearby": [
           "New password must meet all password requirements.",
           "Password Change Failed",
@@ -40458,7 +41292,7 @@
     "New password must meet all password requirements.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 276,
+        "line": 279,
         "nearby": [
           "Enter your current login password.",
           "Password Change Failed",
@@ -42716,7 +43550,7 @@
     "Not Confirmed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 469,
+        "line": 472,
         "nearby": [
           "Console Still Rebuilding",
           "Enable Failed",
@@ -43023,7 +43857,7 @@
     "Not Set Up": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 770,
+        "line": 773,
         "nearby": [
           "Let members use their Discord account to access the Console.",
           "Connected",
@@ -43140,7 +43974,7 @@
     "Notifications": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "Security",
           "API & Integrations",
@@ -43234,7 +44068,7 @@
     "Number": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1023,
+        "line": 1030,
         "nearby": [
           "Lowercase Letter",
           "Uppercase Letter",
@@ -43428,7 +44262,7 @@
     "Off": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 658,
+        "line": 661,
         "nearby": [
           "Add an authenticator code to your Console password.",
           "On",
@@ -43562,7 +44396,7 @@
     "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 703,
+        "line": 706,
         "nearby": [
           "Disabling...",
           "Disable Two Factor Authentication",
@@ -43707,7 +44541,7 @@
     "On": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 658,
+        "line": 661,
         "nearby": [
           "Two Factor Authentication",
           "Add an authenticator code to your Console password.",
@@ -43884,7 +44718,7 @@
     "on the host, or ask whoever manages the server.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 707,
+        "line": 710,
         "nearby": [
           "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.",
           "This protects the console's separate password login. Don't know it? Check",
@@ -44190,12 +45024,12 @@
     "Open Access Control": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 893,
+        "line": 896,
         "nearby": [
           "Manage Member Access",
           "Choose what admins, moderators, and players can do in the Console.",
-          "Collapse Server Startup",
-          "Expand Server Startup"
+          "Collapse Server Bot",
+          "Expand Server Bot"
         ]
       }
     ],
@@ -45842,7 +46676,7 @@
     "Password Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 272,
+        "line": 275,
         "nearby": [
           "Notifications",
           "System",
@@ -45851,7 +46685,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 276,
+        "line": 279,
         "nearby": [
           "Enter your current login password.",
           "New password must meet all password requirements."
@@ -45859,7 +46693,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 280,
+        "line": 283,
         "nearby": [
           "New password must meet all password requirements.",
           "New password and confirmation do not match."
@@ -45867,7 +46701,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 287,
+        "line": 290,
         "nearby": [
           "New password and confirmation do not match.",
           "Enter your current authenticator code.",
@@ -45876,7 +46710,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 308,
+        "line": 311,
         "nearby": [
           "Login Password Changed",
           "Signing you out so you can log back in with the new password.",
@@ -45944,7 +46778,7 @@
     "Password requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 642,
+        "line": 645,
         "nearby": [
           "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.",
           "Password Requirements",
@@ -45956,7 +46790,7 @@
     "Password Requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 641,
+        "line": 644,
         "nearby": [
           "6-digit code",
           "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.",
@@ -45978,7 +46812,7 @@
     "Passwords do not match": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 627,
+        "line": 630,
         "nearby": [
           "Confirm New Password",
           "Matches",
@@ -46019,6 +46853,18 @@
           "Client Secret",
           "(saved)",
           "Client secret",
+          "Redirect URI"
+        ]
+      }
+    ],
+    "Paste new to replace": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1134,
+        "nearby": [
+          "Discord application client ID",
+          "Client Secret",
+          "Discord application client secret",
           "Redirect URI"
         ]
       }
@@ -46122,7 +46968,7 @@
     "Pause Discord Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 787,
+        "line": 790,
         "nearby": [
           "Hide Disable Options",
           "Disable Discord Sign In",
@@ -47116,6 +47962,28 @@
           "Discord Role ID",
           "(Recommended)"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1390,
+        "nearby": [
+          "Retry",
+          "Token",
+          "Moderator Role ID",
+          "Admin Role ID"
+        ]
+      }
+    ],
+    "Player Role ID (Optional)": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1311,
+        "nearby": [
+          "Access Roles",
+          "Choose which Discord roles can use bot commands. These fields are optional.",
+          "Discord Role ID",
+          "Moderator Role ID (Optional)"
+        ]
       }
     ],
     "Player Search Failed": [
@@ -47519,7 +48387,7 @@
     "Port Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 500,
+        "line": 503,
         "nearby": [
           "Console Still Rebuilding",
           "Removal Failed",
@@ -47529,7 +48397,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 520,
+        "line": 523,
         "nearby": [
           "Saving Web Console Port...",
           "Web Console Port Saved",
@@ -48602,7 +49470,7 @@
     "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 973,
+        "line": 980,
         "nearby": [
           "Expand Public Listing Profile",
           "Public Listing Profile",
@@ -48656,7 +49524,7 @@
     "Public Listing Claimed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 576,
+        "line": 579,
         "nearby": [
           "Server Startup Save Failed",
           "Verifying Listing Claim...",
@@ -48668,7 +49536,7 @@
     "Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 970,
+        "line": 977,
         "nearby": [
           "Collapse Public Listing Profile",
           "Expand Public Listing Profile",
@@ -49844,7 +50712,7 @@
     "Rebuilding Console...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 435,
+        "line": 438,
         "nearby": [
           "Disable",
           "Disabling Discord Sign In...",
@@ -49854,7 +50722,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 453,
+        "line": 456,
         "nearby": [
           "Disable Failed",
           "Enabling Discord Sign In...",
@@ -49864,7 +50732,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 487,
+        "line": 490,
         "nearby": [
           "Enter your current Console password.",
           "Removing Discord Connection...",
@@ -50425,6 +51293,16 @@
           "Client secret",
           "Copy Redirect URI",
           "Add this address to your application's OAuth2 redirects."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1136,
+        "nearby": [
+          "Paste new to replace",
+          "Discord application client secret",
+          "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.",
+          "Saving..."
         ]
       }
     ],
@@ -51201,10 +52079,34 @@
         ]
       }
     ],
+    "Regenerate": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 941,
+        "nearby": [
+          "Regenerate Discord Bot Token",
+          "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
+          "Authorize",
+          "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored."
+        ]
+      }
+    ],
+    "Regenerate Discord Bot Token": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 939,
+        "nearby": [
+          "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
+          "Disable",
+          "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
+          "Regenerate"
+        ]
+      }
+    ],
     "Regenerate Recovery Codes": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 678,
+        "line": 681,
         "nearby": [
           "Your existing recovery codes stop working the moment new ones are issued.",
           "Generating...",
@@ -51213,10 +52115,22 @@
         ]
       }
     ],
+    "Regenerate Token": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1396,
+        "nearby": [
+          "Admin Role ID",
+          "Save Roles",
+          "Disable Bot",
+          "Roles saved."
+        ]
+      }
+    ],
     "Regeneration Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 315,
+        "line": 318,
         "nearby": [
           "Signing you out so you can log back in with the new password.",
           "Password Change Failed",
@@ -51225,7 +52139,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 319,
+        "line": 322,
         "nearby": [
           "Enter your current login password.",
           "Enter your current authenticator code.",
@@ -51234,7 +52148,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 339,
+        "line": 342,
         "nearby": [
           "Enter your current authenticator code.",
           "Generating New Recovery Codes...",
@@ -51380,6 +52294,18 @@
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
           "Save Auto Updates",
           "Enabled"
+        ]
+      }
+    ],
+    "Register": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1167,
+        "nearby": [
+          "Connected to hosted bot for",
+          "Which server is this for?",
+          "Manage Discord bot commands, notifications and access to in-game data.",
+          "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot."
         ]
       }
     ],
@@ -51581,7 +52507,7 @@
     "Removal Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 473,
+        "line": 476,
         "nearby": [
           "Not Confirmed",
           "Type \"forget\" to confirm.",
@@ -51591,7 +52517,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 491,
+        "line": 494,
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
@@ -51744,7 +52670,7 @@
     "Remove Discord Connection": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 738,
+        "line": 741,
         "nearby": [
           "Enable Discord Sign In",
           "Hide",
@@ -51754,7 +52680,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 756,
+        "line": 759,
         "nearby": [
           "forget",
           "Removing...",
@@ -51934,7 +52860,7 @@
     "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 740,
+        "line": 743,
         "nearby": [
           "Hide",
           "Remove Discord Connection",
@@ -51980,7 +52906,7 @@
     "Removing Discord Connection...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 477,
+        "line": 480,
         "nearby": [
           "Removal Failed",
           "Enter your current Console password.",
@@ -52028,7 +52954,7 @@
     "Removing...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 756,
+        "line": 759,
         "nearby": [
           "Type &ldquo;forget&rdquo; To Confirm",
           "forget",
@@ -54692,20 +55618,21 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1358,
+        "nearby": [
+          "Back",
+          "Enable Bot",
+          "Token",
+          "Player Role ID"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
         "line": 113,
         "nearby": [
           "Loading water storage…",
           "Auto-refill state could not be read."
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 131,
-        "nearby": [
-          "Auto-refill state could not be read.",
-          "About Auto-Refill",
-          "Auto-Refill"
         ]
       }
     ],
@@ -55057,6 +55984,30 @@
           "Signed-in Account",
           "Administrator",
           "Sign Out"
+        ]
+      }
+    ],
+    "Role/token actions are paused while a Discord connection request is in progress.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1400,
+        "nearby": [
+          "Disable Bot",
+          "Roles saved.",
+          "This server is already connected:",
+          "Manual Connection"
+        ]
+      }
+    ],
+    "Roles saved.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1399,
+        "nearby": [
+          "Regenerate Token",
+          "Disable Bot",
+          "Role/token actions are paused while a Discord connection request is in progress.",
+          "This server is already connected:"
         ]
       }
     ],
@@ -55550,6 +56501,17 @@
         ]
       }
     ],
+    "Run your own bot and connect it to this Console.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 15,
+        "nearby": [
+          "Hosted Bot",
+          "Use the hosted bot without running another service.",
+          "Choose where your bot will run."
+        ]
+      }
+    ],
     "Running": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -55668,7 +56630,7 @@
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1038,
+        "line": 1045,
         "nearby": [
           "Missing",
           "Runtime file checks have not loaded yet.",
@@ -55680,7 +56642,7 @@
     "Runtime file checks have not loaded yet.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1035,
+        "line": 1042,
         "nearby": [
           "Found",
           "Missing",
@@ -56082,7 +57044,7 @@
     "Save And Restart Console": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 935,
+        "line": 942,
         "nearby": [
           "Console Port",
           "Saving...",
@@ -56233,6 +57195,18 @@
         ]
       }
     ],
+    "Save Connection": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1140,
+        "nearby": [
+          "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.",
+          "Saving...",
+          "Add To Discord",
+          "Authorize"
+        ]
+      }
+    ],
     "Save Custom Settings": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -56242,6 +57216,18 @@
           "Save UserGame",
           "Save Spice Fields",
           "Available once the running save has finished."
+        ]
+      }
+    ],
+    "Save Discord Bot Role IDs": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 825,
+        "nearby": [
+          "This lets the configured Discord roles issue bot commands against this console.",
+          "Enable",
+          "This takes effect immediately for new bot commands.",
+          "Save"
         ]
       }
     ],
@@ -56458,6 +57444,28 @@
           "Saving…",
           "Running…",
           "Run Reseed Now"
+        ]
+      }
+    ],
+    "Save Roles": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1333,
+        "nearby": [
+          "Your bot is connected. Save these role permissions to finish setup.",
+          "Back",
+          "Enable",
+          "Enable the connection, then copy the token into your bot configuration."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1395,
+        "nearby": [
+          "Moderator Role ID",
+          "Admin Role ID",
+          "Regenerate Token",
+          "Disable Bot"
         ]
       }
     ],
@@ -56771,7 +57779,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 825,
+        "line": 828,
         "nearby": [
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
           "Anonymous Count:",
@@ -56781,7 +57789,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 836,
+        "line": 839,
         "nearby": [
           "Disabled",
           "Server Listing:",
@@ -56790,7 +57798,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 916,
+        "line": 923,
         "nearby": [
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
           "Automatic Startup:",
@@ -57041,7 +58049,7 @@
     "Saving Server Startup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 551,
+        "line": 554,
         "nearby": [
           "Web Console Port Saved",
           "Port Change Failed",
@@ -57098,7 +58106,7 @@
     "Saving Web Console Port...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 506,
+        "line": 509,
         "nearby": [
           "Port Change Failed",
           "Enter a port number between 1 and 65535.",
@@ -57193,7 +58201,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 647,
+        "line": 650,
         "nearby": [
           "Password Requirements",
           "Password requirements",
@@ -57203,7 +58211,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 935,
+        "line": 942,
         "nearby": [
           ". Open the new address shown in the result message.",
           "Console Port",
@@ -57242,6 +58250,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1140,
+        "nearby": [
+          "Redirect URI",
+          "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.",
+          "Save Connection",
+          "Add To Discord"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayerDetailTab.tsx",
         "line": 355,
         "nearby": [
@@ -57249,15 +58267,6 @@
           "Maximum durability is set by the game when the item is created. Current durability can be repaired up to that stored maximum.",
           "Save Item",
           "Cancel"
-        ]
-      },
-      {
-        "file": "console/web/src/features/adminTools/RestartMessagesModal.tsx",
-        "line": 146,
-        "nearby": [
-          "Reset to Default",
-          "Cancel",
-          "Save Messages"
         ]
       }
     ],
@@ -57360,7 +58369,7 @@
     "Scan the QR code and confirm your authenticator code to finish. You'll stay signed in.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 711,
+        "line": 714,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -58357,7 +59366,7 @@
     "Security": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "General",
           "API & Integrations",
@@ -59028,6 +60037,26 @@
         ]
       }
     ],
+    "Self Hosted": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 13,
+        "nearby": [
+          "Bot Hosting",
+          "Hosted Bot"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1230,
+        "nearby": [
+          "Bot Setup Progress",
+          "Hosted Bot",
+          "Change",
+          "Which are you using?"
+        ]
+      }
+    ],
     "Self-Deaths": [
       {
         "file": "console/web/src/features/players/CombatPanel.tsx",
@@ -59294,6 +60323,18 @@
         ]
       }
     ],
+    "Server Bot": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 898,
+        "nearby": [
+          "Collapse Server Bot",
+          "Expand Server Bot",
+          "Commands and notifications in your Discord server.",
+          "Collapse Server Startup"
+        ]
+      }
+    ],
     "Server Broadcast": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -59528,7 +60569,7 @@
     "Server listing issue:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 842,
+        "line": 845,
         "nearby": [
           "Disabled",
           "Refresh",
@@ -59540,7 +60581,7 @@
     "Server Listing:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 835,
+        "line": 838,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -59609,7 +60650,7 @@
     "Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 901,
+        "line": 908,
         "nearby": [
           "Collapse Server Startup",
           "Expand Server Startup",
@@ -59621,7 +60662,7 @@
     "Server Startup Save Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 563,
+        "line": 566,
         "nearby": [
           "The Battlegroup will start automatically after the Linux host boots.",
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
@@ -59633,7 +60674,7 @@
     "Server Startup Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 557,
+        "line": 560,
         "nearby": [
           "Port Change Failed",
           "Saving Server Startup...",
@@ -60298,6 +61339,18 @@
         ]
       }
     ],
+    "Setting up your console's connection…": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1254,
+        "nearby": [
+          "Which are you using?",
+          "Add bot to Discord",
+          "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.",
+          "This server is already connected:"
+        ]
+      }
+    ],
     "Setting Up...": [
       {
         "file": "console/web/src/features/settings/RealtimeAgentNotice.tsx",
@@ -60384,7 +61437,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 814,
+        "line": 817,
         "nearby": [
           "Disabling...",
           "Disable Discord Sign In",
@@ -60491,7 +61544,7 @@
     "Settings sections": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 873,
+        "line": 876,
         "nearby": [
           "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
           ". Follow the recovery guidance shown on the sign in page.",
@@ -61389,7 +62442,7 @@
     "Signing you out so you can log back in with the new password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Changing Login Password...",
           "Login Password Changed",
@@ -62119,7 +63172,7 @@
     "Special Character": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1024,
+        "line": 1031,
         "nearby": [
           "Uppercase Letter",
           "Number",
@@ -62483,10 +63536,30 @@
         ]
       }
     ],
+    "Start Again": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1058,
+        "nearby": [
+          "Didn't hear back in time. Check Discord directly, or click Start Again to try again.",
+          "The hosted bot service is not configured on this console.",
+          "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1082,
+        "nearby": [
+          "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.",
+          "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.",
+          "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted."
+        ]
+      }
+    ],
     "Start Battlegroup Automatically": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 905,
+        "line": 912,
         "nearby": [
           "Expand Server Startup",
           "Server Startup",
@@ -62742,7 +63815,7 @@
     "Starting Two-Factor Setup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 350,
+        "line": 353,
         "nearby": [
           "Could Not Start Setup",
           "Enter your current login password.",
@@ -62753,7 +63826,7 @@
     "Starting...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 713,
+        "line": 716,
         "nearby": [
           "Your login password",
           "Scan the QR code and confirm your authenticator code to finish. You'll stay signed in.",
@@ -63822,7 +64895,7 @@
     "System": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "API & Integrations",
           "Notifications",
@@ -64919,7 +65992,7 @@
     "The Battlegroup will start automatically after the Linux host boots.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 559,
+        "line": 562,
         "nearby": [
           "Saving Server Startup...",
           "Server Startup Saved",
@@ -64937,6 +66010,18 @@
           "No seed plan selected.",
           "Setting…",
           "Set as Active Plan"
+        ]
+      }
+    ],
+    "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1185,
+        "nearby": [
+          "Register",
+          "Manage Discord bot commands, notifications and access to in-game data.",
+          "New Bot Token",
+          "Copy"
         ]
       }
     ],
@@ -64967,7 +66052,7 @@
     "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 906,
+        "line": 913,
         "nearby": [
           "Server Startup",
           "Start Battlegroup Automatically",
@@ -65107,7 +66192,7 @@
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 560,
+        "line": 563,
         "nearby": [
           "Server Startup Saved",
           "The Battlegroup will start automatically after the Linux host boots.",
@@ -65528,6 +66613,18 @@
         ]
       }
     ],
+    "The hosted bot service is not configured on this console.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1051,
+        "nearby": [
+          "The server owner didn't respond in time. Click Start Again to try again.",
+          "Didn't hear back in time. Check Discord directly, or click Start Again to try again.",
+          "Start Again",
+          "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step."
+        ]
+      }
+    ],
     "The key did not have this permission when the request arrived.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
@@ -65555,7 +66652,7 @@
     "The login password is managed by": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 623,
+        "line": 626,
         "nearby": [
           "Login Password",
           "Change the password used to sign in to this web console.",
@@ -65992,6 +67089,30 @@
         "nearby": [
           "Teleport Player",
           "Teleport"
+        ]
+      }
+    ],
+    "The server owner denied the request on Discord. Click Start Again to try again.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1037,
+        "nearby": [
+          "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
+          "Connect",
+          "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.",
+          "The server owner didn't respond in time. Click Start Again to try again."
+        ]
+      }
+    ],
+    "The server owner didn't respond in time. Click Start Again to try again.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1039,
+        "nearby": [
+          "The server owner denied the request on Discord. Click Start Again to try again.",
+          "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.",
+          "Didn't hear back in time. Check Discord directly, or click Start Again to try again.",
+          "The hosted bot service is not configured on this console."
         ]
       }
     ],
@@ -66580,10 +67701,22 @@
         ]
       }
     ],
+    "This connection attempt expired. Try again.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 535,
+        "nearby": [
+          "You cancelled on Discord's consent screen. Try again whenever you're ready.",
+          "Discord says you don't own this server. Only the server owner can connect it.",
+          "Could not reach Discord. Try again in a moment.",
+          "Could not connect. Try again, or use the advanced setup below."
+        ]
+      }
+    ],
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 867,
+        "line": 870,
         "nearby": [
           "Refresh",
           "Server listing issue:",
@@ -66778,6 +67911,18 @@
         ]
       }
     ],
+    "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 940,
+        "nearby": [
+          "Disable",
+          "Regenerate Discord Bot Token",
+          "Regenerate",
+          "Authorize"
+        ]
+      }
+    ],
     "This installation does not include the encrypted API access. Update Dune Docker to get it.": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -66787,6 +67932,18 @@
           "Retrying automatically.",
           "HTTPS API Address",
           "Copy API address"
+        ]
+      }
+    ],
+    "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 866,
+        "nearby": [
+          "Save",
+          "Disable Bot",
+          "Disable",
+          "Regenerate Discord Bot Token"
         ]
       }
     ],
@@ -66862,6 +68019,18 @@
           "Revoke",
           "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.",
           "Create Key"
+        ]
+      }
+    ],
+    "This lets the configured Discord roles issue bot commands against this console.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 775,
+        "nearby": [
+          "Could not connect. Try again, or use the advanced setup below.",
+          "Enable Bot",
+          "Enable",
+          "Save Discord Bot Role IDs"
         ]
       }
     ],
@@ -66998,7 +68167,7 @@
     "This protects the console's separate password login. Don't know it? Check": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 707,
+        "line": 710,
         "nearby": [
           "Disable Two Factor Authentication",
           "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.",
@@ -67031,6 +68200,39 @@
         ]
       }
     ],
+    "This server is already connected:": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1265,
+        "nearby": [
+          "Setting up your console's connection…",
+          "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.",
+          "Manual Connection",
+          "Use your own Discord application to connect the same hosted bot."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1409,
+        "nearby": [
+          "Roles saved.",
+          "Role/token actions are paused while a Discord connection request is in progress.",
+          "Manual Connection",
+          "Use your own Discord application to connect the same hosted bot."
+        ]
+      }
+    ],
+    "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1073,
+        "nearby": [
+          "The hosted bot service is not configured on this console.",
+          "Start Again",
+          "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later."
+        ]
+      }
+    ],
     "This server's build": [
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
@@ -67052,6 +68254,18 @@
           "File database patches",
           "Backup name cannot be empty.",
           "Backup name cannot start with ##."
+        ]
+      }
+    ],
+    "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1038,
+        "nearby": [
+          "Connect",
+          "The server owner denied the request on Discord. Click Start Again to try again.",
+          "The server owner didn't respond in time. Click Start Again to try again.",
+          "Didn't hear back in time. Check Discord directly, or click Start Again to try again."
         ]
       }
     ],
@@ -67098,6 +68312,18 @@
           "No matching rows found.",
           "Edit Row",
           "Database edits may require relog or map/server restart."
+        ]
+      }
+    ],
+    "This takes effect immediately for new bot commands.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 826,
+        "nearby": [
+          "Enable",
+          "Save Discord Bot Role IDs",
+          "Save",
+          "Disable Bot"
         ]
       }
     ],
@@ -67344,6 +68570,16 @@
           "Copy the token and paste it here.",
           "Paste token",
           "Existing Token Already Saved"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1385,
+        "nearby": [
+          "Enable Bot",
+          "Retry",
+          "Player Role ID",
+          "Moderator Role ID"
         ]
       }
     ],
@@ -68121,7 +69357,7 @@
     "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 686,
+        "line": 689,
         "nearby": [
           "Regenerate Recovery Codes",
           "Disable Two Factor Authentication",
@@ -68157,7 +69393,7 @@
     "Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 657,
+        "line": 660,
         "nearby": [
           "Collapse Two Factor Authentication",
           "Expand Two Factor Authentication",
@@ -68169,7 +69405,7 @@
     "Two Factor Authentication Disabled": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 401,
+        "line": 404,
         "nearby": [
           "Disable",
           "Disabling Two Factor Authentication...",
@@ -68180,7 +69416,7 @@
     "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 639,
+        "line": 642,
         "nearby": [
           "Authenticator Code",
           "6-digit code",
@@ -68293,7 +69529,7 @@
     "Type \"forget\" to confirm.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 469,
+        "line": 472,
         "nearby": [
           "Enable Failed",
           "Not Confirmed",
@@ -68305,7 +69541,7 @@
     "Type &ldquo;forget&rdquo; To Confirm": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 753,
+        "line": 756,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code",
@@ -69955,7 +71191,7 @@
     "Uppercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1022,
+        "line": 1029,
         "nearby": [
           "At Least 13 Characters",
           "Lowercase Letter",
@@ -69992,6 +71228,18 @@
           "CHOAM Terminal Position Reset Failed",
           "Memory Swap Not Saved",
           "Enable Memory Swap"
+        ]
+      }
+    ],
+    "Use a Discord application for this bot connection. Console sign-in is configured separately.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1132,
+        "nearby": [
+          "Click here to continue in a new tab",
+          "Application Details",
+          "Client ID",
+          "Discord application client ID"
         ]
       }
     ],
@@ -70125,6 +71373,18 @@
         ]
       }
     ],
+    "Use the hosted bot without running another service.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 15,
+        "nearby": [
+          "Hosted Bot",
+          "Run your own bot and connect it to this Console.",
+          "Choose where your bot will run.",
+          "idle"
+        ]
+      }
+    ],
     "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -70137,6 +71397,18 @@
         ]
       }
     ],
+    "Use this Console URL and the token above in your bot configuration.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1422,
+        "nearby": [
+          "Use your own Discord application to connect the same hosted bot.",
+          "Connect Your Bot",
+          "Console URL",
+          "Installation Guide"
+        ]
+      }
+    ],
     "Use your authenticator instead": [
       {
         "file": "console/web/src/App.tsx",
@@ -70146,6 +71418,28 @@
           "Sign In",
           "Lost access to your authenticator?",
           "Admin password"
+        ]
+      }
+    ],
+    "Use your own Discord application to connect the same hosted bot.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1273,
+        "nearby": [
+          "This server is already connected:",
+          "Manual Connection",
+          "I've invited the bot to this Discord server",
+          "Continue"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1413,
+        "nearby": [
+          "This server is already connected:",
+          "Manual Connection",
+          "Connect Your Bot",
+          "Use this Console URL and the token above in your bot configuration."
         ]
       }
     ],
@@ -70687,7 +71981,7 @@
     "Verify Generated Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 988,
+        "line": 995,
         "nearby": [
           "ABCD-EF12-3456",
           "Verifying...",
@@ -70723,7 +72017,7 @@
     "Verifying Listing Claim...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 570,
+        "line": 573,
         "nearby": [
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
           "Server Startup Save Failed",
@@ -70781,7 +72075,7 @@
     "Verifying...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 988,
+        "line": 995,
         "nearby": [
           "Generated Claim Code",
           "ABCD-EF12-3456",
@@ -71624,7 +72918,7 @@
     "Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 927,
+        "line": 934,
         "nearby": [
           "Collapse Web Console Port",
           "Expand Web Console Port",
@@ -71636,7 +72930,7 @@
     "Web Console Port Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 514,
+        "line": 517,
         "nearby": [
           "Enter a port number between 1 and 65535.",
           "Saving Web Console Port...",
@@ -71672,7 +72966,7 @@
     "Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 962,
+        "line": 969,
         "nearby": [
           "Collapse Webhooks",
           "Expand Webhooks",
@@ -71722,6 +73016,18 @@
           "Finish",
           "Host Check",
           "Backup Archive"
+        ]
+      }
+    ],
+    "Welcome back. Click Authorize once you've invited the bot.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1147,
+        "nearby": [
+          "Add To Discord",
+          "Authorize",
+          "Connected to hosted bot for",
+          "Which server is this for?"
         ]
       }
     ],
@@ -71842,6 +73148,30 @@
           "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
           "On this server (direct connection)",
           "On another server (SSH tunnel)"
+        ]
+      }
+    ],
+    "Which are you using?": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1245,
+        "nearby": [
+          "Self Hosted",
+          "Change",
+          "Add bot to Discord",
+          "Setting up your console's connection…"
+        ]
+      }
+    ],
+    "Which server is this for?": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1153,
+        "nearby": [
+          "Welcome back. Click Authorize once you've invited the bot.",
+          "Connected to hosted bot for",
+          "Register",
+          "Manage Discord bot commands, notifications and access to in-game data."
         ]
       }
     ],
@@ -72232,12 +73562,24 @@
     "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 689,
+        "line": 692,
         "nearby": [
           "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
           "Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.",
           "Disabling...",
           "Disable anyway"
+        ]
+      }
+    ],
+    "You cancelled on Discord's consent screen. Try again whenever you're ready.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 533,
+        "nearby": [
+          "Choose where your bot will run.",
+          "idle",
+          "Discord says you don't own this server. Only the server owner can connect it.",
+          "This connection attempt expired. Try again."
         ]
       }
     ],
@@ -72303,7 +73645,7 @@
     "Your application and access roles are saved. Enable Discord sign in whenever you are ready.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 729,
+        "line": 732,
         "nearby": [
           "Discord Sign In",
           "Disabled",
@@ -72333,6 +73675,30 @@
           "Loading…",
           "Your Vehicles",
           "Your Storage"
+        ]
+      }
+    ],
+    "Your bot is connected. Save these role permissions to finish setup.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1330,
+        "nearby": [
+          "Continue",
+          "Save",
+          "Back",
+          "Save Roles"
+        ]
+      }
+    ],
+    "Your browser blocked the popup.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 1103,
+        "nearby": [
+          "Connect Bot",
+          "Finish in the Discord popup, then come back here.",
+          "Click here to continue in a new tab",
+          "Application Details"
         ]
       }
     ],
@@ -72415,6 +73781,18 @@
         ]
       }
     ],
+    "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 986,
+        "nearby": [
+          "Regenerate",
+          "Authorize",
+          "Connect",
+          "The server owner denied the request on Discord. Click Start Again to try again."
+        ]
+      }
+    ],
     "Your existing IP setting was not active before this update. Console access has been preserved until you confirm it.": [
       {
         "file": "console/web/src/features/settings/ConsoleAccessNotice.tsx",
@@ -72430,7 +73808,7 @@
     "Your existing recovery codes stop working the moment new ones are issued.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 676,
+        "line": 679,
         "nearby": [
           "Current 6-digit code",
           "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.",
@@ -72466,7 +73844,7 @@
     "Your login password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 663,
+        "line": 666,
         "nearby": [
           "Both actions below ask for your password and a current authenticator code. Enter them once here.",
           "Current Console Password",
@@ -72476,7 +73854,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 709,
+        "line": 712,
         "nearby": [
           "on the host, or ask whoever manages the server.",
           "Current Console Password",
@@ -72486,7 +73864,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 742,
+        "line": 745,
         "nearby": [
           "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.",
           "Current Console Password",
@@ -72496,7 +73874,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 789,
+        "line": 792,
         "nearby": [
           "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.",
           "Current Console Password",
