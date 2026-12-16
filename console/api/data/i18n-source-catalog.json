@@ -4847,9 +4847,9 @@
     "— see the sign-in page's error for recovery guidance.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 473,
+        "line": 483,
         "nearby": [
-          "Server listing issue:",
+          "Try again",
           "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
           "Settings sections",
           "Collapse Public Listing Profile"
@@ -5002,7 +5002,7 @@
     ", then paste it below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 489,
+        "line": 499,
         "nearby": [
           "[Your Server Page]",
           "Generated Claim Code",
@@ -5142,7 +5142,7 @@
     ". Open the new address shown in the result message.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 552,
+        "line": 562,
         "nearby": [
           "Change the browser port used by this web console.",
           "After saving, this page will stop responding on port",
@@ -5238,7 +5238,7 @@
     ". Update the environment value to change it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 571,
+        "line": 581,
         "nearby": [
           "Change the password used to sign in to this web console.",
           "The login password is managed by",
@@ -5418,7 +5418,7 @@
     "(off)": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 614,
+        "line": 624,
         "nearby": [
           "Expand Two-Factor Authentication",
           "Two-Factor Authentication",
@@ -5548,7 +5548,7 @@
     "[Your Server Page]": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 489,
+        "line": 499,
         "nearby": [
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
@@ -5557,7 +5557,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 488,
+        "line": 498,
         "nearby": [
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
           ", then paste it below.",
@@ -6232,7 +6232,7 @@
     "6-digit code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 584,
+        "line": 594,
         "nearby": [
           "Confirm new password",
           "Authenticator Code",
@@ -6242,7 +6242,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 193,
+        "line": 202,
         "nearby": [
           "Can't scan? Enter this code manually:",
           "Authenticator Code",
@@ -6523,7 +6523,7 @@
     "ABCD-EF12-3456": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 496,
+        "line": 506,
         "nearby": [
           ", then paste it below.",
           "Generated Claim Code",
@@ -6559,7 +6559,7 @@
     "About Anonymous Count": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 420,
+        "line": 425,
         "nearby": [
           "Listing Claim Failed",
           "Settings",
@@ -8290,7 +8290,7 @@
     "After saving, this page will stop responding on port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 552,
+        "line": 562,
         "nearby": [
           "Web Console Port",
           "Change the browser port used by this web console.",
@@ -9331,7 +9331,7 @@
     "Anonymous Count:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 428,
+        "line": 433,
         "nearby": [
           "About Anonymous Count",
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
@@ -9379,7 +9379,7 @@
     "API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 674,
+        "line": 684,
         "nearby": [
           "Collapse API Keys",
           "Expand API Keys",
@@ -9991,7 +9991,7 @@
     "At Least 13 Characters": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 574,
+        "line": 584,
         "nearby": [
           "Current password",
           "New Password",
@@ -10001,7 +10001,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 700,
+        "line": 710,
         "nearby": [
           "Expand API Keys",
           "API Keys",
@@ -10367,7 +10367,7 @@
     "Authenticator Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 576,
+        "line": 586,
         "nearby": [
           "Passwords do not match",
           "Confirm new password",
@@ -10377,7 +10377,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 189,
+        "line": 198,
         "nearby": [
           "Authenticator QR code",
           "Can't scan? Enter this code manually:",
@@ -10389,7 +10389,7 @@
     "Authenticator Code (to confirm it's you)": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 620,
+        "line": 630,
         "nearby": [
           "Password (to confirm it's you)",
           "Your login password",
@@ -10401,7 +10401,7 @@
     "Authenticator QR code": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 182,
+        "line": 191,
         "nearby": [
           "Scan the QR code with your authenticator app, then enter its current 6-digit code.",
           "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
@@ -10858,7 +10858,7 @@
     "Automatic Startup:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 530,
+        "line": 540,
         "nearby": [
           "Start Battlegroup Automatically",
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
@@ -11058,7 +11058,7 @@
     "Back to sign in": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 207,
+        "line": 216,
         "nearby": [
           "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
           "Cancel",
@@ -12891,7 +12891,7 @@
     "Both actions below ask for your password and a current authenticator code. Enter them once here.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 617,
+        "line": 627,
         "nearby": [
           "Two-Factor Authentication",
           "(off)",
@@ -13460,7 +13460,7 @@
     "Can't scan? Enter this code manually:": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 183,
+        "line": 192,
         "nearby": [
           "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
           "Authenticator QR code",
@@ -13594,7 +13594,7 @@
     "Cancel 2FA setup": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 112,
+        "line": 113,
         "nearby": [
           "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.",
           "Enable 2FA",
@@ -14331,7 +14331,7 @@
     "Change Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 595,
+        "line": 605,
         "nearby": [
           "Password requirements",
           "Saving...",
@@ -14363,7 +14363,7 @@
     "Change the browser port used by this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 551,
+        "line": 561,
         "nearby": [
           "Expand Web Console Port",
           "Web Console Port",
@@ -14387,7 +14387,7 @@
     "Change the password used to sign in to this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 570,
+        "line": 580,
         "nearby": [
           "Expand Login Password",
           "Login Password",
@@ -14459,7 +14459,7 @@
     "Changing Login Password...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 212,
+        "line": 217,
         "nearby": [
           "Password Change Failed",
           "Enter your current authenticator code.",
@@ -16661,7 +16661,7 @@
     "Collapse API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 674,
+        "line": 684,
         "nearby": [
           "Expand Webhooks",
           "Webhooks",
@@ -16697,7 +16697,7 @@
     "Collapse Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 606,
+        "line": 616,
         "nearby": [
           "Saving...",
           "Change Password",
@@ -16721,7 +16721,7 @@
     "Collapse Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 568,
+        "line": 578,
         "nearby": [
           "Saving...",
           "Save And Restart Console",
@@ -16745,7 +16745,7 @@
     "Collapse Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 482,
+        "line": 492,
         "nearby": [
           "— see the sign-in page's error for recovery guidance.",
           "Settings sections",
@@ -16769,7 +16769,7 @@
     "Collapse Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 514,
+        "line": 524,
         "nearby": [
           "Verifying...",
           "Verify Generated Code",
@@ -16781,7 +16781,7 @@
     "Collapse Two-Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 612,
+        "line": 622,
         "nearby": [
           "Expand Encrypted API Access",
           "Encrypted API Access",
@@ -16793,7 +16793,7 @@
     "Collapse Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 549,
+        "line": 559,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -16805,7 +16805,7 @@
     "Collapse Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 668,
+        "line": 678,
         "nearby": [
           "Starting...",
           "Enable Two-Factor Authentication",
@@ -17421,7 +17421,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 196,
+        "line": 205,
         "nearby": [
           "Authenticator Code",
           "6-digit code",
@@ -17476,7 +17476,7 @@
     "Confirm new password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 575,
+        "line": 585,
         "nearby": [
           "Matches",
           "Passwords do not match",
@@ -17488,7 +17488,7 @@
     "Confirm New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 575,
+        "line": 585,
         "nearby": [
           "New Password",
           "At Least 13 Characters",
@@ -17770,7 +17770,7 @@
     "Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 554,
+        "line": 564,
         "nearby": [
           "After saving, this page will stop responding on port",
           ". Open the new address shown in the result message.",
@@ -18677,6 +18677,18 @@
         ]
       }
     ],
+    "Could not check your two-factor status, so password changes and recovery-code regeneration are unavailable right now. Check your connection and try again.": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 476,
+        "nearby": [
+          "Refresh",
+          "Server listing issue:",
+          "Try again",
+          "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete"
+        ]
+      }
+    ],
     "Could not copy automatically. Select the codes and copy them by hand.": [
       {
         "file": "console/web/src/features/auth/RecoveryCodesPanel.tsx",
@@ -18747,7 +18759,7 @@
     "Could Not Start Setup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 266,
+        "line": 271,
         "nearby": [
           "Generating New Recovery Codes...",
           "Regeneration Failed",
@@ -18757,7 +18769,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 280,
+        "line": 285,
         "nearby": [
           "Enter your current login password.",
           "Starting Two-Factor Setup...",
@@ -19211,7 +19223,7 @@
     "Current 6-digit code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 628,
+        "line": 638,
         "nearby": [
           "Your login password",
           "Authenticator Code (to confirm it's you)",
@@ -19256,7 +19268,7 @@
     "Current password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 573,
+        "line": 583,
         "nearby": [
           ". Update the environment value to change it.",
           "Current Password",
@@ -19268,7 +19280,7 @@
     "Current Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 573,
+        "line": 583,
         "nearby": [
           "The login password is managed by",
           ". Update the environment value to change it.",
@@ -21774,7 +21786,7 @@
     "Disable": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 296,
+        "line": 301,
         "nearby": [
           "Enter your current authenticator code.",
           "Disable two-factor authentication?",
@@ -21830,7 +21842,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 287,
+        "line": 292,
         "nearby": [
           "Starting Two-Factor Setup...",
           "Could Not Start Setup",
@@ -21839,7 +21851,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 291,
+        "line": 296,
         "nearby": [
           "Enter your current login password.",
           "Enter your current authenticator code.",
@@ -21848,7 +21860,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 309,
+        "line": 314,
         "nearby": [
           "Disabling Two-Factor Authentication...",
           "Two-Factor Authentication Disabled",
@@ -21937,7 +21949,7 @@
     "Disable Two-Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 641,
+        "line": 651,
         "nearby": [
           "Generating...",
           "Regenerate Recovery Codes",
@@ -21947,7 +21959,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 644,
+        "line": 654,
         "nearby": [
           "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
           "Disabling...",
@@ -21959,7 +21971,7 @@
     "Disable two-factor authentication?": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 296,
+        "line": 301,
         "nearby": [
           "Disable Failed",
           "Enter your current authenticator code.",
@@ -22128,7 +22140,7 @@
     "Disabling Two-Factor Authentication...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 300,
+        "line": 305,
         "nearby": [
           "Disable two-factor authentication?",
           "Disable",
@@ -22140,7 +22152,7 @@
     "Disabling...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 644,
+        "line": 654,
         "nearby": [
           "Disable Two-Factor Authentication",
           "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
@@ -24097,7 +24109,7 @@
     "Enable 2FA": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 112,
+        "line": 113,
         "nearby": [
           "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.",
           "Cancel 2FA setup",
@@ -24302,7 +24314,7 @@
     "Enable Two-Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 657,
+        "line": 667,
         "nearby": [
           "You'll see a QR code to scan, then 10 recovery codes to save. This session stays signed in; your other sessions are signed out.",
           "Starting...",
@@ -24471,7 +24483,7 @@
     "Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 606,
+        "line": 616,
         "nearby": [
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access",
@@ -24552,7 +24564,7 @@
     "Enter a port number between 1 and 65535.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 317,
+        "line": 322,
         "nearby": [
           "Disable Failed",
           "Port Change Failed",
@@ -24713,7 +24725,7 @@
     "Enter your current authenticator code.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 208,
+        "line": 213,
         "nearby": [
           "New password and confirmation do not match.",
           "Password Change Failed",
@@ -24723,7 +24735,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 240,
+        "line": 245,
         "nearby": [
           "Enter your current login password.",
           "Regeneration Failed",
@@ -24732,7 +24744,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 291,
+        "line": 296,
         "nearby": [
           "Enter your current login password.",
           "Disable Failed",
@@ -24744,7 +24756,7 @@
     "Enter your current login password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 193,
+        "line": 198,
         "nearby": [
           "System",
           "Password Change Failed",
@@ -24753,7 +24765,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 236,
+        "line": 241,
         "nearby": [
           "Password Change Failed",
           "Regeneration Failed",
@@ -24762,7 +24774,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 266,
+        "line": 271,
         "nearby": [
           "Regeneration Failed",
           "Could Not Start Setup",
@@ -24771,7 +24783,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 287,
+        "line": 292,
         "nearby": [
           "Could Not Start Setup",
           "Disable Failed",
@@ -25426,7 +25438,7 @@
     "Expand API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 674,
+        "line": 684,
         "nearby": [
           "Webhooks",
           "Collapse API Keys",
@@ -25462,7 +25474,7 @@
     "Expand Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 606,
+        "line": 616,
         "nearby": [
           "Change Password",
           "Collapse Encrypted API Access",
@@ -25486,7 +25498,7 @@
     "Expand Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 568,
+        "line": 578,
         "nearby": [
           "Save And Restart Console",
           "Collapse Login Password",
@@ -25510,7 +25522,7 @@
     "Expand Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 482,
+        "line": 492,
         "nearby": [
           "Settings sections",
           "Collapse Public Listing Profile",
@@ -25534,7 +25546,7 @@
     "Expand Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 514,
+        "line": 524,
         "nearby": [
           "Verify Generated Code",
           "Collapse Server Startup",
@@ -25546,7 +25558,7 @@
     "Expand Two-Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 612,
+        "line": 622,
         "nearby": [
           "Encrypted API Access",
           "Collapse Two-Factor Authentication",
@@ -25558,7 +25570,7 @@
     "Expand Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 549,
+        "line": 559,
         "nearby": [
           "Disabled",
           "Collapse Web Console Port",
@@ -25570,7 +25582,7 @@
     "Expand Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 668,
+        "line": 678,
         "nearby": [
           "Enable Two-Factor Authentication",
           "Collapse Webhooks",
@@ -26114,7 +26126,7 @@
     "Files Checklist": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 726,
+        "line": 736,
         "nearby": [
           "Special Character",
           "Runtime Configuration",
@@ -27446,7 +27458,7 @@
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 727,
+        "line": 737,
         "nearby": [
           "Runtime Configuration",
           "Files Checklist",
@@ -28213,7 +28225,7 @@
     "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 631,
+        "line": 641,
         "nearby": [
           "Authenticator Code (to confirm it's you)",
           "Current 6-digit code",
@@ -28225,7 +28237,7 @@
     "Generated Claim Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 491,
+        "line": 501,
         "nearby": [
           "[Your Server Page]",
           ", then paste it below.",
@@ -28237,7 +28249,7 @@
     "Generating New Recovery Codes...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 244,
+        "line": 249,
         "nearby": [
           "Regeneration Failed",
           "Enter your current authenticator code.",
@@ -28248,7 +28260,7 @@
     "Generating...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 634,
+        "line": 644,
         "nearby": [
           "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.",
           "Your existing recovery codes stop working the moment new ones are issued.",
@@ -29527,7 +29539,7 @@
     "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 420,
+        "line": 425,
         "nearby": [
           "Settings",
           "About Anonymous Count",
@@ -33445,7 +33457,7 @@
     "Listing Claim Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 400,
+        "line": 405,
         "nearby": [
           "Verifying Listing Claim...",
           "Public Listing Claimed",
@@ -34622,7 +34634,7 @@
     "Loading setup": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 199,
+        "line": 208,
         "nearby": [
           "6-digit code",
           "Confirm",
@@ -35199,7 +35211,7 @@
     "Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 568,
+        "line": 578,
         "nearby": [
           "Collapse Login Password",
           "Expand Login Password",
@@ -35211,7 +35223,7 @@
     "Login Password Changed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 221,
+        "line": 226,
         "nearby": [
           "Enter your current authenticator code.",
           "Changing Login Password...",
@@ -35329,7 +35341,7 @@
     "Lowercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 701,
+        "line": 711,
         "nearby": [
           "API Keys",
           "At Least 13 Characters",
@@ -36208,7 +36220,7 @@
     "Matches": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 575,
+        "line": 585,
         "nearby": [
           "At Least 13 Characters",
           "Confirm New Password",
@@ -36993,7 +37005,7 @@
     "Missing": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 727,
+        "line": 737,
         "nearby": [
           "Files Checklist",
           "Found",
@@ -37879,7 +37891,7 @@
     "New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 574,
+        "line": 584,
         "nearby": [
           "Current Password",
           "Current password",
@@ -37901,7 +37913,7 @@
     "New password and confirmation do not match.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 201,
+        "line": 206,
         "nearby": [
           "New password must meet all password requirements.",
           "Password Change Failed",
@@ -37912,7 +37924,7 @@
     "New password must meet all password requirements.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 197,
+        "line": 202,
         "nearby": [
           "Enter your current login password.",
           "Password Change Failed",
@@ -40575,7 +40587,7 @@
     "Number": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 703,
+        "line": 713,
         "nearby": [
           "Lowercase Letter",
           "Uppercase Letter",
@@ -40879,7 +40891,7 @@
     "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 651,
+        "line": 661,
         "nearby": [
           "Disabling...",
           "Disable Two-Factor Authentication",
@@ -43010,7 +43022,7 @@
     "Password (to confirm it's you)": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 619,
+        "line": 629,
         "nearby": [
           "(off)",
           "Both actions below ask for your password and a current authenticator code. Enter them once here.",
@@ -43020,7 +43032,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 653,
+        "line": 663,
         "nearby": [
           "Disable Two-Factor Authentication",
           "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.",
@@ -43032,7 +43044,7 @@
     "Password Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 193,
+        "line": 198,
         "nearby": [
           "Notifications",
           "System",
@@ -43041,7 +43053,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 197,
+        "line": 202,
         "nearby": [
           "Enter your current login password.",
           "New password must meet all password requirements."
@@ -43049,7 +43061,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 201,
+        "line": 206,
         "nearby": [
           "New password must meet all password requirements.",
           "New password and confirmation do not match."
@@ -43057,7 +43069,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 208,
+        "line": 213,
         "nearby": [
           "New password and confirmation do not match.",
           "Enter your current authenticator code.",
@@ -43066,7 +43078,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 229,
+        "line": 234,
         "nearby": [
           "Login Password Changed",
           "Signing you out so you can log back in with the new password.",
@@ -43134,7 +43146,7 @@
     "Password requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 590,
+        "line": 600,
         "nearby": [
           "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.",
           "Password Requirements",
@@ -43146,7 +43158,7 @@
     "Password Requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 589,
+        "line": 599,
         "nearby": [
           "6-digit code",
           "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.",
@@ -43168,7 +43180,7 @@
     "Passwords do not match": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 575,
+        "line": 585,
         "nearby": [
           "Confirm New Password",
           "Matches",
@@ -44609,7 +44621,7 @@
     "Port Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 317,
+        "line": 322,
         "nearby": [
           "Two-Factor Authentication Disabled",
           "Disable Failed",
@@ -44619,7 +44631,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 337,
+        "line": 342,
         "nearby": [
           "Saving Web Console Port...",
           "Web Console Port Saved",
@@ -45611,7 +45623,7 @@
     "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 487,
+        "line": 497,
         "nearby": [
           "Expand Public Listing Profile",
           "Public Listing Profile",
@@ -45665,7 +45677,7 @@
     "Public Listing Claimed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 393,
+        "line": 398,
         "nearby": [
           "Server Startup Save Failed",
           "Verifying Listing Claim...",
@@ -45677,7 +45689,7 @@
     "Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 484,
+        "line": 494,
         "nearby": [
           "Collapse Public Listing Profile",
           "Expand Public Listing Profile",
@@ -48112,7 +48124,7 @@
     "Regenerate Recovery Codes": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 634,
+        "line": 644,
         "nearby": [
           "Your existing recovery codes stop working the moment new ones are issued.",
           "Generating...",
@@ -48124,7 +48136,7 @@
     "Regeneration Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 236,
+        "line": 241,
         "nearby": [
           "Signing you out so you can log back in with the new password.",
           "Password Change Failed",
@@ -48133,7 +48145,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 240,
+        "line": 245,
         "nearby": [
           "Enter your current login password.",
           "Enter your current authenticator code.",
@@ -48142,7 +48154,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 259,
+        "line": 264,
         "nearby": [
           "Enter your current authenticator code.",
           "Generating New Recovery Codes...",
@@ -49261,7 +49273,7 @@
     "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 178,
+        "line": 187,
         "nearby": [
           "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
           "Scan the QR code with your authenticator app, then enter its current 6-digit code.",
@@ -52321,7 +52333,7 @@
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 713,
+        "line": 723,
         "nearby": [
           "Number",
           "Special Character",
@@ -52333,7 +52345,7 @@
     "Runtime file checks have not loaded yet.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 728,
+        "line": 738,
         "nearby": [
           "Found",
           "Missing",
@@ -52735,7 +52747,7 @@
     "Save And Restart Console": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 557,
+        "line": 567,
         "nearby": [
           "Console Port",
           "Saving...",
@@ -53404,7 +53416,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 429,
+        "line": 434,
         "nearby": [
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
           "Anonymous Count:",
@@ -53414,7 +53426,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 440,
+        "line": 445,
         "nearby": [
           "Disabled",
           "Server Listing:",
@@ -53423,7 +53435,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 531,
+        "line": 541,
         "nearby": [
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
           "Automatic Startup:",
@@ -53674,7 +53686,7 @@
     "Saving Server Startup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 373,
         "nearby": [
           "Web Console Port Saved",
           "Port Change Failed",
@@ -53731,7 +53743,7 @@
     "Saving Web Console Port...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 323,
+        "line": 328,
         "nearby": [
           "Port Change Failed",
           "Enter a port number between 1 and 65535.",
@@ -53817,7 +53829,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 557,
+        "line": 567,
         "nearby": [
           ". Open the new address shown in the result message.",
           "Console Port",
@@ -53827,7 +53839,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 595,
+        "line": 605,
         "nearby": [
           "Password Requirements",
           "Password requirements",
@@ -53964,7 +53976,7 @@
     "Scan the QR code with your authenticator app, then enter its current 6-digit code.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 172,
+        "line": 181,
         "nearby": [
           "Set up two-factor authentication",
           "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
@@ -56068,19 +56080,19 @@
     "Server listing issue:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 446,
+        "line": 451,
         "nearby": [
           "Disabled",
           "Refresh",
-          "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
-          "— see the sign-in page's error for recovery guidance."
+          "Could not check your two-factor status, so password changes and recovery-code regeneration are unavailable right now. Check your connection and try again.",
+          "Try again"
         ]
       }
     ],
     "Server Listing:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 439,
+        "line": 444,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -56149,7 +56161,7 @@
     "Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 516,
+        "line": 526,
         "nearby": [
           "Collapse Server Startup",
           "Expand Server Startup",
@@ -56161,7 +56173,7 @@
     "Server Startup Save Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 380,
+        "line": 385,
         "nearby": [
           "The Battlegroup will start automatically after the Linux host boots.",
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
@@ -56173,7 +56185,7 @@
     "Server Startup Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 374,
+        "line": 379,
         "nearby": [
           "Port Change Failed",
           "Saving Server Startup...",
@@ -56686,7 +56698,7 @@
     "Set up a new authenticator": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 168,
+        "line": 177,
         "nearby": [
           "Enable 2FA",
           "Cancel 2FA setup",
@@ -56720,7 +56732,7 @@
     "Set up two-factor authentication": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 168,
+        "line": 177,
         "nearby": [
           "Cancel 2FA setup",
           "Set up a new authenticator",
@@ -56863,7 +56875,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 418,
+        "line": 423,
         "nearby": [
           "Public Listing Claimed",
           "Listing Claim Failed",
@@ -56970,7 +56982,7 @@
     "Settings sections": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 477,
+        "line": 487,
         "nearby": [
           "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
           "— see the sign-in page's error for recovery guidance.",
@@ -57718,7 +57730,7 @@
     "Sign In Again": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 208,
+        "line": 217,
         "nearby": [
           "Cancel",
           "Back to sign in"
@@ -57740,7 +57752,7 @@
     "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 204,
+        "line": 213,
         "nearby": [
           "Confirm",
           "Loading setup",
@@ -57764,7 +57776,7 @@
     "Signing you out so you can log back in with the new password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 221,
+        "line": 226,
         "nearby": [
           "Changing Login Password...",
           "Login Password Changed",
@@ -58494,7 +58506,7 @@
     "Special Character": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 704,
+        "line": 714,
         "nearby": [
           "Uppercase Letter",
           "Number",
@@ -58861,7 +58873,7 @@
     "Start Battlegroup Automatically": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 520,
+        "line": 530,
         "nearby": [
           "Expand Server Startup",
           "Server Startup",
@@ -59107,7 +59119,7 @@
     "Starting Two-Factor Setup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 270,
+        "line": 275,
         "nearby": [
           "Could Not Start Setup",
           "Enter your current login password.",
@@ -59118,7 +59130,7 @@
     "Starting...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 657,
+        "line": 667,
         "nearby": [
           "Your login password",
           "You'll see a QR code to scan, then 10 recovery codes to save. This session stays signed in; your other sessions are signed out.",
@@ -61031,7 +61043,7 @@
     "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 48,
+        "line": 49,
         "nearby": [
           "Enable 2FA",
           "Cancel 2FA setup"
@@ -61184,7 +61196,7 @@
     "The Battlegroup will start automatically after the Linux host boots.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 376,
+        "line": 381,
         "nearby": [
           "Saving Server Startup...",
           "Server Startup Saved",
@@ -61232,7 +61244,7 @@
     "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 521,
+        "line": 531,
         "nearby": [
           "Server Startup",
           "Start Battlegroup Automatically",
@@ -61372,7 +61384,7 @@
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 377,
+        "line": 382,
         "nearby": [
           "Server Startup Saved",
           "The Battlegroup will start automatically after the Linux host boots.",
@@ -61796,7 +61808,7 @@
     "The login password is managed by": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 571,
+        "line": 581,
         "nearby": [
           "Login Password",
           "Change the password used to sign in to this web console.",
@@ -62829,10 +62841,10 @@
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 471,
+        "line": 481,
         "nearby": [
-          "Refresh",
-          "Server listing issue:",
+          "Could not check your two-factor status, so password changes and recovery-code regeneration are unavailable right now. Check your connection and try again.",
+          "Try again",
           "— see the sign-in page's error for recovery guidance.",
           "Settings sections"
         ]
@@ -64169,6 +64181,16 @@
     ],
     "Try again": [
       {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 478,
+        "nearby": [
+          "Server listing issue:",
+          "Could not check your two-factor status, so password changes and recovery-code regeneration are unavailable right now. Check your connection and try again.",
+          "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
+          "— see the sign-in page's error for recovery guidance."
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/AutoRefillSettingsOverlay.tsx",
         "line": 210,
         "nearby": [
@@ -64236,7 +64258,7 @@
     "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 642,
+        "line": 652,
         "nearby": [
           "Regenerate Recovery Codes",
           "Disable Two-Factor Authentication",
@@ -64271,7 +64293,7 @@
     "Two-Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 613,
+        "line": 623,
         "nearby": [
           "Collapse Two-Factor Authentication",
           "Expand Two-Factor Authentication",
@@ -64283,7 +64305,7 @@
     "Two-Factor Authentication Disabled": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 305,
+        "line": 310,
         "nearby": [
           "Disable",
           "Disabling Two-Factor Authentication...",
@@ -64295,7 +64317,7 @@
     "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 587,
+        "line": 597,
         "nearby": [
           "Authenticator Code",
           "6-digit code",
@@ -66034,7 +66056,7 @@
     "Uppercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 702,
+        "line": 712,
         "nearby": [
           "At Least 13 Characters",
           "Lowercase Letter",
@@ -66734,7 +66756,7 @@
     "Verify Generated Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 502,
+        "line": 512,
         "nearby": [
           "ABCD-EF12-3456",
           "Verifying...",
@@ -66770,7 +66792,7 @@
     "Verifying Listing Claim...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 387,
+        "line": 392,
         "nearby": [
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
           "Server Startup Save Failed",
@@ -66828,7 +66850,7 @@
     "Verifying...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 502,
+        "line": 512,
         "nearby": [
           "Generated Claim Code",
           "ABCD-EF12-3456",
@@ -67659,7 +67681,7 @@
     "Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 549,
+        "line": 559,
         "nearby": [
           "Collapse Web Console Port",
           "Expand Web Console Port",
@@ -67671,7 +67693,7 @@
     "Web Console Port Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 331,
+        "line": 336,
         "nearby": [
           "Enter a port number between 1 and 65535.",
           "Saving Web Console Port...",
@@ -67707,7 +67729,7 @@
     "Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 668,
+        "line": 678,
         "nearby": [
           "Collapse Webhooks",
           "Expand Webhooks",
@@ -68291,7 +68313,7 @@
     "You'll see a QR code to scan, then 10 recovery codes to save. This session stays signed in; your other sessions are signed out.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 655,
+        "line": 665,
         "nearby": [
           "Password (to confirm it's you)",
           "Your login password",
@@ -68361,7 +68383,7 @@
     "Your existing recovery codes stop working the moment new ones are issued.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 632,
+        "line": 642,
         "nearby": [
           "Current 6-digit code",
           "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.",
@@ -68373,7 +68395,7 @@
     "Your login password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 619,
+        "line": 629,
         "nearby": [
           "Both actions below ask for your password and a current authenticator code. Enter them once here.",
           "Password (to confirm it's you)",
@@ -68383,7 +68405,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 653,
+        "line": 663,
         "nearby": [
           "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.",
           "Password (to confirm it's you)",
@@ -68395,7 +68417,7 @@
     "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 171,
+        "line": 180,
         "nearby": [
           "Set up a new authenticator",
           "Set up two-factor authentication",
