@@ -48,7 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        # Service containers start before steps, so select the verified mirror here.
+        image: mirror.gcr.io/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
         env:
           POSTGRES_USER: dune
           POSTGRES_PASSWORD: dune
@@ -83,7 +84,7 @@ jobs:
 
       - name: Test addon companion uninstall against Docker and PostgreSQL
         run: |
-          docker pull alpine:3.22
+          bash ../../.github/ci-images.sh alpine:3.22
           DUNE_ADDON_UNINSTALL_DOCKER_TEST=1 node --test test/addonUninstall.integration.test.js
         working-directory: console/api
 
@@ -101,6 +102,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: "22"
+      - name: Prepare runtime test images
+        run: bash .github/ci-images.sh alpine:3.22 postgres:17-alpine
       - name: Install secrets test dependencies
         timeout-minutes: 8
         run: |
@@ -268,6 +271,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Prepare Console and Orchestrator base images
+        run: bash .github/ci-images.sh node:20-trixie ubuntu:24.04
       - name: Test non-root container lifecycle and permission migration
         run: bash tests/container-lifecycle-test.sh
 
@@ -327,6 +332,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Prepare Dockerfile base images
+        run: bash .github/ci-images.sh node:20-trixie golang:1.25-alpine golang:1.26-alpine alpine:3.22
       # Nothing else here builds this image, so a base bump, a dropped package
       # or a package too old to carry the flags the code passes it reaches
       # production unverified. That is how the console shipped with gnupg

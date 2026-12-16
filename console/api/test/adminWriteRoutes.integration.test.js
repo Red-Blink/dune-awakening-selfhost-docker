@@ -211,6 +211,52 @@ const BACKPACK_SCHEMA = PLAYER_SCHEMA + `
       stack_size bigint, quality_level bigint, position_index bigint, stats jsonb, volume_override real);
   `;
 
+test("December cosmetic grants use real backpack tokens, skip duplicates and respect the installed build", async t => {
+  await withConsole(t, async ({ pool, generated, request }) => {
+    const path = "/api/players/71001/customizations";
+    const grant = (selection) => request(path + "/grant", { confirmation: "GRANT CUSTOMIZATIONS", ...selection });
+    const groupId = "december-2026";
+    const itemId = "MTX_Manta_Swatch";
+    const inventory = async () => (await pool.query("select template_id from dune.items where inventory_id=9001")).rows.map(row => row.template_id).sort();
+    const tags = join(generated, "image-tags.env");
+    mkdirSync(generated, { recursive: true });
+    writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2201293-0-shipping");
+    assert.equal((await grant({ itemId })).status, 400);
+    assert.equal((await grant({ groupId })).status, 400);
+    writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2205802-0-shipping");
+    assert.equal((await grant({ itemId: "NotACosmetic", groupId })).status, 400);
+    assert.deepEqual(await inventory(), []);
+    const december = async () => (await request(path)).data.rows.filter(row => row.groupId === groupId);
+    const items = await december();
+    assert.equal(items.length, 38);
+    assert.ok(items.every(row => row.status === "Available" && !row.readOnly));
+    const single = await grant({ itemId });
+    assert.equal(single.status, 200, JSON.stringify(single.data));
+    assert.equal(single.data.delivered, 1);
+    assert.equal(single.data.ownershipVerified, false);
+    assert.deepEqual(await inventory(), [itemId]);
+    assert.equal((await grant({ itemId })).data.skipped, 1);
+    const group = await grant({ groupId });
+    assert.equal(group.status, 200, JSON.stringify(group.data));
+    assert.equal(group.data.delivered, 37);
+    assert.equal(group.data.skipped, 1);
+    assert.ok((await december()).every(row => row.status === "Pending"));
+    assert.equal((await grant({ groupId })).data.skipped, 38);
+    assert.deepEqual(await inventory(), items.map(item => item.itemId).sort());
+
+    await pool.query("delete from dune.items where inventory_id=9001");
+    const all = await grant({ groupId: "all" });
+    assert.equal(all.status, 200, JSON.stringify(all.data.results?.filter(row => !row.ok).slice(0, 2)));
+    assert.equal(all.data.delivered, 104);
+    assert.equal(all.data.unlocked, 4);
+    assert.equal(all.data.results.filter(row => row.groupId === groupId).length, 38);
+    assert.equal(new Set(await inventory()).size, 104);
+  }, BACKPACK_SCHEMA + `
+    alter table dune.actors add column properties jsonb default '{"CustomizationLibraryActorComponent":{"m_UnlockedCustomizationSerializableList":{"m_UnlockedCustomizationIds":[]}}}';
+    update dune.inventories set max_item_count=120;
+  `);
+});
+
 test("offline Give validates the combined backpack demand before writing any row", async t => {
   await withConsole(t, async ({ pool, request }) => {
     const give = quantities => request("/api/players/71001/give-items", {
