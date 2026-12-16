@@ -1036,6 +1036,13 @@ p.modifier-note code { white-space: normal; overflow-wrap: anywhere; }
   min-width: 0;
   width: min(10.5rem,100%);
 }
+.playerAdmin_content .playerAdmin_customizations .playerAdmin_filterActionsRight {
+  min-width: min(20rem,100%);
+}
+.playerAdmin_content .playerAdmin_customizations .playerAdmin_filterActionsRight > select {
+  width: min(13rem,100%);
+  min-width: min(13rem,100%);
+}
 .playerAdmin_content .playerAdmin_filterActionLine .playerAdmin_note {
   min-width: 0;
   min-height: 0;

@@ -4562,7 +4562,13 @@
     "Backing up and repairing items...",
     "Backup created. Items repaired.",
     "Repair could not be verified. Check the items again.",
-    "Item repair failed."
+    "Item repair failed.",
+    "Grant eligible sets or individual cosmetics. Grant All Sets skips view-only entries.",
+    "Halloween 2026 cosmetics unlock directly while the player is offline. Other grants use tokens. Delivery cannot grant or verify DLC or account entitlements.",
+    "View Only",
+    "Not Unlocked",
+    "Unverified",
+    "December 2026"
   ],
   "translations": {
     "FR": {

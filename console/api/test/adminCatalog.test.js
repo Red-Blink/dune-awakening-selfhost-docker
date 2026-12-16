@@ -45,6 +45,24 @@ test("catalog item list returns real item rows only", () => {
   assert.notEqual(rows[0].name, "source");
 });
 
+test("December cosmetics expose character unlocks without expanding any grant selection", () => {
+  const state = { library: ["MTX_PS_Swatch", "Renegade_Light_Top"] };
+  const { groups, rows } = buildCustomizationsAnswer(state, REAL_REPO_ROOT);
+  const previews = rows.filter((item) => item.readOnly);
+  const grants = new Set(listCustomizationGrantItems(REAL_REPO_ROOT).map((item) => item.itemId));
+  assert.deepEqual(previews.map((item) => item.itemId).sort(), [
+    "DLC_B1C2_Renegade_Light_Set", "DLC_B1C2_ScrapGlassKnife_Variant", "DLC_B1C2_WaterCrisis_Social_outfit_Set",
+    "MTX_B1C4_WaterS_Light_Orni_Variant", "MTX_PS_Swatch", "MTX_Xbox_Swatch", "WaterShipperLight"
+  ]);
+  assert.equal(groups.find((group) => group.readOnly).count, previews.length);
+  assert.ok(previews.every((item) => !grants.has(item.itemId) && item.groupId === "december-2026"));
+  assert.ok(!customizationGrantGroups(REAL_REPO_ROOT).some((group) => group.id === "december-2026"));
+  assert.equal(previews.find((item) => item.itemId === "MTX_PS_Swatch").status, "Unlocked");
+  assert.equal(previews.find((item) => item.itemId === "DLC_B1C2_Renegade_Light_Set").status, "Not Unlocked");
+  const missing = buildCustomizationsAnswer({ library: null }, REAL_REPO_ROOT);
+  assert.ok(missing.rows.filter((row) => row.readOnly).every((row) => row.status === "Unknown"));
+});
+
 test("customization grants use the four curated sets and report pending tokens", () => {
   const root = fixtureRepo();
   const items = listCustomizationGrantItems(root);
@@ -1623,8 +1641,10 @@ test("the customizations answer says whether the character has a library, how ma
   assert.equal(full.libraryCount, new Set(ids).size);  // distinct, lower-cased
   assert.equal(statusOf(full, target.itemId), "Unlocked");
   assert.deepEqual(full.capabilities, capabilities);
-  assert.equal(full.groups.length, customizationGrantGroups(REAL_REPO_ROOT).length);
-  assert.equal(full.rows.length, listCustomizationGrantItems(REAL_REPO_ROOT).length);
+  assert.deepEqual(full.groups.filter((group) => !group.readOnly), customizationGrantGroups(REAL_REPO_ROOT));
+  assert.deepEqual(full.rows.filter((row) => !row.readOnly).map((row) => row.itemId),
+    listCustomizationGrantItems(REAL_REPO_ROOT).map((row) => row.itemId));
+  assert.equal(full.rows.length, full.groups.reduce((total, group) => total + group.count, 0));
 
   const pendingToo = buildCustomizationsAnswer({ capabilities, pending: [target.itemId], library: ids }, REAL_REPO_ROOT);
   assert.equal(statusOf(pendingToo, target.itemId), "Unlocked");
