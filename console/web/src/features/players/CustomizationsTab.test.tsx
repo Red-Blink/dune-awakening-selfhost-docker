@@ -46,6 +46,25 @@ it("unlocks Halloween cosmetics directly with an offline confirmation and owners
 });
 
 describe("CustomizationsTab", () => {
+  it("finds view-only collections and excludes them from all grant counts", async () => {
+    const view = { id: "december-2026", name: "December 2026", count: 1, readOnly: true };
+    vi.mocked(playersApi.customizations).mockResolvedValue({
+      groups: [...groups, view], capabilities: {},
+      rows: [...rows, { itemId: "MTX_PS_Swatch", name: "White Shrine Swatch", groupId: view.id, group: view.name,
+        status: "Unknown", collection: "PlayStation", readOnly: true }]
+    });
+    const confirmAction = vi.fn().mockResolvedValue(false);
+    render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
+    expect(await screen.findByText("White Shrine Swatch")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Filter Customizations"), { target: { value: "PlayStation" } });
+    expect(screen.getByText("Unknown")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Grant" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Grant Set" })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Grant All Sets" }));
+    expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining("2 tokens will be delivered"), expect.anything());
+    expect(playersApi.grantCustomizations).not.toHaveBeenCalled();
+  });
+
   it("shows Available customizations in green while pending delivery stays a warning", async () => {
     render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={vi.fn()} />);
     expect((await screen.findAllByText("Available"))[0]).toHaveClass("ok");
