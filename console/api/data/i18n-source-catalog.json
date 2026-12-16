@@ -5634,7 +5634,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1552,
+        "line": 1562,
         "nearby": [
           "Filter Crafting Schematics",
           "Clear",
@@ -5644,7 +5644,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1581,
+        "line": 1591,
         "nearby": [
           "Filter Research Schematics",
           "Clear",
@@ -5654,7 +5654,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1584,
+        "line": 1594,
         "nearby": [
           "Research Cards Detected",
           "Purchased",
@@ -6453,7 +6453,7 @@
     "A relog is required to see the change.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Loadout",
           "Unique schematics",
@@ -6618,7 +6618,7 @@
     "About Faction Reputation": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1530,
+        "line": 1540,
         "nearby": [
           "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
           "Give Faction Reputation",
@@ -6630,7 +6630,7 @@
     "About Give Ice": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1528,
+        "line": 1538,
         "nearby": [
           "Refill Container",
           "Give Ice",
@@ -6642,7 +6642,7 @@
     "About Give Intel": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1529,
+        "line": 1539,
         "nearby": [
           "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.",
           "Give Intel",
@@ -6737,7 +6737,7 @@
     "About Repair Vehicle Durability": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "Repair Gear",
           "Repair Vehicle Durability",
@@ -6908,7 +6908,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1406,
+        "line": 1416,
         "nearby": [
           "Tags",
           "Result",
@@ -7016,7 +7016,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Augments",
           "Aug. Grade",
@@ -7476,7 +7476,7 @@
     "Add Item": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Give Package",
           "Give Item",
@@ -7981,7 +7981,7 @@
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1529,
+        "line": 1539,
         "nearby": [
           "Give Intel",
           "About Give Intel",
@@ -8187,7 +8187,7 @@
     "Advanced manual override": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Manual Template",
           "Spawn",
@@ -8686,7 +8686,7 @@
     "All Product Groups": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1587,
+        "line": 1597,
         "nearby": [
           "ies",
           "Detected",
@@ -10107,7 +10107,7 @@
     "Aug. Grade": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Grade",
           "Augments",
@@ -10117,7 +10117,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Grade",
           "Augments",
@@ -10225,7 +10225,7 @@
     "Augments": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Quantity",
           "Grade",
@@ -10235,7 +10235,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Quantity",
           "Grade",
@@ -11151,7 +11151,7 @@
     "Backpack": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Remove",
           "Inventory type",
@@ -11499,7 +11499,7 @@
     "Ban Player": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1761,
+        "line": 1771,
         "nearby": [
           "Unban Player",
           "Player"
@@ -11507,7 +11507,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1762,
+        "line": 1772,
         "nearby": [
           "Player",
           "Enforcement"
@@ -11515,7 +11515,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1770,
+        "line": 1780,
         "nearby": [
           "Enforcement",
           "Unban Player",
@@ -12448,7 +12448,7 @@
     "Bene Gesserit starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1265,
+        "line": 1275,
         "nearby": [
           "Mentat starter skills",
           "Planetologist starter skills",
@@ -12751,7 +12751,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1671,
+        "line": 1681,
         "nearby": [
           "Detected",
           "Combat history is not available for this character.",
@@ -13514,7 +13514,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1535,
+        "line": 1545,
         "nearby": [
           "Actions",
           "Save",
@@ -14559,7 +14559,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Inventory type",
           "Backpack",
@@ -15230,7 +15230,7 @@
     "Checking deleted character history...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Recover Deleted Character",
           "The player must be offline.",
@@ -15366,7 +15366,7 @@
     "Checks for grades and durability on items that cannot have them. Keeps normal gear wear.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1685,
+        "line": 1695,
         "nearby": [
           "Repair Quests",
           "Item Grades and Durability",
@@ -16008,7 +16008,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Filter by name, item ID, or template",
           "Filter Inventory",
@@ -16018,7 +16018,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1539,
+        "line": 1549,
         "nearby": [
           "No inventory items match this filter.",
           "No inventory items were found.",
@@ -16028,7 +16028,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1551,
+        "line": 1561,
         "nearby": [
           "Filter by name, recipe ID, source, or category",
           "Filter Crafting Schematics",
@@ -16038,7 +16038,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1578,
+        "line": 1588,
         "nearby": [
           "Filter Research Cards",
           "Filter Research Schematics",
@@ -16048,7 +16048,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Filter by name, ID, status, or dependency",
           "Filter Journey Browser",
@@ -16058,7 +16058,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Manual Template",
           "T1_ExtraSeat",
@@ -16260,7 +16260,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1502,
+        "line": 1512,
         "nearby": [
           "Player admin layout",
           "Player Summary",
@@ -16567,7 +16567,7 @@
     "Codex": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1103,
+        "line": 1113,
         "nearby": [
           "Contracts",
           "Tutorial",
@@ -16600,7 +16600,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1414,
+        "line": 1424,
         "nearby": [
           "Result",
           "Action",
@@ -16971,7 +16971,7 @@
     "Combat history is not available for this character.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1670,
+        "line": 1680,
         "nearby": [
           "ies",
           "Detected",
@@ -17255,7 +17255,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1424,
+        "line": 1434,
         "nearby": [
           "Expand",
           "Unknown",
@@ -18234,7 +18234,7 @@
     "Contract": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1102,
+        "line": 1112,
         "nearby": [
           "Node",
           "Story",
@@ -18269,7 +18269,7 @@
     "Contracts": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1102,
+        "line": 1112,
         "nearby": [
           "Story",
           "Contract",
@@ -18840,7 +18840,7 @@
     "Crafting Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1544,
+        "line": 1554,
         "nearby": [
           "Clear",
           "No character actions have been recorded in this layout yet.",
@@ -19662,7 +19662,7 @@
     "Danger Zone": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1738,
+        "line": 1748,
         "nearby": [
           "Map Servers",
           "Repair Vehicles",
@@ -21077,7 +21077,7 @@
     "Deleted character to recover": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.",
           "No recoverable deleted character was detected.",
@@ -21279,7 +21279,7 @@
     "Depends On": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1379,
+        "line": 1389,
         "nearby": [
           "Name",
           "Type",
@@ -21578,7 +21578,7 @@
     "Detected": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1552,
+        "line": 1562,
         "nearby": [
           "{count0} of {count1}",
           "Schematic",
@@ -21588,7 +21588,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1584,
+        "line": 1594,
         "nearby": [
           "Research Entr",
           "ies",
@@ -21598,7 +21598,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Journey Entr",
           "ies",
@@ -22221,7 +22221,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1649,
+        "line": 1659,
         "nearby": [
           "Leave empty for now.",
           "Save",
@@ -23717,7 +23717,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1535,
+        "line": 1545,
         "nearby": [
           "Save",
           "Cancel",
@@ -24543,7 +24543,7 @@
     "Enforcement": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1766,
+        "line": 1776,
         "nearby": [
           "Ban Player",
           "Player",
@@ -24820,7 +24820,7 @@
     "Equipped and carried gear durability. Relog required.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1690,
+        "line": 1700,
         "nearby": [
           "Repair Gear",
           "The player must be offline.",
@@ -25357,7 +25357,7 @@
     "Expand": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1414,
+        "line": 1424,
         "nearby": [
           "Action",
           "Collapse",
@@ -25870,7 +25870,7 @@
     "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1530,
+        "line": 1540,
         "nearby": [
           "Give Faction Reputation",
           "About Faction Reputation",
@@ -26351,7 +26351,7 @@
     "Filter by name, ID, status, or dependency": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Journey Browser",
           "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.",
@@ -26375,7 +26375,7 @@
     "Filter by name, item ID, or template": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "A relog is required to see the change.",
           "of",
@@ -26399,7 +26399,7 @@
     "Filter by name, item key or piece": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1577,
+        "line": 1587,
         "nearby": [
           "Research Schematics",
           "Research unlocks require the player to be offline and add the linked build recipe. Existing incomplete unlocks show Repair Unlock. Group markers are informational; unlock their individual Recipe or Building entries.",
@@ -26411,7 +26411,7 @@
     "Filter by name, item key, type, or product group": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1577,
+        "line": 1587,
         "nearby": [
           "Research unlocks require the player to be offline and add the linked build recipe. Existing incomplete unlocks show Repair Unlock. Group markers are informational; unlock their individual Recipe or Building entries.",
           "Filter by name, item key or piece",
@@ -26423,7 +26423,7 @@
     "Filter by name, recipe ID, source, or category": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1550,
+        "line": 1560,
         "nearby": [
           "Crafting Schematics",
           "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.",
@@ -26447,7 +26447,7 @@
     "Filter Crafting Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1550,
+        "line": 1560,
         "nearby": [
           "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.",
           "Filter by name, recipe ID, source, or category",
@@ -26471,7 +26471,7 @@
     "Filter Inventory": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "of",
           "Filter by name, item ID, or template",
@@ -26527,7 +26527,7 @@
     "Filter Journey Browser": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.",
           "Filter by name, ID, status, or dependency",
@@ -26582,7 +26582,7 @@
     "Filter Research Cards": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1577,
+        "line": 1587,
         "nearby": [
           "Filter by name, item key or piece",
           "Filter by name, item key, type, or product group",
@@ -26594,7 +26594,7 @@
     "Filter Research Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1577,
+        "line": 1587,
         "nearby": [
           "Filter by name, item key, type, or product group",
           "Filter Research Cards",
@@ -28478,7 +28478,7 @@
     "Give Faction Reputation": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1530,
+        "line": 1540,
         "nearby": [
           "About Give Intel",
           "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
@@ -28490,7 +28490,7 @@
     "Give Ice": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1528,
+        "line": 1538,
         "nearby": [
           "Give Water",
           "Refill Container",
@@ -28502,7 +28502,7 @@
     "Give Intel": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1529,
+        "line": 1539,
         "nearby": [
           "About Give Ice",
           "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.",
@@ -28524,7 +28524,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Aug. Grade",
           "Give Package",
@@ -28556,7 +28556,7 @@
     "Give Item keeps your selection for another grant. Add Item queues it and clears the form. A Grade 0 physical schematic requires an online player. Give pre-augmented items while the player is offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Give Item",
           "Add Item",
@@ -28578,7 +28578,7 @@
     "Give Items": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "About Faction Reputation",
           "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
@@ -28613,7 +28613,7 @@
     "Give Package": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Augments",
           "Aug. Grade",
@@ -28637,7 +28637,7 @@
     "Give Water": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1511,
+        "line": 1521,
         "nearby": [
           "Close",
           "Player admin sections",
@@ -28772,7 +28772,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Selected Item",
           "Quantity",
@@ -28782,7 +28782,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Item ID",
           "Quantity",
@@ -29307,7 +29307,7 @@
     "Group Entry": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Researched",
           "Locked",
@@ -29319,7 +29319,7 @@
     "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "No research entries found for this filter.",
           "The game keeps this entry locked, so it cannot be unlocked here.",
@@ -30050,7 +30050,7 @@
     "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1528,
+        "line": 1538,
         "nearby": [
           "Give Ice",
           "About Give Ice",
@@ -30140,7 +30140,7 @@
     "ies": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1584,
+        "line": 1594,
         "nearby": [
           "{count0} of {count1}",
           "Research Entr",
@@ -30150,7 +30150,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Clear",
           "Journey Entr",
@@ -31394,7 +31394,7 @@
     "Inventory type": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Edit",
           "Remove",
@@ -31729,7 +31729,7 @@
     "Item Grades and Durability": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1684,
+        "line": 1694,
         "nearby": [
           "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.",
           "Repair Quests",
@@ -31771,7 +31771,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Preview",
           "Item Name",
@@ -31882,7 +31882,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Give Item keeps your selection for another grant. Add Item queues it and clears the form. A Grade 0 physical schematic requires an online player. Give pre-augmented items while the player is offline.",
           "Preview",
@@ -32084,7 +32084,7 @@
     "Items ·": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "No recoverable deleted character was detected.",
           "Deleted character to recover",
@@ -32224,7 +32224,7 @@
     "Journey Browser": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Save",
           "Discard",
@@ -32236,7 +32236,7 @@
     "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Discard",
           "Journey Browser",
@@ -32248,7 +32248,7 @@
     "Journey Entr": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1669,
+        "line": 1679,
         "nearby": [
           "Filter Journey Browser",
           "Clear",
@@ -32541,7 +32541,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1496,
+        "line": 1506,
         "nearby": [
           "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)",
           "Teleport",
@@ -32551,7 +32551,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1749,
+        "line": 1759,
         "nearby": [
           "Queue",
           "Repair Login Queue",
@@ -33234,7 +33234,7 @@
     "Leave empty for now.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1649,
+        "line": 1659,
         "nearby": [
           "Reload",
           "Select Skill School",
@@ -33879,7 +33879,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1672,
+        "line": 1682,
         "nearby": [
           "Combat history is not available for this character.",
           "Blueprints",
@@ -34206,7 +34206,7 @@
     "Loading journey data...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1431,
+        "line": 1441,
         "nearby": [
           "The game manages related rewards, schematics, and tags.",
           "Read-only",
@@ -34539,7 +34539,7 @@
     "Loading recipes...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1315,
+        "line": 1325,
         "nearby": [
           "Restore",
           "Modules",
@@ -34551,7 +34551,7 @@
     "Loading research...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1341,
+        "line": 1351,
         "nearby": [
           "Unlocked",
           "Unlock",
@@ -34878,7 +34878,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1555,
+        "line": 1565,
         "nearby": [
           "Schematic",
           "Detected",
@@ -34888,7 +34888,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1588,
+        "line": 1598,
         "nearby": [
           "Detected",
           "All Product Groups",
@@ -34898,7 +34898,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1633,
+        "line": 1643,
         "nearby": [
           "Unsaved Change",
           "Restore Starter Skills",
@@ -35041,7 +35041,7 @@
     "Loadout": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Backpack",
           "Character",
@@ -35165,7 +35165,7 @@
     "Locked": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Researching...",
           "Researched",
@@ -35505,7 +35505,7 @@
     "Manual Template": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1776,
+        "line": 1786,
         "nearby": [
           "Spawn Vehicle",
           "Manual Vehicle ID",
@@ -35515,7 +35515,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Manual Vehicle ID",
           "Sandbike",
@@ -35536,7 +35536,7 @@
     "Manual Vehicle ID": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1776,
+        "line": 1786,
         "nearby": [
           "Movement / Vehicles",
           "Spawn Vehicle",
@@ -35546,7 +35546,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Spawn",
           "Advanced manual override",
@@ -35845,7 +35845,7 @@
     "Map Servers": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1714,
+        "line": 1724,
         "nearby": [
           "Repair Vehicles",
           "Threshold",
@@ -36729,7 +36729,7 @@
     "Mentat starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1251,
+        "line": 1261,
         "nearby": [
           "Type:",
           "Trooper starter skills",
@@ -37187,7 +37187,7 @@
     "Modules": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1289,
+        "line": 1299,
         "nearby": [
           "Restore Starter Skills",
           "Restore",
@@ -37271,7 +37271,7 @@
     "Movement / Vehicles": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1776,
+        "line": 1786,
         "nearby": [
           "Wipe Inventory",
           "Reset Progression",
@@ -37327,7 +37327,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1376,
+        "line": 1386,
         "nearby": [
           "Repair Unlock",
           "Research",
@@ -38197,7 +38197,7 @@
     "No admin actions have been recorded in this layout yet.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "T1_ExtraSeat",
           "Clear"
@@ -38430,7 +38430,7 @@
     "No character actions have been recorded in this layout yet.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1539,
+        "line": 1549,
         "nearby": [
           "No inventory items were found.",
           "Clear",
@@ -38560,7 +38560,7 @@
     "No crafting recipes found for this category.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1315,
+        "line": 1325,
         "nearby": [
           "Modules",
           "Loading recipes...",
@@ -38772,7 +38772,7 @@
     "No inventory items match this filter.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Filter Inventory",
           "Clear",
@@ -38783,7 +38783,7 @@
     "No inventory items were found.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Clear",
           "No inventory items match this filter.",
@@ -39565,7 +39565,7 @@
     "No recoverable deleted character was detected.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Checking deleted character history...",
           "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.",
@@ -39589,7 +39589,7 @@
     "No research entries found for this filter.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1341,
+        "line": 1351,
         "nearby": [
           "Unlock",
           "Loading research...",
@@ -39947,7 +39947,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 992,
+        "line": 1000,
         "nearby": [
           "Reset",
           "Player",
@@ -40749,7 +40749,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Unique schematics",
           "A relog is required to see the change.",
@@ -43897,7 +43897,7 @@
     "Planetologist starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1258,
+        "line": 1268,
         "nearby": [
           "Trooper starter skills",
           "Mentat starter skills",
@@ -43980,7 +43980,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 992,
+        "line": 1000,
         "nearby": [
           "Reset Journey Node",
           "Reset",
@@ -43990,7 +43990,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1744,
+        "line": 1754,
         "nearby": [
           "Repair Login Queue",
           "Repair Queue",
@@ -43999,7 +43999,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1755,
+        "line": 1765,
         "nearby": [
           "Unban Player",
           "Ban Player"
@@ -44007,7 +44007,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1765,
+        "line": 1775,
         "nearby": [
           "Ban Player",
           "Enforcement",
@@ -44060,7 +44060,7 @@
     "Player Admin Actions": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Blueprints",
           "Loading Bases",
@@ -44072,7 +44072,7 @@
     "Player admin layout": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1501,
+        "line": 1511,
         "nearby": [
           "Teleport",
           "Kick Player",
@@ -44084,7 +44084,7 @@
     "Player admin sections": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1504,
+        "line": 1514,
         "nearby": [
           "Player Summary",
           "Close",
@@ -44292,7 +44292,7 @@
     "Player Summary": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1502,
+        "line": 1512,
         "nearby": [
           "Kick Player",
           "Player admin layout",
@@ -45056,7 +45056,7 @@
     "Preview": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Add Item",
           "Give Item keeps your selection for another grant. Add Item queues it and clears the form. A Grade 0 physical schematic requires an online player. Give pre-augmented items while the player is offline.",
@@ -45768,7 +45768,7 @@
     "Purchased": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1582,
+        "line": 1592,
         "nearby": [
           "{count0} of {count1}",
           "Research Cards Detected",
@@ -46035,7 +46035,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Give Items",
           "Selected Item",
@@ -46045,7 +46045,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1533,
+        "line": 1543,
         "nearby": [
           "Item Name",
           "Item ID",
@@ -46153,7 +46153,7 @@
     "Queue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1745,
+        "line": 1755,
         "nearby": [
           "Repair Queue",
           "Player",
@@ -46587,7 +46587,7 @@
     "Read-only": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1426,
+        "line": 1436,
         "nearby": [
           "Reset",
           "The game manages related rewards, schematics, and tags.",
@@ -46993,7 +46993,7 @@
     "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1546,
+        "line": 1556,
         "nearby": [
           "No character actions have been recorded in this layout yet.",
           "Crafting Schematics",
@@ -47242,7 +47242,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Items ·",
           "Unknown Date",
@@ -47264,7 +47264,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.",
           "Repair",
@@ -47487,7 +47487,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1512,
+        "line": 1522,
         "nearby": [
           "Player admin sections",
           "Give Water",
@@ -48410,7 +48410,7 @@
     "Reload": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1555,
+        "line": 1565,
         "nearby": [
           "Detected",
           "Loading...",
@@ -48420,7 +48420,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1588,
+        "line": 1598,
         "nearby": [
           "All Product Groups",
           "Loading...",
@@ -48430,7 +48430,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1633,
+        "line": 1643,
         "nearby": [
           "Restore Starter Skills",
           "Loading...",
@@ -48533,7 +48533,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1535,
+        "line": 1545,
         "nearby": [
           "Cancel",
           "Edit",
@@ -48936,7 +48936,7 @@
     "Repair": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Player Admin Actions",
           "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.",
@@ -48948,7 +48948,7 @@
     "Repair Below": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "About Repair Vehicle Durability",
           "Repairs owned vehicle modules whose current durability is below the selected percentage of a trustworthy stored or inferred maximum. Modules without usable current durability or a trustworthy maximum are skipped. Affected running map servers restart so their in-memory vehicle state cannot overwrite the repair.",
@@ -48960,7 +48960,7 @@
     "Repair Faction": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Unknown Date",
           "Recover Character",
@@ -48982,7 +48982,7 @@
     "Repair Gear": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1690,
+        "line": 1700,
         "nearby": [
           "The player must be fully offline.",
           "Repair Items",
@@ -48992,7 +48992,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "The player must be offline.",
           "Equipped and carried gear durability. Relog required.",
@@ -49014,7 +49014,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1687,
+        "line": 1697,
         "nearby": [
           "Checks for grades and durability on items that cannot have them. Keeps normal gear wear.",
           "The player must be fully offline.",
@@ -49035,7 +49035,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1682,
+        "line": 1692,
         "nearby": [
           "The player must be fully offline.",
           "Repair Slot",
@@ -49047,7 +49047,7 @@
     "Repair Login Queue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1740,
+        "line": 1750,
         "nearby": [
           "Repair Vehicles",
           "Danger Zone",
@@ -49057,7 +49057,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1749,
+        "line": 1759,
         "nearby": [
           "Player",
           "Queue",
@@ -49078,7 +49078,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1682,
+        "line": 1692,
         "nearby": [
           "The player must be offline.",
           "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.",
@@ -49090,7 +49090,7 @@
     "Repair Queue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1741,
+        "line": 1751,
         "nearby": [
           "Danger Zone",
           "Repair Login Queue",
@@ -49112,7 +49112,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1679,
+        "line": 1689,
         "nearby": [
           "Restores the Spice unlock if the Fourth Trial is complete. Requires Spice Addiction on the server.",
           "The player must be fully offline.",
@@ -49136,7 +49136,7 @@
     "Repair Unlock": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Locked",
           "Group Entry",
@@ -49148,7 +49148,7 @@
     "Repair Vehicle Durability": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "Equipped and carried gear durability. Relog required.",
           "Repair Gear",
@@ -49158,7 +49158,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1710,
+        "line": 1720,
         "nearby": [
           "The player must be offline.",
           "Repairs eligible modules and restarts only their affected running maps.",
@@ -49170,7 +49170,7 @@
     "Repair Vehicles": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1711,
+        "line": 1721,
         "nearby": [
           "Repairs eligible modules and restarts only their affected running maps.",
           "Repair Vehicle Durability",
@@ -49180,7 +49180,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1738,
+        "line": 1748,
         "nearby": [
           "Threshold",
           "Map Servers",
@@ -49216,7 +49216,7 @@
     "Repairing...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "The game keeps this entry locked, so it cannot be unlocked here.",
           "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.",
@@ -49249,7 +49249,7 @@
     "Repairs eligible modules and restarts only their affected running maps.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "Vehicle durability repair threshold percent",
           "The player must be offline.",
@@ -49261,7 +49261,7 @@
     "Repairs owned vehicle modules whose current durability is below the selected percentage of a trustworthy stored or inferred maximum. Modules without usable current durability or a trustworthy maximum are skipped. Affected running map servers restart so their in-memory vehicle state cannot overwrite the repair.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "Repair Vehicle Durability",
           "About Repair Vehicle Durability",
@@ -49273,7 +49273,7 @@
     "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1682,
+        "line": 1692,
         "nearby": [
           "Repair Landsraad Quests",
           "The player must be offline.",
@@ -49527,7 +49527,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Group Entry",
           "Repair Unlock",
@@ -49561,7 +49561,7 @@
     "Research Cards Detected": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1581,
+        "line": 1591,
         "nearby": [
           "Clear",
           "{count0} of {count1}",
@@ -49572,7 +49572,7 @@
     "Research Entr": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1584,
+        "line": 1594,
         "nearby": [
           "Purchased",
           "{count0} of {count1}",
@@ -49584,7 +49584,7 @@
     "Research Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1571,
+        "line": 1581,
         "nearby": [
           "Loading...",
           "Reload",
@@ -49608,7 +49608,7 @@
     "Research unlocks require the player to be offline and add the linked build recipe. Existing incomplete unlocks show Repair Unlock. Group markers are informational; unlock their individual Recipe or Building entries.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1573,
+        "line": 1583,
         "nearby": [
           "Reload",
           "Research Schematics",
@@ -49620,7 +49620,7 @@
     "Researched": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Repairing...",
           "Researching...",
@@ -49656,7 +49656,7 @@
     "Researching...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.",
           "Repairing...",
@@ -49722,7 +49722,7 @@
     "Reset": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 990,
+        "line": 998,
         "nearby": [
           "Node",
           "Reset Journey Node",
@@ -49731,7 +49731,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1425,
+        "line": 1435,
         "nearby": [
           "Unknown",
           "Complete",
@@ -49811,7 +49811,7 @@
     "Reset Journey Node": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 989,
+        "line": 997,
         "nearby": [
           "Player",
           "Node",
@@ -49844,7 +49844,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1776,
+        "line": 1786,
         "nearby": [
           "Ban Player",
           "Wipe Inventory",
@@ -50713,7 +50713,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1287,
+        "line": 1297,
         "nearby": [
           "Swordmaster starter skills",
           "Restore Starter Skills",
@@ -51028,7 +51028,7 @@
     "Restore Starter Skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1286,
+        "line": 1296,
         "nearby": [
           "Bene Gesserit starter skills",
           "Swordmaster starter skills",
@@ -51038,7 +51038,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1632,
+        "line": 1642,
         "nearby": [
           "The player must be online to change skills or restore starter skills.",
           "Unsaved Change",
@@ -51108,7 +51108,7 @@
     "Restores earned story progression and synchronizes reputation. Relog required.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Repair Faction",
           "The player must be offline.",
@@ -51119,7 +51119,7 @@
     "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "The player must be offline.",
           "Checking deleted character history...",
@@ -51131,7 +51131,7 @@
     "Restores the Spice unlock if the Fourth Trial is complete. Requires Spice Addiction on the server.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1677,
+        "line": 1687,
         "nearby": [
           "Repair Faction",
           "Third Ability Slot",
@@ -51264,7 +51264,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1406,
+        "line": 1416,
         "nearby": [
           "Status",
           "Tags",
@@ -52517,7 +52517,7 @@
     "Sandbike": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Advanced manual override",
           "Manual Vehicle ID",
@@ -52631,7 +52631,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1535,
+        "line": 1545,
         "nearby": [
           "Aug. Grade",
           "Actions",
@@ -52641,7 +52641,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1649,
+        "line": 1659,
         "nearby": [
           "Select Skill School",
           "Leave empty for now.",
@@ -54228,7 +54228,7 @@
     "Schematic": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1552,
+        "line": 1562,
         "nearby": [
           "Clear",
           "{count0} of {count1}",
@@ -55405,7 +55405,7 @@
     "Select Skill School": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1644,
+        "line": 1654,
         "nearby": [
           "Loading...",
           "Reload",
@@ -55571,7 +55571,7 @@
     "Selected Item": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1532,
+        "line": 1542,
         "nearby": [
           "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
           "Give Items",
@@ -57880,7 +57880,7 @@
     "Skill Browser": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1627,
+        "line": 1637,
         "nearby": [
           "Reload",
           "Skill Point Controls",
@@ -57904,7 +57904,7 @@
     "Skill Point Controls": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1623,
+        "line": 1633,
         "nearby": [
           "Loading...",
           "Reload",
@@ -58496,7 +58496,7 @@
     "Spawn": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Manual Vehicle ID",
           "Manual Template",
@@ -58517,7 +58517,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1776,
+        "line": 1786,
         "nearby": [
           "Reset Progression",
           "Movement / Vehicles",
@@ -59282,7 +59282,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1380,
+        "line": 1390,
         "nearby": [
           "Type",
           "Depends On",
@@ -59749,7 +59749,7 @@
     "Story": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1101,
+        "line": 1111,
         "nearby": [
           "Player",
           "Node",
@@ -60132,7 +60132,7 @@
     "Swordmaster starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1272,
+        "line": 1282,
         "nearby": [
           "Planetologist starter skills",
           "Bene Gesserit starter skills",
@@ -60342,7 +60342,7 @@
     "T1_ExtraSeat": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1788,
+        "line": 1798,
         "nearby": [
           "Sandbike",
           "Manual Template",
@@ -60409,7 +60409,7 @@
     "Tags": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1381,
+        "line": 1391,
         "nearby": [
           "Depends On",
           "Status",
@@ -60571,7 +60571,7 @@
     "Teleport": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1495,
+        "line": 1505,
         "nearby": [
           "Water Discipline Category",
           "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)",
@@ -61664,7 +61664,7 @@
     "The game keeps this entry locked, so it cannot be unlocked here.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1366,
         "nearby": [
           "Loading research...",
           "No research entries found for this filter.",
@@ -61687,7 +61687,7 @@
     "The game manages related rewards, schematics, and tags.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1426,
+        "line": 1436,
         "nearby": [
           "Complete",
           "Reset",
@@ -62104,7 +62104,7 @@
     "The player must be fully offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1677,
+        "line": 1687,
         "nearby": [
           "Third Ability Slot",
           "Restores the Spice unlock if the Fourth Trial is complete. Requires Spice Addiction on the server.",
@@ -62114,7 +62114,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1685,
+        "line": 1695,
         "nearby": [
           "Item Grades and Durability",
           "Checks for grades and durability on items that cannot have them. Keeps normal gear wear.",
@@ -62149,7 +62149,7 @@
     "The player must be offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Repair",
           "Recover Deleted Character",
@@ -62159,7 +62159,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1682,
+        "line": 1692,
         "nearby": [
           "Repair Slot",
           "Repair Landsraad Quests",
@@ -62169,7 +62169,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1690,
+        "line": 1700,
         "nearby": [
           "Repair Items",
           "Repair Gear",
@@ -62178,7 +62178,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "Repair Below",
           "Vehicle durability repair threshold percent",
@@ -62190,7 +62190,7 @@
     "The player must be online to change skills or restore starter skills.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1629,
+        "line": 1639,
         "nearby": [
           "Skill Browser",
           "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
@@ -62503,7 +62503,7 @@
     "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1464,
+        "line": 1474,
         "nearby": [
           "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
           "Water Discipline Category",
@@ -62515,7 +62515,7 @@
     "The Water Discipline tab of the game's Research screen: its entries in sections, one card each": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1457,
+        "line": 1467,
         "nearby": [
           "Loading journey data...",
           "Water Discipline Tab",
@@ -62621,7 +62621,7 @@
     "Third Ability Slot": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1676,
+        "line": 1686,
         "nearby": [
           "Restores earned story progression and synchronizes reputation. Relog required.",
           "Repair Faction",
@@ -63381,7 +63381,7 @@
     "Threshold": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1713,
+        "line": 1723,
         "nearby": [
           "Repair Vehicle Durability",
           "Repair Vehicles",
@@ -64173,7 +64173,7 @@
     "Trooper starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1244,
+        "line": 1254,
         "nearby": [
           "Tutorial",
           "Type:",
@@ -64303,7 +64303,7 @@
     "Tutorial": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1104,
+        "line": 1114,
         "nearby": [
           "Contracts",
           "Codex",
@@ -64393,7 +64393,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1377,
+        "line": 1387,
         "nearby": [
           "Research",
           "Name",
@@ -64476,7 +64476,7 @@
     "Type:": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1121,
+        "line": 1131,
         "nearby": [
           "Codex",
           "Tutorial",
@@ -64642,7 +64642,7 @@
     "Unban Player": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1752,
+        "line": 1762,
         "nearby": [
           "Repair Login Queue",
           "Kick Player",
@@ -64651,7 +64651,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1753,
+        "line": 1763,
         "nearby": [
           "Kick Player",
           "Player",
@@ -64660,7 +64660,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1770,
+        "line": 1780,
         "nearby": [
           "Player",
           "Enforcement",
@@ -64764,7 +64764,7 @@
     "Unique schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1538,
+        "line": 1548,
         "nearby": [
           "Character",
           "Loadout",
@@ -64964,7 +64964,7 @@
     "Unknown Date": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Deleted character to recover",
           "Items ·",
@@ -65100,7 +65100,7 @@
     "Unlock": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1332,
+        "line": 1342,
         "nearby": [
           "Unlocking...",
           "Unlocked",
@@ -65112,7 +65112,7 @@
     "Unlocked": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1332,
+        "line": 1342,
         "nearby": [
           "No crafting recipes found for this category.",
           "Unlocking...",
@@ -65145,7 +65145,7 @@
     "Unlocking...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1332,
+        "line": 1342,
         "nearby": [
           "Loading recipes...",
           "No crafting recipes found for this category.",
@@ -65321,7 +65321,7 @@
     "Unsaved Change": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1631,
+        "line": 1641,
         "nearby": [
           "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
           "The player must be online to change skills or restore starter skills.",
@@ -66195,7 +66195,7 @@
     "Use Restore Starter Skills after a progression reset leaves the starting tree locked.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1629,
+        "line": 1639,
         "nearby": [
           "Skill Point Controls",
           "Skill Browser",
@@ -66219,7 +66219,7 @@
     "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1674,
+        "line": 1684,
         "nearby": [
           "Loading Bases",
           "Player Admin Actions",
@@ -66555,7 +66555,7 @@
     "Vehicle durability repair threshold percent": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1703,
+        "line": 1713,
         "nearby": [
           "Repairs owned vehicle modules whose current durability is below the selected percentage of a trustworthy stored or inferred maximum. Modules without usable current durability or a trustworthy maximum are skipped. Affected running map servers restart so their in-memory vehicle state cannot overwrite the repair.",
           "Repair Below",
@@ -67566,7 +67566,7 @@
     "Water Discipline Category": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1464,
+        "line": 1474,
         "nearby": [
           "Water Discipline Tab",
           "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
@@ -67578,7 +67578,7 @@
     "Water Discipline Tab": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1456,
+        "line": 1466,
         "nearby": [
           "Read-only",
           "Loading journey data...",
@@ -68019,7 +68019,7 @@
     "Wipe Inventory": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1773,
+        "line": 1783,
         "nearby": [
           "Unban Player",
           "Ban Player",
