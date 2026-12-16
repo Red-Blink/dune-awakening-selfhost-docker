@@ -30,6 +30,53 @@ fail_msg() {
   fail=1
 }
 
+same_checkout() {
+  [[ "$1" == "$2" || "$1" -ef "$2" ]]
+}
+
+check_installation_paths() {
+  local expected console_root launcher target cli_root="" mismatch=0
+  expected="$(pwd -P)"
+  # In the Console /repo is a bind mount. The host launcher and host
+  # filesystem paths are only meaningful outside that container.
+  if [ -f /.dockerenv ] && [ "$expected" = /repo ]; then
+    expected="$HOST_ROOT_DIR"
+  else
+    if ! same_checkout "$expected" "$HOST_ROOT_DIR"; then
+      warn_msg "DUNE_HOST_REPO_ROOT points to a different checkout: $HOST_ROOT_DIR"
+      mismatch=1
+    fi
+    launcher="$(type -P dune || true)"
+    if [ -n "$launcher" ] && [ -f "$launcher" ] && [ -r "$launcher" ]; then
+      # Read the default written by install-command.sh. Never source or run
+      # a launcher found on PATH, and ignore unrecognized third-party wrappers.
+      target="$(readlink -f "$launcher" || true)"
+      case "$target" in
+        */runtime/scripts/dune) cli_root="${target%/runtime/scripts/dune}" ;;
+        *)
+          # shellcheck disable=SC2016
+          cli_root="$(head -n 12 "$launcher" | sed -n 's|^LAB_DIR="${DUNE_DOCKER_DIR:-\(/.*\)}"$|\1|p' || true)"
+          ;;
+      esac
+    fi
+    if [ -n "$cli_root" ] && ! same_checkout "$expected" "$cli_root"; then
+      warn_msg "The installed dune command defaults to a different checkout: $cli_root"
+      mismatch=1
+    fi
+  fi
+  console_root="$(docker inspect --format '{{if .State.Running}}{{range .Mounts}}{{if eq .Destination "/repo"}}{{.Source}}{{end}}{{end}}{{end}}' redblink-dune-docker-console 2>/dev/null || true)"
+  if [[ "$console_root" = /* ]] && ! same_checkout "$expected" "$console_root"; then
+    warn_msg "The running Console uses a different checkout: $console_root"
+    echo "     Drive reports the filesystem containing that folder."
+    mismatch=1
+  fi
+  if [ "$mismatch" = 1 ]; then
+    echo "     Possible mixed installation. Doctor is checking: $expected"
+    echo "     Confirm the intended installation and its backups before changing either folder."
+    echo "     Run ./runtime/scripts/dune doctor from the intended folder to check its timers."
+  fi
+}
+
 check_docker_storage() {
   local report
   report="$(runtime/scripts/storage.sh diagnostics 2>/dev/null)" || { warn_msg "Docker storage usage could not be inspected"; return; }
@@ -240,7 +287,7 @@ check_project_systemd_timers() {
       echo "     Run: dune update auto disable"
     fi
 
-    if [ -z "$working_directory" ] || [ "$working_directory" != "$HOST_ROOT_DIR" ]; then
+    if [ -z "$working_directory" ] || ! same_checkout "$working_directory" "$HOST_ROOT_DIR"; then
       warn_msg "$label timer points to a different checkout: ${working_directory:-unset}"
       echo "     Expected: $HOST_ROOT_DIR"
       continue
@@ -251,8 +298,8 @@ check_project_systemd_timers() {
     fi
     if [ "$timer" = "dune-awakening-auto-update.timer" ]; then
       case "$exec_start" in
-        *"$HOST_ROOT_DIR/runtime/scripts/update.sh"*"auto run"*) ;;
-        *"$HOST_ROOT_DIR/runtime/scripts/dune"*"update --yes"*)
+        *"$HOST_ROOT_DIR/runtime/scripts/update.sh"*"auto run"*|*"$working_directory/runtime/scripts/update.sh"*"auto run"*) ;;
+        *"$HOST_ROOT_DIR/runtime/scripts/dune"*"update --yes"*|*"$working_directory/runtime/scripts/dune"*"update --yes"*)
           warn_msg "$label timer uses the legacy update command from the current checkout"
           echo "     Repair: dune update auto enable ${auto_interval:-60} ${auto_apply:-1} ${auto_notify:-1} ${auto_notify_minutes:-15,10,5,1} ${auto_wait_empty:-0} ${auto_max_wait:-360}"
           continue
@@ -270,7 +317,7 @@ check_project_systemd_timers() {
       esac
     else
       case "$exec_start" in
-        *"$HOST_ROOT_DIR/"*) ;;
+        *"$HOST_ROOT_DIR/"*|*"$working_directory/"*) ;;
         *)
           warn_msg "$label timer ExecStart points outside the current checkout"
           echo "     Expected path below: $HOST_ROOT_DIR"
@@ -329,6 +376,7 @@ fi
 
 echo
 echo "=== Local files ==="
+check_installation_paths
 check_file .env ".env config" "Run: dune init"
 check_file runtime/secrets/funcom-token.txt "Funcom token file" "Run: dune init, or place the token in runtime/secrets/funcom-token.txt"
 check_file runtime/generated/battlegroup.env "Battlegroup config" "Run: dune init"
