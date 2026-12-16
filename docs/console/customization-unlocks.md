@@ -1,8 +1,8 @@
 # Customization unlocks
 
-**Last checked December 16, 2026.** All 422 records in the bundled mapping matched `DT_ItemTableCustomizations` on Steam client build `27266222`. Recheck the mapping and the character library path after each game update.
+**Last checked December 16, 2026.** All 425 records in the bundled mapping matched `DT_ItemTableCustomizations` on Steam client build `27415414`. Recheck the mapping and the character library path after each game update.
 
-The December 2026 collection shows seven cosmetics for inspection only. Search by collection, platform, item ID or name. Grant All Sets excludes this collection. The Console reports Unknown when the character library or mapping is unavailable. Not Unlocked means the character lacks at least one entry for the cosmetic. Neither status establishes store availability or account ownership.
+The December 2026 collection shows ten cosmetics for inspection only. Manta Scout Ornithopter, Manta Universal Swatch and Final Courtesy appear with the 1.6.05.0 mapping. Search by collection, platform, item ID or name. Grant All Sets excludes this collection. The Console reports Unknown when the character library or mapping is unavailable. Not Unlocked means the character lacks at least one entry for the cosmetic. Neither status establishes store availability or account ownership.
 
 `GET /api/players/{playerId}/customizations` marks a cosmetic `Unlocked` when the character's customization library holds
 every customization id the cosmetic unlocks. The library is the JSON list
@@ -33,17 +33,16 @@ character creation or from an account-level grant (the cause was not checked), s
 
 ## The mapping, `runtime/data/customization-unlocks.json`
 
-`{ "<cosmetic item id>": ["<customization id>", ...] }`: 422 items, 694 entries, 684 distinct customization ids, game version 1.6.0.0.
+The 1.6.05.0 mapping contains 425 items, 697 entries and 687 distinct customization IDs. Each item ID maps to an array of customization IDs.
 It holds Funcom's identifiers only (item ids and customization ids, as the game spells them): no names, text, images or code.
 Item ids and customization ids are matched without regard to case. A missing file, a malformed file or a file that is not an object is
 logged once as a warning (the kind of error only, never a piece of the file) and means nothing is shown as `Unlocked`; an entry that is not a list is ignored, and one bad entry does not discard the rest. The file is re-read when it changes. A malformed file is remembered until it changes; a read that fails for a moment (for example a busy or locked file) is not remembered, so the next request reads the file again.
 
 Provenance:
 
-- Source: the game's own item table `DT_ItemTableCustomizations`, field `CustomizationItemStats.UnlockableCustomizations`, extracted for game version 1.6.0.0.
+- CatalogOffline (CUE4Parse) read `DT_ItemTableCustomizations` from Steam client build 27415414 on December 16, 2026. The mapping uses the `CustomizationItemStats.UnlockableCustomizations` field. All 422 previous records were unchanged.
 - One id, `Watershippers Global`, contains a space. That is how the game spells it; it is not a typo in the file.
-- The Steam build id and the extraction tool and date were not recorded when the file was made. The SHA-256 of the shipped file is
-  `225d5d4b225d9af129761bd6a7b96db4f13bd5778bac7ae3160a759bb7674364`, so a later regeneration can be compared against it.
+- The SHA-256 of the shipped file is `546ee62f8c5c14e11a4c38b512c9f6a4f1cf664e0ef3b6197e824706dd3de7dc`.
 - Nothing in this repository reads the game's files itself. After a game update, regenerate the mapping (below), replace the file and
   update the counts and version above.
 
@@ -60,6 +59,6 @@ Provenance:
    - Compute the SHA-256 of the file and record it here.
    - Confirm that every item id and customization id uses only the characters `A-Z a-z 0-9 _ . -`, except the one id with a space noted above.
    - Run `node --test test/adminCatalog.test.js` in `console/api`: the shipped-file test checks the shape and that every listed cosmetic is in the mapping.
-4. Record the extraction tool, the extraction date and the game's build id next to the counts. This was not done for the current version and must be done next time.
+4. Record the extraction tool, the extraction date and the game's build ID next to the counts.
 
 Related: the route is listed in [API-REFERENCE.md](API-REFERENCE.md) (`GET /api/players/{playerId}/customizations`).

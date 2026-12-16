@@ -46,14 +46,19 @@ test("catalog item list returns real item rows only", () => {
 });
 
 test("December cosmetics expose character unlocks without expanding any grant selection", () => {
-  const state = { library: ["MTX_PS_Swatch", "Renegade_Light_Top"] };
+  const state = { library: ["MTX_PS_Swatch", "Renegade_Light_Top", "MTX_Manta_Light_Orni"] };
   const { groups, rows } = buildCustomizationsAnswer(state, REAL_REPO_ROOT);
   const previews = rows.filter((item) => item.readOnly);
   const grants = new Set(listCustomizationGrantItems(REAL_REPO_ROOT).map((item) => item.itemId));
   assert.deepEqual(previews.map((item) => item.itemId).sort(), [
     "DLC_B1C2_Renegade_Light_Set", "DLC_B1C2_ScrapGlassKnife_Variant", "DLC_B1C2_WaterCrisis_Social_outfit_Set",
-    "MTX_B1C4_WaterS_Light_Orni_Variant", "MTX_PS_Swatch", "MTX_Xbox_Swatch", "WaterShipperLight"
+    "MTX_B1C4_WaterS_Light_Orni_Variant", "MTX_Manta_Light_Orni_Variant", "MTX_Manta_Swatch",
+    "MTX_PS_Swatch", "MTX_Scytale_Dirk_Variant", "MTX_Xbox_Swatch", "WaterShipperLight"
   ]);
+  assert.equal(previews.find((item) => item.name === "Manta Scout Ornithopter").status, "Unlocked");
+  assert.equal(previews.find((item) => item.name === "Manta Universal Swatch").status, "Not Unlocked");
+  assert.equal(previews.find((item) => item.name === "Final Courtesy").status, "Not Unlocked");
+  assert.equal(loadCustomizationUnlocks(REAL_REPO_ROOT).size, 425);
   assert.equal(groups.find((group) => group.readOnly).count, previews.length);
   assert.ok(previews.every((item) => !grants.has(item.itemId) && item.groupId === "december-2026"));
   assert.ok(!customizationGrantGroups(REAL_REPO_ROOT).some((group) => group.id === "december-2026"));
