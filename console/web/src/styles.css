@@ -1742,8 +1742,8 @@ body.debug .technical-details { display: block; }
 .console-update-failure .panel-title h4 { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--danger-text); }
 .console-update-failure .panel-title strong { font-size: .9rem; color: var(--muted-warm); overflow-wrap: anywhere; }
 .console-update-failure p { color: var(--text); max-inline-size: 78ch; }
-.console-update-failure .action-line { align-items: stretch; gap: .5rem; }
-.console-update-failure .action-line button { min-height: var(--ui-target); justify-content: center; }
+.console-update-failure .action-line { flex-wrap: nowrap; align-items: stretch; gap: .5rem; }
+.console-update-failure .action-line button { flex-shrink: 1; min-inline-size: 0; min-height: var(--ui-target); justify-content: center; }
 .console-update-failure details { border-block-start: 1px solid var(--ui-line); }
 .console-update-failure summary { width: fit-content; min-height: var(--ui-target); padding-block: .65rem; }
 .console-update-failure ul { margin: 0 0 .75rem; padding-inline-start: 1.25rem; color: var(--muted-warm); }
@@ -1751,7 +1751,7 @@ body.debug .technical-details { display: block; }
 .update-diagnostics > div { display: grid; gap: .25rem; min-width: 0; color: var(--text); }
 .update-diagnostics time { color: var(--muted); font-size: .875rem; }
 .update-diagnostics code { overflow-wrap: anywhere; font-size: .875rem; }
-@container (max-width: 25rem) {
+@container (max-width: 29rem) {
   .console-update-failure .action-line { display: grid; grid-template-columns: minmax(0, 1fr); }
   .console-update-failure .action-line button, .update-diagnostics button { width: 100%; }
 }
