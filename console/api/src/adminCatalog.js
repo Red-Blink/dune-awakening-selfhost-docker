@@ -436,20 +436,45 @@ export function grantSkipOptions(body) {
   return { single: Boolean(body?.itemId) };
 }
 
+// Keep discovery out of the grant allowlist, including the "all" mutation.
+const DECEMBER_CUSTOMIZATIONS = new Map([
+  ["DLC_B1C2_Renegade_Light_Set", "Renegade"],
+  ["DLC_B1C2_WaterCrisis_Social_outfit_Set", "Water Crisis"],
+  ["DLC_B1C2_ScrapGlassKnife_Variant", "December 2026"],
+  ["WaterShipperLight", "Water Shipper"],
+  ["MTX_B1C4_WaterS_Light_Orni_Variant", "Water Shipper"],
+  ["MTX_PS_Swatch", "PlayStation"],
+  ["MTX_Xbox_Swatch", "Xbox"]
+]);
+
 // The answer of GET /api/players/{playerId}/customizations. state is playerCustomizationGrantState(); library is null when the
 // character has no customization library (libraryAvailable false), and libraryCount counts distinct lower-cased ids.
 export function buildCustomizationsAnswer(state, repoRoot) {
   const library = customizationLibrarySet(state?.library);
   const unlocks = loadCustomizationUnlocks(repoRoot);
+  const grants = listCustomizationGrantItems(repoRoot);
+  const grantIds = new Set(grants.map((row) => row.itemId));
+  const group = { id: "december-2026", name: "December 2026", readOnly: true };
+  const previews = loadAdminItemsCatalog(repoRoot).items
+    .filter((item) => isCustomizationGrantItem(item) && DECEMBER_CUSTOMIZATIONS.has(item.id) && !grantIds.has(item.id))
+    .map((item) => ({
+      ...normalizeItem(item, repoRoot), groupId: group.id, group: group.name,
+      readOnly: true, collection: DECEMBER_CUSTOMIZATIONS.get(item.id)
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const groups = customizationGrantGroups(repoRoot);
+  if (previews.length) groups.push({ ...group, count: previews.length });
   return {
     capabilities: state?.capabilities,
     libraryAvailable: library !== null,
     libraryCount: library ? library.size : 0,
-    groups: customizationGrantGroups(repoRoot),
-    rows: listCustomizationGrantItems(repoRoot).map((item) => ({
-      ...item,
-      status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
-    }))
+    groups,
+    rows: [...grants, ...previews].map((item) => {
+      const status = customizationGrantStatus(item.itemId, { ...state, library, unlocks });
+      if (!item.readOnly || status !== "Available") return { ...item, status };
+      const known = library && unlocks.get(item.itemId.toLowerCase())?.length;
+      return { ...item, status: known ? "Not Unlocked" : "Unknown" };
+    })
   };
 }
 
