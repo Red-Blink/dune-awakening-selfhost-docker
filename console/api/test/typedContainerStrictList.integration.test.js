@@ -91,3 +91,23 @@ test("fill to capacity needs a stack size or a volume, either one", () => {
   assert.doesNotThrow(() => requireFillToCapacityBasis(UNKNOWN_ID, 0.5), "a volume is a basis");
   assert.doesNotThrow(() => requireFillToCapacityBasis("ScrapMetal", 0), "a catalogued stack size is a basis");
 });
+
+test("real PostgreSQL: an item the catalog gives no stack size is written one unit per row, on Give, Fill and Give Multiple", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await prepare(pool, "StorageContainer_Placeable");
+    const unique = "Combat_Light_B1C4_Unique_Helmet1";
+    const rowsOf = async () => (await itemsIn(pool, CHEST_INVENTORY)).filter((row) => row.template_id === unique);
+    const give = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: unique, quantity: 3 });
+    assert.equal(give.skippedNotAccepted, undefined);
+    assert.deepEqual((await rowsOf()).map((row) => Number(row.stack_size)), [1, 1, 1], "give: one row per unit");
+    await fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, { templateId: unique, quantity: 2 });
+    assert.equal((await rowsOf()).length, 5, "fill: two more rows");
+    await giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: unique, quantity: 2 }] });
+    const rows = await rowsOf();
+    assert.equal(rows.length, 7, "batch: two more rows");
+    assert.ok(rows.every((row) => Number(row.stack_size) === 1), "no row carries more than one unit");
+    await assert.rejects(fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, { templateId: unique, quantity: 0 }), /cannot be filled to capacity/);
+    assert.equal((await rowsOf()).length, 7, "the refused fill to capacity wrote nothing");
+  });
+});

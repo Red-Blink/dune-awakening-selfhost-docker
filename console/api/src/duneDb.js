@@ -12147,6 +12147,17 @@ function maxStackSizeForTemplate(templateId) {
 // (every other container, and anything the Console cannot prove the game
 // refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
 // removes an item the database wrote into a restricted container is unverified.
+// The stack size a base container give, fill or batch splits rows by. A catalogued item with no stack size (unique
+// gear, contracts, vehicles, journey items) is treated as stack size 1, so a quantity becomes one row per unit,
+// bounded by the container's slots and the per-operation row cap, never one row of the whole quantity (any catalog
+// item can now be given). An id the catalog does not carry at all (a custom item the Medical list names) keeps the
+// single row of the whole quantity.
+function containerStackSize(templateId) {
+  const known = maxStackSizeForTemplate(templateId);
+  if (known > 0) return known;
+  return adminItemMetadata().has(String(templateId || "")) ? 1 : 0;
+}
+
 // Fill to capacity needs something to fill against: a stack size (slots x stack) or a volume (the volume
 // left). Any catalog item can now be filled, and an item with neither -- unique gear, contracts, journey
 // items -- would otherwise become one row of a million units, so it is refused and a quantity is asked for.
@@ -12595,7 +12606,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
     }
     // Per-item stack-limit split (issue #430) -- see planStackRows' comment.
     const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
+    const plan = planStackRows(stackSize, containerStackSize(resolvedTemplate), slotsAvailable);
     let clampReason = clamped ? "volume" : null;
     if (plan.clamped) {
       clamped = true;
@@ -12843,7 +12854,7 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     // Per-item stack-limit split (issue #430) -- see planStackRows' comment
     // and fillItemToStorage's matching clamp/position notes.
     const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
+    const plan = planStackRows(stackSize, containerStackSize(resolvedTemplate), slotsAvailable);
     let clampReason = clamped ? "volume" : null;
     if (plan.clamped && (!toCapacity || plan.clampReason === "stack-rows")) {
       clamped = true;
@@ -12901,7 +12912,7 @@ function planContainerBatch(entries, container, inventory, occupiedCount, curren
       ? quantityThatFitsByVolume(inventory.max_item_volume, currentVolume, volume)
       : quantity;
     // Uncatalogued items consume one slot even when their stack size is unknown.
-    const maxStack = maxStackSizeForTemplate(id) || quantity;
+    const maxStack = containerStackSize(id) || quantity;
     const plan = planStackRows(Math.min(quantity, volumeFit), maxStack, slots, rowBudget);
     if (plan.total < quantity) {
       const name = adminItemMetadata().get(id)?.name || id;
