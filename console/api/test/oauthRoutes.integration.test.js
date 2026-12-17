@@ -907,7 +907,8 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     const base = `http://127.0.0.1:${consolePort}`;
     const owner = await passwordOwnerSession(consolePort);
     const headers = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
-    const stateBefore = await (await fetch(`${base}/api/auth/state`)).json();
+    // Signed in: a signed-out caller only sees whether Discord sign-in is offered.
+    const stateBefore = await (await fetch(`${base}/api/auth/state`, { headers })).json();
     assert.ok(stateBefore.instanceId);
     assert.equal(stateBefore.config.discordOAuthAppConfigured, false);
     const post = (path, body) => fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
