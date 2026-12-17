@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scryptSync, createHmac } from "node:crypto";
+import crypto, { scryptSync, createHmac } from "node:crypto";
+import { syncBuiltinESMExports } from "node:module";
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,6 +51,41 @@ test("session persistence uses versioned credential-derived MACs and expires leg
   assert.equal(createAuth({...config,sessionSecret:'different-instance-key'}).readSession(req),null);
   writeFileSync(config.sessionStoreFile,JSON.stringify({version:1,sessions:[entry]}));
   assert.equal(createAuth(config).readSession(req),null);
+});
+
+test("literal Console passwords use a fixed-size comparison even when input lengths differ", async () => {
+  // Observe the comparison itself. Wall-clock timing varies with the test host.
+  const original = crypto.timingSafeEqual;
+  const sizes = [];
+  crypto.timingSafeEqual = (left, right) => {
+    sizes.push([left.length, right.length]);
+    return original(left, right);
+  };
+  syncBuiltinESMExports();
+  try {
+    for (const adminPasswordEnvManaged of [true, false]) {
+      const adminPassword = "fixture-\u00e9-\u{1f30d}";
+      const auth = createAuth({ adminPassword, adminPasswordEnvManaged });
+      for (const input of ["", "x", adminPassword.slice(1), adminPassword + "\0", adminPassword.normalize("NFD"), adminPassword]) {
+        sizes.length = 0;
+        assert.equal(await auth.passwordMatches(input), input === adminPassword);
+        assert.deepEqual(sizes, [[32, 32]]);
+      }
+      const empty = createAuth({ adminPassword: "", adminPasswordEnvManaged });
+      assert.equal(await empty.passwordMatches(""), false);
+    }
+  } finally {
+    crypto.timingSafeEqual = original;
+    syncBuiltinESMExports();
+  }
+});
+
+test("only file-backed passwords interpret the scrypt prefix", async () => {
+  const adminPassword = "scrypt$literal-fixture";
+  const env = createAuth({ adminPassword, adminPasswordEnvManaged: true });
+  const file = createAuth({ adminPassword, adminPasswordEnvManaged: false });
+  assert.equal(await env.passwordMatches(adminPassword), true);
+  assert.equal(await file.passwordMatches(adminPassword), false);
 });
 
 test("auth accepts a file-backed scrypt password from another Console build", async () => {

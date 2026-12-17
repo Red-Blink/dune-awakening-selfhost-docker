@@ -1,6 +1,6 @@
 # Dune Console Discord API Adapter Contract
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 ## Purpose
 
@@ -59,7 +59,14 @@ Every route, including `health` and `catalog`, requires the token. The console r
 
 ## Required Actor Context
 
-Every bot request to an actor-taking route (see Design Requirements) must include a Discord actor context object.
+The Console authorizes requests using the identity and role IDs supplied by the
+authenticated bot. It does not independently verify membership with Discord.
+The bot must verify the interaction, check that the guild is authorized for this
+Console and derive `actor.userId` and `actor.roleIds` from Discord's member data.
+Never accept these fields from command arguments or pass through a client-supplied
+actor object. Reject requests if the bot cannot establish the required identity.
+
+Include an `actor` object on each route that requires one.
 
 ```json
 {

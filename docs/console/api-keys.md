@@ -4,7 +4,7 @@
 
 Named, revocable credentials for calling the Console HTTP API from outside the browser — a
 Grafana panel, a Discord bot, a community stats site, a monitoring script. Managed from the
-**API Keys** section at the bottom of the Settings page.
+**Settings → API & Integrations → API Keys** section.
 
 Before this existed, the only credential was the admin login password, which mints an
 owner-tier browser session with full access to all 24 IAM namespaces. Handing that to an
@@ -33,13 +33,14 @@ with `401` and does **not** fall back to cookie authentication.
 
 ## Scopes
 
-Each key carries one access level per namespace:
+Choose a level or an explicit list of actions for each namespace.
 
 | Level | Grants |
 |---|---|
 | **None** (default) | Nothing. This is what every namespace starts at. |
 | **Read** | Every read-shaped action in the namespace. |
-| **Read+write** | Every action in the namespace, including destructive ones. |
+| **Read+Write** | Read and write actions, including destructive operations. [Some actions require an explicit grant](#actions-no-level-ever-grants). |
+| **Custom** | Only the actions you select. |
 
 A new key is created with **no scopes at all** and can reach nothing until permissions are
 deliberately granted, one namespace at a time. There is no bulk-grant control — that is a
@@ -48,25 +49,34 @@ deliberate omission, not a missing feature.
 The level is stored, not an expanded list of actions, so a read-shaped route added in a later
 release is covered by an existing Read grant without every key needing to be re-saved.
 
+### Who can create items and vehicles?
+
+- **Players → Read+Write** includes `players:give-item`. That single permission covers
+  giving items, augmenting items and spawning vehicles. Selecting it under **Custom**
+  also grants all three operations.
+- **Bases → Read+Write** includes `bases:add-item`, `bases:give-item` and `bases:fill-item`.
+  These allow a key to put items into base storage. Container restrictions still apply.
+  A key with no Players access can still create items through Bases.
+
+For a dashboard, start with **Read** on just the namespaces it displays. For a bot
+that needs a specific write action, switch from **None** to **Custom** and select only
+the required actions. Check both Players and Bases before sharing the key.
+
 ### Per-action scopes
 
-A namespace may hold an **explicit list of actions** instead of a level. `players: "write"` grants
-all twelve player actions at once — kicking, banning, wiping progression, deleting inventory —
-which is exactly what the per-consequence action split was meant to make separable. A list grants
-only what it names:
+A moderation bot can read the player list and moderate players with these scopes.
 
 ```json
 {
   "name": "moderation bot",
   "scopes": {
-    "players": ["players:read", "players:moderate"],
-    "server":  "read"
+    "players": ["players:read", "players:moderate"]
   }
 }
 ```
 
-That key can kick and ban, and cannot reset progression, delete an inventory row, grant currency
-or spawn a vehicle. The two forms mix freely across namespaces.
+This key can kick and ban players. It cannot give items, spawn vehicles, fill base
+storage or reset progression.
 
 A list carries no implicit floor: listing only `players:moderate` does **not** also grant
 `players:read`. Name every action you want.
@@ -85,11 +95,9 @@ list and is *not* collapsed into `"write"`, because the two mean different thing
 Denied namespaces (`settings`, `database`, `setup`, `community`) cannot be reached by naming their actions
 individually; the namespace denial is checked before the scope lookup.
 
-In the Settings UI, each namespace gains a fourth **Custom** segment that opens a checklist of
-that namespace's actions. Switching to Custom seeds the list from whatever the namespace already
-grants, so moving Read+write to Custom starts with everything ticked and you remove what you don't
-want. A namespace with only one grantable action (`logs`, `realtime`, `addons`) offers no Custom segment, for the same reason one
-with no write actions offers no Read+write: it would be another name for Read.
+Switching an existing level to **Custom** preselects the actions already granted.
+Clear any you no longer need. A namespace with only one grantable action has no
+Custom option. Namespaces without write actions have no Read+Write option.
 
 A Custom row with nothing ticked grants nothing and does not count towards the "grant at least one
 namespace" rule, so Create stays disabled until something is selected.

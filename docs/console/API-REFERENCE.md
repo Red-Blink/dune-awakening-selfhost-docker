@@ -1498,7 +1498,7 @@ real denial from a typo.
 
 ## API Keys
 
-Named, revocable bearer credentials for calling this API from outside the browser. Full feature documentation: [api-keys.md](api-keys.md).
+API keys are named, revocable bearer credentials. Review [item creation and vehicle spawning permissions](api-keys.md#who-can-create-items-and-vehicles) before granting Read+Write on Players or Bases.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
@@ -1655,9 +1655,9 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 - Exceptions: the Discord adapter (`/api/integrations/discord/*`, its own bearer token), the public i18n reads (`GET /api/i18n/languages` and `/translations`), and the signed peer-mesh i18n routes (`/api/i18n/mesh/*`).
 
 ### Discord Adapter Auth
-- Separate from admin console authentication
+- The Console trusts the Discord user and roles supplied by the token holder. Keep this credential on the bot backend and follow the [actor verification requirements](../integrations/discord-control-bot/api-adapter-contract.md#required-actor-context).
 - Uses bearer token: `Authorization: Bearer <DUNE_DISCORD_ADAPTER_TOKEN>`
-- Token from env var `DUNE_DISCORD_ADAPTER_TOKEN` or file `DUNE_DISCORD_ADAPTER_TOKEN_FILE`. The stock `docker-compose.web.yml` forwards the env var but not `DUNE_DISCORD_ADAPTER_TOKEN_FILE`, so the file form needs a Compose override.
+- The Console checks `DUNE_DISCORD_ADAPTER_TOKEN` first, then the token file specified by `DUNE_DISCORD_ADAPTER_TOKEN_FILE` or `DUNE_BOT_API_TOKEN_FILE`. The [stock Compose setup](../integrations/discord-integration/README.md) forwards the direct token and `DUNE_BOT_API_TOKEN_FILE`.
 - Enforces role-based capabilities per actor; game-data writes are disabled, and the only writes are `players/link`, `players/link/verify`, `players/unlink` (adapter-local) and `broadcast` (needs `DUNE_DISCORD_WRITES_ENABLED`, not forwarded by the stock compose file)
 
 ---

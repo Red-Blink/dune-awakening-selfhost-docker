@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 import { existsSync, readFileSync } from "node:fs";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { writeJsonAtomic } from "./jsonStore.js";
-import { verifyPassword } from "./passwordHash.js";
+import { verifyLiteralPassword, verifyPassword } from "./passwordHash.js";
 import { preferredContentEncoding } from "./http/contentEncoding.js";
 
 const MIN_JSON_COMPRESSION_BYTES = 1024;
@@ -218,7 +218,7 @@ export function createAuth(config) {
     // ADMIN_PASSWORD is an operator-supplied literal. Password files may be
     // either the legacy plaintext format or the scrypt format written by a
     // newer Console build, so file-backed credentials must understand both.
-    if (config.adminPasswordEnvManaged) return constantTimeStringEqual(value, config.adminPassword);
+    if (config.adminPasswordEnvManaged) return verifyLiteralPassword(value, config.adminPassword);
     const credential = config.adminPassword;
     const valid = await verifyPassword(value, credential);
     return valid && credential === config.adminPassword;
