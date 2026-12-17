@@ -19,7 +19,7 @@ project="$test_root/project"
 bin_dir="$test_root/bin"
 mkdir -p "$project/runtime/scripts/lib" "$project/runtime/generated" "$bin_dir"
 
-for script in update.sh runtime-env.sh steamcmd-signals.sh fls-signals.sh \
+for script in update.sh read-settings.sh runtime-env.sh steamcmd-signals.sh fls-signals.sh \
   host-file-ownership.sh env-file.sh memory-swap-common.sh compose-project.sh; do
   [ ! -f "$repo_root/runtime/scripts/$script" ] \
     || cp "$repo_root/runtime/scripts/$script" "$project/runtime/scripts/$script"

@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 # shellcheck disable=SC1091
 source runtime/scripts/runtime-env.sh
 

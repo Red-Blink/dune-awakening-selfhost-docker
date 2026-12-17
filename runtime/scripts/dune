@@ -294,7 +294,7 @@ EOF
       # normal operation it runs in a container that never sees .env and has the
       # settings handed to it by start-autoscaler.sh. Running it in the
       # foreground here has to do the same job.
-      set -a; [ -f .env ] && . ./.env; set +a
+      set -a; [ -f .env ] && . runtime/scripts/read-settings.sh .env; set +a
       runtime/scripts/autoscaler.sh
     else
       runtime/scripts/autoscaler-control.sh "$@"
@@ -332,7 +332,7 @@ EOF
   restart)
     case "$target" in
       survival|survival-1)
-        set -a; [ -f .env ] && . ./.env; set +a
+        set -a; [ -f .env ] && . runtime/scripts/read-settings.sh .env; set +a
         runtime/scripts/start-server-survival-1.sh
         runtime/scripts/spicefield-overrides.sh apply || true
         runtime/scripts/publish-sietch-overrides.sh restart || true
@@ -343,19 +343,19 @@ EOF
         DUNE_SKIP_SURVIVAL_DIRECTOR_REFRESH=1 runtime/scripts/schedule-deferred-reconcile.sh
         ;;
       overmap)
-        set -a; [ -f .env ] && . ./.env; set +a
+        set -a; [ -f .env ] && . runtime/scripts/read-settings.sh .env; set +a
         runtime/scripts/start-server-overmap.sh
         runtime/scripts/spicefield-overrides.sh apply || true
         runtime/scripts/publish-network-server-state-overrides.sh restart || true
         runtime/scripts/publish-network-server-state-overrides.sh once || true
         ;;
       gateway|sgw)
-        set -a; [ -f .env ] && . ./.env; set +a
+        set -a; [ -f .env ] && . runtime/scripts/read-settings.sh .env; set +a
         runtime/scripts/start-server-gateway.sh
         runtime/scripts/publish-sietch-overrides.sh once || true
         ;;
       director|bgd)
-        set -a; [ -f .env ] && . ./.env; set +a
+        set -a; [ -f .env ] && . runtime/scripts/read-settings.sh .env; set +a
         runtime/scripts/restart-director.sh
         runtime/scripts/spicefield-overrides.sh apply || true
         runtime/scripts/publish-sietch-overrides.sh restart || true
@@ -363,7 +363,7 @@ EOF
         runtime/scripts/publish-network-server-state-overrides.sh restart || true
         ;;
       text-router|tr)
-        set -a; [ -f .env ] && . ./.env; set +a
+        set -a; [ -f .env ] && . runtime/scripts/read-settings.sh .env; set +a
         runtime/scripts/start-text-router.sh
         ;;
       "")
@@ -413,7 +413,7 @@ EOF
   update)
     shift || true
     set -a
-    [ -f .env ] && . ./.env
+    [ -f .env ] && . runtime/scripts/read-settings.sh .env
     set +a
     runtime/scripts/update.sh "$@"
     ;;

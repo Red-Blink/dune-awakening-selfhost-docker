@@ -98,16 +98,20 @@ test("link challenge is delivered only in game and is not exposed by the API", a
 });
 
 test("a different Discord user cannot consume another user's challenge", async () => {
+  let message;
   const db = createLinkDb();
   await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, {
     ensurePersona: async () => persona,
-    publishWhisper: async () => {}
+    publishWhisper: async (_config, fields) => { message = fields.message; }
   });
-  const code = db.state.pending.code;
+  const code = message.match(/ACP-[A-Z0-9]+/)[0];
+  const stored = db.state.pending.code;
+  assert.match(stored, /^v1:[a-f0-9]{64}$/);
+  assert.ok(!stored.includes(code));
 
   const rejected = await verifyPlayerLinkProvider(db, { discordUserId: "discord-2", code });
   assert.equal(rejected.ok, false);
-  assert.equal(db.state.pending.code, code);
+  assert.equal(db.state.pending.code, stored);
 
   const accepted = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code });
   assert.equal(accepted.ok, true);

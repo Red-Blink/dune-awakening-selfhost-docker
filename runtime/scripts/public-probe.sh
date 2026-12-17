@@ -26,7 +26,7 @@ EOF
 load_probe_env() {
   [ -r "$PROBE_ENV" ] || return 1
   # shellcheck disable=SC1090
-  . "$PROBE_ENV"
+  . runtime/scripts/read-settings.sh "$PROBE_ENV"
   [ -n "${DUNE_PUBLIC_PROBE_SERVER_ID:-}" ] &&
     [ -n "${DUNE_PUBLIC_PROBE_SECRET:-}" ] &&
     [ -n "${DUNE_PUBLIC_PROBE_SIGNAL_URL:-}" ]

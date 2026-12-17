@@ -3,10 +3,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 
-[ -r runtime/generated/image-tags.env ] && . runtime/generated/image-tags.env
+[ -r runtime/generated/image-tags.env ] && . runtime/scripts/read-settings.sh runtime/generated/image-tags.env
 source runtime/scripts/host-paths.sh
 source runtime/scripts/runtime-env.sh
 source runtime/scripts/image-tags.sh

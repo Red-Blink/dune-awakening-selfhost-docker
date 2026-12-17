@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 source runtime/scripts/runtime-env.sh
 
 rmq_game_port="$(resolve_rmq_game_port)"

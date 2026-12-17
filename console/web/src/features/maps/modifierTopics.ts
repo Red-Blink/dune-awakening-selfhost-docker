@@ -87,6 +87,7 @@ export function settingsCategory(value: string) {
   const raw = value.replace(/^\/Script\/DuneSandbox\./, "").replace(/^\/Script\//, "").replace(/^\/DeteriorationSystem\./, "");
   const cleaned = raw.split(".").pop() || raw;
   if (cleaned === "ConsoleVariables") return "Global";
+  if (cleaned === "CoriolisStormConfig" || cleaned === "CoriolisStormConfigMultiplayer") return "Coriolis";
   return titleCaseWords(cleaned.replace(/Subsystem$/, "").replace(/Settings$/, " Settings").replace(/Config$/, " Config").replace(/([a-z])([A-Z])/g, "$1 $2"));
 }
 

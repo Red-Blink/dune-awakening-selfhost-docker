@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -r runtime/generated/image-tags.env ] && . runtime/generated/image-tags.env
+[ -r runtime/generated/image-tags.env ] && . runtime/scripts/read-settings.sh runtime/generated/image-tags.env
 source runtime/scripts/host-paths.sh
 source runtime/scripts/image-tags.sh
 source runtime/scripts/runtime-env.sh

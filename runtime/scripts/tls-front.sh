@@ -36,7 +36,7 @@ load_env() {
   DUNE_TLS_FRONT_ALLOW=""
   if [ -r "$ENV_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$ENV_FILE"
+    . runtime/scripts/read-settings.sh "$ENV_FILE"
   fi
   case "$DUNE_TLS_FRONT_PORT" in
     ''|*[!0-9]*) echo "Invalid DUNE_TLS_FRONT_PORT in $ENV_FILE." >&2; exit 1 ;;

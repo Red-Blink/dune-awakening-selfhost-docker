@@ -691,7 +691,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
             if (identityMismatch) {
               identityMode = await chooseBackupIdentity({ backup, currentBattlegroupId, backupBattlegroupId });
               if (identityMode === "cancel") return;
-            } else if (!(await confirmAction("The current Battlegroup database will be replaced.", {
+            } else if (!(await confirmAction("Restoring replaces the current Battlegroup database. If it contains tables, a safety backup must succeed first.", {
               title: "Restore Backup",
               confirmLabel: "Restore",
               danger: true,

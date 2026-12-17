@@ -24,6 +24,7 @@ test("scheduled restart reapplies saved Spice Field overrides after startup", ()
     join(repoRoot, "runtime", "scripts", "restart-schedule.sh"),
     join(scriptsDir, "restart-schedule.sh")
   );
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(scriptsDir, "read-settings.sh"));
   chmodSync(join(scriptsDir, "restart-schedule.sh"), 0o700);
 
   writeExecutable(join(scriptsDir, "runtime-env.sh"), [
@@ -93,6 +94,7 @@ test("scheduled restart skips queued back-to-back activations", () => {
     join(repoRoot, "runtime", "scripts", "restart-schedule.sh"),
     join(scriptsDir, "restart-schedule.sh")
   );
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(scriptsDir, "read-settings.sh"));
   chmodSync(join(scriptsDir, "restart-schedule.sh"), 0o700);
 
   writeExecutable(join(scriptsDir, "runtime-env.sh"), "resolve_server_ip_mode() { echo local; }");
@@ -141,6 +143,7 @@ test("scheduled restart leaves the running Battlegroup untouched when saved sett
   copyFileSync(join(repoRoot, "runtime/scripts/lib/postgres.sh"), join(scriptsDir, "lib/postgres.sh"));
 
   copyFileSync(join(repoRoot, "runtime/scripts/restart-schedule.sh"), join(scriptsDir, "restart-schedule.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(scriptsDir, "read-settings.sh"));
   chmodSync(join(scriptsDir, "restart-schedule.sh"), 0o700);
   writeExecutable(join(scriptsDir, "runtime-env.sh"), "resolve_server_ip_mode() { echo local; }");
   writeExecutable(join(scriptsDir, "host-file-ownership.sh"), "dune_resolve_host_owner() { stat -c '%u:%g' .; }");
@@ -172,7 +175,7 @@ test("scheduled restart respects a manual stop and identifies failed lifecycle s
   const generated = join(dir, "runtime/generated");
   mkdirSync(join(scripts, "lib"), { recursive: true });
   mkdirSync(generated, { recursive: true });
-  for (const file of ["restart-schedule.sh", "runtime-env.sh", "memory-swap-common.sh", "env-file.sh",
+  for (const file of ["restart-schedule.sh", "read-settings.sh", "runtime-env.sh", "memory-swap-common.sh", "env-file.sh",
     "host-file-ownership.sh", "compose-project.sh", "lib/secrets.sh", "lib/ports.sh", "lib/postgres.sh", "restart-history.sh"]) {
     copyFileSync(join(repoRoot, "runtime/scripts", file), join(scripts, file));
   }

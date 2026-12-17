@@ -46,6 +46,9 @@ export function sanitizeDiscordValue(value) {
 }
 
 export function discordSafeError(error) {
+  if (!error?.statusCode || Number(error.statusCode) >= 500) {
+    return { ok: false, code: "adapter_error", error: "The Console could not complete this request." };
+  }
   const code = String(error?.code || "adapter_error").replace(/[^a-z0-9_-]/gi, "_").toLowerCase();
   const message = sanitizeDiscordValue(String(error?.message || "Request failed."));
   return {
