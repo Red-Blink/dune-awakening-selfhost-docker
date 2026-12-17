@@ -77,7 +77,7 @@ import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
 import { actionForRoute, ROUTE_ACTIONS } from "./actions.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
-import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions } from "./policy.js";
+import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions } from "./policy.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
 import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePlayerAnnouncements, runPlayerAnnouncementScan, savePlayerAnnouncements } from "./services/playerAnnouncements.js";
@@ -885,6 +885,8 @@ async function handleApi(req, res) {
   // A key gets its own answer for a route the console does not know: the
   // account message below sent key owners looking at the wrong thing.
   if (bearer && !action) return apiKeyDenials.refuse(req, res, json, bearer.key, null);
+  // Record an actionable denial for integrations that previously had these scopes.
+  if (bearer && OWNER_BACKUP_ACTIONS.has(action)) return apiKeyDenials.refuse(req, res, json, bearer.key, action);
   if (!action || !evaluate(session, action)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
@@ -1121,6 +1123,9 @@ async function handleApi(req, res) {
   }
   if (path === "/api/backups/restore" && req.method === "POST") {
     const body = await readJson(req);
+    if (body?.confirmRestore !== true) {
+      return json(res, 400, { error: "Confirm the database replacement before restoring a backup." });
+    }
     return task(req, res, "backup", "backupRestore", { backup: body.backup, identityMode: body.identityMode });
   }
   if (path.match(/^\/api\/backups\/[^/]+\/download$/) && req.method === "GET") {

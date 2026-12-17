@@ -135,7 +135,8 @@ export function buildDuneArgs(operation, payload = {}) {
       return ["logs", validateServiceName(payload.service)];
     case "backupRestore":
       {
-        const args = ["db", "restore", validateBackupName(payload.backup), "--no-safety-backup"];
+        // Keep the CLI's pre-restore safety backup for populated worlds.
+        const args = ["db", "restore", validateBackupName(payload.backup)];
         if (payload.identityMode !== undefined) {
           if (payload.identityMode === "adopt-backup") args.push("--adopt-backup-battlegroup");
           else if (payload.identityMode === "keep-current") args.push("--keep-current-battlegroup");

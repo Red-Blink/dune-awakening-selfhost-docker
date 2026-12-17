@@ -450,7 +450,7 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
               groupClassName="segmented-control api-key-scope-segments"
             />
             {entry.explicitActions?.includes("backups:download-database") &&
-              <p className="muted backup-scope-note">To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads.</p>}
+              <p className="muted backup-scope-note">Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.</p>}
             {level === "custom" && <fieldset className="api-key-scope-actions">
               <legend className="muted">
                 {chosen.length} of {actions.length} actions selected

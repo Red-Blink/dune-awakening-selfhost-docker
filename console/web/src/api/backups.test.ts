@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as client from "./client";
 import { backupIdentityDiffers, backupsApi } from "./backups";
 
 describe("backup Battlegroup identity", () => {
@@ -28,4 +29,16 @@ describe("backup download URLs", () => {
       "/api/backups/imported%20backup.backup/download"
     );
   });
+});
+
+it("sends the explicit confirmation with the selected backup and identity choice", async () => {
+  const send = vi.spyOn(client, "post").mockResolvedValue({ task: {} });
+  try {
+    await backupsApi.restore("fixture.backup", "keep-current");
+    expect(send).toHaveBeenCalledWith("/api/backups/restore", {
+      backup: "fixture.backup", identityMode: "keep-current", confirmRestore: true
+    });
+  } finally {
+    send.mockRestore();
+  }
 });

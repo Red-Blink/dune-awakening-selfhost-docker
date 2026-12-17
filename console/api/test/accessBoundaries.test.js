@@ -4,6 +4,7 @@ import { PassThrough } from "node:stream";
 import { once } from "node:events";
 import { createLoginRateLimiter } from "../src/rateLimit.js";
 import { actionForRoute } from "../src/actions.js";
+import { grantableActions, normalizeScopes } from "../src/apiKeyScopes.js";
 import { keyAllows } from "../src/apiKeys.js";
 import { evaluate } from "../src/policy.js";
 import { maskSettingsSecrets, readOutputLines } from "../src/redact.js";
@@ -33,7 +34,15 @@ test("only deliberate grants permit database downloads and existing read denials
     assert.equal(keyAllows(key, action), false);
   }
   assert.equal(keyAllows({ scopes: { backups: [action] } }, action), true);
-  assert.equal(evaluate({tier:"admin"}, action), true);
+  assert.equal(evaluate({ tier: "owner" }, action), true);
+  assert.equal(evaluate({ tier: "admin" }, action), false);
+  const delegated = { tier: "admin" };
+  const policy = { admin: { statements: [{ Effect: "Allow", Action: "backups:*" }] } };
+  assert.equal(evaluate(delegated, action, policy), false);
+  policy.admin.statements.push({ Effect: "Allow", Action: action });
+  assert.equal(evaluate(delegated, action, policy), true);
+  policy.admin.statements.push({ Effect: "Deny", Action: "backups:read" });
+  assert.equal(evaluate(delegated, action, policy), false);
   const admin = {statements:[{Effect:"Allow",Action:"backups:*"},{Effect:"Deny",Action:"backups:read"}]};
   assert.equal(evaluate({tier:"admin"}, action, {admin}), false);
 });
@@ -58,4 +67,38 @@ test("redaction joins records across chunks and flushes the last line", async ()
 
 test("Discord internal errors omit backend details", () => {
   assert.equal(discordSafeError(new Error("fixture")).error.includes("fixture"), false);
+});
+
+test("both archive downloads use separate permissions and reject generic read grants", () => {
+  for (const [path, action] of [
+    ["/api/backups/sample.backup/download", "backups:download-database"],
+    ["/api/backups/system/sample.tar.gz.enc/download", "backups:download-system"]
+  ]) {
+    assert.equal(actionForRoute(path, "GET"), action);
+    assert.equal(keyAllows({ scopes: { backups: "read" } }, action), false);
+    assert.equal(keyAllows({ scopes: { backups: [action] } }, action), true);
+  }
+});
+
+test("only owner sessions can import and restore archives, including with old policies and stored keys", () => {
+  for (const [path, action] of [
+    ["/api/backups/import-external", "backups:import"],
+    ["/api/backups/restore", "backups:restore"],
+    ["/api/backups/system/import", "backups:import-system"],
+    ["/api/backups/system/sample.tar.gz.enc/restore", "backups:restore-system"]
+  ]) {
+    assert.equal(actionForRoute(path, "POST"), action);
+    assert.equal(evaluate({ tier: "owner" }, action), true);
+    assert.equal(evaluate({ tier: "owner", apiKeyId: "old" }, action), false);
+    for (const tier of ["admin", "moderator", "player", "observer"]) {
+      const allow = { [tier]: { statements: [{ Effect: "Allow", Action: ["*", action] }] } };
+      assert.equal(evaluate({ tier }, action), false);
+      assert.equal(evaluate({ tier }, action, allow), false);
+    }
+    for (const backups of ["read", "write", [action]]) {
+      assert.equal(keyAllows({ scopes: { backups } }, action), false);
+    }
+    assert.equal(grantableActions("backups").includes(action), false);
+    assert.deepEqual(normalizeScopes({ backups: [action, "backups:create"] }), { backups: ["backups:create"] });
+  }
 });

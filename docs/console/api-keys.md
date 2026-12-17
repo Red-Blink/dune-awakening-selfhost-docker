@@ -110,7 +110,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `landsraad` | `landsraad:read` | `write` |
 | `server` | `server:read` | `console-reload`, `network-fix`, `restart`, `restart-service`, `start`, `stop`, `storage-cleanup`, `write-config` |
 | `logs` | `logs:read` | *nothing — no write action exists* |
-| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `import`, `restore`, `write-config` — **not** `download-database`, `download-system`, `import-system`, `import-transfer`, `restore-system` or `set-system-passphrase`, which no level grants (see below) |
+| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `write-config` — **not** `download-database`, `download-system`, `import-transfer` or `set-system-passphrase`, which no level grants (see below) |
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
 | `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
@@ -146,7 +146,7 @@ runs a grant cycle. The verb-shaped name is not the test; what the route does is
 
 ### Actions no level ever grants
 
-`backups:download-database`, `backups:download-system`, `backups:import-system`, `backups:restore-system`,
+`backups:download-database`, `backups:download-system`,
 `backups:set-system-passphrase`, `backups:import-transfer`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
 key's explicit action list. A key stored as `{"backups": "write"}`, `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
@@ -183,8 +183,8 @@ power supply can restart its map and disconnect players.
 
 Grant `admin:player-login-messages:read` explicitly to let an integration view pending private messages and their delivery status. Grant `admin:player-login-messages:write` explicitly to let it queue and cancel messages.
 
-The `admin` tier is denied the five `backups` actions above for the same reason — see
-`policy.js`. It keeps the four `bases` actions through `bases:*`.
+The default admin tier cannot download the game database. A delegated browser policy
+needs both backup read access and an explicit database download grant. Denies still win.
 
 `backups:create-system` and `backups:download-system` are write-classified and
 deliberately separate from the rest of the namespace, because neither is really about
@@ -203,15 +203,6 @@ database backups:
   test, so this route's own action assignment is the only thing keeping the archive off a
   read-only grant.
 
-- **`backups:restore-system`** — `POST /api/backups/system/{name}/restore`. Replaces
-  `.env`, `runtime/generated`, `runtime/secrets` and the database on this host from an
-  archive. The most destructive action in the namespace: it can change the admin console
-  password and the database credentials out from under the running stack. Defaults to a
-  dry run; only `apply` actually writes.
-- **`backups:import-system`** — `POST /api/backups/system/import`. Uploads an archive
-  created on another host. Separate from `backups:import`, which takes a database dump:
-  this one accepts `.env`, every secret and the Funcom token, staged for a later restore
-  to apply. Anyone holding it can put credentials of their choosing on the host.
 - **`backups:import-transfer`** — `POST /api/backups/transfer/analyze` and
   `POST /api/backups/transfer/apply` (Server Transfer Import). Connects to a database host,
   port and user chosen in the request (typically a CubeCoders AMP instance) and writes
@@ -225,7 +216,7 @@ database backups:
 
 - **`backups:set-system-passphrase`** — `PUT` and `DELETE /api/backups/system/passphrase`.
   Saves, replaces or removes the passphrase scheduled system backups encrypt with. No
-  route returns it. Owner only: the `admin` tier is denied it alongside the three above.
+  route returns it. Owner only: the `admin` tier is denied it alongside the archive download.
 
 Listing system backups (`GET /api/backups/system`) is a genuine read and stays on
 `backups:read` — the listing exposes only the non-secret sidecar fields. So does the
@@ -234,6 +225,11 @@ is saved but never returns it; changing the schedule (`POST /api/backups/system/
 `backups:write-config`, like the database backup timer.
 
 ### What a key can never reach
+
+Database and system backup imports and restores require a Console owner session.
+Existing automation keys lose these operations, including saved explicit grants for
+`backups:import`, `backups:restore`, `backups:import-system` and `backups:restore-system`.
+Use the Backups page to perform these operations. Host CLI commands are unchanged.
 
 Four namespaces are **denied outright** at every level — `settings`, `database`, `setup` and `community`.
 They are not offered in the UI, and the check runs before the scope lookup, so hand-editing

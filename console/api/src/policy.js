@@ -72,6 +72,12 @@ export function deprecatedActions(docs) {
   return found;
 }
 
+// Backup files can replace the whole installation. A stored wildcard or a key
+// using the owner tier internally must never delegate this operation.
+export const OWNER_BACKUP_ACTIONS = new Set([
+  "backups:import", "backups:restore", "backups:import-system", "backups:restore-system"
+]);
+
 export function evaluate(session, action, policies = null) {
   // A wildcard in an existing policy must not override a prior read denial.
   if (action === "backups:download-database" && !evaluate(session, "backups:read", policies)) return false;
@@ -80,6 +86,10 @@ export function evaluate(session, action, policies = null) {
 
   const tier = resolveSessionTier(session);
   if (!tier) return false;
+  if (OWNER_BACKUP_ACTIONS.has(action) && (tier !== "owner" || session.apiKeyId)) return false;
+  // Older delegated policies can contain backups:* or *. A database download
+  // needs a deliberate grant in addition to the existing read permission.
+  const requireExactGrant = action === "backups:download-database" && tier !== "owner";
 
   const policy = getPolicy(tier, policies);
   if (!policy) return false;
@@ -93,7 +103,7 @@ export function evaluate(session, action, policies = null) {
     for (const pattern of actions) {
       if (matchAction(pattern, action)) {
         if (effect === "Deny") return false;
-        if (effect === "Allow") allowed = true;
+        if (effect === "Allow" && (!requireExactGrant || pattern === action)) allowed = true;
       }
     }
   }
@@ -340,6 +350,9 @@ export const DEFAULT_POLICIES = {
         // would otherwise hand the write half back. Pinned by "the deny
         // survives a widened allow list" in databaseQueryAuthz.test.js.
         "database:execute",
+        "backups:download-database",
+        "backups:import",
+        "backups:restore",
         // A system backup is not a bigger database backup. The archive holds
         // runtime/secrets (the console's own admin password, the session
         // secret, api-keys.json) and runtime/generated/iam-policies.json, and

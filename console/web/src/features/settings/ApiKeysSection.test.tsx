@@ -218,6 +218,7 @@ describe("the create form", () => {
     await openCreateForm();
     fireEvent.click(screen.getByLabelText(/Read\+write for backups/i));
     fireEvent.click(screen.getByLabelText("Custom actions for backups"));
+    expect(screen.getByText(/Only the signed-in owner can import or restore/)).toBeVisible();
     expect(screen.getByLabelText("backups:create")).toBeChecked();
     const download = screen.getByRole("checkbox", {name: "Download Database Backup"});
     expect(download).not.toBeChecked();

@@ -2459,6 +2459,7 @@
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
     "Only failed restarts",
     "Only if there are several",
+    "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.",
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.",
     "Only weapons and clothing can be augmented.",
     "Only with notes",
@@ -3061,6 +3062,7 @@
     "Restoring Character Transfer Defaults",
     "Restoring System Backup",
     "Restoring database contents from the selected backup.",
+    "Restoring replaces the current Battlegroup database. If it contains tables, a safety backup must succeed first.",
     "Result",
     "Results were capped. Some deleted characters or orphaned assets are not shown.",
     "Resume",
@@ -3944,7 +3946,6 @@
     "Title",
     "Title is required.",
     "Title shown in-game",
-    "To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads.",
     "Toggle Dune-Docker Peer Language Pack Sync",
     "Toggles sandstorm spawning. 1 = ON (default), 0 = OFF.",
     "Toggles sandstorm treasure spawning. 1 = ON (default), 0 = OFF.",
@@ -7013,7 +7014,7 @@
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
         "line": 456,
         "nearby": [
-          "To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads.",
+          "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.",
           "of",
           "Download Database Backup"
         ]
@@ -19198,7 +19199,7 @@
         "nearby": [
           "Read",
           "Read+Write",
-          "To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads.",
+          "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.",
           "of"
         ]
       }
@@ -41027,6 +41028,18 @@
         ]
       }
     ],
+    "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.": [
+      {
+        "file": "console/web/src/features/settings/ApiKeysSection.tsx",
+        "line": 453,
+        "nearby": [
+          "Read+Write",
+          "Custom",
+          "of",
+          "actions selected"
+        ]
+      }
+    ],
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.": [
       {
         "file": "console/web/src/features/language/LanguagePanel.tsx",
@@ -46203,7 +46216,7 @@
           "None",
           "Read",
           "Custom",
-          "To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads."
+          "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup."
         ]
       }
     ],
@@ -63003,18 +63016,6 @@
           "Leave on",
           "Server Hostname (Datacenter ID)",
           "Steam App ID"
-        ]
-      }
-    ],
-    "To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads.": [
-      {
-        "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 453,
-        "nearby": [
-          "Read+Write",
-          "Custom",
-          "of",
-          "actions selected"
         ]
       }
     ],
