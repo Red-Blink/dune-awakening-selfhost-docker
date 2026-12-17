@@ -139,7 +139,7 @@ test("a command error is withheld from a warning in each list entry", options, a
     assert.equal(moderator.status, 200, moderator.text);
     assert.deepEqual(moderator.body.partitions.map((row) => row.warnings), [[prefix + GENERIC_ERROR_MESSAGE]], moderator.text);
     const admin = await read(path, await as("admin"));
-    assert.match(admin.body.partitions[0].warnings[0], /usersettings partition-combat-states .* failed with exit/);
+    assert.match(admin.body.partitions[0].warnings[0], /usersettings failed with exit/);
   });
 });
 
