@@ -114,8 +114,12 @@ test("both archive downloads use separate permissions and reject generic read gr
   ]) {
     assert.equal(actionForRoute(path, "GET"), action);
     assert.equal(keyAllows({ scopes: { backups: "read" } }, action), false);
-    assert.equal(keyAllows({ scopes: { backups: [action] } }, action), true);
   }
+  // The database download can be granted to a key by naming it. The system
+  // archive carries every console credential, so it is crown-jewel (owner-only)
+  // here and no key can hold it, even by name.
+  assert.equal(keyAllows({ scopes: { backups: ["backups:download-database"] } }, "backups:download-database"), true);
+  assert.equal(keyAllows({ scopes: { backups: ["backups:download-system"] } }, "backups:download-system"), false);
 });
 
 test("only owner sessions can import and restore archives, including with old policies and stored keys", () => {

@@ -165,7 +165,9 @@ test("every user-facing message names the real /dune player subcommand, not the 
   assert.match(linkResult.message, /\/dune player verify/);
   assert.doesNotMatch(linkResult.message, /\/dune data/);
 
-  const code = db.state.pending.code;
+  // The stored challenge is a keyed digest, so the code to verify is the one
+  // delivered in game.
+  const code = whisper.message.match(/ACP-[A-Z0-9]+/)[0];
   const badVerify = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code: "wrong-code" });
   assert.match(badVerify.error, /\/dune player link/);
   assert.doesNotMatch(badVerify.error, /\/dune data/);
