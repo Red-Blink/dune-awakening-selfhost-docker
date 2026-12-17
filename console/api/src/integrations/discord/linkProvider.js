@@ -37,16 +37,16 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
   const matches = await resolvePlayerByName(db, trimmedName);
 
   if (matches.length === 0) {
-    return { ok: false, error: `No player found matching "${trimmedName}".` };
+    return { ok: false, error: "Check the character name. The character must be online to receive the private verification code." };
   }
   if (matches.length > 1) {
     const names = matches.map((r) => r.character_name).join(", ");
-    return { ok: false, error: `Multiple players found: ${names}. Be more specific.`, candidates: matches };
+    return { ok: false, error: `Multiple players found: ${names}. Be more specific.`, candidates: matches.map(({ character_name }) => ({ character_name })) };
   }
 
   const player = matches[0];
   if (player.online_status !== "Online") {
-    return { ok: false, error: `${player.character_name} must be online to receive the private verification code.` };
+    return { ok: false, error: "Check the character name. The character must be online to receive the private verification code." };
   }
   if (!player.funcom_id) {
     return { ok: false, error: `No active Funcom identity was found for ${player.character_name}. Reconnect in game and try again.` };

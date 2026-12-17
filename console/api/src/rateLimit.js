@@ -70,7 +70,23 @@ export function createLoginRateLimiter(options = {}) {
     attempts.set(key, next);
   }
 
-  return { check, recordFailure, recordSuccess };
+  // Reserve verification capacity before awaiting the password hash. A busy
+  // global bucket slows new clients down but never locks every address out.
+  const verifying = new Set();
+  let nextSlot = 0;
+  function reserve(key) {
+    const timestamp = now();
+    const client = activeAttempt(key, timestamp);
+    if (client?.blockedUntil > timestamp) return check(key);
+    const busy = activeAttempt(globalKey, timestamp)?.blockedUntil > timestamp;
+    if (verifying.has(key) || verifying.size >= 8 || (busy && timestamp < nextSlot)) {
+      return { allowed: false, retryAfterSeconds: 1 };
+    }
+    if (busy) nextSlot = timestamp + 1000;
+    verifying.add(key);
+    return { allowed: true, release: () => verifying.delete(key) };
+  }
+  return { check, reserve, recordFailure, recordSuccess };
 }
 
 export function createMutationRateLimiter(options = {}) {

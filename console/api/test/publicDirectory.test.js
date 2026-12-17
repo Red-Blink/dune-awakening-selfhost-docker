@@ -1,3 +1,4 @@
+import { updateEnvFileValue } from "../src/services/envFile.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -536,6 +537,17 @@ function response(body = {}, status = 200) {
     text: async () => JSON.stringify(body)
   };
 }
+
+test("directory titles read back literal punctuation from Console settings", () => {
+  const files = fixture();
+  try {
+    const title = 'West "Gate" $5 \\ Basin';
+    updateEnvFileValue(files.repoRoot, "SERVER_TITLE", title);
+    assert.equal(readDirectorySettings(files.repoRoot, {}).title, title);
+  } finally {
+    files.cleanup();
+  }
+});
 
 test("directory settings default public servers on and normalize test regions", () => {
   const files = fixture();

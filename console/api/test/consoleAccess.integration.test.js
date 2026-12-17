@@ -25,7 +25,7 @@ test("real Console upgrade preserves login and activates restrictions only after
     }
     assert.equal((await fetch(`${base}/api/health`)).status, 200);
     assert.equal(await otherClientStatus(), 200); // old effective access preserved
-    assert.equal((await fetch(`${base}/api/auth/state`).then((r) => r.json())).config.consoleAccessReviewRequired, true);
+    assert.equal((await fetch(`${base}/api/auth/state`).then((r) => r.json())).config.consoleAccessReviewRequired, undefined);
     const login = await fetch(`${base}/api/auth/login`, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ password: "Dummy-Console-Password-123" })
@@ -33,6 +33,7 @@ test("real Console upgrade preserves login and activates restrictions only after
     assert.equal(login.status, 200);
     const cookie = login.headers.get("set-cookie").split(";", 1)[0];
     const state = await fetch(`${base}/api/auth/state`, { headers: { cookie } }).then((r) => r.json());
+    assert.equal(state.config.consoleAccessReviewRequired, true);
     const settings = await fetch(`${base}/api/settings`, { headers: { cookie } }).then((r) => r.json());
     assert.equal(settings.consoleAccess.canConfirm, true);
     const endpoint = `${base}/api/settings/console-access/confirm`;

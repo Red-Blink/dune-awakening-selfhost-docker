@@ -51,7 +51,7 @@ export function matchAction(pattern, action) {
   // A name this catalog used to have. Checked LAST so it can never shadow a
   // live action. See REMOVED_ACTION_ALIASES in actions.js for why a split
   // cannot simply delete the old name.
-  const successors = REMOVED_ACTION_ALIASES[pattern];
+  const successors = Object.hasOwn(REMOVED_ACTION_ALIASES, pattern) ? REMOVED_ACTION_ALIASES[pattern] : null;
   if (successors) return successors.includes(action);
   return false;
 }
@@ -65,7 +65,7 @@ export function deprecatedActions(docs) {
       const patterns = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
       for (const pattern of patterns) {
         if (typeof pattern !== "string") continue;
-        if (REMOVED_ACTION_ALIASES[pattern]) found.push({ tier, pattern, successors: [...REMOVED_ACTION_ALIASES[pattern]] });
+        if (Object.hasOwn(REMOVED_ACTION_ALIASES, pattern)) found.push({ tier, pattern, successors: [...REMOVED_ACTION_ALIASES[pattern]] });
       }
     }
   }
@@ -73,6 +73,8 @@ export function deprecatedActions(docs) {
 }
 
 export function evaluate(session, action, policies = null) {
+  // A wildcard in an existing policy must not override a prior read denial.
+  if (action === "backups:download-database" && !evaluate(session, "backups:read", policies)) return false;
   // No action to check — public route
   if (!action) return true;
 
@@ -122,6 +124,11 @@ export function loadPolicies(repoRoot = null) {
       const raw = readFileSync(filePath, "utf8");
       const parsed = JSON.parse(raw);
       if (validPolicyStore(parsed)) {
+        // Preserve custom tiers while retaining an operator recovery path.
+        if (!evaluate({ tier: "owner" }, "settings:write", parsed)) {
+          parsed.owner = DEFAULT_POLICIES.owner;
+          console.warn("Restored the owner policy because settings access was missing.");
+        }
         _policies = parsed;
         // Reported, not rejected: discarding the document would silently
         // revert the operator's whole policy to defaults, a bigger surprise

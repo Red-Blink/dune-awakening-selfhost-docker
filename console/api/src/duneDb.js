@@ -2,7 +2,7 @@ import { assertIdentifier, bigintParam, intParam, isReadOnlySql, quoteIdentifier
 import { getBridgeRequestSummary } from "./audit.js";
 import { resolvePorts } from "./config.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, scrypt as deriveLinkCode } from "node:crypto";
 import { resolve } from "node:path";
 import { redact } from "./redact.js";
 import { canonicalCatalogItemId, itemImagePath, isDirectCustomizationUnlock, itemIsSchematic } from "./adminCatalog.js";
@@ -1277,26 +1277,10 @@ export async function runSql(db, query, allowDestructive = false, { enforceReadO
   const readOnly = isReadOnlySql(sql);
   if (!allowDestructive && !readOnly) throw new Error("Only read-only SQL is allowed without destructive confirmation");
 
-  // POSTGRES refuses the write; isReadOnlySql is not trusted to have spotted it.
-  //
-  // The classifier only asks "starts with a read keyword and avoids a
-  // blacklist". Every privileged mutation here is shaped `select dune.<fn>(...)`
-  // -- disband_guild, delete_actors, adjust_player_virtual_currency_balance --
-  // so the entire mutation surface passes, and the blacklist cannot be repaired
-  // to catch it (\bdelete\b does not match delete_actors, across hundreds of
-  // shipped functions). `SELECT ... INTO` and `select 1; select fn()` pass too.
-  //
-  // So every guard built on the classifier -- the database:execute permission,
-  // the pre-write backup, the mutation rate limiter -- is decorative for
-  // exactly the statements that matter most. Asking the database is the only
-  // check that cannot be talked around.
+  // The classifier chooses a permission. PostgreSQL enforces the boundary,
+  // including for exports and add-on reads. Never split SQL on punctuation.
   if (enforceReadOnly && !allowDestructive) {
-    const result = await db.transaction(async (tx) => {
-      // Must be first in the transaction. Covers every statement in `sql`,
-      // including later ones in a multi-statement string.
-      await tx.query("set transaction read only");
-      return tx.query(sql);
-    });
+    const result = await db.transaction((tx) => tx.query(sql), { reader: true });
     return rowsResult(result);
   }
 
@@ -7141,7 +7125,7 @@ export async function storageCapabilities(db) {
 }
 
 export async function exportRows(db, query) {
-  const result = await runSql(db, query, false);
+  const result = await runSql(db, query, false, { enforceReadOnly: true });
   return JSON.stringify(result, null, 2);
 }
 
@@ -18444,7 +18428,18 @@ export async function searchItemsInPlayerInventory(db, playerPawnId, query) {
   return { rows: result.rows };
 }
 
+// The same user must present the code before expiry. Never store the whisper.
+function pendingLinkDigest(discordUserId, code) {
+  return new Promise((resolve, reject) => {
+    deriveLinkCode(String(code), "dune-link-v1:" + discordUserId, 32, (error, key) => {
+      if (error) reject(error);
+      else resolve("v1:" + key.toString("hex"));
+    });
+  });
+}
+
 export async function createPendingLink(db, discordUserId, playerControllerId, characterName, code, expiresAt) {
+  const digest = await pendingLinkDigest(discordUserId, code);
   const create = async (tx) => {
     await tx.query(`
       delete from dune.discord_pending_links
@@ -18452,7 +18447,7 @@ export async function createPendingLink(db, discordUserId, playerControllerId, c
     const result = await tx.query(`
       insert into dune.discord_pending_links (code, discord_user_id, player_controller_id, character_name, expires_at)
       values ($1, $2, $3, $4, $5)
-      on conflict (code) do nothing`, [code, String(discordUserId), playerControllerId, characterName, expiresAt]);
+      on conflict (code) do nothing`, [digest, String(discordUserId), playerControllerId, characterName, expiresAt]);
     return result.rowCount === 1;
   };
   if (typeof db.transaction === "function") return db.transaction(create);
@@ -18460,6 +18455,7 @@ export async function createPendingLink(db, discordUserId, playerControllerId, c
 }
 
 export async function deletePendingLink(db, discordUserId, code) {
+  code = await pendingLinkDigest(discordUserId, code);
   const result = await db.query(`
     delete from dune.discord_pending_links
     where discord_user_id = $1 and code = $2`, [String(discordUserId), code]);
@@ -18467,6 +18463,8 @@ export async function deletePendingLink(db, discordUserId, code) {
 }
 
 export async function consumePendingLink(db, discordUserId, code) {
+  if (!/^ACP-[A-Z0-9]{6}$/.test(code)) return null;
+  code = await pendingLinkDigest(discordUserId, code);
   const result = await db.query(`
     delete from dune.discord_pending_links
     where code = $1

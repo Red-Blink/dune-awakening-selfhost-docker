@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 export DUNE_MAP_EVENT_SOURCE="${DUNE_MAP_EVENT_SOURCE:-Deep Desert}"
 
 # POSTGRES_PORT and DUNE_PSQL_TRANSPORT from here configure the Postgres seam.
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh

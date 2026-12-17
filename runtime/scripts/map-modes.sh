@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 export DUNE_MAP_EVENT_SOURCE="${DUNE_MAP_EVENT_SOURCE:-Map modes}"
 
 set -a
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 set +a
 
 # shellcheck source=runtime/scripts/lib/postgres.sh

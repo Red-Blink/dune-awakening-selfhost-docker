@@ -28,10 +28,6 @@ function isAssignedNameCharacter(char) {
   return isAsciiLetter(char) || isAsciiDigit(char) || char === "_" || char === "-";
 }
 
-function isAssignmentSeparator(char) {
-  return char === "\"" || char === ":" || char === "=" || char === " ";
-}
-
 function isWhitespace(char) {
   return Boolean(char) && char.trim() === "";
 }
@@ -60,10 +56,24 @@ function redactAssignedSecrets(value) {
     const separatorStart = cursor;
     if (!isSensitiveName(value.slice(nameStart, separatorStart))) continue;
 
-    while (cursor < value.length && isAssignmentSeparator(value[cursor])) cursor += 1;
+    // Allow JSON keys and quoted, escaped values without leaking later words.
+    if (value[cursor] === '"' || value[cursor] === "'") cursor += 1;
+    while (cursor < value.length && /[:= \t]/.test(value[cursor])) cursor += 1;
     if (cursor === separatorStart) continue;
 
     const valueStart = cursor;
+    const quote = value[cursor];
+    if (quote === '"' || quote === "'") {
+      cursor += 1;
+      const start = cursor;
+      while (cursor < value.length && value[cursor] !== quote && !/[\r\n]/.test(value[cursor])) {
+        if (value[cursor] === "\\" && cursor + 1 < value.length) cursor += 1;
+        cursor += 1;
+      }
+      pieces.push(value.slice(copyFrom, start), "<redacted>");
+      copyFrom = cursor;
+      continue;
+    }
     while (cursor < value.length && isAssignedValueCharacter(value[cursor])) cursor += 1;
     if (cursor === valueStart) continue;
 
@@ -142,4 +152,40 @@ export function redactValue(value) {
   }
   if (typeof value === "string") return redact(value);
   return value;
+}
+
+// Passwords can also be stored in tab-separated profile records or raw INI.
+export function maskSettingsSecrets(text) {
+  return String(text ?? "").split(/([\r\n\v\f\x1c-\x1e\x85\u2028\u2029])/).map(line => {
+    const key = /(?:server_login_password|bgd\.serverloginpassword|serverloginpassword)(?:[ \t]*=[ \t]*|\t)/i.exec(line);
+    if (!key) return line;
+    const start = key.index + key[0].length;
+    return line.length === start ? line : line.slice(0, start) + "<redacted>";
+  }).join("");
+}
+
+// A pipe can split a credential or UTF-8 character anywhere. Buffer one
+// complete line per channel. Never resume partway through an oversized line.
+export function readOutputLines(stream, emit, filter = redact) {
+  let partial = "";
+  let skipping = false;
+  stream.setEncoding?.("utf8");
+  stream.on("data", chunk => {
+    chunk = String(chunk);
+    let start = 0;
+    while (start < chunk.length) {
+      const end = chunk.indexOf("\n", start);
+      if (!skipping) partial += chunk.slice(start, end < 0 ? chunk.length : end + 1);
+      if (partial.length > 4 * 1024 * 1024) {
+        partial = "";
+        skipping = true;
+      }
+      if (end < 0) break;
+      if (!skipping) emit(filter(partial));
+      partial = "";
+      skipping = false;
+      start = end + 1;
+    }
+  });
+  stream.once("end", () => { if (partial && !skipping) emit(filter(partial)); });
 }

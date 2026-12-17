@@ -78,6 +78,12 @@ test("settings are grouped into tabs, and the chosen tab is remembered", async (
 
   fireEvent.click(screen.getByRole("tab", { name: "Security" }));
   expect(screen.getByRole("button", { name: "Collapse Login Password" })).toBeVisible();
+  const revoke = screen.getByRole("checkbox", { name: /Revoke All API Keys/ });
+  expect(revoke).not.toBeChecked();
+  fireEvent.click(revoke);
+  expect(screen.getByText(/Connected apps will stop working/)).toBeVisible();
+  fireEvent.click(revoke);
+  expect(revoke).not.toBeChecked();
   expect(screen.getByRole("button", { name: "Collapse Web Console Port" })).toBeVisible();
 
   unmount();

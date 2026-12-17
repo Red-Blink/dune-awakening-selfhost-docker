@@ -1,3 +1,4 @@
+import { unquoteEnv } from "./envFile.js";
 import {
   chmodSync,
   existsSync,
@@ -1692,12 +1693,7 @@ function readEnvFile(path) {
     const index = line.indexOf("=");
     if (index <= 0) continue;
     const key = line.slice(0, index).trim();
-    let value = line.slice(index + 1).trim();
-    if (
-      (value.startsWith("\"") && value.endsWith("\"")) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) value = value.slice(1, -1);
-    out[key] = value;
+    out[key] = unquoteEnv(line.slice(index + 1).trim());
   }
   return out;
 }

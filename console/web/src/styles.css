@@ -7984,6 +7984,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .api-key-denial-hint { display: block; color: var(--text-subtle); font-size: 12px; }
 .api-key-denial > button { flex: none; }
 .api-key-scope-summary { overflow-wrap: anywhere; }
+.api-key-scope-summary small { display: block; margin-top: .2rem; }
 .api-key-state-button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; max-width: 100%; padding: 6px 10px; white-space: normal; text-align: left; }
 .api-key-state-button > svg { flex: 0 0 auto; }
 .api-key-state-name { min-width: 0; overflow-wrap: anywhere; }

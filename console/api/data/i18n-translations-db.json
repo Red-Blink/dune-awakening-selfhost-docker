@@ -4536,7 +4536,15 @@
     "This container has a volume limit. Choose an item with a known volume.",
     "adds an item or a batch.",
     "adds one item up to the amount you choose or the remaining capacity.",
-    "Storage has no measurable capacity for this item. Enter a quantity instead."
+    "Storage has no measurable capacity for this item. Enter a quantity instead.",
+    "Database downloads enabled",
+    "Database downloads excluded",
+    "Download Database Backup",
+    "To download a full game database, select Custom and enable Download Database Backup. Read and Write exclude downloads.",
+    "Changing your password signs you out of this browser and all other Console sessions.",
+    "Connected apps will stop working until you give them new keys.",
+    "Leave unchecked to keep connected apps running.",
+    "Revoke All API Keys"
   ],
   "translations": {
     "FR": {

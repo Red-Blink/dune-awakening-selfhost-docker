@@ -110,7 +110,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `landsraad` | `landsraad:read` | `write` |
 | `server` | `server:read` | `console-reload`, `network-fix`, `restart`, `restart-service`, `start`, `stop`, `storage-cleanup`, `write-config` |
 | `logs` | `logs:read` | *nothing — no write action exists* |
-| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `import`, `restore`, `write-config` — **not** `download-system`, `import-system`, `import-transfer`, `restore-system` or `set-system-passphrase`, which no level grants (see below) |
+| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `import`, `restore`, `write-config` — **not** `download-database`, `download-system`, `import-system`, `import-transfer`, `restore-system` or `set-system-passphrase`, which no level grants (see below) |
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
 | `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
@@ -146,7 +146,7 @@ runs a grant cycle. The verb-shaped name is not the test; what the route does is
 
 ### Actions no level ever grants
 
-`backups:download-system`, `backups:import-system`, `backups:restore-system`,
+`backups:download-database`, `backups:download-system`, `backups:import-system`, `backups:restore-system`,
 `backups:set-system-passphrase`, `backups:import-transfer`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
 key's explicit action list. A key stored as `{"backups": "write"}`, `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
@@ -192,6 +192,10 @@ database backups:
 
 - **`backups:create-system`** — `POST /api/backups/system/create`. Runs a database dump and
   writes an encrypted archive that also contains `.env` and every file in `runtime/secrets`.
+- **`backups:download-database`** grants access to full game database archives.
+  Existing keys using Backups Read or Write can still list archives. For a job
+  that needs downloads, select Custom under Backups and explicitly select
+  Download Database Backup along with the other actions the job needs.
 - **`backups:download-system`** — `GET /api/backups/system/{name}/download`. Hands over that
   archive. Its only protection is the passphrase chosen when it was created, so granting this
   is equivalent to handing over the server to anyone who can guess or obtain that passphrase.

@@ -52,6 +52,7 @@ type SettingsPanelProps = {
 
 export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmAction }: SettingsPanelProps) {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
+  const [revokeAllKeys, setRevokeAllKeys] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -138,7 +139,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     setPasswordSaving(true);
     setPasswordResult({ status: "running", title: "Changing Login Password..." });
     try {
-      await post("/api/settings/admin-password", { currentPassword, newPassword });
+      await post("/api/settings/admin-password", { currentPassword, newPassword, revokeAllKeys });
+      setRevokeAllKeys(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -375,7 +377,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
         <div className={`playerAdmin_toggle settings-login-password-toggle ${loginPasswordOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={loginPasswordOpen ? "Collapse Login Password" : "Expand Login Password"} onClick={() => setLoginPasswordOpen(!loginPasswordOpen)}>{loginPasswordOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Login Password</span></button>
           {loginPasswordOpen && <div className="playerAdmin_toggleBody">
-            <p className="muted">Change the password used to sign in to this web console.</p>
+            <p className="muted">Changing your password signs you out of this browser and all other Console sessions.</p>
             {passwordEnvManaged && <p className="attention-text">The login password is managed by <code>ADMIN_PASSWORD</code>. Update the environment value to change it.</p>}
             <div className="settings-password-grid">
               <label>Current Password<SecretInput disabled={passwordEnvManaged || passwordSaving} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Current password" /></label>
@@ -388,6 +390,15 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
                 {passwordChecks.map((check) => <li className={check.passed ? "passed" : "missing"} key={check.label}>{check.label}</li>)}
               </ul>
             </div>}
+            {!passwordEnvManaged && <label className="password-key-choice">
+              <input type="checkbox" checked={revokeAllKeys} disabled={passwordSaving}
+                onChange={event => setRevokeAllKeys(event.target.checked)} />
+              <span><strong>Revoke All API Keys</strong>
+                <span className={revokeAllKeys ? "attention-text" : "muted"} aria-live="polite">
+                  {revokeAllKeys ? "Connected apps will stop working until you give them new keys." : "Leave unchecked to keep connected apps running."}
+                </span>
+              </span>
+            </label>}
             <div className="action-row">
               <button disabled={passwordEnvManaged || passwordSaving || !passwordMeetsRequirements || !passwordsMatch} onClick={() => { void changeLoginPassword(); }}>{passwordSaving ? "Saving..." : "Change Password"}</button>
               {passwordResult && <span className={`inline-task-result result-${passwordResult.status === "succeeded" ? "ok" : passwordResult.status === "failed" ? "fail" : "running"}`}>

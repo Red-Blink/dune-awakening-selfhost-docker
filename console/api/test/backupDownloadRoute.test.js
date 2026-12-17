@@ -34,6 +34,7 @@ function buildBackupDownloadRoute(overrides = {}) {
   const factory = new Function(
     "deps",
     `const {
+      audit,
       validBackupDownloadName,
       resolve,
       config,
@@ -51,6 +52,7 @@ function buildBackupDownloadRoute(overrides = {}) {
     return (${fnSource});`
   );
   return factory({
+    audit: () => {},
     validBackupDownloadName,
     resolve,
     config: { repoRoot: "/synthetic-repo" },

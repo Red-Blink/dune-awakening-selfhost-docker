@@ -296,8 +296,8 @@ test("41 Upgrade: host runtime migration repairs only the controlled writable pa
 test("42 Upgrade: explicit host IDs survive .env and real non-root owners or callers override stale persisted IDs", () => {
   const repair = source("runtime/scripts/repair-host-runtime-permissions.sh");
   const autoscaler = source("runtime/scripts/start-autoscaler.sh");
-  assert.ok(repair.indexOf('REQUESTED_HOST_UID="${DUNE_HOST_UID:-}"') < repair.indexOf("[ -r .env ] && . ./.env"), "invocation UID must be captured before .env is loaded");
-  assert.ok(repair.indexOf('REQUESTED_HOST_GID="${DUNE_HOST_GID:-}"') < repair.indexOf("[ -r .env ] && . ./.env"), "invocation GID must be captured before .env is loaded");
+  assert.ok(repair.indexOf('REQUESTED_HOST_UID="${DUNE_HOST_UID:-}"') < repair.indexOf("[ -r .env ] && . runtime/scripts/read-settings.sh .env"), "invocation UID must be captured before .env is loaded");
+  assert.ok(repair.indexOf('REQUESTED_HOST_GID="${DUNE_HOST_GID:-}"') < repair.indexOf("[ -r .env ] && . runtime/scripts/read-settings.sh .env"), "invocation GID must be captured before .env is loaded");
   assert.ok(repair.indexOf('elif [ "$OWNER_UID" != "0" ]') < repair.indexOf('TARGET_UID="${ENV_HOST_UID:-$OWNER_UID}"'), "a non-root repository owner must win over a stale .env UID");
   assert.ok(repair.indexOf('elif [ "$CALLER_UID" != "0" ]') < repair.indexOf('TARGET_UID="${ENV_HOST_UID:-$OWNER_UID}"'), "a non-root caller must win over a stale .env UID when the repository is root-owned");
   assert.ok(repair.indexOf('elif [ "$OWNER_GID" != "0" ]') < repair.indexOf('TARGET_GID="${ENV_HOST_GID:-$OWNER_GID}"'), "a non-root repository group must win over a stale .env GID");

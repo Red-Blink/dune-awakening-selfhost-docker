@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # POSTGRES_PORT and DUNE_PSQL_TRANSPORT from here configure the Postgres seam.
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 
 # shellcheck source=runtime/scripts/sietch-name.sh
 source runtime/scripts/sietch-name.sh
@@ -1166,9 +1166,9 @@ select count(*) from ranked where ord <= ${target} and server_id <> '';
 survival_port_bases() {
   (
     # shellcheck disable=SC1091
-    [ -f .env ] && . ./.env
+    [ -f .env ] && . runtime/scripts/read-settings.sh .env
     # shellcheck disable=SC1091
-    [ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+    [ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
     # shellcheck disable=SC1091
     source runtime/scripts/runtime-env.sh
     printf '%s\t%s\n' "$(resolve_client_port_base)" "$(resolve_igw_port_base)"
@@ -1538,7 +1538,7 @@ start_sietch_partition() {
   if [ "$dimension_index" = "0" ]; then
     echo "Starting primary Survival_1 Sietch (partition ${partition_id})..."
     set -a
-    [ -f .env ] && . ./.env
+    [ -f .env ] && . runtime/scripts/read-settings.sh .env
     set +a
     DUNE_SURVIVAL_PARTITION_ID="$partition_id" runtime/scripts/start-server-survival-1.sh
     runtime/scripts/spicefield-overrides.sh apply || true

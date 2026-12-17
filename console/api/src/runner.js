@@ -1,3 +1,4 @@
+import { readOutputLines } from "./redact.js";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { redact } from "./redact.js";
@@ -486,23 +487,21 @@ export function runDune(config, args, options = {}) {
     const timeout = setTimeout(() => killProcessTree(child), options.timeoutMs || config.commandTimeoutMs);
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      const text = options.redactOutput === false ? chunk.toString() : redact(chunk.toString());
+    readOutputLines(child.stdout, text => {
       stdout = appendBoundedOutput(stdout, text);
       options.onLine?.(text, "stdout");
-    });
-    child.stderr.on("data", (chunk) => {
-      const text = options.redactOutput === false ? chunk.toString() : redact(chunk.toString());
+    }, options.redactOutput === false ? text => text : redact);
+    readOutputLines(child.stderr, text => {
       stderr = appendBoundedOutput(stderr, text);
       options.onLine?.(text, "stderr");
-    });
+    }, options.redactOutput === false ? text => text : redact);
     child.on("error", reject);
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
       const result = { code, signal, stdout, stderr, args: commandArgs };
       const allowedExitCodes = options.allowedExitCodes || [0];
       if (allowedExitCodes.includes(code)) resolve(result);
-      else reject(Object.assign(new Error(`dune ${args.join(" ")} failed with exit ${code}`), result));
+      else reject(Object.assign(new Error(`dune ${args[0]} failed with exit ${code}`), result));
     });
   });
 }
@@ -543,13 +542,11 @@ export function runDockerLogs(service, options = {}) {
     const captureOutput = options.captureOutput !== false;
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      const text = redact(chunk.toString());
+    readOutputLines(child.stdout, text => {
       if (captureOutput) stdout = appendBoundedOutput(stdout, text);
       options.onLine?.(text, "stdout");
     });
-    child.stderr.on("data", (chunk) => {
-      const text = redact(chunk.toString());
+    readOutputLines(child.stderr, text => {
       if (captureOutput) stderr = appendBoundedOutput(stderr, text);
       options.onLine?.(text, "stderr");
     });
@@ -609,8 +606,8 @@ export function runDockerCurrentGameLog(service, options = {}) {
     const timeout = setTimeout(stop, options.timeoutMs || 5000);
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => { stdout = appendBoundedOutput(stdout, redact(chunk.toString())); });
-    child.stderr.on("data", (chunk) => { stderr = appendBoundedOutput(stderr, redact(chunk.toString())); });
+    readOutputLines(child.stdout, text => { stdout = appendBoundedOutput(stdout, text); });
+    readOutputLines(child.stderr, text => { stderr = appendBoundedOutput(stderr, text); });
     child.on("error", reject);
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
@@ -683,7 +680,7 @@ function validateServerTitle(value) {
   const raw = String(value || "").trim();
   if (!raw) throw new Error("Server title cannot be empty");
   if (raw.length > 80) throw new Error("Server title must be 80 characters or fewer");
-  if (/[\r\n]/.test(raw)) throw new Error("Server title cannot contain line breaks");
+  if (/[\x00-\x1f\x7f]/.test(raw)) throw new Error("Server title cannot contain line breaks");
   return raw;
 }
 
@@ -835,7 +832,7 @@ function validateDisplayName(value) {
 
 function validateSietchPassword(value) {
   const raw = String(value || "");
-  if (raw.length <= 80 && !/[\r\n\t]/.test(raw)) return raw;
+  if (raw.length <= 80 && !/[\x00-\x1f\x7f\x85\u2028\u2029]/.test(raw) && raw !== "<redacted>") return raw;
   throw new Error("Invalid sietch password");
 }
 

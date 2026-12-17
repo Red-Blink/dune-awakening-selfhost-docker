@@ -193,7 +193,13 @@ export function createDb(config) {
     const client = await pool.connect();
     let ranDdl = false;
     try {
-      await client.query("begin");
+      await client.query(options.reader ? "begin read only" : "begin");
+      if (options.reader) {
+        // Do not lend the installation role's administrative rights to a reader.
+        // Preserve narrower grants on non-superuser external databases.
+        const identity = await client.query("select current_setting('is_superuser') as elevated");
+        if (identity.rows[0]?.elevated === "on") await client.query("set local role pg_read_all_data");
+      }
       const runQuery = Number.isFinite(queryTimeoutMs) && queryTimeoutMs > 0
         ? (text, values = []) => client.query({ text, values, query_timeout: queryTimeoutMs })
         : (text, values = []) => client.query(text, values);
@@ -201,11 +207,12 @@ export function createDb(config) {
         config: publicDbConfig(dbConfig),
         query: (text, values = []) => {
           if (isDdlStatement(text)) ranDdl = true;
+          if (options.reader) return client.query({ text, values, queryMode: "extended" });
           return runQuery(text, values);
         }
       };
       const result = await fn(tx);
-      await client.query("commit");
+      await client.query(options.reader ? "rollback" : "commit");
       if (ranDdl) schemaCache.invalidate();
       return result;
     } catch (error) {
@@ -215,7 +222,8 @@ export function createDb(config) {
       if (error?.severity === undefined && error?.statusCode === 400) safeError.statusCode = 400;
       throw safeError;
     } finally {
-      client.release();
+      // Do not pool caller-controlled session state or advisory locks.
+      client.release(Boolean(options.reader));
     }
   }
 

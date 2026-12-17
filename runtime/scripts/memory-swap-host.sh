@@ -101,7 +101,7 @@ EOF
   original_swappiness="$(sysctl -n vm.swappiness 2>/dev/null || echo 60)"
   if [ -r "$STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$STATE_FILE"
+    . runtime/scripts/read-settings.sh "$STATE_FILE"
     original_swappiness="${DUNE_MEMORY_SWAP_ORIGINAL_SWAPPINESS:-$original_swappiness}"
   fi
   cat > "$STATE_FILE" <<EOF
@@ -123,7 +123,7 @@ disable_swap() {
   local original_swappiness="" configured_swappiness=""
   if [ -r "$STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$STATE_FILE"
+    . runtime/scripts/read-settings.sh "$STATE_FILE"
     original_swappiness="${DUNE_MEMORY_SWAP_ORIGINAL_SWAPPINESS:-}"
     configured_swappiness="${DUNE_MEMORY_SWAP_CONFIGURED_SWAPPINESS:-10}"
   fi

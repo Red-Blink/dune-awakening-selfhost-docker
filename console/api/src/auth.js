@@ -195,6 +195,11 @@ export function createAuth(config) {
 
   // Like readSession, but for long-lived checks (open streams): it never
   // renews the idle expiry and never deletes anything.
+  function endBrowserSessions() {
+    sessions.clear();
+    persistSessions(true);
+  }
+
   function peekSession(req) {
     if (config.authDisabled) return { id: "dev", csrf: "dev", expiresAt: Number.MAX_SAFE_INTEGER, tier: "owner" };
     const raw = parseCookies(req.headers.cookie || "").get("asc_session");
@@ -214,7 +219,9 @@ export function createAuth(config) {
     // either the legacy plaintext format or the scrypt format written by a
     // newer Console build, so file-backed credentials must understand both.
     if (config.adminPasswordEnvManaged) return constantTimeStringEqual(value, config.adminPassword);
-    return verifyPassword(value, config.adminPassword);
+    const credential = config.adminPassword;
+    const valid = await verifyPassword(value, credential);
+    return valid && credential === config.adminPassword;
   }
 
   function requireAuth(req, res) {
@@ -233,7 +240,7 @@ export function createAuth(config) {
     return session;
   }
 
-  return { makeSession, readSession, revokeSession, peekSession, peekSessionById, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
+  return { endBrowserSessions, makeSession, readSession, revokeSession, peekSession, peekSessionById, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
 }
 
 export function setSessionCookie(res, session, config = {}) {
@@ -247,6 +254,9 @@ export function clearSessionCookie(res, config = {}) {
 }
 
 export function json(res, status, body, headers = {}) {
+  if (status >= 500 && res?.req?.authApiKey) {
+    body = { error: "The Console could not complete this request." };
+  }
   const payload = serializeJsonResponse(body);
   const acceptEncoding = String(res?.req?.headers?.["accept-encoding"] || "").toLowerCase();
   const rawBuffer = acceptEncoding ? Buffer.from(payload, "utf8") : null;

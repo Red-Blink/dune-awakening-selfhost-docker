@@ -9,6 +9,7 @@ trap 'rm -rf "$test_root"' EXIT
 bin_dir="$test_root/bin"
 mkdir -p "$bin_dir" "$test_root/runtime/scripts"
 cp runtime/scripts/env-file.sh "$test_root/runtime/scripts/env-file.sh"
+cp runtime/scripts/read-settings.sh "$test_root/runtime/scripts/"
 cp runtime/scripts/host-file-ownership.sh "$test_root/runtime/scripts/host-file-ownership.sh"
 
 cat > "$bin_dir/docker" <<'EOF'

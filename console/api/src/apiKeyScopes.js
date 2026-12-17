@@ -56,6 +56,7 @@ export const KEY_WRITE_DENIED_NAMESPACES = new Set(["updates", "addons"]);
 // exposes private messages and can send them under the server identity, so
 // it also needs named grants.
 export const LEVEL_EXCLUDED_ACTIONS = new Set([
+  "backups:download-database",
   "backups:download-system",
   "backups:import-system",
   "backups:restore-system",
@@ -164,6 +165,7 @@ export function scopeCatalog() {
       namespace,
       readActions: entry.read,
       writeActions: entry.write,
+      explicitActions: entry.write.filter((action) => LEVEL_EXCLUDED_ACTIONS.has(action)),
       supportsWrite: entry.write.length > 0
     };
   });

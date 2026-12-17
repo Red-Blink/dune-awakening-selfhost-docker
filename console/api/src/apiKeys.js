@@ -403,6 +403,22 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
     });
   }
 
+  function revokeAll() {
+    return enqueue(async () => {
+      const previous = state.keys;
+      if (!previous.length) return 0;
+      state.keys = [];
+      try {
+        persist();
+      } catch (error) {
+        state.keys = previous;
+        throw error;
+      }
+      pendingLastUsed.clear();
+      return previous.length;
+    });
+  }
+
   function revoke(id) {
     return enqueue(async () => {
       const index = state.keys.findIndex((record) => record.id === id);
@@ -528,6 +544,7 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
     create,
     update,
     revoke,
+    revokeAll,
     authenticate,
     allows: keyAllows,
     recordUse,

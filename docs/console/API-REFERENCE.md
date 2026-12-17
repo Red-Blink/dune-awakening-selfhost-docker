@@ -174,7 +174,7 @@ query; API keys always use the shared cached path.
 | GET | `/api/backups` | List all backups | None |
 | POST | `/api/backups/create` | Create new backup | None |
 | POST | `/api/backups/restore` | Restore from backup | `backup` (string, filename), `identityMode?` (`adopt-backup` or `keep-current`) |
-| GET | `/api/backups/{backup}/download` | Download backup archive (dump + metadata) | `backup` (string) |
+| GET | `/api/backups/{backup}/download` | Download backup archive (dump + metadata). Requires explicit `backups:download-database` for API keys. | `backup` (string) |
 | DELETE | `/api/backups/{backup}` | Delete backup | `backup` (string) |
 | POST | `/api/backups/delete-all` | Delete all backups | None |
 | POST | `/api/backups/delete-selected` | Delete the named database backups | `backups` (1-100 file names) |

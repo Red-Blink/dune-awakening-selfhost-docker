@@ -3491,6 +3491,9 @@ def _advanced_editor_duplicate_key_warnings(sections: list[dict]) -> list[str]:
             seen.setdefault(left, []).append(right)
         for key, values in seen.items():
             if len(values) > 1:
+                if any(term in key.lower() for term in ("password", "token", "secret")):
+                    warnings.append(f"{where}: {key} was set {len(values)} times. Only the last value applies.")
+                    continue
                 dropped = ", ".join(values[:-1])
                 warnings.append(
                     f"{where}: {key} was set {len(values)} times; only the last value "
