@@ -1,22 +1,18 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
 const derive = promisify(scrypt);
 const options = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
-// Only for comparing literal passwords in memory. The random key and tags
-// never leave this process. Stored scrypt credentials keep their own verifier.
-const comparisonKey = randomBytes(32);
-
-function comparisonTag(value) {
-  return createHmac("sha256", comparisonKey).update(value, "utf8").digest();
-}
-
 export function verifyLiteralPassword(password, stored) {
-  const input = String(password || "");
-  const expected = String(stored || "");
-  const matches = timingSafeEqual(comparisonTag(input), comparisonTag(expected));
-  return matches && input.length > 0;
+  const input = Buffer.from(String(password || ""), "utf8");
+  const expected = Buffer.from(String(stored || ""), "utf8");
+  // Always compare the full expected byte count. Check the original lengths
+  // afterward so neither zero padding nor a matching prefix can authenticate.
+  const candidate = Buffer.alloc(expected.length);
+  input.copy(candidate);
+  const matches = timingSafeEqual(candidate, expected);
+  return input.length > 0 && input.length === expected.length && matches;
 }
 
 export async function verifyPassword(password, stored) {

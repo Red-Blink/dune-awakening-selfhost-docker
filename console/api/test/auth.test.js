@@ -53,7 +53,7 @@ test("session persistence uses versioned credential-derived MACs and expires leg
   assert.equal(createAuth(config).readSession(req),null);
 });
 
-test("literal Console passwords use a fixed-size comparison even when input lengths differ", async () => {
+test("literal passwords compare every expected byte even when input lengths differ", async () => {
   // Observe the comparison itself. Wall-clock timing varies with the test host.
   const original = crypto.timingSafeEqual;
   const sizes = [];
@@ -69,8 +69,10 @@ test("literal Console passwords use a fixed-size comparison even when input leng
       for (const input of ["", "x", adminPassword.slice(1), adminPassword + "\0", adminPassword.normalize("NFD"), adminPassword]) {
         sizes.length = 0;
         assert.equal(await auth.passwordMatches(input), input === adminPassword);
-        assert.deepEqual(sizes, [[32, 32]]);
+        assert.deepEqual(sizes, [[Buffer.byteLength(adminPassword), Buffer.byteLength(adminPassword)]]);
       }
+      const padded = createAuth({ adminPassword: adminPassword + "\0", adminPasswordEnvManaged });
+      assert.equal(await padded.passwordMatches(adminPassword), false);
       const empty = createAuth({ adminPassword: "", adminPasswordEnvManaged });
       assert.equal(await empty.passwordMatches(""), false);
     }
