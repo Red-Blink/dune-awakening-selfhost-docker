@@ -6988,12 +6988,14 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .landsraad-persistent-status { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 38px; min-width: 0; }
 .landsraad-persistent-status .inline-action-result-wrap { align-self: center; flex: 0 1 auto; min-width: 0; min-height: 24px; }
 .landsraad-persistent-status .inline-action-result { display: inline-flex; align-items: center; min-height: 24px; line-height: 1.2; white-space: nowrap; }
+.landsraad-cycle-timing { display: grid; gap: 4px; margin-top: 12px; font-size: .84rem; line-height: 1.5; }
+.landsraad-cycle-timing strong { color: var(--title); white-space: nowrap; }
 .landsraad-modifier-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .landsraad-modifier-group { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--tint-a, rgba(214, 185, 140, .13)); border-radius: 6px; }
 .landsraad-modifier-group legend { padding: 0 7px; color: var(--title); font-size: .84rem; font-weight: 700; }
-.landsraad-modifier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.landsraad-modifier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 10px; }
 .landsraad-modifier-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 140px); gap: 10px; align-items: center; min-width: 0; color: var(--muted-warm); font-size: .82rem; }
-.landsraad-modifier-field > span { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.landsraad-modifier-field > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .landsraad-modifier-field small { color: var(--ink-ak, #8f8a80); font-size: .7rem; font-weight: 400; }
 .landsraad-modifier-field input, .landsraad-modifier-field select { width: 100%; min-width: 0; }
 .landsraad-persistent-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid var(--tint-a, rgba(214, 185, 140, .13)); padding-top: 12px; }

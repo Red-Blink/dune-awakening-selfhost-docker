@@ -509,6 +509,97 @@ class RetiredModifierAndCoriolisMetadataTests(ProfilePathTestCase):
             )
         self.assertFalse(usersettings.PROFILE_PATH.exists())
 
+    def test_coriolis_native_sections_and_defaults_for_multiplayer(self):
+        shared = "/Script/DuneSandbox.CoriolisStormConfig"
+        multiplayer = shared + "Multiplayer"
+        # DefaultGame.ini, dedicated server 2205802. Stage 3 onward omits "In".
+        expected = {
+            "m_bCoriolisAutoSpawnEnabled": (shared, "True"),
+            "m_bCoriolisTriggerShiftingSands": (shared, "False"),
+            "m_CoriolisSpawnWarningsDurationInHours": (multiplayer, "6"),
+            "m_CoriolisStage1DurationInSeconds": (multiplayer, "32400.000000"),
+            "m_CoriolisStage2DurationInSeconds": (multiplayer, "3540.000000"),
+            "m_CoriolisStage3DurationSeconds": (multiplayer, "60.000000"),
+            "m_CoriolisStage4DurationSeconds": (multiplayer, "60.000000"),
+            "m_CoriolisStage5DurationSeconds": (multiplayer, "1740.000000"),
+            "m_CoriolisSandstormSpawnPreventionSeconds": (multiplayer, "600.000000"),
+            "m_bCoriolisDoesDamage": (multiplayer, "False"),
+            "m_CoriolisLightDamage": (multiplayer, "5.000000"),
+            "m_CoriolisHeavyDamage": (multiplayer, "5000.000000"),
+        }
+        output = io.StringIO()
+        with redirect_stdout(output):
+            usersettings.metadata()
+        metadata = json.loads(output.getvalue())
+        for group in ("game", "partition"):
+            fields = [f for f in metadata[group] if f.get("key") in expected]
+            self.assertEqual({f["key"]: (f["section"], f["default"]) for f in fields}, expected)
+        overrides = {key: ("False" if default == "True" else "True" if default == "False" else "12")
+                     for key, (_, default) in expected.items()}
+        legacy = "[Global:/Script/DuneSandbox.SandStormConfig]\n"
+        legacy += "\n".join(f"{key}={value}" for key, value in overrides.items())
+        profile = usersettings.parse_profile_text(legacy)
+        path = usersettings.PROFILE_PATH.parent / "UserGame.ini"
+        usersettings.write_compiled_usergame(path, profile, "DeepDesert_1", "8")
+        for key, value in overrides.items():
+            self.assertEqual(usersettings.read_ini_value(path, expected[key][0], key), value)
+            self.assertIsNone(usersettings.read_ini_value(path, "/Script/DuneSandbox.SandStormConfig", key))
+        self.assertNotIn("CoriolisStormConfigSingleplayer", path.read_text())
+
+    def test_legacy_coriolis_migration_preserves_scope_and_unmanaged_settings(self):
+        old = "/Script/DuneSandbox.SandStormConfig"
+        new = "/Script/DuneSandbox.CoriolisStormConfig"
+        original = f"""[Global:{new}]
+m_bCoriolisTriggerShiftingSands=True
+[Global:{old}]
+; Keep this comment
+m_bCoriolisTriggerShiftingSands=False
+m_bAutoSpawnEnabled=False
+m_CustomWeatherSetting=75
+[Map:DeepDesert_1:{old}]
+m_bCoriolisTriggerShiftingSands=True
+m_bCoriolisTriggerShiftingSands=False
+m_bCoriolisDoesDamage=True
+[Map:DeepDesert_1:{new}Multiplayer]
+m_bCoriolisDoesDamage=False
+m_TotemShortCircuitTimeAfterCoriolis=250
+[Partition:DeepDesert_1:8:{old}]
+m_bCoriolisDoesDamage=True
+[Global:{new}Singleplayer]
+m_bCoriolisDoesDamage=False
+[Engine:{old}]
+m_bCoriolisAutoSpawnEnabled=False
+"""
+        usersettings.PROFILE_PATH.write_text(original)
+        profile = usersettings.read_profile()
+        self.assertEqual(usersettings.PROFILE_PATH.read_text(), original)
+        self.assertEqual(usersettings.profile_global_values(profile)["coriolis_trigger_shifting_sands"], "True")
+        values = usersettings.profile_map_values(profile, "DeepDesert_1")
+        self.assertEqual(values["coriolis_trigger_shifting_sands"], "False")
+        self.assertEqual(values["coriolis_does_damage"], "False")
+        self.assertEqual(usersettings.profile_partition_values(profile, "DeepDesert_1", "8")["coriolis_does_damage"], "True")
+        usersettings.write_profile(profile)
+        migrated = usersettings.PROFILE_PATH.read_text()
+        for line in ("; Keep this comment", "m_bAutoSpawnEnabled=False", "m_CustomWeatherSetting=75",
+                     "m_TotemShortCircuitTimeAfterCoriolis=250", f"[Global:{new}Singleplayer]",
+                     f"[Engine:{old}]", "m_bCoriolisAutoSpawnEnabled=False"):
+            self.assertIn(line, migrated)
+        usersettings.write_profile(usersettings.read_profile())
+        self.assertEqual(usersettings.PROFILE_PATH.read_text(), migrated)
+        usersettings.bulk_save("partition", "DeepDesert_1", "8", _encode_bulk_save_payload({"coriolis_does_damage": "False"}))
+        self.assertNotIn("m_bCoriolisDoesDamage=True", usersettings.PROFILE_PATH.read_text())
+
+    def test_coriolis_advanced_import_keeps_wipe_independent_of_shifting_and_damage(self):
+        content = ("[/Script/DuneSandbox.SandStormConfig]\nm_bCoriolisTriggerShiftingSands=True\n"
+                   "[/Script/DuneSandbox.CoriolisSubsystem]\nm_bIsDbWipeEnabled=False\n")
+        usersettings.profile_game_write_encoded(b64encode(content.encode()).decode())
+        profile = usersettings.read_profile()
+        ini = usersettings.compiled_usergame_ini(profile, "DeepDesert_1", "8")
+        self.assertIn("[/Script/DuneSandbox.CoriolisStormConfig]\nm_bCoriolisTriggerShiftingSands=True", ini)
+        self.assertEqual(ini.count("m_bIsDbWipeEnabled=False"), 2)
+        self.assertNotIn("m_bCoriolisDoesDamage=", ini)
+        self.assertNotIn("m_bCoriolisTriggerShiftingSands", usersettings.client_game_ini(profile, "DeepDesert_1", "8"))
+
     def test_coriolis_restart_metadata_names_its_map_process_scope(self):
         output = io.StringIO()
         with redirect_stdout(output):
@@ -613,25 +704,6 @@ class RetiredModifierAndCoriolisMetadataTests(ProfilePathTestCase):
         rendered = usersettings.compiled_usergame_ini(profile, MAP_NAME)
         self.assertIn("m_CycleStartHour=22", rendered)
         self.assertIn("m_CycleStartMinute=30", rendered)
-
-    def test_landsraad_coriolis_offset_is_exposed_and_kept_on_one_data_line(self):
-        field = usersettings.LANDSRAAD_DATA_FIELDS["landsraad_voting_start_before_coriolis_seconds"]
-        self.assertEqual(field[:2], ("m_VotingPeriodStartBeforeCoriolisCycleInSec", "118800"))
-        self.assertIn("m_VotingPeriodStartBeforeCoriolisCycleInSec=118800", usersettings.LANDSRAAD_DATA_TEMPLATE)
-
-        profile = usersettings.empty_profile()
-        usersettings.set_profile_field(
-            profile,
-            "global",
-            "",
-            "",
-            "landsraad_voting_start_before_coriolis_seconds",
-            "122400",
-        )
-        rendered = usersettings.compiled_usergame_ini(profile, MAP_NAME)
-        data_lines = [line for line in rendered.splitlines() if line.startswith("DedicatedServerData=(")]
-        self.assertEqual(len(data_lines), 1)
-        self.assertIn("m_VotingPeriodStartBeforeCoriolisCycleInSec=122400", data_lines[0])
 
     def test_legacy_dunegamemode_cycle_and_wipe_fields_are_hidden_behind_coriolis(self):
         output = io.StringIO()
@@ -867,6 +939,81 @@ class LandsraadDedicatedSettingsTests(ProfilePathTestCase):
     def native_data(self):
         fixture = Path(__file__).resolve().parents[1] / "tests/fixtures/landsraad-2156652.ini"
         return next(line.split("=", 1)[1] for line in fixture.read_text().splitlines() if line.startswith("DedicatedServerData="))
+
+    def test_independent_cycle_and_linked_schedule_survive_real_materialization(self):
+        root = Path(self._tmpdir.name)
+        marker = root / "restart"
+        with patch.object(usersettings, "LANDSRAAD_RESTART_MARKER_PATH", marker):
+            usersettings.bulk_save("global", "", "", _encode_bulk_save_payload({
+                "landsraad_cycle_duration_seconds": "864000",
+                "landsraad_voting_period_seconds": "117900",
+                "landsraad_suspended_period_seconds": "720",
+                "coriolis_cycle_duration_days": "9",
+            }))
+            self.assertTrue(marker.exists())
+            profile = usersettings.read_profile()
+            values = usersettings.profile_global_values(profile)
+            self.assertEqual(values["landsraad_cycle_duration_seconds"], "864000")
+            self.assertEqual(values["landsraad_follow_coriolis"], "False")
+            for name, partition in (("Overmap", "2"), ("DeepDesert_1", "8"), ("Survival_1", "1")):
+                saved = root / name / "Saved"
+                usersettings.materialize(name, str(saved), partition)
+                custom = (saved / "Config/LinuxServer/ServerCustomSettings.ini").read_text()
+                self.assertIn("m_LandsraadCycleDurationInHoursDedicatedServer=240", custom)
+                game = (saved / "UserSettings/UserGame.ini").read_text()
+                self.assertIn("m_CycleDurationInDays=9", game)
+                self.assertIn("bUseCoriolisReferenceDate=False", game)
+                self.assertIn("m_LandsraadVotingPeriodDurationInSec=117900", game)
+                self.assertIn("m_LandsraadSuspendedPeriodDurationInSeconds=720", game)
+                self.assertNotIn("m_LandsraadCycleDuration", game)
+                self.assertNotIn("m_VotingPeriodStartBeforeCoriolisCycleInSec", game)
+            usersettings.bulk_save("global", "", "", _encode_bulk_save_payload({"landsraad_follow_coriolis": "True"}))
+            linked = usersettings.read_profile()
+            self.assertIn("bUseCoriolisReferenceDate=True", usersettings.compiled_usergame_ini(linked, "Overmap"))
+            self.assertEqual(usersettings.landsraad_hours(linked), "240")
+
+    def test_legacy_schedule_converts_without_losing_native_members(self):
+        for key in ("DedicatedServerData", "Data"):
+            old = ('(m_LandsraadCycleDurationInSeconds=864000,m_VotingPeriodStartBeforeCoriolisCycleInSec=122400,'
+                   'bUseCoriolisReferenceDate=True,m_LandsraadVotingPeriodDurationInSec=118500,'
+                   'm_LandsraadSuspendedPeriodDurationInSeconds=300,Future=(A="a,b",B=2))')
+            profile = usersettings.parse_profile_text(f"[Global:{usersettings.LANDSRAAD_SETTINGS_SECTION}]\n{key}={old}\n")
+            for field in (None, "landsraad_task_goal_amount"):
+                if field:
+                    usersettings.set_profile_field(profile, "global", "", "", field, "120")
+                    profile = usersettings.parse_profile_text(usersettings.serialize_profile(profile))
+                data = usersettings.compiled_usergame_ini(profile, "Overmap")
+                self.assertIn('Future=(A="a,b",B=2)', data)
+                self.assertIn("m_LandsraadVotingPeriodDurationInSec=122100", data)
+                self.assertIn("bUseCoriolisReferenceDate=False", data)
+                self.assertNotIn("m_VotingPeriodStartBeforeCoriolis", data)
+                self.assertNotIn("m_LandsraadCycleDurationInSeconds", data)
+                self.assertEqual(usersettings.landsraad_schedule(profile)[1], "240")
+
+    def test_injected_defaults_and_old_offsets_do_not_override_native_timers(self):
+        data = "(m_LandsraadCycleDurationInSeconds=604800,m_VotingPeriodStartBeforeCoriolisCycleInSec=118800)"
+        profile = usersettings.parse_profile_text(f"[Global:{usersettings.LANDSRAAD_SETTINGS_SECTION}]\nData={data}\n")
+        self.assertEqual(usersettings.profile_global_values(profile)["landsraad_follow_coriolis"], "True")
+        self.assertIsNone(usersettings.landsraad_schedule(profile)[1])
+        saved = Path(self._tmpdir.name) / "Saved"
+        path = saved / "Config/LinuxServer/ServerCustomSettings.ini"
+        path.parent.mkdir(parents=True)
+        path.write_text("[/Script/DuneSandbox.UserServerCustomSettings]\nm_LandsraadCycleDurationInHoursDedicatedServer=264\nKeepMe=Yes\n")
+        usersettings.write_server_custom_settings(saved, profile, "Overmap")
+        self.assertIn("m_LandsraadCycleDurationInHoursDedicatedServer=264", path.read_text())
+        self.assertIn("KeepMe=Yes", path.read_text())
+        data = "(m_LandsraadCycleDurationInSeconds=864000,m_VotingPeriodStartBeforeCoriolisCycleInSec=122400,m_LandsraadVotingPeriodDurationInSec=900)"
+        clean, hours = usersettings.native_landsraad_data(data, "264")
+        self.assertEqual(hours, "264")
+        self.assertEqual(clean, "(m_LandsraadVotingPeriodDurationInSec=900)")
+
+    def test_invalid_schedule_is_rejected_before_saving(self):
+        for changes in ({"landsraad_cycle_duration_seconds": "604801"},
+                        {"landsraad_cycle_duration_seconds": "864000", "landsraad_follow_coriolis": "True"},
+                        {"landsraad_cycle_duration_seconds": "172800", "landsraad_voting_period_seconds": "172500"}):
+            with self.assertRaises(SystemExit):
+                usersettings.bulk_save("global", "", "", _encode_bulk_save_payload(changes))
+        self.assertFalse(usersettings.PROFILE_PATH.exists())
 
     def test_abandon_cooldown_bulk_save_targets_native_struct_and_survives_reload(self):
         marker = usersettings.LANDSRAAD_RESTART_MARKER_PATH

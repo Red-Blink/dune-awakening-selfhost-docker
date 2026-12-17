@@ -35,9 +35,9 @@ type PersistentField = {
 
 const PERSISTENT_FIELDS: PersistentField[] = [
   { id: "landsraad_enabled", label: "Landsraad System", group: "Cycle", type: "boolean" },
-  { id: "landsraad_cycle_duration_seconds", label: "Cycle Duration", group: "Cycle", scale: 86400, suffix: "Days", min: 1, max: 365, step: 0.25 },
-  { id: "landsraad_voting_period_seconds", label: "Voting Period", group: "Cycle", scale: 3600, suffix: "Hours", min: 1 / 60, max: 1680, step: 0.25 },
-  { id: "landsraad_voting_start_before_coriolis_seconds", label: "Voting Starts Before Coriolis", group: "Cycle", scale: 3600, suffix: "Hours (default 33)", min: 0, max: 1680, step: 0.25 },
+  { id: "landsraad_follow_coriolis", label: "Follow Coriolis Schedule", group: "Cycle", type: "boolean" },
+  { id: "landsraad_cycle_duration_seconds", label: "Cycle Duration", group: "Cycle", scale: 86400, suffix: "Days", min: 2, max: 365, step: 0.25 },
+  { id: "landsraad_voting_period_seconds", label: "Voting Period", group: "Cycle", scale: 60, suffix: "Minutes", min: 1, max: 100800, step: 1 },
   { id: "landsraad_suspended_period_seconds", label: "Suspended Period", group: "Cycle", scale: 60, suffix: "Minutes", min: 0, max: 10080, step: 1 },
   { id: "landsraad_term_retention_weeks", label: "Term History Retention", group: "Cycle", suffix: "Weeks", min: 1, max: 52, step: 1 },
   { id: "landsraad_contracts_per_voting_block", label: "Contracts Per Voting Block", group: "Contracts", min: 1, max: 100, step: 1 },
@@ -168,7 +168,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
 
   async function savePersistentRules() {
     const displayRules = persistentDisplayValues(persistentRules);
-    const changedFields = PERSISTENT_FIELDS.filter((field) => persistentDraft[field.id] !== displayRules[field.id]);
+    const changedFields = changedPersistentFields(displayRules, persistentDraft);
     if (!changedFields.length) return;
     const validationError = validatePersistentDraft(persistentDraft, changedFields);
     if (validationError) {
@@ -388,7 +388,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         <div className="landsraad-persistent-heading">
           <div className="landsraad-persistent-copy">
             <h4>Landsraad Modifiers</h4>
-            <p className="muted">Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.</p>
+            <p className="muted">Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.</p>
           </div>
           <div className="landsraad-persistent-status">
             {persistentRestartPending && <span className="badge badge-warn">Pending Restart</span>}
@@ -398,17 +398,18 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         <div className="landsraad-modifier-groups">
           {(["Cycle", "Contracts", "Tasks And Control", "Voting"] as const).map((group) => <fieldset key={group} className="landsraad-modifier-group">
             <legend>{group}</legend>
-            <div className="landsraad-modifier-grid">{PERSISTENT_FIELDS.filter((field) => field.group === group).map((field) => <PersistentSettingControl
+            <div className="landsraad-modifier-grid">{PERSISTENT_FIELDS.filter((field) => field.group === group && showPersistentField(field, persistentDraft)).map((field) => <PersistentSettingControl
               key={field.id}
               field={field}
               disabled={persistentLoading || saving}
               value={persistentDraft[field.id] ?? ""}
               onChange={(value) => setPersistentDraft((current) => ({ ...current, [field.id]: value }))}
             />)}</div>
+            {group === "Cycle" && !persistentLoading && <CycleTiming draft={persistentDraft} />}
           </fieldset>)}
         </div>
         <div className="landsraad-persistent-actions">
-          <span className="muted">Changes apply to every map after a battlegroup restart.</span>
+          <span className="muted">The tables below edit the live term immediately.</span>
           <div>
             {persistentRestartPending && <button className="secondary" disabled={saving} onClick={() => void restartForPersistentRules()}>Restart Battlegroup</button>}
             <button disabled={persistentLoading || saving || !persistentDraftChanged(persistentRules, persistentDraft)} onClick={() => void savePersistentRules()}>{persistentLoading ? "Loading..." : "Save Changes"}</button>
@@ -516,6 +517,31 @@ function PersistentSettingControl({ field, value, disabled, onChange }: { field:
   </label>;
 }
 
+function showPersistentField(field: PersistentField, draft: Record<string, string>) {
+  return field.id !== "landsraad_cycle_duration_seconds" || draft.landsraad_follow_coriolis === "False";
+}
+
+function changedPersistentFields(original: Record<string, string>, draft: Record<string, string>) {
+  return PERSISTENT_FIELDS.filter((field) => showPersistentField(field, draft) && draft[field.id] !== original[field.id]);
+}
+
+function CycleTiming({ draft }: { draft: Record<string, string> }) {
+  const linked = draft.landsraad_follow_coriolis !== "False";
+  const voting = Number(draft.landsraad_voting_period_seconds);
+  const pause = Number(draft.landsraad_suspended_period_seconds);
+  const minutes = voting + (linked ? pause : 0);
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  const offset = [hours && `${hours}h`, remainder && `${remainder}m`].filter(Boolean).join(" ");
+  return <div className="landsraad-cycle-timing muted">
+    {linked
+      ? <span>Disable Follow Coriolis Schedule to set an independent cycle length.</span>
+      : <span>The independent cycle uses the Landsraad reference date. The first term can vary in length.</span>}
+    {draft.landsraad_player_voting_enabled !== "False" && Number.isInteger(minutes) && voting >= 1 && pause >= 0 &&
+      <span>Voting opens <strong>{offset}</strong> {linked ? "before the next Coriolis cycle." : "before the term ends."}</span>}
+  </div>;
+}
+
 function persistentDisplayValues(values: Record<string, string>) {
   const display = { ...values };
   for (const field of PERSISTENT_FIELDS) {
@@ -536,17 +562,23 @@ function persistentStoredValue(field: PersistentField, value: string) {
 
 function persistentDraftChanged(rules: Record<string, string>, draft: Record<string, string>) {
   const displayRules = persistentDisplayValues(rules);
-  return PERSISTENT_FIELDS.some((field) => draft[field.id] !== displayRules[field.id]);
+  return changedPersistentFields(displayRules, draft).length > 0;
 }
 
 function validatePersistentDraft(draft: Record<string, string>, fields: PersistentField[]) {
   for (const field of fields) {
     if (field.type === "boolean") continue;
     const value = Number(draft[field.id]);
-    if (!Number.isFinite(value)) return `${field.label} must be a valid number.`;
+    if (!draft[field.id]?.trim() || !Number.isFinite(value)) return `${field.label} must be a valid number.`;
     if (field.min !== undefined && value < field.min) return `${field.label} must be at least ${formatEditableNumber(field.min)}.`;
     if (field.max !== undefined && value > field.max) return `${field.label} must be at most ${formatEditableNumber(field.max)}.`;
+    if (field.id === "landsraad_cycle_duration_seconds" && !Number.isInteger(value * 24)) return "Set the cycle length in whole hours, for example 7.5 days.";
     if ((field.step || 1) === 1 && !Number.isInteger(value)) return `${field.label} must be a whole number.`;
+  }
+  if (draft.landsraad_follow_coriolis === "False" &&
+      fields.some(({ group }) => group === "Cycle") &&
+      Number(draft.landsraad_voting_period_seconds) + Number(draft.landsraad_suspended_period_seconds) >= Number(draft.landsraad_cycle_duration_seconds) * 1440) {
+    return "Leave time for competition. Voting and suspension together must be shorter than the cycle.";
   }
   return "";
 }

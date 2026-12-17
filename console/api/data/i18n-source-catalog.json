@@ -888,6 +888,7 @@
     "Copy this key now. It will not be shown again.",
     "Core Map",
     "Core World",
+    "Coriolis",
     "Coriolis Coordinator",
     "Coriolis Countdown",
     "Coriolis Seed",
@@ -1119,6 +1120,7 @@
     "Disable",
     "Disable Backups",
     "Disable Failed",
+    "Disable Follow Coriolis Schedule to set an independent cycle length.",
     "Disable Matches",
     "Disable Memory Swap",
     "Disable Regis Tanks",
@@ -1494,6 +1496,7 @@
     "Fluffy Fox",
     "Fluffy Fox Status",
     "FluffyFox Ascension",
+    "Follow Coriolis Schedule",
     "Follows Always On",
     "Follows Disabled",
     "Follows Dynamic",
@@ -1605,6 +1608,7 @@
     "Global",
     "Global Live Tools",
     "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
+    "Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.",
     "Go to self-hosting and create a token.",
     "Grade",
     "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.",
@@ -1900,6 +1904,7 @@
     "Leave blank to use the server default.",
     "Leave empty for now.",
     "Leave on",
+    "Leave time for competition. Voting and suspension together must be shorter than the cycle.",
     "Leave unchecked to keep connected apps running.",
     "Less",
     "Less than 1m",
@@ -3457,6 +3462,7 @@
     "Set every UserGame setting back to its default value",
     "Set every UserGame setting on this tab back to its default value",
     "Set every setting on this tab back to its default value",
+    "Set the cycle length in whole hours, for example 7.5 days.",
     "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
     "Set the position this trade post's terminals install at",
     "Set to 0 to disable wallet alerts.",
@@ -3801,6 +3807,7 @@
     "The game's base backup data may have changed between these versions. Importing anyway can leave a backup that fails to redeploy or loses parts of the base.",
     "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
     "The group entry is marked purchased.",
+    "The independent cycle uses the Landsraad reference date. The first term can vary in length.",
     "The installed version does not match the release tag. Check for a corrected release before retrying.",
     "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
     "The key did not have this permission when the request arrived.",
@@ -3851,6 +3858,7 @@
     "The standard console look.",
     "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
+    "The tables below edit the live term immediately.",
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
     "The token was saved, but the server restart failed. Check the task details and try again.",
     "The tool or service that will use this key.",
@@ -4183,6 +4191,7 @@
     "Volume used",
     "Voting Period",
     "Voting Starts Before Coriolis",
+    "Voting opens",
     "WARN",
     "Wait until server is empty",
     "Wait until the running save or restart of these maps has finished",
@@ -4308,6 +4317,8 @@
     "atobo",
     "base(s) on the source server. Who should own them here?",
     "based on",
+    "before the next Coriolis cycle.",
+    "before the term ends.",
     "change is",
     "change(s) found",
     "changes are",
@@ -9353,7 +9364,7 @@
     "Applied To Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 428,
+        "line": 429,
         "nearby": [
           "Milestone Preset",
           "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
@@ -9492,7 +9503,7 @@
     "Apply Automatically Each Cycle": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 438,
+        "line": 439,
         "nearby": [
           "Level",
           "Reward Threshold",
@@ -9653,7 +9664,7 @@
     "Apply To Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 449,
+        "line": 450,
         "nearby": [
           "Reward levels will appear after the current Landsraad term generates its milestones.",
           "Set All Current Goals",
@@ -12292,6 +12303,30 @@
         ]
       }
     ],
+    "before the next Coriolis cycle.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 541,
+        "nearby": [
+          "The independent cycle uses the Landsraad reference date. The first term can vary in length.",
+          "Voting opens",
+          "before the term ends.",
+          "False"
+        ]
+      }
+    ],
+    "before the term ends.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 541,
+        "nearby": [
+          "Voting opens",
+          "before the next Coriolis cycle.",
+          "False",
+          "True"
+        ]
+      }
+    ],
     "Before You Start": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -14254,18 +14289,6 @@
           "Clear",
           "Data",
           "Compared With This Server"
-        ]
-      }
-    ],
-    "Changes apply to every map after a battlegroup restart.": [
-      {
-        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 411,
-        "nearby": [
-          "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
-          "Pending Restart",
-          "Restart Battlegroup",
-          "Loading..."
         ]
       }
     ],
@@ -18163,7 +18186,7 @@
     "Contribution": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 491,
+        "line": 492,
         "nearby": [
           "Player",
           "Task",
@@ -18447,6 +18470,17 @@
         "nearby": [
           "Large Worlds",
           "Social Hubs"
+        ]
+      }
+    ],
+    "Coriolis": [
+      {
+        "file": "console/web/src/features/maps/modifierTopics.ts",
+        "line": 90,
+        "nearby": [
+          "Other Settings",
+          "Global",
+          "other"
         ]
       }
     ],
@@ -19355,11 +19389,12 @@
     "Cycle Duration": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 38,
+        "line": 39,
         "nearby": [
           "Landsraad System",
+          "Follow Coriolis Schedule",
           "Voting Period",
-          "Voting Starts Before Coriolis"
+          "Suspended Period"
         ]
       }
     ],
@@ -21653,6 +21688,18 @@
           "Enable Failed",
           "Uninstall",
           "Addon Uninstalled"
+        ]
+      }
+    ],
+    "Disable Follow Coriolis Schedule to set an independent cycle length.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 538,
+        "nearby": [
+          "Enabled",
+          "Disabled",
+          "The independent cycle uses the Landsraad reference date. The first term can vary in length.",
+          "Voting opens"
         ]
       }
     ],
@@ -25703,12 +25750,12 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 531,
+        "line": 557,
         "nearby": [
-          "Enabled",
-          "Disabled",
+          "before the next Coriolis cycle.",
+          "before the term ends.",
           "True",
-          "Unknown"
+          "Set the cycle length in whole hours, for example 7.5 days."
         ]
       },
       {
@@ -26798,6 +26845,17 @@
           "Funcom ID",
           "DB Player",
           "Account"
+        ]
+      }
+    ],
+    "Follow Coriolis Schedule": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 38,
+        "nearby": [
+          "Landsraad System",
+          "Cycle Duration",
+          "Voting Period"
         ]
       }
     ],
@@ -28345,11 +28403,12 @@
         "nearby": [
           "Server & Game Mode",
           "Other Settings",
+          "Coriolis",
           "other"
         ]
       }
     ],
-    "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.": [
+    "Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 391,
@@ -28357,7 +28416,7 @@
           "No Landsraad term found in the database.",
           "Landsraad Modifiers",
           "Pending Restart",
-          "Changes apply to every map after a battlegroup restart."
+          "The tables below edit the live term immediately."
         ]
       }
     ],
@@ -32351,7 +32410,7 @@
         "nearby": [
           "None",
           "No Landsraad term found in the database.",
-          "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
+          "Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.",
           "Pending Restart"
         ]
       }
@@ -32361,8 +32420,8 @@
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 37,
         "nearby": [
-          "Cycle Duration",
-          "Voting Period"
+          "Follow Coriolis Schedule",
+          "Cycle Duration"
         ]
       }
     ],
@@ -32886,6 +32945,17 @@
         ]
       }
     ],
+    "Leave time for competition. Voting and suspension together must be shorter than the cycle.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 581,
+        "nearby": [
+          "True",
+          "Set the cycle length in whole hours, for example 7.5 days.",
+          "Unknown"
+        ]
+      }
+    ],
     "Leave unchecked to keep connected apps running.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -32945,7 +33015,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 435,
+        "line": 436,
         "nearby": [
           "Use Current Term Levels",
           "Overall Goal",
@@ -34547,9 +34617,9 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 414,
+        "line": 415,
         "nearby": [
-          "Changes apply to every map after a battlegroup restart.",
+          "The tables below edit the live term immediately.",
           "Restart Battlegroup",
           "Save Changes",
           "Milestone Preset"
@@ -36577,7 +36647,7 @@
     "Milestone Preset": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 424,
+        "line": 425,
         "nearby": [
           "Loading...",
           "Save Changes",
@@ -38181,7 +38251,7 @@
     "No current Landsraad tasks found.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 463,
+        "line": 464,
         "nearby": [
           "Apply To Term",
           "Save",
@@ -38192,7 +38262,7 @@
     "No current reward milestones found.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 478,
+        "line": 479,
         "nearby": [
           "Reward Milestones",
           "Save",
@@ -38455,7 +38525,7 @@
           "Winning Faction",
           "None",
           "Landsraad Modifiers",
-          "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state."
+          "Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date."
         ]
       }
     ],
@@ -39617,7 +39687,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 502,
+        "line": 503,
         "nearby": [
           "Contribution",
           "Save",
@@ -40491,7 +40561,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 438,
+        "line": 439,
         "nearby": [
           "Apply Automatically Each Cycle",
           "ON",
@@ -40757,7 +40827,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 438,
+        "line": 439,
         "nearby": [
           "Reward Threshold",
           "Apply Automatically Each Cycle",
@@ -41502,10 +41572,10 @@
     "other": [
       {
         "file": "console/web/src/features/maps/modifierTopics.ts",
-        "line": 99,
+        "line": 100,
         "nearby": [
-          "Other Settings",
-          "Global"
+          "Global",
+          "Coriolis"
         ]
       }
     ],
@@ -41562,7 +41632,7 @@
           "Progression, Landsraad & Social",
           "Server & Game Mode",
           "Global",
-          "other"
+          "Coriolis"
         ]
       }
     ],
@@ -41581,7 +41651,7 @@
     "Overall Goal": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 434,
+        "line": 435,
         "nearby": [
           "Applied To Term",
           "Use Current Term Levels",
@@ -43046,8 +43116,8 @@
         "line": 394,
         "nearby": [
           "Landsraad Modifiers",
-          "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
-          "Changes apply to every map after a battlegroup restart.",
+          "Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.",
+          "The tables below edit the live term immediately.",
           "Restart Battlegroup"
         ]
       },
@@ -43720,7 +43790,7 @@
     "Player Contribution": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 483,
+        "line": 484,
         "nearby": [
           "Save",
           "No current reward milestones found.",
@@ -49516,10 +49586,10 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 413,
+        "line": 414,
         "nearby": [
           "Pending Restart",
-          "Changes apply to every map after a battlegroup restart.",
+          "The tables below edit the live term immediately.",
           "Loading...",
           "Save Changes"
         ]
@@ -51278,7 +51348,7 @@
     "Reward levels will appear after the current Landsraad term generates its milestones.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 442,
+        "line": 443,
         "nearby": [
           "OFF",
           "Save And Apply",
@@ -51290,7 +51360,7 @@
     "Reward Milestones": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 467,
+        "line": 468,
         "nearby": [
           "Save",
           "No current Landsraad tasks found.",
@@ -51301,7 +51371,7 @@
     "Reward Threshold": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 435,
+        "line": 436,
         "nearby": [
           "Overall Goal",
           "Level",
@@ -52210,7 +52280,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 461,
+        "line": 462,
         "nearby": [
           "Set All Current Goals",
           "Apply To Term",
@@ -52220,7 +52290,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 476,
+        "line": 477,
         "nearby": [
           "No current Landsraad tasks found.",
           "Reward Milestones",
@@ -52230,7 +52300,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 492,
+        "line": 493,
         "nearby": [
           "Task",
           "Contribution",
@@ -52284,7 +52354,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 440,
+        "line": 441,
         "nearby": [
           "ON",
           "OFF",
@@ -52432,7 +52502,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 414,
+        "line": 415,
         "nearby": [
           "Restart Battlegroup",
           "Loading...",
@@ -56116,7 +56186,7 @@
     "Set All Current Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 448,
+        "line": 449,
         "nearby": [
           "Save And Apply",
           "Reward levels will appear after the current Landsraad term generates its milestones.",
@@ -56245,10 +56315,22 @@
         ]
       }
     ],
+    "Set the cycle length in whole hours, for example 7.5 days.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 575,
+        "nearby": [
+          "False",
+          "True",
+          "Leave time for competition. Voting and suspension together must be shorter than the cycle.",
+          "Unknown"
+        ]
+      }
+    ],
     "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 425,
+        "line": 426,
         "nearby": [
           "Save Changes",
           "Milestone Preset",
@@ -59547,8 +59629,8 @@
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 41,
         "nearby": [
+          "Cycle Duration",
           "Voting Period",
-          "Voting Starts Before Coriolis",
           "Term History Retention",
           "Contracts Per Voting Block"
         ]
@@ -59938,7 +60020,7 @@
     "Task": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 488,
+        "line": 489,
         "nearby": [
           "Player Contribution",
           "Player",
@@ -60445,7 +60527,7 @@
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 42,
         "nearby": [
-          "Voting Starts Before Coriolis",
+          "Voting Period",
           "Suspended Period",
           "Contracts Per Voting Block",
           "Maximum Active Contracts"
@@ -61278,6 +61360,18 @@
         ]
       }
     ],
+    "The independent cycle uses the Landsraad reference date. The first term can vary in length.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 539,
+        "nearby": [
+          "Disabled",
+          "Disable Follow Coriolis Schedule to set an independent cycle length.",
+          "Voting opens",
+          "before the next Coriolis cycle."
+        ]
+      }
+    ],
     "The key did not have this permission when the request arrived.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
@@ -61870,6 +61964,18 @@
           "Congratulations",
           "The server was installed successfully. The full console is ready to open.",
           "Setup completed successfully. The server has been redeployed and the full console is still available."
+        ]
+      }
+    ],
+    "The tables below edit the live term immediately.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 412,
+        "nearby": [
+          "Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.",
+          "Pending Restart",
+          "Restart Battlegroup",
+          "Loading..."
         ]
       }
     ],
@@ -63646,11 +63752,12 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 531,
+        "line": 557,
         "nearby": [
-          "Disabled",
+          "before the term ends.",
           "False",
-          "Unknown"
+          "Set the cycle length in whole hours, for example 7.5 days.",
+          "Leave time for competition. Voting and suspension together must be shorter than the cycle."
         ]
       },
       {
@@ -65553,7 +65660,7 @@
     "Use Current Term Levels": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 429,
+        "line": 430,
         "nearby": [
           "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
           "Applied To Term",
@@ -66553,25 +66660,25 @@
         ]
       }
     ],
-    "Voting Period": [
+    "Voting opens": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 39,
+        "line": 541,
         "nearby": [
-          "Landsraad System",
-          "Cycle Duration",
-          "Voting Starts Before Coriolis",
-          "Suspended Period"
+          "Disable Follow Coriolis Schedule to set an independent cycle length.",
+          "The independent cycle uses the Landsraad reference date. The first term can vary in length.",
+          "before the next Coriolis cycle.",
+          "before the term ends."
         ]
       }
     ],
-    "Voting Starts Before Coriolis": [
+    "Voting Period": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 40,
         "nearby": [
+          "Follow Coriolis Schedule",
           "Cycle Duration",
-          "Voting Period",
           "Suspended Period",
           "Term History Retention"
         ]

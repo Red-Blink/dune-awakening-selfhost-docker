@@ -256,6 +256,35 @@ test("all supported native Custom Settings are public, bounded by the explicit a
   }
 });
 
+test("Coriolis listings prefer native values over legacy keys per game scope, including resets", () => {
+  const files = fixture();
+  const path = join(files.generatedDir, "gameplay-profile.ini");
+  try {
+    writeFileSync(path, [
+      "[Global:/Script/DuneSandbox.SandStormConfig]",
+      "m_bCoriolisTriggerShiftingSands=True", "m_bCoriolisDoesDamage=True", "m_bAutoSpawnEnabled=False",
+      "[Global:/Script/DuneSandbox.CoriolisStormConfigMultiplayer]", "m_bCoriolisDoesDamage=False",
+      "[Map:DeepDesert_1:/Script/DuneSandbox.CoriolisStormConfig]",
+      "m_bCoriolisAutoSpawnEnabled=False", "m_bCoriolisTriggerShiftingSands=False",
+      "[Map:DeepDesert_1:/Script/DuneSandbox.SandStormConfig]", "m_bCoriolisTriggerShiftingSands=True",
+      "[Partition:DeepDesert_1:8:/Script/DuneSandbox.CoriolisStormConfigMultiplayer]", "m_bCoriolisDoesDamage=True",
+      "[Partition:DeepDesert_1:9:/Script/DuneSandbox.SandStormConfig]", "m_bCoriolisDoesDamage=True",
+      "[Global:/Script/DuneSandbox.CoriolisStormConfigSingleplayer]", "m_bCoriolisDoesDamage=True",
+      "[Engine:/Script/DuneSandbox.SandStormConfig]", "m_bCoriolisDoesDamage=True"
+    ].join("\n"));
+    const { modifierGroups } = readPublicModifierMetadata(path);
+    assert.equal(modifierGroups.length, 4);
+    assert.deepEqual(modifierGroups.find(g => g.scope === "global").modifiers,
+      { "Automatic Sandstorms": "Disabled", "Coriolis Shifting Sands": "Enabled" });
+    assert.deepEqual(modifierGroups.find(g => g.scope === "map").modifiers, { "Automatic Coriolis Storms": "Disabled" });
+    for (const id of [8, 9]) {
+      assert.deepEqual(modifierGroups.find(g => g.partitionId === id).modifiers, { "Coriolis Storm Damage": "Enabled" });
+    }
+  } finally {
+    files.cleanup();
+  }
+});
+
 test("native Custom Settings share existing global/map/partition groups and preserve zero values", () => {
   const files = fixture();
   const path = join(files.generatedDir, "gameplay-profile.ini");
