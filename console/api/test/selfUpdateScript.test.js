@@ -511,6 +511,7 @@ async function updateToRelease({ targetHasSecretsLibrary }) {
     "docker-compose.web.yml",
     "runtime/scripts/self-update.sh",
     "runtime/scripts/compose-project.sh",
+    "runtime/scripts/read-settings.sh",
     "runtime/scripts/http-rate-limit.py",
     "runtime/scripts/lib/secrets.sh",
     "runtime/scripts/lib/secrets_aead.py"
