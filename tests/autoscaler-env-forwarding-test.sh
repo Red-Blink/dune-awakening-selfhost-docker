@@ -124,7 +124,7 @@ launch start-coriolis-coordinator.sh POSTGRES_PORT=25432 DUNE_PSQL_TRANSPORT=exe
 # what it was given -- the real one never returns.
 fg_root="$test_root/foreground"
 mkdir -p "$fg_root/runtime/scripts"
-cp "$repo_root/runtime/scripts/dune" "$repo_root/runtime/scripts/compose-project.sh" \
+cp "$repo_root/runtime/scripts/read-settings.sh" "$repo_root/runtime/scripts/dune" "$repo_root/runtime/scripts/compose-project.sh" \
   "$fg_root/runtime/scripts/"
 cat > "$fg_root/runtime/scripts/autoscaler.sh" <<'STUB'
 #!/usr/bin/env bash

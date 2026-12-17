@@ -1,6 +1,6 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, open, rename, unlink } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 
 export function clampInt(value, fallback, min, max) {
@@ -10,11 +10,19 @@ export function clampInt(value, fallback, min, max) {
 }
 
 export function writeJsonAtomic(file, value, mode = 0o600, { pretty = true } = {}) {
-  mkdirSync(dirname(file), { recursive: true });
-  const temporaryPath = `${file}.${process.pid}.tmp`;
   const json = pretty ? JSON.stringify(value, null, 2) : JSON.stringify(value);
-  writeFileSync(temporaryPath, `${json}\n`, { mode });
-  renameSync(temporaryPath, file);
+  writeTextAtomic(file, json + "\n", mode);
+}
+
+export function writeTextAtomic(file, text, mode = 0o600) {
+  mkdirSync(dirname(file), { recursive: true });
+  const temporaryPath = file + "." + process.pid + "." + randomUUID() + ".tmp";
+  try {
+    writeFileSync(temporaryPath, text, { mode, flag: "wx" });
+    renameSync(temporaryPath, file);
+  } finally {
+    rmSync(temporaryPath, { force: true });
+  }
 }
 
 // Async, non-blocking, durable atomic JSON write: write a uniquely-named temp

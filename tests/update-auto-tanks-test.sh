@@ -8,7 +8,7 @@ trap 'rm -rf "$test_root"' EXIT
 
 project="$test_root/project"
 mkdir -p "$project/runtime/scripts/lib" "$project/runtime/generated" "$test_root/bin" "$test_root/state"
-for file in update.sh runtime-env.sh host-file-ownership.sh env-file.sh memory-swap-common.sh compose-project.sh steamcmd-signals.sh fls-signals.sh; do
+for file in update.sh read-settings.sh runtime-env.sh host-file-ownership.sh env-file.sh memory-swap-common.sh compose-project.sh steamcmd-signals.sh fls-signals.sh; do
   cp "$repo_root/runtime/scripts/$file" "$project/runtime/scripts/$file"
 done
 for file in ports.sh secrets.sh secrets_aead.py; do

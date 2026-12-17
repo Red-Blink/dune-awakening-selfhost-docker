@@ -205,7 +205,8 @@ test("tiers: owner and admin may read Realtime Data, moderators and below may no
 
 test("the stream re-checks the key while it is open", () => {
   const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
-  const route = source.slice(source.indexOf("function realtimeStreamRoute"), source.indexOf("async function apiKeyCreateRoute"));
+  const route = source.slice(source.indexOf("function streamAccess(req)"), source.indexOf("async function apiKeyCreateRoute"));
+  assert.match(route, /const may = streamAccess\(req\)/);
   assert.match(route, /apiKeys\.authenticate\(req\)/);
   assert.match(route, /stillAllowed: \(\) => may\("realtime:read"\)/);
   assert.match(route, /allowPlayers: \(\) => may\("players:read"\)/);
@@ -286,9 +287,10 @@ test("the stock Compose file and .env.example pass the agent address through", (
 
 test("the stream recheck does not renew a browser session; the audit entry has no session id", () => {
   const server = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
-  const start = server.indexOf("function realtimeStreamRoute");
-  const end = server.indexOf("\n}\n", start);
-  assert.ok(start >= 0 && end > start, "stream route boundaries must be found");
+  const start = server.indexOf("function streamAccess(req)");
+  const routeStart = server.indexOf("function realtimeStreamRoute", start);
+  const end = server.indexOf("\n}\n", routeStart);
+  assert.ok(start >= 0 && routeStart > start && end > routeStart, "stream access and route boundaries must be found");
   const body = server.slice(start, end + 2);
   assert.doesNotMatch(body, /readSession/, "the recheck must not slide the session expiry");
   assert.match(body, /peekSession/);

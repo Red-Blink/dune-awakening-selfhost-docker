@@ -393,6 +393,10 @@ ensure_postgres_running() {
 }
 
 config_value() {
+  if [[ $2 == SERVER_TITLE && -r $1 ]]; then
+    ( . runtime/scripts/read-settings.sh "$1" SERVER_TITLE )
+    return
+  fi
   local file="$1"
   local key="$2"
 
@@ -3713,7 +3717,7 @@ load_auto_state() {
 
   if [ -r "$AUTO_STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$AUTO_STATE_FILE"
+    . runtime/scripts/read-settings.sh "$AUTO_STATE_FILE"
   fi
 
   DB_AUTO_BACKUP_ENABLED="${DB_AUTO_BACKUP_ENABLED:-0}"
@@ -4167,7 +4171,7 @@ load_system_auto_state() {
   SYSTEM_AUTO_ANCHOR_EPOCH=0
   if [ -r "$SYSTEM_AUTO_STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$SYSTEM_AUTO_STATE_FILE"
+    . runtime/scripts/read-settings.sh "$SYSTEM_AUTO_STATE_FILE"
   fi
   validate_backup_time "$SYSTEM_AUTO_TIME" || SYSTEM_AUTO_TIME="04:30"
   validate_interval_hours "$SYSTEM_AUTO_INTERVAL_HOURS" || SYSTEM_AUTO_INTERVAL_HOURS=24
@@ -4217,7 +4221,7 @@ load_system_auto_last_run() {
   SYSTEM_AUTO_LAST_MESSAGE=""
   SYSTEM_AUTO_LAST_ARCHIVE=""
   # shellcheck disable=SC1090
-  [ ! -r "$SYSTEM_AUTO_LAST_RUN_FILE" ] || . "$SYSTEM_AUTO_LAST_RUN_FILE"
+  [ ! -r "$SYSTEM_AUTO_LAST_RUN_FILE" ] || . runtime/scripts/read-settings.sh "$SYSTEM_AUTO_LAST_RUN_FILE"
   [[ "$SYSTEM_AUTO_LAST_RUN_EPOCH" =~ ^[0-9]{1,11}$ ]] || SYSTEM_AUTO_LAST_RUN_EPOCH=0
 }
 

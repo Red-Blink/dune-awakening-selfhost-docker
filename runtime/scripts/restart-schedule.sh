@@ -5,8 +5,8 @@ cd "$(dirname "$0")/../.."
 ROOT_DIR="$(pwd)"
 HOST_ROOT_DIR="${DUNE_HOST_REPO_ROOT:-$ROOT_DIR}"
 
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 source runtime/scripts/runtime-env.sh
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
@@ -146,7 +146,7 @@ read_state() {
   DUNE_SCHEDULED_RESTART_TIMER_INSTALLED=""
   if [ -f "$STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$STATE_FILE"
+    . runtime/scripts/read-settings.sh "$STATE_FILE"
   fi
 }
 

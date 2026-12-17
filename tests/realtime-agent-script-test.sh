@@ -48,6 +48,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/runtime/scripts" "$work/bin"
 cp "$repo_root/runtime/scripts/realtime-agent.sh" "$work/runtime/scripts/"
+cp "$repo_root/runtime/scripts/read-settings.sh" "$work/runtime/scripts/"
 cp "$repo_root/docker-compose.realtime-agent.yml" "$work/"
 
 calls="$work/docker-calls"

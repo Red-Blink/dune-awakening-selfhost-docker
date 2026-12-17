@@ -118,6 +118,7 @@ seed_repo_tree() {
   cp runtime/scripts/db.sh "$root/runtime/scripts/db.sh"
   cp runtime/scripts/host-file-ownership.sh "$root/runtime/scripts/host-file-ownership.sh"
   [ ! -f runtime/scripts/env-file.sh ] || cp runtime/scripts/env-file.sh "$root/runtime/scripts/env-file.sh"
+  cp runtime/scripts/read-settings.sh "$root/runtime/scripts/"
   [ ! -f runtime/scripts/battlegroup-identity.sh ] || cp runtime/scripts/battlegroup-identity.sh "$root/runtime/scripts/battlegroup-identity.sh"
 
   cat > "$root/.env" <<EOF

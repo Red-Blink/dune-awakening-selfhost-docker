@@ -136,8 +136,8 @@ test("the system backup routes carry their own write-shaped actions", () => {
   assert.equal(isReadAction(create), false);
   assert.notEqual(download, "backups:read");
 
-  // The plain database download is deliberately untouched.
-  assert.equal(actionForRoute("/api/backups/dune-db-20260830-120000.dump/download", "GET"), "backups:read");
+  // A database archive and a system archive have independent permissions.
+  assert.equal(actionForRoute("/api/backups/dune-db-20260830-120000.dump/download", "GET"), "backups:download-database");
   // And listing system backups is a genuine read.
   assert.equal(actionForRoute("/api/backups/system", "GET"), "backups:read");
 });

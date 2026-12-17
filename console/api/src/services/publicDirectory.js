@@ -1,3 +1,4 @@
+import { unquoteEnv } from "./envFile.js";
 import {
   chmodSync,
   existsSync,
@@ -199,9 +200,9 @@ const PUBLIC_MODIFIER_SETTINGS = new Map([
   publicModifier("/Script/DuneSandbox.ResourceNodeSpawner", "m_ResourceSpawnChance", "Resource Node Chance", "1.0", "ratioPercent"),
   publicModifier("/Script/DuneSandbox.SandStormConfig", "m_bAutoSpawnEnabled", "Automatic Sandstorms", "True", "boolean"),
   publicModifier("/Script/DuneSandbox.SandStormConfig", "m_bSandStormDebrisEnabled", "Sandstorm Debris", "True", "boolean"),
-  publicModifier("/Script/DuneSandbox.SandStormConfig", "m_bCoriolisAutoSpawnEnabled", "Automatic Coriolis Storms", "True", "boolean"),
-  publicModifier("/Script/DuneSandbox.SandStormConfig", "m_bCoriolisDoesDamage", "Coriolis Storm Damage", "False", "boolean"),
-  publicModifier("/Script/DuneSandbox.SandStormConfig", "m_bCoriolisTriggerShiftingSands", "Coriolis Shifting Sands", "False", "boolean"),
+  publicModifier("/Script/DuneSandbox.CoriolisStormConfig", "m_bCoriolisAutoSpawnEnabled", "Automatic Coriolis Storms", "True", "boolean"),
+  publicModifier("/Script/DuneSandbox.CoriolisStormConfigMultiplayer", "m_bCoriolisDoesDamage", "Coriolis Storm Damage", "False", "boolean"),
+  publicModifier("/Script/DuneSandbox.CoriolisStormConfig", "m_bCoriolisTriggerShiftingSands", "Coriolis Shifting Sands", "False", "boolean"),
   publicModifier("/Script/DuneSandbox.CoriolisSubsystem", "m_CycleDurationInDays", "Coriolis Cycle", "7", "days"),
   publicModifier("/Script/DuneSandbox.CoriolisSubsystem", "m_bIsDbWipeEnabled", "Coriolis Database Wipe", "True", "boolean"),
   publicModifier("/Script/DuneSandbox.BuildingSettings", "m_MaxNumLandclaimSegments", "Landclaim Segments", "6", "number"),
@@ -1274,24 +1275,51 @@ export function readPublicModifiers(path) {
   return readPublicModifierMetadata(path).modifiers;
 }
 
-export function readPublicModifierMetadata(path, { repoRoot = "" } = {}) {
-  if (!existsSync(path)) return { modifiers: {}, modifierGroups: [] };
-  const collected = new Map();
-  const grouped = new Map();
+// The public directory reads the saved profile directly, before usersettings
+// has had a chance to migrate it. Resolve conflicts before filtering defaults.
+const CORIOLIS_SECTIONS = new Map([
+  ["m_bCoriolisAutoSpawnEnabled", "/Script/DuneSandbox.CoriolisStormConfig"],
+  ["m_bCoriolisTriggerShiftingSands", "/Script/DuneSandbox.CoriolisStormConfig"],
+  ["m_bCoriolisDoesDamage", "/Script/DuneSandbox.CoriolisStormConfigMultiplayer"]
+]);
+
+function* publicModifierEntries(path) {
+  const storm = new Map();
   let scope = publicModifierScope("");
+  let gameScope = false;
   for (const rawLine of readFileSync(path, "utf8").split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith("[") && line.endsWith("]")) {
       scope = publicModifierScope(line.slice(1, -1));
+      gameScope = /^\[(Global|Map|Partition):/.test(line);
       continue;
     }
     if (!line || line.startsWith(";") || line.startsWith("#")) continue;
     const equals = line.indexOf("=");
     if (equals < 1) continue;
     const key = line.slice(0, equals).trim();
-    const setting = PUBLIC_MODIFIER_SETTINGS.get(publicModifierKey(scope.section, key));
+    const section = CORIOLIS_SECTIONS.get(key);
+    const setting = PUBLIC_MODIFIER_SETTINGS.get(publicModifierKey(section || scope.section, key));
     if (!setting) continue;
     const value = line.slice(equals + 1).trim().replace(/^"|"$/g, "");
+    if (!section) {
+      yield { scope, setting, value };
+      continue;
+    }
+    if (!gameScope) continue;
+    const native = scope.section === section;
+    if (!native && scope.section !== "/Script/DuneSandbox.SandStormConfig") continue;
+    const id = JSON.stringify([scope.scope, scope.map, scope.partitionId, key]);
+    if (native || !storm.get(id)?.native) storm.set(id, { scope, setting, value, native });
+  }
+  yield* storm.values();
+}
+
+export function readPublicModifierMetadata(path, { repoRoot = "" } = {}) {
+  if (!existsSync(path)) return { modifiers: {}, modifierGroups: [] };
+  const collected = new Map();
+  const grouped = new Map();
+  for (const { scope, setting, value } of publicModifierEntries(path)) {
     if (!value || publicModifierValuesEqual(value, setting.defaultValue, setting.format)) continue;
     const formatted = formatPublicModifierValue(value, setting.format);
     if (!formatted) continue;
@@ -1692,12 +1720,7 @@ function readEnvFile(path) {
     const index = line.indexOf("=");
     if (index <= 0) continue;
     const key = line.slice(0, index).trim();
-    let value = line.slice(index + 1).trim();
-    if (
-      (value.startsWith("\"") && value.endsWith("\"")) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) value = value.slice(1, -1);
-    out[key] = value;
+    out[key] = unquoteEnv(line.slice(index + 1).trim());
   }
   return out;
 }

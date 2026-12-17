@@ -37,6 +37,7 @@ export type ScopeCatalogEntry = {
   // False for `logs`, which has no write action at all, and for `updates`,
   // whose write actions are denied to keys -- the UI renders a two-segment
   // None/Read control for such a namespace.
+  explicitActions?: string[];
   supportsWrite: boolean;
 };
 
@@ -129,7 +130,7 @@ export function scopeValueOf(scopes: ApiKeyScopes, namespace: string): ScopeValu
 export function selectedActions(scopes: ApiKeyScopes, entry: ScopeCatalogEntry): string[] {
   const value = scopeValueOf(scopes, entry.namespace);
   if (Array.isArray(value)) return value;
-  if (value === "write") return grantableActions(entry);
+  if (value === "write") return grantableActions(entry).filter(action => !entry.explicitActions?.includes(action));
   if (value === "read") return [...entry.readActions];
   return [];
 }

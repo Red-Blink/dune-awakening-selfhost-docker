@@ -60,7 +60,7 @@ export function matchAction(pattern, action) {
   // A name this catalog used to have. Checked LAST so it can never shadow a
   // live action. See REMOVED_ACTION_ALIASES in actions.js for why a split
   // cannot simply delete the old name.
-  const successors = REMOVED_ACTION_ALIASES[pattern];
+  const successors = Object.hasOwn(REMOVED_ACTION_ALIASES, pattern) ? REMOVED_ACTION_ALIASES[pattern] : null;
   if (successors) return successors.includes(action);
   return false;
 }
@@ -74,7 +74,7 @@ export function deprecatedActions(docs) {
       const patterns = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
       for (const pattern of patterns) {
         if (typeof pattern !== "string") continue;
-        if (REMOVED_ACTION_ALIASES[pattern]) found.push({ tier, pattern, successors: [...REMOVED_ACTION_ALIASES[pattern]] });
+        if (Object.hasOwn(REMOVED_ACTION_ALIASES, pattern)) found.push({ tier, pattern, successors: [...REMOVED_ACTION_ALIASES[pattern]] });
       }
     }
   }
@@ -102,12 +102,24 @@ export function invalidActionPattern(value) {
   return null;
 }
 
+// Backup files can replace the whole installation. A stored wildcard or a key
+// using the owner tier internally must never delegate this operation.
+export const OWNER_BACKUP_ACTIONS = new Set([
+  "backups:import", "backups:restore", "backups:import-system", "backups:restore-system"
+]);
+
 export function evaluate(session, action, policies = null) {
+  // A wildcard in an existing policy must not override a prior read denial.
+  if (action === "backups:download-database" && !evaluate(session, "backups:read", policies)) return false;
   // No action to check — public route
   if (!action) return true;
 
   const tier = resolveSessionTier(session);
   if (!tier) return false;
+  if (OWNER_BACKUP_ACTIONS.has(action) && (tier !== "owner" || session.apiKeyId)) return false;
+  // Older delegated policies can contain backups:* or *. A database download
+  // needs a deliberate grant in addition to the existing read permission.
+  const requireExactGrant = action === "backups:download-database" && tier !== "owner";
 
   const policy = getPolicy(tier, policies);
   if (!policy) return false;
@@ -121,7 +133,7 @@ export function evaluate(session, action, policies = null) {
     for (const pattern of actions) {
       if (matchAction(pattern, action)) {
         if (effect === "Deny") return false;
-        if (effect === "Allow") allowed = true;
+        if (effect === "Allow" && (!requireExactGrant || pattern === action)) allowed = true;
       }
     }
   }
@@ -793,7 +805,9 @@ export const DEFAULT_POLICIES = {
         "addons:testing",  // Addon Testing is limited to owner and admin browser sessions (canTestAddons in server.js)
         "realtime:read",   // upstream v1.4.51 grants admin the realtime feed; read is its only action
       ]},
-      { Effect: "Deny", Action: CROWN_JEWEL_DENY_ACTIONS }
+      // A database download needs a deliberate grant on top of backup read access;
+      // the default admin tier does not hold it (denies win).
+      { Effect: "Deny", Action: [...CROWN_JEWEL_DENY_ACTIONS, "backups:download-database"] }
     ]
   },
 

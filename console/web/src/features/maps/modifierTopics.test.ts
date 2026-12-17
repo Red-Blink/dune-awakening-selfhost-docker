@@ -32,6 +32,14 @@ describe("modifier topics", () => {
     expect(modifierTopicFor(field({ section: "ConsoleVariables" }))).toBe("server");
   });
 
+  it("keeps the shared and multiplayer storm overrides with the cycle controls", () => {
+    for (const section of ["CoriolisSubsystem", "CoriolisStormConfig", "CoriolisStormConfigMultiplayer"]) {
+      const setting = field({ section: "/Script/DuneSandbox." + section });
+      expect(fieldCategory(setting)).toBe("Coriolis");
+      expect(modifierTopicFor(setting)).toBe("storms");
+    }
+  });
+
   it("keeps a category it does not know under Other Settings instead of dropping it", () => {
     expect(modifierTopicFor(field({ category: "Brand New Category" }))).toBe("other");
   });

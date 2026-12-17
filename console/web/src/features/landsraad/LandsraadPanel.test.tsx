@@ -8,7 +8,7 @@ import { LandsraadPanel } from "./LandsraadPanel";
 vi.mock("../../api/admin", () => ({ adminApi: {
   landsraad: vi.fn(), landsraadMilestonePreset: vi.fn(), setLandsraadTaskGoal: vi.fn(), setLandsraadPlayerContribution: vi.fn()
 } }));
-vi.mock("../../api/maps", () => ({ mapsApi: { userSettingsValues: vi.fn(), userSettingsRestartPending: vi.fn() } }));
+vi.mock("../../api/maps", () => ({ mapsApi: { userSettingsValues: vi.fn(), saveUserSettings: vi.fn(), userSettingsRestartPending: vi.fn() } }));
 vi.mock("../../api/players", () => ({ playersApi: { listAll: vi.fn() } }));
 
 function overview(overrides: Partial<LandsraadOverview> = {}): LandsraadOverview {
@@ -44,6 +44,52 @@ beforeEach(() => {
 });
 
 const PLACEHOLDER = "/images/items/image-unavailable.png";
+
+describe("Landsraad schedule", () => {
+  async function openSchedule() {
+    vi.mocked(mapsApi.userSettingsValues).mockResolvedValue({ stdout: [
+      "landsraad_follow_coriolis\tTrue", "landsraad_cycle_duration_seconds\t604800",
+      "landsraad_voting_period_seconds\t118500", "landsraad_suspended_period_seconds\t300",
+      "landsraad_player_voting_enabled\tTrue"
+    ].join("\n") } as never);
+    vi.mocked(mapsApi.saveUserSettings).mockResolvedValue({ task: { status: "succeeded" } } as never);
+    renderPanel();
+    await screen.findByText("33h");
+    return within(screen.getByRole("group", { name: "Cycle" }));
+  }
+
+  it("uses minutes for exact voting times and omits the hidden independent duration", async () => {
+    const cycle = await openSchedule();
+    expect(cycle.queryByLabelText(/Cycle Duration/)).toBeNull();
+    expect(cycle.queryByLabelText(/Voting Starts Before/)).toBeNull();
+    const toggle = cycle.getByLabelText("Follow Coriolis Schedule");
+    fireEvent.change(toggle, { target: { value: "False" } });
+    expect(cycle.getByText("32h 55m")).toBeTruthy();
+    fireEvent.change(cycle.getByLabelText(/Cycle Duration/), { target: { value: "10" } });
+    fireEvent.change(toggle, { target: { value: "True" } });
+    fireEvent.change(cycle.getByLabelText(/Voting Period/), { target: { value: "90" } });
+    expect(cycle.getByText("1h 35m")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(mapsApi.saveUserSettings).toHaveBeenCalledWith({
+      scope: "global", restart: false, values: { landsraad_voting_period_seconds: "5400" }
+    }));
+  });
+
+  it("saves an independent ten-day term and blocks a voting window longer than the cycle", async () => {
+    const cycle = await openSchedule();
+    fireEvent.change(cycle.getByLabelText("Follow Coriolis Schedule"), { target: { value: "False" } });
+    fireEvent.change(cycle.getByLabelText(/Cycle Duration/), { target: { value: "10" } });
+    const voting = cycle.getByLabelText(/Voting Period/);
+    fireEvent.change(voting, { target: { value: "14400" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(mapsApi.saveUserSettings).not.toHaveBeenCalled();
+    fireEvent.change(voting, { target: { value: "1975" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(mapsApi.saveUserSettings).toHaveBeenCalledWith({
+      scope: "global", restart: false, values: { landsraad_follow_coriolis: "False", landsraad_cycle_duration_seconds: "864000" }
+    }));
+  });
+});
 
 describe("LandsraadPanel drafts", () => {
   it("keeps a failed goal draft and preserves other rows while saving a goal", async () => {

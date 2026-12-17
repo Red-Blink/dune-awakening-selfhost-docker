@@ -5,8 +5,8 @@ cd "$(dirname "$0")/../.."
 ROOT_DIR="$(pwd)"
 HOST_ROOT_DIR="${DUNE_HOST_REPO_ROOT:-$ROOT_DIR}"
 
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 . runtime/scripts/runtime-env.sh
 . runtime/scripts/steamcmd-signals.sh
 
@@ -245,7 +245,7 @@ read_auto_state() {
   DUNE_AUTO_UPDATE_MANAGE_TANKS=0
   if [ -f "$AUTO_STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$AUTO_STATE_FILE"
+    . runtime/scripts/read-settings.sh "$AUTO_STATE_FILE"
   fi
 }
 
@@ -638,12 +638,12 @@ handle_auto_update() {
       echo "Manage Regis Tanks:   ${DUNE_AUTO_UPDATE_MANAGE_TANKS:-0}"
       if [ -f "$AUTO_TANKS_FILE" ]; then
         # shellcheck disable=SC1090
-        . "$AUTO_TANKS_FILE"
+        . runtime/scripts/read-settings.sh "$AUTO_TANKS_FILE"
         echo "Regis Tanks restore:  pending (disabled for game build ${DUNE_AUTO_TANKS_BUILD:-unknown}, waiting for a Dune Docker update after ${DUNE_AUTO_TANKS_BASE_VERSION:-unknown})"
       fi
       if [ -f "$AUTO_PENDING_FILE" ]; then
         # shellcheck disable=SC1090
-        . "$AUTO_PENDING_FILE"
+        . runtime/scripts/read-settings.sh "$AUTO_PENDING_FILE"
         echo "Pending build:        ${DUNE_AUTO_UPDATE_PENDING_BUILD:-unknown}"
         echo "Pending since:        ${DUNE_AUTO_UPDATE_PENDING_SINCE:-unknown}"
       fi
@@ -897,7 +897,7 @@ auto_tanks_followup() {
   # shellcheck disable=SC2034
   local DUNE_AUTO_TANKS_SINCE="" DUNE_AUTO_TANKS_CONSOLE_INSTALL_PENDING=""
   # shellcheck disable=SC1090
-  . "$AUTO_TANKS_FILE"
+  . runtime/scripts/read-settings.sh "$AUTO_TANKS_FILE"
 
   auto_tanks_state || state_rc=$?
   if [ "$state_rc" -eq 0 ]; then
@@ -1004,7 +1004,7 @@ run_auto_update_policy() {
   sent_checkpoints=""
   if [ -f "$AUTO_PENDING_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$AUTO_PENDING_FILE"
+    . runtime/scripts/read-settings.sh "$AUTO_PENDING_FILE"
     if [ "${DUNE_AUTO_UPDATE_PENDING_BUILD:-}" = "$remote_build" ]; then
       first_seen="${DUNE_AUTO_UPDATE_PENDING_SINCE:-$now}"
       sent_checkpoints="${DUNE_AUTO_UPDATE_PENDING_SENT:-}"

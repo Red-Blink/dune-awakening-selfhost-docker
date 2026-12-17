@@ -19,7 +19,7 @@ if [ "${DUNE_RUNTIME_PERMISSIONS_REPAIRED:-0}" != "1" ]; then
   export DUNE_RUNTIME_PERMISSIONS_REPAIRED=1
 fi
 
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 source runtime/scripts/host-paths.sh
 source runtime/scripts/runtime-env.sh
 

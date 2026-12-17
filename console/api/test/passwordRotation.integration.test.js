@@ -105,7 +105,7 @@ async function waitForStepAfter(step) {
   }
 }
 
-test("rotating the password revokes other password sessions but keeps the acting one", async () => {
+test("rotating the password ends every password session, the acting one included", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "pw-rotation-e2e-"));
   const console = startConsole(port, tempDir);
@@ -124,13 +124,14 @@ test("rotating the password revokes other password sessions but keeps the acting
     });
     assert.equal(rotate.status, 200);
     const rotateBody = await rotate.json();
-    assert.equal(rotateBody.sessionsRevoked, 1, "exactly the sibling session B is revoked");
+    assert.equal(rotateBody.sessionsRevoked, 2, "both password sessions end, the acting one included (upstream behaviour)");
 
-    // Session A (the rotating session) still works.
+    // Session A (the rotating session) ends too: the owner signs in again with
+    // the new password.
     const stillA = await api(port, "/api/auth/state", { method: "GET", cookie: sessionA.cookie });
-    assert.equal((await stillA.json()).authenticated, true);
+    assert.equal((await stillA.json()).authenticated, false);
 
-    // Session B is dead.
+    // Session B is dead as well.
     const deadB = await api(port, "/api/auth/state", { method: "GET", cookie: sessionB.cookie });
     assert.equal((await deadB.json()).authenticated, false);
 

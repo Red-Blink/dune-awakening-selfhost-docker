@@ -1,3 +1,4 @@
+import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
@@ -40,7 +41,7 @@ import { createSessionRevalidator } from "./integrations/discord/sessionRevalida
 import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
-import { redact } from "./redact.js";
+import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";
 import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
@@ -75,7 +76,7 @@ import { createChatHistory } from "./services/chatHistory.js";
 import { loadChatContextNames } from "./services/chatContextNames.js";
 import { mapChatRegionForServerMap } from "./services/mapChatRegions.js";
 import { createCombatAvailability } from "./services/combatAvailability.js";
-import { isSafeRedirectUri, updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
+import { isSafeRedirectUri, unquoteEnv, updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
 import { readCharacterTransferSettingsStatus, saveAndApplyCharacterTransferSettings } from "./services/characterTransferSettings.js";
 import { analyzeServerTransfer, applyServerTransfer, databasesUnavailable, normalizePlan, normalizeSourceSettings, openSourceDb, probeSource as probeTransferSource, probeTarget as probeTransferTarget, sourceDefaults as transferSourceDefaults } from "./serverTransfer.js";
@@ -88,7 +89,7 @@ import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
-import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
+import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
@@ -995,8 +996,8 @@ async function maybeAutoStartStackOnBoot() {
     detached: true,
     env: { ...process.env }
   });
-  child.stdout.on("data", (chunk) => process.stdout.write(`[boot-autostart] ${redact(chunk.toString())}`));
-  child.stderr.on("data", (chunk) => process.stderr.write(`[boot-autostart] ${redact(chunk.toString())}`));
+  readOutputLines(child.stdout, text => process.stdout.write(`[boot-autostart] ${text}`));
+  readOutputLines(child.stderr, text => process.stderr.write(`[boot-autostart] ${text}`));
   child.on("error", (error) => console.error(`Boot auto-start failed: ${redact(error?.message || "Unexpected error.")}`));
   child.on("close", (code) => {
     if (code === 0) console.log("Boot auto-start completed.");
@@ -1125,28 +1126,48 @@ async function handleApi(req, res) {
     // `scope` lets a reloaded page tell an enrollment/re-setup session apart
     // from a normal one: without it the client treated the restricted session
     // as signed in and rendered a console where every route is 403.
-    return json(res, 200, { instanceId: consoleInstanceId, authenticated: Boolean(session), csrfToken: session?.csrf || null, scope: session?.scope || null, serverActivity: serverActivityAccess(session), config: {
+    const info = {
       ...publicConfig(config),
       discordSetupPendingRestart,
       discordOAuthConfigured: config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess,
       discordOAuthDisabled: config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess,
-    } });
+    };
+    // A signed-out caller gets only what the login page needs: the app name and
+    // build, plus whether Discord sign-in is available.
+    const visible = session ? info : {
+      appName: info.appName,
+      version: info.version,
+      buildId: info.buildId,
+      discordSetupPendingRestart: info.discordSetupPendingRestart,
+      discordOAuthConfigured: info.discordOAuthConfigured,
+      discordOAuthDisabled: info.discordOAuthDisabled,
+    };
+    return json(res, 200, { instanceId: consoleInstanceId, authenticated: Boolean(session), csrfToken: session?.csrf || null, scope: session?.scope || null, serverActivity: serverActivityAccess(session), config: visible });
   }
   if (path === "/api/auth/login" && req.method === "POST") {
     const loginUrl = sanitizedUrl(req, "/api/auth/login");
     const rateKey = loginRateLimitKey(req);
-    const rate = loginRateLimiter.check(rateKey);
-    if (!rate.allowed) {
-      return json(res, 429, { error: "Too many sign-in attempts. Please wait a few minutes, then try again." }, { "retry-after": String(rate.retryAfterSeconds) });
-    }
     // Merged during the 2026-09-21 upstream rebase: the null-body guard is
     // this branch's own fix; passwordMatches() is awaited because auth.js's
     // merged version is upstream's newer async implementation (scrypt-file
     // support), not this branch's old synchronous one.
     const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
-    if (!config.authDisabled && !(await auth.passwordMatches(body.password))) {
-      loginRateLimiter.recordFailure(rateKey);
-      return json(res, 401, { error: "Incorrect password. Please try again!" });
+    // reserve()/release() bound concurrent password verifications per client
+    // (upstream's limiter); the success counter is only reset after the whole
+    // login completes (grantPasswordSession below), because a correct password
+    // is not yet a finished login when a second factor is enrolled.
+    const rate = loginRateLimiter.reserve(rateKey);
+    if (!rate.allowed) {
+      return json(res, 429, { error: "Too many sign-in attempts. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
+    }
+    try {
+      if (!config.authDisabled && !(await auth.passwordMatches(body.password))) {
+        loginRateLimiter.recordFailure(rateKey);
+        audit(config, loginUrl, "auth.login-failed", { ok: false });
+        return json(res, 401, { error: "Incorrect password. Please try again!" });
+      }
+    } finally {
+      rate.release();
     }
     // Grants a normal, fully-authenticated owner session. Used both when TOTP
     // isn't in play at all and when it's in play but not required for this
@@ -1159,7 +1180,7 @@ async function handleApi(req, res) {
       const session = auth.makeSession();
       setSessionCookie(res, session, config);
       audit(config, loginUrl, "auth.login", { ok: true });
-      return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session) });
+      return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
     };
     // Password OK. Tier 3 (RFC §2.3/§4) offers an OPTIONAL TOTP second factor --
     // owner-initiated from Settings (POST /api/auth/2fa/enable), never forced
@@ -1681,6 +1702,8 @@ async function handleApi(req, res) {
   // A key gets its own answer for a route the console does not know: the
   // account message below sent key owners looking at the wrong thing.
   if (bearer && !action) return apiKeyDenials.refuse(req, res, json, bearer.key, null);
+  // Record an actionable denial for integrations that previously had these scopes.
+  if (bearer && OWNER_BACKUP_ACTIONS.has(action)) return apiKeyDenials.refuse(req, res, json, bearer.key, action);
   if (!action || !evaluate(session, action)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
@@ -1704,6 +1727,10 @@ async function handleApi(req, res) {
       return apiKeyDenials.refuse(req, res, json, bearer.key, action);
     }
     apiKeys.recordUse(bearer.key.id, remoteIpOf(req));
+  }
+
+  if (req.method === "GET" && (path.endsWith("/stream") || path.endsWith("/download"))) {
+    guardStream(req, res, action);
   }
 
   if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read") }));
@@ -1943,6 +1970,9 @@ async function handleApi(req, res) {
   }
   if (path === "/api/backups/restore" && req.method === "POST") {
     const body = await readJson(req);
+    if (body?.confirmRestore !== true) {
+      return json(res, 400, { error: "Confirm the database replacement before restoring a backup." });
+    }
     return task(req, res, "backup", "backupRestore", { backup: body.backup, identityMode: body.identityMode });
   }
   if (path.match(/^\/api\/backups\/[^/]+\/download$/) && req.method === "GET") {
@@ -2631,12 +2661,15 @@ async function handleApi(req, res) {
   if (path === "/api/maps/user-settings/schema") return userSettingsSchemaRoute(res);
   if (path === "/api/maps/user-settings/restart-pending") return json(res, 200, { pending: existsSync(resolve(config.repoRoot, "runtime/generated/landsraad-restart-required")) });
   if (path === "/api/maps/user-settings/deferred-pending") return json(res, 200, readDeferredRestartPending(config));
-  if (path === "/api/maps/user-settings/values") return userSettingsValuesRoute(res, url);
+  if (path === "/api/maps/user-settings/values") return userSettingsValuesRoute(req, res, url);
   if (path === "/api/maps/user-settings/raw" && req.method === "POST") return userSettingsRawWriteRoute(req, res);
-  if (path === "/api/maps/user-settings/raw") return userSettingsRawRoute(res, url);
+  if (path === "/api/maps/user-settings/raw") return userSettingsRawRoute(req, res, url);
   if (path === "/api/maps/user-settings/save" && req.method === "POST") return userSettingsSaveRoute(req, res);
   if (path === "/api/maps/user-settings/reset" && req.method === "POST") return userSettingsResetRoute(req, res);
-  if (path === "/api/maps/userengine") return safeCommandJson(res, "userSettingsEngineValues");
+  if (path === "/api/maps/userengine") {
+    const data = config.mockMode ? mockCommand("userSettingsEngineValues") : await safeCommand("userSettingsEngineValues");
+    return json(res, 200, { ...data, stdout: settingsOutput(req, data.stdout), stderr: maskSettingsSecrets(data.stderr) });
+  }
   if (path === "/api/maps/usergame") {
     const map = url.searchParams.get("map") || "Survival_1";
     const operation = map === "__global__" ? "userSettingsGlobalValues" : url.searchParams.get("partitionId") ? "userSettingsPartitionValues" : "userSettingsMapValues";
@@ -3640,6 +3673,7 @@ async function backupDownloadRoute(req, res, backupName) {
   if (!existsSync(backupPath)) return json(res, 404, { error: "Backup file was not found." });
   if (!existsSync(metadataPath)) return json(res, 404, { error: "Backup metadata .yaml file was not found." });
 
+  audit(config, req, "backup.download-database", { backup: backupName });
   const archiveName = `${backupName}.tar.gz`;
   const members = [
     { name: backupName, path: backupPath, size: statSync(backupPath).size },
@@ -4353,19 +4387,26 @@ async function adminPasswordRoute(req, res) {
     auditUrl, action: ACTION, actor, requireEnrolled: false,
   });
   if (!proof.ok) return;
-  writeFileSync(config.adminPasswordFile, `${password}\n`, { mode: 0o600 });
-  try {
-    chmodSync(config.adminPasswordFile, 0o600);
-  } catch {
-    // Best effort on non-POSIX development hosts.
-  }
+  writeTextAtomic(config.adminPasswordFile, `${password}\n`);
   config.adminPassword = password;
+  // Every password/TOTP-authenticated session ends -- the acting one too, as
+  // upstream's password change does -- and the cookie is cleared so the owner
+  // signs in again with the new password. Scoped to those sessions (RFC
+  // section 2.3/5): Discord and passkey sessions do not depend on the
+  // password and are untouched.
+  const sessionsRevoked = auth.invalidatePasswordSessions();
+  clearSessionCookie(res, config);
   audit(config, auditUrl, ACTION, { ok: true, ...actor, password: "<redacted>" });
-  // Scoped invalidation (RFC §2.3/§5): every OTHER password/TOTP-authenticated
-  // session is revoked; the acting session (already fresh-proven above) and
-  // any Discord/passkey session are untouched.
-  const sessionsRevoked = auth.invalidatePasswordSessions(req.authSession?.id);
   audit(config, auditUrl, "auth.password-changed.sessions-revoked", { ...actor, count: sessionsRevoked });
+  if (body.revokeAllKeys === true) {
+    try {
+      const count = await apiKeys.revokeAll();
+      audit(config, auditUrl, "settings.api-keys-revoke-all", { count });
+    } catch {
+      audit(config, auditUrl, "settings.api-keys-revoke-all", { ok: false });
+      return json(res, 500, { error: "Password changed. API keys could not be revoked. Sign in again and review API Keys." });
+    }
+  }
   return json(res, 200, { ok: true, sessionsRevoked });
 }
 
@@ -4466,8 +4507,7 @@ async function encryptedApiRoute(res, action) {
 // session) is checked again every few seconds: disabling, expiring or revoking
 // the key, or removing its Realtime Data / Players scope, takes effect on the
 // open stream too.
-function realtimeStreamRoute(req, res) {
-  const principal = req.authApiKey ? `apikey:${req.authApiKey.id}` : `session:${req.authSession?.id || "unknown"}`;
+function streamAccess(req) {
   const current = () => {
     if (!req.authApiKey) {
       // peekSession does not renew the idle expiry: an open stream must not
@@ -4483,6 +4523,21 @@ function realtimeStreamRoute(req, res) {
     if (!now || !evaluate(now.session, action)) return false;
     return !now.key || apiKeys.allows(now.key, action);
   };
+  return may;
+}
+
+function guardStream(req, res, action) {
+  const allowed = streamAccess(req);
+  const timer = setInterval(() => {
+    if (!allowed(action)) res.destroy();
+  }, 5000);
+  timer.unref();
+  res.once("close", () => clearInterval(timer));
+}
+
+function realtimeStreamRoute(req, res) {
+  const principal = req.authApiKey ? `apikey:${req.authApiKey.id}` : `session:${req.authSession?.id || "unknown"}`;
+  const may = streamAccess(req);
   // The session id is half of the login cookie: never write it to the audit log.
   // audit() already records who the caller is; a key's id is not a secret.
   audit(config, req, "realtime.stream-open", req.authApiKey ? { apiKey: req.authApiKey.id } : {});
@@ -5852,7 +5907,11 @@ async function userSettingsSchemaRoute(res) {
   }
 }
 
-async function userSettingsRawRoute(res, url) {
+function settingsOutput(req, text) {
+  return principalMay(req, "maps:write-config") ? text || "" : maskSettingsSecrets(text);
+}
+
+async function userSettingsRawRoute(req, res, url) {
   const kind = String(url.searchParams.get("kind") || "engine");
   const map = (kind === "client-game" || kind === "client-engine") ? (url.searchParams.get("map") || "") : (url.searchParams.get("map") || "Survival_1");
   const partitionId = url.searchParams.get("partitionId") || "";
@@ -5867,13 +5926,13 @@ async function userSettingsRawRoute(res, url) {
           : "userSettingsRawGame";
   try {
     const result = await runDune(config, buildDuneArgs(operation, { map, partitionId }), { timeoutMs: 8000, redactOutput: false });
-    return json(res, 200, { content: result.stdout || "" });
+    return json(res, 200, { content: settingsOutput(req, result.stdout) });
   } catch (error) {
     return json(res, 500, { error: redact(error?.message || "Unexpected error.") });
   }
 }
 
-async function userSettingsValuesRoute(res, url) {
+async function userSettingsValuesRoute(req, res, url) {
   const scope = String(url.searchParams.get("scope") || "global");
   const map = url.searchParams.get("map") || "Survival_1";
   const partitionId = url.searchParams.get("partitionId") || "";
@@ -5891,8 +5950,8 @@ async function userSettingsValuesRoute(res, url) {
         ? "userSettingsMapValues"
         : "userSettingsGlobalValues";
   try {
-    const result = await runDune(config, buildDuneArgs(operation, { scope, map, partitionId }), { timeoutMs: 8000 });
-    return json(res, 200, { stdout: result.stdout || "" });
+    const result = await runDune(config, buildDuneArgs(operation, { scope, map, partitionId }), { timeoutMs: 8000, redactOutput: false });
+    return json(res, 200, { stdout: settingsOutput(req, result.stdout) });
   } catch (error) {
     return json(res, 500, { error: redact(error?.message || "Unexpected error.") });
   }
@@ -5931,6 +5990,11 @@ function userSettingsTaskPayload(body) {
   const map = String(body.map || "Survival_1");
   const partitionId = String(body.partitionId || "").trim();
   const values = body.values && typeof body.values === "object" && !Array.isArray(body.values) ? body.values : {};
+  if (Object.values(values).some(value => typeof value === "string" && /[\0\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/.test(value))
+      || String(values.server_login_password ?? "").trim() === "<redacted>"
+      || /(?:server_login_password|bgd\.serverloginpassword)[^\r\n]*<redacted>/i.test(String(body.content ?? ""))) {
+    throw Object.assign(new Error("Reload the settings and enter a valid value before saving."), { statusCode: 400 });
+  }
   // "Restart later": the admin chose to save (and fully materialize to disk)
   // without restarting yet -- distinct from restart:false, which means the
   // change never needed a restart at all. Both end up restartMode:"none" for
@@ -9423,10 +9487,7 @@ function parseEnvLine(line) {
   const index = text.indexOf("=");
   if (index <= 0) return null;
   const key = text.slice(0, index).trim();
-  let value = text.slice(index + 1).trim();
-  if ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'"))) {
-    value = value.slice(1, -1);
-  }
+  const value = unquoteEnv(text.slice(index + 1).trim());
   return { key, value };
 }
 
@@ -9543,6 +9604,9 @@ async function writeConfig(req, res) {
   const allowed = SETUP_CONFIG_KEYS;
   if (body.HOST_DATACENTER_ID !== undefined && !validHostDatacenterId(body.HOST_DATACENTER_ID)) {
     return json(res, 400, { error: "Datacenter ID must be a valid hostname or short ID using only letters, numbers, dots, and hyphens." });
+  }
+  if (allowed.some(key => body[key] !== undefined && /[\x00-\x1f\x7f]/.test(String(body[key])))) {
+    return json(res, 400, { error: "Settings must fit on one line." });
   }
   const fields = {};
   for (const key of allowed) {
@@ -9680,7 +9744,9 @@ function clientIpOf(req) {
 }
 
 function loginRateLimitKey(req) {
-  return resolveClientIp(req, config.trustedProxyIps);
+  // clientIpOf prefers a verified TLS-front identity, then X-Forwarded-For
+  // from a declared trusted proxy, then the socket peer.
+  return clientIpOf(req) || req.socket?.remoteAddress || "unknown";
 }
 
 function sanitizedUrl(req, path) {

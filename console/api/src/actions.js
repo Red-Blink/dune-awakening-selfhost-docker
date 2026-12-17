@@ -640,6 +640,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // delete — all cancellations) still falls through to the
   // "DELETE /api/bases/" prefix rule above, unaffected.
   { method: "DELETE", pattern: /^\/api\/bases\/[^/]+$/, action: "bases:delete" },
+  { method: "GET", pattern: /^\/api\/backups\/[^/]+\/download$/, action: "backups:download-database" },
   // GET /api/backups/system/{name}/download -- hands over an archive containing
   // every credential on the host, gated only by the operator's passphrase. Its
   // own write-shaped action, NOT the "/api/backups/" prefix bucket's

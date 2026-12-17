@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
-[ -f .env ] && . ./.env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 source runtime/scripts/runtime-env.sh
 
 psql_exec() {

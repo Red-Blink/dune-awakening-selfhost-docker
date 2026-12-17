@@ -3,12 +3,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+fail() {
+  echo "FAIL $*" >&2
+  exit 1
+}
+
 test_root="$(mktemp -d)"
 trap 'rm -rf "$test_root"' EXIT
 
 bin_dir="$test_root/bin"
 mkdir -p "$bin_dir" "$test_root/runtime/scripts"
 cp runtime/scripts/env-file.sh "$test_root/runtime/scripts/env-file.sh"
+cp runtime/scripts/read-settings.sh "$test_root/runtime/scripts/"
 cp runtime/scripts/host-file-ownership.sh "$test_root/runtime/scripts/host-file-ownership.sh"
 
 cat > "$bin_dir/docker" <<'EOF'
@@ -28,6 +34,7 @@ case "${1:-} ${2:-}" in
         printf '%s\n' "${MOCK_PARTITION_COUNT:-30}"
         ;;
       pg_dump)
+        if [ "${MOCK_SAFETY_DUMP_FAILURE:-0}" = "1" ]; then exit 42; fi
         ;;
       pg_restore)
         if [ "${2:-}" = "-U" ]; then
@@ -147,7 +154,7 @@ echo "PASS invalid-restore-aborts-before-database-changes"
 
 identity_root="$test_root/identity-choice"
 mkdir -p "$identity_root/runtime/scripts" "$identity_root/runtime/generated" "$identity_root/runtime/secrets"
-cp runtime/scripts/db.sh runtime/scripts/env-file.sh runtime/scripts/host-file-ownership.sh "$identity_root/runtime/scripts/"
+cp runtime/scripts/db.sh runtime/scripts/read-settings.sh runtime/scripts/env-file.sh runtime/scripts/host-file-ownership.sh "$identity_root/runtime/scripts/"
 printf '%s\n' mock-valid-archive > "$identity_root/manual.backup"
 cat > "$identity_root/manual.backup.yaml" <<'EOF'
 backup_origin: manual
@@ -214,6 +221,24 @@ payload = base64.urlsafe_b64encode(json.dumps({"HostId": os.environ["TOKEN_HOST_
 with open(sys.argv[1], "w", encoding="utf-8") as handle:
     handle.write(f"header.{payload}.signature\n")
 PY
+
+# The Console leaves the CLI safety backup enabled. A failed dump must stop
+# before changing the identity, stopping services or replacing any tables.
+if (
+  cd "$identity_root"
+  PATH="$bin_dir:$PATH" MOCK_DOCKER_LOG="$identity_root/safety-docker.log" \
+    MOCK_SAFETY_DUMP_FAILURE=1 DUNE_DB_ASSUME_YES=1 \
+    bash runtime/scripts/db.sh restore "$identity_root/manual.backup" --adopt-backup-battlegroup
+) > "$identity_root/safety.log" 2>&1; then
+  fail "restore continued after the safety backup failed"
+fi
+grep -Fq 'pg_dump failed' "$identity_root/safety.log" || fail "safety dump was not attempted"
+grep -Fxq 'BATTLEGROUP_ID=sh-aaaaaaaaaaaaaaaa-current' "$identity_root/runtime/generated/battlegroup.env" \
+  || fail "failed safety backup changed the Battlegroup identity"
+if grep -Eiq 'drop database|create database|rm -f dune-server|pg_restore -U' "$identity_root/safety-docker.log"; then
+  fail "failed safety backup allowed destructive work"
+fi
+echo "PASS failed-safety-backup-stops-restore"
 printf 'BATTLEGROUP_ID=sh-aaaaaaaaaaaaaaaa-current\nSERVER_TITLE="Identity Test"\n' > "$identity_root/runtime/generated/battlegroup.env"
 printf 'y\nn\n' | (
   cd "$identity_root"

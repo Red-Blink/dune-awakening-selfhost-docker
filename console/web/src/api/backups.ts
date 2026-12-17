@@ -85,7 +85,7 @@ export function defaultBackupIdentityMode(currentBattlegroupId: unknown, backupB
 export const backupsApi = {
   list: () => api<{ stdout: string; currentBattlegroupId?: string; rows?: Record<string, unknown>[] }>("/api/backups"),
   create: () => post<{ task: Task }>("/api/backups/create"),
-  restore: (backup: string, identityMode: BackupIdentityMode) => post<{ task: Task }>("/api/backups/restore", { backup, identityMode }),
+  restore: (backup: string, identityMode: BackupIdentityMode) => post<{ task: Task }>("/api/backups/restore", { backup, identityMode, confirmRestore: true }),
   delete: (backup: string) => api<{ task: Task }>(`/api/backups/${encodeURIComponent(backup)}`, { method: "DELETE" }),
   deleteAll: () => post<{ task: Task }>("/api/backups/delete-all"),
   deleteSelected: (backups: string[]) => post<{ task: Task }>("/api/backups/delete-selected", { backups }),

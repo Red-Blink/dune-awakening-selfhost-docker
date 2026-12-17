@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT_DIR="$(pwd)"
 HOST_ROOT_DIR="${DUNE_HOST_REPO_ROOT:-$ROOT_DIR}"
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 source runtime/scripts/runtime-env.sh
 source runtime/scripts/fls-signals.sh
 
@@ -228,6 +228,10 @@ check_always_on_memory_safety() {
 }
 
 config_value() {
+  if [[ $2 == SERVER_TITLE && -r $1 ]]; then
+    ( . runtime/scripts/read-settings.sh "$1" SERVER_TITLE )
+    return
+  fi
   local file="$1"
   local key="$2"
 
@@ -513,12 +517,12 @@ report_seam_transport() {
     case "$seam" in
       shell)
         transport="$(docker exec "$container" bash -c \
-          '[ -f .env ] && . ./.env; source runtime/scripts/lib/postgres.sh && dune_psql_init && printf "%s" "$DUNE_PSQL_TRANSPORT"' \
+          '[ -f .env ] && . runtime/scripts/read-settings.sh .env; source runtime/scripts/lib/postgres.sh && dune_psql_init && printf "%s" "$DUNE_PSQL_TRANSPORT"' \
           2>/dev/null || true)"
         ;;
       python)
         transport="$(docker exec "$container" bash -c \
-          '[ -f .env ] && . ./.env; export POSTGRES_PORT DUNE_PSQL_TRANSPORT PYTHONPATH=runtime/scripts; python3 -c "import sys, dune_psql; sys.stdout.write(dune_psql.resolved_transport())"' \
+          '[ -f .env ] && . runtime/scripts/read-settings.sh .env; export POSTGRES_PORT DUNE_PSQL_TRANSPORT PYTHONPATH=runtime/scripts; python3 -c "import sys, dune_psql; sys.stdout.write(dune_psql.resolved_transport())"' \
           2>/dev/null || true)"
         ;;
     esac

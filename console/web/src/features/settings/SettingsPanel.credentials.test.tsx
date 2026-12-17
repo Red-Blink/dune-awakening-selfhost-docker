@@ -57,7 +57,7 @@ describe("SettingsPanel credential controls", () => {
 
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
         "/api/settings/admin-password",
-        { currentPassword: "old-password", newPassword: STRONG_PASSWORD }
+        { currentPassword: "old-password", newPassword: STRONG_PASSWORD, revokeAllKeys: false }
       ));
     });
   });
@@ -87,7 +87,7 @@ describe("SettingsPanel credential controls", () => {
 
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
         "/api/settings/admin-password",
-        { currentPassword: "old-password", newPassword: STRONG_PASSWORD, totpCode: "123456" }
+        { currentPassword: "old-password", newPassword: STRONG_PASSWORD, revokeAllKeys: false, totpCode: "123456" }
       ));
     });
 
@@ -288,7 +288,7 @@ describe("credential-state robustness (, , )", () => {
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
       "/api/settings/admin-password",
-      { currentPassword: "old-password", newPassword: STRONG_PASSWORD, totpCode: "123456" }
+      { currentPassword: "old-password", newPassword: STRONG_PASSWORD, revokeAllKeys: false, totpCode: "123456" }
     ));
   });
 

@@ -184,8 +184,8 @@ test("20 Database: backup creation route is allowlisted", () => {
 });
 
 test("21 Database: restore validates the backup and disables duplicate safety backups", () => {
-  assert.deepEqual(buildDuneArgs("backupRestore", { backup: "dune-db-test.backup" }), ["db", "restore", "dune-db-test.backup", "--no-safety-backup"]);
-  assert.deepEqual(buildDuneArgs("backupRestore", { backup: "dune-db-test.backup", identityMode: "adopt-backup" }), ["db", "restore", "dune-db-test.backup", "--no-safety-backup", "--adopt-backup-battlegroup"]);
+  assert.deepEqual(buildDuneArgs("backupRestore", { backup: "dune-db-test.backup" }), ["db", "restore", "dune-db-test.backup"]);
+  assert.deepEqual(buildDuneArgs("backupRestore", { backup: "dune-db-test.backup", identityMode: "adopt-backup" }), ["db", "restore", "dune-db-test.backup", "--adopt-backup-battlegroup"]);
   assert.throws(() => buildDuneArgs("backupRestore", { backup: "../unsafe.backup" }));
 });
 
@@ -255,8 +255,8 @@ test("36 Web UI: map mode write executes through the task runner", async () => {
   await assertWebWrite("mapsSetMode", { map: "DeepDesert_1", mode: "always-on" }, ["maps", "set", "DeepDesert_1", "always-on"]);
 });
 test("37 Web UI: backup restore executes through the task runner", async () => {
-  await assertWebWrite("backupRestore", { backup: "dune-db-test.backup" }, ["db", "restore", "dune-db-test.backup", "--no-safety-backup"]);
-  await assertWebWrite("backupRestore", { backup: "dune-db-test.backup", identityMode: "keep-current" }, ["db", "restore", "dune-db-test.backup", "--no-safety-backup", "--keep-current-battlegroup"]);
+  await assertWebWrite("backupRestore", { backup: "dune-db-test.backup" }, ["db", "restore", "dune-db-test.backup"]);
+  await assertWebWrite("backupRestore", { backup: "dune-db-test.backup", identityMode: "keep-current" }, ["db", "restore", "dune-db-test.backup", "--keep-current-battlegroup"]);
 });
 test("38 Web UI: memory write executes through the task runner", async () => {
   await assertWebWrite("memorySet", { map: "DeepDesert_1", memory: "8g" }, ["memory", "set", "DeepDesert_1", "8g"]);
@@ -296,8 +296,8 @@ test("41 Upgrade: host runtime migration repairs only the controlled writable pa
 test("42 Upgrade: explicit host IDs survive .env and real non-root owners or callers override stale persisted IDs", () => {
   const repair = source("runtime/scripts/repair-host-runtime-permissions.sh");
   const autoscaler = source("runtime/scripts/start-autoscaler.sh");
-  assert.ok(repair.indexOf('REQUESTED_HOST_UID="${DUNE_HOST_UID:-}"') < repair.indexOf("[ -r .env ] && . ./.env"), "invocation UID must be captured before .env is loaded");
-  assert.ok(repair.indexOf('REQUESTED_HOST_GID="${DUNE_HOST_GID:-}"') < repair.indexOf("[ -r .env ] && . ./.env"), "invocation GID must be captured before .env is loaded");
+  assert.ok(repair.indexOf('REQUESTED_HOST_UID="${DUNE_HOST_UID:-}"') < repair.indexOf("[ -r .env ] && . runtime/scripts/read-settings.sh .env"), "invocation UID must be captured before .env is loaded");
+  assert.ok(repair.indexOf('REQUESTED_HOST_GID="${DUNE_HOST_GID:-}"') < repair.indexOf("[ -r .env ] && . runtime/scripts/read-settings.sh .env"), "invocation GID must be captured before .env is loaded");
   assert.ok(repair.indexOf('elif [ "$OWNER_UID" != "0" ]') < repair.indexOf('TARGET_UID="${ENV_HOST_UID:-$OWNER_UID}"'), "a non-root repository owner must win over a stale .env UID");
   assert.ok(repair.indexOf('elif [ "$CALLER_UID" != "0" ]') < repair.indexOf('TARGET_UID="${ENV_HOST_UID:-$OWNER_UID}"'), "a non-root caller must win over a stale .env UID when the repository is root-owned");
   assert.ok(repair.indexOf('elif [ "$OWNER_GID" != "0" ]') < repair.indexOf('TARGET_GID="${ENV_HOST_GID:-$OWNER_GID}"'), "a non-root repository group must win over a stale .env GID");
