@@ -895,6 +895,13 @@ export function App() {
     const { status, body: result } = await loginRequest(body);
 
     if (status === 200 && result.authenticated) {
+      // The login response carries the config because /api/auth/state hides it
+      // from signed-out callers.
+      const loginConfig = result.config as { ports?: Partial<ServerPorts>; port?: number } | undefined;
+      if (loginConfig) {
+        setServerPorts(loginConfig.ports);
+        setAdminPort(loginConfig.port);
+      }
       setCsrfToken(String(result.csrfToken || ""));
       setServerActivityEnabled(result.serverActivity === true);
       setAuth(true);

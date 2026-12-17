@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 set -a
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 set +a
 source runtime/scripts/runtime-env.sh
 source runtime/scripts/fls-signals.sh
@@ -38,6 +38,10 @@ docker_timeout() {
 DUNE_PSQL_TIMEOUT_SECONDS="$docker_timeout_seconds"
 
 config_value() {
+  if [[ $2 == SERVER_TITLE && -r $1 ]]; then
+    ( . runtime/scripts/read-settings.sh "$1" SERVER_TITLE )
+    return
+  fi
   local file="$1"
   local key="$2"
 
@@ -443,7 +447,7 @@ auto_update_state() {
 
   if [ -f "$state_file" ]; then
     # shellcheck disable=SC1090
-    . "$state_file"
+    . runtime/scripts/read-settings.sh "$state_file"
   fi
 
   if [ "${DUNE_AUTO_UPDATE_ENABLED:-0}" = "1" ]; then

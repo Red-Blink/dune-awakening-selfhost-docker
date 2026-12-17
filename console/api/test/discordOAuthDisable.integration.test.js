@@ -730,11 +730,11 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
       const consoleProc = startConsole(port, tempDir, DISCORD_ENV);
       try {
         await waitForHealth(port, 20000, consoleProc.logs);
-        const state = await (await api(port, "/api/auth/state", { method: "GET" })).json();
-        assert.equal(state.config.discordOAuthClientSecretEnvManaged, true, "publicConfig must expose the env-managed state so the UI can reflect it");
-
         const password = readGeneratedPassword(tempDir);
         const session = await login(port, { password });
+        // Signed-in only: a signed-out caller no longer receives this field.
+        const state = await (await api(port, "/api/auth/state", { method: "GET", cookie: session.cookie })).json();
+        assert.equal(state.config.discordOAuthClientSecretEnvManaged, true, "publicConfig must expose the env-managed state so the UI can reflect it");
         const secretPath = join(tempDir, "runtime", "secrets", "discord-oauth-client-secret.txt");
         const before = readFileSync(secretPath, "utf8");
 
@@ -761,14 +761,17 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
       let consoleProc = startConsole(port, tempDir, DISCORD_ENV);
       try {
         await waitForHealth(port, 20000, consoleProc.logs);
-        let state = await (await api(port, "/api/auth/state", { method: "GET" })).json();
+        const password = readGeneratedPassword(tempDir);
+        let session = await login(port, { password });
+        let state = await (await api(port, "/api/auth/state", { method: "GET", cookie: session.cookie })).json();
         assert.equal(state.config.discordOAuthClientSecretEnvManaged, true);
         await stopProcess(consoleProc.child);
 
         port = await getFreePort();
         consoleProc = startConsole(port, tempDir, DISCORD_ENV);
         await waitForHealth(port, 20000, consoleProc.logs);
-        state = await (await api(port, "/api/auth/state", { method: "GET" })).json();
+        session = await login(port, { password });
+        state = await (await api(port, "/api/auth/state", { method: "GET", cookie: session.cookie })).json();
         assert.equal(state.config.discordOAuthClientSecretEnvManaged, true, "env-managed precedence must survive a restart, not just persist within one process's lifetime");
       } finally {
         await stopProcess(consoleProc.child);

@@ -95,7 +95,7 @@ read_state() {
   DUNE_IP_CHANGE_RESTART_TIMER_INSTALLED=""
   if [ -f "$STATE_FILE" ]; then
     # shellcheck disable=SC1090
-    . "$STATE_FILE"
+    . runtime/scripts/read-settings.sh "$STATE_FILE"
   fi
 }
 

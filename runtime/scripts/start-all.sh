@@ -18,8 +18,8 @@ fi
 runtime/scripts/repair-host-runtime-permissions.sh
 export DUNE_RUNTIME_PERMISSIONS_REPAIRED=1
 
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 
 source runtime/scripts/runtime-env.sh
 
@@ -32,7 +32,7 @@ export BATTLEGROUP_ID
 
 set -a
 if [ -f .env ]; then
-  . ./.env
+  . runtime/scripts/read-settings.sh .env
 fi
 set +a
 

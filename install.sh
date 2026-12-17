@@ -628,7 +628,7 @@ start_tls_front() {
   [ -f docker-compose.tls-front.yml ] && [ -x runtime/scripts/tls-front.sh ] || return 0
   if [ -r runtime/generated/tls-front.env ]; then
     # shellcheck disable=SC1091
-    . runtime/generated/tls-front.env
+    . runtime/scripts/read-settings.sh runtime/generated/tls-front.env
     [ "${DUNE_TLS_FRONT_ENABLED:-false}" = "true" ] || return 0
     TLS_FRONT_PORT="${DUNE_TLS_FRONT_PORT:-8797}"
   else

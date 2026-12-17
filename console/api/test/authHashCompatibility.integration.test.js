@@ -47,6 +47,39 @@ test("HTTP login accepts an existing scrypt password file", { timeout: 30000 }, 
     const state = await fetch(`${base}/api/auth/state`, { headers: { cookie } });
     assert.equal(state.status, 200);
     assert.equal((await state.json()).authenticated, true);
+    const guest = await fetch(base + "/api/auth/state");
+    // A signed-out caller sees the app identity and whether Discord sign-in is
+    // offered (the login page needs it) -- nothing else.
+    assert.deepEqual(Object.keys((await guest.json()).config).sort(), ["appName", "buildId", "discordOAuthConfigured", "discordOAuthDisabled", "discordSetupPendingRestart", "version"]);
+    const signIn = async (value) => {
+      const response = await fetch(base + "/api/auth/login", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password: value })
+      });
+      assert.equal(response.status, 200);
+      const { csrfToken } = await response.json();
+      return { "content-type": "application/json", cookie: response.headers.get("set-cookie").split(";")[0], "x-csrf-token": csrfToken };
+    };
+    const send = (path, headers, body) => fetch(base + "/api/settings/" + path, {
+      method: "POST", headers, body: JSON.stringify(body)
+    });
+    const browser = await signIn(password);
+    const key = await send("api-keys", browser, { name: "Integration", scopes: { maps: "read" } });
+    assert.equal(key.status, 200);
+    const updated = password + "A";
+    assert.equal((await send("admin-password", browser, { currentPassword: password, newPassword: updated })).status, 200);
+    for (const headers of [{ cookie }, browser]) {
+      const old = await fetch(base + "/api/auth/state", { headers });
+      assert.equal((await old.json()).authenticated, false);
+    }
+    const next = await signIn(updated);
+    async function countKeys(headers) {
+      const list = await fetch(base + "/api/settings/api-keys", { headers });
+      return (await list.json()).keys.length;
+    }
+    assert.equal(await countKeys(next), 1);
+    assert.equal((await send("admin-password", next, { currentPassword: updated, newPassword: password, revokeAllKeys: true })).status, 200);
+    assert.equal(await countKeys(await signIn(password)), 0);
   } finally {
     await stop();
     await rm(root, { recursive: true, force: true });

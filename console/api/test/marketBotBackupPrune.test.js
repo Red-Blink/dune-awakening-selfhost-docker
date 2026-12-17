@@ -57,6 +57,7 @@ function makeFixture() {
   mkdirSync(bin, { recursive: true });
   mkdirSync(join(fixture, "runtime/backups/db"), { recursive: true });
   cpSync(resolve(repoRoot, "runtime/scripts/db.sh"), join(scripts, "db.sh"));
+  cpSync(resolve(repoRoot, "runtime/scripts/read-settings.sh"), join(scripts, "read-settings.sh"));
   cpSync(resolve(repoRoot, "runtime/scripts/env-file.sh"), join(scripts, "env-file.sh"));
   cpSync(resolve(repoRoot, "runtime/scripts/host-file-ownership.sh"), join(scripts, "host-file-ownership.sh"));
   writeFileSync(join(fixture, ".env"), "SERVER_TITLE=Kovalt Test Server\n");

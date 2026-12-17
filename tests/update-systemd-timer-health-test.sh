@@ -11,6 +11,7 @@ cp "$repo_root/runtime/scripts/doctor.sh" "$test_root/project/runtime/scripts/do
 cp "$repo_root/runtime/scripts/runtime-env.sh" "$test_root/project/runtime/scripts/runtime-env.sh"
 cp "$repo_root/runtime/scripts/host-file-ownership.sh" "$test_root/project/runtime/scripts/host-file-ownership.sh"
 cp "$repo_root/runtime/scripts/env-file.sh" "$test_root/project/runtime/scripts/env-file.sh"
+cp "$repo_root/runtime/scripts/read-settings.sh" "$test_root/project/runtime/scripts/"
 cp "$repo_root/runtime/scripts/memory-swap-common.sh" "$test_root/project/runtime/scripts/memory-swap-common.sh"
 cp "$repo_root/runtime/scripts/compose-project.sh" "$test_root/project/runtime/scripts/compose-project.sh"
 cp "$repo_root/runtime/scripts/steamcmd-signals.sh" "$test_root/project/runtime/scripts/steamcmd-signals.sh"

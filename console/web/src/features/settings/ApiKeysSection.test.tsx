@@ -206,6 +206,26 @@ describe("the create form", () => {
     expect(screen.getByText(/4 of 4 actions selected/i)).toBeInTheDocument();
   });
 
+  test("database downloads require a separate selection when switching to Custom", async () => {
+    const backups = {
+      namespace: "backups", readActions: ["backups:read"], supportsWrite: true,
+      writeActions: ["backups:create", "backups:download-database"],
+      explicitActions: ["backups:download-database"]
+    };
+    mocked.catalog.mockResolvedValueOnce({ namespaces: [...CATALOG, backups] });
+    renderSection([makeKey({scopes: {backups: "write"}})]);
+    expect(await screen.findByText("Database downloads excluded")).toBeVisible();
+    await openCreateForm();
+    fireEvent.click(screen.getByLabelText(/Read\+write for backups/i));
+    fireEvent.click(screen.getByLabelText("Custom actions for backups"));
+    expect(screen.getByText(/Only the signed-in owner can import or restore/)).toBeVisible();
+    expect(screen.getByLabelText("backups:create")).toBeChecked();
+    const download = screen.getByRole("checkbox", {name: "Download Database Backup"});
+    expect(download).not.toBeChecked();
+    fireEvent.click(download);
+    expect(download).toBeChecked();
+  });
+
   test("Custom seeded from Read carries only the read actions", async () => {
     renderSection([]);
     await openCreateForm();

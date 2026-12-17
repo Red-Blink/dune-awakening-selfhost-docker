@@ -15,6 +15,10 @@ EOF
 . runtime/scripts/runtime-env.sh
 
 config_value() {
+  if [[ $2 == SERVER_TITLE && -r $1 ]]; then
+    ( . runtime/scripts/read-settings.sh "$1" SERVER_TITLE )
+    return
+  fi
   local file="$1"
   local key="$2"
 

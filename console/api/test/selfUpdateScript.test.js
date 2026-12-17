@@ -343,6 +343,7 @@ test("archive self-update replaces project files and preserves local state", asy
   mkdirSync(pythonCacheDir, { recursive: true });
   writeFileSync(join(pythonCacheDir, "usersettings.cpython-test.pyc"), "disposable cache\n");
   chmodSync(pythonCacheDir, 0o555);
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(installDir, "runtime/scripts/read-settings.sh"));
   writeFileSync(join(installDir, ".env"), "SERVER_TITLE=Preserved Server\nADMIN_BIND_PORT=9090\n");
   mkdirSync(join(installDir, "runtime", "generated"), { recursive: true });
   mkdirSync(join(installDir, "runtime", "secrets"), { recursive: true });
@@ -648,6 +649,7 @@ test("archive self-update times out a stalled download before changing installed
   mkdirSync(join(root, "runtime", "scripts"), { recursive: true });
   mkdirSync(fakeBin);
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(root, "runtime/scripts/read-settings.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
   chmodSync(join(root, "runtime", "scripts", "self-update.sh"), 0o700);
@@ -711,6 +713,7 @@ test("self-update refuses a concurrent install and records a durable busy result
   mkdirSync(join(root, "runtime", "scripts"), { recursive: true });
   mkdirSync(join(root, "runtime", "generated"), { recursive: true });
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(root, "runtime/scripts/read-settings.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
   writeFileSync(join(root, "VERSION"), "v0.0.1\n");
@@ -742,6 +745,7 @@ test("web console rebuild stops at the configured build timeout", async () => {
   mkdirSync(join(root, "runtime", "generated"), { recursive: true });
   mkdirSync(fakeBin);
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(root, "runtime/scripts/read-settings.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
   // dune-awakening-selfhost-docker#901: prepare_web_console_rebuild_env()

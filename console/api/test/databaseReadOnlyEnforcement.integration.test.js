@@ -20,7 +20,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDb } from "../src/db.js";
-import { runSql } from "../src/duneDb.js";
+import { exportRows, runSql } from "../src/duneDb.js";
 
 const HOST = process.env.DUNE_DB_HOST || "";
 const skip = HOST ? false : "no DUNE_DB_HOST — needs the containerised Postgres";
@@ -88,13 +88,20 @@ test("read-only enforcement", { skip }, async (t) => {
 
   await t.test("a benign leading statement does not smuggle a write through", async () => {
     // `select 1; select mutating_fn()` classified read-only and ran both.
-    // The transaction covers every statement in the string, not just the first.
+    // The extended protocol must reject the batch before execution.
     const before = await amount();
     await assert.rejects(
       () => runUserSql(`select 1; select ${SCHEMA}.delete_actors_and_pay(700)`),
-      /read-only transaction/i
+      /multiple commands/i
     );
     assert.equal(await amount(), before);
+  });
+
+  await t.test("the export reader uses the same isolated database constraints", async () => {
+    const data = JSON.parse(await exportRows(db, "select current_setting('transaction_read_only') as reading"));
+    assert.equal(data.rows[0].reading, "on");
+    await assert.rejects(() => exportRows(db, "select 1; select 2"), /multiple commands/i);
+    assert.equal((await db.query("show transaction_read_only")).rows[0].transaction_read_only, "off");
   });
 
   await t.test("ordinary reads still work on the read path", async () => {

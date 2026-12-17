@@ -251,9 +251,9 @@ fi
 echo ""
 echo "16. Startup paths invoke host runtime migration"
 start_all_repair_line="$(grep -n -m1 'repair-host-runtime-permissions.sh' "$REPO_ROOT/runtime/scripts/start-all.sh" | cut -d: -f1 || true)"
-start_all_env_line="$(grep -n -m1 '\. \.\/.env' "$REPO_ROOT/runtime/scripts/start-all.sh" | cut -d: -f1 || true)"
+start_all_env_line="$(grep -nF -m1 '. runtime/scripts/read-settings.sh .env' "$REPO_ROOT/runtime/scripts/start-all.sh" | cut -d: -f1 || true)"
 autoscaler_repair_line="$(grep -n -m1 'repair-host-runtime-permissions.sh' "$REPO_ROOT/runtime/scripts/start-autoscaler.sh" | cut -d: -f1 || true)"
-autoscaler_env_line="$(grep -n -m1 '\. \.\/.env' "$REPO_ROOT/runtime/scripts/start-autoscaler.sh" | cut -d: -f1 || true)"
+autoscaler_env_line="$(grep -nF -m1 '. runtime/scripts/read-settings.sh .env' "$REPO_ROOT/runtime/scripts/start-autoscaler.sh" | cut -d: -f1 || true)"
 if [ -n "$start_all_repair_line" ] \
   && [ -n "$start_all_env_line" ] \
   && [ "$start_all_repair_line" -lt "$start_all_env_line" ] \

@@ -32,7 +32,7 @@ current_image_refs() {
   local world_tag="" postgres_tag=""
   if [ -r runtime/generated/image-tags.env ]; then
     # shellcheck disable=SC1091
-    . runtime/generated/image-tags.env
+    . runtime/scripts/read-settings.sh runtime/generated/image-tags.env
     world_tag="${DUNE_WORLD_IMAGE_TAG:-}"
     postgres_tag="${DUNE_POSTGRES_IMAGE_TAG:-}"
   fi
@@ -99,7 +99,7 @@ obsolete_dune_image_ids() {
   local protected_file candidates id repo tag current_build="" scope="${1:-project}"
   if [ -r runtime/generated/image-tags.env ]; then
     # shellcheck disable=SC1091
-    . runtime/generated/image-tags.env
+    . runtime/scripts/read-settings.sh runtime/generated/image-tags.env
     current_build="${DUNE_WORLD_IMAGE_TAG:-}"
     current_build="${current_build%%-*}"
   fi
@@ -138,7 +138,7 @@ image_tags_removable() {
   local -a refs=()
   if [ -r runtime/generated/image-tags.env ]; then
     # shellcheck disable=SC1091
-    . runtime/generated/image-tags.env
+    . runtime/scripts/read-settings.sh runtime/generated/image-tags.env
     current_build="${DUNE_WORLD_IMAGE_TAG:-}"
     current_build="${current_build%%-*}"
   fi

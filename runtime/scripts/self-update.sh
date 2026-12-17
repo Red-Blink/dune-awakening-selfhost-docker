@@ -773,6 +773,11 @@ ensure_local_state_readable() {
 }
 
 ensure_self_update_preflight() {
+  # Check the installation before replacing any project files. Do not import
+  # settings into the updater's environment.
+  if [[ -f .env ]]; then
+    ( . runtime/scripts/read-settings.sh .env ) || exit 1
+  fi
   ensure_self_update_writable
   # Docker access first: the local-state check may run a Docker-based repair.
   ensure_docker_access_for_console_rebuild

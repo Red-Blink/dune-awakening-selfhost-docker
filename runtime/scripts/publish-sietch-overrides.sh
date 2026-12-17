@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 # Exported because this script's snapshot queries run in embedded Python, which
 # reads them from its environment; a bare `. ./.env` would keep them invisible
 # to any child process.
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 export POSTGRES_PORT DUNE_PSQL_TRANSPORT
 
 source runtime/scripts/host-file-ownership.sh

@@ -5,7 +5,7 @@
   "landsraad_player_voting_enabled": "True",
   "landsraad_territory_control_enabled": "True",
   "landsraad_voting_period_seconds": "118500",
-  "landsraad_voting_start_before_coriolis_seconds": "118800",
+  "landsraad_follow_coriolis": "True",
   "landsraad_cycle_duration_seconds": "604800",
   "landsraad_suspended_period_seconds": "300",
   "landsraad_first_task_reveal_delay_seconds": "0",

@@ -7,7 +7,7 @@
 // re-saving every key — which only holds while isReadAction() stays correct,
 // hence the catalog sweep in apiKeyScopes.test.js.
 
-import { allKnownActions, isCrownJewelAction } from "./policy.js";
+import { allKnownActions, isCrownJewelAction, OWNER_BACKUP_ACTIONS } from "./policy.js";
 
 // Never reachable, at any level. keyAllows() checks this BEFORE the scope
 // lookup, so a hand-edited api-keys.json cannot grant them: `settings` would
@@ -35,7 +35,12 @@ export const KEY_DENIED_ACTIONS = new Set([
   "backups:import",
   "backups:delete",
 ]);
-const INTERACTIVE_ONLY_ACTIONS = new Set(["admin:activity:read", "admin:activity:configure", "admin:restart-history:clear"]);
+// Backup import and restore replace the whole installation, so they are also
+// refused to any API key (OWNER_BACKUP_ACTIONS, from the policy engine).
+const INTERACTIVE_ONLY_ACTIONS = new Set([
+  ...OWNER_BACKUP_ACTIONS,
+  "admin:activity:read", "admin:activity:configure", "admin:restart-history:clear"
+]);
 
 // Offered at None/Read only. `updates` because apply/fix/repair/write-config
 // self-update the console. `addons` because POST /api/addons/installed/{id}/bridge
@@ -75,9 +80,8 @@ export const KEY_WRITE_DENIED_NAMESPACES = new Set(["updates", "addons"]);
 // exposes private messages and can send them under the server identity, so
 // it also needs named grants.
 export const LEVEL_EXCLUDED_ACTIONS = new Set([
+  "backups:download-database",
   "backups:download-system",
-  "backups:import-system",
-  "backups:restore-system",
   "backups:set-system-passphrase",
   "backups:import-transfer",
   "bases:import-backup",
@@ -190,6 +194,7 @@ export function scopeCatalog() {
       namespace,
       readActions: entry.read,
       writeActions: entry.write,
+      explicitActions: entry.write.filter((action) => LEVEL_EXCLUDED_ACTIONS.has(action)),
       supportsWrite: entry.write.length > 0
     };
   });

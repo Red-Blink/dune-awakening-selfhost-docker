@@ -6,6 +6,7 @@ TEST_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TEST_ROOT"' EXIT
 mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/repo/runtime/generated" "$TEST_ROOT/repo/runtime/scripts"
 cp "$REPO_ROOT/runtime/scripts/storage.sh" "$TEST_ROOT/repo/runtime/scripts/storage.sh"
+cp "$REPO_ROOT/runtime/scripts/read-settings.sh" "$TEST_ROOT/repo/runtime/scripts/"
 cat > "$TEST_ROOT/repo/runtime/generated/image-tags.env" <<'EOF'
 DUNE_WORLD_IMAGE_TAG=current
 DUNE_POSTGRES_IMAGE_TAG=pg-current

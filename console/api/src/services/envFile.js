@@ -29,6 +29,11 @@ function enqueue(fn) {
 // iterations, even with each individual call serialized.
 export function updateEnvFileValues(repoRoot, entries) {
   const normalizedEntries = Object.entries(entries).map(([key, value]) => [String(key || "").trim(), String(value)]);
+  // Setting names are validated before anything is queued or written: a name
+  // with `=` or a newline would inject extra lines into .env.
+  for (const [key] of normalizedEntries) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new Error("Invalid setting name.");
+  }
   return enqueue(() => {
     const envPath = resolve(repoRoot, ".env");
     const current = existsSync(envPath) ? readFileSync(envPath, "utf8").split(/\r?\n/) : [];
@@ -136,7 +141,15 @@ export function isSafeRedirectUri(value) {
 
 export function quoteEnv(value) {
   if (/^[A-Za-z0-9_.:-]+$/.test(value)) return value;
-  return JSON.stringify(value);
+  if (/[\x00-\x1f\x7f]/.test(value)) throw new Error("Settings must fit on one line.");
+  return JSON.stringify(value).replaceAll("$", "\\$");
+}
+
+export function unquoteEnv(value) {
+  if (value.length < 2) return value;
+  if (value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1).replace(/\\(["\\$])/g, "$1");
+  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1);
+  return value;
 }
 
 function envLineKey(line) {

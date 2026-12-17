@@ -571,6 +571,10 @@ test("the excluded actions cannot be granted at all, even by naming them", () =>
   for (const action of ["backups:download-system", "backups:import-system", "backups:restore-system", "backups:set-system-passphrase", "backups:import-transfer"]) {
     assert.equal(scopeAllowsAction("backups", [action], action), false, `an explicit grant of ${action} must still be refused -- it is owner-only`);
   }
+  // The database download is not owner-only: a key can hold it, but only when
+  // an operator names it explicitly (no level grants it).
+  assert.equal(scopeAllowsAction("backups", ["backups:download-database"], "backups:download-database"), true);
+  assert.equal(scopeAllowsAction("backups", "write", "backups:download-database"), false);
 });
 
 test("the rest of the backups namespace is untouched by the exclusion", () => {

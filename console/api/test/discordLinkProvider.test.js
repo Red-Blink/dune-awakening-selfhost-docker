@@ -98,16 +98,20 @@ test("link challenge is delivered only in game and is not exposed by the API", a
 });
 
 test("a different Discord user cannot consume another user's challenge", async () => {
+  let message;
   const db = createLinkDb();
   await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, {
     ensurePersona: async () => persona,
-    publishWhisper: async () => {}
+    publishWhisper: async (_config, fields) => { message = fields.message; }
   });
-  const code = db.state.pending.code;
+  const code = message.match(/ACP-[A-Z0-9]+/)[0];
+  const stored = db.state.pending.code;
+  assert.match(stored, /^v1:[a-f0-9]{64}$/);
+  assert.ok(!stored.includes(code));
 
   const rejected = await verifyPlayerLinkProvider(db, { discordUserId: "discord-2", code });
   assert.equal(rejected.ok, false);
-  assert.equal(db.state.pending.code, code);
+  assert.equal(db.state.pending.code, stored);
 
   const accepted = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code });
   assert.equal(accepted.ok, true);
@@ -161,7 +165,9 @@ test("every user-facing message names the real /dune player subcommand, not the 
   assert.match(linkResult.message, /\/dune player verify/);
   assert.doesNotMatch(linkResult.message, /\/dune data/);
 
-  const code = db.state.pending.code;
+  // The stored challenge is a keyed digest, so the code to verify is the one
+  // delivered in game.
+  const code = whisper.message.match(/ACP-[A-Z0-9]+/)[0];
   const badVerify = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code: "wrong-code" });
   assert.match(badVerify.error, /\/dune player link/);
   assert.doesNotMatch(badVerify.error, /\/dune data/);
