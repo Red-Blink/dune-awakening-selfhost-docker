@@ -7,7 +7,7 @@ import { actionForRoute } from "../src/actions.js";
 import { grantableActions, normalizeScopes } from "../src/apiKeyScopes.js";
 import { keyAllows } from "../src/apiKeys.js";
 import { evaluate } from "../src/policy.js";
-import { maskSettingsSecrets, readOutputLines } from "../src/redact.js";
+import { maskSettingsSecrets, readOutputLines, redact } from "../src/redact.js";
 import { discordSafeError } from "../src/integrations/discord/sanitize.js";
 
 test("one verification per address, separate clients recover under global pressure", () => {
@@ -63,6 +63,44 @@ test("redaction joins records across chunks and flushes the last line", async ()
   input.end('words"\nready');
   await done;
   assert.deepEqual(output, ['password="<redacted>"\n', 'ready']);
+});
+
+test("log passwords with spaces, commas and nested JSON stop at the record boundary", () => {
+  const nested = JSON.stringify({ message: JSON.stringify({ ServerLoginPassword: "sample words,more" }) });
+  for (const line of [
+    "Bgd.ServerLoginPassword=sample words,more",
+    "SERVER_LOGIN_PASSWORD\tsample words,more",
+    "ServerLoginPassword: ,sample words",
+    "ServerLoginPassword sample words",
+    "password = sample,more words",
+    "Bgd.ServerLoginPassword==sample words",
+    nested,
+    JSON.stringify({ event: nested })
+  ]) {
+    const masked = redact("ready\r\n" + line + "\r\nplayers=3");
+    assert.match(masked, /^ready\r\n[^\r\n]+<redacted>\r\nplayers=3$/);
+    assert.doesNotMatch(masked, /sample|words|more/);
+    assert.equal(redact(masked), masked);
+  }
+});
+
+test("quoted password fields preserve the next field and escaped quotes stay masked", () => {
+  assert.equal(redact("ServiceAuthToken:= sample ready"), "ServiceAuthToken:= <redacted> ready");
+  const record = JSON.stringify({ ServerLoginPassword: 'sample "words", more', players: 3 });
+  assert.equal(redact(record), '{"ServerLoginPassword":"<redacted>","players":3}');
+  assert.equal(redact("Bgd.ServerLoginPassword='sample words' ready"), "Bgd.ServerLoginPassword='<redacted>' ready");
+});
+
+test("split log records mask the complete password even without a trailing newline", async () => {
+  const input = new PassThrough();
+  const output = [];
+  readOutputLines(input, text => output.push(text));
+  const done = once(input, "end");
+  const record = Buffer.from("ready\nBgd.ServerLoginPassword=sample 🏜 words,more");
+  for (const byte of record) input.write(Buffer.from([byte]));
+  input.end();
+  await done;
+  assert.deepEqual(output, ["ready\n", "Bgd.ServerLoginPassword=<redacted>"]);
 });
 
 test("Discord internal errors omit backend details", () => {

@@ -54,27 +54,49 @@ function redactAssignedSecrets(value) {
     const nameStart = cursor;
     while (cursor < value.length && isAssignedNameCharacter(value[cursor])) cursor += 1;
     const separatorStart = cursor;
-    if (!isSensitiveName(value.slice(nameStart, separatorStart))) continue;
+    const name = value.slice(nameStart, separatorStart);
+    if (!isSensitiveName(name)) continue;
 
-    // Allow JSON keys and quoted, escaped values without leaking later words.
+    // Nested JSON escapes the quotes around the field name and value.
+    const escapedKey = value[cursor] === "\\";
+    if (escapedKey) {
+      while (value[cursor] === "\\") cursor += 1;
+      if (value[cursor] !== '"' && value[cursor] !== "'") continue;
+    }
     if (value[cursor] === '"' || value[cursor] === "'") cursor += 1;
-    while (cursor < value.length && /[:= \t]/.test(value[cursor])) cursor += 1;
+    while (value[cursor] === " " || value[cursor] === "\t") cursor += 1;
+    const password = /(?:password|passwd)$/i.test(name);
+    const assigned = value[cursor] === "=" || value[cursor] === ":";
+    if (escapedKey && !assigned) continue;
+    if (!password) {
+      while (cursor < value.length && /[:= \t]/.test(value[cursor])) cursor += 1;
+    } else if (assigned) {
+      cursor += 1;
+      while (value[cursor] === " " || value[cursor] === "\t") cursor += 1;
+    }
     if (cursor === separatorStart) continue;
 
     const valueStart = cursor;
     const quote = value[cursor];
-    if (quote === '"' || quote === "'") {
+    if (!escapedKey && (quote === '"' || quote === "'")) {
       cursor += 1;
       const start = cursor;
       while (cursor < value.length && value[cursor] !== quote && !/[\r\n]/.test(value[cursor])) {
-        if (value[cursor] === "\\" && cursor + 1 < value.length) cursor += 1;
+        if (value[cursor] === "\\" && cursor + 1 < value.length && !/[\r\n]/.test(value[cursor + 1])) cursor += 1;
         cursor += 1;
       }
       pieces.push(value.slice(copyFrom, start), "<redacted>");
       copyFrom = cursor;
       continue;
     }
-    while (cursor < value.length && isAssignedValueCharacter(value[cursor])) cursor += 1;
+    // Spaces and commas are valid in a join password. Without a reliable
+    // closing quote the next record is the first safe place to resume.
+    const joinField = /server_?login_?password$/i.test(name);
+    if (escapedKey || joinField || (password && (assigned || value.slice(separatorStart, cursor).includes("\t")))) {
+      while (cursor < value.length && !/[\r\n]/.test(value[cursor])) cursor += 1;
+    } else {
+      while (cursor < value.length && isAssignedValueCharacter(value[cursor])) cursor += 1;
+    }
     if (cursor === valueStart) continue;
 
     pieces.push(value.slice(copyFrom, valueStart), "<redacted>");
