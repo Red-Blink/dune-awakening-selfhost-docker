@@ -8761,7 +8761,9 @@ function clientIpOf(req) {
 }
 
 function loginRateLimitKey(req) {
-  return req.trustedClientAddress || resolveClientIp(req, config.trustedProxyIps) || "unknown";
+  // clientIpOf prefers a verified TLS-front identity, then X-Forwarded-For
+  // from a declared trusted proxy, then the socket peer.
+  return clientIpOf(req) || req.socket?.remoteAddress || "unknown";
 }
 
 function sanitizedUrl(req, path) {
