@@ -363,7 +363,6 @@ const GET_BUCKET_ALLOWLIST = [
   { pattern: /^\/api\/blueprints\/community\/sample\/preview$/, reason: "preview of a community blueprint; blueprints:read" },
   { pattern: /^\/api\/database\/routines\/sample$/, reason: "one routine definition; database:read" },
   { pattern: /^\/api\/database\/tables\/sample\/sample\/(columns|count|preview)$/, reason: "read-only views of one table; database:read" },
-  { pattern: /^\/api\/backups\/sample\/download$/, reason: "download of a database backup file; served at backups:read" }
 ];
 const allowlistedGet = (path) => GET_BUCKET_ALLOWLIST.some(({ pattern }) => pattern.test(path));
 
