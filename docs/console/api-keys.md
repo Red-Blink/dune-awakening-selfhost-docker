@@ -127,6 +127,8 @@ namespace" rule, so Create stays disabled until something is selected.
 
 **Upgrade note.** The read grants of `players`, `vehicles` and `bases` include the read-only `appearance` routes (`GET /api/players/{id}/appearance`, `/api/vehicles/{id}/appearance`, `/api/bases/{id}/appearance`): what is applied now (the helmet and Eyes of Ibad flags and the variant and dye of each worn and loadout item, the vehicle look and part dyes, the dyed base pieces) for any player, vehicle or base on the deployment. Keys, and Console roles, that already hold those scopes gain them when the Console is updated, so review which third-party keys hold them.
 
+**`POST /api/give` needs two scopes.** A key reaches the route only with `bases:unified-give` (in the `bases` Read+write grant) and is then checked again for the scope the request needs: `bases:give-item`, `bases:fill-item` or `bases:add-item` for a base container, `storage:mutate` for a Storage container, `players:give-item` for a player. A key with only the specific scope is refused at the door; a key with only `bases:unified-give` is refused inside. The existing routes keep taking the specific scope alone.
+
 Private whispers are never collected and have no history endpoint or permission.
 Collection settings and history deletion require `chat:configure`.
 

@@ -1,7 +1,7 @@
 import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
-import { GIVE_ROUTE_ACTION, GIVE_ROUTE_ALTERNATIVE_ACTIONS, parseUnifiedGiveRequest } from "./giveRoute.js";
+import { parseUnifiedGiveRequest } from "./giveRoute.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -78,7 +78,7 @@ import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
 import { actionForRoute, ROUTE_ACTIONS } from "./actions.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
-import { evaluate, isExplicitlyDenied, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions } from "./policy.js";
+import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions } from "./policy.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
 import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePlayerAnnouncements, runPlayerAnnouncementScan, savePlayerAnnouncements } from "./services/playerAnnouncements.js";
@@ -763,18 +763,6 @@ function dockerPsNames() {
   });
 }
 
-// The action that lets this principal (session policy and, for a key, the key's scopes) into POST /api/give, or null: the route's
-// own action first, then each specific action a mode narrows to. Getting in grants nothing, and no Deny is decided here: the
-// handler asks for the action the mode and target need, and refuses when bases:unified-give is explicitly denied. An explicit
-// Deny that matches every candidate (a wildcard such as bases:*) leaves nothing that evaluates, so it still refuses here.
-function unifiedGiveEntryAction(session, key) {
-  if (!session) return null;
-  for (const candidate of [GIVE_ROUTE_ACTION, ...GIVE_ROUTE_ALTERNATIVE_ACTIONS]) {
-    if (evaluate(session, candidate) && (!key || apiKeys.allows(key, candidate))) return candidate;
-  }
-  return null;
-}
-
 // Second authorization gate, for a route whose action depends on the request
 // BODY. actionForRoute runs in handleApi's gate with no body in hand, so a
 // route spanning two blast radii (POST /api/database/query: SELECT vs DROP)
@@ -894,17 +882,12 @@ async function handleApi(req, res) {
   // resolve to a different (or newly revoked) key than the first one did.
   req.authApiKey = bearer?.key || null;
 
-  let action = actionForRoute(path, req.method);
+  const action = actionForRoute(path, req.method);
   // A key gets its own answer for a route the console does not know: the
   // account message below sent key owners looking at the wrong thing.
   if (bearer && !action) return apiKeyDenials.refuse(req, res, json, bearer.key, null);
   // Record an actionable denial for integrations that previously had these scopes.
   if (bearer && OWNER_BACKUP_ACTIONS.has(action)) return apiKeyDenials.refuse(req, res, json, bearer.key, action);
-  // The unified give route lets in a principal with its own action or with one of the specific actions its modes narrow to, so
-  // a policy saved before the route existed keeps working on the pages and scripts that call it. The gate below then checks that
-  // action; the specific action the mode needs is still required inside the handler (requireAction), and an explicit Deny of
-  // the route's own action refuses inside the handler.
-  if (action === GIVE_ROUTE_ACTION) action = unifiedGiveEntryAction(session, bearer?.key) || action;
   if (!action || !evaluate(session, action)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
@@ -5301,6 +5284,8 @@ async function storageGiveItemRoute(req, res, path) {
 
 async function storageFillItemRoute(req, res, path) {
   const storageId = decodeURIComponent(path.split("/")[3]);
+  // A vehicle with a delete queued is frozen from every other write, the same as refuel and the permission routes.
+  if (vehicleDeletePending(Number(storageId))) return json(res, 409, { error: VEHICLE_DELETE_PENDING_MESSAGE });
   return directDbMutation(req, res, "storage.fill-item", "FILL ITEM TO STORAGE", async (body) => {
     const resolved = resolveContainerCatalogItem(config.repoRoot, body);
     const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
@@ -7032,16 +7017,17 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
 }
 
 // POST /api/give: the one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a
-// vehicle) or, for give only, a player. It reads the body, asks for the action the mode and target need (the gate only asked
-// for the route's own action, so this can only narrow access), then runs the matching existing route's handler with the body
+// vehicle) or, for give only, a player. It reads the body, asks for the action the mode and target need (the gate already
+// required the route's own action, so this can only narrow access), then runs the matching existing route's handler with the body
 // that route would have read, so the write, the phrase check, the rate limit, the pending-delete and backup checks and the
 // audit entry are the existing route's own and cannot drift.
 async function unifiedGiveRoute(req, res) {
-  const request = parseUnifiedGiveRequest(await readJson(req));
-  if (!request.ok) return json(res, 400, { supported: false, error: request.error, reason: request.error });
-  // A route action the operator denied on purpose is not overridden by any other way in.
-  if (isExplicitlyDenied(req.authSession, GIVE_ROUTE_ACTION)) {
-    return json(res, 403, { error: "Your account does not have permission to access this resource." });
+  const body = await readJson(req);
+  const request = parseUnifiedGiveRequest(body);
+  if (!request.ok) {
+    // The player routes answer a refusal as { ok: false, error }; a container or Storage target keeps the container routes' shape.
+    if (body?.target?.type === "player") return json(res, 400, { ok: false, error: request.error });
+    return json(res, 400, { supported: false, error: request.error, reason: request.error });
   }
   if (!requireAction(req, res, request.action)) return;
   req.presetJsonBody = request.innerBody;

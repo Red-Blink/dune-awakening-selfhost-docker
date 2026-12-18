@@ -13,17 +13,12 @@
 // and the answer says which one it used ("delivery"). The existing player routes ask for no confirmation phrase, so this one asks
 // for none.
 
-// The gate action. A body-dependent route is gated on a fixed action first (handleApi cannot read the body), then on the
-// action its mode and target need (requireAction in server.js), so this route can only narrow access. The name shares no
-// prefix with bases:give-item, bases:fill-item or bases:add-item, so a "bases:give-item*" style wildcard in a hand-written
-// policy does not grant it by accident; the shipped owner and admin policies grant it through "*" and "bases:*".
+// The gate action: the way in. A body-dependent route is gated on a fixed action first (handleApi cannot read the body), then on
+// the action its mode and target need (requireAction in server.js), so a principal needs both: this action to reach the route and
+// the specific action for what the request does. An explicit Deny of this action is a switch that turns the route off. The name
+// shares no prefix with bases:give-item, bases:fill-item or bases:add-item, so a "bases:give-item*" style wildcard in a
+// hand-written policy does not grant it by accident; the shipped owner and admin policies grant it through "*" and "bases:*".
 export const GIVE_ROUTE_ACTION = "bases:unified-give";
-// The route's gate lets a principal in with its own action OR with any of the specific actions a mode can narrow to, and the
-// specific action is still required afterwards (requireAction). A policy saved before the route existed lists those actions
-// one by one and must keep working with the pages and scripts that call the route. An explicit Deny of the route's own action
-// still refuses. players:give-item is a player target's action (PLAYER_GIVE_ACTION below).
-export const GIVE_ROUTE_ALTERNATIVE_ACTIONS = Object.freeze(["bases:give-item", "bases:fill-item", "bases:add-item", "storage:mutate", "players:give-item"]);
-
 export const GIVE_MAX_ITEMS = 50;
 // The Give Multiple Items route takes 1-25 items; a player target keeps that limit.
 export const PLAYER_GIVE_MAX_ITEMS = 25;
@@ -154,9 +149,9 @@ export function parseUnifiedGiveRequest(body) {
   const confirmation = body.confirmation === undefined ? {} : { confirmation: body.confirmation };
   // The inner body is what the matching existing route would have read: a batch for a base container give, one item otherwise.
   // The phrase is the request's own: a "confirmation" key inside an item is dropped, so it can never stand in for it.
-  const { confirmation: _itemConfirmation, ...singleItem } = items[0];
+  const withoutConfirmation = items.map(({ confirmation: _itemConfirmation, ...item }) => item);
   const innerBody = mode === "give" && target.type === "baseContainer"
-    ? { items, ...confirmation }
-    : { ...singleItem, ...confirmation };
+    ? { items: withoutConfirmation, ...confirmation }
+    : { ...withoutConfirmation[0], ...confirmation };
   return { ok: true, mode, targetType: target.type, ...ids, items, innerBody, ...plan };
 }
