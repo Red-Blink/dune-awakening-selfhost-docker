@@ -1,7 +1,7 @@
 import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
-import { DELETE_ROUTE_ACTION, deletePlan, parseUnifiedGiveRequest } from "./giveRoute.js";
+import { DELETE_ROUTE_ACTION, deletePlan, gateActionOf, parseUnifiedGiveRequest } from "./giveRoute.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -774,6 +774,13 @@ function dockerPsNames() {
 // written and the caller must return immediately -- in particular before the
 // rate-limit tick and the pre-write backup, side effects an unauthorized
 // caller must not be able to trigger.
+// Whether the principal may do an action, without answering: the same two checks as requireAction.
+function mayDo(req, action) {
+  const session = req.authSession;
+  if (!session || !evaluate(session, action)) return false;
+  return !(req.authApiKey && !apiKeys.allows(req.authApiKey, action));
+}
+
 function requireAction(req, res, action) {
   const session = req.authSession;
   if (!session || !evaluate(session, action)) {
@@ -7033,8 +7040,15 @@ async function unifiedGiveRoute(req, res) {
   // A delete is decided on its own action first, so a policy can allow gives and refuse deletes; the policy engine and the key's
   // scopes both decide it (requireAction), and a Deny of it is what turns the delete mode off.
   if (request.mode === "delete" && !requireAction(req, res, DELETE_ROUTE_ACTION)) return;
-  // A Storage target for delete has no action yet: which one it needs depends on what the actor turns out to be (see below).
-  if (request.action && !requireAction(req, res, request.action)) return;
+  // A Storage target for delete has no action yet: which one it needs depends on what the actor turns out to be (see below). Any
+  // other request without an action is refused, never let through.
+  let gate;
+  try {
+    gate = gateActionOf(request);
+  } catch (error) {
+    return json(res, 500, { supported: false, error: redact(error.message), reason: redact(error.message) });
+  }
+  if (gate && !requireAction(req, res, gate)) return;
   req.presetJsonBody = request.innerBody;
   if (request.mode === "delete") return unifiedDeleteRoute(req, res, request);
   if (request.targetType === "player") {
@@ -7060,18 +7074,29 @@ async function unifiedGiveRoute(req, res) {
 // The path is built from the ids the parser proved, in the shape each handler reads (an item id stays a string).
 async function unifiedDeleteRoute(req, res, request) {
   if (request.targetType === "storage") {
-    // The actor is read first (a read, nothing written). As soon as it is known what it is, the specific action of that kind of
-    // target must be allowed, before its name or a mismatch of what the caller expects is said back. Then the existing handler
-    // for a base container or a vehicle does the delete, with all its own guards. A refusal of the read answers like the delete
-    // routes' refusals do; it runs before any handler, so it takes no rate-limit tick and writes no audit entry.
+    // The actor is read first (a read, nothing written), and the read tells a principal nothing it may not delete from:
+    //  - a principal that holds neither delete action of the selection (base container, vehicle) is refused before any read;
+    //  - one that holds the action of one kind only is refused, with the same answer, for the other kind and for an actor that is
+    //    no Storage target at all (only a principal that may delete from both kinds is told why an actor is no target);
+    //  - only a principal that holds the action of the kind the actor resolves to sees the read's own texts (not tied to a base,
+    //    more than one base, what the caller expected).
+    // The refusal is always the one for the first of the two actions the principal lacks, so it does not depend on the actor. Then
+    // the existing handler for a base container or a vehicle does the delete, with all its own guards. A refusal of the read
+    // runs before any handler, so it takes no rate-limit tick and writes no audit entry. A database error in the read is a 500.
     // In mock mode (no database) every mutation answers a mock success without reading anything, so the read is skipped too.
-    const authorize = (type) => requireAction(req, res, deletePlan(type, request.selection).action);
+    const baseAction = deletePlan("baseContainer", request.selection).action;
+    const vehicleAction = deletePlan("vehicle", request.selection).action;
+    const mayBase = mayDo(req, baseAction);
+    const mayVehicle = mayDo(req, vehicleAction);
+    const refuse = () => { requireAction(req, res, mayBase ? vehicleAction : baseAction); return false; };
+    const authorize = (type) => (type === "baseContainer" ? mayBase : type === "vehicle" ? mayVehicle : mayBase && mayVehicle) || refuse();
+    if (!mayBase && !mayVehicle) { refuse(); return; }
     let resolved;
     try {
       if (config.mockMode) resolved = authorize("baseContainer") ? { type: "baseContainer", baseId: request.actorId, placeableId: request.actorId } : null;
       else resolved = await duneDb.resolveStorageDeleteTarget(db, request.actorId, { expect: request.expect, expectName: request.expectName }, authorize);
     } catch (error) {
-      const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
+      const status = error.unsupported ? 501 : error.conflict ? 409 : error.storageRefusal ? 400 : 500;
       const message = redact(error?.message || "Unexpected error.");
       return json(res, status, { supported: false, error: message, reason: message, ...conflictCode(error) });
     }

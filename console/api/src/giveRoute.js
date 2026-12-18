@@ -97,6 +97,15 @@ const DELETE_PLAN = {
 // The plan of a base container, vehicle or player target; a Storage target has none of its own: what it names is read from the
 // database first, and the plan is the one of the base container or vehicle it turns out to be.
 export const deletePlan = (targetType, kind) => DELETE_PLAN[targetType]?.[kind];
+
+// The action the route's own gate asks for once the body is read. A Storage target for delete has none: it is authorized inside the
+// read, once the kind of the actor is known (null says so). Every other request names its action, and one that does not is refused
+// rather than let through, so a request that lost its action can never skip the check.
+export function gateActionOf(request) {
+  if (request.mode === "delete" && request.targetType === "storage") return null;
+  if (!request.action) throw new Error("The request has no action to check, so it is refused.");
+  return request.action;
+}
 const DELETE_SELECTION_KEYS = new Set(["itemId", "itemIds", "all", "count"]);
 // Delete is destructive, so it fails closed: a key it does not know is refused, never ignored (a dry-run flag it does not offer, a
 // misspelt safety flag). The existing delete routes have no dry run, so none is offered here either.
