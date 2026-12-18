@@ -21,10 +21,6 @@ export const MAP_GROUPS: { key: MapGroupKey; title: string; hint: string }[] = [
   { key: "events", title: "Events", hint: "Seasonal maps" }
 ];
 
-// Groups shown open on first visit; the rest start collapsed to keep the
-// page short on servers with dozens of dynamic maps.
-export const DEFAULT_OPEN_MAP_GROUPS: MapGroupKey[] = ["core", "worlds", "hubs"];
-
 export function mapGroupKey(mapId: string): MapGroupKey {
   const id = String(mapId || "").trim();
   if (/^(Survival_\d+|Overmap)$/i.test(id)) return "core";
