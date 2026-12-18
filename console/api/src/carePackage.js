@@ -367,10 +367,25 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
   return summarizeGrantResults(results);
 }
 
+// The capacity policy of a live Care Package item, from what the caller knows:
+//   mock mode, no actor id for the player, or no database (and no check passed in): "none", there is no backpack to read;
+//   otherwise "lenient" with the shared check, which MUST be present: if it is not, this throws (fail closed) instead of falling
+//   back to "none". A test may pass its own check as context.checkPlayerCapacity.
+function liveCapacityPolicy(config, body, context) {
+  if (config.mockMode || !body.actorId) return { capacity: "none", check: null };
+  const check = context.checkPlayerCapacity === undefined ? (context.db ? checkPlayerGrantCapacity : undefined) : context.checkPlayerCapacity;
+  if (check === undefined) return { capacity: "none", check: null };
+  if (typeof check !== "function") throw new TypeError("The Care Package capacity check is missing although the player's actor id is known; nothing was granted.");
+  return { capacity: "lenient", check };
+}
+
 export async function grantCarePackage(config, playerId, body = {}, context = {}) {
   const phrase = "GRANT CARE PACKAGE";
   if (body.confirmation !== phrase) throw new Error(`Confirmation phrase required: ${phrase}`);
   validatePlayerId(playerId, { allowWildcard: false });
+  // The capacity policy for the live items is decided here, from what is known, before anything is read, reserved or sent: a
+  // package that knows enough to check and has no check fails loudly (it is not turned into failed items).
+  const liveCapacity = liveCapacityPolicy(config, body, context);
   await maintainCarePackageHistory(config);
   const kitConfig = readConfig(config);
   const source = body.source || "manual";
@@ -466,9 +481,7 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   const deliverItem = context.deliverItem || deliverPlayerItem;
   const run = newDeliveryRun();
   // The lenient shared check (liveGrantCapacity.js): only a real capacity refusal blocks; an error in reading the backpack is
-  // logged and the item is sent as before. It needs the database and the player's actor id; without them, or in mock mode,
-  // there is nothing to look up. A test may pass its own check function as context.checkPlayerCapacity.
-  const capacityCheck = context.checkPlayerCapacity || (context.db ? checkPlayerGrantCapacity : null);
+  // logged and the item is sent as before. Which policy applies was decided at the top (liveCapacity).
   for (const [itemIndex, item] of kit.items.entries()) {
     try {
       const itemNote = itemCheck.warnings.get(itemIndex);
@@ -524,12 +537,11 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         // A plain item goes to the game as a command: ask first whether the backpack has room for it and the live items
         // already accepted in this package. A refusal is this item's own failure (the catch below); the rest still run.
         const demand = { templateId: resolved.itemId, quantity: item.quantity };
-        const liveCheck = capacityCheck && body.actorId
-          ? (items) => checkLiveGrantCapacity({ check: capacityCheck, db: context.db, mockMode: config.mockMode, target: { actorId: body.actorId }, items })
-          : null;
         const result = await deliverItem({
-          capacity: liveCheck ? "lenient" : "none",
-          check: liveCheck,
+          capacity: liveCapacity.capacity,
+          check: liveCapacity.check
+            ? (items) => checkLiveGrantCapacity({ check: liveCapacity.check, db: context.db, mockMode: config.mockMode, target: { actorId: body.actorId }, items })
+            : null,
           demand,
           run,
           accepted: liveItemGrantOk,

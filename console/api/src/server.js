@@ -2029,6 +2029,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
       const result = await grantAddonItem(config, addon.id, body, {
         // The shared live capacity check: the backpack of the player the grant names. Lenient like the other live grants: only a
         // real capacity refusal blocks; a player the list cannot resolve or a backpack that cannot be read does not.
+        capacity: "lenient",
         checkCapacity: addonGrantCapacityCheck({ resolveTarget: resolvePlayerGrantTarget, check: duneDb.checkPlayerGrantCapacity, db, mockMode: config.mockMode })
       });
       audit(config, req, "addons.bridge", {

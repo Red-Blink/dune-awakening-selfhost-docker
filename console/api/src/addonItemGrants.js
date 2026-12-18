@@ -62,19 +62,25 @@ export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, wa
 }
 
 // deliverItem: the entry point every delivery goes through (playerItemDelivery.js); a test may pass its own.
-export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null, deliverItem = deliverPlayerItem } = {}) {
+// capacity: the policy the caller chose from what it knows. The Console passes "lenient" with its check (it has the database and a
+// way to resolve the player). "lenient" without a check is an error here, before the receipt is read or anything is sent (fail
+// closed). With no `capacity` the policy follows the check the caller passed (a check means "lenient", none means "none"): that
+// is for callers that give no capacity context at all, such as a script or a test.
+export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null, deliverItem = deliverPlayerItem, capacity = undefined } = {}) {
   const grant = normalizeAddonItemGrant(payload);
+  const policy = capacity ?? (checkCapacity ? "lenient" : "none");
+  if (policy === "lenient" && typeof checkCapacity !== "function") throw new TypeError("The add-on grant capacity check is missing; nothing was granted.");
   const previous = addonQueues.get(addonId) || Promise.resolve();
   const current = previous
     .catch(() => {})
-    .then(() => executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity, deliverItem));
+    .then(() => executeGrant(config, addonId, grant, runDuneImpl, now, policy === "lenient" ? checkCapacity : null, deliverItem, policy));
   addonQueues.set(addonId, current);
   return current.finally(() => {
     if (addonQueues.get(addonId) === current) addonQueues.delete(addonId);
   });
 }
 
-async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity, deliverItem) {
+async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity, deliverItem, policy) {
   const receiptPath = addonReceiptPath(config, addonId);
   const receipts = readReceipts(receiptPath);
   const existing = receipts.find((receipt) => receipt.requestId === grant.requestId);
@@ -85,9 +91,8 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
 
   if (!config.mockMode) {
     const result = await deliverItem({
-      capacity: checkCapacity ? "lenient" : "none",
+      capacity: policy,
       check: checkCapacity ? () => checkCapacity(grant) : null,
-      demand: { templateId: grant.itemId, quantity: grant.quantity },
       send: () => runDuneImpl(config, grant.command)
     });
     const warning = liveItemGrantWarning(result);
