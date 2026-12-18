@@ -251,9 +251,18 @@ test("real HTTP: a wrong or missing phrase deletes nothing on any target, and a 
       { mode: "give", target: BASE_TARGET, selection: { all: true }, items: [{ itemId: "Stone", quantity: 1 }], confirmation: "GIVE ITEMS TO STORAGE" },
       // A Storage target is not a delete target in this version: refused, with nothing run and nothing written.
       del(STORAGE_CHEST, { itemIds: [chestItem] }, "REMOVE ITEMS FROM STORAGE"),
-      del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM")
+      del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"),
+      // The existing delete routes have no dry run, so none is offered; a flag asking for one is refused, not ignored.
+      { ...del(BASE_TARGET, { all: true }, "DELETE ALL ITEMS"), dryRun: true },
+      { ...del(VEHICLE_TARGET, { itemId: cargoItem }, "DELETE ITEM"), dry_run: true },
+      { ...del(PLAYER_TARGET, { itemId: packItem }, "DELETE ITEM"), preview: true }
     ];
-    for (const body of malformed) assert.equal((await call("POST", "/api/give", body)).status, 400, JSON.stringify(body));
+    for (const body of malformed) {
+      const answer = await call("POST", "/api/give", body);
+      assert.equal(answer.status, 400, JSON.stringify(body));
+      assert.equal(answer.body.supported, false, "a delete refusal at the parser answers { supported: false, error, reason }");
+      assert.equal(typeof answer.body.reason, "string");
+    }
     assert.equal(await totalRows(pool), before);
     for (const action of ["bases.container-item-delete", "bases.container-items-delete", "bases.container-all-items-delete", "vehicles.storage-item-delete", "vehicles.storage-all-items-delete", "storage.remove-items"]) {
       assert.equal(audits(action).filter((row) => row.supported !== false).length, 0, `${action}: nothing succeeded`);

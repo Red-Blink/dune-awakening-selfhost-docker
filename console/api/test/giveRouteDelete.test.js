@@ -30,6 +30,23 @@ const refused = (body, pattern) => {
   assert.match(parsed.error, pattern);
 };
 
+// A destructive mode fails closed: a key it does not know (a dry-run flag it does not offer, a misspelt safety flag) is refused,
+// never silently ignored, so a caller can never believe a safeguard is on when it is not.
+test("delete refuses any key it does not know, at the top level, in the target and in the selection", () => {
+  const good = { mode: "delete", target: BASE, selection: { all: true }, confirmation: "DELETE ALL ITEMS" };
+  ok(good);
+  for (const extra of [{ dryRun: true }, { dry_run: true }, { dryrun: "yes" }, { preview: true }, { force: false }, { confirm: "DELETE ALL ITEMS" }, { Confirmation: "x" }, { reason: "tidy" }, { asList: false }, { expect: { actorId: 1 } }]) {
+    refused({ ...good, ...extra }, /delete takes only|asList and the history|expect and expectName/);
+  }
+  for (const [target, extra] of [[BASE, { vehicleId: 5 }], [BASE, { dryRun: true }], [VEHICLE, { baseId: 12 }], [VEHICLE, { containerId: 1 }], [PLAYER, { vehicleId: 5 }], [PLAYER, { actorId: 4242 }]]) {
+    refused({ mode: "delete", target: { ...target, ...extra }, selection: { itemId: 1 }, confirmation: "DELETE ITEM" }, /target takes only/);
+  }
+  refused({ ...good, selection: { all: true, dryRun: true } }, /selection takes only/);
+  // The keys it does know still work, in every shape.
+  ok({ mode: "delete", target: VEHICLE, selection: { itemId: 5, count: 2 } });
+  ok({ mode: "delete", target: PLAYER, selection: { itemId: 5 }, confirmation: "DELETE ITEM" });
+});
+
 test("the delete action is its own name beside the give one, is not the target of any route, and is listed so the key catalog sees it", () => {
   assert.equal(DELETE_ROUTE_ACTION, "bases:unified-delete");
   assert.notEqual(DELETE_ROUTE_ACTION, GIVE_ROUTE_ACTION);
