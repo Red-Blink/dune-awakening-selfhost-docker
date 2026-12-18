@@ -161,7 +161,13 @@ test("a policy error after an item was delivered records what was delivered, kee
   assert.equal(rows[0].results.filter((entry) => entry.ok).length, 1, "with the item that was delivered");
   assert.equal(rows[0].results.some((entry) => entry.operation === "adminAddXp"), false, "and no XP step");
   assert.equal(commandsSent(config).length, 0, "no game command ran after the policy error: no later item, no XP");
-  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, { ...context, deliverItem: recording().deliverItem }), /first-online Care Package was already granted/);
+  // The claim is kept (a package that delivered something counts as received): the claims file holds it, and a second grant is
+  // skipped as already received instead of delivering the package again.
+  const claims = JSON.parse(readFileSync(join(config.generatedDir, "care-package-first-online-claims.json"), "utf8"));
+  assert.equal(Object.keys(claims.players).length, 1, "the first-online claim is still held");
+  const again = await grantCarePackage(config, "Player#1", firstOnlineBody, { ...context, deliverItem: recording().deliverItem });
+  assert.equal(again.results.some((entry) => entry.ok), false, "the second grant delivered nothing");
+  assert.equal(commandsSent(config).length, 0);
 });
 
 test("a Care Package in mock mode, or for a player whose database is not known, names the policy none for its live items", async (t) => {
