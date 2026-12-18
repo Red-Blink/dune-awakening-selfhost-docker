@@ -366,6 +366,12 @@ export function buildDuneArgs(operation, payload = {}) {
     case "deepdesertAction":
       if (payload.instances !== undefined) {
         const instances = validateInteger(payload.instances, 1, 3);
+        if (payload.singleRole !== undefined) {
+          const role = String(payload.singleRole).toLowerCase();
+          if (instances !== 1 || !["pve", "pvp"].includes(role)) throw new Error("Single Deep Desert role requires one instance and pve or pvp");
+          const from = validateInteger(payload.fromInstances, 1, 3);
+          return ["deepdesert", "layout", "set", "1", "--single-role", role, "--from-count", String(from), "--yes", "--force"];
+        }
         const thirdRole = String(payload.thirdRole || "pve").toLowerCase();
         if (!["pve", "pvp"].includes(thirdRole)) throw new Error("Third Deep Desert role must be pve or pvp");
         return ["deepdesert", "layout", "set", String(instances), "--third-role", thirdRole, "--yes", "--force"];
