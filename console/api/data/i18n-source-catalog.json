@@ -6139,7 +6139,7 @@
     "{count0} of {count1}": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2909,
+        "line": 2914,
         "nearby": [
           "Needs Review",
           "Unknown",
@@ -6148,7 +6148,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2941,
+        "line": 2946,
         "nearby": [
           "Needs Review",
           "Unknown"
@@ -6380,7 +6380,7 @@
     "{count0}m": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1749,
+        "line": 1754,
         "nearby": [
           "Next",
           "Unknown",
@@ -7578,7 +7578,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1190,
+        "line": 1195,
         "nearby": [
           "Clean Images",
           "Unused Docker build cache was cleaned.",
@@ -7708,7 +7708,7 @@
     "Activating": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1008,
+        "line": 1013,
         "nearby": [
           "Disabled",
           "Checking",
@@ -8953,7 +8953,7 @@
     "Advertised IP Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2011,
+        "line": 2016,
         "nearby": [
           "Gateway DB monitoring not recently observed",
           "Check Gateway logs if readiness is unhealthy.",
@@ -9450,7 +9450,7 @@
     "All Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1695,
+        "line": 1700,
         "nearby": [
           "Last Battlegroup Restart",
           "Show",
@@ -10983,7 +10983,7 @@
     "Attention Needed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3154,
+        "line": 3159,
         "nearby": [
           "Unknown",
           "Failed",
@@ -11341,7 +11341,7 @@
     "Authorization Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1870,
+        "line": 1875,
         "nearby": [
           "Funcom Token Change Needs Review",
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
@@ -11350,7 +11350,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1879,
+        "line": 1884,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Unset"
@@ -11769,7 +11769,7 @@
     "Automatic Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1625,
+        "line": 1630,
         "nearby": [
           "Docker Cleanup",
           "Automatic Docker Cleanup",
@@ -11781,7 +11781,7 @@
     "Automatic Docker Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1622,
+        "line": 1627,
         "nearby": [
           "Change Funcom Token",
           "Docker Cleanup",
@@ -13135,7 +13135,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1248,
+        "line": 1253,
         "nearby": [
           "Battlegroup stop failed.",
           "Battlegroup Restart Failed",
@@ -13177,7 +13177,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1696,
+        "line": 1701,
         "nearby": [
           "Show",
           "All Restarts",
@@ -13187,7 +13187,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2184,
+        "line": 2189,
         "nearby": [
           "Mode",
           "Server IP",
@@ -13217,7 +13217,7 @@
     "Battlegroup & Service Controls": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1547,
+        "line": 1552,
         "nearby": [
           "Server Control sections",
           "Private Network",
@@ -13273,7 +13273,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1239,
+        "line": 1244,
         "nearby": [
           "Battlegroup Start Failed",
           "Battlegroup stop failed.",
@@ -13331,7 +13331,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1237,
+        "line": 1242,
         "nearby": [
           "Enable Automatic Docker Cleanup?",
           "Enable Cleanup",
@@ -13377,7 +13377,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1238,
+        "line": 1243,
         "nearby": [
           "Enable Cleanup",
           "Battlegroup Start Failed",
@@ -13533,7 +13533,7 @@
     "Binding Fixed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1153,
+        "line": 1158,
         "nearby": [
           "Fix Binding",
           "Fixing Binding",
@@ -14071,7 +14071,7 @@
     "Build Cache Cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1189,
+        "line": 1194,
         "nearby": [
           "Removing unused Docker build cache.",
           "Cleaning...",
@@ -14083,7 +14083,7 @@
     "Build Cache Cleanup Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1195,
+        "line": 1200,
         "nearby": [
           "Unused Docker build cache was cleaned.",
           "Action completed.",
@@ -14093,7 +14093,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1203,
+        "line": 1208,
         "nearby": [
           "Image Cleanup Failed",
           "Review the task details before trying again.",
@@ -15349,7 +15349,7 @@
     "Change Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1582,
+        "line": 1587,
         "nearby": [
           "Local",
           "Save Settings",
@@ -15358,7 +15358,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1589,
+        "line": 1594,
         "nearby": [
           "Save Settings",
           "Docker Cleanup",
@@ -15568,7 +15568,7 @@
     "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1785,
+        "line": 1790,
         "nearby": [
           "Unknown",
           "{count0}m",
@@ -15591,7 +15591,7 @@
     "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1786,
+        "line": 1791,
         "nearby": [
           "{count0}m",
           "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
@@ -16148,7 +16148,7 @@
     "Check Director logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2000,
+        "line": 2005,
         "nearby": [
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
           "Director heartbeat not recently observed",
@@ -16215,7 +16215,7 @@
     "Check Gateway logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2006,
+        "line": 2011,
         "nearby": [
           "Check Director logs if readiness is unhealthy.",
           "Gateway DB monitoring not recently observed",
@@ -16297,7 +16297,7 @@
     "Checking": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1007,
+        "line": 1012,
         "nearby": [
           "Restart History",
           "Not Installed",
@@ -16307,7 +16307,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1008,
+        "line": 1013,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -16442,7 +16442,7 @@
     "Checking Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1814,
+        "line": 1819,
         "nearby": [
           "Funcom Token Change Failed",
           "The token was saved, but the server restart failed. Check the task details and try again.",
@@ -16451,7 +16451,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1837,
+        "line": 1842,
         "nearby": [
           "Restarting Server",
           "Funcom Token Changed Successfully",
@@ -17086,7 +17086,7 @@
     "Clean Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1167,
+        "line": 1172,
         "nearby": [
           "Clean Docker Build Cache?",
           "Clean Images",
@@ -17095,7 +17095,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1977,
+        "line": 1982,
         "nearby": [
           "Clean Images",
           "Cleaning...",
@@ -17107,7 +17107,7 @@
     "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2025,
+        "line": 2030,
         "nearby": [
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
           "Unused Docker build cache can be cleaned",
@@ -17119,7 +17119,7 @@
     "Clean Docker Build Cache?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1166,
+        "line": 1171,
         "nearby": [
           "Run the command shown in Doctor manually, then restart the battlegroup.",
           "Fix Failed",
@@ -17131,7 +17131,7 @@
     "Clean Images": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1166,
+        "line": 1171,
         "nearby": [
           "Fix Failed",
           "Clean Docker Build Cache?",
@@ -17140,7 +17140,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1167,
+        "line": 1172,
         "nearby": [
           "Clean Build Cache",
           "Cleaning Docker Build Cache"
@@ -17148,7 +17148,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1177,
+        "line": 1182,
         "nearby": [
           "Cleaning Docker Build Cache",
           "Removing unused Docker build cache.",
@@ -17157,7 +17157,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1189,
+        "line": 1194,
         "nearby": [
           "Cleaning...",
           "Build Cache Cleaned",
@@ -17167,7 +17167,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1974,
+        "line": 1979,
         "nearby": [
           "Fix Binding",
           "Cleaning...",
@@ -17178,7 +17178,7 @@
     "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2019,
+        "line": 2024,
         "nearby": [
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
           "Unused Docker images can be cleaned",
@@ -17214,7 +17214,7 @@
     "Cleaning Docker Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1177,
+        "line": 1182,
         "nearby": [
           "Clean Build Cache",
           "Clean Images",
@@ -17225,7 +17225,7 @@
     "Cleaning Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1631,
+        "line": 1636,
         "nearby": [
           "OFF",
           "Removes unused Docker images and build cache across this host every seven days while the Console is running.",
@@ -17237,7 +17237,7 @@
     "Cleaning...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1178,
+        "line": 1183,
         "nearby": [
           "Clean Images",
           "Removing unused Docker build cache.",
@@ -17246,7 +17246,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1974,
+        "line": 1979,
         "nearby": [
           "Fixing...",
           "Fix Binding",
@@ -17255,7 +17255,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1977,
+        "line": 1982,
         "nearby": [
           "Clean Images",
           "Clean Build Cache",
@@ -17408,7 +17408,7 @@
     "Clear History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1703,
+        "line": 1708,
         "nearby": [
           "Services",
           "Refresh",
@@ -17454,7 +17454,7 @@
     "Clear Restart History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1663,
+        "line": 1668,
         "nearby": [
           "Cleaning Docker Storage",
           "Clear Restart History?",
@@ -17465,7 +17465,7 @@
     "Clear Restart History?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1663,
+        "line": 1668,
         "nearby": [
           "Removes unused Docker images and build cache across this host every seven days while the Console is running.",
           "Cleaning Docker Storage",
@@ -18711,7 +18711,7 @@
     "Completed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "No Matching Restarts",
           "No matching restarts have been recorded yet.",
@@ -19680,7 +19680,7 @@
     "Containers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2998,
+        "line": 3003,
         "nearby": [
           "Unknown",
           "Needs Review",
@@ -21121,7 +21121,7 @@
     "Current Server Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1571,
+        "line": 1576,
         "nearby": [
           "Restart Service",
           "Server Settings",
@@ -21454,7 +21454,7 @@
     "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1345,
+        "line": 1350,
         "nearby": [
           "Restart Failed",
           "Schedule Save Failed",
@@ -21910,7 +21910,7 @@
     "Deactivating": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1008,
+        "line": 1013,
         "nearby": [
           "Checking",
           "Activating",
@@ -23628,7 +23628,7 @@
     "Diagnostic Note": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1985,
+        "line": 1990,
         "nearby": [
           "Cleaning...",
           "Clean Build Cache",
@@ -23640,7 +23640,7 @@
     "Diagnostic Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2029,
+        "line": 2034,
         "nearby": [
           "Unused Docker build cache can be cleaned",
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
@@ -23759,7 +23759,7 @@
     "Director heartbeat not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1999,
+        "line": 2004,
         "nearby": [
           "Public IP bind detected",
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
@@ -24064,7 +24064,7 @@
     "Disabled": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1007,
+        "line": 1012,
         "nearby": [
           "Checking",
           "Enabled",
@@ -24988,7 +24988,7 @@
     "Docker Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1620,
+        "line": 1625,
         "nearby": [
           "Change Funcom Token",
           "Automatic Docker Cleanup",
@@ -24999,7 +24999,7 @@
     "Docker status is unavailable. Check that Docker is running and the web admin has access.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2748,
+        "line": 2753,
         "nearby": [
           "Warming",
           "Stopped",
@@ -25021,7 +25021,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1958,
+        "line": 1963,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Unset",
@@ -25033,7 +25033,7 @@
     "Doctor diagnostics have not loaded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1959,
+        "line": 1964,
         "nearby": [
           "Scanning",
           "Doctor diagnostics look healthy.",
@@ -25045,7 +25045,7 @@
     "Doctor diagnostics look healthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1959,
+        "line": 1964,
         "nearby": [
           "Doctor Diagnostics",
           "Scanning",
@@ -25124,7 +25124,7 @@
     "Double-check the token and try again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1141,
+        "line": 1146,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Funcom Token Change Failed",
@@ -25929,7 +25929,7 @@
     "Duration": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "Source",
           "Reason",
@@ -26638,7 +26638,7 @@
     "Enable Automatic Docker Cleanup?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1213,
+        "line": 1218,
         "nearby": [
           "Build Cache Cleanup Failed",
           "Image Cleanup Failed",
@@ -26650,7 +26650,7 @@
     "Enable Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1213,
+        "line": 1218,
         "nearby": [
           "Image Cleanup Failed",
           "Enable Automatic Docker Cleanup?",
@@ -26817,7 +26817,7 @@
     "Enabled": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1007,
+        "line": 1012,
         "nearby": [
           "Not Installed",
           "Checking",
@@ -28515,7 +28515,7 @@
     "Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2707,
+        "line": 2712,
         "nearby": [
           "Getting Ready",
           "Info",
@@ -28525,7 +28525,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3153,
+        "line": 3158,
         "nearby": [
           "Unavailable",
           "Unknown",
@@ -29573,7 +29573,7 @@
     "Fix Binding": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1145,
+        "line": 1150,
         "nearby": [
           "Funcom Token Change Failed",
           "Double-check the token and try again.",
@@ -29583,7 +29583,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1976,
         "nearby": [
           "Doctor diagnostics have not loaded yet.",
           "Fixing...",
@@ -29595,7 +29595,7 @@
     "Fix Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1154,
+        "line": 1159,
         "nearby": [
           "Binding Fixed",
           "Restart the battlegroup so game sockets bind to the local IP.",
@@ -29604,7 +29604,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1156,
+        "line": 1161,
         "nearby": [
           "Run the command shown in Doctor manually, then restart the battlegroup.",
           "Clean Docker Build Cache?",
@@ -29639,7 +29639,7 @@
     "Fixing Binding": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1146,
+        "line": 1151,
         "nearby": [
           "Double-check the token and try again.",
           "Fix Binding",
@@ -29663,7 +29663,7 @@
     "Fixing...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1976,
         "nearby": [
           "Doctor diagnostics look healthy.",
           "Doctor diagnostics have not loaded yet.",
@@ -30277,7 +30277,7 @@
     "Funcom token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1528,
+        "line": 1533,
         "nearby": [
           "Service Restarted Successfully",
           "Paste new token",
@@ -30320,7 +30320,7 @@
     "Funcom token cannot be empty.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1121,
+        "line": 1126,
         "nearby": [
           "Settings Save Failed",
           "Token Save Failed",
@@ -30332,7 +30332,7 @@
     "Funcom Token Change Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1135,
+        "line": 1140,
         "nearby": [
           "Saving Funcom Token...",
           "Restarting Server",
@@ -30341,7 +30341,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1141,
+        "line": 1146,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Double-check the token and try again.",
@@ -30350,7 +30350,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1806,
+        "line": 1811,
         "nearby": [
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
           "Saving Settings",
@@ -30362,7 +30362,7 @@
     "Funcom Token Change Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1861,
+        "line": 1866,
         "nearby": [
           "The Funcom token was changed successfully and the server is up and running.",
           "Restarting Server",
@@ -30374,7 +30374,7 @@
     "Funcom Token Changed Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1843,
+        "line": 1848,
         "nearby": [
           "Restarting Server",
           "Checking Funcom Token",
@@ -30787,7 +30787,7 @@
     "Gateway DB monitoring not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2005,
+        "line": 2010,
         "nearby": [
           "Director heartbeat not recently observed",
           "Check Director logs if readiness is unhealthy.",
@@ -31079,7 +31079,7 @@
     "Getting Ready": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2601,
+        "line": 2606,
         "nearby": [
           "Stopped",
           "Needs Review",
@@ -32286,7 +32286,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3049,
+        "line": 3054,
         "nearby": [
           "Ports",
           "Maps"
@@ -32294,7 +32294,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3055,
+        "line": 3060,
         "nearby": [
           "Maps",
           "Unavailable"
@@ -32302,7 +32302,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3062,
+        "line": 3067,
         "nearby": [
           "Unavailable"
         ]
@@ -33182,7 +33182,7 @@
     "Image Cleanup Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1195,
+        "line": 1200,
         "nearby": [
           "Action completed.",
           "Build Cache Cleanup Failed",
@@ -33191,7 +33191,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1203,
+        "line": 1208,
         "nearby": [
           "Review the task details before trying again.",
           "Build Cache Cleanup Failed",
@@ -33699,7 +33699,7 @@
     "Inactive": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1008,
+        "line": 1013,
         "nearby": [
           "Activating",
           "Deactivating",
@@ -33831,7 +33831,7 @@
     "Info": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2695,
+        "line": 2700,
         "nearby": [
           "Needs Review",
           "Getting Ready",
@@ -36015,7 +36015,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1690,
+        "line": 1695,
         "nearby": [
           "Restart History",
           "Show",
@@ -37765,7 +37765,7 @@
     "Loading Restart History…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1709,
+        "line": 1714,
         "nearby": [
           "Refresh",
           "Clear History",
@@ -38300,7 +38300,7 @@
     "Local": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1574,
+        "line": 1579,
         "nearby": [
           "Mode",
           "Public",
@@ -39293,7 +39293,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1697,
+        "line": 1702,
         "nearby": [
           "All Restarts",
           "Battlegroup",
@@ -39303,7 +39303,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3029,
+        "line": 3034,
         "nearby": [
           "Containers",
           "Ports",
@@ -40376,7 +40376,7 @@
     "Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1572,
+        "line": 1577,
         "nearby": [
           "Server Settings",
           "Current Server Title",
@@ -40386,7 +40386,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2182,
+        "line": 2187,
         "nearby": [
           "Title",
           "Region",
@@ -40928,7 +40928,7 @@
     "Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2594,
+        "line": 2599,
         "nearby": [
           "Starting",
           "Stopped",
@@ -40938,7 +40938,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2771,
+        "line": 2776,
         "nearby": [
           "Server status is unavailable.",
           "Unknown"
@@ -40946,21 +40946,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2840,
+        "line": 2845,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2841,
-        "nearby": [
-          "Unknown"
-        ]
-      },
-      {
-        "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2852,
+        "line": 2846,
         "nearby": [
           "Unknown"
         ]
@@ -40974,7 +40967,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2879,
+        "line": 2862,
+        "nearby": [
+          "Unknown"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/ServerPanels.tsx",
+        "line": 2884,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -40982,7 +40982,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2910,
+        "line": 2915,
         "nearby": [
           "Unknown",
           "{count0} of {count1}",
@@ -40992,7 +40992,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2919,
+        "line": 2924,
         "nearby": [
           "Warming",
           "Waiting",
@@ -41002,7 +41002,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2942,
+        "line": 2947,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -41010,14 +41010,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2951,
+        "line": 2956,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2959,
+        "line": 2964,
         "nearby": [
           "Unknown"
         ]
@@ -41377,7 +41377,7 @@
     "Next": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1731,
+        "line": 1736,
         "nearby": [
           "Page",
           "of",
@@ -41836,7 +41836,7 @@
     "No Changes to Save": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1075,
+        "line": 1080,
         "nearby": [
           "Settings Save Failed",
           "Server title cannot be empty.",
@@ -42430,7 +42430,7 @@
     "No Matching Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1710,
+        "line": 1715,
         "nearby": [
           "Clear History",
           "Loading Restart History…",
@@ -42442,7 +42442,7 @@
     "No matching restarts have been recorded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1710,
+        "line": 1715,
         "nearby": [
           "Loading Restart History…",
           "No Matching Restarts",
@@ -43675,7 +43675,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1001,
+        "line": 1006,
         "nearby": [
           "Doctor Diagnostics",
           "Restart History",
@@ -43685,7 +43685,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2241,
+        "line": 2246,
         "nearby": [
           "Battlegroup",
           "Population",
@@ -44185,7 +44185,7 @@
     "of": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1724,
+        "line": 1729,
         "nearby": [
           "Partition",
           "Showing",
@@ -44195,7 +44195,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1730,
+        "line": 1735,
         "nearby": [
           "Previous",
           "Page",
@@ -44331,7 +44331,7 @@
     "OFF": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1631,
         "nearby": [
           "Saving",
           "ON",
@@ -44630,7 +44630,7 @@
     "ON": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1631,
         "nearby": [
           "Automatic Cleanup",
           "Saving",
@@ -45344,7 +45344,7 @@
     "Open the relevant service logs for recent context.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2031,
+        "line": 2036,
         "nearby": [
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
           "Diagnostic Warning",
@@ -45665,7 +45665,7 @@
     "Overall": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2179,
+        "line": 2184,
         "nearby": [
           "Open the relevant service logs for recent context.",
           "Token Mismatch Detected",
@@ -46327,7 +46327,7 @@
     "Page": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1730,
+        "line": 1735,
         "nearby": [
           "Rows",
           "Previous",
@@ -46509,7 +46509,7 @@
     "Partition": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1716,
+        "line": 1721,
         "nearby": [
           "Duration",
           "Result",
@@ -46977,7 +46977,7 @@
     "Paste new token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1528,
+        "line": 1533,
         "nearby": [
           "Service Restarted Successfully",
           "Funcom token",
@@ -48350,7 +48350,7 @@
     "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1871,
+        "line": 1876,
         "nearby": [
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
           "Authorization Failed"
@@ -48358,7 +48358,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1880,
+        "line": 1885,
         "nearby": [
           "Authorization Failed",
           "Unset",
@@ -48446,7 +48446,7 @@
     "Population": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2185,
+        "line": 2190,
         "nearby": [
           "Server IP",
           "Battlegroup",
@@ -48502,7 +48502,7 @@
     "Ports": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3007,
+        "line": 3012,
         "nearby": [
           "Needs Review",
           "Containers",
@@ -49038,7 +49038,7 @@
     "Previous": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1729,
+        "line": 1734,
         "nearby": [
           "of",
           "Rows",
@@ -49320,7 +49320,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1541,
+        "line": 1546,
         "nearby": [
           "Server Control",
           "Server Control sections",
@@ -49552,7 +49552,7 @@
     "Public": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1573,
+        "line": 1578,
         "nearby": [
           "Current Server Title",
           "Mode",
@@ -49618,7 +49618,7 @@
     "Public IP bind detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1993,
+        "line": 1998,
         "nearby": [
           "Clean Build Cache",
           "Diagnostic Note",
@@ -50633,7 +50633,7 @@
     "Readiness is unavailable right now. The server may be starting, stopping, or stopped.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2749,
+        "line": 2754,
         "nearby": [
           "Stopped",
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
@@ -50667,7 +50667,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3155,
+        "line": 3160,
         "nearby": [
           "Failed",
           "Attention Needed",
@@ -50780,7 +50780,7 @@
     "Reason": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "Target",
           "Source",
@@ -51414,7 +51414,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1552,
+        "line": 1557,
         "nearby": [
           "Stop",
           "Restart Battlegroup",
@@ -51816,7 +51816,7 @@
     "Refresh": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1701,
+        "line": 1706,
         "nearby": [
           "Maps",
           "Services",
@@ -52212,7 +52212,7 @@
     "Refreshing Server Status": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1102,
+        "line": 1107,
         "nearby": [
           "Saving Settings",
           "Settings Saved — Battlegroup Restart Required",
@@ -52299,7 +52299,7 @@
     "Region": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2181,
+        "line": 2186,
         "nearby": [
           "Overall",
           "Title",
@@ -53059,7 +53059,7 @@
     "Removes unused Docker images and build cache across this host every seven days while the Console is running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1629,
+        "line": 1634,
         "nearby": [
           "ON",
           "OFF",
@@ -53139,7 +53139,7 @@
     "Removing unused Docker build cache.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1178,
+        "line": 1183,
         "nearby": [
           "Cleaning Docker Build Cache",
           "Clean Images",
@@ -54295,7 +54295,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1551,
+        "line": 1556,
         "nearby": [
           "Start",
           "Stop",
@@ -54363,7 +54363,7 @@
     "Restart Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1320,
+        "line": 1325,
         "nearby": [
           "Restart queued",
           "Service Restarted Successfully",
@@ -54372,7 +54372,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1326,
+        "line": 1331,
         "nearby": [
           "Restarting",
           "Schedule Save Failed",
@@ -54417,7 +54417,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1687,
+        "line": 1692,
         "nearby": [
           "Clear Restart History?",
           "Clear Restart History",
@@ -54426,7 +54426,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1689,
+        "line": 1694,
         "nearby": [
           "Clear Restart History",
           "Last Battlegroup Restart",
@@ -54594,7 +54594,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1251,
+        "line": 1256,
         "nearby": [
           "Battlegroup Restart Failed",
           "battlegroup",
@@ -54603,7 +54603,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1308,
+        "line": 1313,
         "nearby": [
           "Restarting",
           "Service Restarted Successfully",
@@ -54700,7 +54700,7 @@
     "Restart Service": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1557,
+        "line": 1562,
         "nearby": [
           "Restart Battlegroup",
           "Redeploy",
@@ -54709,7 +54709,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1560,
+        "line": 1565,
         "nearby": [
           "Redeploy",
           "Server Settings",
@@ -54732,7 +54732,7 @@
     "Restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1153,
+        "line": 1158,
         "nearby": [
           "Fixing Binding",
           "Binding Fixed",
@@ -54826,7 +54826,7 @@
     "Restarting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1302,
+        "line": 1307,
         "nearby": [
           "battlegroup",
           "Restart queued",
@@ -54835,7 +54835,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1322,
+        "line": 1327,
         "nearby": [
           "Service Restarted Successfully",
           "Restart Failed",
@@ -54909,7 +54909,7 @@
     "Restarting Server": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1131,
+        "line": 1136,
         "nearby": [
           "Funcom token cannot be empty.",
           "Saving Funcom Token...",
@@ -54919,7 +54919,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1820,
+        "line": 1825,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Checking Funcom Token",
@@ -54928,7 +54928,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1851,
+        "line": 1856,
         "nearby": [
           "Funcom Token Changed Successfully",
           "The Funcom token was changed successfully and the server is up and running.",
@@ -55620,7 +55620,7 @@
     "Result": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "Reason",
           "Duration",
@@ -56058,7 +56058,7 @@
     "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2013,
+        "line": 2018,
         "nearby": [
           "Check Gateway logs if readiness is unhealthy.",
           "Advertised IP Warning",
@@ -56070,7 +56070,7 @@
     "Review the task details before trying again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1196,
+        "line": 1201,
         "nearby": [
           "Build Cache Cleanup Failed",
           "Image Cleanup Failed"
@@ -56276,7 +56276,7 @@
     "Rows": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1726,
+        "line": 1731,
         "nearby": [
           "Showing",
           "of",
@@ -56687,7 +56687,7 @@
     "Run the command shown in Doctor manually, then restart the battlegroup.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1154,
+        "line": 1159,
         "nearby": [
           "Restart the battlegroup so game sockets bind to the local IP.",
           "Fix Failed",
@@ -57667,7 +57667,7 @@
     "Save Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1578,
+        "line": 1583,
         "nearby": [
           "Public",
           "Local",
@@ -57744,7 +57744,7 @@
     "Save Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1529,
+        "line": 1534,
         "nearby": [
           "Funcom token",
           "Paste new token",
@@ -57932,7 +57932,7 @@
     "Saving": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1631,
         "nearby": [
           "Automatic Docker Cleanup",
           "Automatic Cleanup",
@@ -58086,7 +58086,7 @@
     "Saving Funcom Token...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1126,
+        "line": 1131,
         "nearby": [
           "Token Save Failed",
           "Funcom token cannot be empty.",
@@ -58214,7 +58214,7 @@
     "Saving Schedule": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1349,
+        "line": 1354,
         "nearby": [
           "Schedule Save Failed",
           "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
@@ -58270,7 +58270,7 @@
     "Saving Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1084,
+        "line": 1089,
         "nearby": [
           "Server title cannot be empty.",
           "No Changes to Save",
@@ -58280,7 +58280,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1794,
+        "line": 1799,
         "nearby": [
           "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
@@ -58613,7 +58613,7 @@
     "Scanning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1959,
+        "line": 1964,
         "nearby": [
           "Unset",
           "Doctor Diagnostics",
@@ -58709,7 +58709,7 @@
     "Schedule Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1345,
+        "line": 1350,
         "nearby": [
           "Restarting",
           "Restart Failed",
@@ -58719,7 +58719,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1365,
+        "line": 1370,
         "nearby": [
           "Schedule Saved Successfully",
           "Timer Install Failed",
@@ -58728,7 +58728,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1368,
+        "line": 1373,
         "nearby": [
           "Timer Install Failed",
           "Service Restarted Successfully"
@@ -58785,7 +58785,7 @@
     "Schedule Saved Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1364,
+        "line": 1369,
         "nearby": [
           "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Saving Schedule",
@@ -60602,7 +60602,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1538,
+        "line": 1543,
         "nearby": [
           "Paste new token",
           "Save Token",
@@ -60614,7 +60614,7 @@
     "Server Control sections": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1539,
+        "line": 1544,
         "nearby": [
           "Save Token",
           "Server Control",
@@ -60747,7 +60747,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2183,
+        "line": 2188,
         "nearby": [
           "Region",
           "Mode",
@@ -60863,7 +60863,7 @@
     "Server Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1569,
+        "line": 1574,
         "nearby": [
           "Restart Service",
           "Current Server Title",
@@ -60938,7 +60938,7 @@
     "Server status is unavailable.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2751,
+        "line": 2756,
         "nearby": [
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
@@ -60950,7 +60950,7 @@
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2750,
+        "line": 2755,
         "nearby": [
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
@@ -60986,7 +60986,7 @@
     "Server title cannot be empty.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1066,
+        "line": 1071,
         "nearby": [
           "Inactive",
           "Settings Save Failed",
@@ -61112,7 +61112,7 @@
     "Service Restarted Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1317,
+        "line": 1322,
         "nearby": [
           "Restarting",
           "Restart queued",
@@ -61121,7 +61121,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1475,
+        "line": 1480,
         "nearby": [
           "Schedule Save Failed",
           "Funcom token"
@@ -61129,7 +61129,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1487,
+        "line": 1492,
         "nearby": [
           "Schedule Save Failed",
           "Funcom token",
@@ -61152,7 +61152,7 @@
     "Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1698,
+        "line": 1703,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -61697,7 +61697,7 @@
     "Settings Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1066,
+        "line": 1071,
         "nearby": [
           "Deactivating",
           "Inactive",
@@ -61707,7 +61707,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1113,
+        "line": 1118,
         "nearby": [
           "Settings Saved — Battlegroup Restart Required",
           "Settings Saved Successfully",
@@ -61716,7 +61716,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1115,
+        "line": 1120,
         "nearby": [
           "Settings Saved Successfully",
           "Token Save Failed",
@@ -61727,7 +61727,7 @@
     "Settings Saved — Battlegroup Restart Required": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1089,
+        "line": 1094,
         "nearby": [
           "No Changes to Save",
           "Saving Settings",
@@ -61736,7 +61736,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1112,
+        "line": 1117,
         "nearby": [
           "Refreshing Server Status",
           "Settings Saved Successfully",
@@ -61747,7 +61747,7 @@
     "Settings Saved Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1112,
+        "line": 1117,
         "nearby": [
           "Refreshing Server Status",
           "Settings Saved — Battlegroup Restart Required",
@@ -61894,7 +61894,7 @@
     "Show": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1694,
+        "line": 1699,
         "nearby": [
           "Restart History",
           "Last Battlegroup Restart",
@@ -62083,7 +62083,7 @@
     "Showing": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1724,
+        "line": 1729,
         "nearby": [
           "Result",
           "Partition",
@@ -63349,7 +63349,7 @@
     "Source": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "Type",
           "Target",
@@ -63832,7 +63832,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1549,
+        "line": 1554,
         "nearby": [
           "Private Network",
           "Battlegroup & Service Controls",
@@ -63998,7 +63998,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2586,
+        "line": 2591,
         "nearby": [
           "Population",
           "Not Installed",
@@ -64474,7 +64474,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1550,
+        "line": 1555,
         "nearby": [
           "Battlegroup & Service Controls",
           "Start",
@@ -64522,7 +64522,7 @@
     "Stopped": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2593,
+        "line": 2598,
         "nearby": [
           "Not Installed",
           "Starting",
@@ -64532,7 +64532,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2714,
+        "line": 2719,
         "nearby": [
           "Failed",
           "Warming",
@@ -65683,7 +65683,7 @@
     "Target": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "Completed",
           "Type",
@@ -66869,7 +66869,7 @@
     "The Funcom token was changed successfully and the server is up and running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1844,
+        "line": 1849,
         "nearby": [
           "Checking Funcom Token",
           "Funcom Token Changed Successfully",
@@ -67732,7 +67732,7 @@
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1862,
+        "line": 1867,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Needs Review",
@@ -67744,7 +67744,7 @@
     "The token was saved, but the server restart failed. Check the task details and try again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1135,
+        "line": 1140,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Failed",
@@ -67753,7 +67753,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1807,
+        "line": 1812,
         "nearby": [
           "Saving Settings",
           "Funcom Token Change Failed",
@@ -68838,7 +68838,7 @@
     "Timer Install Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1365,
+        "line": 1370,
         "nearby": [
           "Saving Schedule",
           "Schedule Saved Successfully",
@@ -68879,7 +68879,7 @@
     "Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2180,
+        "line": 2185,
         "nearby": [
           "Token Mismatch Detected",
           "Overall",
@@ -69033,7 +69033,7 @@
     "Token Mismatch Detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2157,
+        "line": 2162,
         "nearby": [
           "Diagnostic Warning",
           "Open the relevant service logs for recent context.",
@@ -69045,7 +69045,7 @@
     "Token Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1121,
+        "line": 1126,
         "nearby": [
           "Settings Save Failed",
           "Funcom token cannot be empty.",
@@ -69826,7 +69826,7 @@
     "Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1712,
+        "line": 1717,
         "nearby": [
           "No matching restarts have been recorded yet.",
           "Completed",
@@ -70009,7 +70009,7 @@
     "Unavailable": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3118,
+        "line": 3123,
         "nearby": [
           "Health",
           "Unknown"
@@ -70017,7 +70017,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3119,
+        "line": 3124,
         "nearby": [
           "Health",
           "Unknown",
@@ -70329,7 +70329,7 @@
     "Unknown": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1740,
+        "line": 1745,
         "nearby": [
           "of",
           "Next",
@@ -70339,7 +70339,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2765,
+        "line": 2770,
         "nearby": [
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
           "Server status is unavailable.",
@@ -70348,21 +70348,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2838,
+        "line": 2843,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2868,
+        "line": 2873,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2899,
+        "line": 2904,
         "nearby": [
           "Needs Review",
           "{count0} of {count1}"
@@ -70370,7 +70370,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2936,
+        "line": 2941,
         "nearby": [
           "Waiting",
           "Needs Review",
@@ -70379,7 +70379,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2948,
+        "line": 2953,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review"
@@ -70387,21 +70387,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2956,
+        "line": 2961,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2964,
+        "line": 2969,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2972,
+        "line": 2977,
         "nearby": [
           "Needs Review",
           "Containers"
@@ -70409,7 +70409,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3152,
+        "line": 3157,
         "nearby": [
           "Unavailable",
           "Failed",
@@ -70418,7 +70418,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3156,
+        "line": 3161,
         "nearby": [
           "Attention Needed",
           "Ready"
@@ -70936,7 +70936,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1921,
+        "line": 1926,
         "nearby": [
           "Authorization Failed",
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
@@ -70967,7 +70967,7 @@
     "Unused Docker build cache can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2023,
+        "line": 2028,
         "nearby": [
           "Unused Docker images can be cleaned",
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
@@ -70979,7 +70979,7 @@
     "Unused Docker build cache was cleaned.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1190,
+        "line": 1195,
         "nearby": [
           "Build Cache Cleaned",
           "Clean Images",
@@ -70991,7 +70991,7 @@
     "Unused Docker images can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2017,
+        "line": 2022,
         "nearby": [
           "Advertised IP Warning",
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
@@ -71746,7 +71746,7 @@
     "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1995,
+        "line": 2000,
         "nearby": [
           "Diagnostic Note",
           "Public IP bind detected",
@@ -72833,7 +72833,7 @@
     "Waiting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2915,
+        "line": 2920,
         "nearby": [
           "Needs Review",
           "Warming",
@@ -73118,7 +73118,7 @@
     "Warming": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2713,
+        "line": 2718,
         "nearby": [
           "Info",
           "Failed",
@@ -73128,7 +73128,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2914,
+        "line": 2919,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review",
