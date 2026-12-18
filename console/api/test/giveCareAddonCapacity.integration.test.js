@@ -171,6 +171,7 @@ test("real PostgreSQL: the add-on item grant refuses when the backpack is full, 
     const sent = [];
     const options = {
       runDuneImpl: async (_config, args) => { sent.push(args); return { code: 0, stdout: "ok", stderr: "" }; },
+      capacity: "lenient",
       checkCapacity: addonGrants.addonGrantCapacityCheck({
         resolveTarget: async () => ({ actorId: String(PLAYER_ACTOR) }),
         check: checkPlayerGrantCapacity,

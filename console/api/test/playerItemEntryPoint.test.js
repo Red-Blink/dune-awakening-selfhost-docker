@@ -137,7 +137,7 @@ test("a Care Package in mock mode, or for a player whose database is not known, 
   assert.deepEqual(noDb.calls.map((call) => [call.capacity, call.hasCheck]), [["none", false], ["none", false], ["none", false]], "no database: the augment item has no write to wait for and goes as a game command");
 });
 
-test("the add-on item grant goes through the entry point: lenient when the caller says so, none when it gives no capacity context", async (t) => {
+test("the add-on item grant goes through the entry point: lenient when the caller says so with a check, none when it gives no capacity context", async (t) => {
   const repoRoot = mkdtempSync(join(tmpdir(), "player-item-entry-addon-"));
   t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
   const sent = [];
@@ -145,10 +145,13 @@ test("the add-on item grant goes through the entry point: lenient when the calle
   const { calls, deliverItem } = recording();
   const payload = (id) => ({ requestId: id, playerId: "FLS_TEST", itemId: "WaterBottle_1", quantity: 2 });
   await grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload("with-check"), { runDuneImpl, deliverItem, capacity: "lenient", checkCapacity: async () => {} });
-  await grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload("derived"), { runDuneImpl, deliverItem, checkCapacity: async () => {} });
   await grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload("no-context"), { runDuneImpl, deliverItem });
-  assert.deepEqual(calls.map((call) => [call.capacity, call.hasCheck]), [["lenient", true], ["lenient", true], ["none", false]]);
+  await grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload("none"), { runDuneImpl, deliverItem, capacity: "none" });
+  assert.deepEqual(calls.map((call) => [call.capacity, call.hasCheck]), [["lenient", true], ["none", false], ["none", false]]);
   assert.equal(sent.length, 3, "all three commands were sent by the entry point");
+  // The policy is the caller's word, never inferred from the check: a check with no word is a caller that forgot to say so.
+  assert.throws(() => grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload("check-no-word"), { runDuneImpl, deliverItem, checkCapacity: async () => {} }), TypeError);
+  assert.equal(sent.length, 3, "nothing more was sent");
 });
 
 test("an add-on grant that names the lenient policy without a check fails loudly before the receipt is read or anything is sent", async (t) => {
@@ -173,6 +176,7 @@ test("an add-on grant accepts only lenient or none, and a check goes with lenien
   const check = async () => {};
   for (const options of [
     { capacity: "in-write" },
+    { checkCapacity: check },
     { capacity: "in-write", checkCapacity: check },
     { capacity: "none", checkCapacity: check },
     { capacity: "bogus", checkCapacity: check },

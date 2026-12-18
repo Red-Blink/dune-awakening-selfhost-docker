@@ -25,6 +25,7 @@ function setup(t) {
   const options = (checkCapacity) => ({
     runDuneImpl: async (_config, args) => { sent.push(args); return { code: 0, stdout: "ok", stderr: "" }; },
     now: () => new Date("2026-12-17T12:00:00.000Z"),
+    capacity: "lenient",
     checkCapacity
   });
   return { repoRoot, sent, options };
