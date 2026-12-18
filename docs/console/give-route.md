@@ -117,7 +117,7 @@ A request needs two actions, and a delete needs three. `bases:unified-give` is t
 
 An API key needs the same scopes: the one for `bases:unified-give`, the one the mode needs and, for a delete, the one for `bases:unified-delete`. The `bases` Read+write grant of the key editor includes both route actions.
 
-For a Storage target the specific action is the one of what the actor turns out to be (`bases:delete-item` or `bases:bulk-delete-items` for a chest, `vehicles:delete-item` or `vehicles:bulk-delete-items` for a vehicle), checked after the read and before any handler runs, so a principal can delete through a Storage target nothing it could not delete through the matching target.
+For a Storage target the specific action is the one of what the actor turns out to be (`bases:delete-item` or `bases:bulk-delete-items` for a chest, `vehicles:delete-item` or `vehicles:bulk-delete-items` for a vehicle), checked as soon as the read knows what the actor is, before its name or a mismatch of `expect` or `expectName` is said back and before any handler runs, so a principal without it learns nothing about the actor from the refusal, and can delete through a Storage target nothing it could not delete through the matching target.
 
 The route reads the body to find the mode, so a body that is not a valid request is answered with 400 before the specific action is checked. A principal who holds the route's action learns the validation message for a request it may not be allowed to make; the request writes nothing either way.
 
