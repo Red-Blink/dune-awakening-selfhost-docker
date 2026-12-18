@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 const confirmation = vi.fn().mockResolvedValue(true);
 const disabledSchedule = { enabled: false, canConfigure: true, running: false, lastRunAt: null, nextRunAt: null, lastStatus: null };
 vi.mock("../../api/server", () => ({ serverApi: {
+  localIps: vi.fn().mockResolvedValue({ selected: "auto", addresses: [] }),
   status: vi.fn().mockResolvedValue({ stdout: "" }), readiness: vi.fn().mockResolvedValue({ stdout: "READY: all checks passed" }),
   ports: vi.fn().mockResolvedValue({ stdout: "" }), doctor: mocks.doctor,
   restartSchedule: vi.fn().mockResolvedValue({ stdout: "" }), restartHistory: vi.fn().mockResolvedValue({ rows: [] }),
@@ -18,6 +19,13 @@ vi.mock("../../api/server", () => ({ serverApi: {
 } }));
 vi.mock("../../api/setup", () => ({ setupApi: { task: mocks.task } }));
 import { serverApi } from "../../api/server";
+vi.mock("../../api/client", async (original) => ({
+  ...await original<typeof import("../../api/client")>(),
+  api: vi.fn().mockResolvedValue({
+    state: "connected", managed: true, ip: "100.90.1.5", selected: "auto",
+    ports: { tcp: [31982, 31983], udp: [7777, 7810] }
+  })
+}));
 vi.mock("./ServerHostnameSetting", () => ({ useServerHostname: () => ({ ready: true, valid: true }), ServerHostnameSetting: () => null }));
 vi.mock("../../lib/usePendingRefills", async (importOriginal) => ({ ...await importOriginal<typeof import("../../lib/usePendingRefills")>(), usePendingQueues: () => ({ fuel: {}, water: {}, deletes: {}, vehicleDeletes: {}, permissions: {} }) }));
 
@@ -46,7 +54,7 @@ describe("server settings save navigation", () => {
     window.localStorage.setItem("arrakis.serverControlTab", previousTab);
     await act(async () => { render(<Harness />); });
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Manage", "Health", "Doctor Diagnostics", "Restart History"
+      "Manage", "Private Network", "Health", "Doctor Diagnostics", "Restart History"
     ]);
     expect(screen.getByRole("tab", { name: "Manage" })).toHaveAttribute("aria-selected", "true");
     const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
@@ -56,6 +64,34 @@ describe("server settings save navigation", () => {
     expect(screen.getByLabelText("Current Server Title")).toBeVisible();
     expect(screen.getByLabelText("Funcom token")).toBeVisible();
   });
+  it("shows animated settings progress and a temporary success message on Private Network", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("arrakis.serverControlTab", "private-network");
+    const task: Awaited<ReturnType<typeof serverApi.saveConfig>>["task"] = {
+      id: "network", type: "server", operation: "serverConfig", status: "succeeded",
+      currentStep: "Done", progressMessage: "", logLines: [], warnings: [],
+      startedAt: "2026-12-18T00:00:00Z", finishedAt: "2026-12-18T00:00:11Z", errorMessage: null
+    };
+    let complete!: () => void;
+    vi.mocked(serverApi.saveConfig).mockImplementationOnce(() => new Promise(resolve => {
+      complete = () => resolve({ task });
+    }));
+    await act(async () => { render(<Harness />); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Apply and Restart" })); });
+    const progress = screen.getByText(/Saving Settings/);
+    expect(progress).toHaveClass("loading-dots");
+    expect(progress.closest('[role="status"]')).toHaveClass("inline-task-result", "result-running");
+    await act(async () => { await vi.advanceTimersByTimeAsync(11000); });
+    expect(progress).toBeVisible();
+    await act(async () => { complete(); });
+    const saved = screen.getByText(/Settings Saved Successfully/);
+    expect(saved).not.toHaveClass("loading-dots");
+    expect(saved.closest('[role="status"]')).toHaveClass("inline-task-result", "result-ok");
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(saved).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(saved).not.toBeInTheDocument();
+  });
   it.each(["succeeded", "failed"])("keeps tracking the same save and shows its %s result after returning", async status => {
     vi.useFakeTimers();
     const task = { id: "settings", status: "running", logLines: [{ line: "Restarting director so the settings can be published..." }] };
@@ -63,8 +99,10 @@ describe("server settings save navigation", () => {
     mocks.task.mockResolvedValue({ task: { ...task, logLines: [{ line: "Restarting Overmap so the updated network addresses can be used..." }] } });
     await act(async () => { render(<Harness />); });
     fireEvent.change(screen.getByLabelText("Current Server Title"), { target: { value: "Test Server" } });
-    fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "local" } });
+    await act(async () => { fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "local" } }); });
+    expect(screen.getByLabelText("Local IP")).toHaveValue("auto");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Settings" })); });
+    expect(serverApi.saveConfig).toHaveBeenCalledWith({ title: "Test Server", mode: "local", localIp: "auto" });
     const navigate = () => fireEvent.click(screen.getByRole("button", { name: "Navigate" }));
     navigate();
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });

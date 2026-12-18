@@ -285,6 +285,39 @@ detect_local_ip() {
   return 1
 }
 
+# The Console runs on the host network. Offer only addresses the game can
+# actually bind, including Tailscale's shared IPv4 space. Automatic LAN
+# detection above deliberately keeps its existing behavior.
+local_ip_candidates() {
+  ip -o -4 addr show up scope global | awk '
+    $2 !~ /^(lo$|docker|br-|veth|virbr|cni[0-9]|podman)/ && $3 == "inet" {
+      sub(/@.*/, "", $2)
+      sub(/\/.*/, "", $4)
+      split($4, octet, ".")
+      if (octet[1] == 10 || (octet[1] == 192 && octet[2] == 168) ||
+          (octet[1] == 172 && octet[2] >= 16 && octet[2] <= 31) ||
+          (octet[1] == 100 && octet[2] >= 64 && octet[2] <= 127)) {
+        if (!seen[$4]++) print $4 "\t" $2
+      }
+    }
+  '
+}
+
+local_ip_available() {
+  local address="$1"
+  is_ipv4 "$address" || return 1
+  local_ip_candidates | awk -v address="$address" '$1 == address { found = 1 } END { exit !found }'
+}
+
+selected_local_ip() {
+  if [ "$(config_value .env DUNE_LOCAL_IP_MODE || true)" = "manual" ] &&
+     [ "$(resolve_server_ip_mode)" = "local" ]; then
+    config_value .env SERVER_IP
+  else
+    printf 'auto'
+  fi
+}
+
 detect_docker_desktop_host_bind_ip() {
   local ip="" container=""
 
@@ -406,12 +439,32 @@ resolve_server_ip() {
 }
 
 resolve_bind_ip() {
-  local requested existing detected
+  local requested existing detected selected
+
+  selected="$(selected_local_ip)"
+  if [ "$selected" != auto ]; then
+    if ! local_ip_available "$selected"; then
+      echo "Selected Local IP is unavailable. Connect the interface or choose Automatic in Server Control." >&2
+      return 1
+    fi
+    printf '%s' "$selected"
+    return 0
+  fi
 
   requested="$(first_known_value "${SERVER_BIND_IP:-}" "$(config_value .env SERVER_BIND_IP 2>/dev/null || true)" || true)"
   if bind_ip_is_assigned "$requested"; then
     printf '%s' "$requested"
     return 0
+  fi
+
+  # After removing a selection the old running containers still carry its
+  # POD_IP. Prefer the LAN again without changing legacy installations.
+  if [ "$(config_value .env DUNE_LOCAL_IP_MODE || true)" = auto ]; then
+    detected="$(detect_local_ip 2>/dev/null || true)"
+    if bind_ip_is_assigned "$detected"; then
+      printf '%s' "$detected"
+      return 0
+    fi
   fi
 
   existing="$(first_known_value \
