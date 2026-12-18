@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { parseUnifiedGiveRequest } from "../src/giveRoute.js";
 
 // The Console's pages build these bodies; console/web/src/api/giveRoute.test.ts calls each page function and asserts the request body
-// equals `body` in the SAME file read here, test/fixtures/give-web-bodies.json. This file reads each `body` with the route's own
+// equals `body` in the SAME file read here, console/web/src/api/__fixtures__/give-web-bodies.json (inside the web package, which the console image builds alone). This file reads each `body` with the route's own
 // parser and asserts what it makes of it (`parsed`), so a body the parser would refuse or read differently fails here, and a body a
 // page function stops sending fails there.
-const fixture = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/give-web-bodies.json"), "utf8"));
+const fixture = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../web/src/api/__fixtures__/give-web-bodies.json"), "utf8"));
 
 test("the fixture covers every page function that now posts to /api/give", () => {
   const functions = new Set(fixture.cases.map((entry) => entry.call.fn));

@@ -5,8 +5,10 @@ import { playersApi } from "./players";
 import { vehiclesApi } from "./vehicles";
 import { worldDataApi } from "./worldData";
 // The one file of bodies the API test reads too (console/api/test/giveRouteWebBodies.test.js parses each `body` with the route's own
-// parser), so what a page sends and what the route reads cannot drift apart without one of the two tests failing.
-import fixture from "../../../api/test/fixtures/give-web-bodies.json";
+// parser), so what a page sends and what the route reads cannot drift apart without one of the two tests failing. It lives inside the
+// web package because the console image builds the web package alone (tsc -b over src); only this test file imports it, so it is not
+// part of the app bundle.
+import fixture from "./__fixtures__/give-web-bodies.json";
 
 // The pages move their give, fill, add and delete calls onto POST /api/give. Every function keeps its name and arguments; these tests
 // pin what each one puts on the wire. The single-item base container give keeps its own route (it clamps to what fits; the unified
