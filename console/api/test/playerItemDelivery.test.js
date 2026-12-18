@@ -1,7 +1,7 @@
 // The one entry point that delivers an item to a player on behalf of the Care Package and the add-on item grant
 // (playerItemDelivery.js). It owns three things: the capacity policy the caller must name, the order (check, then the
 // caller's pre-send step, then the delivery), and the list of live items the package has already had accepted. The capacity
-// decision itself is pinned in capacityDecision.test.js and liveGrantCapacity.test.js; the callers' behaviour is pinned in
+// decision itself is pinned in capacityDecision.test.js and liveGrantCapacity.test.js (src/duneDb/capacityDecision.js); the callers' behaviour is pinned in
 // carePackageCapacity.test.js, addonItemCapacity.test.js and playerItemEntryPoint.test.js.
 
 import test from "node:test";
@@ -104,4 +104,15 @@ test("a check receives a copy: a check that changes its list cannot change the r
   await deliverPlayerItem({ capacity: "none", run, demand: DEMAND, accepted: () => true, send: async () => ({ code: 0 }) });
   await deliverPlayerItem({ capacity: "lenient", run, demand: OTHER, check: async (items) => { items.length = 0; }, accepted: () => true, send: async () => ({ code: 0 }) });
   assert.equal(run.accepted.length, 2, "the first item is still counted");
+});
+
+test("lenient without a demand checks the accepted items only: a caller whose check reads its own grant needs none", async () => {
+  const run = newDeliveryRun();
+  const seen = [];
+  await deliverPlayerItem({ capacity: "none", run, demand: DEMAND, accepted: () => true, send: async () => ({ code: 0 }) });
+  await deliverPlayerItem({ capacity: "lenient", run, check: async (items) => { seen.push(items.map((item) => item.templateId)); }, send: async () => ({ code: 0 }) });
+  assert.deepEqual(seen, [["PlantFiber_1"]]);
+  const alone = [];
+  await deliverPlayerItem({ capacity: "lenient", check: async (items) => { alone.push(items.length); }, send: async () => ({ code: 0 }) });
+  assert.deepEqual(alone, [0], "no undefined entry is added to the list");
 });
