@@ -1,0 +1,357 @@
+// POST /api/give with mode "delete" and a Storage target (an actor id), against a real server and real PostgreSQL.
+//
+// The route reads what the actor is (a chest at a base, or a vehicle) and then runs the existing base container or vehicle delete
+// handler for it, so what is proven here is the resolution (a chest that is not tied to exactly one base, a refinery, a loose
+// actor and a mismatch of what the caller expects are all refused with nothing deleted) and that the handlers' own guards are
+// still the ones that decide: the phrase, the pending-delete check, the one-transaction rule, the cargo hold only, the Storage
+// group, and the specific action the resolved target needs.
+
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createApiKeyStore } from "../src/apiKeys.js";
+import { startTestConsole } from "../test-support/consoleHttp.js";
+import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { SCHEMA, SEED, CHEST, REFINERY, BUILDING_ACTOR, ORPHAN_PLACEABLE, ENTITY_ID, GENERATOR, OTHER_CHEST } from "../test-support/baseContainerFixture.js";
+import { DEFAULT_POLICIES } from "../src/policy.js";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+const PLAYER = "71001"; // backpack 9001, offline
+const PLAYER_BACKPACK = 9001;
+const VEHICLE = 9500;
+const COMPONENT_HOLD = 95001; // the lowest inventory id of the vehicle: a component hold, not the cargo hold
+const COMPONENT_HOLD_2 = 95002;
+const CARGO_HOLD = 95009;
+const CHEST_INV = CHEST * 10;
+
+const EXTRA_SCHEMA = `
+  alter table dune.actors add column class text;
+  alter table dune.inventories add column inventory_type integer;
+  alter table dune.inventories add column max_item_volume real;
+  alter table dune.items add column volume_override real;
+  create table dune.accounts(id bigint primary key, "user" text, funcom_id text);
+  create table dune.player_state(id bigint, player_pawn_id bigint, account_id bigint, player_controller_id bigint,
+    online_status text, character_name text);
+  create table dune.vehicles (id bigint primary key references dune.actors(id) on delete cascade);
+
+  insert into dune.actors (id, class, owner_account_id, map, partition_id) values (${PLAYER}, 'BP_DunePlayerCharacter_C', 71002, 'HaggaBasin', 1);
+  insert into dune.accounts values (71002, '000000000000AA01', 'Offline#1');
+  insert into dune.player_state values (5, ${PLAYER}, 71002, 7, 'Offline', 'Offline One');
+  insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (${PLAYER_BACKPACK}, ${PLAYER}, 0, 40);
+
+  insert into dune.actors (id, map, partition_id, class) values (${VEHICLE}, 'HaggaBasin', 3, 'BP_Buggy_C');
+  insert into dune.vehicles (id) values (${VEHICLE});
+  insert into dune.permission_actor (actor_id, actor_name) values (${VEHICLE}, 'Sandy Buggy'), (${CHEST}, 'Ore Locker');
+  insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values
+    (${COMPONENT_HOLD}, ${VEHICLE}, null, null),
+    (${COMPONENT_HOLD_2}, ${VEHICLE}, null, null),
+    (${CARGO_HOLD}, ${VEHICLE}, 0, 20);
+  update dune.inventories set inventory_type = 0 where actor_id = ${CHEST};
+`;
+
+function pgEnv(database) {
+  const cfg = pgConnectionConfig(database);
+  if (cfg.connectionString) {
+    const url = new URL(cfg.connectionString);
+    url.pathname = `/${database}`;
+    return { ADMIN_DATABASE_URL: url.toString() };
+  }
+  return { DUNE_DB_HOST: cfg.host, DUNE_DB_PORT: String(cfg.port), DUNE_DB_NAME: database, DUNE_DB_USER: cfg.user, DUNE_DB_PASSWORD: cfg.password };
+}
+
+function makeRepoRoot(policies) {
+  const root = mkdtempSync(join(tmpdir(), "dune-give-storage-delete-"));
+  mkdirSync(join(root, "runtime/generated"), { recursive: true });
+  mkdirSync(join(root, "console/web/dist"), { recursive: true });
+  symlinkSync(resolve(REPO_ROOT, "runtime/data"), join(root, "runtime/data"));
+  writeFileSync(join(root, "VERSION"), "test\n");
+  if (policies) writeFileSync(join(root, "runtime/generated/iam-policies.json"), JSON.stringify(policies));
+  return root;
+}
+
+async function withServer(t, run, { policies, keys } = {}) {
+  return withIsolatedDatabase(t, { namePrefix: "dune_give_storage_delete", unavailableLabel: "the Storage target delete HTTP integration test" }, async (pool, database) => {
+    await pool.query(SCHEMA);
+    await pool.query(SEED);
+    await pool.query(EXTRA_SCHEMA);
+    const root = makeRepoRoot(policies);
+    // With `keys` (name -> scopes) the Console runs with authentication on and the calls can carry a key as a bearer token.
+    const secrets = {};
+    if (keys) {
+      mkdirSync(join(root, "runtime/secrets"), { recursive: true });
+      const store = createApiKeyStore({ file: join(root, "runtime/secrets/api-keys.json") });
+      for (const [name, scopes] of Object.entries(keys)) secrets[name] = (await store.create({ name, scopes })).secret;
+    }
+    const authEnv = keys ? { ADMIN_AUTH_DISABLED: "0", ADMIN_PASSWORD: "Fixture-Give-Delete-Password-123", ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "", ADMIN_SECURE_COOKIES: "0" } : { ADMIN_AUTH_DISABLED: "1" };
+    const service = startTestConsole({ DUNE_DOCKER_DIR: root, ...authEnv, ADMIN_STATIC_DIR: join(root, "console/web/dist"), ...pgEnv(database) });
+    try {
+      const base = await service.ready;
+      const call = async (method, path, body, keyName) => {
+        const headers = { "content-type": "application/json", ...(keyName ? { authorization: `Bearer ${secrets[keyName]}` } : {}) };
+        const response = await fetch(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+        let data = null;
+        try { data = await response.json(); } catch { /* no body */ }
+        return { status: response.status, body: data, headers: response.headers };
+      };
+      const audits = (action) => {
+        const file = join(root, "runtime/generated/web-admin-audit.jsonl");
+        if (!existsSync(file)) return [];
+        return readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.action === action);
+      };
+      await run({ pool, call, root, audits, getOutput: service.getOutput });
+    } finally {
+      await service.stop();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
+// Adds one stack per template to an inventory and returns the new item ids, in order.
+async function seedRows(pool, inventoryId, templates, stack = 10) {
+  const ids = [];
+  for (const template of templates) {
+    const next = Number((await pool.query("select coalesce(max(position_index) + 1, 0) as n from dune.items where inventory_id = $1", [inventoryId])).rows[0].n);
+    const row = await pool.query(
+      "insert into dune.items (inventory_id, template_id, stack_size, position_index, stats) values ($1, $2, $3, $4, '{}'::jsonb) returning id::text as id",
+      [inventoryId, template, stack, next]);
+    ids.push(row.rows[0].id);
+  }
+  return ids;
+}
+// Ordered by the number (the alias is text, and "10" sorts before "9").
+const idsIn = async (pool, inventoryId) => (await pool.query("select id::text as id from dune.items where inventory_id = $1 order by dune.items.id", [inventoryId])).rows.map((row) => row.id);
+const stackOf = async (pool, itemId) => Number((await pool.query("select stack_size from dune.items where id = $1", [itemId])).rows[0]?.stack_size ?? 0);
+const totalRows = async (pool) => Number((await pool.query("select count(*) as n from dune.items")).rows[0].n);
+
+const BASE_TARGET = { type: "baseContainer", baseId: BUILDING_ACTOR, containerId: CHEST };
+const VEHICLE_TARGET = { type: "vehicle", vehicleId: VEHICLE };
+const STORAGE_CHEST = { type: "storage", actorId: CHEST };
+const PLAYER_TARGET = { type: "player", playerId: PLAYER };
+const BASE_PATH = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}`;
+const VEHICLE_PATH = `/api/vehicles/${VEHICLE}/storage`;
+
+const STORAGE_VEHICLE = { type: "storage", actorId: VEHICLE };
+const del = (target, selection, confirmation) => ({ mode: "delete", target, selection, confirmation });
+const OTHER_BASE = 8300; // a second base that reaches the same chest through the same claim
+
+test("real HTTP: a Storage target that is a chest deletes one (with a count), several and all as the base container target does", async (t) => {
+  await withServer(t, async ({ pool, call, audits }) => {
+    const [a, b, c, d] = await seedRows(pool, CHEST_INV, ["Stone", "Stone", "Stone", "Stone"], 10);
+    const [x, y] = await seedRows(pool, CHEST_INV, ["Stone", "Stone"], 10);
+    const one = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: a, count: 4 }, "DELETE ITEM"));
+    assert.equal(one.status, 200, JSON.stringify(one.body));
+    assert.equal(one.body.supported, true);
+    assert.equal(one.body.backupCreated, false);
+    assert.equal(await stackOf(pool, a), 6, "a count takes part of the stack");
+    const several = await call("POST", "/api/give", del(STORAGE_CHEST, { itemIds: [b, c] }, "DELETE ITEMS"));
+    assert.equal(several.status, 200, JSON.stringify(several.body));
+    const left = await idsIn(pool, CHEST_INV);
+    assert.ok(![b, c].some((id) => left.includes(id)));
+    assert.ok([a, d, x, y].every((id) => left.includes(id)));
+    const all = await call("POST", "/api/give", del({ type: "storage", storageId: CHEST }, { all: true }, "DELETE ALL ITEMS"));
+    assert.equal(all.status, 200, JSON.stringify(all.body));
+    assert.deepEqual(await idsIn(pool, CHEST_INV), []);
+    // The audit entries are the existing base container routes' own.
+    assert.equal(audits("bases.container-item-delete").filter((row) => row.supported === true).length, 1);
+    assert.equal(audits("bases.container-items-delete").filter((row) => row.supported === true).length, 1);
+    assert.equal(audits("bases.container-all-items-delete").filter((row) => row.supported === true).length, 1);
+    assert.equal(audits("storage.remove-items").length, 0, "no new route and no new audit action");
+    // Another base's chest was never part of it.
+    assert.deepEqual((await pool.query(`select template_id from dune.items where inventory_id = ${OTHER_CHEST * 10}`)).rows, [{ template_id: "Spice" }]);
+  });
+});
+
+test("real HTTP: a Storage target that is a vehicle deletes from the cargo hold only, as the vehicle target does", async (t) => {
+  await withServer(t, async ({ pool, call, audits }) => {
+    const [cargoA, cargoB] = await seedRows(pool, CARGO_HOLD, ["Stone", "Stone"]);
+    const [component] = await seedRows(pool, COMPONENT_HOLD, ["Stone"]);
+    const one = await call("POST", "/api/give", del(STORAGE_VEHICLE, { itemId: cargoA }, "DELETE ITEM"));
+    assert.equal(one.status, 200, JSON.stringify(one.body));
+    assert.deepEqual(await idsIn(pool, CARGO_HOLD), [cargoB]);
+    const notCargo = await call("POST", "/api/give", del(STORAGE_VEHICLE, { itemId: component }, "DELETE ITEM"));
+    assert.ok(notCargo.status >= 400, "an item of a component hold is not in the cargo hold");
+    assert.deepEqual(await idsIn(pool, COMPONENT_HOLD), [component]);
+    const all = await call("POST", "/api/give", del(STORAGE_VEHICLE, { all: true }, "DELETE ALL ITEMS"));
+    assert.equal(all.status, 200, JSON.stringify(all.body));
+    assert.deepEqual(await idsIn(pool, CARGO_HOLD), []);
+    assert.deepEqual(await idsIn(pool, COMPONENT_HOLD), [component], "the component hold is never touched");
+    assert.equal(audits("vehicles.storage-item-delete").filter((row) => row.supported === true).length, 1);
+    assert.equal(audits("vehicles.storage-all-items-delete").filter((row) => row.supported === true).length, 1);
+  });
+});
+
+test("real HTTP: an actor that is not a Storage chest at exactly one base is refused with nothing deleted", async (t) => {
+  await withServer(t, async ({ pool, call, audits }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    const [refineryItem] = await seedRows(pool, REFINERY * 10, ["Stone"]);
+    const [generatorItem] = await seedRows(pool, GENERATOR * 10, ["Stone"]);
+    const [orphanItem] = await seedRows(pool, ORPHAN_PLACEABLE * 10, ["Stone"]);
+    const before = await totalRows(pool);
+    const refusals = [
+      ["a refinery (not in the Storage group)", REFINERY, refineryItem],
+      ["a generator", GENERATOR, generatorItem],
+      ["a chest that belongs to no base", ORPHAN_PLACEABLE, orphanItem],
+      ["an actor that is neither a chest nor a vehicle (a character)", Number(PLAYER), 1],
+      ["an actor that does not exist", 987654, 1]
+    ];
+    for (const [label, actorId, itemId] of refusals) {
+      for (const [selection, phrase] of [[{ itemId }, "DELETE ITEM"], [{ all: true }, "DELETE ALL ITEMS"]]) {
+        const answer = await call("POST", "/api/give", del({ type: "storage", actorId }, selection, phrase));
+        assert.equal(answer.status, 400, `${label}: ${JSON.stringify(answer.body)}`);
+        assert.equal(answer.body.supported, false, label);
+        assert.equal(typeof answer.body.reason, "string");
+      }
+    }
+    assert.equal(await totalRows(pool), before, "nothing was deleted");
+    // A chest that two bases reach through the same claim is ambiguous: fail closed, with the rows still there.
+    await pool.query(`
+      insert into dune.actors (id, map, partition_id) values (${OTHER_BASE}, 'HaggaBasin', 3);
+      insert into dune.buildings (id) values (${OTHER_BASE});
+      insert into dune.building_instances (building_id, instance_id, owner_entity_id) values (${OTHER_BASE}, 0, ${ENTITY_ID});`);
+    const ambiguous = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+    assert.equal(ambiguous.status, 400, JSON.stringify(ambiguous.body));
+    assert.match(ambiguous.body.error, /more than one base|exactly one base/i);
+    assert.equal(await totalRows(pool), before);
+    for (const action of ["bases.container-item-delete", "bases.container-all-items-delete", "vehicles.storage-item-delete"]) {
+      assert.equal(audits(action).length, 0, `${action}: no handler ran`);
+    }
+  });
+});
+
+test("real HTTP: expect and expectName are checked before anything is deleted", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    const [cargoItem] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
+    const mismatches = [
+      [{ type: "storage", actorId: CHEST, expect: "vehicle" }, { itemId: chestItem }, "DELETE ITEM", /is a placeable, not a vehicle/],
+      [{ type: "storage", actorId: CHEST, expectName: "Somebody Else" }, { itemId: chestItem }, "DELETE ITEM", /is named "Ore Locker", not "Somebody Else"/],
+      [{ type: "storage", actorId: VEHICLE, expect: "placeable" }, { itemId: cargoItem }, "DELETE ITEM", /is a vehicle, not a placeable/],
+      [{ type: "storage", actorId: VEHICLE, expectName: "Ore Locker" }, { all: true }, "DELETE ALL ITEMS", /is named "Sandy Buggy"/]
+    ];
+    for (const [target, selection, phrase, message] of mismatches) {
+      const answer = await call("POST", "/api/give", del(target, selection, phrase));
+      assert.equal(answer.status, 400, JSON.stringify(answer.body));
+      assert.match(answer.body.error, message);
+    }
+    assert.deepEqual((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+    assert.deepEqual(await idsIn(pool, CARGO_HOLD), [cargoItem]);
+    const right = await call("POST", "/api/give", del({ type: "storage", actorId: CHEST, expect: "placeable", expectName: "  ore   LOCKER " }, { itemId: chestItem }, "DELETE ITEM"));
+    assert.equal(right.status, 200, JSON.stringify(right.body));
+  });
+});
+
+test("real HTTP: the handlers' own guards still decide: the phrase, a delete queued, a list over 200, and the Storage group", async (t) => {
+  await withServer(t, async ({ pool, call, root }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    const [cargoItem] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
+    // The phrase is the resolved handler's own, not a phrase of the Storage target.
+    for (const phrase of [undefined, "REMOVE ITEMS FROM STORAGE", "delete item", "DELETE ITEMS"]) {
+      const answer = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, phrase));
+      assert.equal(answer.status, 400);
+      assert.match(answer.body.error, /Confirmation phrase required: DELETE ITEM$/);
+    }
+    const tooMany = await call("POST", "/api/give", del(STORAGE_CHEST, { itemIds: Array.from({ length: 201 }, (_, i) => i + 1) }, "DELETE ITEMS"));
+    assert.equal(tooMany.status, 400);
+    assert.match(tooMany.body.error, /1-200/);
+    writeFileSync(join(root, "runtime/generated/pending-base-deletes.json"), JSON.stringify([{ baseId: BUILDING_ACTOR, map: "HaggaBasin", partitionId: 3, queuedAt: "2026-12-17T00:00:00Z" }]));
+    writeFileSync(join(root, "runtime/generated/pending-vehicle-deletes.json"), JSON.stringify([{ vehicleId: VEHICLE, map: "HaggaBasin", partitionId: 3, queuedAt: "2026-12-17T00:00:00Z" }]));
+    const chest = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+    assert.equal(chest.status, 409);
+    assert.match(chest.body.error, /pending delete queued/);
+    const vehicle = await call("POST", "/api/give", del(STORAGE_VEHICLE, { itemId: cargoItem }, "DELETE ITEM"));
+    assert.equal(vehicle.status, 409);
+    assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+    assert.deepEqual(await idsIn(pool, CARGO_HOLD), [cargoItem]);
+  });
+});
+
+test("real HTTP: a failure partway through a bulk delete through a Storage target leaves every row in place", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const chest = await seedRows(pool, CHEST_INV, ["Stone", "Stone", "Stone"]);
+    const cargo = await seedRows(pool, CARGO_HOLD, ["Stone", "Stone", "Stone"]);
+    await pool.query(`
+      create or replace function dune.delete_item(in_id bigint) returns void language plpgsql as $$
+      begin
+        if in_id in (${chest[1]}, ${cargo[1]}) then raise exception 'injected failure'; end if;
+        delete from dune.items where id = in_id;
+      end $$;`);
+    const before = await totalRows(pool);
+    for (const body of [
+      del(STORAGE_CHEST, { itemIds: chest }, "DELETE ITEMS"),
+      del(STORAGE_CHEST, { all: true }, "DELETE ALL ITEMS"),
+      del(STORAGE_VEHICLE, { itemIds: cargo }, "DELETE ITEMS"),
+      del(STORAGE_VEHICLE, { all: true }, "DELETE ALL ITEMS")
+    ]) {
+      const answer = await call("POST", "/api/give", body);
+      assert.ok(answer.status >= 400, JSON.stringify(answer.body));
+      assert.equal(await totalRows(pool), before, "a failed delete is rolled back as a whole");
+    }
+  });
+});
+
+// Authorization: a Storage target needs the route's own action, the delete action and the specific action of what it RESOLVES to
+// (the same ones the base container or vehicle target needs), so it can delete nothing that target could not.
+const policyOf = (statements) => {
+  const policies = structuredClone(DEFAULT_POLICIES);
+  policies.owner.statements = [{ Effect: "Allow", Action: ["settings:write", "bases:read", "storage:read", "vehicles:read", "players:read"] }, ...statements];
+  return policies;
+};
+const WAY_IN = ["bases:unified-give", "bases:unified-delete"];
+
+test("real HTTP: a Storage target needs the specific action of what it resolves to, and nothing more or less", async (t) => {
+  const policies = policyOf([{ Effect: "Allow", Action: [...WAY_IN, "bases:delete-item", "vehicles:bulk-delete-items"] }]);
+  await withServer(t, async ({ pool, call }) => {
+    const [chestA, chestB] = await seedRows(pool, CHEST_INV, ["Stone", "Stone"]);
+    const [cargoA] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
+    // A chest takes the base actions: bases:delete-item is granted, bases:bulk-delete-items is not.
+    assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { itemIds: [chestA] }, "DELETE ITEMS"))).status, 403);
+    assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { all: true }, "DELETE ALL ITEMS"))).status, 403);
+    // A vehicle takes the vehicle actions: vehicles:delete-item is not granted, vehicles:bulk-delete-items is.
+    assert.equal((await call("POST", "/api/give", del(STORAGE_VEHICLE, { itemId: cargoA }, "DELETE ITEM"))).status, 403);
+    assert.deepEqual(await idsIn(pool, CARGO_HOLD), [cargoA]);
+    assert.equal((await idsIn(pool, CHEST_INV)).length, 2);
+    assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestA }, "DELETE ITEM"))).status, 200);
+    assert.equal((await call("POST", "/api/give", del(STORAGE_VEHICLE, { all: true }, "DELETE ALL ITEMS"))).status, 200);
+    assert.deepEqual(await idsIn(pool, CARGO_HOLD), []);
+    assert.deepEqual(await idsIn(pool, CHEST_INV), [chestB]);
+  }, { policies });
+});
+
+test("real HTTP: without the route's own action, the delete action or a Deny, a Storage target deletes nothing", async (t) => {
+  for (const [statements, label] of [
+    [[{ Effect: "Allow", Action: ["bases:unified-delete", "bases:delete-item"] }], "no route action"],
+    [[{ Effect: "Allow", Action: ["bases:unified-give", "bases:delete-item"] }], "no delete action"],
+    [[{ Effect: "Allow", Action: [...WAY_IN, "bases:delete-item"] }, { Effect: "Deny", Action: ["bases:unified-delete"] }], "delete action denied"],
+    [[{ Effect: "Allow", Action: [...WAY_IN, "bases:delete-item"] }, { Effect: "Deny", Action: ["bases:delete-item"] }], "specific action denied"]
+  ]) {
+    await withServer(t, async ({ pool, call }) => {
+      const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+      const answer = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+      assert.equal(answer.status, 403, label);
+      assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true, label);
+    }, { policies: policyOf(statements) });
+  }
+});
+
+test("real HTTP: an API key needs the same three scopes for a Storage target", async (t) => {
+  const keys = {
+    full: { bases: [...WAY_IN, "bases:delete-item", "bases:bulk-delete-items"], vehicles: ["vehicles:delete-item", "vehicles:bulk-delete-items"] },
+    waysOnly: { bases: WAY_IN },
+    noDeleteWay: { bases: ["bases:unified-give", "bases:delete-item"] },
+    chestOnly: { bases: [...WAY_IN, "bases:delete-item"] }
+  };
+  await withServer(t, async ({ pool, call }) => {
+    const [a, b, c] = await seedRows(pool, CHEST_INV, ["Stone", "Stone", "Stone"]);
+    const body = (id) => del(STORAGE_CHEST, { itemId: id }, "DELETE ITEM");
+    assert.equal((await call("POST", "/api/give", body(a), "waysOnly")).status, 403);
+    assert.equal((await call("POST", "/api/give", body(a), "noDeleteWay")).status, 403);
+    assert.equal((await call("POST", "/api/give", body(a), "chestOnly")).status, 200);
+    assert.equal((await call("POST", "/api/give", body(b), "full")).status, 200);
+    assert.deepEqual((await idsIn(pool, CHEST_INV)), [c]);
+  }, { keys });
+});

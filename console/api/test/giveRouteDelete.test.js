@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { actionForRoute, CONTENT_CONDITIONAL_ACTIONS } from "../src/actions.js";
 import { allKnownActions, DEFAULT_POLICIES, evaluate } from "../src/policy.js";
-import { DELETE_ROUTE_ACTION, GIVE_ROUTE_ACTION, parseUnifiedGiveRequest } from "../src/giveRoute.js";
+import { DELETE_ROUTE_ACTION, GIVE_ROUTE_ACTION, deletePlan, parseUnifiedGiveRequest } from "../src/giveRoute.js";
 
 // The database's bigint maximum, and the first number above it.
 const BIGINT_MAX = String(2n ** 63n - 1n);
@@ -115,11 +115,36 @@ test("delete: exactly one selection key, and the keys only the right pair can us
   refused({ mode: "delete", target: PLAYER, selection: { itemIds: [1, 2] } }, /player.*one item/i);
   refused({ mode: "delete", target: PLAYER, selection: { all: true } }, /player.*one item/i);
   refused({ mode: "delete", target: PLAYER, selection: { itemId: 1, count: 2 } }, /count is for a base container or a vehicle/);
-  // A Storage target is not a delete target in this version (it has no existing delete route to run).
-  for (const selection of [{ itemId: 1 }, { itemIds: [1, 2] }, { all: true }]) {
-    refused({ mode: "delete", target: STORAGE, selection }, /delete is for a base container, a vehicle or a player; a Storage target takes give and fill/);
-  }
-  refused({ mode: "delete", target: { ...STORAGE, expect: "vehicle" }, selection: { itemId: 1 } }, /delete is for a base container, a vehicle or a player/);
+});
+
+// A Storage target for delete is an actor id: what it is (a chest at a base or a vehicle) is read from the database, and the delete
+// then runs the existing base container or vehicle handler, so the action and the phrase are known only after that read.
+test("delete: a Storage target is parsed, its selection rules are the others', and its action is left to the resolved target", () => {
+  const one = ok({ mode: "delete", target: STORAGE, selection: { itemId: "9007199254740993", count: 3 } });
+  assert.equal(one.targetType, "storage");
+  assert.equal(one.storageId, "4242");
+  assert.equal(one.selection, "one");
+  assert.equal(one.itemId, "9007199254740993", "a wide id stays a string");
+  assert.deepEqual(one.innerBody, { count: 3 });
+  assert.equal(one.action, undefined, "which delete action it needs is decided by what the actor turns out to be");
+  const several = ok({ mode: "delete", target: { ...STORAGE, expect: "placeable", expectName: " Ore  Locker " }, selection: { itemIds: [1, "2"] }, confirmation: "DELETE ITEMS" });
+  assert.deepEqual(several.innerBody, { itemIds: [1, "2"], confirmation: "DELETE ITEMS" });
+  assert.equal(several.expect, "placeable");
+  assert.equal(several.expectName, " Ore  Locker ");
+  assert.equal(ok({ mode: "delete", target: { type: "storage", storageId: 4242 }, selection: { all: true } }).storageId, "4242", "storageId is the older name for actorId");
+  // The resolved target decides the plan, from the same table the other targets use.
+  assert.deepEqual(deletePlan("baseContainer", "several"), { action: "bases:bulk-delete-items", phrase: "DELETE ITEMS", audit: "bases.container-items-delete" });
+  assert.deepEqual(deletePlan("vehicle", "one"), { action: "vehicles:delete-item", phrase: "DELETE ITEM", audit: "vehicles.storage-item-delete" });
+  assert.equal(deletePlan("storage", "one"), undefined, "a Storage target has no plan of its own");
+  // Refusals.
+  refused({ mode: "delete", target: { type: "storage" }, selection: { all: true } }, /target\.actorId/);
+  refused({ mode: "delete", target: { ...STORAGE, actorId: 0 }, selection: { all: true } }, /target\.actorId/);
+  refused({ mode: "delete", target: { ...STORAGE, storageId: 1 }, selection: { all: true } }, /same actor/);
+  refused({ mode: "delete", target: { ...STORAGE, expect: "chest" }, selection: { all: true } }, /expect must be placeable or vehicle/);
+  refused({ mode: "delete", target: { ...STORAGE, expectName: "" }, selection: { all: true } }, /expectName/);
+  refused({ mode: "delete", target: { ...STORAGE, baseId: 12 }, selection: { all: true } }, /storage target takes only/);
+  refused({ mode: "delete", target: STORAGE, selection: { itemIds: [] } }, /itemIds must be a list of 1-200/);
+  refused({ mode: "delete", target: STORAGE, selection: { all: true, count: 2 } }, /count is for one item/);
 });
 
 test("delete: item ids are positive whole numbers the old routes could name, and a list is 1-200 of them", () => {
@@ -144,9 +169,9 @@ test("delete: targets are checked as strictly as the give modes check theirs", (
   refused({ mode: "delete", target: { ...BASE, baseId: 0 }, selection: { all: true } }, /target\.baseId/);
   refused({ mode: "delete", target: { ...BASE, containerId: "x" }, selection: { all: true } }, /target\.containerId/);
   refused({ mode: "delete", target: { type: "player", playerId: "" }, selection: { itemId: 1 } }, /target\.playerId/);
-  refused({ mode: "delete", target: { type: "chest" }, selection: { all: true } }, /target\.type must be baseContainer, vehicle or player/);
-  // expect is for a Storage target, as for the give modes; a Storage target has no delete here.
-  refused({ mode: "delete", target: { ...BASE, expect: "vehicle" }, selection: { all: true } }, /expect and expectName are for a Storage target give or fill/);
+  refused({ mode: "delete", target: { type: "chest" }, selection: { all: true } }, /target\.type must be baseContainer, vehicle, storage or player/);
+  // expect is for a Storage target, as for the give modes.
+  refused({ mode: "delete", target: { ...BASE, expect: "vehicle" }, selection: { all: true } }, /expect and expectName are for a Storage target/);
 });
 
 test("delete takes selection, never items; the other modes take items, never selection; a vehicle target is for delete only", () => {
