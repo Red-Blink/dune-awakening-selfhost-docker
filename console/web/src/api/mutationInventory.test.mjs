@@ -11,12 +11,23 @@ const sourceRoot = fileURLToPath(new URL("../", import.meta.url));
 // that call them are the writes the inventory lists.
 const transportFiles = new Set([join(sourceRoot, "api", "client.ts"), join(sourceRoot, "api", "giveRoute.ts")]);
 const writeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const helperMethods = new Map([["post", "POST"], ["put", "PUT"], ["patch", "PATCH"], ["del", "DELETE"], ["apiUpload", "POST"], ["giveRoute", "POST"]]);
+const helperMethods = new Map([["post", "POST"], ["put", "PUT"], ["patch", "PATCH"], ["del", "DELETE"], ["apiUpload", "POST"]]);
 const requestHelpers = new Set(["api", "apiDownload", "fetch"]);
+
+function giveRouteMode(body, source) {
+  if (!body || !ts.isObjectLiteralExpression(body)) return;
+  for (const property of body.properties) {
+    if (!ts.isPropertyAssignment(property) || property.name.getText(source) !== "mode") continue;
+    return ts.isStringLiteral(property.initializer) ? property.initializer.text : undefined;
+  }
+}
 
 function requestMethod(call, source) {
   if (!ts.isIdentifier(call.expression)) return;
   const helper = call.expression.text;
+  // POST /api/give carries the verb in its body: a call whose body literal says mode "delete" deletes (the inventory still shows it
+  // as a DELETE), any other mode is a POST.
+  if (helper === "giveRoute") return giveRouteMode(call.arguments[0], source) === "delete" ? "DELETE" : "POST";
   if (helperMethods.has(helper)) return helperMethods.get(helper);
   const options = call.arguments[1];
   if (!requestHelpers.has(helper) || !options || !ts.isObjectLiteralExpression(options)) return;

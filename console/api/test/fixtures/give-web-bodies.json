@@ -1,0 +1,643 @@
+{
+  "_about": "The bodies the Console's pages send to POST /api/give, one per function and argument set. The web test (console/web/src/api/giveRoute.test.ts) calls each function and asserts the request body equals `body`; the API test (console/api/test/giveRouteWebBodies.test.js) reads the same `body` with the route's own parser and asserts the fields in `parsed`. Change one side and the other fails.",
+  "cases": [
+    {
+      "name": "give a list to a base container",
+      "call": {
+        "fn": "basesApi.giveContainerItems",
+        "args": [
+          "12",
+          "345",
+          [
+            {
+              "itemId": "AzuriteOre",
+              "quantity": 20
+            },
+            {
+              "itemName": "Plant Fiber",
+              "quantity": 5
+            }
+          ],
+          "GIVE ITEMS TO STORAGE"
+        ]
+      },
+      "body": {
+        "mode": "give",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "items": [
+          {
+            "itemId": "AzuriteOre",
+            "quantity": 20
+          },
+          {
+            "itemName": "Plant Fiber",
+            "quantity": 5
+          }
+        ],
+        "confirmation": "GIVE ITEMS TO STORAGE"
+      },
+      "parsed": {
+        "action": "bases:give-item",
+        "targetType": "baseContainer",
+        "innerBody": {
+          "items": [
+            {
+              "itemId": "AzuriteOre",
+              "quantity": 20
+            },
+            {
+              "itemName": "Plant Fiber",
+              "quantity": 5
+            }
+          ],
+          "confirmation": "GIVE ITEMS TO STORAGE"
+        }
+      }
+    },
+    {
+      "name": "fill a base container (the phrase beside the item, not inside it)",
+      "call": {
+        "fn": "basesApi.fillContainerItem",
+        "args": [
+          "12",
+          "345",
+          {
+            "itemId": "AzuriteOre",
+            "quantity": 0,
+            "confirmation": "FILL ITEM TO STORAGE"
+          }
+        ]
+      },
+      "body": {
+        "mode": "fill",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "items": [
+          {
+            "itemId": "AzuriteOre",
+            "quantity": 0
+          }
+        ],
+        "confirmation": "FILL ITEM TO STORAGE"
+      },
+      "parsed": {
+        "action": "bases:fill-item",
+        "innerBody": {
+          "itemId": "AzuriteOre",
+          "quantity": 0,
+          "confirmation": "FILL ITEM TO STORAGE"
+        }
+      }
+    },
+    {
+      "name": "add to a base container",
+      "call": {
+        "fn": "basesApi.addContainerItem",
+        "args": [
+          "12",
+          "345",
+          {
+            "itemId": "Rifle",
+            "quantity": 1,
+            "quality": 3,
+            "augments": [
+              "A",
+              "B"
+            ],
+            "augmentQuality": 2
+          },
+          "ADD ITEM TO CONTAINER"
+        ]
+      },
+      "body": {
+        "mode": "add",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "items": [
+          {
+            "itemId": "Rifle",
+            "quantity": 1,
+            "quality": 3,
+            "augments": [
+              "A",
+              "B"
+            ],
+            "augmentQuality": 2
+          }
+        ],
+        "confirmation": "ADD ITEM TO CONTAINER"
+      },
+      "parsed": {
+        "action": "bases:add-item",
+        "innerBody": {
+          "itemId": "Rifle",
+          "quantity": 1,
+          "quality": 3,
+          "augments": [
+            "A",
+            "B"
+          ],
+          "augmentQuality": 2,
+          "confirmation": "ADD ITEM TO CONTAINER"
+        }
+      }
+    },
+    {
+      "name": "delete one stack from a base container (no count key)",
+      "call": {
+        "fn": "basesApi.deleteContainerItem",
+        "args": [
+          "12",
+          "345",
+          "9001",
+          "DELETE ITEM"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "selection": {
+          "itemId": "9001"
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "bases:delete-item",
+        "selection": "one",
+        "itemId": "9001",
+        "innerBody": {
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "delete part of a stack from a base container",
+      "call": {
+        "fn": "basesApi.deleteContainerItem",
+        "args": [
+          "12",
+          "345",
+          "9001",
+          "DELETE ITEM",
+          4
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "selection": {
+          "itemId": "9001",
+          "count": 4
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "bases:delete-item",
+        "selection": "one",
+        "innerBody": {
+          "count": 4,
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "delete a list from a base container",
+      "call": {
+        "fn": "basesApi.deleteContainerItems",
+        "args": [
+          "12",
+          "345",
+          [
+            "9001",
+            "9002"
+          ],
+          "DELETE ITEMS"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "selection": {
+          "itemIds": [
+            "9001",
+            "9002"
+          ]
+        },
+        "confirmation": "DELETE ITEMS"
+      },
+      "parsed": {
+        "action": "bases:bulk-delete-items",
+        "selection": "several",
+        "innerBody": {
+          "itemIds": [
+            "9001",
+            "9002"
+          ],
+          "confirmation": "DELETE ITEMS"
+        }
+      }
+    },
+    {
+      "name": "delete all from a base container",
+      "call": {
+        "fn": "basesApi.deleteAllContainerItems",
+        "args": [
+          "12",
+          "345",
+          "DELETE ALL ITEMS"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "selection": {
+          "all": true
+        },
+        "confirmation": "DELETE ALL ITEMS"
+      },
+      "parsed": {
+        "action": "bases:bulk-delete-items",
+        "selection": "all",
+        "innerBody": {
+          "confirmation": "DELETE ALL ITEMS"
+        }
+      }
+    },
+    {
+      "name": "delete one stack from a vehicle (no count key)",
+      "call": {
+        "fn": "vehiclesApi.deleteStorageItem",
+        "args": [
+          "2008",
+          "501",
+          "DELETE ITEM"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "vehicle",
+          "vehicleId": "2008"
+        },
+        "selection": {
+          "itemId": "501"
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "vehicles:delete-item",
+        "targetType": "vehicle",
+        "innerBody": {
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "delete part of a stack from a vehicle",
+      "call": {
+        "fn": "vehiclesApi.deleteStorageItem",
+        "args": [
+          "2008",
+          "501",
+          "DELETE ITEM",
+          100
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "vehicle",
+          "vehicleId": "2008"
+        },
+        "selection": {
+          "itemId": "501",
+          "count": 100
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "vehicles:delete-item",
+        "targetType": "vehicle",
+        "innerBody": {
+          "count": 100,
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "delete a list from a vehicle",
+      "call": {
+        "fn": "vehiclesApi.deleteStorageItems",
+        "args": [
+          "2008",
+          [
+            "501",
+            "503"
+          ],
+          "DELETE ITEMS"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "vehicle",
+          "vehicleId": "2008"
+        },
+        "selection": {
+          "itemIds": [
+            "501",
+            "503"
+          ]
+        },
+        "confirmation": "DELETE ITEMS"
+      },
+      "parsed": {
+        "action": "vehicles:bulk-delete-items",
+        "selection": "several"
+      }
+    },
+    {
+      "name": "delete all from a vehicle",
+      "call": {
+        "fn": "vehiclesApi.deleteAllStorageItems",
+        "args": [
+          "2008",
+          "DELETE ALL ITEMS"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "vehicle",
+          "vehicleId": "2008"
+        },
+        "selection": {
+          "all": true
+        },
+        "confirmation": "DELETE ALL ITEMS"
+      },
+      "parsed": {
+        "action": "vehicles:bulk-delete-items",
+        "selection": "all"
+      }
+    },
+    {
+      "name": "give a list to a player as the list route (asList), no history fields",
+      "call": {
+        "fn": "playersApi.giveItems",
+        "args": [
+          "71001",
+          [
+            {
+              "itemId": "Stone",
+              "quantity": 3
+            }
+          ]
+        ]
+      },
+      "body": {
+        "mode": "give",
+        "target": {
+          "type": "player",
+          "playerId": "71001"
+        },
+        "items": [
+          {
+            "itemId": "Stone",
+            "quantity": 3
+          }
+        ],
+        "asList": true
+      },
+      "parsed": {
+        "action": "players:give-item",
+        "playerRoute": "give-items",
+        "innerBody": {
+          "items": [
+            {
+              "itemId": "Stone",
+              "quantity": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "give a list to a player with the Admin Tools history",
+      "call": {
+        "fn": "playersApi.giveItems",
+        "args": [
+          "71001",
+          [
+            {
+              "itemId": "Stone",
+              "quantity": 3
+            },
+            {
+              "itemName": "Spice",
+              "quantity": 1
+            }
+          ],
+          {
+            "historyScope": "admin-tools",
+            "historyFriendly": "Starter kit"
+          }
+        ]
+      },
+      "body": {
+        "mode": "give",
+        "target": {
+          "type": "player",
+          "playerId": "71001"
+        },
+        "items": [
+          {
+            "itemId": "Stone",
+            "quantity": 3
+          },
+          {
+            "itemName": "Spice",
+            "quantity": 1
+          }
+        ],
+        "asList": true,
+        "historyScope": "admin-tools",
+        "historyFriendly": "Starter kit"
+      },
+      "parsed": {
+        "action": "players:give-item",
+        "playerRoute": "give-items",
+        "innerBody": {
+          "items": [
+            {
+              "itemId": "Stone",
+              "quantity": 3
+            },
+            {
+              "itemName": "Spice",
+              "quantity": 1
+            }
+          ],
+          "historyScope": "admin-tools",
+          "historyFriendly": "Starter kit"
+        }
+      }
+    },
+    {
+      "name": "give one item by id to a player (a single give, no asList)",
+      "call": {
+        "fn": "playersApi.giveItemId",
+        "args": [
+          "71001",
+          {
+            "itemId": "ProcessedIce",
+            "quantity": 50
+          }
+        ]
+      },
+      "body": {
+        "mode": "give",
+        "target": {
+          "type": "player",
+          "playerId": "71001"
+        },
+        "items": [
+          {
+            "itemId": "ProcessedIce",
+            "quantity": 50
+          }
+        ]
+      },
+      "parsed": {
+        "action": "players:give-item",
+        "playerRoute": "give-item-id",
+        "innerBody": {
+          "itemId": "ProcessedIce",
+          "quantity": 50
+        }
+      }
+    },
+    {
+      "name": "delete one item from a player",
+      "call": {
+        "fn": "playersApi.deleteInventoryItem",
+        "args": [
+          "71001",
+          "9001",
+          "DELETE ITEM"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "player",
+          "playerId": "71001"
+        },
+        "selection": {
+          "itemId": "9001"
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "players:delete-item",
+        "targetType": "player",
+        "innerBody": {
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "delete one item from a player, ids too large for a JavaScript number (they stay strings)",
+      "call": {
+        "fn": "playersApi.deleteInventoryItem",
+        "args": [
+          "9007199254740993",
+          "9007199254740993",
+          "DELETE ITEM"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "player",
+          "playerId": "9007199254740993"
+        },
+        "selection": {
+          "itemId": "9007199254740993"
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "players:delete-item",
+        "targetType": "player",
+        "innerBody": {
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "give one item to a Storage container",
+      "call": {
+        "fn": "worldDataApi.storageGiveItem",
+        "args": [
+          "678",
+          {
+            "itemName": "Stone",
+            "quantity": 1,
+            "confirmation": "GIVE ITEM TO STORAGE"
+          }
+        ]
+      },
+      "body": {
+        "mode": "give",
+        "target": {
+          "type": "storage",
+          "actorId": "678"
+        },
+        "items": [
+          {
+            "itemName": "Stone",
+            "quantity": 1
+          }
+        ],
+        "confirmation": "GIVE ITEM TO STORAGE"
+      },
+      "parsed": {
+        "action": "storage:mutate",
+        "targetType": "storage",
+        "actorId": "678",
+        "innerBody": {
+          "itemName": "Stone",
+          "quantity": 1,
+          "confirmation": "GIVE ITEM TO STORAGE"
+        }
+      }
+    }
+  ]
+}
