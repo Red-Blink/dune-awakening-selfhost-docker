@@ -282,7 +282,7 @@ test("a read error is not a corrupt file: it is retried once, and a valid file i
     assert.equal(readdirSync(dir).filter((name) => name.includes(".corrupt-")).length, 0, "not moved aside");
     assert.equal(readFileSync(file, "utf8"), good, "not rewritten");
     assert.equal(lines.length, 1);
-    assert.doesNotMatch(lines[0], new RegExp(dir.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")), "no path in the log line");
+    assert.equal(lines[0].includes(dir), false, "no path in the log line");
     stuck.record(KEY);
     assert.equal(stuck.flush(), false, "the held file is not overwritten with a partial count");
     assert.equal(readFileSync(file, "utf8"), good);
