@@ -18,6 +18,7 @@ import { startTestConsole } from "../test-support/consoleHttp.js";
 import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import { SCHEMA, SEED, CHEST, REFINERY, BUILDING_ACTOR, ORPHAN_PLACEABLE, ENTITY_ID, GENERATOR, OTHER_CHEST } from "../test-support/baseContainerFixture.js";
 import { DEFAULT_POLICIES } from "../src/policy.js";
+import * as duneDb from "../src/duneDb.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -521,4 +522,123 @@ test("real HTTP: a principal with no Storage delete action is refused before the
       assert.equal(answer.status, 403, JSON.stringify(answer.body));
     }
   }, { policies });
+});
+
+// A principal that holds the action of one kind only gets the same 403 for the odd actors too: a chest two bases reach, a hologram
+// chest, a vehicle with no cargo hold. Whatever the actor is, the answer is the one for an actor that is no target.
+test("real HTTP: a principal with one kind gets the same 403 for a two-base chest, a hologram chest and a vehicle without a cargo hold", async (t) => {
+  for (const [label, grant] of [["vehicle actions only", "vehicles:delete-item"], ["chest actions only", "bases:delete-item"]]) {
+    await withServer(t, async ({ pool, call }) => {
+      const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+      await pool.query(`
+        insert into dune.actors (id, map, partition_id, class) values (9600, 'HaggaBasin', 3, 'BP_Buggy_C');
+        insert into dune.vehicles (id) values (9600);
+        insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (96001, 9600, null, null)`);
+      const baseline = await call("POST", "/api/give", del({ type: "storage", actorId: 987654, expectName: "Somebody Else" }, { itemId: chestItem }, "DELETE ITEM"));
+      assert.equal(baseline.status, 403, `${label}: ${JSON.stringify(baseline.body)}`);
+      // The odd chests are made one at a time, so each answer is for that actor alone.
+      await pool.query(`
+        insert into dune.actors (id, map, partition_id) values (${OTHER_BASE}, 'HaggaBasin', 3);
+        insert into dune.buildings (id) values (${OTHER_BASE});
+        insert into dune.building_instances (building_id, instance_id, owner_entity_id) values (${OTHER_BASE}, 0, ${ENTITY_ID});`);
+      const twoBase = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+      await pool.query("delete from dune.building_instances where building_id = $1", [OTHER_BASE]);
+      await pool.query("update dune.placeables set is_hologram = true where id = $1", [CHEST]);
+      const hologram = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+      await pool.query("update dune.placeables set is_hologram = false where id = $1", [CHEST]);
+      const noHold = await call("POST", "/api/give", del({ type: "storage", actorId: 9600 }, { itemId: chestItem }, "DELETE ITEM"));
+      const results = [["a hologram chest", hologram], ["a vehicle with no cargo hold", noHold], ["a chest two bases reach", twoBase]];
+      for (const [what, answer] of results) {
+        // The kind this principal holds may be told why; every other actor gets the one 403.
+        const ownKind = (what === "a vehicle with no cargo hold" && grant === "vehicles:delete-item") || (what === "a chest two bases reach" && grant === "bases:delete-item");
+        if (ownKind) assert.equal(answer.status, 400, `${label} against ${what}: ${JSON.stringify(answer.body)}`);
+        else {
+          assert.equal(answer.status, 403, `${label} against ${what}: ${JSON.stringify(answer.body)}`);
+          assert.deepEqual(answer.body, baseline.body, `${label} against ${what}: the body of an actor that is no target`);
+        }
+      }
+      assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+    }, { policies: policyOf([{ Effect: "Allow", Action: [...WAY_IN, grant] }]) });
+  }
+});
+
+// A vehicle-only key (the mirror of the chest-only key above).
+test("real HTTP: an API key with only the vehicle action gets the same 403 body for a chest and for an actor that is no target", async (t) => {
+  const keys = { vehicleKey: { bases: [...WAY_IN, "vehicles:delete-item"] } };
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    const [cargoItem] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
+    const bodies = new Set();
+    for (const target of [STORAGE_CHEST, ...NON_TARGETS.map(([, actorId]) => ({ type: "storage", actorId }))]) {
+      const answer = await call("POST", "/api/give", del({ ...target, expectName: "Somebody Else" }, { itemId: chestItem }, "DELETE ITEM"), "vehicleKey");
+      assert.equal(answer.status, 403, JSON.stringify(answer.body));
+      bodies.add(JSON.stringify(answer.body));
+    }
+    assert.equal(bodies.size, 1, `one body: ${[...bodies].join(" | ")}`);
+    const own = await call("POST", "/api/give", del({ ...STORAGE_VEHICLE, expectName: "Somebody Else" }, { itemId: cargoItem }, "DELETE ITEM"), "vehicleKey");
+    assert.equal(own.status, 400, JSON.stringify(own.body));
+    assert.match(own.body.error, /not "Somebody Else"/);
+  }, { keys });
+});
+
+// "No tick" is proved by what follows: the limit is 20 changes a minute per session, so 30 refused reads that took a tick would
+// make the next real delete answer 429.
+test("real HTTP: refused reads leave the rate limit alone, so a real delete still goes through after many", async (t) => {
+  for (const [label, grant, refusedStatus, target] of [
+    ["both kinds (the read's own 400)", ["bases:delete-item", "vehicles:delete-item"], 400, { type: "storage", actorId: REFINERY }],
+    ["one kind (the uniform 403)", ["bases:delete-item"], 403, STORAGE_VEHICLE]
+  ]) {
+    await withServer(t, async ({ pool, call, audits }) => {
+      const items = await seedRows(pool, CHEST_INV, ["Stone", "Stone"]);
+      for (let i = 0; i < 30; i += 1) {
+        const refused = await call("POST", "/api/give", del(target, { itemId: items[0] }, "DELETE ITEM"));
+        assert.equal(refused.status, refusedStatus, `${label} #${i}: ${JSON.stringify(refused.body)}`);
+      }
+      const done = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: items[0] }, "DELETE ITEM"));
+      assert.equal(done.status, 200, `${label}: the real delete after 30 refusals: ${JSON.stringify(done.body)}`);
+      assert.equal(audits("bases.container-item-delete").length, 1);
+    }, { policies: policyOf([{ Effect: "Allow", Action: [...WAY_IN, ...grant] }]) });
+  }
+});
+
+// A database error before the principal has passed the action check does not name the database's tables or columns: the answer is
+// a generic one, and only a failure after the check keeps the redacted message.
+test("real HTTP: a database error before the action check answers 500 with a message that names no table", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    await pool.query("drop table dune.building_instances cascade");
+    for (const target of [STORAGE_CHEST, STORAGE_VEHICLE, { type: "storage", actorId: REFINERY }]) {
+      const answer = await call("POST", "/api/give", del(target, { itemId: chestItem }, "DELETE ITEM"));
+      assert.equal(answer.status, 500, JSON.stringify(answer.body));
+      assert.doesNotMatch(JSON.stringify(answer.body), /building_instances|relation|dune\.|column|does not exist/i, "no table or column name");
+      assert.match(answer.body.error, /could not be read/i);
+    }
+  }, { policies: policyOf([{ Effect: "Allow", Action: [...WAY_IN, "bases:delete-item", "vehicles:delete-item"] }]) });
+});
+
+// The read runs the same two queries whatever the actor is (a chest, a vehicle, neither), so how long a refusal takes does not say
+// what the actor is.
+test("the Storage target read runs the chest query and the vehicle query for a chest, a vehicle and an actor that is no target alike", async (t) => {
+  await withServer(t, async ({ pool }) => {
+    const countsFor = async (actorId) => {
+      const sql = [];
+      const db = { transaction: async (work) => {
+        const client = await pool.connect();
+        try {
+          await client.query("begin");
+          const done = await work({ query: (text, params) => { sql.push(String(text)); return client.query(text, params); } });
+          await client.query("commit");
+          return done;
+        } catch (error) { await client.query("rollback"); throw error; } finally { client.release(); }
+      } };
+      await duneDb.resolveStorageDeleteTarget(db, actorId, {}, () => false).catch(() => null);
+      return { placeable: sql.filter((text) => /from dune\.placeables p\b/.test(text) && /is_hologram/.test(text)).length, vehicle: sql.filter((text) => /from dune\.vehicles where id/.test(text)).length };
+    };
+    const chest = await countsFor(CHEST);
+    const vehicle = await countsFor(VEHICLE);
+    const none = await countsFor(987654);
+    assert.deepEqual(chest, { placeable: 1, vehicle: 1 });
+    assert.deepEqual(vehicle, chest);
+    assert.deepEqual(none, chest);
+  });
 });
