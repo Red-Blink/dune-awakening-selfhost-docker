@@ -308,7 +308,7 @@ export async function grantEligibleCarePackages(config, players = [], body = {},
         onlineStatus: player.online_status
       }, context));
     } catch (error) {
-      const row = failedGrant(config, kit, player, error?.message || "Unexpected error.", "bulk");
+      const row = error?.grantRow || failedGrant(config, kit, player, error?.message || "Unexpected error.", "bulk");
       results.push(row);
     }
   }
@@ -359,7 +359,7 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
         }, context));
         if (kit.grantWhen === "last_seen") pendingChanged = clearPendingReturn(pendingReturns, kit, rule, player) || pendingChanged;
       } catch (error) {
-        results.push(failedGrant(config, kit, player, error?.message || "Unexpected error.", source));
+        results.push(error?.grantRow || failedGrant(config, kit, player, error?.message || "Unexpected error.", source));
       }
     }
   }
@@ -369,12 +369,13 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
 
 // The capacity policy of a live Care Package item, from what the caller knows:
 //   mock mode, no actor id for the player, or no database (and no check passed in): "none", there is no backpack to read;
-//   otherwise "lenient" with the shared check, which MUST be present: if it is not, this throws (fail closed) instead of falling
-//   back to "none". A test may pass its own check as context.checkPlayerCapacity. The package's own check
-//   (createCarePackageCapacityCheck) keeps what it saw of the backpack between items, so one is made per package here.
+//   otherwise "lenient" with the check: the one a caller passes as context.checkPlayerCapacity (a test), else the package's own
+//   (createCarePackageCapacityCheck, which keeps what it saw of the backpack between items, so one is made per package here).
+//   No check passed in (undefined, null, false) means the package's own, as before. A check that is passed but is not a
+//   function is a programming error and throws (fail closed) instead of being treated as "none".
 function liveCapacityPolicy(config, body, context) {
   if (config.mockMode || !body.actorId) return { capacity: "none", check: null };
-  const check = context.checkPlayerCapacity === undefined ? (context.db ? createCarePackageCapacityCheck() : undefined) : context.checkPlayerCapacity;
+  const check = context.checkPlayerCapacity || (context.db ? createCarePackageCapacityCheck() : undefined);
   if (check === undefined) return { capacity: "none", check: null };
   if (typeof check !== "function") throw new TypeError("The Care Package capacity check is missing although the player's actor id is known; nothing was granted.");
   return { capacity: "lenient", check };
@@ -579,7 +580,13 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
       }
     } catch (error) {
       // A policy word the entry point refused is a programming error: it stops the package, not a failed item with a whisper.
-      if (error?.deliveryPolicy === true) { policyFailure = error; break; }
+      if (error?.deliveryPolicy === true) {
+        policyFailure = error;
+        // What the package stopped at and before is shown as it is, so a package that stopped is not recorded as granted.
+        results.push({ ok: false, item, error: error.message });
+        for (const rest of kit.items.slice(itemIndex + 1)) results.push({ ok: false, item: rest, error: "Not attempted: the package stopped at an internal error." });
+        break;
+      }
       // A refusal for lack of room attempted nothing, so the whisper keeps waiting; any other failure counts as an attempt.
       if (error?.capacity !== true) await sendWelcomeWhisper();
       results.push({ ok: false, item, error: error?.message || "Unexpected error." });
@@ -619,7 +626,9 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
     finishedAt: new Date().toISOString(),
     results
   };
-  // A policy error with nothing delivered leaves no record (the package never ran); anything delivered before it is recorded.
+  // A policy error with nothing delivered leaves no record (the package never ran; a welcome message that was already sent is
+  // not content); anything delivered before it is recorded, as a failed or partial package, and the error carries that row so
+  // a caller that records failures does not add a second one.
   if (policyFailure && !hasDeliveredCarePackageContent(row)) {
     releaseFirstOnlineClaim(config, firstOnlineReservation);
     throw policyFailure;
@@ -628,7 +637,7 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   if (firstOnlineReservation?.claimed && !hasDeliveredCarePackageContent(row)) {
     releaseFirstOnlineClaim(config, firstOnlineReservation);
   }
-  if (policyFailure) throw policyFailure;
+  if (policyFailure) throw Object.assign(policyFailure, { grantRow: row });
   return row;
 }
 

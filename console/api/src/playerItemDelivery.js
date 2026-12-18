@@ -6,7 +6,9 @@
 //      enough to check and has no check must fail, not fall back to "none".
 //        "lenient"  the backpack is read before anything is announced or sent, as the live grants do (liveGrantCapacity.js): a
 //                   real capacity refusal blocks, an error in reading the backpack does not. The caller passes the check.
-//        "in-write" the database write decides inside its own transaction (giveItemToPlayer), so nothing is checked here.
+//        "in-write" the database write decides inside its own transaction (giveItemToPlayer), so nothing is checked here. A
+//                   database item is delivered "lenient" instead when game commands are pending or a welcome message is
+//                   waiting (the write still checks again inside its transaction).
 //        "none"     no backpack can be read (no actor id, no database, mock mode); nothing is checked.
 //      What a word proves and does not: it names the policy the caller chose. "in-write" asserts nothing about what `send` does
 //      (the entry point cannot see that the write checks, and in mock mode the write is skipped); "lenient" proves a check ran

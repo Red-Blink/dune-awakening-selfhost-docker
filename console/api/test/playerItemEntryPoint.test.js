@@ -63,7 +63,7 @@ function recording() {
   return { calls, deliverItem };
 }
 
-test("every Care Package item goes through the entry point: the database item in-write, each live item lenient", async (t) => {
+test("every Care Package item goes through the entry point: the database item in-write (no command pending, no whisper waiting), each live item lenient", async (t) => {
   const config = setup(t);
   const { calls, deliverItem } = recording();
   const written = [];
