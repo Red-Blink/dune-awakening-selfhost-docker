@@ -2,8 +2,8 @@
 //
 // It owns three things:
 //   1. The capacity policy. The caller must name it, from what the caller knows (is the player's actor id known, is the database
-//      known, is this mock mode), never from whether a check happens to be present; there is no default. A caller that knows
-//      enough to check and has no check must fail, not fall back to "none".
+//      known, is this mock mode), never from whether a check happens to be present; there is no default. The entry point refuses
+//      "lenient" without a function to check with, and a check passed with any other word.
 //        "lenient"  the backpack is read before anything is announced or sent, as the live grants do (liveGrantCapacity.js): a
 //                   real capacity refusal blocks, an error in reading the backpack does not. The caller passes the check.
 //        "in-write" the database write decides inside its own transaction (giveItemToPlayer), so nothing is checked here. A

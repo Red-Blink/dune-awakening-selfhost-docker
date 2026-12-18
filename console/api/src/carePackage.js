@@ -372,7 +372,8 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
 //   otherwise "lenient" with the check: the one a caller passes as context.checkPlayerCapacity (a test), else the package's own
 //   (createCarePackageCapacityCheck, which keeps what it saw of the backpack between items, so one is made per package here).
 //   No check passed in (undefined, null, false) means the package's own, as before. A check that is passed but is not a
-//   function is a programming error and throws (fail closed) instead of being treated as "none".
+//   function is a programming error and throws (fail closed) instead of being treated as "none". With no check passed and no
+//   database the live backpack cannot be read, so the policy is "none", as before.
 function liveCapacityPolicy(config, body, context) {
   if (config.mockMode || !body.actorId) return { capacity: "none", check: null };
   const check = context.checkPlayerCapacity || (context.db ? createCarePackageCapacityCheck() : undefined);
@@ -386,7 +387,7 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   if (body.confirmation !== phrase) throw new Error(`Confirmation phrase required: ${phrase}`);
   validatePlayerId(playerId, { allowWildcard: false });
   // The capacity policy for the live items is decided here, from what is known, before anything is read, reserved or sent: a
-  // package that knows enough to check and has no check fails loudly (it is not turned into failed items).
+  // package whose capacity check was passed in but is not a function fails loudly (it is not turned into failed items).
   const liveCapacity = liveCapacityPolicy(config, body, context);
   await maintainCarePackageHistory(config);
   const kitConfig = readConfig(config);
@@ -548,7 +549,6 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         const combinedWarning = [clampWarning, relogWarning, itemNote].filter(Boolean).join(" ");
         results.push({ ok: true, operation: "dbGiveItemToPlayer", item: payload, result, warning: combinedWarning || undefined });
       } else {
-        const command = buildDuneArgs(operation, payload);
         // Keep reservations and first-online claim protection for a command that may have arrived: an item the game took, or one
         // published whose backpack delivery could not be verified, counts against the items after it.
         const acceptedResult = (answer) => liveItemGrantOk(answer) || liveItemGrantAwaitingVerification(answer);
@@ -559,7 +559,9 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
           run,
           accepted: acceptedResult,
           beforeSend: sendWelcomeWhisper,
-          send: async () => (config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : runDune(config, command))
+          // The command is built inside the send, after the capacity check: an item that does not fit is refused for room first,
+          // as before the entry point, so a command that cannot be built does not release the welcome whisper of a full backpack.
+          send: async () => (config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : runDune(config, buildDuneArgs(operation, payload)))
         });
         const warnings = [
           liveItemGrantWarning(result),
