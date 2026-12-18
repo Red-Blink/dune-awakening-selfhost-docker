@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { actionForRoute } from "../src/actions.js";
 import { DEFAULT_POLICIES, evaluate } from "../src/policy.js";
-import { GIVE_ROUTE_ACTION, parseUnifiedGiveRequest } from "../src/giveRoute.js";
+import { GIVE_ROUTE_ACTION, gateActionOf, parseUnifiedGiveRequest } from "../src/giveRoute.js";
 
 // POST /api/give. This file pins how a request body is read and which action the request needs.
 // The route itself is run against a real server and PostgreSQL in giveRoute.integration.test.js.
@@ -152,4 +152,22 @@ test("a confirmation the client sent is passed through untouched for the phrase 
   const parsed = ok({ mode: "fill", target: base, items: [{ itemId: "ScrapMetal" }] });
   assert.equal(Object.hasOwn(parsed.innerBody, "confirmation"), false);
   assert.equal(ok({ mode: "fill", target: base, items: [{ itemId: "ScrapMetal" }], confirmation: "wrong" }).innerBody.confirmation, "wrong");
+});
+
+// Which action the route's own gate asks for. Only a Storage delete has none (it asks inside the read, once the kind is known);
+// every other request names one, and a request that does not is refused rather than let through.
+test("gateActionOf: every parsed request names its action, a Storage delete asks inside the read, anything else without one is refused", () => {
+  const give = parseUnifiedGiveRequest({ mode: "give", target: base, items: [{ itemId: "Stone", quantity: 1 }], confirmation: "GIVE ITEMS TO STORAGE" });
+  assert.equal(give.ok, true);
+  assert.equal(gateActionOf(give), give.action);
+  const baseDelete = parseUnifiedGiveRequest({ mode: "delete", target: base, selection: { all: true }, confirmation: "DELETE ALL ITEMS" });
+  assert.equal(gateActionOf(baseDelete), baseDelete.action);
+  const storageDelete = parseUnifiedGiveRequest({ mode: "delete", target: { type: "storage", actorId: 678 }, selection: { all: true }, confirmation: "DELETE ALL ITEMS" });
+  assert.equal(storageDelete.ok, true);
+  assert.equal(gateActionOf(storageDelete), null, "a Storage delete is authorized inside the read");
+  // A request with no action that is not a Storage delete is never let through.
+  assert.throws(() => gateActionOf({ ...give, action: undefined }), /no action/i);
+  assert.throws(() => gateActionOf({ ...baseDelete, action: "" }), /no action/i);
+  assert.throws(() => gateActionOf({ ...storageDelete, mode: "give" }), /no action/i);
+  assert.throws(() => gateActionOf({ ...storageDelete, targetType: "baseContainer" }), /no action/i);
 });
