@@ -2,6 +2,7 @@ import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { DELETE_ROUTE_ACTION, deletePlan, parseUnifiedGiveRequest } from "./giveRoute.js";
+import { GIVE_ROUTE_DEPRECATION_DATE, createGiveRouteCounter, deprecationHeaders, oldGiveRouteKey } from "./giveRouteCalls.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -217,6 +218,12 @@ function shouldNoteApiKeyAuthThrottle(failureKey, at = Date.now()) {
   return true;
 }
 const apiKeys = createApiKeyStore({ file: config.apiKeysFile });
+// The old give, fill, add and delete routes are counted (giveRouteCalls.js). The count is written in batches; a stop writes what is
+// left. Node does not run the exit hook when a signal ends the process, so the two stop signals write it first and then end the
+// process the way they would have (the handler is removed by `once`, so the second signal is the default one).
+const giveRouteCounter = createGiveRouteCounter({ file: resolve(config.repoRoot, "runtime/generated/give-route-calls.json") });
+process.once("exit", () => { giveRouteCounter.flush(); });
+for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => { giveRouteCounter.flush(); process.kill(process.pid, signal); });
 // Every API key refusal (scope, unknown route, rate limit) goes through here.
 const apiKeyDenials = createApiKeyDenialRecorder({ audit, config, apiKeys });
 const realtime = createRealtime();
@@ -902,6 +909,16 @@ async function handleApi(req, res) {
     apiKeys.recordUse(bearer.key.id, remoteIpOf(req));
   }
 
+  // The old give, fill, add and delete routes still work, exactly as before. Past authentication, the policy check and the key's
+  // scope, each answers with the RFC 9745 Deprecation notice and is counted, so an operator can see when nothing calls them.
+  // Headers only: no answer's body changes. Counting never fails the request.
+  const oldGiveKey = oldGiveRouteKey(req.method, path);
+  if (oldGiveKey) {
+    giveRouteCounter.record(oldGiveKey);
+    for (const [name, value] of Object.entries(deprecationHeaders())) res.setHeader(name, value);
+    warnOldRouteOnce(oldGiveKey);
+  }
+
   if (req.method === "GET" && (path.endsWith("/stream") || path.endsWith("/download"))) {
     guardStream(req, res, action);
   }
@@ -1322,6 +1339,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+$/) && req.method === "GET") return baseContainerSlotsRoute(res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+\/items\/[^/]+$/) && req.method === "DELETE") return baseContainerItemDeleteRoute(req, res, path);
   if (path === "/api/give" && req.method === "POST") return unifiedGiveRoute(req, res);
+  if (path === "/api/give/route-calls" && req.method === "GET") return json(res, 200, giveRouteCallsStatus());
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+\/items$/) && req.method === "POST") return baseContainerItemAddRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+\/items$/) && req.method === "DELETE") return baseContainerItemsDeleteRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+\/all-items$/) && req.method === "DELETE") return baseContainerAllItemsDeleteRoute(req, res, path);
@@ -7053,6 +7071,20 @@ async function unifiedGiveRoute(req, res) {
   if (request.mode === "give") return baseContainerGiveItemsRoute(req, res, `${base}/give-items`);
   if (request.mode === "fill") return baseContainerFillItemRoute(req, res, `${base}/fill-item`);
   return baseContainerItemAddRoute(req, res, `${base}/items`);
+}
+
+// One log line per old route per run, so the log shows which old routes are still in use without a line for every call. The line
+// names the route and its successor; it never carries a body, item, player or address.
+const warnedOldRoutes = new Set();
+function warnOldRouteOnce(key) {
+  if (warnedOldRoutes.has(key)) return;
+  warnedOldRoutes.add(key);
+  console.warn(`Deprecated route called: ${key} (use POST /api/give instead).`);
+}
+
+// What the old routes' counter holds, for the operator who decides when they can go. Counts and times only.
+function giveRouteCallsStatus() {
+  return { deprecatedSince: GIVE_ROUTE_DEPRECATION_DATE, successor: "/api/give", ...giveRouteCounter.snapshot() };
 }
 
 // The delete mode of POST /api/give: the matching existing delete route's handler runs with the body that route would have read, so

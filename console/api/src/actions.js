@@ -321,6 +321,8 @@ export const ROUTE_ACTIONS = {
   // action the mode and target need (bases:give-item, bases:fill-item, bases:add-item, storage:mutate or players:give-item), so
   // it can only narrow access. The name shares no prefix with those actions: see giveRoute.js.
   "POST /api/give":                            "bases:unified-give",
+  // What the old give, fill, add and delete routes' counter holds (counts and times only): read-only.
+  "GET /api/give/route-calls":                 "server:read",
 
   // --- Blueprints ---
   "GET /api/blueprints":                       "blueprints:read",
