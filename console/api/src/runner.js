@@ -1,5 +1,6 @@
 import { readOutputLines } from "./redact.js";
 import { spawn } from "node:child_process";
+import { isIPv4 } from "node:net";
 import { existsSync } from "node:fs";
 import { redact } from "./redact.js";
 import { markBackendError } from "./errorDisclosure.js";
@@ -120,6 +121,13 @@ export function buildDuneArgs(operation, payload = {}) {
         const args = ["config", "server-settings"];
         if (payload.title !== undefined) args.push("--title", validateServerTitle(payload.title));
         if (payload.mode !== undefined) args.push("--mode", validateServerMode(payload.mode));
+        if (payload.localIp !== undefined) {
+          if (validateServerMode(payload.mode) !== "local" ||
+              (payload.localIp !== "auto" && (typeof payload.localIp !== "string" || !isIPv4(payload.localIp)))) {
+            throw new Error("Select Automatic or a local IPv4 address in Local mode.");
+          }
+          args.push("--local-ip", payload.localIp);
+        }
         if (args.length === 2) throw new Error("No server configuration changes were provided");
         args.push("--yes");
         return args;
@@ -359,6 +367,12 @@ export function buildDuneArgs(operation, payload = {}) {
     case "deepdesertAction":
       if (payload.instances !== undefined) {
         const instances = validateInteger(payload.instances, 1, 3);
+        if (payload.singleRole !== undefined) {
+          const role = String(payload.singleRole).toLowerCase();
+          if (instances !== 1 || !["pve", "pvp"].includes(role)) throw new Error("Single Deep Desert role requires one instance and pve or pvp");
+          const from = validateInteger(payload.fromInstances, 1, 3);
+          return ["deepdesert", "layout", "set", "1", "--single-role", role, "--from-count", String(from), "--yes", "--force"];
+        }
         const thirdRole = String(payload.thirdRole || "pve").toLowerCase();
         if (!["pve", "pvp"].includes(thirdRole)) throw new Error("Third Deep Desert role must be pve or pvp");
         return ["deepdesert", "layout", "set", String(instances), "--third-role", thirdRole, "--yes", "--force"];

@@ -20,7 +20,7 @@ usage() {
 Usage:
   dune deepdesert layout status
   dune deepdesert layout configured
-  dune deepdesert layout set <1|2|3> [--third-role <pve|pvp>] [--yes] [--force]
+  dune deepdesert layout set <1|2|3> [--single-role <pve|pvp> | --third-role <pve|pvp>] [--from-count <1|2|3>] [--yes] [--force]
   dune deepdesert layout repair
   dune deepdesert dual status
   dune deepdesert dual configured
@@ -864,11 +864,25 @@ remove_layout_dimensions() {
 }
 
 set_layout() {
-  local target="$1" force="${2:-0}" third_role="${3:-pve}" current current_third_role
+  local target="$1" force="${2:-0}" third_role="${3:-pve}" single_role="${4:-}" from_count="${5:-}" current current_third_role primary
   [[ "$target" =~ ^[123]$ ]] || { echo "Deep Desert instance count must be 1, 2, or 3."; exit 2; }
   [[ "$third_role" =~ ^(pve|pvp)$ ]] || { echo "Third Deep Desert role must be pve or pvp."; exit 2; }
   require_postgres
   current="$(psql_value "select greatest(1, count(*)) from dune.world_partition where map = 'DeepDesert_1';" | tr -d '[:space:]')"
+  if [ -n "$from_count" ] && { [ "$from_count" != "$current" ] || [ "$from_count" != "$(configured_instance_count)" ]; }; then
+    echo "The Deep Desert layout changed or needs repair. Refresh the layout before saving." >&2
+    exit 1
+  fi
+  if [ -n "$single_role" ]; then
+    [[ "$target" = 1 && "$single_role" =~ ^(pve|pvp)$ ]] || { echo "Single role requires one instance and pve or pvp." >&2; exit 2; }
+    primary="$(primary_partition_id)"
+    [[ "$primary" =~ ^[1-9][0-9]*$ ]] || { echo "Primary Deep Desert partition unavailable." >&2; exit 1; }
+    if [ "$current" = 1 ]; then
+      ! dual_configured || { echo "Repair the managed multi-instance layout before changing roles." >&2; exit 1; }
+      python3 runtime/scripts/usersettings.py single-deepdesert-role "$primary" "$single_role"
+      return
+    fi
+  fi
   current_third_role="$(managed_third_role)"
   if [ "$target" = "$current" ] && { [ "$target" = "1" ] || { [ "$(configured_instance_count)" = "$target" ] && { [ "$target" != "3" ] || [ "$third_role" = "$current_third_role" ]; }; }; }; then
     echo "Deep Desert layout already has $target instance(s)."
@@ -899,6 +913,9 @@ set_layout() {
     fi
     remove_dual_usergame_selectors "$pvp" "$pve"
     restore_original_global_server_pve
+    if [ -n "$single_role" ]; then
+      python3 runtime/scripts/usersettings.py single-deepdesert-role "$primary" "$single_role"
+    fi
     [ -n "$primary" ] && runtime/scripts/sietches.sh set-display "$primary" "$original_display_name" >/dev/null
     write_single_director_override "$primary" "$original_display_name" "$original_global_server_pve"
     reset_single_sietch_dimension
@@ -1064,6 +1081,8 @@ case "$cmd" in
     ASSUME_YES=0
     FORCE=0
     THIRD_ROLE="pve"
+    SINGLE_ROLE=""
+    FROM_COUNT=""
     target=""
     if [ "$sub" = "set" ]; then
       target="${1:-}"
@@ -1073,6 +1092,12 @@ case "$cmd" in
       case "$1" in
         --yes|-y) ASSUME_YES=1; shift ;;
         --force) FORCE=1; shift ;;
+        --single-role)
+          [[ "${2:-}" =~ ^(pve|pvp)$ ]] || { echo "--single-role requires pve or pvp."; exit 2; }
+          SINGLE_ROLE="$2"; shift 2 ;;
+        --from-count)
+          [[ "${2:-}" =~ ^[123]$ ]] || { echo "--from-count requires 1, 2, or 3."; exit 2; }
+          FROM_COUNT="$2"; shift 2 ;;
         --third-role)
           [ "$#" -ge 2 ] || { echo "--third-role requires pve or pvp."; exit 2; }
           THIRD_ROLE="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
@@ -1091,7 +1116,12 @@ case "$cmd" in
           exit 1
         fi
         ;;
-      set) set_layout "$target" "$FORCE" "$THIRD_ROLE" ;;
+      set)
+        mkdir -p "$(dirname "$OVERRIDE_FILE")"
+        exec 9>"${OVERRIDE_FILE}.layout.lock"
+        flock -n 9 || { echo "Another Deep Desert layout change is running. Try again after it finishes." >&2; exit 1; }
+        (exec 9>&-; set_layout "$target" "$FORCE" "$THIRD_ROLE" "$SINGLE_ROLE" "$FROM_COUNT")
+        ;;
       repair)
         target="$(configured_instance_count)"
         if [ "$target" -le 1 ]; then

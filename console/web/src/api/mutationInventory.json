@@ -275,6 +275,7 @@
     "features/language/i18nClient.ts#i18nApi.suggest POST",
     "features/language/i18nClient.ts#i18nApi.syncAll POST",
     "features/language/i18nClient.ts#i18nApi.translateBatch POST",
+    "features/server/PrivateNetwork.tsx#PrivateNetwork.update POST",
     "features/settings/SettingsPanel.tsx#SettingsPanel.verifyListingClaim POST"
   ],
   "readOnly": [
