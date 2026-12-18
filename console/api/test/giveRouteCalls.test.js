@@ -253,12 +253,12 @@ test("a counter file over the size cap is moved aside with one warning, and coun
   const dir = scratch();
   try {
     const file = join(dir, "calls.json");
-    writeFileSync(file, " ".repeat(1024 * 1024 + 1));
+    writeFileSync(file, JSON.stringify({ version: 1, routes: { [KEY]: { calls: 99, firstCallAt: null, lastCallAt: null } }, pad: "x".repeat(1024 * 1024) }));
     const { lines, warn } = warnings();
     const c = createGiveRouteCounter({ file, flushMs: 0, warn });
-    assert.equal(c.snapshot().routes[KEY].calls, 0);
+    assert.equal(c.snapshot().routes[KEY].calls, 0, "a valid file over the cap is not read, whatever it says");
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /too large|moved aside/);
+    assert.match(lines[0], /too large/);
     assert.equal(readdirSync(dir).filter((name) => name.startsWith("calls.json.corrupt-")).length, 1);
     assert.equal(existsSync(file), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -352,10 +352,10 @@ test("held counts meet the same size cap as the first read: a file that has grow
     let broken = true;
     const c = createGiveRouteCounter({ file, flushMs: 0, warn: () => {}, readText: (path) => { if (broken) throw Object.assign(new Error("io"), { code: "EIO" }); return readFileSync(path, "utf8"); } });
     c.record(KEY);
-    writeFileSync(file, " ".repeat(1024 * 1024 + 1));
+    writeFileSync(file, JSON.stringify({ version: 1, routes: { [KEY]: { calls: 99, firstCallAt: null, lastCallAt: null } }, pad: "x".repeat(1024 * 1024) }));
     broken = false;
     assert.equal(c.flush(), true);
     assert.equal(readdirSync(dir).filter((name) => name.startsWith("calls.json.corrupt-")).length, 1, "the oversized file is moved aside");
-    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 1, "and only the held count is written");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 1, "and only the held count is written (the oversized file's 99 is not merged)");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
