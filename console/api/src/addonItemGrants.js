@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, resolve } from "node:path";
 import { buildDuneArgs, runDune } from "./runner.js";
 import { liveItemGrantWarning } from "./grantResults.js";
+import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 
 const MAX_ADDON_GRANT_QUANTITY = 1000;
 const MAX_RECEIPTS_PER_ADDON = 10000;
@@ -38,19 +39,40 @@ export function normalizeAddonItemGrant(payload = {}) {
   };
 }
 
-export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date() } = {}) {
+// checkCapacity: the shared backpack capacity check, called with the normalized grant after the receipt lookup and before the
+// live command; it throws the shared refusal text when the item does not fit. A refusal sends nothing and writes no receipt,
+// so the add-on may retry the same requestId once there is room.
+// addonGrantCapacityCheck builds the check the Console wires into the bridge call from what the server has: how to find the
+// player's backpack actor, the shared check, the database. It is the lenient shared check (liveGrantCapacity.js): only a real
+// capacity refusal blocks. A player the Console cannot resolve, a backpack that cannot be read, and mock mode never block, so
+// an id the player list does not know behaves as it did before the check existed.
+export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, warn }) {
+  return async (grant) => {
+    if (mockMode) return;
+    let target = null;
+    try {
+      target = await resolveTarget(grant.playerId);
+    } catch (error) {
+      try { (warn || ((line) => console.warn(line)))(`add-on grant capacity check skipped: ${error?.message || "player not resolved"}`); } catch { /* a broken logger must not break a grant */ }
+      return;
+    }
+    await checkLiveGrantCapacity({ check, db, mockMode, target, templateId: grant.itemId, quantity: grant.quantity, warn });
+  };
+}
+
+export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null } = {}) {
   const grant = normalizeAddonItemGrant(payload);
   const previous = addonQueues.get(addonId) || Promise.resolve();
   const current = previous
     .catch(() => {})
-    .then(() => executeGrant(config, addonId, grant, runDuneImpl, now));
+    .then(() => executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity));
   addonQueues.set(addonId, current);
   return current.finally(() => {
     if (addonQueues.get(addonId) === current) addonQueues.delete(addonId);
   });
 }
 
-async function executeGrant(config, addonId, grant, runDuneImpl, now) {
+async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity) {
   const receiptPath = addonReceiptPath(config, addonId);
   const receipts = readReceipts(receiptPath);
   const existing = receipts.find((receipt) => receipt.requestId === grant.requestId);
@@ -60,6 +82,7 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now) {
   }
 
   if (!config.mockMode) {
+    if (checkCapacity) await checkCapacity(grant);
     const result = await runDuneImpl(config, grant.command);
     const warning = liveItemGrantWarning(result);
     if (warning) throw new Error(warning);

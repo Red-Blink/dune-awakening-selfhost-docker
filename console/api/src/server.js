@@ -96,7 +96,8 @@ import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
 import { resolveMapCombatState } from "./services/mapCombatState.js";
-import { grantAddonItem } from "./addonItemGrants.js";
+import { addonGrantCapacityCheck, grantAddonItem } from "./addonItemGrants.js";
+import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
 import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
@@ -1552,6 +1553,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/storage\/[^/]+$/)) return dbJson(res, async () => ({ storage: (await duneDb.listStorage(db)).rows.find((row) => String(row.id) === decodeURIComponent(path.split("/")[3])) || null }));
   if (path.match(/^\/api\/storage\/[^/]+\/items$/)) return dbJson(res, () => duneDb.storageItems(db, decodeURIComponent(path.split("/")[3])));
   if (path.match(/^\/api\/storage\/[^/]+\/give-item$/) && req.method === "POST") return storageGiveItemRoute(req, res, path);
+  if (path.match(/^\/api\/storage\/[^/]+\/fill-item$/) && req.method === "POST") return storageFillItemRoute(req, res, path);
   if (path.match(/^\/api\/storage\/[^/]+\/export$/)) return exportJson(res, `storage-${decodeURIComponent(path.split("/")[3])}.json`, () => duneDb.storageItems(db, decodeURIComponent(path.split("/")[3])));
   if (path === "/api/blueprints" && req.method === "GET") return dbJson(res, () => listBlueprints(db));
   if (path === "/api/blueprints/community" && req.method === "GET") return communityBlueprintListRoute(res, url);
@@ -2026,7 +2028,11 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     const addon = assertInstalledAddonPermission(config, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
-      const result = await grantAddonItem(config, addon.id, body);
+      const result = await grantAddonItem(config, addon.id, body, {
+        // The shared live capacity check: the backpack of the player the grant names. Lenient like the other live grants: only a
+        // real capacity refusal blocks; a player the list cannot resolve or a backpack that cannot be read does not.
+        checkCapacity: addonGrantCapacityCheck({ resolveTarget: resolvePlayerGrantTarget, check: duneDb.checkPlayerGrantCapacity, db, mockMode: config.mockMode })
+      });
       audit(config, req, "addons.bridge", {
         id: addon.id,
         action,
@@ -5275,6 +5281,15 @@ async function storageGiveItemRoute(req, res, path) {
   }, { storageId });
 }
 
+async function storageFillItemRoute(req, res, path) {
+  const storageId = decodeURIComponent(path.split("/")[3]);
+  return directDbMutation(req, res, "storage.fill-item", "FILL ITEM TO STORAGE", async (body) => {
+    const resolved = resolveContainerCatalogItem(config.repoRoot, body);
+    const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
+    return duneDb.fillItemToStorage(db, config.repoRoot, storageId, { ...body, templateId: resolved.itemId, itemVolume });
+  }, { storageId });
+}
+
 function writeJsonAttachment(res, data, filename) {
   res.writeHead(200, {
     "content-type": "application/json; charset=utf-8",
@@ -7273,6 +7288,9 @@ async function grantPlayerItem(playerId, item, target, plan = planPlayerItemGran
         : undefined
     };
   }
+  // A live grant takes the same capacity decision as a database grant (best effort, no lock: the game writes the row). Every
+  // caller of this function gets it, including the add-on and unlock deliveries.
+  await checkLiveGrantCapacity({ check: duneDb.checkPlayerGrantCapacity, db, mockMode: config.mockMode, target, templateId: resolved.itemId || payload.itemName, quantity: payload.quantity });
   const command = buildDuneArgs(operation, payload);
   if (config.mockMode) return { ok: true, operation, command, ...gradeNotice };
   const result = await runDune(config, command);

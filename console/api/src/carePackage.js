@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { buildDuneArgs, runDune, validatePlayerId } from "./runner.js";
 import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
-import { giveItemToPlayer } from "./duneDb.js";
+import { checkPlayerGrantCapacity, giveItemToPlayer } from "./duneDb.js";
+import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 import { liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
 import { CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 
@@ -449,6 +450,14 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
       results.push({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
     }
   }
+  // The live items already DELIVERED by this package (their game command succeeded). The game has not written them to the
+  // database yet, so each live item is checked together with them, as a list give checks its whole set. An item that was
+  // refused or whose command failed is not counted.
+  const liveDemand = [];
+  // The lenient shared check (liveGrantCapacity.js): only a real capacity refusal blocks; an error in reading the backpack is
+  // logged and the item is sent as before. It needs the database and the player's actor id; without them, or in mock mode,
+  // there is nothing to look up. A test may pass its own check function as context.checkPlayerCapacity.
+  const capacityCheck = context.checkPlayerCapacity || (context.db ? checkPlayerGrantCapacity : null);
   for (const [itemIndex, item] of kit.items.entries()) {
     try {
       const itemNote = itemCheck.warnings.get(itemIndex);
@@ -495,11 +504,19 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         results.push({ ok: true, operation: "dbGiveItemToPlayer", item: payload, result, warning: combinedWarning || undefined });
       } else {
         const command = buildDuneArgs(operation, payload);
+        // A plain item goes to the game as a command: ask first whether the backpack has room for it and the live items
+        // already accepted in this package. A refusal is this item's own failure (the catch below); the rest still run.
+        const demand = { templateId: resolved.itemId, quantity: item.quantity };
+        if (capacityCheck && body.actorId) {
+          await checkLiveGrantCapacity({ check: capacityCheck, db: context.db, mockMode: config.mockMode, target: { actorId: body.actorId }, items: [...liveDemand, demand] });
+        }
         const result = config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : await runDune(config, command);
         const warnings = [
           liveItemGrantWarning(result),
           itemNote
         ].filter(Boolean);
+        // Only an item the game accepted counts against the items after it.
+        if (liveItemGrantOk(result)) liveDemand.push(demand);
         results.push({
           ok: liveItemGrantOk(result),
           operation,

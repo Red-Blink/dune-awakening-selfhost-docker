@@ -14,6 +14,8 @@ import { HAGGA_BASIN_REGIONS } from "./haggaBasinRegions.js";
 import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
 import { containerAcceptsItem, isTypedContainerType, listedTemplateId, typedContainerAcceptedIds } from "./duneDb/typedContainerRules.js";
+import { MAX_STACK_ROWS_PER_OPERATION, decideBackpackGrant, effectiveBackpackLimits, planStackRows, quantityThatFitsByVolume } from "./duneDb/capacityDecision.js";
+export { quantityThatFitsByVolume };
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
   craftingRecipeCatalogRows,
@@ -12233,43 +12235,6 @@ function notAcceptedOutcome(entry, requested, verb) {
   };
 }
 
-// Runaway backstop, NOT an operational limit (revised per explicit operator
-// direction, 2026-08-20): a give/fill computes full stacks plus one final
-// remainder stack and completes in ONE action, bounded only by the
-// container's real capacity (slots/volume) -- stopping partway and telling
-// the operator to rerun is bad UX. This backstop exists solely to protect
-// the database from a pathological transaction (e.g. 1,000,000 units of a
-// 1-per-stack item = a million-row insert); realistic operations never
-// reach it (1,000 rows = 500,000 units of a 500-per-stack item).
-const MAX_STACK_ROWS_PER_OPERATION = 1000;
-
-// Splits a total quantity into per-row stack sizes of at most maxStack each,
-// bounded by the container's remaining slots (Infinity when uncapped) and
-// MAX_STACK_ROWS_PER_OPERATION. maxStack <= 0 means "no catalogued stack
-// data": a single row carrying the full quantity, the pre-existing behavior.
-// clamped reports whether the plan's total fell short of the requested one.
-// clampReason distinguishes WHY a plan fell short (L2 audit, Architect/UI
-// hats): "slots" means the container's real remaining slot capacity bound
-// it (final -- retrying cannot help), "stack-rows" means only the
-// per-operation row cap did (the container has room -- repeating the action
-// adds more). Callers fold their own pre-plan volume clamp in as "volume".
-// rowCap exists so the batch path can pass its shared remaining budget.
-function planStackRows(totalQuantity, maxStack, slotsAvailable, rowCap = MAX_STACK_ROWS_PER_OPERATION) {
-  if (!(maxStack > 0)) return { stacks: [totalQuantity], total: totalQuantity, clamped: false, clampReason: null };
-  const slotBudget = Number.isFinite(slotsAvailable) ? Math.max(0, Math.trunc(slotsAvailable)) : Infinity;
-  const rowBudget = Math.min(slotBudget, rowCap);
-  const total = Math.min(totalQuantity, maxStack * rowBudget);
-  const stacks = [];
-  let remaining = total;
-  while (remaining > 0) {
-    const stack = Math.min(maxStack, remaining);
-    stacks.push(stack);
-    remaining -= stack;
-  }
-  const clamped = total < totalQuantity;
-  return { stacks, total, clamped, clampReason: clamped ? (slotBudget < rowCap ? "slots" : "stack-rows") : null };
-}
-
 // L2 audit H-1 fix (DBA hat), generalized: for a slot-capped inventory,
 // every split path claims positions from a ONE-TIME occupied-set read (the
 // same query and pigeonhole guard the batch path's claimPositionIndex uses)
@@ -12392,18 +12357,6 @@ function requireCompleteInventoryVolume(state) {
   const preview = state.unknownTemplates.slice(0, 3).join(", ");
   const more = state.unknownTemplates.length > 3 ? ` and ${state.unknownTemplates.length - 3} more` : "";
   throw new Error(`Storage volume cannot be calculated safely because ${preview}${more} has no known item volume. Remove the unknown item or update the item catalog before adding more.`);
-}
-
-// Volumes originate in PostgreSQL REAL columns, so a mathematically exact
-// final unit can arrive as 0.999999999999 of a unit. Compare fixed micro-units
-// to avoid rejecting that valid last item while still never exceeding capacity.
-export function quantityThatFitsByVolume(maxVolume, currentVolume, unitVolume) {
-  const scale = 1_000_000;
-  const max = Math.round(maxVolume * scale);
-  const current = Math.round(currentVolume * scale);
-  const unit = Math.round(unitVolume * scale);
-  if (unit <= 0) return Number.MAX_SAFE_INTEGER;
-  return Math.max(0, Math.floor(Math.max(0, max - current) / unit));
 }
 
 // FIX (found during upstream PR #182 post-merge review, 2026-08-20):
@@ -16138,22 +16091,19 @@ async function playerBackpack(tx, actorId, lock) {
 // A grant creates new rows. It never tops up existing stacks. Reserve the
 // combined demand before dispatch, including any commands for online players.
 async function checkBackpackCapacity(tx, inv, items, itemColumns) {
+  const limits = effectiveBackpackLimits(inv);
   const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inv.id]);
-  let slots = inv.max_item_count > 0 ? inv.max_item_count - Number(count.rows[0]?.count || 0) : Infinity;
-  const limit = Number(inv.max_item_volume);
-  let used = limit > 0 ? (await inventoryVolumeState(tx, inv.id, itemColumns.has("volume_override"))).currentVolume : 0;
-  return items.map(({ templateId, quantity }) => {
-    const amount = intParam(quantity, "quantity", 1, 1000000);
-    const plan = planStackRows(amount, maxStackSizeForTemplate(templateId), slots);
-    if (plan.clampReason === "stack-rows") throw new Error("This grant exceeds the " + MAX_STACK_ROWS_PER_OPERATION + " stack limit. Try a smaller quantity.");
-    if (slots < 1 || plan.clamped) throw new Error("Not enough free backpack slots for " + templateId + ".");
-    slots -= plan.stacks.length;
-    const unit = resolvedItemUnitVolume(templateId);
-    if (limit > 0 && unit > 0) {
-      if (amount > quantityThatFitsByVolume(limit, used, unit)) throw new Error("Not enough backpack volume for " + templateId + ".");
-      used += amount * unit;
-    }
-    return plan;
+  const usedVolume = limits.volumeEnforced ? (await inventoryVolumeState(tx, inv.id, itemColumns.has("volume_override"))).currentVolume : 0;
+  return decideBackpackGrant({
+    limits,
+    usedSlots: Number(count.rows[0]?.count || 0),
+    usedVolume,
+    items: items.map(({ templateId, quantity }) => ({
+      templateId,
+      quantity: intParam(quantity, "quantity", 1, 1000000),
+      stackSize: maxStackSizeForTemplate(templateId),
+      unitVolume: resolvedItemUnitVolume(templateId)
+    }))
   });
 }
 
