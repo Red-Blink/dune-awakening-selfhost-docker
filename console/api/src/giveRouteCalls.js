@@ -39,9 +39,9 @@ export function oldGiveRouteKey(method, path) {
 
 // The day the routes were deprecated. RFC 9745 wants a date, not "true". Sunset is a different promise (the day the route stops
 // working) and is left out until someone sets one.
-// PLACEHOLDER: this is the Unix epoch, a value nobody would mistake for a real date. It is set to the release date of the
-// release that carries this change before the pull request is marked ready.
-export const GIVE_ROUTE_DEPRECATION_DATE = "1970-01-01T00:00:00Z";
+// The day the old routes are deprecated, in UTC at midnight: the first date the release carrying this change is published (or
+// later). The Deprecation header is derived from it. A test refuses the epoch placeholder this constant used to be.
+export const GIVE_ROUTE_DEPRECATION_DATE = "2026-12-21T00:00:00Z";
 
 // The notice for an old route: a header value for each of Deprecation and Link, nothing in the body of the answer.
 export function deprecationHeaders() {
