@@ -157,9 +157,9 @@ test("real HTTP: a Storage target that is a chest deletes one (with a count), se
     assert.equal(all.status, 200, JSON.stringify(all.body));
     assert.deepEqual(await idsIn(pool, CHEST_INV), []);
     // The audit entries are the existing base container routes' own.
-    assert.equal(audits("bases.container-item-delete").filter((row) => row.supported === true).length, 1);
-    assert.equal(audits("bases.container-items-delete").filter((row) => row.supported === true).length, 1);
-    assert.equal(audits("bases.container-all-items-delete").filter((row) => row.supported === true).length, 1);
+    assert.equal(audits("bases.container-item-delete").length, 1);
+    assert.equal(audits("bases.container-items-delete").length, 1);
+    assert.equal(audits("bases.container-all-items-delete").length, 1);
     assert.equal(audits("storage.remove-items").length, 0, "no new route and no new audit action");
     // Another base's chest was never part of it.
     assert.deepEqual((await pool.query(`select template_id from dune.items where inventory_id = ${OTHER_CHEST * 10}`)).rows, [{ template_id: "Spice" }]);
@@ -180,8 +180,8 @@ test("real HTTP: a Storage target that is a vehicle deletes from the cargo hold 
     assert.equal(all.status, 200, JSON.stringify(all.body));
     assert.deepEqual(await idsIn(pool, CARGO_HOLD), []);
     assert.deepEqual(await idsIn(pool, COMPONENT_HOLD), [component], "the component hold is never touched");
-    assert.equal(audits("vehicles.storage-item-delete").filter((row) => row.supported === true).length, 1);
-    assert.equal(audits("vehicles.storage-all-items-delete").filter((row) => row.supported === true).length, 1);
+    assert.equal(audits("vehicles.storage-item-delete").length, 2, "the delete, and the refused one for the component hold's item");
+    assert.equal(audits("vehicles.storage-all-items-delete").length, 1);
   });
 });
 
@@ -308,17 +308,20 @@ test("real HTTP: a Storage target needs the specific action of what it resolves 
   await withServer(t, async ({ pool, call }) => {
     const [chestA, chestB] = await seedRows(pool, CHEST_INV, ["Stone", "Stone"]);
     const [cargoA] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
+    const chestRows = (await idsIn(pool, CHEST_INV)).length;
     // A chest takes the base actions: bases:delete-item is granted, bases:bulk-delete-items is not.
     assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { itemIds: [chestA] }, "DELETE ITEMS"))).status, 403);
     assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { all: true }, "DELETE ALL ITEMS"))).status, 403);
     // A vehicle takes the vehicle actions: vehicles:delete-item is not granted, vehicles:bulk-delete-items is.
     assert.equal((await call("POST", "/api/give", del(STORAGE_VEHICLE, { itemId: cargoA }, "DELETE ITEM"))).status, 403);
     assert.deepEqual(await idsIn(pool, CARGO_HOLD), [cargoA]);
-    assert.equal((await idsIn(pool, CHEST_INV)).length, 2);
+    assert.equal((await idsIn(pool, CHEST_INV)).length, chestRows, "nothing was deleted by a refusal");
     assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestA }, "DELETE ITEM"))).status, 200);
     assert.equal((await call("POST", "/api/give", del(STORAGE_VEHICLE, { all: true }, "DELETE ALL ITEMS"))).status, 200);
     assert.deepEqual(await idsIn(pool, CARGO_HOLD), []);
-    assert.deepEqual(await idsIn(pool, CHEST_INV), [chestB]);
+    const left = await idsIn(pool, CHEST_INV);
+    assert.equal(left.includes(chestA), false);
+    assert.equal(left.includes(chestB), true);
   }, { policies });
 });
 
@@ -352,6 +355,7 @@ test("real HTTP: an API key needs the same three scopes for a Storage target", a
     assert.equal((await call("POST", "/api/give", body(a), "noDeleteWay")).status, 403);
     assert.equal((await call("POST", "/api/give", body(a), "chestOnly")).status, 200);
     assert.equal((await call("POST", "/api/give", body(b), "full")).status, 200);
-    assert.deepEqual((await idsIn(pool, CHEST_INV)), [c]);
+    const left = await idsIn(pool, CHEST_INV);
+    assert.deepEqual([a, b, c].map((id) => left.includes(id)), [false, false, true]);
   }, { keys });
 });

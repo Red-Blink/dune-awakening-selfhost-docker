@@ -249,9 +249,6 @@ test("real HTTP: a wrong or missing phrase deletes nothing on any target, and a 
       { mode: "delete", target: BASE_TARGET, confirmation: "DELETE ALL ITEMS" },
       { mode: "delete", target: PLAYER_TARGET, selection: { all: true }, confirmation: "DELETE ITEM" },
       { mode: "give", target: BASE_TARGET, selection: { all: true }, items: [{ itemId: "Stone", quantity: 1 }], confirmation: "GIVE ITEMS TO STORAGE" },
-      // A Storage target is not a delete target in this version: refused, with nothing run and nothing written.
-      del(STORAGE_CHEST, { itemIds: [chestItem] }, "REMOVE ITEMS FROM STORAGE"),
-      del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"),
       // The existing delete routes have no dry run, so none is offered; a flag asking for one is refused, not ignored.
       { ...del(BASE_TARGET, { all: true }, "DELETE ALL ITEMS"), dryRun: true },
       { ...del(VEHICLE_TARGET, { itemId: cargoItem }, "DELETE ITEM"), dry_run: true },
