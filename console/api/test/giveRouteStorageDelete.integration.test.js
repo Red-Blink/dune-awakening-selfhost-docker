@@ -374,3 +374,151 @@ test("real HTTP: an API key needs the same three scopes for a Storage target", a
     assert.deepEqual([a, b, c].map((id) => left.includes(id)), [false, false, true]);
   }, { keys });
 });
+
+// What the read says is for a principal that may delete from that kind of target only. A principal that holds none of the Storage
+// delete actions, or only those of the other kind, gets one 403 whatever the actor is (a chest, a vehicle, a refinery, a character,
+// an id that does not exist), so the answer cannot be used to find out what an actor is. Only a principal that holds the action
+// of the kind the actor resolves to sees the refusal texts.
+const NON_TARGETS = [["a refinery", REFINERY], ["a generator", GENERATOR], ["a chest of no base", ORPHAN_PLACEABLE], ["a character", Number(PLAYER)], ["an id that does not exist", 987654]];
+
+test("real HTTP: a principal with no Storage delete action gets one and the same 403 for every actor, a real chest included", async (t) => {
+  const policies = policyOf([{ Effect: "Allow", Action: WAY_IN }]);
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    const before = await totalRows(pool);
+    const answers = [];
+    const targets = [["a real chest", STORAGE_CHEST], ["a real vehicle", STORAGE_VEHICLE], ...NON_TARGETS.map(([label, actorId]) => [label, { type: "storage", actorId }]),
+      ["a chest with a wrong expectName", { ...STORAGE_CHEST, expectName: "Somebody Else" }], ["a chest with a wrong expect", { ...STORAGE_CHEST, expect: "vehicle" }]];
+    for (const [label, target] of targets) {
+      for (const [selection, phrase] of [[{ itemId: chestItem }, "DELETE ITEM"], [{ all: true }, "DELETE ALL ITEMS"]]) {
+        const answer = await call("POST", "/api/give", del(target, selection, phrase));
+        assert.equal(answer.status, 403, `${label}: ${JSON.stringify(answer.body)}`);
+        answers.push({ label, selection: phrase, status: answer.status, body: JSON.stringify(answer.body) });
+      }
+    }
+    for (const phrase of ["DELETE ITEM", "DELETE ALL ITEMS"]) {
+      const same = answers.filter((a) => a.selection === phrase);
+      assert.equal(new Set(same.map((a) => a.body)).size, 1, `one body for every actor: ${JSON.stringify(same)}`);
+    }
+    assert.equal(await totalRows(pool), before, "nothing was deleted");
+  }, { policies });
+});
+
+test("real HTTP: a principal with the action of one kind gets the same 403 for the other kind and for an actor that is no target", async (t) => {
+  for (const [label, grant, refused, resolves] of [
+    ["chest actions only", ["bases:delete-item"], [["a vehicle", STORAGE_VEHICLE], ...NON_TARGETS.map(([l, actorId]) => [l, { type: "storage", actorId }])], STORAGE_CHEST],
+    ["vehicle actions only", ["vehicles:delete-item"], [["a chest", STORAGE_CHEST], ...NON_TARGETS.map(([l, actorId]) => [l, { type: "storage", actorId }])], STORAGE_VEHICLE]
+  ]) {
+    await withServer(t, async ({ pool, call }) => {
+      const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+      const [cargoItem] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
+      const bodies = new Set();
+      for (const [what, target] of refused) {
+        const answer = await call("POST", "/api/give", del({ ...target, expectName: "Somebody Else" }, { itemId: target === STORAGE_VEHICLE ? cargoItem : chestItem }, "DELETE ITEM"));
+        assert.equal(answer.status, 403, `${label} against ${what}: ${JSON.stringify(answer.body)}`);
+        bodies.add(JSON.stringify(answer.body));
+      }
+      assert.equal(bodies.size, 1, `${label}: one body for every refusal: ${[...bodies].join(" | ")}`);
+      // The kind it holds still works, and still gets the read's own texts.
+      const mismatch = await call("POST", "/api/give", del({ ...resolves, expectName: "Somebody Else" }, { itemId: resolves === STORAGE_VEHICLE ? cargoItem : chestItem }, "DELETE ITEM"));
+      assert.equal(mismatch.status, 400, JSON.stringify(mismatch.body));
+      assert.match(mismatch.body.error, /not "Somebody Else"/);
+      assert.equal((await idsIn(pool, resolves === STORAGE_VEHICLE ? CARGO_HOLD : CHEST_INV)).length >= 1, true, "nothing was deleted by a refusal");
+    }, { policies: policyOf([{ Effect: "Allow", Action: [...WAY_IN, ...grant] }]) });
+  }
+});
+
+test("real HTTP: a principal with both kinds' actions sees why an actor is no target", async (t) => {
+  const policies = policyOf([{ Effect: "Allow", Action: [...WAY_IN, "bases:delete-item", "vehicles:delete-item"] }]);
+  await withServer(t, async ({ call }) => {
+    for (const [, actorId] of NON_TARGETS) {
+      const answer = await call("POST", "/api/give", del({ type: "storage", actorId }, { itemId: 1 }, "DELETE ITEM"));
+      assert.equal(answer.status, 400, JSON.stringify(answer.body));
+      assert.equal(answer.body.supported, false);
+    }
+  }, { policies });
+});
+
+test("real HTTP: an API key with the action of one kind gets the same 403 body for the other kind and for an actor that is no target", async (t) => {
+  const keys = {
+    chestKey: { bases: [...WAY_IN, "bases:delete-item"] },
+    noneKey: { bases: WAY_IN }
+  };
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    for (const keyName of ["chestKey", "noneKey"]) {
+      const bodies = new Set();
+      const targets = keyName === "noneKey" ? [STORAGE_CHEST, STORAGE_VEHICLE] : [STORAGE_VEHICLE];
+      for (const target of [...targets, ...NON_TARGETS.map(([, actorId]) => ({ type: "storage", actorId }))]) {
+        const answer = await call("POST", "/api/give", del(target, { itemId: chestItem }, "DELETE ITEM"), keyName);
+        assert.equal(answer.status, 403, `${keyName}: ${JSON.stringify(answer.body)}`);
+        bodies.add(JSON.stringify(answer.body));
+      }
+      assert.equal(bodies.size, 1, `${keyName}: one body: ${[...bodies].join(" | ")}`);
+    }
+    assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+  }, { keys });
+});
+
+test("real HTTP: a refused read takes no rate-limit tick and writes no delete audit entry", async (t) => {
+  const policies = policyOf([{ Effect: "Allow", Action: WAY_IN }]);
+  await withServer(t, async ({ pool, call, audits }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    for (let i = 0; i < 40; i += 1) assert.equal((await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"))).status, 403);
+    for (const action of ["bases.container-item-delete", "vehicles.storage-item-delete"]) assert.equal(audits(action).length, 0, action);
+  }, { policies });
+});
+
+// A vehicle with no cargo hold and a hologram chest are not something to delete from, through a Storage target as through the
+// others; nothing is deleted and the refusal is the read's or the handler's own.
+test("real HTTP: a vehicle with no cargo hold and a hologram chest delete nothing through a Storage target", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    await pool.query(`
+      insert into dune.actors (id, map, partition_id, class) values (9600, 'HaggaBasin', 3, 'BP_Buggy_C');
+      insert into dune.vehicles (id) values (9600);
+      insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (96001, 9600, null, null)`);
+    const [holdItem] = await seedRows(pool, 96001, ["Stone"]);
+    for (const selection of [[{ itemId: holdItem }, "DELETE ITEM"], [{ all: true }, "DELETE ALL ITEMS"]]) {
+      const answer = await call("POST", "/api/give", del({ type: "storage", actorId: 9600 }, selection[0], selection[1]));
+      assert.equal(answer.status, 400, JSON.stringify(answer.body));
+      assert.equal(answer.body.supported, false);
+    }
+    assert.deepEqual(await idsIn(pool, 96001), [holdItem], "the component hold was not touched");
+    await pool.query("update dune.placeables set is_hologram = true where id = $1", [CHEST]);
+    const hologram = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+    assert.equal(hologram.status, 400, JSON.stringify(hologram.body));
+    assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+  });
+});
+
+// A failure of the read itself (the database cannot answer) is a server error with a redacted message, not a 400 that says the
+// caller asked wrongly. The refusals of the read stay 400.
+test("real HTTP: a database error in the read answers 500 with a redacted message, and a refusal of the read stays 400", async (t) => {
+  await withServer(t, async ({ pool, call, audits }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    const refusal = await call("POST", "/api/give", del({ type: "storage", actorId: REFINERY }, { itemId: chestItem }, "DELETE ITEM"));
+    assert.equal(refusal.status, 400, JSON.stringify(refusal.body));
+    await pool.query("drop table dune.building_instances cascade");
+    const broken = await call("POST", "/api/give", del(STORAGE_CHEST, { itemId: chestItem }, "DELETE ITEM"));
+    assert.equal(broken.status, 500, JSON.stringify(broken.body));
+    assert.equal(broken.body.supported, false);
+    assert.equal(typeof broken.body.error, "string");
+    assert.doesNotMatch(JSON.stringify(broken.body), /postgres(ql)?:\/\/|password/i);
+    assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+    assert.equal(audits("bases.container-item-delete").length, 0, "no handler ran");
+  });
+});
+
+// A principal with no Storage delete action is refused before anything is read: with the database unable to answer it still gets
+// the 403, not the 500 a read would have given.
+test("real HTTP: a principal with no Storage delete action is refused before the read, even when the read would fail", async (t) => {
+  const policies = policyOf([{ Effect: "Allow", Action: WAY_IN }]);
+  await withServer(t, async ({ pool, call }) => {
+    await pool.query("drop table dune.building_instances cascade");
+    for (const target of [STORAGE_CHEST, STORAGE_VEHICLE, { type: "storage", actorId: REFINERY }]) {
+      const answer = await call("POST", "/api/give", del(target, { all: true }, "DELETE ALL ITEMS"));
+      assert.equal(answer.status, 403, JSON.stringify(answer.body));
+    }
+  }, { policies });
+});

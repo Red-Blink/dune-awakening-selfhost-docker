@@ -12191,6 +12191,10 @@ function notAcceptedEntry(buildingType, templateId, typeName = "") {
 
 // Only built Storage containers whose claim resolves to a base, or vehicles,
 // are valid targets for the actor-based Storage give and fill routes.
+// `storageRefusal` marks a refusal of the actor (a caller's mistake) as opposed to the database failing to answer; statusCode 400 is
+// what db.transaction() keeps of an error that is not the database's own.
+const STORAGE_REFUSAL = { storageRefusal: true, statusCode: 400 };
+
 async function requireStorageTabTarget(tx, actorId) {
   if (await tableExists(tx, "placeables")) {
     const placeable = await tx.query(`
@@ -12211,7 +12215,7 @@ async function requireStorageTabTarget(tx, actorId) {
     const vehicle = await tx.query("select 1 from dune.vehicles where id = $1 limit 1 for share", [actorId]);
     if (vehicle.rows.length > 0) return "vehicle";
   }
-  throw new Error("Select a Storage container at a base or a vehicle. Nothing was written.");
+  throw Object.assign(new Error("Select a Storage container at a base or a vehicle. Nothing was written."), STORAGE_REFUSAL);
 }
 
 // What the Storage target the id named turned out to be, so a caller who meant another container can see it at once. A bare
@@ -12445,17 +12449,38 @@ function volumeOverrideForInsert(itemVolumeNum) {
 // locked past the read. It fails closed: an actor that is not a Storage-group chest at a base or a vehicle (a refinery, a
 // generator, a chest tied to no base, a character, an id that does not exist) is refused, and so is a chest that more than one
 // base reaches through its claim, because which base to delete from would be a guess. A caller's expectation of what the actor
-// is ({ expect, expectName }) is checked here, before the delete, and only after `authorize` has allowed the kind of target. The handler that then runs re-proves the ownership in its own
-// transaction through the same claim chain, so a chest that changed hands in between is refused by the handler, not deleted from.
+// is ({ expect, expectName }) is checked here, before the delete.
+//
+// `authorize` is the caller's own check of what the principal may delete from. It is asked before anything about the actor is
+// said: with "baseContainer" or "vehicle" once the kind is known, and with null when the actor is no Storage target at all (the
+// caller then allows it only to a principal that may delete from both kinds, since only such a principal could be told why). A
+// refusal by it answers for itself and the read returns null, so the answer for an actor that is no target is the same as for a
+// kind the principal may not touch. The handler that then runs re-proves the ownership in its own transaction through the same
+// claim chain, so a chest that changed hands in between is refused by the handler, not deleted from.
+//
+// A refusal of the read is an error with `storageRefusal` and statusCode 400 set (a caller's mistake: 400). Any other error is the database failing (500).
 export async function resolveStorageDeleteTarget(db, actorId, expectations = {}, authorize = null) {
-  const target = intParam(actorId, "storage id", 1);
+  let target;
+  try {
+    target = intParam(actorId, "storage id", 1);
+  } catch (error) {
+    throw Object.assign(error, STORAGE_REFUSAL);
+  }
   return db.transaction(async (tx) => {
-    const kind = await requireStorageTabTarget(tx, target);
-    // The caller's own check, between knowing what the actor is and saying anything about it: a principal that may not delete from
-    // this kind of target is refused before the name or a mismatch is read back. It answers for itself and returns false.
+    let kind;
+    try {
+      kind = await requireStorageTabTarget(tx, target);
+    } catch (error) {
+      if (error.storageRefusal && authorize && !(await authorize(null))) return null;
+      throw error;
+    }
     if (authorize && !(await authorize(kind === "vehicle" ? "vehicle" : "baseContainer"))) return null;
     const described = await describeStorageTarget(tx, target, kind);
-    checkStorageExpectation(described, expectations);
+    try {
+      checkStorageExpectation(described, expectations);
+    } catch (error) {
+      throw Object.assign(error, STORAGE_REFUSAL);
+    }
     if (kind === "vehicle") return { type: "vehicle", vehicleId: String(target), target: described };
     const rows = await tx.query(`
       select distinct b.id::text as base_id
@@ -12466,9 +12491,9 @@ export async function resolveStorageDeleteTarget(db, actorId, expectations = {},
       join dune.buildings b on b.id = bi.building_id
       where p.id = $1`, [target]);
     if (rows.rows.length > 1) {
-      throw new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`);
+      throw Object.assign(new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`), STORAGE_REFUSAL);
     }
-    if (rows.rows.length === 0) throw new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`);
+    if (rows.rows.length === 0) throw Object.assign(new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`), STORAGE_REFUSAL);
     return { type: "baseContainer", baseId: rows.rows[0].base_id, placeableId: String(target), target: described };
   });
 }
