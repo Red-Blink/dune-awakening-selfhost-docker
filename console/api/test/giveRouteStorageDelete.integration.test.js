@@ -341,6 +341,21 @@ test("real HTTP: without the route's own action, the delete action or a Deny, a 
   }
 });
 
+test("real HTTP: a principal without the specific action is refused before the actor's name or kind is read back to it", async (t) => {
+  // The route's two actions and the vehicle's, but not the chest's: a chest is refused with a 403, and the 400 that names what a
+  // wrong expectName found never reaches it.
+  const policies = policyOf([{ Effect: "Allow", Action: [...WAY_IN, "vehicles:delete-item", "vehicles:bulk-delete-items"] }]);
+  await withServer(t, async ({ pool, call }) => {
+    const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
+    for (const target of [{ ...STORAGE_CHEST, expectName: "Somebody Else" }, { ...STORAGE_CHEST, expect: "vehicle" }, STORAGE_CHEST]) {
+      const answer = await call("POST", "/api/give", del(target, { itemId: chestItem }, "DELETE ITEM"));
+      assert.equal(answer.status, 403, JSON.stringify(answer.body));
+      assert.doesNotMatch(JSON.stringify(answer.body), /Ore Locker|placeable|vehicle/i, "no name or kind in the refusal");
+    }
+    assert.equal((await idsIn(pool, CHEST_INV)).includes(chestItem), true);
+  }, { policies });
+});
+
 test("real HTTP: an API key needs the same three scopes for a Storage target", async (t) => {
   const keys = {
     full: { bases: [...WAY_IN, "bases:delete-item", "bases:bulk-delete-items"], vehicles: ["vehicles:delete-item", "vehicles:bulk-delete-items"] },
