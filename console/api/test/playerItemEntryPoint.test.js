@@ -126,6 +126,31 @@ test("a Care Package whose delivery refuses the policy word throws out of the gr
   assert.equal(carePackageHistory(config).rows.length, 0, "no history row was written");
 });
 
+// The grant leaves as a thrown error, but not before it cleans up as every other early exit does: a first-online claim it reserved
+// is released when nothing was delivered (the player can still receive the package), and what was already delivered is recorded.
+const firstOnlineBody = { confirmation: "GRANT CARE PACKAGE", kitId: "kit", actorId: 101, grantWhen: "first_online" };
+
+test("a policy error before anything was delivered releases the first-online claim it reserved, so the package can still be granted", async (t) => {
+  const config = setup(t);
+  const wrongWord = (options) => deliverPlayerItem({ ...options, capacity: "bogus" });
+  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, { db: {}, checkPlayerCapacity: async () => {}, deliverItem: wrongWord }), TypeError);
+  assert.equal(carePackageHistory(config).rows.length, 0, "nothing was delivered, so nothing is recorded");
+  const { deliverItem } = recording();
+  const later = await grantCarePackage(config, "Player#1", firstOnlineBody, { db: {}, checkPlayerCapacity: async () => {}, deliverItem, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) });
+  assert.equal(later.results.filter((entry) => entry.ok).length, 3, "the claim was released: the package is granted, not skipped as already received");
+});
+
+test("a policy error after an item was delivered records what was delivered, keeps the claim as the existing failure path does, and still throws", async (t) => {
+  const config = setup(t);
+  let calls = 0;
+  const wrongOnSecond = (options) => deliverPlayerItem({ ...options, capacity: ++calls === 1 ? options.capacity : "bogus" });
+  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, { db: {}, checkPlayerCapacity: async () => {}, deliverItem: wrongOnSecond, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) }), TypeError);
+  const rows = carePackageHistory(config).rows;
+  assert.equal(rows.length, 1, "the grant is on record");
+  assert.equal(rows[0].results.filter((entry) => entry.ok).length, 1, "with the item that was delivered");
+  assert.equal(commandsSent(config).length, 0, "no game command ran after the policy error");
+});
+
 test("a Care Package in mock mode, or for a player whose database is not known, names the policy none for its live items", async (t) => {
   const config = setup(t);
   const mock = recording();
