@@ -65,6 +65,22 @@ test("Landsraad history and rotation require the Landsraad read scope", () => {
   }
 });
 
+test("the private network and local address routes are owner-only and refused to every key", () => {
+  // Choosing the address the game advertises and signing the host into a
+  // private network change who can reach the server: the same class as the
+  // server IP change, so a `server: write` key must not reach them.
+  for (const [method, path] of [
+    ["GET", "/api/server/local-ips"],
+    ["GET", "/api/server/private-network"],
+    ["POST", "/api/server/private-network"],
+  ]) {
+    const action = actionForRoute(path, method);
+    assert.equal(action, "server:write-credentials", `${method} ${path}`);
+    assert.equal(keyAllows({ scopes: { server: "write" } }, action), false, `${method} ${path}`);
+    assert.ok(isCrownJewelAction(action), `${method} ${path}`);
+  }
+});
+
 test("the two POST-shaped read exceptions are reachable by a read grant", () => {
   const exchange = { scopes: { exchange: "read" } };
   assert.equal(keyAllows(exchange, "exchange:read"), true);

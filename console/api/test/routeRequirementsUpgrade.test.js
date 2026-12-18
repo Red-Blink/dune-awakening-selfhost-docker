@@ -127,6 +127,18 @@ async function withConsole(portOffset, policies, run) {
 
 const REFUSED = "Your account does not have permission to access this resource.";
 
+test("choosing the server's local address needs the credential action, not only the config action", { timeout: 60000 }, async () => {
+  const policies = structuredClone(DEFAULT_POLICIES);
+  policies.owner.statements.push({ Effect: "Deny", Action: ["server:write-credentials"] });
+  await withConsole(0, policies, async ({ call }) => {
+    const refused = await call("POST", "/api/server/config", undefined, { mode: "local", localIp: "auto" });
+    assert.equal(refused.status, 403);
+    assert.equal((await refused.json()).error, REFUSED);
+    assert.equal((await call("GET", "/api/server/local-ips")).status, 403);
+    assert.notEqual((await call("POST", "/api/server/config", undefined, { title: "Keep IP" })).status, 403);
+  });
+});
+
 test("the console refuses a moved route to a stored policy that lacks the earlier action", { timeout: 60000 }, async () => {
   const policies = structuredClone(DEFAULT_POLICIES);
   policies.owner.statements.push({ Effect: "Deny", Action: ["maps:read", "players:read", "setup:write", "server:write-config"] });
