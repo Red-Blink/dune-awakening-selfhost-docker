@@ -22,6 +22,7 @@ test("requires an authenticated human owner even when a key has server:write-con
 test("accepts only Tailscale device sign-in URLs and rejects redirects and embedded data", () => {
   assert.equal(loginAddress(login), login);
   for (const value of [null, login + "?url=test", "https://login.tailscale.com.evil.invalid/a/example",
+    "https://example.invalid/" + login, "https://example.invalid/?next=" + login,
     "http://login.tailscale.com/a/example", "javascript:alert(1)", login + "/../example"]) assert.equal(loginAddress(value), null);
 });
 
@@ -194,8 +195,15 @@ test("installation is pinned and exposes sign-in only after an explicit request"
   assert(args.includes("unless-stopped") && args.includes("8800:8833"));
   assert.match(env.image, /@sha256:[a-f0-9]{64}$/);
   assert.equal((await env.request("install")).status,409);
-  assert.equal((await env.request("connect")).value.loginUrl,login);
-  assert(!JSON.stringify(await env.request()).includes(login));
+  assert.equal((await env.request("connect")).value.loginUrl, login);
+  // A normal status request must return only public fields, even immediately after sign-in starts.
+  assert.deepEqual(await env.request(), {
+    status: 200,
+    value: {
+      state: "login", ip: null, selected: "auto", managed: true, busy: false,
+      ports: gamePorts(config), outdated: false
+    }
+  });
   env.status = "Running";
   assert.equal((await env.request()).value.state,"waiting");
   env.assigned = true;
@@ -228,6 +236,8 @@ test("preserves external installations and never returns raw errors", async () =
   assert.equal((await service("remove")).status, 409);
   assert.equal((await service("install")).status, 409);
   const bad = createPrivateNetwork(config, async () => ({}), async () => { throw new Error(login); });
-  assert.equal((await bad()).status,503);
-  assert(!JSON.stringify(await bad()).includes(login));
+  assert.deepEqual(await bad(), {
+    status: 503,
+    error: "Could not reach the private network service. Check Docker and try again."
+  });
 });
