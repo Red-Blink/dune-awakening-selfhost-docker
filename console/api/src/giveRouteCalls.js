@@ -8,7 +8,7 @@
 // The count holds numbers and two timestamps per route. It never holds a request body, an item, a player, a base, a user or
 // an address. A count that cannot be read or written is a warning, never an error for the call being counted.
 
-import { existsSync, readFileSync, renameSync, statSync } from "node:fs";
+import { readFileSync, renameSync, statSync } from "node:fs";
 import { writeJsonAtomic } from "./jsonStore.js";
 
 // The sixteen routes, as a method and a path pattern. The key is what the count and the status route show. `mode` is the mode of
@@ -108,15 +108,31 @@ export function createGiveRouteCounter({ file, flushMs = 30000, writeJsonSync = 
     }
   };
 
-  // Reads the file into `target` (the counts to start from). A file over the cap or one that is not what this module wrote is moved
-  // aside and counting starts from zero. A read that fails (the disk, a busy file) is tried once more and, if it still fails, is
-  // left alone: the file is not moved, and the counts held in memory wait to be added to it.
+  // What the file at the counter path is, before it is read: nothing there (`absent`), something this module cannot have written (a
+  // directory, or a file over the cap: `unusable`), or a file to read. A failure to even look is `failed`.
+  const inspect = () => {
+    let info;
+    try {
+      info = statSync(file);
+    } catch (error) {
+      return error?.code === "ENOENT" ? { absent: true } : { failed: errorKind(error, "read_failed") };
+    }
+    if (!info.isFile()) return { unusable: "not a file" };
+    if (info.size > MAX_COUNT_FILE_BYTES) return { unusable: "the file is too large" };
+    return {};
+  };
+
+  // Reads the counts the file holds. A file that is gone is nothing to merge (`absent`). A directory, a file over the cap or one
+  // that is not what this module wrote is unusable (moved aside by the caller). A read that fails (the disk, a busy file) is tried
+  // once more and, if it still fails, is left alone: the file is not moved, and the counts held in memory wait to be added to it.
   const readCounts = () => {
+    const found = inspect();
+    if (found.absent || found.unusable || found.failed) return found;
     let text;
     try {
       try { text = readText(file); } catch { text = readText(file); }
     } catch (error) {
-      return { failed: errorKind(error, "read_failed") };
+      return error?.code === "ENOENT" ? { absent: true } : { failed: errorKind(error, "read_failed") };
     }
     try {
       const parsed = JSON.parse(text);
@@ -125,30 +141,29 @@ export function createGiveRouteCounter({ file, flushMs = 30000, writeJsonSync = 
       for (const key of Object.keys(routes)) if (parsed.routes[key]) loaded[key] = cleanEntry(parsed.routes[key]);
       return { loaded };
     } catch (error) {
-      return { corrupt: error instanceof SyntaxError ? "not valid JSON" : error.message };
+      return { unusable: error instanceof SyntaxError ? "not valid JSON" : error.message };
     }
   };
 
   const load = () => {
-    if (!existsSync(file)) return;
-    let size = 0;
-    try { size = statSync(file).size; } catch { /* the read below reports it */ }
-    if (size > MAX_COUNT_FILE_BYTES) return moveAside("the file is too large");
     const result = readCounts();
-    if (result.loaded) { Object.assign(routes, result.loaded); return; }
-    if (result.corrupt) return moveAside(result.corrupt);
-    loadPending = true;
-    say(`give-route call count could not be read (${result.failed}); the file is left as it is, and counting goes on in memory.`);
+    if (result.loaded) Object.assign(routes, result.loaded);
+    else if (result.unusable) moveAside(result.unusable);
+    else if (result.failed) {
+      loadPending = true;
+      say(`give-route call count could not be read (${result.failed}); the file is left as it is, and counting goes on in memory.`);
+    }
   };
   load();
 
-  // A held count meets the file's when the file can be read at last: the two are added, so neither is lost.
+  // A held count meets the file's when the file can be read at last: the two are added, so neither is lost. A file that is gone has
+  // nothing to add; one that is unusable now is moved aside as it would have been at the start.
   const settlePending = () => {
     const result = readCounts();
     if (result.failed) return false;
     loadPending = false;
     if (result.loaded) for (const [key, entry] of Object.entries(result.loaded)) routes[key] = mergeEntry(routes[key], entry);
-    else if (result.corrupt) moveAside(result.corrupt);
+    else if (result.unusable) moveAside(result.unusable);
     return true;
   };
 
