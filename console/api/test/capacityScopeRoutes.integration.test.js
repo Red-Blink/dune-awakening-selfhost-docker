@@ -23,8 +23,8 @@ async function withConsole(t, run) {
   await withIsolatedDatabase(t, { namePrefix: "dune_capacity_scope", unavailableLabel: "the capacity scope route test" }, async (pool, database) => {
     await pool.query(`
       create schema dune;
-      create table dune.actors(id bigint primary key, class text, owner_account_id bigint, properties jsonb);
-      create table dune.player_state(id bigint, player_pawn_id bigint, account_id bigint, player_controller_id bigint, online_status text);
+      create table dune.actors(id bigint primary key, class text, owner_account_id bigint, properties jsonb, map text, partition_id bigint);
+      create table dune.player_state(id bigint, player_pawn_id bigint, account_id bigint, player_controller_id bigint, online_status text, character_name text, last_login_time timestamp);
       create table dune.inventories (id bigint primary key, actor_id bigint not null, inventory_type integer not null default 0,
         max_item_count integer not null, max_item_volume real not null default 0);
       create table dune.items (id bigint generated always as identity primary key, inventory_id bigint not null references dune.inventories(id) on delete cascade,
@@ -33,8 +33,8 @@ async function withConsole(t, run) {
       create table dune.accounts(id bigint primary key, funcom_id text, "user" text);
       insert into dune.accounts values (44, 'funcom-scope-test', 'abcdef0123456789abcdef0123456789');
       create table dune.building_progression (character_id bigint, learned_building_sets text[], new_buildable_pieces text[]);
-      insert into dune.actors values (${PLAYER_ACTOR}, 'PlayerCharacter', 44, '{}'::jsonb);
-      insert into dune.player_state values (5, ${PLAYER_ACTOR}, 44, 55, 'Online');
+      insert into dune.actors values (${PLAYER_ACTOR}, 'PlayerCharacter', 44, '{}'::jsonb, 'HaggaBasin', 31);
+      insert into dune.player_state values (5, ${PLAYER_ACTOR}, 44, 55, 'Online', 'Scope Tester', now());
       insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (${BACKPACK}, ${PLAYER_ACTOR}, 0, 3);
       insert into dune.items (inventory_id, template_id, stack_size, position_index, stats)
         select ${BACKPACK}, 'ScrapMetal', 1, g, '{}'::jsonb from generate_series(0, 2) g;
