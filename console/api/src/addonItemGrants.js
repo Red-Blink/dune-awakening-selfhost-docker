@@ -62,18 +62,19 @@ export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, wa
 }
 
 // deliverItem: the entry point every delivery goes through (playerItemDelivery.js); a test may pass its own.
-// capacity: the policy the caller chose from what it knows. The Console passes "lenient" with its check (it has the database and a
-// way to resolve the player). "lenient" without a check is an error here, before the receipt is read or anything is sent (fail
-// closed). With no `capacity` the policy follows the check the caller passed (a check means "lenient", none means "none"): that
-// is for callers that give no capacity context at all, such as a script or a test.
+// capacity: the policy the caller chose from what it knows, "lenient" or "none" ("in-write" has no meaning here). The Console
+// passes "lenient" with its check (it has the database and a way to resolve the player). The word is never inferred from the
+// check: "lenient" without a check, and a check without "lenient", are errors here, before the receipt is read or anything is
+// sent (fail closed). With no `capacity` and no check the policy is "none": that is for callers that give no capacity context at
+// all, such as a script or a test.
 export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null, deliverItem = deliverPlayerItem, capacity = undefined } = {}) {
   const grant = normalizeAddonItemGrant(payload);
   // Only "lenient" and "none" mean something here: the add-on has no database write of its own ("in-write"), and a check goes with
   // "lenient" only.
   if (capacity !== undefined && capacity !== "lenient" && capacity !== "none") throw new TypeError(`The add-on grant capacity must be "lenient" or "none", not ${JSON.stringify(capacity)}; nothing was granted.`);
-  const policy = capacity ?? (checkCapacity ? "lenient" : "none");
+  const policy = capacity ?? "none";
   if (policy === "lenient" && typeof checkCapacity !== "function") throw new TypeError("The add-on grant capacity check is missing; nothing was granted.");
-  if (policy === "none" && checkCapacity) throw new TypeError('The add-on grant has a capacity check but the policy is "none"; nothing was granted.');
+  if (policy === "none" && checkCapacity) throw new TypeError('The add-on grant has a capacity check but its policy is not "lenient"; nothing was granted.');
   const previous = addonQueues.get(addonId) || Promise.resolve();
   const current = previous
     .catch(() => {})
