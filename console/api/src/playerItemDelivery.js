@@ -38,14 +38,18 @@ export function newDeliveryRun() {
 // accepted   optional (result) => boolean, true when the delivery's answer means the game took the item.
 // beforeSend optional async step after the check and before the delivery.
 // send       async () => result: the delivery itself. Its answer is returned as it is.
+// A refused policy is a programming error in the caller, not a failed delivery: the error says so (`deliveryPolicy`) so a caller that
+// turns a failed delivery into a failed item can let this one out instead.
+const policyError = (message) => Object.assign(new TypeError(message), { deliveryPolicy: true });
+
 export async function deliverPlayerItem({ capacity, check = null, demand, run = null, accepted = null, beforeSend = null, send }) {
-  if (!POLICIES.has(capacity)) throw new TypeError(`capacity must be "lenient", "in-write" or "none", not ${JSON.stringify(capacity)}.`);
-  if (typeof send !== "function") throw new TypeError("send must be a function.");
+  if (!POLICIES.has(capacity)) throw policyError(`capacity must be "lenient", "in-write" or "none", not ${JSON.stringify(capacity)}.`);
+  if (typeof send !== "function") throw policyError("send must be a function.");
   if (capacity === "lenient") {
-    if (typeof check !== "function") throw new TypeError('capacity "lenient" needs a check.');
+    if (typeof check !== "function") throw policyError('capacity "lenient" needs a check.');
     await check(demand ? [...(run?.accepted || []), demand] : [...(run?.accepted || [])]);
   } else if (check) {
-    throw new TypeError(`capacity "${capacity}" takes no check.`);
+    throw policyError(`capacity "${capacity}" takes no check.`);
   }
   if (beforeSend) await beforeSend();
   const result = await send();

@@ -563,6 +563,8 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         });
       }
     } catch (error) {
+      // A policy word the entry point refused is a programming error: it leaves the grant, not a failed item with a whisper.
+      if (error?.deliveryPolicy === true) throw error;
       // A refusal for lack of room attempted nothing, so the whisper keeps waiting; any other failure counts as an attempt.
       if (error?.capacity !== true) await sendWelcomeWhisper();
       results.push({ ok: false, item, error: error?.message || "Unexpected error." });

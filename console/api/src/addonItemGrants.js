@@ -68,8 +68,12 @@ export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, wa
 // is for callers that give no capacity context at all, such as a script or a test.
 export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null, deliverItem = deliverPlayerItem, capacity = undefined } = {}) {
   const grant = normalizeAddonItemGrant(payload);
+  // Only "lenient" and "none" mean something here: the add-on has no database write of its own ("in-write"), and a check goes with
+  // "lenient" only.
+  if (capacity !== undefined && capacity !== "lenient" && capacity !== "none") throw new TypeError(`The add-on grant capacity must be "lenient" or "none", not ${JSON.stringify(capacity)}; nothing was granted.`);
   const policy = capacity ?? (checkCapacity ? "lenient" : "none");
   if (policy === "lenient" && typeof checkCapacity !== "function") throw new TypeError("The add-on grant capacity check is missing; nothing was granted.");
+  if (policy === "none" && checkCapacity) throw new TypeError('The add-on grant has a capacity check but the policy is "none"; nothing was granted.');
   const previous = addonQueues.get(addonId) || Promise.resolve();
   const current = previous
     .catch(() => {})
