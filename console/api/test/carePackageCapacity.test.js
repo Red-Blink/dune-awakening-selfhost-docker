@@ -181,6 +181,7 @@ test("a package in which every live item is refused for capacity sends no welcom
   assert.equal(itemEntries(result).length, 3);
   assert.deepEqual(sent(config), []);
   assert.equal(result.ok, false);
+  assert.equal(result.status, "failed", "nothing was delivered, so the package is failed, not partial");
 });
 
 test("two automatic scans over a package that is fully refused for capacity send no whisper at all, and a later scan with room delivers it with the whisper first", async (t) => {
@@ -202,6 +203,7 @@ test("a manual grant of a fully refused package still runs (and reports every re
   assert.equal(itemEntries(result).length, 3);
   assert.equal(result.ok, false);
   assert.match(result.summary, /Not enough free backpack slots/);
+  assert.deepEqual(whisperEntries(result), [], "a manual package follows the same whisper rule");
 });
 
 test("a package that partly fits is unchanged: the whisper is attempted first, before the item that fits", async (t) => {
@@ -223,4 +225,30 @@ test("a refusal that is not about capacity does not hold the whisper back", asyn
   // Only a real capacity refusal blocks; this is a read error, so the items are sent and the whisper goes first.
   assert.equal(result.results[0].operation, "carePackageWelcomeWhisper");
   assert.equal(sent(config).length, 3);
+});
+
+// The whisper is sent late in these cases, so it must be put at the FRONT of the results; a push would leave it behind the
+// refused item's entry.
+test("the first item refused for capacity and the second delivered: the whisper is still the first entry", async (t) => {
+  const config = setupWelcome(t, THREE.slice(0, 2));
+  const result = await run(config, { checkPlayerCapacity: async (_db, _actorId, items) => { if (items.at(-1).templateId === "PlantFiber_1") throw refusal(); } });
+  assert.equal(result.results[0].operation, "carePackageWelcomeWhisper");
+  assert.deepEqual(itemEntries(result).map((entry) => entry.ok), [false, true]);
+  assert.equal(result.results.length, 3);
+});
+
+test("the first item refused for capacity and the second failing in the game: the whisper is still the first entry", async (t) => {
+  const config = setupWelcome(t, THREE.slice(0, 2));
+  writeFileSync(join(config.repoRoot, "fail-templates"), "CupWater_1\n");
+  const result = await run(config, { checkPlayerCapacity: async (_db, _actorId, items) => { if (items.at(-1).templateId === "PlantFiber_1") throw refusal(); } });
+  assert.equal(result.results[0].operation, "carePackageWelcomeWhisper");
+  assert.deepEqual(itemEntries(result).map((entry) => entry.ok), [false, false]);
+  assert.match(itemEntries(result)[1].error, /failed with exit 1/);
+});
+
+test("the first item refused for capacity and the second not in the catalog: the whisper is still the first entry", async (t) => {
+  const config = setupWelcome(t, [THREE[0], { itemName: "No Such Item Anywhere", quantity: 1, quality: 0 }]);
+  const result = await run(config, { checkPlayerCapacity: async () => { throw refusal(); } });
+  assert.equal(result.results[0].operation, "carePackageWelcomeWhisper", JSON.stringify(result.results.map((entry) => entry.operation || entry.error)));
+  assert.equal(itemEntries(result).length, 2);
 });
