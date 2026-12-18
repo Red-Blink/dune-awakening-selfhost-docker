@@ -12445,12 +12445,15 @@ function volumeOverrideForInsert(itemVolumeNum) {
 // locked past the read. It fails closed: an actor that is not a Storage-group chest at a base or a vehicle (a refinery, a
 // generator, a chest tied to no base, a character, an id that does not exist) is refused, and so is a chest that more than one
 // base reaches through its claim, because which base to delete from would be a guess. A caller's expectation of what the actor
-// is ({ expect, expectName }) is checked here, before the delete. The handler that then runs re-proves the ownership in its own
+// is ({ expect, expectName }) is checked here, before the delete, and only after `authorize` has allowed the kind of target. The handler that then runs re-proves the ownership in its own
 // transaction through the same claim chain, so a chest that changed hands in between is refused by the handler, not deleted from.
-export async function resolveStorageDeleteTarget(db, actorId, expectations = {}) {
+export async function resolveStorageDeleteTarget(db, actorId, expectations = {}, authorize = null) {
   const target = intParam(actorId, "storage id", 1);
   return db.transaction(async (tx) => {
     const kind = await requireStorageTabTarget(tx, target);
+    // The caller's own check, between knowing what the actor is and saying anything about it: a principal that may not delete from
+    // this kind of target is refused before the name or a mismatch is read back. It answers for itself and returns false.
+    if (authorize && !(await authorize(kind === "vehicle" ? "vehicle" : "baseContainer"))) return null;
     const described = await describeStorageTarget(tx, target, kind);
     checkStorageExpectation(described, expectations);
     if (kind === "vehicle") return { type: "vehicle", vehicleId: String(target), target: described };

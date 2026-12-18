@@ -7060,21 +7060,22 @@ async function unifiedGiveRoute(req, res) {
 // The path is built from the ids the parser proved, in the shape each handler reads (an item id stays a string).
 async function unifiedDeleteRoute(req, res, request) {
   if (request.targetType === "storage") {
-    // The actor is read first (a read, nothing written), then the specific action of what it is must be allowed, and then the
-    // existing handler for a base container or a vehicle does the delete, with all its own guards. A refusal of the read answers
-    // like the delete routes' refusals do; it runs before any handler, so it takes no rate-limit tick and writes no audit entry.
+    // The actor is read first (a read, nothing written). As soon as it is known what it is, the specific action of that kind of
+    // target must be allowed, before its name or a mismatch of what the caller expects is said back. Then the existing handler
+    // for a base container or a vehicle does the delete, with all its own guards. A refusal of the read answers like the delete
+    // routes' refusals do; it runs before any handler, so it takes no rate-limit tick and writes no audit entry.
     // In mock mode (no database) every mutation answers a mock success without reading anything, so the read is skipped too.
+    const authorize = (type) => requireAction(req, res, deletePlan(type, request.selection).action);
     let resolved;
     try {
-      resolved = config.mockMode
-        ? { type: "baseContainer", baseId: request.actorId, placeableId: request.actorId }
-        : await duneDb.resolveStorageDeleteTarget(db, request.actorId, { expect: request.expect, expectName: request.expectName });
+      if (config.mockMode) resolved = authorize("baseContainer") ? { type: "baseContainer", baseId: request.actorId, placeableId: request.actorId } : null;
+      else resolved = await duneDb.resolveStorageDeleteTarget(db, request.actorId, { expect: request.expect, expectName: request.expectName }, authorize);
     } catch (error) {
       const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
       const message = redact(error?.message || "Unexpected error.");
       return json(res, status, { supported: false, error: message, reason: message, ...conflictCode(error) });
     }
-    if (!requireAction(req, res, deletePlan(resolved.type, request.selection).action)) return;
+    if (resolved === null) return; // the action check refused and has answered
     const { target: _described, ...ids } = resolved;
     return unifiedDeleteRoute(req, res, { ...request, ...ids, targetType: resolved.type });
   }
