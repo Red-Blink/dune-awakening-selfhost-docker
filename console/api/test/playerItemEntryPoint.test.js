@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { grantCarePackage, saveCarePackageConfig } from "../src/carePackage.js";
+import { carePackageHistory, grantCarePackage, saveCarePackageConfig } from "../src/carePackage.js";
 import { grantAddonItem } from "../src/addonItemGrants.js";
 import { deliverPlayerItem } from "../src/playerItemDelivery.js";
 
@@ -110,8 +110,20 @@ test("a Care Package whose player and database are known but whose capacity chec
   await assert.rejects(() => runPackage(config, { deliverItem, checkPlayerCapacity: null }), /capacity check is missing/i);
   assert.deepEqual(commandsSent(config), [], "nothing was sent");
   assert.deepEqual(calls, [], "no item reached the entry point");
+  assert.equal(carePackageHistory(config).rows.length, 0, "no history row was written");
   const later = await runPackage(config, { deliverItem, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) });
-  assert.equal(later.results.filter((entry) => entry.ok).length, 3, "no history row was written, so the same package can still be granted");
+  assert.equal(later.results.filter((entry) => entry.ok).length, 3, "so the same package can still be granted");
+  assert.equal(carePackageHistory(config).rows.length, 1, "and the grant that went through wrote its one history row");
+});
+
+// A policy word the entry point refuses is a programming error, not a failed item: it must come out of the grant, not be turned
+// into a failed item with a whisper and a history row.
+test("a Care Package whose delivery refuses the policy word throws out of the grant: no failed item, no whisper, nothing recorded", async (t) => {
+  const config = setup(t);
+  const wrongWord = (options) => deliverPlayerItem({ ...options, capacity: "bogus" });
+  await assert.rejects(() => runPackage(config, { deliverItem: wrongWord }), (error) => error instanceof TypeError && /capacity must be/.test(error.message));
+  assert.deepEqual(commandsSent(config), [], "no whisper and no item reached the game");
+  assert.equal(carePackageHistory(config).rows.length, 0, "no history row was written");
 });
 
 test("a Care Package in mock mode, or for a player whose database is not known, names the policy none for its live items", async (t) => {
@@ -147,6 +159,27 @@ test("an add-on grant that names the lenient policy without a check fails loudly
   const payload = { requestId: "missing-check", playerId: "FLS_TEST", itemId: "WaterBottle_1", quantity: 2 };
   await assert.rejects(async () => grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload, { runDuneImpl, capacity: "lenient" }), /capacity check is missing/i);
   await assert.rejects(async () => grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload, { runDuneImpl, capacity: "lenient", checkCapacity: null }), /capacity check is missing/i);
+  assert.deepEqual(sent, []);
+  assert.equal(existsSync(join(repoRoot, "runtime/addons/grant-receipts/airdrop-addon.json")), false, "no receipt");
+});
+
+// "in-write" has no meaning for the add-on (it has no database write of its own to wait for), and a check goes with "lenient" only.
+test("an add-on grant accepts only lenient or none, and a check goes with lenient only: anything else throws before the receipt is read or anything is sent", async (t) => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "player-item-entry-addon-"));
+  t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
+  const sent = [];
+  const runDuneImpl = async (_config, args) => { sent.push(args); return { code: 0, stdout: "ok", stderr: "" }; };
+  const payload = { requestId: "wrong-word", playerId: "FLS_TEST", itemId: "WaterBottle_1", quantity: 2 };
+  const check = async () => {};
+  for (const options of [
+    { capacity: "in-write" },
+    { capacity: "in-write", checkCapacity: check },
+    { capacity: "none", checkCapacity: check },
+    { capacity: "bogus", checkCapacity: check },
+    { capacity: "" }
+  ]) {
+    assert.throws(() => grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload, { runDuneImpl, ...options }), TypeError, JSON.stringify(Object.keys(options)));
+  }
   assert.deepEqual(sent, []);
   assert.equal(existsSync(join(repoRoot, "runtime/addons/grant-receipts/airdrop-addon.json")), false, "no receipt");
 });
