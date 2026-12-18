@@ -306,3 +306,56 @@ test("the once-per-route warning never throws, even when the logger does", () =>
   other("DELETE /api/x");
   assert.match(seen[1], /Deprecated route called: DELETE \/api\/x \(use POST \/api\/give instead\)\./);
 });
+
+// A file that is gone by the time the held counts are to be merged has nothing to merge: the write goes ahead and succeeds.
+test("a counter file that is gone when the held counts are merged has nothing to merge, and the write succeeds", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    writeFileSync(file, JSON.stringify({ version: 1, routes: { [KEY]: { calls: 7, firstCallAt: null, lastCallAt: null } } }));
+    let broken = true;
+    const { lines, warn } = warnings();
+    const c = createGiveRouteCounter({ file, flushMs: 0, warn, readText: (path) => { if (broken) throw Object.assign(new Error("io"), { code: "EIO" }); return readFileSync(path, "utf8"); } });
+    assert.equal(lines.length, 1);
+    c.record(KEY);
+    rmSync(file);
+    broken = false;
+    assert.equal(c.flush(), true, "ENOENT is not a read failure: there is nothing to merge");
+    assert.equal(c.snapshot().lastWriteError, null);
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 1);
+    c.record(KEY);
+    assert.equal(c.flush(), true, "and it stays settled");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a directory where the counter file should be is moved aside as unusable, with one warning, and counting works", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    mkdirSync(file);
+    const { lines, warn } = warnings();
+    const c = createGiveRouteCounter({ file, flushMs: 0, warn });
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /not a file|moved aside/);
+    assert.equal(readdirSync(dir).filter((name) => name.startsWith("calls.json.corrupt-")).length, 1);
+    c.record(KEY);
+    assert.equal(c.flush(), true);
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("held counts meet the same size cap as the first read: a file that has grown past 1 MiB is moved aside, not merged", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    writeFileSync(file, JSON.stringify({ version: 1, routes: { [KEY]: { calls: 7, firstCallAt: null, lastCallAt: null } } }));
+    let broken = true;
+    const c = createGiveRouteCounter({ file, flushMs: 0, warn: () => {}, readText: (path) => { if (broken) throw Object.assign(new Error("io"), { code: "EIO" }); return readFileSync(path, "utf8"); } });
+    c.record(KEY);
+    writeFileSync(file, " ".repeat(1024 * 1024 + 1));
+    broken = false;
+    assert.equal(c.flush(), true);
+    assert.equal(readdirSync(dir).filter((name) => name.startsWith("calls.json.corrupt-")).length, 1, "the oversized file is moved aside");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 1, "and only the held count is written");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
