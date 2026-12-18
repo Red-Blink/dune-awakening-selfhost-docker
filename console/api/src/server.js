@@ -5,12 +5,14 @@ import { DELETE_ROUTE_ACTION, deletePlan, gateActionOf, parseUnifiedGiveRequest 
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
-import { createServer as createNetServer } from "node:net";
+import { createServer as createNetServer, isIPv4 } from "node:net";
 import { totalmem } from "node:os";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
+import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
+import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, setSessionCookie, clearSessionCookie, json, withSecurityHeaders } from "./auth.js";
 import { createLoginRateLimiter, createMutationRateLimiter, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
@@ -136,6 +138,7 @@ import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSetti
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
 
 const config = loadConfig();
+const privateNetwork = createPrivateNetwork(config, serverLocalIps);
 const consoleAccess = createConsoleAccess({
   repoRoot: config.repoRoot,
   configured: process.env.DUNE_CONFIGURED_ADMIN_ALLOWED_IPS,
@@ -983,11 +986,37 @@ async function handleApi(req, res) {
     const body = await readJson(req);
     return task(req, res, "server", "serverTitle", { title: body.title });
   }
+  if (path === "/api/server/private-network" && ["GET", "POST"].includes(req.method)) {
+    const headers = { "cache-control": "private, no-store" };
+    if (!privateNetworkAllowed(config, session, bearer)) {
+      return json(res, 403, { error: "Sign in as the Console owner to manage the private network." }, headers);
+    }
+    const body = req.method === "POST" ? await readJsonBody(req, 4096) : undefined;
+    const action = req.method === "POST" ? body?.action ?? null : undefined;
+    if ((action === "remove-device" || body?.apiToken !== undefined) && !secureTokenOrigin(req.headers.origin)) {
+      return json(res, 400, { error: "Automatic account removal requires HTTPS. Remove locally and finish in Tailscale." }, headers);
+    }
+    const result = await privateNetwork(action, body ?? {});
+    return json(res, result.status, result.value ?? { error: result.error }, headers);
+  }
+  if (path === "/api/server/local-ips" && req.method === "GET") {
+    return json(res, 200, await serverLocalIps());
+  }
   if (path === "/api/server/config" && req.method === "POST") {
     const body = await readJson(req);
     const payload = {};
     if (body.title !== undefined) payload.title = body.title;
     if (body.mode !== undefined) payload.mode = body.mode;
+    if (body.localIp !== undefined) {
+      if (body.mode !== "local" || typeof body.localIp !== "string" ||
+          (body.localIp !== "auto" && !isIPv4(body.localIp))) {
+        return json(res, 400, { error: "Select Automatic or a local IPv4 address in Local mode." });
+      }
+      if (body.localIp !== "auto" && !(await serverLocalIps()).addresses.some(item => item.address === body.localIp)) {
+        return json(res, 400, { error: "Selected Local IP is unavailable. Refresh the list and choose an active address." });
+      }
+      payload.localIp = body.localIp;
+    }
     return task(req, res, "server", "serverConfig", payload);
   }
   if (path === "/api/server/restart-queue/cancel" && req.method === "POST") return restartQueueCancelRoute(req, res);
@@ -2303,6 +2332,23 @@ async function liveMapTeleportPlayerRoute(req, res) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
   }
+}
+
+// Use the same live host inventory as the save path. A queued task checks
+// membership again at execution time in case a VPN has gone offline.
+async function serverLocalIps() {
+  if (config.mockMode) return { selected: "auto", addresses: [] };
+  const result = await runDune(config, ["config", "local-ips"]);
+  if (result.code !== 0) throw new Error("Could not read local network interfaces.");
+  const addresses = [];
+  let selected;
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const [key, value] = line.split("\t");
+    if (key === "selected" && (value === "auto" || isIPv4(value))) selected = value;
+    else if (isIPv4(key) && value) addresses.push({ address: key, interface: value });
+  }
+  if (!selected) throw new Error("Could not read the saved Local IP.");
+  return { selected, addresses };
 }
 
 async function commandJson(res, operation, payload = {}) {

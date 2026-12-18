@@ -1,5 +1,6 @@
 import { readOutputLines } from "./redact.js";
 import { spawn } from "node:child_process";
+import { isIPv4 } from "node:net";
 import { existsSync } from "node:fs";
 import { redact } from "./redact.js";
 
@@ -119,6 +120,13 @@ export function buildDuneArgs(operation, payload = {}) {
         const args = ["config", "server-settings"];
         if (payload.title !== undefined) args.push("--title", validateServerTitle(payload.title));
         if (payload.mode !== undefined) args.push("--mode", validateServerMode(payload.mode));
+        if (payload.localIp !== undefined) {
+          if (validateServerMode(payload.mode) !== "local" ||
+              (payload.localIp !== "auto" && (typeof payload.localIp !== "string" || !isIPv4(payload.localIp)))) {
+            throw new Error("Select Automatic or a local IPv4 address in Local mode.");
+          }
+          args.push("--local-ip", payload.localIp);
+        }
         if (args.length === 2) throw new Error("No server configuration changes were provided");
         args.push("--yes");
         return args;

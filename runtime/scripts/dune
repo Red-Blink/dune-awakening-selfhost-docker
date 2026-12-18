@@ -15,6 +15,10 @@ cmd="${1:-help}"
 target="${2:-}"
 
 case "$cmd:$target" in
+  config:local-ips)
+    # Interface discovery must be read-only, including in the Console.
+    exec runtime/scripts/config.sh local-ips
+    ;;
   console:status|console:url|console:help|console:--help|console:-h|console:|web:status|web:url|web:help|web:--help|web:-h|web:)
     ;; # Console inspection does not need to persist configuration.
   *)

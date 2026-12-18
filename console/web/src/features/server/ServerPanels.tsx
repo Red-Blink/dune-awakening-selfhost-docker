@@ -4,10 +4,12 @@ import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import type { Dispatch, SetStateAction } from "react";
 import type { Tab } from "../../App";
-import { Activity, History, Play, Settings2, Stethoscope, Trash2 } from "lucide-react";
+import { Activity, History, Network, Play, Settings2, Stethoscope, Trash2 } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { serverApi, type DockerCleanupSchedule, type PerformanceSnapshot, type RestartHistoryPage, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
 import { ServerHostnameSetting, useServerHostname } from "./ServerHostnameSetting";
+import { LocalIpSetting, useLocalIp } from "./LocalIpSetting";
+import { PrivateNetwork } from "./PrivateNetwork";
 import { getServerPorts } from "../../api/serverPorts";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "./restartQueueGuard";
 import { setupApi, type Task } from "../../api/setup";
@@ -900,6 +902,7 @@ function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
 // Server Control sections as page tabs (components/common/PageTabs.tsx).
 const SERVER_CONTROL_TABS: PageTab[] = [
   { id: "manage", label: "Manage", icon: Settings2, widgets: ["server.lifecycle", "server.config", "server.token"] },
+  { id: "private-network", label: "Private Network", icon: Network, widgets: ["server.privateNetwork"] },
   { id: "health", label: "Health", icon: Activity, widgets: ["server.readiness", "server.ports"] },
   { id: "doctor", label: "Doctor Diagnostics", icon: Stethoscope, widgets: ["server.doctor"] },
   { id: "history", label: "Restart History", icon: History, widgets: ["server.history"] }
@@ -961,6 +964,8 @@ export function ServerPanel(props: {
   // Keep the token widget available independently in custom layouts and the editor.
   const combineServerSettings = skin.id === "default" && !serverTabs.layoutEditMode;
   const shows = serverTabs.shows;
+  const localIp = useLocalIp(serverMode === "local" && shows("server.config"));
+  const needsLocalIp = serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);
   const doctorVisible = shows("server.doctor");
   const cleanupScheduleFacts: [string, string][] = [];
   if (cleanupSchedule?.nextRunAt) cleanupScheduleFacts.push(["Next Cleanup", new Date(cleanupSchedule.nextRunAt).toLocaleString()]);
@@ -1051,36 +1056,42 @@ export function ServerPanel(props: {
     if (!result.statusLoaded && result.statusError) props.onError(friendlyHomeStatusError(result.statusError));
     return result;
   }
-  async function saveServerConfig() {
+  async function saveServerConfig(privateAddress?: string) {
+    const targetMode = privateAddress ? "local" : serverMode;
+    const targetIp = privateAddress ?? localIp.value;
+    const includeIp = !!privateAddress || needsLocalIp;
     const title = serverTitle.trim();
-    if (!title) {
+    if (!privateAddress && !title) {
       setTitleResult({ status: "failed", title: "Settings Save Failed", message: "Server title cannot be empty." });
       return;
     }
-    const titleChanged = title !== savedServerTitle.trim();
-    const modeChanged = serverMode !== savedServerMode;
-    const hostnameChanged = hostname.changed;
-    if (!hostname.ready || !hostname.valid) return;
-    if (!titleChanged && !modeChanged && !hostnameChanged) {
+    const titleChanged = !privateAddress && title !== savedServerTitle.trim();
+    const modeChanged = targetMode !== savedServerMode;
+    const hostnameChanged = !privateAddress && hostname.changed;
+    const networkChanged = !!privateAddress || modeChanged || localIp.changed;
+    if (!privateAddress && (!hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready))) return;
+    if (!titleChanged && !networkChanged && !hostnameChanged) {
       setTitleResult({ status: "succeeded", title: "No Changes to Save" });
       return;
     }
     const changeList = [
       titleChanged ? `title to "${title}"` : "",
-      modeChanged ? `mode to ${titleCase(serverMode)}` : ""
+      modeChanged ? `mode to ${titleCase(targetMode)}` : "",
+      includeIp ? `Local IP to ${targetIp === "auto" ? "Automatic" : targetIp}` : ""
     ].filter(Boolean).join(" and ");
-    if ((titleChanged || modeChanged) && !(await confirmAction(`Change server ${changeList}? ${serverSettingsRestartNotice(modeChanged)}${hostnameChanged ? " The hostname will be saved afterward and requires your next Battlegroup restart." : ""}`))) return;
+    if ((titleChanged || networkChanged) && !(await confirmAction(`Change server ${changeList}? ${serverSettingsRestartNotice(networkChanged)}${hostnameChanged ? " The hostname will be saved afterward and requires your next Battlegroup restart." : ""}`))) return;
     setTitleResult({ status: "running", title: "Saving Settings" });
     props.onError("");
     try {
-      if (!titleChanged && !modeChanged) {
+      if (!titleChanged && !networkChanged) {
         await hostname.save();
         setTitleResult({ status: "succeeded", title: "Settings Saved — Battlegroup Restart Required" });
         return;
       }
       const final = await waitForTaskWithUpdates((await serverApi.saveConfig({
         ...(titleChanged ? { title } : {}),
-        ...(modeChanged ? { mode: serverMode } : {})
+        ...(networkChanged ? { mode: targetMode } : {}),
+        ...(includeIp ? { localIp: targetIp } : {})
       })).task, task => {
         if (isTerminalTask(task.status)) return;
         const title = serverSettingsProgressTitle(task.logLines);
@@ -1091,7 +1102,9 @@ export function ServerPanel(props: {
       await loadControlStatus(false).catch(() => null);
       if (final.status === "succeeded") {
         if (titleChanged) setSavedServerTitle(title);
-        if (modeChanged) setSavedServerMode(serverMode);
+        if (modeChanged) setSavedServerMode(targetMode);
+        if (privateAddress) setServerMode("local");
+        if (networkChanged) localIp.saved(targetMode === "local" ? targetIp : "auto");
         if (hostnameChanged) await hostname.save();
       }
       setTitleResult(final.status === "succeeded"
@@ -1503,6 +1516,12 @@ export function ServerPanel(props: {
     const id = window.setTimeout(() => setStorageCleanupResult(null), 10400);
     return () => window.clearTimeout(id);
   }, [storageCleanupResult?.status, storageCleanupResult?.title]);
+  const settingsResult = titleResult && (
+    <span role="status" className={`inline-task-result result-${titleSaving ? "running" : titleResult.status === "failed" ? "fail" : "ok"}`}>
+      <strong className={titleSaving ? "loading-dots" : ""}>{formatResultTitle(titleResult.title, titleSaving)}</strong>
+      {titleResult.message && <span className="inline-task-message">{formatResultMessage(titleResult.message)}</span>}
+    </span>
+  );
   const funcomTokenForm = (
     <div className="action-line funcom-token-action-line">
       <label className="funcom-token-field"><SecretInput aria-label="Funcom token" value={funcomToken} onChange={(event) => setFuncomToken(event.target.value)} placeholder="Paste new token" /></label>
@@ -1517,6 +1536,11 @@ export function ServerPanel(props: {
     <LayoutZone page="Server Control" className="panel server-control-panel">
       <h2 className="wide">Server Control</h2>
       {!serverTabs.layoutEditMode && <PageTabBar tabs={SERVER_CONTROL_TABS} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
+      {shows("server.privateNetwork") && <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network">
+        {serverTabs.layoutEditMode ? <h4>Private Network</h4> : <PrivateNetwork
+          confirm={confirmAction} apply={saveServerConfig} result={settingsResult} serverTitle={savedServerTitle}
+          disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving} />}
+      </LayoutWidget>}
       {shows("server.lifecycle") && <LayoutWidget id="server.lifecycle" widgetTitle="Battlegroup & Service Controls">
         <section className="action-section">
           <h4>Battlegroup &amp; Service Controls</h4>
@@ -1542,17 +1566,16 @@ export function ServerPanel(props: {
       {shows("server.config") && <LayoutWidget id="server.config" widgetTitle="Server Settings">
         <section className="action-section server-title-section">
           <h4>Server Settings</h4>
-          <div className="action-line title-action-line">
+          <div className={`action-line title-action-line${serverMode === "local" ? " with-local-ip" : ""}`}>
             <label>Current Server Title<input disabled={titleSaving} value={serverTitle} onChange={(event) => setServerTitle(event.target.value)} /></label>
             <label className="compact-select">Mode<select disabled={titleSaving} value={serverMode} onChange={(event) => setServerMode(event.target.value as ServerMode)}>
               <option value="public">Public</option>
               <option value="local">Local</option>
             </select></label>
+            {serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || serviceRestartRunning || titleSaving} onSetup={() => serverTabs.select("private-network")} />}
             <ServerHostnameSetting hostname={hostname} disabled={actionRunning || serviceRestartRunning || titleSaving} />
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid} onClick={saveServerConfig}>Save Settings</button>
-            {titleResult && <span role="status" className={`inline-task-result result-${titleResult.status === "succeeded" ? "ok" : titleResult.status === "failed" ? "fail" : "running"}`}>
-              <strong className={titleResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(titleResult.title, titleResult.status === "running")}</strong>
-            </span>}
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)} onClick={() => saveServerConfig()}>Save Settings</button>
+            {settingsResult}
           </div>
           {combineServerSettings && <div className="server-settings-token">
             <h5>Change Funcom Token</h5>
@@ -1758,7 +1781,7 @@ async function waitForTaskWithUpdates(task: Task, onUpdate: (task: Task) => void
 
 export function serverSettingsRestartNotice(modeChanged: boolean) {
   return modeChanged
-    ? "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes."
+    ? "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes."
     : "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.";
 }
 

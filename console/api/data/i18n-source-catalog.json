@@ -119,6 +119,7 @@
     "About Give Ice",
     "About Give Intel",
     "About Idle Unload Delay",
+    "About Local IP",
     "About Market Bot",
     "About Memory Balancer",
     "About Memory Swap",
@@ -274,6 +275,7 @@
     "Already unlocked.",
     "Also Server Total",
     "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
+    "Also remove this device from my Tailscale account",
     "Also requires updating the client's Engine.ini.",
     "Always",
     "Always On",
@@ -308,17 +310,22 @@
     "Apply Restore",
     "Apply Swap Settings",
     "Apply To Term",
+    "Apply and Restart",
     "Apply the latest console update now?",
     "Apply to Row",
     "Apply to Selected",
+    "Apply to Server",
     "Apply update when found",
     "Apply {count0} Augment(s)",
     "Applying Changes",
     "Applying Map Changes",
     "Applying Polar Sink Combat Modes",
+    "Applying this change restarts running game services and disconnects players on affected maps.",
     "Applying...",
     "Applying…",
+    "Approval Required",
     "Approve & Open Preview",
+    "Approve this machine in the Tailscale dashboard. This page checks automatically.",
     "Arabic",
     "Archive passphrase",
     "Archived game and container logs can make backups much larger.",
@@ -382,6 +389,7 @@
     "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}",
     "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
     "Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.",
+    "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address.",
     "Autoscaler",
     "Available",
     "Available Intel",
@@ -630,6 +638,7 @@
     "Changing Login Password...",
     "Changing Password...",
     "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
+    "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
     "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
     "Changing your password signs you out of this browser and all other Console sessions.",
     "Channel",
@@ -657,12 +666,15 @@
     "Chat storage needs attention. Existing data has been preserved.",
     "Cheaper Than Patterns",
     "Cheat Flags",
+    "Check Connection",
     "Check Director logs if readiness is unhealthy.",
     "Check Every (Min)",
     "Check Every (s)",
     "Check Gateway logs if readiness is unhealthy.",
+    "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.",
     "Check Now",
     "Check Roll Data",
+    "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.",
     "Check every",
     "Check for updates every",
     "Check interval must be between 1 and 1440 minutes.",
@@ -825,6 +837,8 @@
     "Congratulations",
     "Connect DBeaver or another PostgreSQL application without exposing the database to your network. PostgreSQL remains bound to the server loopback interface, and the encrypted SSH connection carries database traffic.",
     "Connect DBeaver to PostgreSQL",
+    "Connect Tailscale on the server, then check again.",
+    "Connect this server",
     "Connected",
     "Connected Players",
     "Connected apps will stop working until you give them new keys.",
@@ -883,6 +897,7 @@
     "Copy API address",
     "Copy Details",
     "Copy Failed",
+    "Copy Instructions",
     "Copy key fingerprint",
     "Copy the token and paste it here.",
     "Copy this key now. It will not be shown again.",
@@ -896,6 +911,7 @@
     "Could not fill missing translations.",
     "Could not load API status:",
     "Could not load listings. Click again to retry.",
+    "Could not load local addresses. Try refreshing.",
     "Could not load this section.",
     "Could not load translation database status.",
     "Could not load webhook settings:",
@@ -910,6 +926,7 @@
     "Crafting Schematics",
     "Create",
     "Create A Second Copy",
+    "Create API Access Token",
     "Create API Key",
     "Create Backup",
     "Create Key",
@@ -1111,6 +1128,7 @@
     "Diagnostic Warning",
     "Dialogue",
     "Died Where Death Is Disabled",
+    "Different Address",
     "Difficulty",
     "Dimension",
     "Direct Unlocks",
@@ -1147,6 +1165,8 @@
     "Discard Unsaved Changes?",
     "Discard and Leave",
     "Discard queued changes",
+    "Disconnect",
+    "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
     "Disconnected",
     "Discord",
     "Discord Integration",
@@ -1554,6 +1574,7 @@
     "Game File Install Failed",
     "Game Files Installed",
     "Game Map Ports",
+    "Game Ports",
     "Game Server Checks",
     "Game Server Connections",
     "Game Servers",
@@ -1564,6 +1585,8 @@
     "Game Update Paused",
     "Game Version Mismatch",
     "Game files and images are installed. The database was not touched.",
+    "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
+    "Game servers are still using Tailscale. Wait for the restart to finish, then check the connection.",
     "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
     "Game update available",
     "Game updates keep Tanks enabled when the new build is compatible. If compatibility cannot be verified, the update pauses before shutdown. Disabling Tanks restores the original Hagga image and can remove existing Tank vehicles.",
@@ -1660,6 +1683,7 @@
     "Hidden from the market on every view.",
     "Hide",
     "Hide Inactive Players After",
+    "Hide Instructions",
     "High",
     "High Only",
     "Highest Difficulty",
@@ -1708,6 +1732,7 @@
     "If this base's map is live, changes are queued and applied at its next restart.",
     "If this base's map is running, the refill is queued and applied the next time that map restarts or stops, so a live server cannot overwrite it. If the map is already down, it is written now.",
     "If this base's map is running, the refill is queued and applied the next time that map restarts or stops, so a live server cannot overwrite it. If the map is already down, it is written now. Blood is never touched -- only water.",
+    "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
     "Ignored by the game",
     "IgwTravel.AllowPassengerToUseTaxi",
     "Image Cleanup Failed",
@@ -1763,8 +1788,10 @@
     "Install Terminals",
     "Install mode",
     "Install or remove this trade post's terminal in one partition",
+    "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.",
     "Installed",
     "Installed Phrase Catalog",
+    "Installing",
     "Installing Console Release",
     "Installing Game Files",
     "Installing Server Files",
@@ -1772,6 +1799,7 @@
     "Installing...",
     "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
     "Instances",
+    "Instructions Copied",
     "Instructions for Your Setup",
     "Intel — replaces the current values)",
     "Interactive Modifiers",
@@ -1787,6 +1815,8 @@
     "Inventory Check Failed",
     "Inventory type",
     "Inventory view",
+    "Invite Friends",
+    "Invite friends",
     "Iron charcoal with pale crimson and cold steel.",
     "Isotope Generators cannot be refilled yet",
     "It cannot be unlocked here until the game writes it.",
@@ -1909,6 +1939,7 @@
     "Less",
     "Less than 1m",
     "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.",
+    "Let friends join your server over a private network without opening router ports.",
     "Level",
     "Light Ornithopter",
     "Limits exceed host RAM by",
@@ -1980,6 +2011,7 @@
     "Loading Updates",
     "Loading Vehicles",
     "Loading active Spice Fields...",
+    "Loading addresses…",
     "Loading base backups...",
     "Loading base inventory…",
     "Loading base permissions…",
@@ -2013,6 +2045,7 @@
     "Loading…",
     "Loadout",
     "Local",
+    "Local IP",
     "Local Network Only",
     "Local Port",
     "Local Time",
@@ -2043,7 +2076,9 @@
     "Macedonian",
     "Malay",
     "Manage",
+    "Manage Devices",
     "Managed Swap",
+    "Managed on Host",
     "Manual",
     "Manual Backup",
     "Manual Grant",
@@ -2205,6 +2240,7 @@
     "National Languages Cached",
     "Near-black navy with electric blue and lilac.",
     "Nearby Death",
+    "Needs Attention",
     "Needs Review",
     "Needs repair: purchased, 1 piece is missing its unlock",
     "Needs repair: purchased, building missing",
@@ -2400,6 +2436,7 @@
     "Norwegian",
     "Not Available",
     "Not Configured",
+    "Not Connected",
     "Not Enough Disk Space",
     "Not Enough Inventory Space",
     "Not Installed",
@@ -2464,6 +2501,7 @@
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
     "Only failed restarts",
     "Only if there are several",
+    "Only the device at",
     "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.",
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.",
     "Only weapons and clothing can be augmented.",
@@ -2478,12 +2516,15 @@
     "Open Preview",
     "Open Public Server Listing",
     "Open Resources, Spice & Loot",
+    "Open Tailscale Sign-In",
     "Open Updates",
     "Open addon source on GitHub",
     "Open in Bases",
     "Open in Vehicles",
     "Open navigation",
     "Open the Console Now",
+    "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
+    "Open the link or scan the code on your phone. Keep both private. This page updates after approval.",
     "Open the relevant service logs for recent context.",
     "Open this section to load Landsraad data.",
     "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
@@ -2710,6 +2751,8 @@
     "Pricing",
     "Pricing and Limits",
     "Private Messages",
+    "Private Network",
+    "Private Network Setup",
     "Private key",
     "Private message shown",
     "Probe Eligibility",
@@ -2817,6 +2860,9 @@
     "Recognized in Seed Plan",
     "Recommended",
     "Recommended:",
+    "Reconnect",
+    "Reconnect Tailscale to use this server’s private address again.",
+    "Reconnect the interface and refresh, or choose Automatic.",
     "Recorded",
     "Recorded Events",
     "Recorded Order Value",
@@ -2869,6 +2915,7 @@
     "Refresh Console",
     "Refresh Console Check",
     "Refresh Game Check",
+    "Refresh Local IP Addresses",
     "Refresh Log (Dry-Run)",
     "Refresh Logs",
     "Refresh Maps",
@@ -2903,7 +2950,10 @@
     "Reloading land claim",
     "Remove",
     "Remove Agent",
+    "Remove Both",
+    "Remove From Server and Account",
     "Remove From Stack",
+    "Remove From Tailscale Account",
     "Remove Listings",
     "Remove Member",
     "Remove NPC Listings",
@@ -2911,6 +2961,8 @@
     "Remove Realtime Data Agent",
     "Remove Service",
     "Remove Shutdown Protection",
+    "Remove Tailscale",
+    "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
     "Remove Terminals",
     "Remove Test Builds",
     "Remove from guild",
@@ -3128,6 +3180,7 @@
     "Run the command on the computer running DBeaver",
     "Run the command shown in Doctor manually, then restart the battlegroup.",
     "Running",
+    "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.",
     "Running Only",
     "Running a dry run (nothing is saved)",
     "Running and reachable",
@@ -3220,6 +3273,7 @@
     "Save this webhook to send a test.",
     "Save your changes first.",
     "Saved",
+    "Saved Local IP",
     "Saved Map Data",
     "Saved Passphrase",
     "Saved Privately on Server",
@@ -3257,6 +3311,7 @@
     "Saving...",
     "Saving…",
     "Scan & Translate Current View",
+    "Scan to sign in to Tailscale",
     "Scanning",
     "Schedule",
     "Schedule Name",
@@ -3423,6 +3478,7 @@
     "Server Transfer Import",
     "Server Transfer System",
     "Server Transfer System — Guide",
+    "Server check complete. A player joining from another network is the final connection test.",
     "Server details are still loading.",
     "Server listing issue:",
     "Server restart",
@@ -3451,6 +3507,7 @@
     "Set Skill Points",
     "Set Up Agent",
     "Set Up Realtime Data Agent",
+    "Set Up Tailscale",
     "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
     "Set as Active Plan",
     "Set by",
@@ -3491,6 +3548,7 @@
     "Show Controls",
     "Show Experimental",
     "Show Give / Fill / Delete Controls",
+    "Show Instructions",
     "Show all {count0} items",
     "Show fewer items",
     "Showing",
@@ -3519,7 +3577,10 @@
     "Sietch settings saved successfully. Changes may take a short time to appear in-game.",
     "Sietches",
     "Sign In",
+    "Sign In Required",
+    "Sign In With Tailscale",
     "Sign in again to continue.",
+    "Sign in to Tailscale",
     "Sign in with the console password configured during setup.",
     "Sign out",
     "Signing in...",
@@ -3593,6 +3654,8 @@
     "Start Dry Run",
     "Start Redeploy",
     "Start Restore",
+    "Start Tailscale",
+    "Start With Docker",
     "Start a dry run first: it executes everything and then rolls it back.",
     "Start command finished. Waiting for services to become ready.",
     "Start it from Home once the console is back.",
@@ -3675,6 +3738,9 @@
     "Swap",
     "Swappiness",
     "Swedish",
+    "Switch the game to another address before disconnecting or removing Tailscale.",
+    "Switch to Automatic",
+    "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.",
     "Switching later sends you back to this step.",
     "Swordmaster",
     "Swordmaster starter skills",
@@ -3702,6 +3768,13 @@
     "Tables",
     "Tagalog",
     "Tags",
+    "Tailscale",
+    "Tailscale API Access Token",
+    "Tailscale Dashboard",
+    "Tailscale IP",
+    "Tailscale is installed outside the Console. Manage its connection and access rules on the host.",
+    "Tailscale removed from this server and your account.",
+    "Tailscale removed from this server.",
     "Tank",
     "Tank settings could not be applied.",
     "Target",
@@ -3752,6 +3825,7 @@
     "The Console update was cancelled. Review the update log before retrying.",
     "The Console will create a backup first. Keep the player offline until the repair finishes.",
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
+    "The Console will use the API token configured on this server.",
     "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.",
     "The Custom PvP Mode written to disk is",
     "The Emperor's elite: imperial purple and gold on command black.",
@@ -3813,6 +3887,7 @@
     "The key did not have this permission when the request arrived.",
     "The live admin command failed. Make sure the selected player is online and try again.",
     "The login password is managed by",
+    "The managed Tailscale service is stopped.",
     "The map badge shows the saved UserGame selection, not a live combat check. Partition PvP and PvE select the same server instance; they do not control separate north and south zones.",
     "The map or Sietch name, e.g. “Hagga Basin”.",
     "The map remains online all the time, even when no players are currently using it.",
@@ -3954,6 +4029,7 @@
     "Title",
     "Title is required.",
     "Title shown in-game",
+    "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
     "Toggle Dune-Docker Peer Language Pack Sync",
     "Toggles sandstorm spawning. 1 = ON (default), 0 = OFF.",
     "Toggles sandstorm treasure spawning. 1 = ON (default), 0 = OFF.",
@@ -4122,9 +4198,12 @@
     "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
     "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
     "Use Saved Passphrase",
+    "Use Tailscale for Dune",
     "Use a credit name of up to 60 plain-text characters.",
+    "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.",
     "Use inherited or game defaults",
     "Use only letters, numbers, dots, and hyphens.",
+    "Use the account you want to manage this server with. Your password stays with Tailscale.",
     "Use the default memory limit for this Polar Sink world?",
     "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.",
     "Use this dashboard for setup, service health, logs, backups, updates, and player admin actions.",
@@ -4138,6 +4217,7 @@
     "UserGame settings",
     "UserGame.ini",
     "Uses the highest free slot in a fixed grid. Existing stacks are never topped up.",
+    "Using Tailscale",
     "Uzbek",
     "Validate-before-import timeout, seconds",
     "Validating Server Files",
@@ -4198,11 +4278,14 @@
     "Waiting",
     "Waiting Beyond Sweep Limit",
     "Waiting for Battlegroup Readiness",
+    "Waiting for Connection",
     "Waiting for Discord...",
     "Waiting for Sample",
     "Waiting for Server Readiness",
+    "Waiting for Tailscale to come online with an active IPv4 address.",
     "Waiting for Updated Console",
     "Waiting for map startup.",
+    "Waiting for the Tailscale service to start.",
     "Waiting for the game to save the character position",
     "Waiting for the update helper to start.",
     "Wallet",
@@ -4287,6 +4370,7 @@
     "Your message here...",
     "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
     "Your unsaved Bot Item changes cannot be recovered.",
+    "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.",
     "Zero-knowledge RAM-only language pack exchange between verified Dune-Docker installations is active.",
     "Zoom",
     "Zoom In",
@@ -4457,6 +4541,7 @@
     "was",
     "when a player logs in and whenever they transfer to another map",
     "when finished.",
+    "will be removed. Friends will need a new invitation.",
     "with its LAN IP, VPN address, hostname, or public SSH address.",
     "with no queued fuel",
     "with the same igw-postgres image on a free port, and enter that port here.",
@@ -5033,7 +5118,7 @@
     "; stopping leaves": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 69,
+        "line": 71,
         "nearby": [
           "it",
           "them"
@@ -5587,7 +5672,7 @@
     "{count0} of {count1}": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2885,
+        "line": 2908,
         "nearby": [
           "Needs Review",
           "Unknown",
@@ -5596,7 +5681,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2917,
+        "line": 2940,
         "nearby": [
           "Needs Review",
           "Unknown"
@@ -5828,11 +5913,11 @@
     "{count0}m": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1725,
+        "line": 1748,
         "nearby": [
           "Next",
           "Unknown",
-          "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
+          "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players."
         ]
       },
@@ -5859,7 +5944,7 @@
     "{count0}m ago": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 224,
+        "line": 226,
         "nearby": [
           "Funcom/FLS",
           "{count0}s ago",
@@ -5881,7 +5966,7 @@
     "{count0}s ago": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 222,
+        "line": 224,
         "nearby": [
           "Game Servers",
           "Funcom/FLS",
@@ -5972,7 +6057,7 @@
     "0 B": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 875,
+        "line": 877,
         "nearby": [
           "Host Uptime",
           "Performance",
@@ -6623,6 +6708,17 @@
         ]
       }
     ],
+    "About Local IP": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 67,
+        "nearby": [
+          "Local IP",
+          "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address.",
+          "Unavailable"
+        ]
+      }
+    ],
     "About managed swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -6915,7 +7011,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1176,
+        "line": 1189,
         "nearby": [
           "Clean Images",
           "Unused Docker build cache was cleaned.",
@@ -7045,7 +7141,7 @@
     "Activating": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1002,
+        "line": 1007,
         "nearby": [
           "Disabled",
           "Checking",
@@ -7894,7 +7990,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 459,
+        "line": 461,
         "nearby": [
           "Chat",
           "Settings"
@@ -8064,7 +8160,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 437,
+        "line": 439,
         "nearby": [
           "Landsraad",
           "Exchange",
@@ -8194,7 +8290,7 @@
     "Advertised IP Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1987,
+        "line": 2010,
         "nearby": [
           "Gateway DB monitoring not recently observed",
           "Check Gateway logs if readiness is unhealthy.",
@@ -8681,7 +8777,7 @@
     "All Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1671,
+        "line": 1694,
         "nearby": [
           "Last Battlegroup Restart",
           "Show",
@@ -8958,6 +9054,18 @@
           "Best experience: run it directly on a Linux server.",
           "You will need your",
           "Funcom self-host token"
+        ]
+      }
+    ],
+    "Also remove this device from my Tailscale account": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 243,
+        "nearby": [
+          "Server check complete. A player joining from another network is the final connection test.",
+          "Tailscale removed from this server and your account.",
+          "Only the device at",
+          "will be removed. Friends will need a new invitation."
         ]
       }
     ],
@@ -9460,6 +9568,18 @@
         ]
       }
     ],
+    "Apply and Restart": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 222,
+        "nearby": [
+          "Sign In With Tailscale",
+          "Reconnect",
+          "Switch to Automatic",
+          "Tailscale Dashboard"
+        ]
+      }
+    ],
     "Apply And Restart Hagga": [
       {
         "file": "console/web/src/features/settings/ExperimentalFeatures.tsx",
@@ -9721,6 +9841,18 @@
         ]
       }
     ],
+    "Applying this change restarts running game services and disconnects players on affected maps.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 207,
+        "nearby": [
+          "Use Tailscale for Dune",
+          "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.",
+          "Invite friends",
+          "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below."
+        ]
+      }
+    ],
     "Applying...": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -9765,6 +9897,18 @@
         ]
       }
     ],
+    "Approval Required": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 10,
+        "nearby": [
+          "Sign In Required",
+          "Disconnected",
+          "Connected",
+          "Managed on Host"
+        ]
+      }
+    ],
     "Approve & Open Preview": [
       {
         "file": "console/web/src/features/addons/AddonTestingPanel.tsx",
@@ -9774,6 +9918,18 @@
           "Open Preview",
           "Close Preview",
           "Restore Previous Build"
+        ]
+      }
+    ],
+    "Approve this machine in the Tailscale dashboard. This page checks automatically.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 195,
+        "nearby": [
+          "Open Tailscale Sign-In",
+          "Open the link or scan the code on your phone. Keep both private. This page updates after approval.",
+          "Reconnect Tailscale to use this server’s private address again.",
+          "Tailscale is installed outside the Console. Manage its connection and access rules on the host."
         ]
       }
     ],
@@ -10034,7 +10190,7 @@
     "Attention Needed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3130,
+        "line": 3153,
         "nearby": [
           "Unknown",
           "Failed",
@@ -10309,7 +10465,7 @@
     "Authorization Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1846,
+        "line": 1869,
         "nearby": [
           "Funcom Token Change Needs Review",
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
@@ -10318,7 +10474,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1855,
+        "line": 1878,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Unset"
@@ -10598,6 +10754,25 @@
           "Never",
           "On failures"
         ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 230,
+        "nearby": [
+          "Tailscale IP",
+          "Saved Local IP",
+          "Game Servers",
+          "Not Connected"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 76,
+        "nearby": [
+          "Unavailable",
+          "Private Network",
+          "Refresh Local IP Addresses"
+        ]
       }
     ],
     "Automatic (": [
@@ -10706,7 +10881,7 @@
     "Automatic Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1601,
+        "line": 1624,
         "nearby": [
           "Docker Cleanup",
           "Automatic Docker Cleanup",
@@ -10718,7 +10893,7 @@
     "Automatic Docker Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1598,
+        "line": 1621,
         "nearby": [
           "Change Funcom Token",
           "Docker Cleanup",
@@ -10788,6 +10963,18 @@
           "Save a passphrase first",
           "ON",
           "OFF"
+        ]
+      }
+    ],
+    "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address.": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 68,
+        "nearby": [
+          "Local IP",
+          "About Local IP",
+          "Unavailable",
+          "Private Network"
         ]
       }
     ],
@@ -11358,7 +11545,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 449,
+        "line": 451,
         "nearby": [
           "Logs",
           "Database",
@@ -11885,7 +12072,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 432,
+        "line": 434,
         "nearby": [
           "Maps",
           "Live Map",
@@ -12006,7 +12193,7 @@
     "battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 342,
+        "line": 344,
         "nearby": [
           "Battlegroup stop failed.",
           "Battlegroup Restart Failed",
@@ -12016,7 +12203,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1234,
+        "line": 1247,
         "nearby": [
           "Battlegroup stop failed.",
           "Battlegroup Restart Failed",
@@ -12048,7 +12235,7 @@
     "Battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 714,
+        "line": 716,
         "nearby": [
           "Ready",
           "Server IP",
@@ -12058,7 +12245,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1672,
+        "line": 1695,
         "nearby": [
           "Show",
           "All Restarts",
@@ -12068,7 +12255,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2160,
+        "line": 2183,
         "nearby": [
           "Mode",
           "Server IP",
@@ -12098,10 +12285,10 @@
     "Battlegroup & Service Controls": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1522,
+        "line": 1546,
         "nearby": [
-          "Server Control",
           "Server Control sections",
+          "Private Network",
           "Start",
           "Stop"
         ]
@@ -12122,7 +12309,7 @@
     "Battlegroup is already running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 640,
+        "line": 642,
         "nearby": [
           "Refresh Status",
           "Refreshing",
@@ -12144,7 +12331,7 @@
     "Battlegroup Restart Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 321,
+        "line": 323,
         "nearby": [
           "Battlegroup Start Failed",
           "Battlegroup stop failed.",
@@ -12154,7 +12341,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1225,
+        "line": 1238,
         "nearby": [
           "Battlegroup Start Failed",
           "Battlegroup stop failed.",
@@ -12190,7 +12377,7 @@
     "Battlegroup Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 195,
+        "line": 197,
         "nearby": [
           "Database",
           "Messaging",
@@ -12202,7 +12389,7 @@
     "Battlegroup Start Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 319,
+        "line": 321,
         "nearby": [
           "{count0}s ago",
           "{count0}m ago",
@@ -12212,7 +12399,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1223,
+        "line": 1236,
         "nearby": [
           "Enable Automatic Docker Cleanup?",
           "Enable Cleanup",
@@ -12236,7 +12423,7 @@
     "Battlegroup Status:": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 600,
+        "line": 602,
         "nearby": [
           "Retry Status Check",
           "Server Overview",
@@ -12248,7 +12435,7 @@
     "Battlegroup stop failed.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 320,
+        "line": 322,
         "nearby": [
           "{count0}m ago",
           "Battlegroup Start Failed",
@@ -12258,7 +12445,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1224,
+        "line": 1237,
         "nearby": [
           "Enable Cleanup",
           "Battlegroup Start Failed",
@@ -12414,7 +12601,7 @@
     "Binding Fixed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1139,
+        "line": 1152,
         "nearby": [
           "Fix Binding",
           "Fixing Binding",
@@ -12940,7 +13127,7 @@
     "Build Cache Cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1175,
+        "line": 1188,
         "nearby": [
           "Removing unused Docker build cache.",
           "Cleaning...",
@@ -12952,7 +13139,7 @@
     "Build Cache Cleanup Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1181,
+        "line": 1194,
         "nearby": [
           "Unused Docker build cache was cleaned.",
           "Action completed.",
@@ -12962,7 +13149,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1189,
+        "line": 1202,
         "nearby": [
           "Image Cleanup Failed",
           "Review the task details before trying again.",
@@ -13847,7 +14034,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 438,
+        "line": 440,
         "nearby": [
           "Exchange",
           "Admin Tools",
@@ -14195,7 +14382,7 @@
     "Change Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1558,
+        "line": 1581,
         "nearby": [
           "Local",
           "Save Settings",
@@ -14204,7 +14391,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1565,
+        "line": 1588,
         "nearby": [
           "Save Settings",
           "Docker Cleanup",
@@ -14340,10 +14527,10 @@
         ]
       }
     ],
-    "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.": [
+    "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1784,
         "nearby": [
           "Unknown",
           "{count0}m",
@@ -14366,10 +14553,10 @@
     "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1762,
+        "line": 1785,
         "nearby": [
           "{count0}m",
-          "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
+          "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
           "Saving Settings",
           "Funcom Token Change Failed"
         ]
@@ -14750,7 +14937,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 451,
+        "line": 453,
         "nearby": [
           "Backups",
           "Updates",
@@ -14862,10 +15049,34 @@
         ]
       }
     ],
+    "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 211,
+        "nearby": [
+          "Invite friends",
+          "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
+          "Instructions Copied",
+          "Copy Instructions"
+        ]
+      }
+    ],
+    "Check Connection": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 258,
+        "nearby": [
+          "Create API Access Token",
+          "Checking",
+          "Disconnect",
+          "Remove From Server and Account"
+        ]
+      }
+    ],
     "Check Director logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1976,
+        "line": 1999,
         "nearby": [
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
           "Director heartbeat not recently observed",
@@ -14932,7 +15143,7 @@
     "Check Gateway logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1982,
+        "line": 2005,
         "nearby": [
           "Check Director logs if readiness is unhealthy.",
           "Gateway DB monitoring not recently observed",
@@ -14949,6 +15160,18 @@
           "Restart Now",
           "IP Monitor Save Failed",
           "In-game notice must be between 0 and 60 minutes."
+        ]
+      }
+    ],
+    "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 202,
+        "nearby": [
+          "Waiting for the Tailscale service to start.",
+          "The managed Tailscale service is stopped.",
+          "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
+          "Use Tailscale for Dune"
         ]
       }
     ],
@@ -14991,7 +15214,7 @@
     "Checking": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1001,
+        "line": 1006,
         "nearby": [
           "Restart History",
           "Not Installed",
@@ -15001,7 +15224,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1002,
+        "line": 1007,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -15136,7 +15359,7 @@
     "Checking Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1790,
+        "line": 1813,
         "nearby": [
           "Funcom Token Change Failed",
           "The token was saved, but the server restart failed. Check the task details and try again.",
@@ -15145,7 +15368,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1813,
+        "line": 1836,
         "nearby": [
           "Restarting Server",
           "Funcom Token Changed Successfully",
@@ -15178,7 +15401,7 @@
     "Checking system readiness...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 556,
+        "line": 558,
         "nearby": [
           "Restart queued",
           "Verifying Server Status...",
@@ -15672,7 +15895,7 @@
     "Clean Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1153,
+        "line": 1166,
         "nearby": [
           "Clean Docker Build Cache?",
           "Clean Images",
@@ -15681,7 +15904,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1953,
+        "line": 1976,
         "nearby": [
           "Clean Images",
           "Cleaning...",
@@ -15693,7 +15916,7 @@
     "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2001,
+        "line": 2024,
         "nearby": [
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
           "Unused Docker build cache can be cleaned",
@@ -15705,7 +15928,7 @@
     "Clean Docker Build Cache?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1152,
+        "line": 1165,
         "nearby": [
           "Run the command shown in Doctor manually, then restart the battlegroup.",
           "Fix Failed",
@@ -15717,7 +15940,7 @@
     "Clean Images": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1152,
+        "line": 1165,
         "nearby": [
           "Fix Failed",
           "Clean Docker Build Cache?",
@@ -15726,7 +15949,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1153,
+        "line": 1166,
         "nearby": [
           "Clean Build Cache",
           "Cleaning Docker Build Cache"
@@ -15734,7 +15957,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1163,
+        "line": 1176,
         "nearby": [
           "Cleaning Docker Build Cache",
           "Removing unused Docker build cache.",
@@ -15743,7 +15966,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1175,
+        "line": 1188,
         "nearby": [
           "Cleaning...",
           "Build Cache Cleaned",
@@ -15753,7 +15976,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1950,
+        "line": 1973,
         "nearby": [
           "Fix Binding",
           "Cleaning...",
@@ -15764,7 +15987,7 @@
     "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1995,
+        "line": 2018,
         "nearby": [
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
           "Unused Docker images can be cleaned",
@@ -15800,7 +16023,7 @@
     "Cleaning Docker Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1163,
+        "line": 1176,
         "nearby": [
           "Clean Build Cache",
           "Clean Images",
@@ -15811,7 +16034,7 @@
     "Cleaning Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1607,
+        "line": 1630,
         "nearby": [
           "OFF",
           "Removes unused Docker images and build cache across this host every seven days while the Console is running.",
@@ -15823,7 +16046,7 @@
     "Cleaning...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1164,
+        "line": 1177,
         "nearby": [
           "Clean Images",
           "Removing unused Docker build cache.",
@@ -15832,7 +16055,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1950,
+        "line": 1973,
         "nearby": [
           "Fixing...",
           "Fix Binding",
@@ -15841,7 +16064,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1953,
+        "line": 1976,
         "nearby": [
           "Clean Images",
           "Clean Build Cache",
@@ -15994,7 +16217,7 @@
     "Clear History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1679,
+        "line": 1702,
         "nearby": [
           "Services",
           "Refresh",
@@ -16040,7 +16263,7 @@
     "Clear Restart History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1639,
+        "line": 1662,
         "nearby": [
           "Cleaning Docker Storage",
           "Clear Restart History?",
@@ -16051,7 +16274,7 @@
     "Clear Restart History?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1639,
+        "line": 1662,
         "nearby": [
           "Removes unused Docker images and build cache across this host every seven days while the Console is running.",
           "Cleaning Docker Storage",
@@ -17144,6 +17367,16 @@
           "Reset",
           "The game manages related rewards, schematics, and tags."
         ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 175,
+        "nearby": [
+          "Done",
+          "Private Network Setup",
+          "Connect this server",
+          "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address."
+        ]
       }
     ],
     "Complete Journey Node": [
@@ -17161,7 +17394,7 @@
     "Completed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "No Matching Restarts",
           "No matching restarts have been recorded yet.",
@@ -17489,6 +17722,42 @@
         ]
       }
     ],
+    "Connect Tailscale on the server, then check again.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 198,
+        "nearby": [
+          "Reconnect Tailscale to use this server’s private address again.",
+          "Tailscale is installed outside the Console. Manage its connection and access rules on the host.",
+          "Waiting for Tailscale to come online with an active IPv4 address.",
+          "Waiting for the Tailscale service to start."
+        ]
+      }
+    ],
+    "Connect this server": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 181,
+        "nearby": [
+          "Private Network Setup",
+          "Complete",
+          "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.",
+          "You’ll sign in with Tailscale in your browser. You decide when to switch the game over."
+        ]
+      }
+    ],
+    "Connected": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 11,
+        "nearby": [
+          "Disconnected",
+          "Approval Required",
+          "Managed on Host",
+          "Stopped"
+        ]
+      }
+    ],
     "Connected apps will stop working until you give them new keys.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -17521,6 +17790,16 @@
           "Collection Off",
           "Collecting",
           "Connection Unavailable"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 155,
+        "nearby": [
+          "Let friends join your server over a private network without opening router ports.",
+          "Installing",
+          "Unavailable",
+          "Checking"
         ]
       }
     ],
@@ -17964,7 +18243,7 @@
     "Containers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2974,
+        "line": 2997,
         "nearby": [
           "Unknown",
           "Needs Review",
@@ -18396,6 +18675,18 @@
         ]
       }
     ],
+    "Copy Instructions": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 212,
+        "nearby": [
+          "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.",
+          "Instructions Copied",
+          "Hide Instructions",
+          "Show Instructions"
+        ]
+      }
+    ],
     "Copy key fingerprint": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -18590,6 +18881,17 @@
         ]
       }
     ],
+    "Could not load local addresses. Try refreshing.": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 85,
+        "nearby": [
+          "Refresh Local IP Addresses",
+          "Reconnect the interface and refresh, or choose Automatic.",
+          "Loading addresses…"
+        ]
+      }
+    ],
     "Could not load this section.": [
       {
         "file": "console/web/src/components/common/LazyTabBoundary.tsx",
@@ -18651,7 +18953,7 @@
     "CPU Usage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 820,
+        "line": 822,
         "nearby": [
           "Readiness and health",
           "Readiness & Health",
@@ -18749,6 +19051,18 @@
           "Already transferred from this source server on",
           "Owner's character",
           "No owner yet"
+        ]
+      }
+    ],
+    "Create API Access Token": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 253,
+        "nearby": [
+          "Tailscale API Access Token",
+          "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.",
+          "Checking",
+          "Check Connection"
         ]
       }
     ],
@@ -19127,7 +19441,7 @@
     "Current Server Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1546,
+        "line": 1570,
         "nearby": [
           "Restart Service",
           "Server Settings",
@@ -19460,7 +19774,7 @@
     "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1331,
+        "line": 1344,
         "nearby": [
           "Restart Failed",
           "Schedule Save Failed",
@@ -19578,7 +19892,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 193,
+        "line": 195,
         "nearby": [
           "Restarting Battlegroup",
           "Stopping services, then starting them again.",
@@ -19598,7 +19912,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 448,
+        "line": 450,
         "nearby": [
           "Server Control",
           "Logs",
@@ -19916,7 +20230,7 @@
     "Deactivating": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1002,
+        "line": 1007,
         "nearby": [
           "Checking",
           "Activating",
@@ -21527,7 +21841,7 @@
     "Diagnostic Note": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1961,
+        "line": 1984,
         "nearby": [
           "Cleaning...",
           "Clean Build Cache",
@@ -21539,7 +21853,7 @@
     "Diagnostic Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2005,
+        "line": 2028,
         "nearby": [
           "Unused Docker build cache can be cleaned",
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
@@ -21569,6 +21883,18 @@
           "Forced Respawn",
           "Player Died",
           "Flag Details"
+        ]
+      }
+    ],
+    "Different Address": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 231,
+        "nearby": [
+          "Not Connected",
+          "Using Tailscale",
+          "Stopped",
+          "Unverified"
         ]
       }
     ],
@@ -21622,7 +21948,7 @@
     "Director": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 77,
+        "line": 79,
         "nearby": [
           "queued.",
           "Gateway",
@@ -21634,7 +21960,7 @@
     "Director heartbeat not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1975,
+        "line": 1998,
         "nearby": [
           "Public IP bind detected",
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
@@ -21795,7 +22121,7 @@
     "Disabled": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1001,
+        "line": 1006,
         "nearby": [
           "Checking",
           "Enabled",
@@ -22169,6 +22495,42 @@
         ]
       }
     ],
+    "Disconnect": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 260,
+        "nearby": [
+          "Checking",
+          "Check Connection",
+          "Remove From Server and Account",
+          "Remove Tailscale"
+        ]
+      }
+    ],
+    "Disconnect this server from Tailscale? Anyone using this connection will lose access.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 137,
+        "nearby": [
+          "Remove Both",
+          "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.",
+          "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
+          "Tailscale"
+        ]
+      }
+    ],
+    "Disconnected": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 10,
+        "nearby": [
+          "Not Installed",
+          "Sign In Required",
+          "Approval Required",
+          "Connected"
+        ]
+      }
+    ],
     "Discord": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -22240,7 +22602,7 @@
     "Disk": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 834,
+        "line": 836,
         "nearby": [
           "Memory",
           "Waiting for Sample",
@@ -22443,7 +22805,7 @@
     "Docker Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1596,
+        "line": 1619,
         "nearby": [
           "Change Funcom Token",
           "Automatic Docker Cleanup",
@@ -22454,7 +22816,7 @@
     "Docker status is unavailable. Check that Docker is running and the web admin has access.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2724,
+        "line": 2747,
         "nearby": [
           "Warming",
           "Stopped",
@@ -22466,9 +22828,9 @@
     "Doctor Diagnostics": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 904,
+        "line": 907,
         "nearby": [
-          "Manage",
+          "Private Network",
           "Health",
           "Restart History",
           "Not Installed"
@@ -22476,7 +22838,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1934,
+        "line": 1957,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Unset",
@@ -22488,7 +22850,7 @@
     "Doctor diagnostics have not loaded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1935,
+        "line": 1958,
         "nearby": [
           "Scanning",
           "Doctor diagnostics look healthy.",
@@ -22500,7 +22862,7 @@
     "Doctor diagnostics look healthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1935,
+        "line": 1958,
         "nearby": [
           "Doctor Diagnostics",
           "Scanning",
@@ -22544,6 +22906,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 169,
+        "nearby": [
+          "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
+          "Remove From Tailscale Account",
+          "Private Network Setup",
+          "Complete"
+        ]
+      },
+      {
         "file": "console/web/src/components/RestoreChecklist.tsx",
         "line": 143,
         "nearby": [
@@ -22569,7 +22941,7 @@
     "Double-check the token and try again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1127,
+        "line": 1140,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Funcom Token Change Failed",
@@ -23322,7 +23694,7 @@
     "Duration": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "Source",
           "Reason",
@@ -23954,7 +24326,7 @@
     "Enable Automatic Docker Cleanup?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1199,
+        "line": 1212,
         "nearby": [
           "Build Cache Cleanup Failed",
           "Image Cleanup Failed",
@@ -23966,7 +24338,7 @@
     "Enable Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1199,
+        "line": 1212,
         "nearby": [
           "Image Cleanup Failed",
           "Enable Automatic Docker Cleanup?",
@@ -24102,7 +24474,7 @@
     "Enabled": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1001,
+        "line": 1006,
         "nearby": [
           "Not Installed",
           "Checking",
@@ -24883,7 +25255,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 436,
+        "line": 438,
         "nearby": [
           "Guilds",
           "Landsraad",
@@ -25629,7 +26001,7 @@
     "Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2683,
+        "line": 2706,
         "nearby": [
           "Getting Ready",
           "Info",
@@ -25639,7 +26011,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3129,
+        "line": 3152,
         "nearby": [
           "Unavailable",
           "Unknown",
@@ -26345,7 +26717,7 @@
     "Finalizing Battlegroup Restart": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 103,
+        "line": 105,
         "nearby": [
           "Starting",
           "Starting battlegroup services.",
@@ -26357,7 +26729,7 @@
     "Finalizing Startup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 99,
+        "line": 101,
         "nearby": [
           "Stopping",
           "Stopping battlegroup services.",
@@ -26675,7 +27047,7 @@
     "Fix Binding": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1131,
+        "line": 1144,
         "nearby": [
           "Funcom Token Change Failed",
           "Double-check the token and try again.",
@@ -26685,7 +27057,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1947,
+        "line": 1970,
         "nearby": [
           "Doctor diagnostics have not loaded yet.",
           "Fixing...",
@@ -26697,7 +27069,7 @@
     "Fix Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1140,
+        "line": 1153,
         "nearby": [
           "Binding Fixed",
           "Restart the battlegroup so game sockets bind to the local IP.",
@@ -26706,7 +27078,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1142,
+        "line": 1155,
         "nearby": [
           "Run the command shown in Doctor manually, then restart the battlegroup.",
           "Clean Docker Build Cache?",
@@ -26741,7 +27113,7 @@
     "Fixing Binding": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1132,
+        "line": 1145,
         "nearby": [
           "Double-check the token and try again.",
           "Fix Binding",
@@ -26765,7 +27137,7 @@
     "Fixing...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1947,
+        "line": 1970,
         "nearby": [
           "Doctor diagnostics look healthy.",
           "Doctor diagnostics have not loaded yet.",
@@ -27367,7 +27739,7 @@
     "Funcom token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1508,
+        "line": 1527,
         "nearby": [
           "Service Restarted Successfully",
           "Paste new token",
@@ -27410,7 +27782,7 @@
     "Funcom token cannot be empty.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1107,
+        "line": 1120,
         "nearby": [
           "Settings Save Failed",
           "Token Save Failed",
@@ -27422,7 +27794,7 @@
     "Funcom Token Change Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1121,
+        "line": 1134,
         "nearby": [
           "Saving Funcom Token...",
           "Restarting Server",
@@ -27431,7 +27803,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1127,
+        "line": 1140,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Double-check the token and try again.",
@@ -27440,7 +27812,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1782,
+        "line": 1805,
         "nearby": [
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
           "Saving Settings",
@@ -27452,7 +27824,7 @@
     "Funcom Token Change Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1837,
+        "line": 1860,
         "nearby": [
           "The Funcom token was changed successfully and the server is up and running.",
           "Restarting Server",
@@ -27464,7 +27836,7 @@
     "Funcom Token Changed Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1819,
+        "line": 1842,
         "nearby": [
           "Restarting Server",
           "Checking Funcom Token",
@@ -27499,7 +27871,7 @@
     "Funcom/FLS": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 197,
+        "line": 199,
         "nearby": [
           "Battlegroup Services",
           "Game Servers",
@@ -27626,6 +27998,30 @@
         ]
       }
     ],
+    "Game Ports": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 232,
+        "nearby": [
+          "Stopped",
+          "Unverified",
+          "Start With Docker",
+          "Enabled"
+        ]
+      }
+    ],
+    "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 203,
+        "nearby": [
+          "The managed Tailscale service is stopped.",
+          "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.",
+          "Use Tailscale for Dune",
+          "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network."
+        ]
+      }
+    ],
     "Game Server Checks": [
       {
         "file": "console/web/src/components/ReadinessTimeline.tsx",
@@ -27651,12 +28047,32 @@
     "Game Servers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 196,
+        "line": 198,
         "nearby": [
           "Messaging",
           "Battlegroup Services",
           "Funcom/FLS",
           "{count0}s ago"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 231,
+        "nearby": [
+          "Saved Local IP",
+          "Automatic",
+          "Not Connected",
+          "Using Tailscale"
+        ]
+      }
+    ],
+    "Game servers are still using Tailscale. Wait for the restart to finish, then check the connection.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 268,
+        "nearby": [
+          "Removing",
+          "Switch the game to another address before disconnecting or removing Tailscale."
         ]
       }
     ],
@@ -27791,7 +28207,7 @@
     "Gateway": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 76,
+        "line": 78,
         "nearby": [
           "them",
           "queued.",
@@ -27833,7 +28249,7 @@
     "Gateway DB monitoring not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1981,
+        "line": 2004,
         "nearby": [
           "Director heartbeat not recently observed",
           "Check Director logs if readiness is unhealthy.",
@@ -28078,7 +28494,7 @@
     "Getting Ready": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2577,
+        "line": 2600,
         "nearby": [
           "Stopped",
           "Needs Review",
@@ -29096,7 +29512,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 434,
+        "line": 436,
         "nearby": [
           "Bases",
           "Vehicles",
@@ -29175,17 +29591,17 @@
     "Health": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 903,
+        "line": 906,
         "nearby": [
-          "Technical details",
           "Manage",
+          "Private Network",
           "Doctor Diagnostics",
           "Restart History"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3025,
+        "line": 3048,
         "nearby": [
           "Ports",
           "Maps"
@@ -29193,7 +29609,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3031,
+        "line": 3054,
         "nearby": [
           "Maps",
           "Unavailable"
@@ -29201,7 +29617,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3038,
+        "line": 3061,
         "nearby": [
           "Unavailable"
         ]
@@ -29284,6 +29700,18 @@
           "Banned",
           "Never",
           "Weeks"
+        ]
+      }
+    ],
+    "Hide Instructions": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 213,
+        "nearby": [
+          "Instructions Copied",
+          "Copy Instructions",
+          "Show Instructions",
+          "Set Up Tailscale"
         ]
       }
     ],
@@ -29387,7 +29815,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 445,
+        "line": 447,
         "nearby": [
           "Admin Tools",
           "Care Package",
@@ -29500,7 +29928,7 @@
     "Host Processor Load": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 824,
+        "line": 826,
         "nearby": [
           "Readiness & Health",
           "CPU Usage",
@@ -29546,7 +29974,7 @@
     "Host Uptime": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 847,
+        "line": 849,
         "nearby": [
           "Waiting for Sample",
           "Uptime",
@@ -29888,6 +30316,18 @@
         ]
       }
     ],
+    "If you signed in, check the Machines page. Only remove a device you can identify as this server.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 164,
+        "nearby": [
+          "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
+          "Tailscale IP",
+          "Remove From Tailscale Account",
+          "Done"
+        ]
+      }
+    ],
     "Ignored by the game": [
       {
         "file": "console/web/src/features/permissions/rosterEditor.tsx",
@@ -29915,7 +30355,7 @@
     "Image Cleanup Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1181,
+        "line": 1194,
         "nearby": [
           "Action completed.",
           "Build Cache Cleanup Failed",
@@ -29924,7 +30364,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1189,
+        "line": 1202,
         "nearby": [
           "Review the task details before trying again.",
           "Build Cache Cleanup Failed",
@@ -30432,7 +30872,7 @@
     "Inactive": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1002,
+        "line": 1007,
         "nearby": [
           "Activating",
           "Deactivating",
@@ -30564,7 +31004,7 @@
     "Info": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2671,
+        "line": 2694,
         "nearby": [
           "Needs Review",
           "Getting Ready",
@@ -30782,6 +31222,18 @@
         ]
       }
     ],
+    "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 136,
+        "nearby": [
+          "Waiting for Connection",
+          "Remove Both",
+          "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
+          "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards."
+        ]
+      }
+    ],
     "Installed": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -30801,6 +31253,18 @@
           "Set Position",
           "Not Installed",
           "Working..."
+        ]
+      }
+    ],
+    "Installing": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 155,
+        "nearby": [
+          "Tailscale",
+          "Let friends join your server over a private network without opening router ports.",
+          "Connecting",
+          "Unavailable"
         ]
       }
     ],
@@ -30927,6 +31391,18 @@
           "Apply Layout",
           "Third Instance",
           "Impact"
+        ]
+      }
+    ],
+    "Instructions Copied": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 212,
+        "nearby": [
+          "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
+          "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.",
+          "Copy Instructions",
+          "Hide Instructions"
         ]
       }
     ],
@@ -31084,6 +31560,18 @@
         ]
       }
     ],
+    "Invite friends": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 209,
+        "nearby": [
+          "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.",
+          "Applying this change restarts running game services and disconnects players on affected maps.",
+          "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
+          "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private."
+        ]
+      }
+    ],
     "IP Monitor": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -31183,7 +31671,7 @@
     "it": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 69,
+        "line": 71,
         "nearby": [
           "queued across all maps. Restarting the battlegroup applies",
           "them",
@@ -32374,7 +32862,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 435,
+        "line": 437,
         "nearby": [
           "Vehicles",
           "Guilds",
@@ -32607,7 +33095,7 @@
     "Last Battlegroup Restart": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 634,
+        "line": 636,
         "nearby": [
           "Battlegroup Status:",
           "Server details are still loading.",
@@ -32617,7 +33105,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1666,
+        "line": 1689,
         "nearby": [
           "Restart History",
           "Show",
@@ -33002,6 +33490,18 @@
         ]
       }
     ],
+    "Let friends join your server over a private network without opening router ports.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 152,
+        "nearby": [
+          "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
+          "Tailscale",
+          "Installing",
+          "Connecting"
+        ]
+      }
+    ],
     "Level": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
@@ -33249,7 +33749,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 431,
+        "line": 433,
         "nearby": [
           "Players",
           "Maps",
@@ -33443,6 +33943,16 @@
           "Loading Care Package",
           "Loading Database",
           "Loading Storage"
+        ]
+      }
+    ],
+    "Loading addresses…": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 87,
+        "nearby": [
+          "Could not load local addresses. Try refreshing.",
+          "Reconnect the interface and refresh, or choose Automatic."
         ]
       }
     ],
@@ -34265,7 +34775,7 @@
     "Loading Restart History…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1685,
+        "line": 1708,
         "nearby": [
           "Refresh",
           "Clear History",
@@ -34743,7 +35253,7 @@
     "Local": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1549,
+        "line": 1573,
         "nearby": [
           "Mode",
           "Public",
@@ -34760,6 +35270,16 @@
         "file": "console/web/src/lib/logTime.ts",
         "line": 8,
         "nearby": []
+      }
+    ],
+    "Local IP": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 66,
+        "nearby": [
+          "About Local IP",
+          "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address."
+        ]
       }
     ],
     "Local network mode needs no port forwarding. Keep this list for when you go public.": [
@@ -34989,7 +35509,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 447,
+        "line": 449,
         "nearby": [
           "Home",
           "Server Control",
@@ -35124,12 +35644,24 @@
     "Manage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 902,
+        "line": 904,
         "nearby": [
           "0 B",
           "Technical details",
-          "Health",
-          "Doctor Diagnostics"
+          "Private Network",
+          "Health"
+        ]
+      }
+    ],
+    "Managed on Host": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 11,
+        "nearby": [
+          "Approval Required",
+          "Connected",
+          "Stopped",
+          "Needs Attention"
         ]
       }
     ],
@@ -35648,7 +36180,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1673,
+        "line": 1696,
         "nearby": [
           "All Restarts",
           "Battlegroup",
@@ -35658,7 +36190,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3005,
+        "line": 3028,
         "nearby": [
           "Containers",
           "Ports",
@@ -35687,7 +36219,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 430,
+        "line": 432,
         "nearby": [
           "Addons",
           "Players",
@@ -36147,7 +36679,7 @@
     "Memory": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 827,
+        "line": 829,
         "nearby": [
           "CPU Usage",
           "Host Processor Load",
@@ -36611,7 +37143,7 @@
     "Messaging": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 194,
+        "line": 196,
         "nearby": [
           "Stopping services, then starting them again.",
           "Database",
@@ -36727,7 +37259,7 @@
     "Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1547,
+        "line": 1571,
         "nearby": [
           "Server Settings",
           "Current Server Title",
@@ -36737,7 +37269,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2158,
+        "line": 2181,
         "nearby": [
           "Title",
           "Region",
@@ -37196,6 +37728,18 @@
         ]
       }
     ],
+    "Needs Attention": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 11,
+        "nearby": [
+          "Managed on Host",
+          "Stopped",
+          "Starting",
+          "Waiting for Connection"
+        ]
+      }
+    ],
     "Needs repair: purchased, {count0} pieces are missing their unlock": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
@@ -37246,7 +37790,7 @@
     "Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2570,
+        "line": 2593,
         "nearby": [
           "Starting",
           "Stopped",
@@ -37256,7 +37800,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2747,
+        "line": 2770,
         "nearby": [
           "Server status is unavailable.",
           "Unknown"
@@ -37264,35 +37808,35 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2816,
+        "line": 2839,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2817,
+        "line": 2840,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2828,
+        "line": 2851,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2833,
+        "line": 2856,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2855,
+        "line": 2878,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -37300,7 +37844,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2886,
+        "line": 2909,
         "nearby": [
           "Unknown",
           "{count0} of {count1}",
@@ -37310,7 +37854,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2895,
+        "line": 2918,
         "nearby": [
           "Warming",
           "Waiting",
@@ -37320,7 +37864,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2918,
+        "line": 2941,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -37328,14 +37872,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2927,
+        "line": 2950,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2935,
+        "line": 2958,
         "nearby": [
           "Unknown"
         ]
@@ -37684,7 +38228,7 @@
     "Next": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1707,
+        "line": 1730,
         "nearby": [
           "Page",
           "of",
@@ -38097,7 +38641,7 @@
     "No Changes to Save": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1065,
+        "line": 1074,
         "nearby": [
           "Settings Save Failed",
           "Server title cannot be empty.",
@@ -38679,7 +39223,7 @@
     "No Matching Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1686,
+        "line": 1709,
         "nearby": [
           "Clear History",
           "Loading Restart History…",
@@ -38691,7 +39235,7 @@
     "No matching restarts have been recorded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1686,
+        "line": 1709,
         "nearby": [
           "Loading Restart History…",
           "No Matching Restarts",
@@ -39812,6 +40356,18 @@
         ]
       }
     ],
+    "Not Connected": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 231,
+        "nearby": [
+          "Automatic",
+          "Game Servers",
+          "Using Tailscale",
+          "Different Address"
+        ]
+      }
+    ],
     "Not Enough Disk Space": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
@@ -39879,7 +40435,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 995,
+        "line": 1000,
         "nearby": [
           "Doctor Diagnostics",
           "Restart History",
@@ -39889,7 +40445,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2217,
+        "line": 2240,
         "nearby": [
           "Battlegroup",
           "Population",
@@ -39964,6 +40520,14 @@
           "Working...",
           "Remove"
         ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 10,
+        "nearby": [
+          "Sign In Required",
+          "Disconnected"
+        ]
       }
     ],
     "Not purchased": [
@@ -40013,7 +40577,7 @@
     "Not Recorded Yet": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 635,
+        "line": 637,
         "nearby": [
           "Server details are still loading.",
           "Last Battlegroup Restart",
@@ -40347,7 +40911,7 @@
     "of": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1700,
+        "line": 1723,
         "nearby": [
           "Partition",
           "Showing",
@@ -40357,7 +40921,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1706,
+        "line": 1729,
         "nearby": [
           "Previous",
           "Page",
@@ -40481,7 +41045,7 @@
     "OFF": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1602,
+        "line": 1625,
         "nearby": [
           "Saving",
           "ON",
@@ -40748,7 +41312,7 @@
     "ON": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1602,
+        "line": 1625,
         "nearby": [
           "Automatic Cleanup",
           "Saving",
@@ -41098,6 +41662,18 @@
         ]
       }
     ],
+    "Only the device at": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 246,
+        "nearby": [
+          "Tailscale removed from this server and your account.",
+          "Also remove this device from my Tailscale account",
+          "will be removed. Friends will need a new invitation.",
+          "The Console will use the API token configured on this server."
+        ]
+      }
+    ],
     "Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
@@ -41327,6 +41903,18 @@
         ]
       }
     ],
+    "Open Tailscale Sign-In": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 190,
+        "nearby": [
+          "Use the account you want to manage this server with. Your password stays with Tailscale.",
+          "Scan to sign in to Tailscale",
+          "Open the link or scan the code on your phone. Keep both private. This page updates after approval.",
+          "Approve this machine in the Tailscale dashboard. This page checks automatically."
+        ]
+      }
+    ],
     "Open the Console Now": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -41339,15 +41927,39 @@
         ]
       }
     ],
+    "Open the link or scan the code on your phone. Keep both private. This page updates after approval.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 191,
+        "nearby": [
+          "Scan to sign in to Tailscale",
+          "Open Tailscale Sign-In",
+          "Approve this machine in the Tailscale dashboard. This page checks automatically.",
+          "Reconnect Tailscale to use this server’s private address again."
+        ]
+      }
+    ],
     "Open the relevant service logs for recent context.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2007,
+        "line": 2030,
         "nearby": [
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
           "Diagnostic Warning",
           "Token Mismatch Detected",
           "Overall"
+        ]
+      }
+    ],
+    "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 210,
+        "nearby": [
+          "Applying this change restarts running game services and disconnects players on affected maps.",
+          "Invite friends",
+          "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.",
+          "Instructions Copied"
         ]
       }
     ],
@@ -41639,7 +42251,7 @@
     "Overall": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2155,
+        "line": 2178,
         "nearby": [
           "Open the relevant service logs for recent context.",
           "Token Mismatch Detected",
@@ -41751,7 +42363,7 @@
     "Overmap": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 80,
+        "line": 82,
         "nearby": [
           "Text Router",
           "Survival 1",
@@ -42268,7 +42880,7 @@
     "Page": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1706,
+        "line": 1729,
         "nearby": [
           "Rows",
           "Previous",
@@ -42450,7 +43062,7 @@
     "Partition": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1692,
+        "line": 1715,
         "nearby": [
           "Duration",
           "Result",
@@ -42898,7 +43510,7 @@
     "Paste new token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1508,
+        "line": 1527,
         "nearby": [
           "Service Restarted Successfully",
           "Funcom token",
@@ -43203,7 +43815,7 @@
     "Performance": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 851,
+        "line": 853,
         "nearby": [
           "Uptime",
           "Host Uptime",
@@ -44027,7 +44639,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 429,
+        "line": 431,
         "nearby": [
           "Care Package",
           "Addons",
@@ -44206,7 +44818,7 @@
     "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1847,
+        "line": 1870,
         "nearby": [
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
           "Authorization Failed"
@@ -44214,7 +44826,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1856,
+        "line": 1879,
         "nearby": [
           "Authorization Failed",
           "Unset",
@@ -44279,7 +44891,7 @@
     "Population": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2161,
+        "line": 2184,
         "nearby": [
           "Server IP",
           "Battlegroup",
@@ -44335,7 +44947,7 @@
     "Ports": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2983,
+        "line": 3006,
         "nearby": [
           "Needs Review",
           "Containers",
@@ -44444,7 +45056,7 @@
     "Postgres": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 83,
+        "line": 85,
         "nearby": [
           "RabbitMQ Admin",
           "RabbitMQ Game",
@@ -44837,7 +45449,7 @@
     "Previous": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1705,
+        "line": 1728,
         "nearby": [
           "of",
           "Rows",
@@ -45094,6 +45706,50 @@
         ]
       }
     ],
+    "Private Network": [
+      {
+        "file": "console/web/src/features/server/ServerPanels.tsx",
+        "line": 905,
+        "nearby": [
+          "Technical details",
+          "Manage",
+          "Health",
+          "Doctor Diagnostics"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/ServerPanels.tsx",
+        "line": 1540,
+        "nearby": [
+          "Server Control",
+          "Server Control sections",
+          "Battlegroup & Service Controls",
+          "Start"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 71,
+        "nearby": [
+          "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address.",
+          "Unavailable",
+          "Automatic",
+          "Refresh Local IP Addresses"
+        ]
+      }
+    ],
+    "Private Network Setup": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 172,
+        "nearby": [
+          "Remove From Tailscale Account",
+          "Done",
+          "Complete",
+          "Connect this server"
+        ]
+      }
+    ],
     "Probe Eligibility": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -45283,7 +45939,7 @@
     "Public": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1548,
+        "line": 1572,
         "nearby": [
           "Current Server Title",
           "Mode",
@@ -45326,7 +45982,7 @@
     "Public IP bind detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1969,
+        "line": 1992,
         "nearby": [
           "Clean Build Cache",
           "Diagnostic Note",
@@ -45921,7 +46577,7 @@
     "queued across all maps. Restarting the battlegroup applies": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 69,
+        "line": 71,
         "nearby": [
           "it",
           "them"
@@ -45996,7 +46652,7 @@
     "queued.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 69,
+        "line": 71,
         "nearby": [
           "it",
           "them",
@@ -46020,7 +46676,7 @@
     "RabbitMQ Admin": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 81,
+        "line": 83,
         "nearby": [
           "Survival 1",
           "Overmap",
@@ -46072,7 +46728,7 @@
     "RabbitMQ Game": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 82,
+        "line": 84,
         "nearby": [
           "Overmap",
           "RabbitMQ Admin",
@@ -46293,7 +46949,7 @@
     "Readiness & Health": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Battlegroup",
           "Readiness and health",
@@ -46305,7 +46961,7 @@
     "Readiness and health": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 764,
+        "line": 766,
         "nearby": [
           "Server IP",
           "Battlegroup",
@@ -46341,7 +46997,7 @@
     "Readiness is unavailable right now. The server may be starting, stopping, or stopped.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2725,
+        "line": 2748,
         "nearby": [
           "Stopped",
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
@@ -46365,7 +47021,7 @@
     "Ready": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 708,
+        "line": 710,
         "nearby": [
           "Stop",
           "Restart Battlegroup",
@@ -46375,7 +47031,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3131,
+        "line": 3154,
         "nearby": [
           "Failed",
           "Attention Needed",
@@ -46488,7 +47144,7 @@
     "Reason": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "Target",
           "Source",
@@ -46715,6 +47371,41 @@
           ". Leave empty to use inherited or game defaults.",
           "Above Funcom's recommended range. Higher values may increase server and client load.",
           "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior."
+        ]
+      }
+    ],
+    "Reconnect": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 221,
+        "nearby": [
+          "Start Tailscale",
+          "Sign In With Tailscale",
+          "Apply and Restart",
+          "Switch to Automatic"
+        ]
+      }
+    ],
+    "Reconnect Tailscale to use this server’s private address again.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 196,
+        "nearby": [
+          "Open the link or scan the code on your phone. Keep both private. This page updates after approval.",
+          "Approve this machine in the Tailscale dashboard. This page checks automatically.",
+          "Tailscale is installed outside the Console. Manage its connection and access rules on the host.",
+          "Connect Tailscale on the server, then check again."
+        ]
+      }
+    ],
+    "Reconnect the interface and refresh, or choose Automatic.": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 86,
+        "nearby": [
+          "Refresh Local IP Addresses",
+          "Could not load local addresses. Try refreshing.",
+          "Loading addresses…"
         ]
       }
     ],
@@ -47014,7 +47705,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1527,
+        "line": 1551,
         "nearby": [
           "Stop",
           "Restart Battlegroup",
@@ -47369,7 +48060,7 @@
     "Refresh": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1677,
+        "line": 1700,
         "nearby": [
           "Maps",
           "Services",
@@ -47587,6 +48278,17 @@
         ]
       }
     ],
+    "Refresh Local IP Addresses": [
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 82,
+        "nearby": [
+          "Private Network",
+          "Automatic",
+          "Could not load local addresses. Try refreshing."
+        ]
+      }
+    ],
     "Refresh Log (Dry-Run)": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -47666,7 +48368,7 @@
     "Refresh Status": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 639,
+        "line": 641,
         "nearby": [
           "Last Battlegroup Restart",
           "Not Recorded Yet",
@@ -47710,7 +48412,7 @@
     "Refreshing": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 639,
+        "line": 641,
         "nearby": [
           "Not Recorded Yet",
           "Refresh Status",
@@ -47754,7 +48456,7 @@
     "Refreshing Server Status": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1090,
+        "line": 1101,
         "nearby": [
           "Saving Settings",
           "Settings Saved — Battlegroup Restart Required",
@@ -47799,7 +48501,7 @@
     "Region": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2157,
+        "line": 2180,
         "nearby": [
           "Overall",
           "Title",
@@ -48260,6 +48962,18 @@
         ]
       }
     ],
+    "Remove Both": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 131,
+        "nearby": [
+          "Starting",
+          "Waiting for Connection",
+          "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.",
+          "Disconnect this server from Tailscale? Anyone using this connection will lose access."
+        ]
+      }
+    ],
     "Remove from guild": [
       {
         "file": "console/web/src/features/guilds/GuildsPanel.tsx",
@@ -48269,6 +48983,18 @@
           "Promote another member before removing the leader",
           "Cannot remove the leader",
           "Add Member to"
+        ]
+      }
+    ],
+    "Remove From Server and Account": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 263,
+        "nearby": [
+          "Check Connection",
+          "Disconnect",
+          "Remove Tailscale",
+          "Removing"
         ]
       }
     ],
@@ -48291,6 +49017,18 @@
           "Delete Stored Item",
           "Delete",
           "Remove"
+        ]
+      }
+    ],
+    "Remove From Tailscale Account": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 167,
+        "nearby": [
+          "Tailscale IP",
+          "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
+          "Done",
+          "Private Network Setup"
         ]
       }
     ],
@@ -48396,6 +49134,30 @@
         ]
       }
     ],
+    "Remove Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 263,
+        "nearby": [
+          "Disconnect",
+          "Remove From Server and Account",
+          "Removing",
+          "Switch the game to another address before disconnecting or removing Tailscale."
+        ]
+      }
+    ],
+    "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 138,
+        "nearby": [
+          "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.",
+          "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
+          "Tailscale",
+          "Let friends join your server over a private network without opening router ports."
+        ]
+      }
+    ],
     "Remove Terminals": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -48431,7 +49193,7 @@
     "Removes unused Docker images and build cache across this host every seven days while the Console is running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1605,
+        "line": 1628,
         "nearby": [
           "ON",
           "OFF",
@@ -48441,6 +49203,16 @@
       }
     ],
     "Removing": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 262,
+        "nearby": [
+          "Remove From Server and Account",
+          "Remove Tailscale",
+          "Switch the game to another address before disconnecting or removing Tailscale.",
+          "Game servers are still using Tailscale. Wait for the restart to finish, then check the connection."
+        ]
+      },
       {
         "file": "console/web/src/features/vehicles/VehicleStorageOverlay.tsx",
         "line": 197,
@@ -48489,7 +49261,7 @@
     "Removing unused Docker build cache.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1164,
+        "line": 1177,
         "nearby": [
           "Cleaning Docker Build Cache",
           "Clean Images",
@@ -49566,7 +50338,7 @@
     "Restart Battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 642,
+        "line": 644,
         "nearby": [
           "Start",
           "Stop",
@@ -49576,7 +50348,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1526,
+        "line": 1550,
         "nearby": [
           "Start",
           "Stop",
@@ -49620,7 +50392,7 @@
     "Restart command finished. Waiting for services to become ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 104,
+        "line": 106,
         "nearby": [
           "Services reported ready once. Confirming they stay ready.",
           "Waiting for Battlegroup Readiness",
@@ -49632,7 +50404,7 @@
     "Restart Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1306,
+        "line": 1319,
         "nearby": [
           "Restart queued",
           "Service Restarted Successfully",
@@ -49641,7 +50413,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1312,
+        "line": 1325,
         "nearby": [
           "Restarting",
           "Schedule Save Failed",
@@ -49664,7 +50436,7 @@
     "Restart History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 905,
+        "line": 908,
         "nearby": [
           "Health",
           "Doctor Diagnostics",
@@ -49674,7 +50446,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1663,
+        "line": 1686,
         "nearby": [
           "Clear Restart History?",
           "Clear Restart History",
@@ -49683,7 +50455,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1665,
+        "line": 1688,
         "nearby": [
           "Clear Restart History",
           "Last Battlegroup Restart",
@@ -49841,7 +50613,7 @@
     "Restart queued": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 345,
+        "line": 347,
         "nearby": [
           "Battlegroup Restart Failed",
           "battlegroup",
@@ -49851,7 +50623,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1237,
+        "line": 1250,
         "nearby": [
           "Battlegroup Restart Failed",
           "battlegroup",
@@ -49860,7 +50632,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1294,
+        "line": 1307,
         "nearby": [
           "Restarting",
           "Service Restarted Successfully",
@@ -49957,7 +50729,7 @@
     "Restart Service": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1532,
+        "line": 1556,
         "nearby": [
           "Restart Battlegroup",
           "Redeploy",
@@ -49966,7 +50738,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1535,
+        "line": 1559,
         "nearby": [
           "Redeploy",
           "Server Settings",
@@ -49989,7 +50761,7 @@
     "Restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1139,
+        "line": 1152,
         "nearby": [
           "Fixing Binding",
           "Binding Fixed",
@@ -50059,7 +50831,7 @@
     "Restarting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1288,
+        "line": 1301,
         "nearby": [
           "battlegroup",
           "Restart queued",
@@ -50068,7 +50840,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1308,
+        "line": 1321,
         "nearby": [
           "Service Restarted Successfully",
           "Restart Failed",
@@ -50109,7 +50881,7 @@
     "Restarting Battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 105,
+        "line": 107,
         "nearby": [
           "Waiting for Battlegroup Readiness",
           "Restart command finished. Waiting for services to become ready.",
@@ -50142,7 +50914,7 @@
     "Restarting Server": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1117,
+        "line": 1130,
         "nearby": [
           "Funcom token cannot be empty.",
           "Saving Funcom Token...",
@@ -50152,7 +50924,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1796,
+        "line": 1819,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Checking Funcom Token",
@@ -50161,7 +50933,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1827,
+        "line": 1850,
         "nearby": [
           "Funcom Token Changed Successfully",
           "The Funcom token was changed successfully and the server is up and running.",
@@ -50841,7 +51613,7 @@
     "Result": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "Reason",
           "Duration",
@@ -51111,7 +51883,7 @@
     "Retry Status Check": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 568,
+        "line": 570,
         "nearby": [
           "This may take a few seconds while Docker and Dune complete their health checks.",
           "Server Status Unavailable",
@@ -51278,7 +52050,7 @@
     "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1989,
+        "line": 2012,
         "nearby": [
           "Check Gateway logs if readiness is unhealthy.",
           "Advertised IP Warning",
@@ -51290,7 +52062,7 @@
     "Review the task details before trying again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1182,
+        "line": 1195,
         "nearby": [
           "Build Cache Cleanup Failed",
           "Image Cleanup Failed"
@@ -51462,7 +52234,7 @@
     "Rows": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1702,
+        "line": 1725,
         "nearby": [
           "Showing",
           "of",
@@ -51873,7 +52645,7 @@
     "Run the command shown in Doctor manually, then restart the battlegroup.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1140,
+        "line": 1153,
         "nearby": [
           "Restart the battlegroup so game sockets bind to the local IP.",
           "Fix Failed",
@@ -51914,6 +52686,18 @@
           "Refreshing generated map catalogs.",
           "Detecting updated image versions.",
           "Loading updated game container images."
+        ]
+      }
+    ],
+    "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 182,
+        "nearby": [
+          "Complete",
+          "Connect this server",
+          "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.",
+          "Sign in to Tailscale"
         ]
       }
     ],
@@ -52806,7 +53590,7 @@
     "Save Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1552,
+        "line": 1577,
         "nearby": [
           "Public",
           "Local",
@@ -52883,7 +53667,7 @@
     "Save Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1509,
+        "line": 1528,
         "nearby": [
           "Funcom token",
           "Paste new token",
@@ -53000,6 +53784,18 @@
         ]
       }
     ],
+    "Saved Local IP": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 230,
+        "nearby": [
+          "Tailscale Dashboard",
+          "Tailscale IP",
+          "Automatic",
+          "Game Servers"
+        ]
+      }
+    ],
     "Saved Map Data": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -53039,7 +53835,7 @@
     "Saving": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1602,
+        "line": 1625,
         "nearby": [
           "Automatic Docker Cleanup",
           "Automatic Cleanup",
@@ -53181,7 +53977,7 @@
     "Saving Funcom Token...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1112,
+        "line": 1125,
         "nearby": [
           "Token Save Failed",
           "Funcom token cannot be empty.",
@@ -53285,7 +54081,7 @@
     "Saving Schedule": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1335,
+        "line": 1348,
         "nearby": [
           "Schedule Save Failed",
           "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
@@ -53341,7 +54137,7 @@
     "Saving Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1073,
+        "line": 1083,
         "nearby": [
           "Server title cannot be empty.",
           "No Changes to Save",
@@ -53351,9 +54147,9 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1770,
+        "line": 1793,
         "nearby": [
-          "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
+          "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
           "Funcom Token Change Failed",
           "The token was saved, but the server restart failed. Check the task details and try again."
@@ -53616,10 +54412,22 @@
         ]
       }
     ],
+    "Scan to sign in to Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 189,
+        "nearby": [
+          "Sign in to Tailscale",
+          "Use the account you want to manage this server with. Your password stays with Tailscale.",
+          "Open Tailscale Sign-In",
+          "Open the link or scan the code on your phone. Keep both private. This page updates after approval."
+        ]
+      }
+    ],
     "Scanning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1935,
+        "line": 1958,
         "nearby": [
           "Unset",
           "Doctor Diagnostics",
@@ -53715,7 +54523,7 @@
     "Schedule Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1331,
+        "line": 1344,
         "nearby": [
           "Restarting",
           "Restart Failed",
@@ -53725,7 +54533,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1351,
+        "line": 1364,
         "nearby": [
           "Schedule Saved Successfully",
           "Timer Install Failed",
@@ -53734,7 +54542,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1354,
+        "line": 1367,
         "nearby": [
           "Timer Install Failed",
           "Service Restarted Successfully"
@@ -53791,7 +54599,7 @@
     "Schedule Saved Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1350,
+        "line": 1363,
         "nearby": [
           "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Saving Schedule",
@@ -55512,6 +56320,18 @@
         ]
       }
     ],
+    "Server check complete. A player joining from another network is the final connection test.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 237,
+        "nearby": [
+          "Start With Docker",
+          "Enabled",
+          "Tailscale removed from this server and your account.",
+          "Also remove this device from my Tailscale account"
+        ]
+      }
+    ],
     "Server Control": [
       {
         "file": "console/web/src/App.tsx",
@@ -55525,12 +56345,12 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1518,
+        "line": 1537,
         "nearby": [
           "Paste new token",
           "Save Token",
           "Server Control sections",
-          "Battlegroup & Service Controls"
+          "Private Network"
         ]
       },
       {
@@ -55544,7 +56364,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 446,
+        "line": 448,
         "nearby": [
           "Care Package",
           "Home",
@@ -55556,12 +56376,12 @@
     "Server Control sections": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1519,
+        "line": 1538,
         "nearby": [
           "Save Token",
           "Server Control",
-          "Battlegroup & Service Controls",
-          "Start"
+          "Private Network",
+          "Battlegroup & Service Controls"
         ]
       }
     ],
@@ -55580,7 +56400,7 @@
     "Server details are still loading.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 622,
+        "line": 624,
         "nearby": [
           "Server Overview",
           "Battlegroup Status:",
@@ -55679,7 +56499,7 @@
     "Server IP": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 714,
+        "line": 716,
         "nearby": [
           "Restart Battlegroup",
           "Ready",
@@ -55689,7 +56509,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2159,
+        "line": 2182,
         "nearby": [
           "Region",
           "Mode",
@@ -55770,7 +56590,7 @@
     "Server Overview": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 591,
+        "line": 593,
         "nearby": [
           "Server Status Unavailable",
           "Retry Status Check",
@@ -55805,7 +56625,7 @@
     "Server Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1544,
+        "line": 1568,
         "nearby": [
           "Restart Service",
           "Current Server Title",
@@ -55852,7 +56672,7 @@
     "Server status is unavailable.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2727,
+        "line": 2750,
         "nearby": [
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
@@ -55864,7 +56684,7 @@
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2726,
+        "line": 2749,
         "nearby": [
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
@@ -55876,7 +56696,7 @@
     "Server Status Unavailable": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 566,
+        "line": 568,
         "nearby": [
           "Checking system readiness...",
           "This may take a few seconds while Docker and Dune complete their health checks.",
@@ -55900,7 +56720,7 @@
     "Server title cannot be empty.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1057,
+        "line": 1065,
         "nearby": [
           "Inactive",
           "Settings Save Failed",
@@ -56026,7 +56846,7 @@
     "Service Restarted Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1303,
+        "line": 1316,
         "nearby": [
           "Restarting",
           "Restart queued",
@@ -56035,7 +56855,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1461,
+        "line": 1474,
         "nearby": [
           "Schedule Save Failed",
           "Funcom token"
@@ -56043,7 +56863,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1473,
+        "line": 1486,
         "nearby": [
           "Schedule Save Failed",
           "Funcom token",
@@ -56066,7 +56886,7 @@
     "Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1674,
+        "line": 1697,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -56117,7 +56937,7 @@
     "Services reported ready once. Confirming they stay ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 99,
+        "line": 101,
         "nearby": [
           "Stopping battlegroup services.",
           "Finalizing Startup",
@@ -56127,7 +56947,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 103,
+        "line": 105,
         "nearby": [
           "Starting battlegroup services.",
           "Finalizing Battlegroup Restart",
@@ -56384,6 +57204,18 @@
         ]
       }
     ],
+    "Set Up Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 218,
+        "nearby": [
+          "Hide Instructions",
+          "Show Instructions",
+          "Start Tailscale",
+          "Sign In With Tailscale"
+        ]
+      }
+    ],
     "sets — added to the current ones)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -56479,7 +57311,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 452,
+        "line": 454,
         "nearby": [
           "Updates",
           "Chat",
@@ -56542,7 +57374,7 @@
     "Settings Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1057,
+        "line": 1065,
         "nearby": [
           "Deactivating",
           "Inactive",
@@ -56552,7 +57384,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1099,
+        "line": 1112,
         "nearby": [
           "Settings Saved — Battlegroup Restart Required",
           "Settings Saved Successfully",
@@ -56561,7 +57393,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1101,
+        "line": 1114,
         "nearby": [
           "Settings Saved Successfully",
           "Token Save Failed",
@@ -56572,7 +57404,7 @@
     "Settings Saved — Battlegroup Restart Required": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1078,
+        "line": 1088,
         "nearby": [
           "No Changes to Save",
           "Saving Settings",
@@ -56581,7 +57413,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1098,
+        "line": 1111,
         "nearby": [
           "Refreshing Server Status",
           "Settings Saved Successfully",
@@ -56592,7 +57424,7 @@
     "Settings Saved Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1098,
+        "line": 1111,
         "nearby": [
           "Refreshing Server Status",
           "Settings Saved — Battlegroup Restart Required",
@@ -56739,7 +57571,7 @@
     "Show": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1670,
+        "line": 1693,
         "nearby": [
           "Restart History",
           "Last Battlegroup Restart",
@@ -56901,10 +57733,22 @@
         ]
       }
     ],
+    "Show Instructions": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 213,
+        "nearby": [
+          "Copy Instructions",
+          "Hide Instructions",
+          "Set Up Tailscale",
+          "Start Tailscale"
+        ]
+      }
+    ],
     "Showing": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1700,
+        "line": 1723,
         "nearby": [
           "Result",
           "Partition",
@@ -57370,6 +58214,41 @@
           "Your browser login session expired.",
           "Dune Docker Console",
           "Loading Console"
+        ]
+      }
+    ],
+    "Sign In Required": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 10,
+        "nearby": [
+          "Not Installed",
+          "Disconnected",
+          "Approval Required"
+        ]
+      }
+    ],
+    "Sign in to Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 186,
+        "nearby": [
+          "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.",
+          "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.",
+          "Use the account you want to manage this server with. Your password stays with Tailscale.",
+          "Scan to sign in to Tailscale"
+        ]
+      }
+    ],
+    "Sign In With Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 220,
+        "nearby": [
+          "Set Up Tailscale",
+          "Start Tailscale",
+          "Reconnect",
+          "Apply and Restart"
         ]
       }
     ],
@@ -57978,7 +58857,7 @@
     "Source": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "Type",
           "Target",
@@ -58451,7 +59330,7 @@
     "Start": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 640,
+        "line": 642,
         "nearby": [
           "Refreshing",
           "Battlegroup is already running.",
@@ -58461,9 +59340,9 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1524,
+        "line": 1548,
         "nearby": [
-          "Server Control sections",
+          "Private Network",
           "Battlegroup & Service Controls",
           "Stop",
           "Restart Battlegroup"
@@ -58497,7 +59376,7 @@
     "Start command finished. Waiting for services to become ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 100,
+        "line": 102,
         "nearby": [
           "Services reported ready once. Confirming they stay ready.",
           "Waiting for Server Readiness",
@@ -58578,6 +59457,18 @@
         ]
       }
     ],
+    "Start Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 219,
+        "nearby": [
+          "Show Instructions",
+          "Set Up Tailscale",
+          "Sign In With Tailscale",
+          "Reconnect"
+        ]
+      }
+    ],
     "Start typing to search…": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
@@ -58590,10 +59481,22 @@
         ]
       }
     ],
+    "Start With Docker": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 233,
+        "nearby": [
+          "Unverified",
+          "Game Ports",
+          "Enabled",
+          "Server check complete. A player joining from another network is the final connection test."
+        ]
+      }
+    ],
     "Starting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 101,
+        "line": 103,
         "nearby": [
           "Waiting for Server Readiness",
           "Start command finished. Waiting for services to become ready.",
@@ -58603,12 +59506,22 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2562,
+        "line": 2585,
         "nearby": [
           "Population",
           "Not Installed",
           "Stopped",
           "Needs Review"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 12,
+        "nearby": [
+          "Stopped",
+          "Needs Attention",
+          "Waiting for Connection",
+          "Remove Both"
         ]
       },
       {
@@ -58635,7 +59548,7 @@
     "Starting battlegroup services.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 101,
+        "line": 103,
         "nearby": [
           "Start command finished. Waiting for services to become ready.",
           "Starting",
@@ -59005,7 +59918,7 @@
     "Stop": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 641,
+        "line": 643,
         "nearby": [
           "Battlegroup is already running.",
           "Start",
@@ -59015,7 +59928,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1525,
+        "line": 1549,
         "nearby": [
           "Battlegroup & Service Controls",
           "Start",
@@ -59051,7 +59964,7 @@
     "Stopped": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2569,
+        "line": 2592,
         "nearby": [
           "Not Installed",
           "Starting",
@@ -59061,7 +59974,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2690,
+        "line": 2713,
         "nearby": [
           "Failed",
           "Warming",
@@ -59078,6 +59991,26 @@
         ]
       },
       {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 11,
+        "nearby": [
+          "Connected",
+          "Managed on Host",
+          "Needs Attention",
+          "Starting"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 231,
+        "nearby": [
+          "Using Tailscale",
+          "Different Address",
+          "Unverified",
+          "Game Ports"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 11,
         "nearby": [
@@ -59091,7 +60024,7 @@
     "Stopping": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 97,
+        "line": 99,
         "nearby": [
           "RabbitMQ Game",
           "Postgres",
@@ -59113,7 +60046,7 @@
     "Stopping battlegroup services.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 97,
+        "line": 99,
         "nearby": [
           "Postgres",
           "Stopping",
@@ -59159,7 +60092,7 @@
     "Stopping services, then starting them again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 105,
+        "line": 107,
         "nearby": [
           "Restart command finished. Waiting for services to become ready.",
           "Restarting Battlegroup",
@@ -59537,7 +60470,7 @@
     "Survival 1": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 79,
+        "line": 81,
         "nearby": [
           "Director",
           "Text Router",
@@ -59657,6 +60590,41 @@
           "GB",
           "About host swappiness",
           "Controls how readily Linux considers swapping. This is a host-wide kernel setting, not a per-container value. The default is 10."
+        ]
+      }
+    ],
+    "Switch the game to another address before disconnecting or removing Tailscale.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 267,
+        "nearby": [
+          "Remove Tailscale",
+          "Removing",
+          "Game servers are still using Tailscale. Wait for the restart to finish, then check the connection."
+        ]
+      }
+    ],
+    "Switch to Automatic": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 223,
+        "nearby": [
+          "Reconnect",
+          "Apply and Restart",
+          "Tailscale Dashboard",
+          "Tailscale IP"
+        ]
+      }
+    ],
+    "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 206,
+        "nearby": [
+          "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
+          "Use Tailscale for Dune",
+          "Applying this change restarts running game services and disconnects players on affected maps.",
+          "Invite friends"
         ]
       }
     ],
@@ -59973,6 +60941,100 @@
         ]
       }
     ],
+    "Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 151,
+        "nearby": [
+          "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
+          "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
+          "Let friends join your server over a private network without opening router ports.",
+          "Installing"
+        ]
+      }
+    ],
+    "Tailscale API Access Token": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 248,
+        "nearby": [
+          "will be removed. Friends will need a new invitation.",
+          "The Console will use the API token configured on this server.",
+          "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.",
+          "Create API Access Token"
+        ]
+      }
+    ],
+    "Tailscale Dashboard": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 224,
+        "nearby": [
+          "Apply and Restart",
+          "Switch to Automatic",
+          "Tailscale IP",
+          "Saved Local IP"
+        ]
+      }
+    ],
+    "Tailscale IP": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 163,
+        "nearby": [
+          "Tailscale removed from this server.",
+          "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
+          "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
+          "Remove From Tailscale Account"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 229,
+        "nearby": [
+          "Switch to Automatic",
+          "Tailscale Dashboard",
+          "Saved Local IP",
+          "Automatic"
+        ]
+      }
+    ],
+    "Tailscale is installed outside the Console. Manage its connection and access rules on the host.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 197,
+        "nearby": [
+          "Approve this machine in the Tailscale dashboard. This page checks automatically.",
+          "Reconnect Tailscale to use this server’s private address again.",
+          "Connect Tailscale on the server, then check again.",
+          "Waiting for Tailscale to come online with an active IPv4 address."
+        ]
+      }
+    ],
+    "Tailscale removed from this server and your account.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 238,
+        "nearby": [
+          "Enabled",
+          "Server check complete. A player joining from another network is the final connection test.",
+          "Also remove this device from my Tailscale account",
+          "Only the device at"
+        ]
+      }
+    ],
+    "Tailscale removed from this server.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 160,
+        "nearby": [
+          "Unavailable",
+          "Checking",
+          "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
+          "Tailscale IP"
+        ]
+      }
+    ],
     "Tank": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -59998,7 +61060,7 @@
     "Target": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "Completed",
           "Type",
@@ -60075,12 +61137,12 @@
     "Technical details": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 896,
+        "line": 898,
         "nearby": [
           "Performance",
           "0 B",
           "Manage",
-          "Health"
+          "Private Network"
         ]
       },
       {
@@ -60578,7 +61640,7 @@
     "Text Router": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 78,
+        "line": 80,
         "nearby": [
           "Gateway",
           "Director",
@@ -60972,6 +62034,18 @@
         ]
       }
     ],
+    "The Console will use the API token configured on this server.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 247,
+        "nearby": [
+          "Only the device at",
+          "will be removed. Friends will need a new invitation.",
+          "Tailscale API Access Token",
+          "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use."
+        ]
+      }
+    ],
     "The container/server is up, but travel should wait until farm readiness is true.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -61138,7 +62212,7 @@
     "The Funcom token was changed successfully and the server is up and running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1820,
+        "line": 1843,
         "nearby": [
           "Checking Funcom Token",
           "Funcom Token Changed Successfully",
@@ -61405,6 +62479,18 @@
           "Changing your password signs you out of this browser and all other Console sessions.",
           ". Update the environment value to change it.",
           "Current Password"
+        ]
+      }
+    ],
+    "The managed Tailscale service is stopped.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 201,
+        "nearby": [
+          "Waiting for Tailscale to come online with an active IPv4 address.",
+          "Waiting for the Tailscale service to start.",
+          "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.",
+          "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules."
         ]
       }
     ],
@@ -61982,7 +63068,7 @@
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1838,
+        "line": 1861,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Needs Review",
@@ -61994,7 +63080,7 @@
     "The token was saved, but the server restart failed. Check the task details and try again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1121,
+        "line": 1134,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Failed",
@@ -62003,7 +63089,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1783,
+        "line": 1806,
         "nearby": [
           "Saving Settings",
           "Funcom Token Change Failed",
@@ -62132,7 +63218,7 @@
     "them": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 69,
+        "line": 71,
         "nearby": [
           "queued across all maps. Restarting the battlegroup applies",
           "it",
@@ -62730,7 +63816,7 @@
     "This may take a few seconds while Docker and Dune complete their health checks.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 557,
+        "line": 559,
         "nearby": [
           "Verifying Server Status...",
           "Checking system readiness...",
@@ -63029,7 +64115,7 @@
     "Timer Install Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1351,
+        "line": 1364,
         "nearby": [
           "Saving Schedule",
           "Schedule Saved Successfully",
@@ -63070,7 +64156,7 @@
     "Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2156,
+        "line": 2179,
         "nearby": [
           "Token Mismatch Detected",
           "Overall",
@@ -63137,6 +64223,18 @@
         ]
       }
     ],
+    "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 162,
+        "nearby": [
+          "Checking",
+          "Tailscale removed from this server.",
+          "Tailscale IP",
+          "If you signed in, check the Machines page. Only remove a device you can identify as this server."
+        ]
+      }
+    ],
     "Token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -63200,7 +64298,7 @@
     "Token Mismatch Detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2133,
+        "line": 2156,
         "nearby": [
           "Diagnostic Warning",
           "Open the relevant service logs for recent context.",
@@ -63212,7 +64310,7 @@
     "Token Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1107,
+        "line": 1120,
         "nearby": [
           "Settings Save Failed",
           "Funcom token cannot be empty.",
@@ -63864,7 +64962,7 @@
     "Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1688,
+        "line": 1711,
         "nearby": [
           "No matching restarts have been recorded yet.",
           "Completed",
@@ -64023,7 +65121,7 @@
     "Unavailable": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3094,
+        "line": 3117,
         "nearby": [
           "Health",
           "Unknown"
@@ -64031,7 +65129,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3095,
+        "line": 3118,
         "nearby": [
           "Health",
           "Unknown",
@@ -64088,6 +65186,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 155,
+        "nearby": [
+          "Installing",
+          "Connecting",
+          "Checking",
+          "Tailscale removed from this server."
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
         "line": 550,
         "nearby": [
@@ -64113,6 +65221,16 @@
           "Pending",
           "Delivered",
           "Grant"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/LocalIpSetting.tsx",
+        "line": 70,
+        "nearby": [
+          "About Local IP",
+          "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address.",
+          "Private Network",
+          "Automatic"
         ]
       }
     ],
@@ -64323,17 +65441,17 @@
     "Unknown": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1716,
+        "line": 1739,
         "nearby": [
           "of",
           "Next",
           "{count0}m",
-          "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes."
+          "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes."
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2741,
+        "line": 2764,
         "nearby": [
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
           "Server status is unavailable.",
@@ -64342,21 +65460,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2814,
+        "line": 2837,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2844,
+        "line": 2867,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2875,
+        "line": 2898,
         "nearby": [
           "Needs Review",
           "{count0} of {count1}"
@@ -64364,7 +65482,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2912,
+        "line": 2935,
         "nearby": [
           "Waiting",
           "Needs Review",
@@ -64373,7 +65491,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2924,
+        "line": 2947,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review"
@@ -64381,21 +65499,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2932,
+        "line": 2955,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2940,
+        "line": 2963,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2948,
+        "line": 2971,
         "nearby": [
           "Needs Review",
           "Containers"
@@ -64403,7 +65521,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3128,
+        "line": 3151,
         "nearby": [
           "Unavailable",
           "Failed",
@@ -64412,7 +65530,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3132,
+        "line": 3155,
         "nearby": [
           "Attention Needed",
           "Ready"
@@ -64930,7 +66048,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1897,
+        "line": 1920,
         "nearby": [
           "Authorization Failed",
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
@@ -64961,7 +66079,7 @@
     "Unused Docker build cache can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1999,
+        "line": 2022,
         "nearby": [
           "Unused Docker images can be cleaned",
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
@@ -64973,7 +66091,7 @@
     "Unused Docker build cache was cleaned.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1176,
+        "line": 1189,
         "nearby": [
           "Build Cache Cleaned",
           "Clean Images",
@@ -64985,12 +66103,24 @@
     "Unused Docker images can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1993,
+        "line": 2016,
         "nearby": [
           "Advertised IP Warning",
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
           "Unused Docker build cache can be cleaned"
+        ]
+      }
+    ],
+    "Unverified": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 231,
+        "nearby": [
+          "Different Address",
+          "Stopped",
+          "Game Ports",
+          "Start With Docker"
         ]
       }
     ],
@@ -65367,7 +66497,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 450,
+        "line": 452,
         "nearby": [
           "Database",
           "Backups",
@@ -65601,7 +66731,7 @@
     "Uptime": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 841,
+        "line": 843,
         "nearby": [
           "Disk",
           "Waiting for Sample",
@@ -65618,6 +66748,18 @@
           "CHOAM Terminal Position Reset Failed",
           "Memory Swap Not Saved",
           "Enable Memory Swap"
+        ]
+      }
+    ],
+    "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 252,
+        "nearby": [
+          "The Console will use the API token configured on this server.",
+          "Tailscale API Access Token",
+          "Create API Access Token",
+          "Checking"
         ]
       }
     ],
@@ -65672,7 +66814,7 @@
     "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1994,
         "nearby": [
           "Diagnostic Note",
           "Public IP bind detected",
@@ -65724,6 +66866,30 @@
           "Create System Backup",
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive"
+        ]
+      }
+    ],
+    "Use Tailscale for Dune": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 205,
+        "nearby": [
+          "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.",
+          "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
+          "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.",
+          "Applying this change restarts running game services and disconnects players on affected maps."
+        ]
+      }
+    ],
+    "Use the account you want to manage this server with. Your password stays with Tailscale.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 187,
+        "nearby": [
+          "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.",
+          "Sign in to Tailscale",
+          "Scan to sign in to Tailscale",
+          "Open Tailscale Sign-In"
         ]
       }
     ],
@@ -65870,6 +67036,18 @@
           "slots used",
           "Filter items…",
           "Select item to add"
+        ]
+      }
+    ],
+    "Using Tailscale": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 231,
+        "nearby": [
+          "Game Servers",
+          "Not Connected",
+          "Different Address",
+          "Stopped"
         ]
       }
     ],
@@ -66139,7 +67317,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 433,
+        "line": 435,
         "nearby": [
           "Live Map",
           "Bases",
@@ -66337,7 +67515,7 @@
     "Verifying Server Status...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 555,
+        "line": 557,
         "nearby": [
           "battlegroup",
           "Restart queued",
@@ -66711,7 +67889,7 @@
     "Waiting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2891,
+        "line": 2914,
         "nearby": [
           "Needs Review",
           "Warming",
@@ -66742,12 +67920,24 @@
     "Waiting for Battlegroup Readiness": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 104,
+        "line": 106,
         "nearby": [
           "Finalizing Battlegroup Restart",
           "Services reported ready once. Confirming they stay ready.",
           "Restart command finished. Waiting for services to become ready.",
           "Restarting Battlegroup"
+        ]
+      }
+    ],
+    "Waiting for Connection": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 12,
+        "nearby": [
+          "Needs Attention",
+          "Starting",
+          "Remove Both",
+          "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same."
         ]
       }
     ],
@@ -66775,7 +67965,7 @@
     "Waiting for Sample": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 831,
+        "line": 833,
         "nearby": [
           "Host Processor Load",
           "Memory",
@@ -66784,7 +67974,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 838,
+        "line": 840,
         "nearby": [
           "Disk",
           "Uptime",
@@ -66815,12 +68005,24 @@
     "Waiting for Server Readiness": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 100,
+        "line": 102,
         "nearby": [
           "Finalizing Startup",
           "Services reported ready once. Confirming they stay ready.",
           "Start command finished. Waiting for services to become ready.",
           "Starting"
+        ]
+      }
+    ],
+    "Waiting for Tailscale to come online with an active IPv4 address.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 199,
+        "nearby": [
+          "Tailscale is installed outside the Console. Manage its connection and access rules on the host.",
+          "Connect Tailscale on the server, then check again.",
+          "Waiting for the Tailscale service to start.",
+          "The managed Tailscale service is stopped."
         ]
       }
     ],
@@ -66833,6 +68035,18 @@
           "Use Character Position",
           "That save caught the character moving. Waiting for the next one.",
           "Confirming the character held still across that save"
+        ]
+      }
+    ],
+    "Waiting for the Tailscale service to start.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 200,
+        "nearby": [
+          "Connect Tailscale on the server, then check again.",
+          "Waiting for Tailscale to come online with an active IPv4 address.",
+          "The managed Tailscale service is stopped.",
+          "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules."
         ]
       }
     ],
@@ -66948,7 +68162,7 @@
     "Warming": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2689,
+        "line": 2712,
         "nearby": [
           "Info",
           "Failed",
@@ -66958,7 +68172,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2890,
+        "line": 2913,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review",
@@ -67512,6 +68726,18 @@
         ]
       }
     ],
+    "will be removed. Friends will need a new invitation.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 246,
+        "nearby": [
+          "Also remove this device from my Tailscale account",
+          "Only the device at",
+          "The Console will use the API token configured on this server.",
+          "Tailscale API Access Token"
+        ]
+      }
+    ],
     "Windtraps": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -67860,6 +69086,18 @@
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
           "Funcom self-host token",
           "and a server with enough CPU, memory, disk, and open game ports."
+        ]
+      }
+    ],
+    "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.": [
+      {
+        "file": "console/web/src/features/server/PrivateNetwork.tsx",
+        "line": 183,
+        "nearby": [
+          "Connect this server",
+          "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.",
+          "Sign in to Tailscale",
+          "Use the account you want to manage this server with. Your password stays with Tailscale."
         ]
       }
     ],
