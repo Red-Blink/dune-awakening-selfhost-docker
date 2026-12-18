@@ -12440,6 +12440,36 @@ function volumeOverrideForInsert(itemVolumeNum) {
   return itemVolumeNum > 0 ? itemVolumeNum : null;
 }
 
+// What a Storage target for delete turns out to be, so the existing delete handler for it can run: a chest at a base becomes a base
+// container (the base and the chest's id), a vehicle becomes a vehicle (its id). This is a read: nothing is written and nothing is
+// locked past the read. It fails closed: an actor that is not a Storage-group chest at a base or a vehicle (a refinery, a
+// generator, a chest tied to no base, a character, an id that does not exist) is refused, and so is a chest that more than one
+// base reaches through its claim, because which base to delete from would be a guess. A caller's expectation of what the actor
+// is ({ expect, expectName }) is checked here, before the delete. The handler that then runs re-proves the ownership in its own
+// transaction through the same claim chain, so a chest that changed hands in between is refused by the handler, not deleted from.
+export async function resolveStorageDeleteTarget(db, actorId, expectations = {}) {
+  const target = intParam(actorId, "storage id", 1);
+  return db.transaction(async (tx) => {
+    const kind = await requireStorageTabTarget(tx, target);
+    const described = await describeStorageTarget(tx, target, kind);
+    checkStorageExpectation(described, expectations);
+    if (kind === "vehicle") return { type: "vehicle", vehicleId: String(target), target: described };
+    const rows = await tx.query(`
+      select distinct b.id::text as base_id
+      from dune.placeables p
+      join dune.actor_fgl_entities claim_afe on claim_afe.entity_id = p.owner_entity_id
+      join dune.actor_fgl_entities afe on afe.actor_id = claim_afe.actor_id
+      join dune.building_instances bi on bi.owner_entity_id = afe.entity_id
+      join dune.buildings b on b.id = bi.building_id
+      where p.id = $1`, [target]);
+    if (rows.rows.length > 1) {
+      throw new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`);
+    }
+    if (rows.rows.length === 0) throw new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`);
+    return { type: "baseContainer", baseId: rows.rows[0].base_id, placeableId: String(target), target: described };
+  });
+}
+
 export async function giveItemToStorage(db, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }, expectations = {}) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);

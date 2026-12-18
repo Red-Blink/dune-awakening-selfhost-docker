@@ -94,6 +94,9 @@ const DELETE_PLAN = {
     one: { action: "players:delete-item", phrase: "DELETE ITEM", audit: "players.inventory-delete" }
   }
 };
+// The plan of a base container, vehicle or player target; a Storage target has none of its own: what it names is read from the
+// database first, and the plan is the one of the base container or vehicle it turns out to be.
+export const deletePlan = (targetType, kind) => DELETE_PLAN[targetType]?.[kind];
 const DELETE_SELECTION_KEYS = new Set(["itemId", "itemIds", "all", "count"]);
 // Delete is destructive, so it fails closed: a key it does not know is refused, never ignored (a dry-run flag it does not offer, a
 // misspelt safety flag). The existing delete routes have no dry run, so none is offered here either.
@@ -101,7 +104,8 @@ const DELETE_BODY_KEYS = new Set(["mode", "target", "selection", "confirmation"]
 const DELETE_TARGET_KEYS = {
   baseContainer: new Set(["type", "baseId", "containerId"]),
   vehicle: new Set(["type", "vehicleId"]),
-  player: new Set(["type", "playerId"])
+  player: new Set(["type", "playerId"]),
+  storage: new Set(["type", "actorId", "storageId", "expect", "expectName"])
 };
 
 function parseDeleteSelection(selection, targetType) {
@@ -136,9 +140,8 @@ function parseDeleteRequest(body) {
   if (body.asList !== undefined || body.historyScope !== undefined || body.historyFriendly !== undefined) return fail("asList and the history fields are for a player give.");
   if (!target || typeof target !== "object" || Array.isArray(target)) return fail("target is required: { type, ... }.");
   const type = target.type;
-  if (type === "storage") return fail("delete is for a base container, a vehicle or a player; a Storage target takes give and fill.");
-  if (type !== "baseContainer" && type !== "vehicle" && type !== "player") return fail("target.type must be baseContainer, vehicle or player.");
-  if (target.expect !== undefined || target.expectName !== undefined) return fail("expect and expectName are for a Storage target give or fill.");
+  if (type !== "baseContainer" && type !== "vehicle" && type !== "storage" && type !== "player") return fail("target.type must be baseContainer, vehicle, storage or player.");
+  if (type !== "storage" && (target.expect !== undefined || target.expectName !== undefined)) return fail("expect and expectName are for a Storage target.");
   const strayKey = Object.keys(body).find((key) => !DELETE_BODY_KEYS.has(key));
   if (strayKey !== undefined) return fail(`delete takes only mode, target, selection and confirmation, not ${JSON.stringify(strayKey)}; it has no dry run.`);
   const strayTargetKey = Object.keys(target).find((key) => !DELETE_TARGET_KEYS[type].has(key));
@@ -155,6 +158,10 @@ function parseDeleteRequest(body) {
     const vehicleId = asId(target.vehicleId);
     if (vehicleId === null) return fail("target.vehicleId must be a positive whole number.");
     ids = { vehicleId };
+  } else if (type === "storage") {
+    const storage = parseStorageTarget(target);
+    if (!storage.ok) return storage;
+    ids = storage.ids;
   } else {
     const playerId = playerIdOf(target);
     if (playerId === null) return fail(PLAYER_ID_MESSAGE);
@@ -163,7 +170,7 @@ function parseDeleteRequest(body) {
 
   const picked = parseDeleteSelection(selection, type);
   if (!picked.ok) return picked;
-  const plan = DELETE_PLAN[type][picked.kind];
+  const plan = deletePlan(type, picked.kind);
   const confirmation = body.confirmation === undefined ? {} : { confirmation: body.confirmation };
   // The body the existing route would have read: its own keys, and the request's own phrase.
   let innerBody;

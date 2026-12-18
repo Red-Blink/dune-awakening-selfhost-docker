@@ -1,7 +1,7 @@
 import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
-import { DELETE_ROUTE_ACTION, parseUnifiedGiveRequest } from "./giveRoute.js";
+import { DELETE_ROUTE_ACTION, deletePlan, parseUnifiedGiveRequest } from "./giveRoute.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -7034,7 +7034,8 @@ async function unifiedGiveRoute(req, res) {
   // A delete is decided on its own action first, so a policy can allow gives and refuse deletes; the policy engine and the key's
   // scopes both decide it (requireAction), and a Deny of it is what turns the delete mode off.
   if (request.mode === "delete" && !requireAction(req, res, DELETE_ROUTE_ACTION)) return;
-  if (!requireAction(req, res, request.action)) return;
+  // A Storage target for delete has no action yet: which one it needs depends on what the actor turns out to be (see below).
+  if (request.action && !requireAction(req, res, request.action)) return;
   req.presetJsonBody = request.innerBody;
   if (request.mode === "delete") return unifiedDeleteRoute(req, res, request);
   if (request.targetType === "player") {
@@ -7059,6 +7060,24 @@ async function unifiedGiveRoute(req, res) {
 // the phrase, the rate limit, the pending-delete and backup checks, the Storage-group rule and the audit entry are that route's own.
 // The path is built from the ids the parser proved, in the shape each handler reads (an item id stays a string).
 async function unifiedDeleteRoute(req, res, request) {
+  if (request.targetType === "storage") {
+    // The actor is read first (a read, nothing written), then the specific action of what it is must be allowed, and then the
+    // existing handler for a base container or a vehicle does the delete, with all its own guards. A refusal of the read answers
+    // like the delete routes' refusals do; it runs before any handler, so it takes no rate-limit tick and writes no audit entry.
+    let resolved;
+    try {
+      resolved = config.mockMode
+        ? { type: "baseContainer", baseId: request.actorId, placeableId: request.actorId }
+        : await duneDb.resolveStorageDeleteTarget(db, request.actorId, { expect: request.expect, expectName: request.expectName });
+    } catch (error) {
+      const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
+      const message = redact(error?.message || "Unexpected error.");
+      return json(res, status, { supported: false, error: message, reason: message, ...conflictCode(error) });
+    }
+    if (!requireAction(req, res, deletePlan(resolved.type, request.selection).action)) return;
+    const { target: _described, ...ids } = resolved;
+    return unifiedDeleteRoute(req, res, { ...request, ...ids, targetType: resolved.type });
+  }
   if (request.targetType === "baseContainer") {
     const base = `/api/bases/${request.baseId}/containers/${request.placeableId}`;
     if (request.selection === "one") return baseContainerItemDeleteRoute(req, res, `${base}/items/${request.itemId}`);
