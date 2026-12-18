@@ -1,4 +1,5 @@
 import { api, post } from "./client";
+import { baseContainerTarget, giveRoute } from "./giveRoute";
 import { accessQuery, type PlayerAccessFilter } from "../lib/playerAccess";
 
 export type RefillDeviceResult = {
@@ -616,7 +617,7 @@ export const basesApi = {
   // this view loaded, and widening that into "delete it all" would remove more
   // than was asked for.
   deleteContainerItem: (baseId: string, placeableId: string, itemId: string, confirmation: string, count?: number) =>
-    api<{
+    giveRoute<{
       supported: boolean;
       result?: {
         ok: boolean;
@@ -638,14 +639,13 @@ export const basesApi = {
       };
       error?: string;
       reason?: string;
-    }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/items/${encodeURIComponent(itemId)}`,
-      { method: "DELETE", body: JSON.stringify(count === undefined ? { confirmation } : { confirmation, count }) }),
+    }>({ mode: "delete", target: baseContainerTarget(baseId, placeableId), selection: count === undefined ? { itemId } : { itemId, count }, confirmation }),
   // Creates a stored item. Always inserts a NEW row -- it never tops up a
   // matching stack. Fixed grids use the highest free slot. There is no
   // slot parameter by design: clicking an empty cell in the grid is a shortcut
   // to the form, not a placement target, so nothing in the UI may promise one.
   addContainerItem: (baseId: string, placeableId: string, item: AddContainerItemRequest, confirmation: string) =>
-    post<{
+    giveRoute<{
       supported: boolean;
       result?: {
         ok: boolean;
@@ -668,31 +668,28 @@ export const basesApi = {
       };
       error?: string;
       reason?: string;
-    }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/items`,
-      { ...item, confirmation }),
+    }>({ mode: "add", target: baseContainerTarget(baseId, placeableId), items: [item], confirmation }),
   // Deletes several selected whole stacks in one confirmation. Storage-group
   // only -- the backend re-verifies ownership and group itself, this is not
   // a trust boundary the frontend enforces.
   deleteContainerItems: (baseId: string, placeableId: string, itemIds: string[], confirmation: string) =>
-    api<{
+    giveRoute<{
       supported: boolean;
       result?: BaseContainerBulkDeleteResult;
       error?: string;
       reason?: string;
-    }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/items`,
-      { method: "DELETE", body: JSON.stringify({ confirmation, itemIds }) }),
+    }>({ mode: "delete", target: baseContainerTarget(baseId, placeableId), selection: { itemIds }, confirmation }),
   // Clears every item currently in the container. The item list to delete
   // is resolved server-side, fresh inside the delete transaction -- not
   // whatever the tab last fetched -- so this always means "everything
   // actually there right now," even if the tab's own view is stale.
   deleteAllContainerItems: (baseId: string, placeableId: string, confirmation: string) =>
-    api<{
+    giveRoute<{
       supported: boolean;
       result?: BaseContainerBulkDeleteResult;
       error?: string;
       reason?: string;
-    }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/all-items`,
-      { method: "DELETE", body: JSON.stringify({ confirmation }) }),
+    }>({ mode: "delete", target: baseContainerTarget(baseId, placeableId), selection: { all: true }, confirmation }),
   // Gives one item to a Storage-group container. Volume-checked the same
   // way Fill already is; itemName/itemId is resolved against the admin
   // catalog server-side, same as the standalone Storage tab's Give action.
@@ -729,7 +726,7 @@ export const basesApi = {
   // Current servers reject the whole batch before writing if any item cannot
   // be given in full. Keep the partial-result fields for older backends.
   giveContainerItems: (baseId: string, placeableId: string, items: { itemName?: string; itemId?: string; quantity: number }[], confirmation: string) =>
-    api<{
+    giveRoute<{
       supported: boolean;
       result?: {
         ok: boolean;
@@ -754,8 +751,7 @@ export const basesApi = {
       };
       error?: string;
       reason?: string;
-    }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/give-items`,
-      { method: "POST", body: JSON.stringify({ items, confirmation }) }),
+    }>({ mode: "give", target: baseContainerTarget(baseId, placeableId), items, confirmation }),
   // Fills a Storage-group container with any catalog item (a type-restricted
   // container takes only the items on its own list; fill to capacity needs the
   // item to have a stack size or a volume).
@@ -767,13 +763,12 @@ export const basesApi = {
   // shape, not the camelCase this type previously (and incorrectly)
   // declared.
   fillContainerItem: (baseId: string, placeableId: string, body: { itemName?: string; itemId?: string; quantity: number; confirmation: string }) =>
-    api<{
+    giveRoute<{
       supported: boolean;
       result?: { ok: boolean; inserted?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }; insertedStacks?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }[]; stacks?: number; requested: number | null; given: number; clamped: boolean; clampReason?: "volume" | "slots" | "stack-rows" | null; skippedNotAccepted?: SkippedNotAccepted[]; message?: string };
       error?: string;
       reason?: string;
-    }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/fill-item`,
-      { method: "POST", body: JSON.stringify(body) }),
+    }>({ mode: "fill", target: baseContainerTarget(baseId, placeableId), items: [{ itemName: body.itemName, itemId: body.itemId, quantity: body.quantity }], confirmation: body.confirmation }),
   // A refill for a map that is currently running comes back as
   // `result.queued`: the write is deferred to the next time that map is down.
   refillWater: (baseId: string) =>

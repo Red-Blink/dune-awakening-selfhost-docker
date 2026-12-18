@@ -1,4 +1,5 @@
 import { api, post } from "./client";
+import { giveRoute, vehicleTarget } from "./giveRoute";
 import { accessQuery, type PlayerAccessFilter } from "../lib/playerAccess";
 
 export type VehicleModule = {
@@ -263,17 +264,14 @@ export const vehiclesApi = {
   // an absent count as "the whole slot" and a present one as an exact request
   // it will refuse to widen.
   deleteStorageItem: (vehicleId: string, itemId: string, confirmation: string, count?: number) =>
-    api<VehicleStorageDeleteResult>(
-      `/api/vehicles/${encodeURIComponent(vehicleId)}/storage/items/${encodeURIComponent(itemId)}`,
-      { method: "DELETE", body: JSON.stringify(count === undefined ? { confirmation } : { confirmation, count }) }),
+    giveRoute<VehicleStorageDeleteResult>(
+      { mode: "delete", target: vehicleTarget(vehicleId), selection: count === undefined ? { itemId } : { itemId, count }, confirmation }),
   deleteStorageItems: (vehicleId: string, itemIds: string[], confirmation: string) =>
-    api<VehicleStorageBulkDeleteResult>(
-      `/api/vehicles/${encodeURIComponent(vehicleId)}/storage/items`,
-      { method: "DELETE", body: JSON.stringify({ confirmation, itemIds }) }),
+    giveRoute<VehicleStorageBulkDeleteResult>(
+      { mode: "delete", target: vehicleTarget(vehicleId), selection: { itemIds }, confirmation }),
   deleteAllStorageItems: (vehicleId: string, confirmation: string) =>
-    api<VehicleStorageBulkDeleteResult>(
-      `/api/vehicles/${encodeURIComponent(vehicleId)}/storage/all-items`,
-      { method: "DELETE", body: JSON.stringify({ confirmation }) }),
+    giveRoute<VehicleStorageBulkDeleteResult>(
+      { mode: "delete", target: vehicleTarget(vehicleId), selection: { all: true }, confirmation }),
   // A whole roster, not a delta: the server diffs it against current state and
   // applies the difference through the game's own stored procedures in one
   // transaction. Changes reach a running map immediately -- no restart.

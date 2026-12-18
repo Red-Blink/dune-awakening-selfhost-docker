@@ -7,9 +7,11 @@ import { expect, test } from "vitest";
 import inventory from "./mutationInventory.json";
 
 const sourceRoot = fileURLToPath(new URL("../", import.meta.url));
-const transportFile = join(sourceRoot, "api", "client.ts");
+// The transport (client.ts) and the one helper that posts to POST /api/give (giveRoute.ts) are not writes of their own: the functions
+// that call them are the writes the inventory lists.
+const transportFiles = new Set([join(sourceRoot, "api", "client.ts"), join(sourceRoot, "api", "giveRoute.ts")]);
 const writeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const helperMethods = new Map([["post", "POST"], ["put", "PUT"], ["patch", "PATCH"], ["del", "DELETE"], ["apiUpload", "POST"]]);
+const helperMethods = new Map([["post", "POST"], ["put", "PUT"], ["patch", "PATCH"], ["del", "DELETE"], ["apiUpload", "POST"], ["giveRoute", "POST"]]);
 const requestHelpers = new Set(["api", "apiDownload", "fetch"]);
 
 function requestMethod(call, source) {
@@ -49,7 +51,7 @@ function collectActions(directory, actions) {
       collectActions(path, actions);
       continue;
     }
-    if (path === transportFile || !/\.[cm]?tsx?$/.test(entry.name) || /\.(?:test|spec|d)\.[cm]?tsx?$/.test(entry.name)) continue;
+    if (transportFiles.has(path) || !/\.[cm]?tsx?$/.test(entry.name) || /\.(?:test|spec|d)\.[cm]?tsx?$/.test(entry.name)) continue;
 
     const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
     function visit(node) {
