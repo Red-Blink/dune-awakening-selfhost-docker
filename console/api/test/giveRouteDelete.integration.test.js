@@ -261,8 +261,9 @@ test("real HTTP: a wrong or missing phrase deletes nothing on any target, and a 
       assert.equal(typeof answer.body.reason, "string");
     }
     assert.equal(await totalRows(pool), before);
-    for (const action of ["bases.container-item-delete", "bases.container-items-delete", "bases.container-all-items-delete", "vehicles.storage-item-delete", "vehicles.storage-all-items-delete", "storage.remove-items"]) {
-      assert.equal(audits(action).filter((row) => row.supported !== false).length, 0, `${action}: nothing succeeded`);
+    // A refusal at the parser writes no audit row at all, for any of the seven delete routes this route reaches.
+    for (const action of ["bases.container-item-delete", "bases.container-items-delete", "bases.container-all-items-delete", "vehicles.storage-item-delete", "vehicles.storage-items-delete", "vehicles.storage-all-items-delete", "players.inventory-delete"]) {
+      assert.equal(audits(action).length, 0, `${action}: no audit row for a request the parser refused`);
     }
   });
 });
