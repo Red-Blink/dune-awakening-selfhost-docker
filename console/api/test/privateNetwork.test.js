@@ -50,15 +50,16 @@ function setup(send = async () => { throw new Error("Unexpected request"); }, re
 }
 
 const node = "nExampleCNTRL";
-const dummy = ["tskey", "api", "example".repeat(4)].join("-");
+const testKey = type => ["tskey", type, "example".repeat(4)].join("-");
+const dummy = testKey("api");
 async function managed(overrides = {}, root) {
   const methods = [];
   const env = setup(async (url, init) => {
+    methods.push(init.method);
     assert.equal(url, "https://api.tailscale.com/api/v2/device/" + node);
     assert.equal(init.redirect, "error");
     assert(init.signal instanceof AbortSignal);
     assert.equal(init.headers.Authorization, "Basic " + Buffer.from(dummy + ":").toString("base64"));
-    methods.push(init.method);
     assert(!env.calls.some(a => ["stop", "rm"].includes(a[0])));
     if (overrides[init.method]) return overrides[init.method](env);
     return init.method === "GET" ? Response.json({ nodeId: node, addresses: [ip] }) : new Response(null, { status: 204 });
@@ -95,10 +96,13 @@ test("missing token, stale confirmation, active selection and invalid local iden
     assert(!env.calls.some(a => ["stop", "rm"].includes(a[0])));
   }
   const env = await managed();
-  for (const apiToken of [null, "", "tskey-auth-wrong-key", dummy + "\r\nX: bad"]) {
-    assert.equal((await env.request("remove-device", { ...env.options, apiToken })).status, 409);
+  for (const apiToken of [null, "", testKey("auth"), dummy + "\r\nX: bad"]) {
+    const result = await env.request("remove-device", { ...env.options, apiToken });
+    assert.equal(result.status, 409);
+    assert.match(result.error, /API access token/);
   }
   assert.deepEqual(env.methods, []);
+  assert(!env.calls.some(a => ["stop", "rm"].includes(a[0])));
 });
 
 test("remote mismatch, changed selection, failed requests and timeouts preserve local state and redact errors", async () => {
