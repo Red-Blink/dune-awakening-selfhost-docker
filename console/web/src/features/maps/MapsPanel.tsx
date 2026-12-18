@@ -24,7 +24,7 @@ import {
   vehicleDeleteCountForPartition
 } from "../../lib/usePendingRefills";
 import { friendlyMapName, hasFriendlyMapName } from "./mapNames";
-import { DEFAULT_OPEN_MAP_GROUPS, MAP_GROUPS, MAP_MODE_OPTIONS, countMapModes, groupMapRows, isCoreMapId, liveMemoryTotals, mapMatchesModeFilter, mapMatchesQuery, mapModeEditable, mapModeLabel, mapModeOption, mapModeTone, mapModeValue, memoryTone, type MapGroupKey, type MapModeFilter, type MapModeTone, type MapModeValue } from "./mapOverview";
+import { MAP_GROUPS, MAP_MODE_OPTIONS, countMapModes, groupMapRows, isCoreMapId, liveMemoryTotals, mapMatchesModeFilter, mapMatchesQuery, mapModeEditable, mapModeLabel, mapModeOption, mapModeTone, mapModeValue, memoryTone, type MapGroupKey, type MapModeFilter, type MapModeTone, type MapModeValue } from "./mapOverview";
 import { invalidateInstanceNames } from "./instanceNames";
 import { settingSliderRange, sliderFraction, sliderPosition, sliderValueText } from "./settingSlider";
 import { formatSecondsDuration, isSecondsField } from "./settingDuration";
@@ -175,7 +175,7 @@ function inlineTaskResultClass(result: HomeTaskResult) {
 
 function isDeepDesertLayoutResult(result: HomeTaskResult | null) {
   if (!result) return false;
-  return /deep desert (?:layout|instance)|dual deep desert|extra deep desert/i.test(`${result.title || ""}\n${result.message || ""}`);
+  return /deep desert (?:layout|instance|role)|dual deep desert|extra deep desert/i.test(`${result.title || ""}\n${result.message || ""}`);
 }
 
 function isForceDespawnResult(result: HomeTaskResult | null) {
@@ -552,7 +552,7 @@ function MapGroupHeaderRow({ group, open, locked = false, summary, onToggle }: {
         </span>
       </button>
     </td>
-    <td><span className="maps-group-status"><span className={`maps-group-instances ${summary.running ? "running" : ""}`}>{summary.running ? `${summary.running} running` : "All sleeping"}</span>{summary.players !== null && summary.running ? <MapPlayerCount count={summary.players} /> : null}</span></td>
+    <td><span className="maps-group-status"><span className={`maps-group-instances ${summary.running ? "running" : ""}`}>{summary.running ? `${summary.running} Running` : "All sleeping"}</span>{summary.players !== null && summary.running ? <MapPlayerCount count={summary.players} /> : null}</span></td>
     <td>{open ? null : <span className="maps-group-tones">{summary.tones.map((item) => <span key={item.tone} aria-label={`${item.count} ${item.label}`} title={item.label}><span className={`map-mode-dot tone-${item.tone}`} aria-hidden="true" />{item.count}</span>)}</span>}</td>
     <td>{open ? null : summary.memorySamples ? <span className="maps-group-memory">
       <span className={`maps-mini-bar tone-${memoryTone(percent)}`} aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
@@ -845,6 +845,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [sietchDimensionIdsText, setSietchDimensionIdsText] = useState("");
   const [activeSietches, setActiveSietches] = useState("1");
   const [deepDesertLayoutDraft, setDeepDesertLayoutDraft] = useState("1");
+  const [singleRoleDraft, setSingleRoleDraft] = useState<"pve" | "pvp" | null>(null);
   const [deepDesertThirdRoleDraft, setDeepDesertThirdRoleDraft] = useState<"pve" | "pvp">("pve");
   const [sietchDrafts, setSietchDrafts] = useState<Record<string, { displayName: string; password: string }>>({});
   const [sietchPasswordTouched, setSietchPasswordTouched] = useState<Record<string, boolean>>({});
@@ -886,7 +887,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
   const [onlinePlayers, setOnlinePlayers] = useState<{ map: string; partitionId: string }[] | null>(null);
   const [restartHistory, setRestartHistory] = useState<RestartHistoryResponse | null>(null);
-  const [openMapGroups, setOpenMapGroups] = useState<Set<MapGroupKey>>(readOpenMapGroups);
+  const [mapGroupPreferences, setMapGroupPreferences] = useState(readMapGroupPreferences);
   // Unsaved run-mode picks from the overview, saved together from the changes bar.
   const [mapModeDrafts, setMapModeDrafts] = useState<Record<string, MapModeValue>>(readMapModeDrafts);
   // Kept for this browser tab, so leaving the Maps page or reloading does not
@@ -1900,15 +1901,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       tones.set(tone, (tones.get(tone) || 0) + 1);
     }
     const memory = memoryForMaps(group.rows.map((row) => String(row.map || "")));
+    const running = group.rows.reduce((sum, row) => sum + row.runtime.running, 0);
+    const locked = mapFilterActive || group.rows.some((row) => String(row.map || "") === selectedMapName);
     return {
       ...group,
       // A group stays open while one of its maps has its editor open, so the
       // editor and its save result never disappear behind a collapsed header.
-      open: mapFilterActive || openMapGroups.has(group.key) || group.rows.some((row) => String(row.map || "") === selectedMapName),
-      locked: mapFilterActive || group.rows.some((row) => String(row.map || "") === selectedMapName),
+      open: locked || (mapGroupPreferences[group.key] ?? (running > 0)),
+      locked,
       summary: {
         tones: MAP_TONES.filter((tone) => tones.get(tone)).map((tone) => ({ tone, count: tones.get(tone) || 0, label: MAP_TONE_LABELS[tone] })),
-        running: group.rows.reduce((sum, row) => sum + row.runtime.running, 0),
+        running,
         memorySamples: memory.instances,
         usedBytes: memory.usedBytes,
         limitBytes: memory.limitBytes,
@@ -1916,19 +1919,13 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       }
     };
   });
-  const allMapGroupsOpen = MAP_GROUPS.every((group) => openMapGroups.has(group.key));
-  function updateOpenMapGroups(next: Set<MapGroupKey>) {
-    setOpenMapGroups(next);
-    try { window.localStorage.setItem(OPEN_MAP_GROUPS_KEY, JSON.stringify([...next])); } catch { /* per-viewer convenience only */ }
-  }
-  function toggleMapGroup(key: MapGroupKey) {
-    const next = new Set(openMapGroups);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    updateOpenMapGroups(next);
+  const allMapGroupsOpen = mapGroups.length > 0 && mapGroups.every((group) => group.open);
+  function saveMapGroupPreferences(next: MapGroupPreferences) {
+    setMapGroupPreferences(next);
+    try { window.localStorage.setItem(OPEN_MAP_GROUPS_KEY, JSON.stringify(next)); } catch { /* per-viewer convenience only */ }
   }
   function toggleAllMapGroups() {
-    updateOpenMapGroups(new Set(allMapGroupsOpen ? [] : MAP_GROUPS.map((group) => group.key)));
+    saveMapGroupPreferences(Object.fromEntries(MAP_GROUPS.map(({ key }) => [key, !allMapGroupsOpen])));
   }
   const mapsMemoryTotals = memoryForMaps([...samplesByMap.keys()]);
   const hostMemoryGiB = runtimeSettings?.physicalMemoryGiB || memorySwap?.physicalMemoryGiB || 0;
@@ -1989,6 +1986,15 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     : null;
   const deepDesertThirdRoleKnown = deepDesertInstanceCount !== 3 || thirdDeepDesertCombat?.configuredState === "PVP" || thirdDeepDesertCombat?.configuredState === "PVE";
   const deepDesertThirdRole: "pve" | "pvp" = thirdDeepDesertCombat?.configuredState === "PVP" ? "pvp" : "pve";
+  const singlePartition = deepDesertPartitionRows.find(isPrimaryDeepDesertPartition);
+  const singleCombat = combatStateByMap["DeepDesert_1"]?.partitions.find((row) => row.partitionId === String(singlePartition?.partitionId || ""));
+  const savedSingleRole = singleCombat?.configuredState === "PVP" ? "pvp" : singleCombat?.configuredState === "PVE" ? "pve" : null;
+  const singleRole = singleRoleDraft ?? savedSingleRole;
+  const editingSingle = deepDesertLayoutDraft === "1";
+  const roleOnly = editingSingle && deepDesertInstanceCount === 1;
+  const layoutChanged = deepDesertLayoutDraft !== String(deepDesertInstanceCount);
+  const customRoleConflict = (singleRole === "pvp" && singleCombat?.customPvpMode === "NoPVP") || (singleRole === "pve" && singleCombat?.customPvpMode === "FullPVP");
+  const roleChanged = editingSingle ? singleRole !== savedSingleRole || customRoleConflict || Boolean(singleCombat?.configurationDrift) : deepDesertLayoutDraft === "3" && deepDesertThirdRoleDraft !== deepDesertThirdRole;
   const deepDesertMultiEnabled = deepDesertInstanceCount > 1;
   const deepDesertLayoutConfiguring = mapsResultScope === "maps" && mapsResult?.status === "running" && isDeepDesertLayoutResult(mapsResult);
   useEffect(() => {
@@ -2707,23 +2713,47 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   }
   async function applyDeepDesertLayout() {
     const instances = Number(deepDesertLayoutDraft) as 1 | 2 | 3;
-    if (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown) return;
-    const thirdRoleChanged = instances === 3 && deepDesertInstanceCount === 3 && deepDesertThirdRoleDraft !== deepDesertThirdRole;
-    if (![1, 2, 3].includes(instances) || (instances === deepDesertInstanceCount && !thirdRoleChanged)) return;
+    if (!singlePartition || (!layoutChanged && !roleChanged) || (editingSingle && !singleRole)) return;
+    if (instances === 3 && !deepDesertThirdRoleKnown) return;
     const reducing = instances < deepDesertInstanceCount;
     const layoutName = instances === 1 ? "Single" : instances === 2 ? "Dual" : "Triple";
-    if (!(await confirmAction(`Apply the ${layoutName} Deep Desert layout?`, {
+    if (!roleOnly && !(await confirmAction(`Apply the ${layoutName} Deep Desert layout?`, {
       title: "Deep Desert Layout",
       confirmLabel: "Apply Layout",
       danger: reducing,
       details: [
         { label: "Instances", value: `${deepDesertInstanceCount} → ${instances}` },
+        ...(instances === 1 ? [{ label: "Single Instance", value: singleRole === "pvp" ? "PvP" : "PvE" }] : []),
         ...(instances === 3 ? [{ label: "Third Instance", value: deepDesertThirdRoleDraft === "pvp" ? "PvP" : "PvE" }] : []),
         { label: "Impact", value: "Overland will restart to load the updated Kanly layout. Only newly added, removed, or role-changed Deep Desert instances will be affected; unchanged instances stay online." },
         ...(reducing ? [{ label: "Safety", value: "A database safety backup will be created first." }] : []),
         ...(reducing ? [{ label: "Impact", value: "Removed instances must be empty and will be stopped before removal.", tone: "danger" as const }] : [])
       ]
     }))) return;
+    if (instances === 1 && singleRole) {
+      const partitionId = String(singlePartition.partitionId);
+      let saved = false;
+      await runTaskSequenceAndRefresh([{
+        label: roleOnly ? "Saving Deep Desert Role" : "Applying Single Deep Desert Layout",
+        run: () => mapsApi.updateDeepdesert({ instances, singleRole, fromInstances: deepDesertInstanceCount, confirmation: "UPDATE DEEP DESERT" })
+      }], roleOnly ? "Saving Deep Desert Role" : "Applying Single Deep Desert Layout",
+      roleOnly ? "Deep Desert Role Saved" : "Single Deep Desert Layout Applied", {
+        saveAcceptedMessage: singleRole === "pvp" ? "PvP saved. The Deep Desert will use this role on its next start." : "PvE saved. The Deep Desert will use this role on its next start.",
+        taskKind: "save",
+        onSettled: async (succeeded) => { saved = succeeded; }
+      });
+      if (!saved) return;
+      await loadCombatState("DeepDesert_1");
+      setSingleRoleDraft(null);
+      // A dynamic map can go idle while the save runs. Never start a dormant
+      // partition to apply settings, or restart a different layout after a race.
+      const status = await mapsApi.status().catch(() => null);
+      const deserts = parseServerPartitionRows(String(status?.services?.stdout || "")).filter((row) => row.map === "DeepDesert_1");
+      if (deserts.length === 1 && String(deserts[0].partitionId) === partitionId && mapCanForceDespawn(deserts[0])) {
+        await respawnMap(deserts[0], "Deep Desert", "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start.");
+      }
+      return;
+    }
     await runTaskAndRefresh(
       () => mapsApi.updateDeepdesert({ instances, thirdRole: deepDesertThirdRoleDraft, confirmation: "UPDATE DEEP DESERT" }),
       `Applying ${layoutName} Deep Desert Layout`,
@@ -2800,7 +2830,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // respawning its partition. One task so a failed spawn cannot look like a
   // completed restart, and always by partition id -- a map name would let
   // spawn-server.sh pick the first unassigned partition instead.
-  async function respawnMap(row: Record<string, unknown>, worldName?: string) {
+  async function respawnMap(row: Record<string, unknown>, worldName?: string, restartNote?: string) {
     const rowName = String(row.map || "").trim();
     if (!rowName || rowName === "Survival_1" || rowName === "Overmap") return;
     const allPolarWorlds = rowName === "PolarCap_1" && !worldName;
@@ -2811,7 +2841,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const gated = await runGatedRestart({
       restartGate, label,
       target: allPolarWorlds ? { map: rowName } : { partitionId },
-      note: allPolarWorlds ? "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready." : undefined,
+      note: allPolarWorlds ? "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready." : restartNote,
       dispatch: (opts) => mapsApi.respawn(allPolarWorlds ? rowName : partitionId, "RESTART MAP", { ...opts, label, ...(worldName ? { map: rowName } : {}) })
     });
     if (gated.outcome === "cancelled") return;
@@ -3171,7 +3201,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           </button>
         </th>;
       })}<th className="actions-column">Action</th></tr></thead><tbody>{mapGroups.map((group) => <Fragment key={group.key}>
-        <MapGroupHeaderRow group={group} open={group.open} locked={group.locked} summary={group.summary} onToggle={() => toggleMapGroup(group.key)} />
+        <MapGroupHeaderRow group={group} open={group.open} locked={group.locked} summary={group.summary} onToggle={() => saveMapGroupPreferences({ ...mapGroupPreferences, [group.key]: !group.open })} />
         {group.open && group.rows.map((row) => {
         const rowName = String(row.map || "");
         const isSurvivalRow = rowName === "Survival_1";
@@ -3191,7 +3221,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           ? combatStateByMap["DeepDesert_1"]?.partitions.find((p) => p.partitionId === String(primaryDeepDesertPartition.partitionId || "")) || null
           : null;
         const primaryDeepDesertCombatRow = isDeepDesertRow && primaryDeepDesertPartition
-          ? deepDesertLayoutCombatRow(primaryDeepDesertPartition, resolvedPrimaryDeepDesertCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft)
+          ? deepDesertLayoutCombatRow(primaryDeepDesertPartition, resolvedPrimaryDeepDesertCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft, editingSingle ? singleRole : savedSingleRole)
           : null;
         const primaryDeepDesertName = isDeepDesertRow && primaryDeepDesertPartition
           ? deepDesertPartitionName(primaryDeepDesertPartition, primaryDeepDesertCombatRow)
@@ -3343,14 +3373,28 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                   <div className="deep-desert-layout-options" role="radiogroup" aria-label="Deep Desert instances">
                     {([1, 2, 3] as const).map((count) => <button type="button" role="radio" aria-checked={deepDesertLayoutDraft === String(count)} className={deepDesertLayoutDraft === String(count) ? "active" : ""} key={count} disabled={deepDesertLayoutConfiguring} onClick={() => setDeepDesertLayoutDraft(String(count))}><strong>{count}</strong><span>{count === 1 ? "Single" : count === 2 ? "Dual" : "Triple"}</span></button>)}
                   </div>
-                  {deepDesertLayoutDraft === "3" ? <div className="deep-desert-third-role"><span>{deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown ? "Detecting Third Role..." : "Third Instance"}</span><div role="radiogroup" aria-label="Third Deep Desert role"><button type="button" role="radio" aria-checked={deepDesertThirdRoleDraft === "pve"} className={deepDesertThirdRoleDraft === "pve" ? "active" : ""} disabled={deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => setDeepDesertThirdRoleDraft("pve")}>PvE</button><button type="button" role="radio" aria-checked={deepDesertThirdRoleDraft === "pvp"} className={deepDesertThirdRoleDraft === "pvp" ? "active" : ""} disabled={deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => setDeepDesertThirdRoleDraft("pvp")}>PvP</button></div></div> : null}
-                  <button disabled={(deepDesertLayoutDraft === String(deepDesertInstanceCount) && !(deepDesertLayoutDraft === "3" && deepDesertThirdRoleDraft !== deepDesertThirdRole)) || deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => run(applyDeepDesertLayout)}>{deepDesertLayoutConfiguring ? "Applying..." : "Apply Layout"}</button>
+                  {(editingSingle || deepDesertLayoutDraft === "3") && <div className="deep-desert-third-role">
+                    <span>{editingSingle ? "Single Instance" : deepDesertThirdRoleKnown ? "Third Instance" : "Detecting Third Role..."}</span>
+                    <div role="radiogroup" aria-label={editingSingle ? "Single Deep Desert role" : "Third Deep Desert role"}>
+                      {(["pve", "pvp"] as const).map((role) => {
+                        const selected = (editingSingle ? singleRole : deepDesertThirdRoleDraft) === role;
+                        return <button type="button" key={role} role="radio" aria-checked={selected} className={selected ? "active" : ""}
+                          disabled={deepDesertLayoutConfiguring || !singlePartition || (!editingSingle && !deepDesertThirdRoleKnown)}
+                          onClick={() => editingSingle ? setSingleRoleDraft(role) : setDeepDesertThirdRoleDraft(role)}>{role === "pve" ? "PvE" : "PvP"}</button>;
+                      })}
+                    </div>
+                  </div>}
+                  <button type="button" disabled={(!layoutChanged && !roleChanged) || deepDesertLayoutConfiguring || !singlePartition || (editingSingle && !singleRole) || (deepDesertLayoutDraft === "3" && !deepDesertThirdRoleKnown)}
+                    onClick={() => run(applyDeepDesertLayout)}>{deepDesertLayoutConfiguring ? "Applying..." : roleOnly ? "Save Role" : "Apply Layout"}</button>
                   {deepDesertLayoutResultActive && mapsResult ? <span className={`inline-task-result result-${inlineTaskResultClass(mapsResult)}`}>
                     <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                     {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
                   </span> : null}
                 </div>
-                <p className="deep-desert-layout-note">The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.</p>
+                <p className="deep-desert-layout-note">{editingSingle ? "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving." : "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances."}</p>
+                {editingSingle && customRoleConflict && <p className="deep-desert-layout-note">{singleRole === "pvp"
+                  ? "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited."
+                  : "Saving PvE also changes this instance’s custom PvP policy from FullPVP to NoPVP."}</p>}
                 {deepText && !deepDesertLayoutResultActive && <MapCommandSummary text={deepText} />}
               </section>}
             </section>
@@ -3390,7 +3434,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const childForceDespawnResultActive = Boolean(childResultActive && mapsResult && mapsResultScope === "maps" && isForceDespawnResult(mapsResult) && !isDeepDesertLayoutResult(mapsResult));
             const childForceSpawnResultActive = Boolean(childResultActive && mapsResult && mapsResultScope === "maps" && isForceSpawnResult(mapsResult));
             const resolvedChildCombatRow = combatStateByMap["DeepDesert_1"]?.partitions.find((p) => p.partitionId === String(deepRow.partitionId || "")) || null;
-            const childCombatRow = deepDesertLayoutCombatRow(deepRow, resolvedChildCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft);
+            const childCombatRow = deepDesertLayoutCombatRow(deepRow, resolvedChildCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft, savedSingleRole);
             const childName = deepDesertPartitionName(deepRow, childCombatRow);
             return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="DeepDesert_1" instanceName={deepDesertRowName(childName, deepRow)} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{childCanForceDespawn ? renderMapOccupancy(playersOnPartition(String(deepRow.partitionId || "")), String(deepRow.partitionId || "")) : null}</div></td><td><span className="map-mode-follows">{followsModeLabel(row.mode)}</span></td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
@@ -4503,14 +4547,20 @@ function countPlayers(players: { map: string; partitionId: string }[], partition
   return { byMap, byPartition };
 }
 
-function readOpenMapGroups(): Set<MapGroupKey> {
+type MapGroupPreferences = Partial<Record<MapGroupKey, boolean>>;
+
+function readMapGroupPreferences(): MapGroupPreferences {
   try {
     const stored = JSON.parse(window.localStorage.getItem(OPEN_MAP_GROUPS_KEY) || "null");
-    if (Array.isArray(stored)) return new Set(stored.filter((key): key is MapGroupKey => MAP_GROUPS.some((group) => group.key === key)));
+    // Older sessions saved the complete list of open groups after a manual toggle.
+    if (Array.isArray(stored)) return Object.fromEntries(MAP_GROUPS.map(({ key }) => [key, stored.includes(key)]));
+    if (stored && typeof stored === "object") {
+      return Object.fromEntries(MAP_GROUPS.filter(({ key }) => typeof stored[key] === "boolean").map(({ key }) => [key, stored[key]]));
+    }
   } catch {
-    // Storage blocked or unreadable: fall back to the defaults.
+    // Without a saved choice, the live running count controls each group.
   }
-  return new Set(DEFAULT_OPEN_MAP_GROUPS);
+  return {};
 }
 
 function combinePolarWorldMemory(worlds: { measuredMemory: LiveMapMemoryRow | null; status: string }[]): LiveMapMemoryRow | null {
@@ -4589,14 +4639,15 @@ export function deepDesertLayoutCombatRow(
   row: Record<string, unknown>,
   resolved: PartitionCombatStateRow | null,
   configuring: boolean,
-  thirdRole: "pve" | "pvp"
+  thirdRole: "pve" | "pvp",
+  primaryRole: "pve" | "pvp" | null = null
 ): DeepDesertCombatDisplayRow | null {
   if (!configuring) return resolved;
   const dimension = Number(row.dimension ?? row.dimensionIndex);
   const configuredState = dimension === 0
-    ? "PVE"
+    ? (primaryRole === "pvp" ? "PVP" : "PVE")
     : dimension === 1
-      ? "PVP"
+      ? (primaryRole === "pvp" ? "PVE" : "PVP")
       : dimension === 2
         ? (thirdRole === "pvp" ? "PVP" : "PVE")
         : "UNKNOWN";
