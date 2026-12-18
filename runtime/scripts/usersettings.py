@@ -4602,6 +4602,42 @@ def partition_combat_states_command(map_name: str, partition_ids: list[str]) -> 
     return 0
 
 
+@lock_gameplay_profile
+def set_single_deepdesert_role(partition: str, role: str) -> int:
+    if not re.fullmatch(r"[1-9]\d{0,8}", partition) or role not in ("pve", "pvp"):
+        raise SystemExit("A Deep Desert partition and a PvE or PvP role are required.")
+    profile = read_profile()
+    map_name = "DeepDesert_1"
+    section = "/Script/DuneSandbox.PvpPveSettings"
+    # Older layouts and hand-edited profiles can select this same ID at several scopes.
+    # Remove only its entries, leaving the roles of all other worlds intact.
+    for scope, scope_map, scope_id in (("global", "", ""), ("map", map_name, ""), ("partition", map_name, partition)):
+        for key in ("m_PvpEnabledPartitions", "m_PveEnabledPartitions"):
+            profile_remove_key(profile, scope, section, key, scope_map, scope_id, value=partition)
+    selector = "m_PvpEnabledPartitions" if role == "pvp" else "m_PveEnabledPartitions"
+    profile_set_key(profile, "partition", section, selector, partition, map_name, partition, "+")
+    set_profile_field(profile, "partition", map_name, partition, "force_pvp_all_partitions", "False")
+    set_profile_field(profile, "partition", map_name, partition, "legacy_pvp_enabled", "True" if role == "pvp" else "False")
+    set_profile_field(profile, "partition", map_name, partition, "server_pve", "True" if role == "pve" else "False")
+    saved_dir = saved_dir_for(map_name, partition)
+    custom_ini = saved_dir / "Config" / "LinuxServer" / "ServerCustomSettings.ini"
+    custom_section, custom_key, default_mode = SERVER_CUSTOM_FIELDS["pvp_mode"]
+    native_mode = read_ini_value(custom_ini, custom_section, custom_key)
+    profile_mode, managed = server_custom_profile_value(profile, "pvp_mode", map_name, partition)
+    effective_mode = profile_mode if managed else native_mode or default_mode
+    # Preserve existing zone policy wherever it is compatible with the selected role.
+    corrected_mode = {("pvp", "NoPVP"): "Limited", ("pve", "FullPVP"): "NoPVP"}.get((role, effective_mode))
+    if corrected_mode:
+        set_profile_field(profile, "server_custom_partition", map_name, partition, "pvp_mode", corrected_mode)
+    write_profile(profile)
+    write_compiled_usergame(saved_dir / "UserSettings" / "UserGame.ini", profile, map_name, partition)
+    desired_mode = corrected_mode or profile_mode
+    if desired_mode and desired_mode != native_mode:
+        update_ini_key(custom_ini, custom_section, custom_key, desired_mode)
+    print(f"Deep Desert partition {partition} saved as {role.upper()}. The role takes effect on its next start.")
+    return 0
+
+
 def set_polar_combat_modes(profile: dict, modes: list[tuple[str, str]]) -> None:
     map_name = "PolarCap_1"
     section = "/Script/DuneSandbox.PvpPveSettings"
@@ -4706,6 +4742,8 @@ def main(argv: list[str]) -> int:
         return print_usergame_rows(merged_partition_values(config, canonical_map(argv[2]), argv[3]), PARTITION_FIELDS)
     if command == "server-custom-values" and len(argv) == 5:
         return print_server_custom_values(argv[2], argv[3], argv[4])
+    if command == "single-deepdesert-role" and len(argv) == 4:
+        return set_single_deepdesert_role(argv[2], argv[3])
     if command == "partition-combat-state" and len(argv) == 4:
         return partition_combat_state_command(argv[2], argv[3])
     if command == "partition-combat-states" and len(argv) >= 4:
