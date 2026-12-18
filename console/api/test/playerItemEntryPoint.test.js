@@ -339,6 +339,22 @@ test("a database item is checked before the welcome whisper while the whisper is
   assert.equal(result.status, "failed");
 });
 
+// A live item whose command cannot be built is refused for lack of room first, as before the entry point: the capacity check
+// runs before the command is built, so the welcome whisper stays waiting instead of repeating at every automatic scan.
+test("a live item with a full backpack is refused for room before its command is built: no build error and no whisper", async (t) => {
+  const config = setup(t);
+  saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, sendMessage: "Welcome", items: [
+    { itemId: "PlantFiber_1", itemName: "Plant Fiber", quantity: 10, quality: 99 }
+  ] }] });
+  const { deliverItem } = recording();
+  const result = await runPackage(config, { deliverItem, checkPlayerCapacity: async () => { throw refusal(); } });
+  assert.equal(result.results.some((entry) => entry.operation === "carePackageWelcomeWhisper"), false, "no whisper was attempted");
+  const failed = result.results.filter((entry) => entry.ok === false);
+  assert.equal(failed.length, 1, JSON.stringify(result.results));
+  assert.match(failed[0].error, /Not enough free backpack slots/, "refused for room, not for the grade");
+  assert.deepEqual(commandsSent(config), []);
+});
+
 test("without a waiting whisper or pending commands a database item is left to its own locked check, and the shared check is not asked", async (t) => {
   const config = setup(t);
   saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, items: [
