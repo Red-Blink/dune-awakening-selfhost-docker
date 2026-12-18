@@ -14,12 +14,16 @@ const writeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const helperMethods = new Map([["post", "POST"], ["put", "PUT"], ["patch", "PATCH"], ["del", "DELETE"], ["apiUpload", "POST"]]);
 const requestHelpers = new Set(["api", "apiDownload", "fetch"]);
 
+// The verb of a POST /api/give call is the literal `mode` of its body. A body or a mode that is not a literal cannot be classified, and
+// guessing "POST" would list a delete as a write that is not one, so it is an error here: write the body and the mode out.
 function giveRouteMode(body, source) {
-  if (!body || !ts.isObjectLiteralExpression(body)) return;
+  if (!body || !ts.isObjectLiteralExpression(body)) throw new Error(`giveRoute(...) needs an object literal as its body, to classify the write: ${body?.getText(source)}`);
   for (const property of body.properties) {
     if (!ts.isPropertyAssignment(property) || property.name.getText(source) !== "mode") continue;
-    return ts.isStringLiteral(property.initializer) ? property.initializer.text : undefined;
+    if (!ts.isStringLiteral(property.initializer)) throw new Error(`giveRoute(...) needs a literal mode, to classify the write: ${property.initializer.getText(source)}`);
+    return property.initializer.text;
   }
+  throw new Error("giveRoute(...) has no mode in its body, to classify the write");
 }
 
 function requestMethod(call, source) {
