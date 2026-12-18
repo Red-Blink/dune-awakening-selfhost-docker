@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { buildDuneArgs, runDune, validatePlayerId } from "./runner.js";
 import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
-import { giveItemToPlayer } from "./duneDb.js";
+import { createCarePackageCapacityCheck, giveItemToPlayer } from "./duneDb.js";
+import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 import { liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
 import { CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 
@@ -422,7 +423,15 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   const grantId = randomUUID();
   const startedAt = new Date().toISOString();
   const results = [];
-  if (kit.sendMessage && !nothingDeliverable) {
+  // The welcome whisper goes out before the first delivery attempt, as before. It is held back only while every item so far was
+  // refused for lack of backpack room (nothing was sent), so that a package which could not give anything does not whisper: an
+  // automatic scan runs such a package again at every interval until there is room, and a whisper each time would message the
+  // player over and over. It is sent before anything else is attempted (a database item, a game command, XP, an item that
+  // fails for another reason), and it stays the first entry of the results.
+  let whisperPending = Boolean(kit.sendMessage) && !nothingDeliverable;
+  const sendWelcomeWhisper = async () => {
+    if (!whisperPending) return;
+    whisperPending = false;
     try {
       const recipient = resolveWelcomeWhisperRecipient(playerId, body);
       const persona = context.db ? await ensureCarePackageServerPersona(context.db) : CARE_PACKAGE_SERVER_PERSONA;
@@ -435,7 +444,7 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
             senderHexFlsId: persona.hexFlsId,
             message: kit.sendMessage
           });
-      results.push({
+      results.unshift({
         ok: true,
         operation: "carePackageWelcomeWhisper",
         recipientFuncomId: recipient.funcomId,
@@ -446,9 +455,13 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         exitCode: result.code
       });
     } catch (error) {
-      results.push({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
+      results.unshift({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
     }
-  }
+  };
+  // A successful game command can become visible in the database at any time.
+  // Reconcile earlier commands against the backpack before the next delivery.
+  const liveDemand = [];
+  const capacityCheck = context.checkPlayerCapacity || (context.db ? createCarePackageCapacityCheck() : null);
   for (const [itemIndex, item] of kit.items.entries()) {
     try {
       const itemNote = itemCheck.warnings.get(itemIndex);
@@ -472,7 +485,18 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         throw new Error("Physical schematic grants require the player to be online so delivery can be verified by the game server.");
       }
       const needsDatabaseGrant = itemRequiresDatabaseGrant(resolved) && !schematic;
-      if (needsDatabaseGrant && context.db && body.actorId) {
+      const databaseGrant = needsDatabaseGrant && context.db && body.actorId;
+      const demand = { templateId: resolved.itemId, quantity: item.quantity };
+      // A database grant has its own locked check. Preflight it too when there
+      // are pending game commands or a welcome message that could be repeated.
+      if (capacityCheck && body.actorId && (!databaseGrant || liveDemand.length || whisperPending)) {
+        await checkLiveGrantCapacity({
+          check: capacityCheck, db: context.db, mockMode: config.mockMode,
+          target: { actorId: body.actorId }, items: [...liveDemand, demand]
+        });
+      }
+      if (databaseGrant) {
+        await sendWelcomeWhisper();
         const result = config.mockMode
           ? { ok: true, inserted: { template_id: resolved.itemId, stack_size: item.quantity, quality_level: item.quality } }
           : await (context.dbGiveItemToPlayer || ((actorId, itemPayload) => giveItemToPlayer(context.db, actorId, itemPayload)))(body.actorId, {
@@ -495,11 +519,14 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         results.push({ ok: true, operation: "dbGiveItemToPlayer", item: payload, result, warning: combinedWarning || undefined });
       } else {
         const command = buildDuneArgs(operation, payload);
+        await sendWelcomeWhisper();
         const result = config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : await runDune(config, command);
         const warnings = [
           liveItemGrantWarning(result),
           itemNote
         ].filter(Boolean);
+        // Only an item the game accepted counts against the items after it.
+        if (liveItemGrantOk(result)) liveDemand.push(demand);
         results.push({
           ok: liveItemGrantOk(result),
           operation,
@@ -511,10 +538,13 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         });
       }
     } catch (error) {
+      // A refusal for lack of room attempted nothing, so the whisper keeps waiting; any other failure counts as an attempt.
+      if (error?.capacity !== true) await sendWelcomeWhisper();
       results.push({ ok: false, item, error: error?.message || "Unexpected error." });
     }
   }
   if (kit.xp > 0) {
+    await sendWelcomeWhisper();
     try {
       const payload = { playerId, amount: kit.xp };
       const command = buildDuneArgs("adminAddXp", payload);

@@ -1321,6 +1321,10 @@ Automatic scans return skipped-player results without adding routine skips to gr
 
 Successful and partially delivered grants are preserved as compact eligibility receipts independently of display history. These receipts and first-online claims are included in self-update backups; history cleanup does not reset eligibility or authorize duplicate rewards.
 
+The Console checks backpack slots and volume before sending each Care Package item to the game. It reserves space for earlier commands until matching quantity increases appear in the backpack. Database items keep their transaction checks and account for pending commands. The live check is best effort. The game may have newer inventory data, and simultaneous changes to the same item can be indistinguishable from delivery. If the backpack cannot be read, live commands can still proceed.
+
+An item that does not fit has its own failed result. Other items and XP can still be delivered. If capacity blocks every item before any delivery attempt, the player receives no welcome whisper and automatic scans can try again. Once any content succeeds the first-online claim is kept. **Retrying a partial package can duplicate delivered items.** Give only the missing items separately.
+
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/care-package/capabilities` | Get care package capabilities | None |

@@ -98,7 +98,7 @@ import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
 import { resolveMapCombatState } from "./services/mapCombatState.js";
-import { grantAddonItem } from "./addonItemGrants.js";
+import { addonGrantCapacityCheck, grantAddonItem } from "./addonItemGrants.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
 import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
@@ -2055,7 +2055,11 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     const addon = assertInstalledAddonPermission(config, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
-      const result = await grantAddonItem(config, addon.id, body);
+      const result = await grantAddonItem(config, addon.id, body, {
+        // The shared live capacity check: the backpack of the player the grant names. Lenient like the other live grants: only a
+        // real capacity refusal blocks; a player the list cannot resolve or a backpack that cannot be read does not.
+        checkCapacity: addonGrantCapacityCheck({ resolveTarget: resolvePlayerGrantTarget, check: duneDb.checkPlayerGrantCapacity, db, mockMode: config.mockMode })
+      });
       audit(config, req, "addons.bridge", {
         id: addon.id,
         action,
