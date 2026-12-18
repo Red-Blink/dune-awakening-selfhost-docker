@@ -4,7 +4,7 @@
 // and run a stub game command that logs every command it receives, so a delivery that skipped the entry point would show:
 // the stub command would log a command the recorder never saw. They do not read the source as text.
 // The policy word is the caller's decision from what it knows (actor id, database, mock mode), not from whether a check is present;
-// a caller that knows enough to check and has no check fails loudly instead of falling back to "none".
+// a check that is passed but is not a function fails loudly instead of falling back to "none".
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -104,7 +104,7 @@ test("with a full backpack the live items are refused by the entry point's check
 });
 
 // The policy word is the caller's decision from what it knows, not from whether a check happens to be present.
-test("a Care Package whose player and database are known but whose capacity check is missing fails loudly before anything is sent or recorded", async (t) => {
+test("a Care Package whose capacity check is passed but is not a function fails loudly before anything is sent or recorded", async (t) => {
   const config = setup(t);
   const { calls, deliverItem } = recording();
   await assert.rejects(() => runPackage(config, { deliverItem, checkPlayerCapacity: "not a function" }), /capacity check is missing/i);
@@ -118,11 +118,11 @@ test("a Care Package whose player and database are known but whose capacity chec
 
 // A policy word the entry point refuses is a programming error, not a failed item: it must come out of the grant, not be turned
 // into a failed item with a whisper and a history row.
-test("a Care Package whose delivery refuses the policy word throws out of the grant: no failed item, no whisper, nothing recorded", async (t) => {
+test("a Care Package whose delivery refuses the policy word throws out of the grant: no failed item, nothing sent or recorded", async (t) => {
   const config = setup(t);
   const wrongWord = (options) => deliverPlayerItem({ ...options, capacity: "bogus" });
   await assert.rejects(() => runPackage(config, { deliverItem: wrongWord }), (error) => error instanceof TypeError && /capacity must be/.test(error.message));
-  assert.deepEqual(commandsSent(config), [], "no whisper and no item reached the game");
+  assert.deepEqual(commandsSent(config), [], "no item reached the game");
   assert.equal(carePackageHistory(config).rows.length, 0, "no history row was written");
 });
 
@@ -343,15 +343,21 @@ test("a database item is checked before the welcome whisper while the whisper is
 // runs before the command is built, so the welcome whisper stays waiting instead of repeating at every automatic scan.
 test("a live item with a full backpack is refused for room before its command is built: no build error and no whisper", async (t) => {
   const config = setup(t);
+  // A catalog entry whose name the game command refuses to build ("Invalid item name": longer than 200 characters), which a kit
+  // may still name (a kit item name may be 240 characters).
+  const longName = "N".repeat(201);
+  writeFileSync(join(config.repoRoot, "runtime/data/admin-items.json"), JSON.stringify([
+    { id: "LongName_1", name: longName, category: "materials" }
+  ]));
   saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, sendMessage: "Welcome", items: [
-    { itemId: "PlantFiber_1", itemName: "Plant Fiber", quantity: 10, quality: 99 }
+    { itemName: longName, quantity: 1, quality: 0 }
   ] }] });
   const { deliverItem } = recording();
   const result = await runPackage(config, { deliverItem, checkPlayerCapacity: async () => { throw refusal(); } });
   assert.equal(result.results.some((entry) => entry.operation === "carePackageWelcomeWhisper"), false, "no whisper was attempted");
   const failed = result.results.filter((entry) => entry.ok === false);
   assert.equal(failed.length, 1, JSON.stringify(result.results));
-  assert.match(failed[0].error, /Not enough free backpack slots/, "refused for room, not for the grade");
+  assert.match(failed[0].error, /Not enough free backpack slots/, "refused for room, not for the name");
   assert.deepEqual(commandsSent(config), []);
 });
 
