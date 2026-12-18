@@ -7063,6 +7063,7 @@ async function unifiedDeleteRoute(req, res, request) {
     // The actor is read first (a read, nothing written), then the specific action of what it is must be allowed, and then the
     // existing handler for a base container or a vehicle does the delete, with all its own guards. A refusal of the read answers
     // like the delete routes' refusals do; it runs before any handler, so it takes no rate-limit tick and writes no audit entry.
+    // In mock mode (no database) every mutation answers a mock success without reading anything, so the read is skipped too.
     let resolved;
     try {
       resolved = config.mockMode
