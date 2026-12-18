@@ -7096,7 +7096,7 @@ async function unifiedDeleteRoute(req, res, request) {
       if (config.mockMode) resolved = authorize("baseContainer") ? { type: "baseContainer", baseId: request.actorId, placeableId: request.actorId } : null;
       else resolved = await duneDb.resolveStorageDeleteTarget(db, request.actorId, { expect: request.expect, expectName: request.expectName }, authorize);
     } catch (error) {
-      const status = error.unsupported ? 501 : error.conflict ? 409 : error.storageRefusal ? 400 : 500;
+      const status = error.unsupported ? 501 : error.conflict ? 409 : error.storageRefusal || error.statusCode === 400 ? 400 : 500;
       const message = redact(error?.message || "Unexpected error.");
       return json(res, status, { supported: false, error: message, reason: message, ...conflictCode(error) });
     }

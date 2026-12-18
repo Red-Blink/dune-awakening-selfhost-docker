@@ -12191,6 +12191,10 @@ function notAcceptedEntry(buildingType, templateId, typeName = "") {
 
 // Only built Storage containers whose claim resolves to a base, or vehicles,
 // are valid targets for the actor-based Storage give and fill routes.
+// `storageRefusal` marks a refusal of the actor (a caller's mistake) as opposed to the database failing to answer; statusCode 400 is
+// what db.transaction() keeps of an error that is not the database's own.
+const STORAGE_REFUSAL = { storageRefusal: true, statusCode: 400 };
+
 async function requireStorageTabTarget(tx, actorId) {
   if (await tableExists(tx, "placeables")) {
     const placeable = await tx.query(`
@@ -12211,8 +12215,7 @@ async function requireStorageTabTarget(tx, actorId) {
     const vehicle = await tx.query("select 1 from dune.vehicles where id = $1 limit 1 for share", [actorId]);
     if (vehicle.rows.length > 0) return "vehicle";
   }
-  // `storageRefusal` marks a refusal of the actor (a caller's mistake), as opposed to the database failing to answer.
-  throw Object.assign(new Error("Select a Storage container at a base or a vehicle. Nothing was written."), { storageRefusal: true });
+  throw Object.assign(new Error("Select a Storage container at a base or a vehicle. Nothing was written."), STORAGE_REFUSAL);
 }
 
 // What the Storage target the id named turned out to be, so a caller who meant another container can see it at once. A bare
@@ -12455,13 +12458,13 @@ function volumeOverrideForInsert(itemVolumeNum) {
 // kind the principal may not touch. The handler that then runs re-proves the ownership in its own transaction through the same
 // claim chain, so a chest that changed hands in between is refused by the handler, not deleted from.
 //
-// A refusal of the read is an error with `storageRefusal` set (a caller's mistake: 400). Any other error is the database failing.
+// A refusal of the read is an error with `storageRefusal` and statusCode 400 set (a caller's mistake: 400). Any other error is the database failing (500).
 export async function resolveStorageDeleteTarget(db, actorId, expectations = {}, authorize = null) {
   let target;
   try {
     target = intParam(actorId, "storage id", 1);
   } catch (error) {
-    throw Object.assign(error, { storageRefusal: true });
+    throw Object.assign(error, STORAGE_REFUSAL);
   }
   return db.transaction(async (tx) => {
     let kind;
@@ -12476,7 +12479,7 @@ export async function resolveStorageDeleteTarget(db, actorId, expectations = {},
     try {
       checkStorageExpectation(described, expectations);
     } catch (error) {
-      throw Object.assign(error, { storageRefusal: true });
+      throw Object.assign(error, STORAGE_REFUSAL);
     }
     if (kind === "vehicle") return { type: "vehicle", vehicleId: String(target), target: described };
     const rows = await tx.query(`
@@ -12488,9 +12491,9 @@ export async function resolveStorageDeleteTarget(db, actorId, expectations = {},
       join dune.buildings b on b.id = bi.building_id
       where p.id = $1`, [target]);
     if (rows.rows.length > 1) {
-      throw Object.assign(new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`), { storageRefusal: true });
+      throw Object.assign(new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`), STORAGE_REFUSAL);
     }
-    if (rows.rows.length === 0) throw Object.assign(new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`), { storageRefusal: true });
+    if (rows.rows.length === 0) throw Object.assign(new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`), STORAGE_REFUSAL);
     return { type: "baseContainer", baseId: rows.rows[0].base_id, placeableId: String(target), target: described };
   });
 }
