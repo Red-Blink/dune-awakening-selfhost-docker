@@ -15824,10 +15824,9 @@ async function resolveOwnedStorageContainer(tx, baseId, placeableId, actionLabel
 // operator does not have to confirm N separate deletions for N items.
 //
 // Ownership-verified the same way deleteBaseContainerItem is (claim CTE,
-// storage-group-only), NOT the removeItemsFromStorage shape below, which
-// only checks that some inventory exists for an actor and picks one
-// arbitrarily with no group filter -- that shape must never be reused here,
-// since it could otherwise reach a Refining/Crafting inventory this
+// storage-group-only). A shape that only checks that some inventory exists
+// for an actor and picks one arbitrarily with no group filter must never be
+// used here, since it could reach a Refining/Crafting inventory this
 // function is specifically scoped to avoid.
 
 // The same column-probed audit-detail SELECT fragment deleteBaseContainerItem

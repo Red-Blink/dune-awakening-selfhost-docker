@@ -16,7 +16,7 @@
 // Delete takes a selection instead of items: { itemId, count? }, { itemIds: [1-200] } or { all: true }, and a base container, a
 // vehicle (the one target type only delete has: a vehicle's cargo hold has its own delete routes) or a player target. Each pair is
 // one of the seven existing delete routes and runs that route's handler, so its phrase, pending-delete and backup checks, rate
-// limit and audit entry are the existing route's own. A Storage target takes no delete in this version.
+// limit and audit entry are the existing route's own. A Storage target (an actor id) is read first: a chest at exactly one base becomes a base container and a vehicle a vehicle, and the matching handler runs.
 
 // The gate action: the way in. A body-dependent route is gated on a fixed action first (handleApi cannot read the body), then on
 // the action its mode and target need (requireAction in server.js), so a principal needs both: this action to reach the route and

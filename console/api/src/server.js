@@ -6245,9 +6245,8 @@ async function baseContainerAddSafety(baseId, group = "storage") {
 // allowing a delete, on the theory that a running map's own autosave could
 // resurrect or conflict with a row deleted out-of-band. That theory does not
 // hold in practice -- confirmed via the same hours of live testing that
-// established the standalone Storage tab's own delete route
-// (storageRemoveItemsRoute/removeItemsFromStorage), which has never gated on
-// map state at all. The live game server's own in-memory/encrypted state is
+// established that a Storage-tab delete never needed to gate on map state at
+// all. The live game server's own in-memory/encrypted state is
 // only ever refreshed from Postgres at map start, not re-read mid-session --
 // so a database-side delete while the map is running is exactly as safe as
 // Give/Fill's own inserts already are: durably correct in the database
