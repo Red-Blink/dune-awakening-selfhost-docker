@@ -321,8 +321,10 @@ export const ROUTE_ACTIONS = {
   // action the mode and target need (bases:give-item, bases:fill-item, bases:add-item, storage:mutate or players:give-item), so
   // it can only narrow access. The name shares no prefix with those actions: see giveRoute.js.
   "POST /api/give":                            "bases:unified-give",
-  // What the old give, fill, add and delete routes' counter holds (counts and times only): read-only.
-  "GET /api/give/route-calls":                 "server:read",
+  // What the old give, fill, add and delete routes' counter holds (counts and times only). It shows when items were given or
+  // deleted through those routes, so it is not for every tier that reads the server's state (server:read is held by player and
+  // observer too): logs:read is held by moderator, admin and owner.
+  "GET /api/give/route-calls":                 "logs:read",
 
   // --- Blueprints ---
   "GET /api/blueprints":                       "blueprints:read",
