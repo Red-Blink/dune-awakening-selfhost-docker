@@ -12195,7 +12195,12 @@ function notAcceptedEntry(buildingType, templateId, typeName = "") {
 // what db.transaction() keeps of an error that is not the database's own.
 const STORAGE_REFUSAL = { storageRefusal: true, statusCode: 400 };
 
-async function requireStorageTabTarget(tx, actorId) {
+//
+// `both`: run the chest query and the vehicle query whatever the actor is, so how long the read takes does not say what the actor
+// is (the delete read, whose refusals are all alike to a principal that may not know). The give and fill routes stop at the first
+// match, as they did.
+async function requireStorageTabTarget(tx, actorId, { both = false } = {}) {
+  let isPlaceable = false;
   if (await tableExists(tx, "placeables")) {
     const placeable = await tx.query(`
       select 1 from dune.placeables p
@@ -12209,12 +12214,16 @@ async function requireStorageTabTarget(tx, actorId) {
           where claim_afe.entity_id = p.owner_entity_id)
       limit 1
       for share of p`, [actorId, storageBuildingTypeKeys()]);
-    if (placeable.rows.length > 0) return "placeable";
+    isPlaceable = placeable.rows.length > 0;
+    if (isPlaceable && !both) return "placeable";
   }
+  let isVehicle = false;
   if (await tableExists(tx, "vehicles")) {
     const vehicle = await tx.query("select 1 from dune.vehicles where id = $1 limit 1 for share", [actorId]);
-    if (vehicle.rows.length > 0) return "vehicle";
+    isVehicle = vehicle.rows.length > 0;
   }
+  if (isPlaceable) return "placeable";
+  if (isVehicle) return "vehicle";
   throw Object.assign(new Error("Select a Storage container at a base or a vehicle. Nothing was written."), STORAGE_REFUSAL);
 }
 
@@ -12467,35 +12476,52 @@ export async function resolveStorageDeleteTarget(db, actorId, expectations = {},
     throw Object.assign(error, STORAGE_REFUSAL);
   }
   return db.transaction(async (tx) => {
-    let kind;
+    // Until the principal has passed the action check, a failure of the database answers with a generic message: the database's
+    // own text names tables and columns, and a principal that may not delete from this kind has no business reading it.
+    let passed = !authorize;
+    const check = async (kind) => {
+      const allowed = await authorize(kind);
+      if (allowed) passed = true;
+      return allowed;
+    };
     try {
-      kind = await requireStorageTabTarget(tx, target);
+      return await resolveInTransaction(tx, target, expectations, authorize ? check : null);
     } catch (error) {
-      if (error.storageRefusal && authorize && !(await authorize(null))) return null;
+      if (!passed && !error.storageRefusal) throw new Error("Storage could not be read. Nothing was written.");
       throw error;
     }
-    if (authorize && !(await authorize(kind === "vehicle" ? "vehicle" : "baseContainer"))) return null;
-    const described = await describeStorageTarget(tx, target, kind);
-    try {
-      checkStorageExpectation(described, expectations);
-    } catch (error) {
-      throw Object.assign(error, STORAGE_REFUSAL);
-    }
-    if (kind === "vehicle") return { type: "vehicle", vehicleId: String(target), target: described };
-    const rows = await tx.query(`
-      select distinct b.id::text as base_id
-      from dune.placeables p
-      join dune.actor_fgl_entities claim_afe on claim_afe.entity_id = p.owner_entity_id
-      join dune.actor_fgl_entities afe on afe.actor_id = claim_afe.actor_id
-      join dune.building_instances bi on bi.owner_entity_id = afe.entity_id
-      join dune.buildings b on b.id = bi.building_id
-      where p.id = $1`, [target]);
-    if (rows.rows.length > 1) {
-      throw Object.assign(new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`), STORAGE_REFUSAL);
-    }
-    if (rows.rows.length === 0) throw Object.assign(new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`), STORAGE_REFUSAL);
-    return { type: "baseContainer", baseId: rows.rows[0].base_id, placeableId: String(target), target: described };
   });
+}
+
+async function resolveInTransaction(tx, target, expectations, authorize) {
+  let kind;
+  try {
+    kind = await requireStorageTabTarget(tx, target, { both: true });
+  } catch (error) {
+    if (error.storageRefusal && authorize && !(await authorize(null))) return null;
+    throw error;
+  }
+  if (authorize && !(await authorize(kind === "vehicle" ? "vehicle" : "baseContainer"))) return null;
+  const described = await describeStorageTarget(tx, target, kind);
+  try {
+    checkStorageExpectation(described, expectations);
+  } catch (error) {
+    throw Object.assign(error, STORAGE_REFUSAL);
+  }
+  if (kind === "vehicle") return { type: "vehicle", vehicleId: String(target), target: described };
+  const rows = await tx.query(`
+    select distinct b.id::text as base_id
+    from dune.placeables p
+    join dune.actor_fgl_entities claim_afe on claim_afe.entity_id = p.owner_entity_id
+    join dune.actor_fgl_entities afe on afe.actor_id = claim_afe.actor_id
+    join dune.building_instances bi on bi.owner_entity_id = afe.entity_id
+    join dune.buildings b on b.id = bi.building_id
+    where p.id = $1`, [target]);
+  if (rows.rows.length > 1) {
+    throw Object.assign(new Error(`Storage target ${target} is reached by more than one base, so which base to delete from is not clear. Nothing was deleted. Use the baseContainer target with the base you mean.`), STORAGE_REFUSAL);
+  }
+  if (rows.rows.length === 0) throw Object.assign(new Error(`Storage target ${target} is not tied to a base. Nothing was deleted.`), STORAGE_REFUSAL);
+  return { type: "baseContainer", baseId: rows.rows[0].base_id, placeableId: String(target), target: described };
 }
 
 export async function giveItemToStorage(db, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }, expectations = {}) {

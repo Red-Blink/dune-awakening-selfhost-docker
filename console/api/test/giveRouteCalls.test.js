@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GIVE_ROUTE_DEPRECATION_DATE, OLD_GIVE_ROUTES, createGiveRouteCounter, deprecationHeaders, oldGiveRouteKey } from "../src/giveRouteCalls.js";
+import { GIVE_ROUTE_DEPRECATION_DATE, OLD_GIVE_ROUTES, createGiveRouteCounter, createOldRouteWarner, deprecationHeaders, oldGiveRouteKey } from "../src/giveRouteCalls.js";
+import { actionForRoute } from "../src/actions.js";
+import { DEFAULT_POLICIES, evaluate } from "../src/policy.js";
 
 // The old give, fill, add and delete routes answer with a deprecation notice and are counted, so an operator can see when nothing
 // calls them any more. The count holds numbers and two timestamps per route: no body, player, item or address.
@@ -218,4 +220,89 @@ test("a counter file that names a route this release does not know keeps the one
     assert.equal(written.routes[KEY].calls, 5);
     assert.equal(Object.keys(written.routes).length, OLD_GIVE_ROUTES.length);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// The status route shows when an operator gave or deleted items, so it is not for every tier that may read the server's state.
+test("the status route needs logs:read: owner, admin and moderator hold it by default, player and observer do not", () => {
+  const action = actionForRoute("/api/give/route-calls", "GET");
+  assert.equal(action, "logs:read");
+  for (const tier of ["owner", "admin", "moderator"]) assert.equal(evaluate({ tier }, action, DEFAULT_POLICIES), true, tier);
+  for (const tier of ["player", "observer"]) {
+    assert.equal(evaluate({ tier }, action, DEFAULT_POLICIES), false, tier);
+    assert.equal(evaluate({ tier }, "server:read", DEFAULT_POLICIES), true, `${tier} still reads the server state, which is why server:read is not the action`);
+  }
+});
+
+test("the write error the status route shows is a kind (the error code), never a message or a path", () => {
+  const secret = "/srv/dune/runtime/generated/give-route-calls.json";
+  const { lines, warn } = warnings();
+  const boom = Object.assign(new Error(`EACCES: permission denied, open '${secret}'`), { code: "EACCES", path: secret });
+  const c = createGiveRouteCounter({ file: secret, flushMs: 0, warn, writeJsonSync: () => { throw boom; } });
+  c.record(KEY);
+  assert.equal(c.flush(), false);
+  assert.equal(c.snapshot().lastWriteError, "EACCES");
+  assert.doesNotMatch(JSON.stringify(c.snapshot()), /srv|dune|runtime|give-route-calls/);
+  assert.doesNotMatch(lines.join("\n"), /srv|runtime|give-route-calls/, "the log line names the kind, not the path");
+  const plain = createGiveRouteCounter({ file: secret, flushMs: 0, warn: () => {}, writeJsonSync: () => { throw new Error(`failed at ${secret}`); } });
+  plain.record(KEY);
+  plain.flush();
+  assert.equal(plain.snapshot().lastWriteError, "write_failed", "an error without a code is a generic kind");
+});
+
+test("a counter file over the size cap is moved aside with one warning, and counting starts from zero", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    writeFileSync(file, " ".repeat(1024 * 1024 + 1));
+    const { lines, warn } = warnings();
+    const c = createGiveRouteCounter({ file, flushMs: 0, warn });
+    assert.equal(c.snapshot().routes[KEY].calls, 0);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /too large|moved aside/);
+    assert.equal(readdirSync(dir).filter((name) => name.startsWith("calls.json.corrupt-")).length, 1);
+    assert.equal(existsSync(file), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a read error is not a corrupt file: it is retried once, and a valid file is never moved aside for it", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    const good = JSON.stringify({ version: 1, routes: { [KEY]: { calls: 7, firstCallAt: "2026-12-15T08:00:00.000Z", lastCallAt: "2026-12-16T08:00:00.000Z" } } });
+    writeFileSync(file, good);
+    // One transient failure: the retry reads it.
+    let failures = 1;
+    const reads = () => { if (failures-- > 0) throw Object.assign(new Error("busy"), { code: "EBUSY" }); return readFileSync(file, "utf8"); };
+    const once = createGiveRouteCounter({ file, flushMs: 0, warn: () => {}, readText: reads });
+    assert.equal(once.snapshot().routes[KEY].calls, 7);
+    // A read that keeps failing: the file stays where it is and untouched, counting goes on in memory, and a write waits for the file.
+    const { lines, warn } = warnings();
+    let broken = true;
+    const stuck = createGiveRouteCounter({ file, flushMs: 0, warn, readText: () => { if (broken) throw Object.assign(new Error("io"), { code: "EIO" }); return readFileSync(file, "utf8"); } });
+    assert.equal(readdirSync(dir).filter((name) => name.includes(".corrupt-")).length, 0, "not moved aside");
+    assert.equal(readFileSync(file, "utf8"), good, "not rewritten");
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].includes(dir), false, "no path in the log line");
+    stuck.record(KEY);
+    assert.equal(stuck.flush(), false, "the held file is not overwritten with a partial count");
+    assert.equal(readFileSync(file, "utf8"), good);
+    assert.equal(stuck.snapshot().lastWriteError, "read_failed");
+    // Once the file can be read, the held count is added to what was there.
+    broken = false;
+    assert.equal(stuck.flush(), true);
+    const merged = JSON.parse(readFileSync(file, "utf8")).routes[KEY];
+    assert.equal(merged.calls, 8);
+    assert.equal(merged.firstCallAt, "2026-12-15T08:00:00.000Z", "the older first call is kept");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the once-per-route warning never throws, even when the logger does", () => {
+  const seen = [];
+  const warn = createOldRouteWarner((line) => { seen.push(line); throw new Error("logger broke"); });
+  assert.doesNotThrow(() => warn(KEY));
+  assert.doesNotThrow(() => warn(KEY));
+  assert.equal(seen.length, 1, "one line per route per run, even though the first attempt threw");
+  const other = createOldRouteWarner((line) => seen.push(line));
+  other("DELETE /api/x");
+  assert.match(seen[1], /Deprecated route called: DELETE \/api\/x \(use POST \/api\/give instead\)\./);
 });

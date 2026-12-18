@@ -2,7 +2,7 @@ import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { DELETE_ROUTE_ACTION, deletePlan, gateActionOf, parseUnifiedGiveRequest } from "./giveRoute.js";
-import { GIVE_ROUTE_DEPRECATION_DATE, createGiveRouteCounter, deprecationHeaders, oldGiveRouteKey } from "./giveRouteCalls.js";
+import { GIVE_ROUTE_DEPRECATION_DATE, createGiveRouteCounter, createOldRouteWarner, deprecationHeaders, oldGiveRouteKey } from "./giveRouteCalls.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -7086,14 +7086,7 @@ async function unifiedGiveRoute(req, res) {
   return baseContainerItemAddRoute(req, res, `${base}/items`);
 }
 
-// One log line per old route per run, so the log shows which old routes are still in use without a line for every call. The line
-// names the route and its successor; it never carries a body, item, player or address.
-const warnedOldRoutes = new Set();
-function warnOldRouteOnce(key) {
-  if (warnedOldRoutes.has(key)) return;
-  warnedOldRoutes.add(key);
-  console.warn(`Deprecated route called: ${key} (use POST /api/give instead).`);
-}
+const warnOldRouteOnce = createOldRouteWarner();
 
 // What the old routes' counter holds, for the operator who decides when they can go. Counts and times only.
 function giveRouteCallsStatus() {

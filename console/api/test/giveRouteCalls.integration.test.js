@@ -235,7 +235,19 @@ test("real HTTP: a call that is not authorized is neither marked nor counted", a
     const allowed = await call(method, path, { confirmation: "DELETE ITEM" }, "writer");
     assert.equal(allowed.headers.get("deprecation") !== null, true, `a key with the scope: ${allowed.status}`);
     const status = await call("GET", "/api/give/route-calls", undefined, "reader");
-    assert.ok([401, 403].includes(status.status), "the status route needs server:read, which this key does not hold");
+    assert.ok([401, 403].includes(status.status), "the status route needs logs:read, which this key does not hold");
+  }, { keys });
+});
+
+test("real HTTP: the status route needs logs:read, which a key with only server:read does not hold", async (t) => {
+  const keys = { serverReader: { server: ["server:read"] }, logReader: { logs: ["logs:read"] } };
+  await withServer(t, async ({ call }) => {
+    const refused = await call("GET", "/api/give/route-calls", undefined, "serverReader");
+    assert.equal(refused.status, 403, JSON.stringify(refused.body));
+    assert.equal(refused.body.routes, undefined, "nothing of the counts reaches it");
+    const allowed = await call("GET", "/api/give/route-calls", undefined, "logReader");
+    assert.equal(allowed.status, 200, JSON.stringify(allowed.body));
+    assert.equal(allowed.body.persisted !== undefined, true);
   }, { keys });
 });
 
