@@ -63,6 +63,7 @@ const STUB = `#!/bin/sh
 echo "$*" >> calls.log
 if test -f fail-grants; then echo "the game refused" >&2; exit 1; fi
 echo "grant item command published"
+if test -f unverified-grants; then echo "backpack delivery could not be verified" >&2; fi
 exit 0
 `;
 
@@ -241,6 +242,23 @@ test("real HTTP: when the game refuses a live command the answer is a 207 with t
     assert.equal(answer.body.ok, false);
     assert.equal(answer.body.delivery, "live");
     assert.ok(answer.body.results.every((result) => result.ok === false));
+  });
+});
+
+test("real HTTP: a live command that was published but whose delivery could not be verified is a 207 that says published and warns not to retry", async (t) => {
+  await withServer(t, async ({ root, call, grants }) => {
+    writeFileSync(join(root, "unverified-grants"), "");
+    const answer = await call("POST", "/api/give", give(ONLINE, [SCRAP, STONE]));
+    assert.equal(answer.status, 207, JSON.stringify(answer.body));
+    assert.equal(answer.body.ok, false);
+    assert.equal(answer.body.delivery, "live");
+    assert.equal(grants().length, 2, "one command per item was sent");
+    for (const result of answer.body.results) {
+      assert.equal(result.ok, false, "not confirmed as delivered");
+      assert.equal(result.published, true, "but the command was published, so the item may arrive");
+      assert.match(String(result.warning), /could not be verified/i);
+      assert.match(String(result.warning), /before retrying/i);
+    }
   });
 });
 

@@ -206,6 +206,45 @@ test("with a flush interval, the first call schedules one write and further call
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("the deprecation date is a real date: not the placeholder epoch, UTC midnight, from the release series that carries it", () => {
+  assert.match(GIVE_ROUTE_DEPRECATION_DATE, /^\d{4}-\d{2}-\d{2}T00:00:00Z$/, "a UTC date at midnight");
+  const at = Date.parse(GIVE_ROUTE_DEPRECATION_DATE);
+  assert.ok(at >= Date.parse("2026-12-18T00:00:00Z"), "not the placeholder: no earlier than the day this change was prepared");
+  assert.ok(at <= Date.parse("2027-12-31T00:00:00Z"), "and not a far-future guess");
+  assert.equal(new Date(at).toISOString().slice(0, 10), GIVE_ROUTE_DEPRECATION_DATE.slice(0, 10), "a date that exists");
+});
+
+test("a count file that could not be read at the start is not reported as persisted with zero counts", () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    writeFileSync(file, JSON.stringify({ version: 1, routes: { [KEY]: { calls: 7, firstCallAt: "2026-01-01T00:00:00.000Z", lastCallAt: "2026-01-02T00:00:00.000Z" } } }));
+    const c = createGiveRouteCounter({ file, flushMs: 0, warn: () => {}, readText: () => { throw Object.assign(new Error("disk"), { code: "EIO" }); } });
+    const answer = c.snapshot();
+    assert.equal(answer.persisted, false, "the count in the file is not known, so the answer is not 'persisted'");
+    assert.equal(answer.lastWriteError, "read_failed");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 7, "and the file was left alone");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a write that failed is tried again by the timer, without another call", async () => {
+  const dir = scratch();
+  try {
+    const file = join(dir, "calls.json");
+    let failures = 1;
+    const c = createGiveRouteCounter({ file, flushMs: 20, warn: () => {}, writeJsonSync: (path, value, mode) => {
+      if (failures-- > 0) throw Object.assign(new Error("full"), { code: "ENOSPC" });
+      writeFileSync(path, JSON.stringify(value), { mode });
+    } });
+    c.record(KEY);
+    for (let waited = 0; waited < 5000 && !existsSync(file); waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.ok(existsSync(file), "the count was written by the second try, with no second call");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).routes[KEY].calls, 1);
+    assert.equal(c.snapshot().persisted, true);
+    c.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("a counter file that names a route this release does not know keeps the ones it knows and drops the rest on the next write", () => {
   const dir = scratch();
   try {
