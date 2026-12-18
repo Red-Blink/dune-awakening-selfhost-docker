@@ -111,6 +111,25 @@ These pairs are refused with a 400 before anything runs: `count` with `itemIds` 
 
 Deleted rows cannot be undone in the game. The route adds no backup of its own; neither do the existing routes.
 
+## The old routes: a notice and a count
+
+The sixteen routes that `POST /api/give` replaces keep working exactly as they do; nothing is removed and no answer changes. Each now carries two response headers and is counted.
+
+| Replaced | Routes |
+|---|---|
+| give, fill, add to a base container | `POST /api/bases/{baseId}/containers/{containerId}/give-item`, `give-items`, `fill-item`, `items` |
+| give, fill to a Storage-tab container | `POST /api/storage/{storageId}/give-item`, `fill-item` |
+| give to a player | `POST /api/players/{playerId}/give-item`, `give-item-id`, `give-items` |
+| delete from a base container | `DELETE /api/bases/{baseId}/containers/{containerId}/items/{itemId}`, `items`, `all-items` |
+| delete from a vehicle's cargo hold | `DELETE /api/vehicles/{vehicleId}/storage/items/{itemId}`, `items`, `all-items` |
+| delete from a player | `DELETE /api/players/{playerId}/inventory/{itemId}` |
+
+- **The notice** is the headers of RFC 9745: `Deprecation: @<unix seconds>` (the day the routes were deprecated) and `Link: </api/give>; rel="successor-version"`. There is no `Sunset` header, because no removal day has been promised, and no key is added to any answer's body. The headers are set only on a call that passed authentication, the policy check and the API key's scope check, so a refused call is neither marked nor counted.
+- **The count** is in `runtime/generated/give-route-calls.json` (mode 0600): for each of the sixteen routes the number of calls and the time of the first and the last. It holds no request body, item, player, base, user or address. It is written at most every 30 seconds while calls arrive and when the Console stops (a stop by `SIGTERM` or `SIGINT` writes it first), so a restart keeps it. A count that cannot be read is moved aside as `give-route-calls.json.corrupt-<time>` and counting starts again from zero; a count that cannot be written is one warning in the log and counting goes on in memory. Counting never fails a call. Deleting the file restarts the count from zero.
+- **`GET /api/give/route-calls`** (action `server:read`) answers `{ deprecatedSince, successor, routes, persisted, lastWriteError }`: the counts, whether they are on disk, and the last write error if there was one.
+- **The log** has one line per old route per run: "Deprecated route called: <route> (use POST /api/give instead)."
+- **The Console's own web pages still call the old routes**, so the count does not reach zero while they do. A count of zero is a signal only after the pages have moved to `POST /api/give`; until then the count shows which integrations call the routes besides the pages, not that the routes are unused.
+
 ## Authorization
 
 A request needs two actions, and a delete needs three. `bases:unified-give` is the way in for every mode, delete included: without it the route answers 403, whatever else the principal holds. The action the mode and target need (the last column of the tables above) is then always required as well, so holding `bases:unified-give` alone, or a specific action alone, is refused and nothing is written. A delete also needs `bases:unified-delete`, the delete mode's own action, so a policy can allow gives and refuse deletes: a role that has `bases:unified-give` and the specific give actions but not `bases:unified-delete` can give and cannot delete. Holding `bases:unified-delete` alone grants nothing. An explicit `Deny` of `bases:unified-give` (also a wildcard `Deny` such as `bases:*`) turns the whole route off for that principal, delete included; an explicit `Deny` of `bases:unified-delete` turns the delete mode off and leaves give, fill and add alone. The existing routes are not covered by either deny. Neither name shares a prefix with the specific actions (`bases:give-item`, `bases:delete-item` and so on), so a wildcard such as `bases:give-item*` or `bases:delete-*` does not grant them by accident. The shipped owner and admin policies grant it through `*` and `bases:*`. A policy saved in `iam-policies.json` replaces the defaults, so it needs `bases:unified-give` (and, for deletes, `bases:unified-delete`) added before its principals can use the route.
