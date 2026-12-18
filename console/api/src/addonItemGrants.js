@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { buildDuneArgs, runDune } from "./runner.js";
 import { liveItemGrantWarning } from "./grantResults.js";
 import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
+import { deliverPlayerItem } from "./playerItemDelivery.js";
 
 const MAX_ADDON_GRANT_QUANTITY = 1000;
 const MAX_RECEIPTS_PER_ADDON = 10000;
@@ -60,19 +61,20 @@ export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, wa
   };
 }
 
-export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null } = {}) {
+// deliverItem: the entry point every delivery goes through (playerItemDelivery.js); a test may pass its own.
+export function grantAddonItem(config, addonId, payload, { runDuneImpl = runDune, now = () => new Date(), checkCapacity = null, deliverItem = deliverPlayerItem } = {}) {
   const grant = normalizeAddonItemGrant(payload);
   const previous = addonQueues.get(addonId) || Promise.resolve();
   const current = previous
     .catch(() => {})
-    .then(() => executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity));
+    .then(() => executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity, deliverItem));
   addonQueues.set(addonId, current);
   return current.finally(() => {
     if (addonQueues.get(addonId) === current) addonQueues.delete(addonId);
   });
 }
 
-async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity) {
+async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapacity, deliverItem) {
   const receiptPath = addonReceiptPath(config, addonId);
   const receipts = readReceipts(receiptPath);
   const existing = receipts.find((receipt) => receipt.requestId === grant.requestId);
@@ -82,8 +84,12 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
   }
 
   if (!config.mockMode) {
-    if (checkCapacity) await checkCapacity(grant);
-    const result = await runDuneImpl(config, grant.command);
+    const result = await deliverItem({
+      capacity: checkCapacity ? "lenient" : "none",
+      check: checkCapacity ? () => checkCapacity(grant) : null,
+      demand: { templateId: grant.itemId, quantity: grant.quantity },
+      send: () => runDuneImpl(config, grant.command)
+    });
     const warning = liveItemGrantWarning(result);
     if (warning) throw new Error(warning);
   }
