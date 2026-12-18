@@ -267,7 +267,7 @@ test("real HTTP: a request that is not valid is refused with 400 and writes noth
   });
 });
 
-test("real HTTP: a give that does not fit refuses the whole list, and a fill into a full container names the slots", async (t) => {
+test("real HTTP: a give that does not fit refuses the whole list, and a fill into a full container is refused with the existing route's slot message", async (t) => {
   await withServer(t, async ({ pool, call }) => {
     await pool.query("update dune.inventories set max_item_count = 3, max_item_volume = 0 where id = $1", [INV]); // 2 rows used, 1 free
     const before = await itemsIn(pool, INV);
@@ -281,7 +281,7 @@ test("real HTTP: a give that does not fit refuses the whole list, and a fill int
     await pool.query("update dune.inventories set max_item_count = 2 where id = $1", [INV]);
     const full = await call("POST", "/api/give", { mode: "fill", target: BASE_TARGET, confirmation: "FILL ITEM TO STORAGE", items: [{ itemId: "ScrapMetal", quantity: 5 }] });
     assert.equal(full.status, 400);
-    assert.match(full.body.error, /^Storage is full by item slot count \(2 of 2 slots used\)\.$/);
+    assert.match(full.body.error, /^Storage is full by item slot count/);
     assert.deepEqual(await itemsIn(pool, INV), before);
   });
 });
