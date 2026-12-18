@@ -12396,16 +12396,24 @@ export function resolvedItemUnitVolume(templateId, volumeOverride) {
   return null;
 }
 
-export async function inventoryVolumeState(tx, inventoryId, hasOverride = true) {
+async function inventoryStacks(tx, inventoryId, hasOverride) {
   const result = await tx.query(
     hasOverride
       ? "select template_id, stack_size, volume_override from dune.items where inventory_id = $1"
       : "select template_id, stack_size from dune.items where inventory_id = $1",
     [inventoryId]
   );
+  return result.rows;
+}
+
+export async function inventoryVolumeState(tx, inventoryId, hasOverride = true) {
+  return stackVolumeState(await inventoryStacks(tx, inventoryId, hasOverride));
+}
+
+function stackVolumeState(rows) {
   let currentVolume = 0;
   const unknownTemplates = new Set();
-  for (const row of result.rows) {
+  for (const row of rows) {
     const templateId = String(row.template_id || "");
     const quantity = Math.max(0, Number(row.stack_size) || 0);
     if (!templateId || quantity === 0) continue;
@@ -16140,13 +16148,23 @@ async function playerBackpack(tx, actorId, lock) {
 
 // A grant creates new rows. It never tops up existing stacks. Reserve the
 // combined demand before dispatch, including any commands for online players.
-async function checkBackpackCapacity(tx, inv, items, itemColumns) {
+async function checkBackpackCapacity(tx, inv, items, itemColumns, delivery) {
   const limits = effectiveBackpackLimits(inv);
-  const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inv.id]);
-  const usedVolume = limits.volumeEnforced ? (await inventoryVolumeState(tx, inv.id, itemColumns.has("volume_override"))).currentVolume : 0;
+  let usedSlots;
+  let usedVolume = 0;
+  if (delivery || limits.volumeEnforced) {
+    // Count slots, volume and already saved grants from the same set of rows.
+    const rows = await inventoryStacks(tx, inv.id, itemColumns.has("volume_override"));
+    usedSlots = rows.length;
+    if (limits.volumeEnforced) usedVolume = stackVolumeState(rows).currentVolume;
+    if (delivery) items = delivery(inv.id, rows, items);
+  } else {
+    const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inv.id]);
+    usedSlots = Number(count.rows[0]?.count || 0);
+  }
   return decideBackpackGrant({
     limits,
-    usedSlots: Number(count.rows[0]?.count || 0),
+    usedSlots,
     usedVolume,
     items: items.map(({ templateId, quantity }) => ({
       templateId,
@@ -16160,6 +16178,32 @@ async function checkBackpackCapacity(tx, inv, items, itemColumns) {
 export async function checkPlayerGrantCapacity(db, actorId, items, lock = false) {
   const inv = await playerBackpack(db, actorId, lock);
   await checkBackpackCapacity(db, inv, items, await columnsFor(db, "items"));
+}
+
+// One instance per package. Count only the part of each earlier command that
+// hasn't appeared in this backpack yet. Never discount the new item.
+export function createCarePackageCapacityCheck() {
+  let baseline;
+  function outstanding(id, rows, items) {
+    const quantities = new Map();
+    for (const { template_id, stack_size } of rows) {
+      quantities.set(template_id, (quantities.get(template_id) || 0) + Number(stack_size));
+    }
+    if (baseline?.id !== id) baseline = { id, quantities: new Map(quantities) };
+    const pending = [];
+    for (const { templateId, quantity } of items.slice(0, -1)) {
+      const current = quantities.get(templateId) || 0;
+      const gain = Math.max(0, current - (baseline.quantities.get(templateId) || 0));
+      const saved = Math.min(quantity, gain);
+      quantities.set(templateId, current - saved);
+      if (quantity > saved) pending.push({ templateId, quantity: quantity - saved });
+    }
+    return [...pending, items.at(-1)];
+  }
+  return async (db, actorId, items) => {
+    const inv = await playerBackpack(db, actorId, false);
+    await checkBackpackCapacity(db, inv, items, await columnsFor(db, "items"), outstanding);
+  };
 }
 
 export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, augments = [], augmentQuality = 1, allowOnlinePreAugmented = false }, transaction = null) {
