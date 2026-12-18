@@ -206,6 +206,14 @@ test("with a flush interval, the first call schedules one write and further call
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("the deprecation date is a real date: not the placeholder epoch, UTC midnight, from the release series that carries it", () => {
+  assert.match(GIVE_ROUTE_DEPRECATION_DATE, /^\d{4}-\d{2}-\d{2}T00:00:00Z$/, "a UTC date at midnight");
+  const at = Date.parse(GIVE_ROUTE_DEPRECATION_DATE);
+  assert.ok(at >= Date.parse("2026-12-18T00:00:00Z"), "not the placeholder: no earlier than the day this change was prepared");
+  assert.ok(at <= Date.parse("2027-12-31T00:00:00Z"), "and not a far-future guess");
+  assert.equal(new Date(at).toISOString().slice(0, 10), GIVE_ROUTE_DEPRECATION_DATE.slice(0, 10), "a date that exists");
+});
+
 test("a count file that could not be read at the start is not reported as persisted with zero counts", () => {
   const dir = scratch();
   try {
