@@ -13,6 +13,16 @@ test("live item grants fail verification when inventory did not change", () => {
   assert.match(liveItemGrantWarning(result), /inventory did not change/i);
 });
 
+test("a published command with unreadable backpack counts is unverified", () => {
+  const result = {
+    code: 0, stdout: "Grant item command published.",
+    stderr: "Backpack delivery could not be verified. Check the character's inventory before retrying."
+  };
+  assert.equal(liveItemGrantOk(result), false);
+  assert.equal(liveItemGrantPublished(result), true);
+  assert.match(liveItemGrantWarning(result), /backpack delivery could not be verified/i);
+});
+
 test("live item grants pass when command succeeds without verifier warning", () => {
   const result = {
     code: 0,

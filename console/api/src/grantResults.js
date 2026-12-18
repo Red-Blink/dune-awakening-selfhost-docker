@@ -2,6 +2,11 @@ const INVENTORY_UNCHANGED_RE = /inventory stack did not increase/i;
 const INVENTORY_PARTIAL_RE = /inventory grant was incomplete: requested (\d+), verified (\d+)/i;
 const GRANT_PUBLISHED_RE = /grant item command published/i;
 
+// A published command with unreadable backpack counts must not be sent again automatically.
+export function liveItemGrantAwaitingVerification(result = {}) {
+  return liveItemGrantPublished(result) && /backpack delivery could not be verified/i.test(String(result.stderr || ""));
+}
+
 export function liveItemGrantWarning(result = {}) {
   const stderr = String(result.stderr || "");
   const partial = stderr.match(INVENTORY_PARTIAL_RE);
@@ -10,6 +15,9 @@ export function liveItemGrantWarning(result = {}) {
   }
   if (INVENTORY_UNCHANGED_RE.test(stderr)) {
     return "Published to RabbitMQ, but the player's inventory did not change. The game server may have rejected the item.";
+  }
+  if (liveItemGrantAwaitingVerification(result)) {
+    return "Command published. Backpack delivery could not be verified. Check the character's inventory before retrying.";
   }
   return "";
 }

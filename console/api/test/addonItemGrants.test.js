@@ -56,6 +56,24 @@ test("persists successful grants and makes retries idempotent", async () => {
   }
 });
 
+test("replaying an unverified published add-on receipt returns its warning without resending", async t => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "dune-addon-grants-"));
+  t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
+  const payload = { requestId: "pending", playerId: "Recipient", itemId: "Stone" };
+  let calls = 0;
+  const options = { runDuneImpl: async () => {
+    calls++;
+    return { code: 0, stdout: "Grant item command published.", stderr: "Backpack delivery could not be verified." };
+  } };
+  for (const duplicate of [false, true]) {
+    const receipt = await grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", payload, options);
+    assert.equal(receipt.duplicate, duplicate);
+    assert.equal(receipt.inventoryVerified, false);
+    assert.match(receipt.warning, /check the character's inventory/i);
+  }
+  assert.equal(calls, 1);
+});
+
 test("serializes concurrent duplicate grants", async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), "dune-addon-grants-"));
   let calls = 0;

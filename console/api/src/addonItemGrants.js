@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { buildDuneArgs, runDune } from "./runner.js";
-import { liveItemGrantWarning } from "./grantResults.js";
+import { liveItemGrantAwaitingVerification, liveItemGrantWarning } from "./grantResults.js";
 import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 
 const MAX_ADDON_GRANT_QUANTITY = 1000;
@@ -81,11 +81,13 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
     return publicReceipt(existing, true);
   }
 
+  let verificationWarning;
   if (!config.mockMode) {
     if (checkCapacity) await checkCapacity(grant);
     const result = await runDuneImpl(config, grant.command);
     const warning = liveItemGrantWarning(result);
-    if (warning) throw new Error(warning);
+    if (liveItemGrantAwaitingVerification(result)) verificationWarning = warning;
+    else if (warning) throw new Error(warning);
   }
 
   const receipt = {
@@ -94,6 +96,7 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
     itemId: grant.itemId,
     quantity: grant.quantity,
     quality: grant.quality,
+    ...(verificationWarning ? { verificationWarning } : {}),
     grantedAt: now().toISOString()
   };
   writeReceipts(receiptPath, [...receipts, receipt].slice(-MAX_RECEIPTS_PER_ADDON));
@@ -138,6 +141,7 @@ function publicReceipt(receipt, duplicate) {
     itemId: receipt.itemId,
     quantity: Number(receipt.quantity),
     quality: Number(receipt.quality),
+    ...(receipt.verificationWarning ? { inventoryVerified: false, warning: receipt.verificationWarning } : {}),
     grantedAt: receipt.grantedAt
   };
 }

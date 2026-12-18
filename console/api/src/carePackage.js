@@ -7,7 +7,7 @@ import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resol
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
 import { createCarePackageCapacityCheck, giveItemToPlayer } from "./duneDb.js";
 import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
-import { liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
+import { liveItemGrantAwaitingVerification, liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
 import { CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 
 export { MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
@@ -525,10 +525,13 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
           liveItemGrantWarning(result),
           itemNote
         ].filter(Boolean);
-        // Only an item the game accepted counts against the items after it.
-        if (liveItemGrantOk(result)) liveDemand.push(demand);
+        // Keep reservations and first-online claim protection for a command that may have arrived.
+        const awaitingVerification = liveItemGrantAwaitingVerification(result);
+        const accepted = liveItemGrantOk(result) || awaitingVerification;
+        if (accepted) liveDemand.push(demand);
         results.push({
-          ok: liveItemGrantOk(result),
+          ok: accepted,
+          ...(awaitingVerification ? { inventoryVerified: false } : {}),
           operation,
           item: payload,
           stdout: result.stdout,
