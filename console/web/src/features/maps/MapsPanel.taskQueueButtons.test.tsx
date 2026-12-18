@@ -153,6 +153,41 @@ function restartButton() {
   return document.querySelector(".inline-edit-panel .action-line button[title='Restart only this Sietch']") as HTMLButtonElement;
 }
 
+it.each([
+  ["dormant", false, "cancel"],
+  ["running, restart later", true, "cancel"],
+  ["running, restart now", true, "immediate"]
+] as const)("saves a single Deep Desert role when %s", async (_name, running, choice) => {
+  const api = stubMapsApi();
+  let role = "PVE";
+  const partition = "83";
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "DeepDesert_1", mode: "Dynamic", status: running ? "Ready" : "Not Running" }] }) },
+    services: { stdout: [partition, "DeepDesert_1", "0", "", running ? "server-test" : "", "", "", running ? "t" : "f", running ? "t" : "f"].join(" | ") },
+    readiness: { stdout: "" }
+  });
+  api.combatState.mockImplementation(async (map: string) => ({ partitions: map === "DeepDesert_1" ? [{ partitionId: partition, configuredState: role }] : [] }));
+  api.updateDeepdesert.mockImplementation(async () => { role = "PVP"; return { task: { id: "role", status: "succeeded" } }; });
+  api.respawn.mockResolvedValue({ task: { id: "restart-desert", status: "succeeded" } });
+  const props = renderMapsPanel();
+  props.restartGate.mockResolvedValue(choice);
+  const edit = await screen.findByRole("button", { name: "Edit" });
+  fireEvent.click(edit);
+  const roles = await screen.findByRole("radiogroup", { name: "Single Deep Desert role" });
+  expect(within(roles).getByRole("radio", { name: "PvE" })).toHaveAttribute("aria-checked", "true");
+  const save = screen.getByRole("button", { name: "Save Role" });
+  expect(save).toBeDisabled();
+  fireEvent.click(within(roles).getByRole("radio", { name: "PvP" }));
+  fireEvent.click(save);
+  await waitFor(() => expect(api.updateDeepdesert).toHaveBeenCalledWith({ instances: 1, fromInstances: 1, singleRole: "pvp", confirmation: "UPDATE DEEP DESERT" }));
+  await waitFor(() => expect(save).toBeDisabled());
+  if (running) await waitFor(() => expect(props.restartGate).toHaveBeenCalledWith(expect.objectContaining({ label: "Deep Desert", mapScoped: true })));
+  else expect(props.restartGate).not.toHaveBeenCalled();
+  if (choice === "immediate") await waitFor(() => expect(api.respawn).toHaveBeenCalledWith(partition, "RESTART MAP", expect.objectContaining({ map: "DeepDesert_1" })));
+  else expect(api.respawn).not.toHaveBeenCalled();
+  expect(api.spawn).not.toHaveBeenCalled();
+});
+
 it("shows the observed idle countdown and saves or clears a map-level delay without a restart", async () => {
   const api = stubMapsApi();
   const now = Math.floor(Date.now() / 1000);
@@ -655,10 +690,10 @@ it("counts Wind Pass once in Overland Sites when two of its server instances are
   expect(within(windPass).getByText(/^Ready$/i)).toBeVisible();
   expect(screen.getAllByRole("button", { name: "About status Not Running" })).toHaveLength(4);
   await waitFor(() => expect(screen.getByText("Server Instances Running").parentElement).toHaveTextContent("2across 1 map"));
-  expect(within(group).getByText("1 running")).toBeVisible();
+  expect(within(group).getByText("1 Running")).toBeVisible();
 
   fireEvent.click(header);
-  expect(within(group).getByText("1 running")).toBeVisible();
+  expect(within(group).getByText("1 Running")).toBeVisible();
   expect(within(group).getByText("2.0 GB / 8.0 GB")).toBeVisible();
 });
 
@@ -681,13 +716,13 @@ it("counts a visible Polar Sink world that is loading before its first memory sa
   const group = header.closest("tr") as HTMLElement;
   expect(within(parent).getByRole("button", { name: "About status Not Running" })).toBeVisible();
   expect(within(child).getByRole("button", { name: "About status Loading" })).toBeVisible();
-  expect(within(group).getByText("1 running")).toBeVisible();
+  expect(within(group).getByText("1 Running")).toBeVisible();
 
   fireEvent.click(header);
   expect(within(group).getByText("Waiting for Sample")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: /^Running Only/ }));
   expect(screen.getByText("Polar Sink World 2")).toBeVisible();
-  expect(within(group).getByText("1 running")).toBeVisible();
+  expect(within(group).getByText("1 Running")).toBeVisible();
 });
 
 it("finds a map by the name of one of its Sietches", async () => {

@@ -111,6 +111,42 @@ it("shows online players per map, per Sietch and in total", async () => {
   await waitFor(() => expect(within(harko).getByLabelText("0 players online")).toBeVisible());
 });
 
+it("opens running groups by default and remembers only the groups the viewer toggles", async () => {
+  const key = "arrakis.mapsOpenGroups";
+  localStorage.removeItem(key);
+  const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  let hubsRunning = false;
+  api.status.mockImplementation(async () => ({
+    maps: { stdout: JSON.stringify({ maps: [
+      { map: "Overmap", mode: "Core Map", status: "Ready" },
+      { map: "SH_Arrakeen", mode: "Dynamic", status: hubsRunning ? "Ready" : "Not Running" },
+      { map: "CB_Overland_S_08", mode: "Dynamic", status: "Ready" }
+    ] }) }, services: { stdout: "" }, readiness: { stdout: "" }
+  }));
+  const panel = <MapsPanel onError={vi.fn()} confirmAction={vi.fn()} confirmSettingsRestart={vi.fn()}
+    waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn()} restartGate={vi.fn()} />;
+  const group = (name: RegExp) => screen.getByRole("button", { name });
+  const view = render(panel);
+  expect(await screen.findByRole("button", { name: /Core World/ })).toHaveAttribute("aria-expanded", "true");
+  expect(group(/Overland Sites/)).toHaveAttribute("aria-expanded", "true");
+  expect(group(/Social Hubs/)).toHaveAttribute("aria-expanded", "false");
+  expect(localStorage.getItem(key)).toBeNull();
+  fireEvent.click(group(/Overland Sites/));
+  hubsRunning = true;
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(group(/Social Hubs/)).toHaveAttribute("aria-expanded", "true"));
+  expect(group(/Overland Sites/)).toHaveAttribute("aria-expanded", "false");
+  view.unmount();
+  render(panel);
+  expect(await screen.findByRole("button", { name: /Overland Sites/ })).toHaveAttribute("aria-expanded", "false");
+  expect(group(/Social Hubs/)).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Expand All" }));
+  expect(group(/Overland Sites/)).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse All" }));
+  expect(group(/Core World/)).toHaveAttribute("aria-expanded", "false");
+  localStorage.removeItem(key);
+});
+
 it("refreshes the player counts with the map status when the window regains focus", async () => {
   localStorage.removeItem("arrakis.mapsTab");
   localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["hubs"]));
@@ -165,6 +201,6 @@ it("totals live memory per map, once per sample, without the gateway", async () 
   expect(screen.getByText("Memory In Use").parentElement).toHaveTextContent("3.0 GB");
   expect(screen.getByText("Memory Limits Set").parentElement).toHaveTextContent("20.0 GB");
   const coreGroup = screen.getByRole("button", { name: /Core World/ }).closest("tr") as HTMLElement;
-  expect(within(coreGroup).getByText("2 running")).toBeVisible();
+  expect(within(coreGroup).getByText("2 Running")).toBeVisible();
   expect(within(coreGroup).getByText("3.0 GB / 20.0 GB")).toBeVisible();
 });

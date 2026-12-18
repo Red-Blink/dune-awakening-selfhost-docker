@@ -33,6 +33,7 @@ Limits and validation:
 - Quality must be an integer from 0 through 5.
 - Player IDs, item IDs, and request IDs use strict character allowlists.
 - `itemId` is a catalog item ID, not a display name. Item names the game renamed (`runtime/data/item-renames.json`) do not affect it; that list only explains Care Package items saved by name.
+- If the backpack lacks slots or volume, the Console rejects the item before sending a command. It records no receipt, so you can retry the same `requestId` after the player frees space. This check uses the most recent stored inventory and cannot guarantee live delivery. If the player cannot be resolved or the backpack cannot be read, the command proceeds as before. Reward deliveries (`rewards.deliver`) and building unlocks are unchanged.
 - The console mutation and addon bridge rate limits apply.
 - Successful grants are audited with the addon ID and grant details.
 - Successful request receipts are stored under `runtime/addons/grant-receipts` for retry protection; the 10,000 most recent are kept per addon.
