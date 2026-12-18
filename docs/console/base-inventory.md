@@ -501,18 +501,9 @@ the standalone Storage tab's own `storageGiveItemRoute`
 operator-supplied storage id directly and has no base+placeable
 ownership chain to verify.
 
-**Corrected 2026-08-20** (post-merge review of upstream PR #182): the
-paragraph above previously also claimed `fillItemToStorage()` is "still
-used by the standalone Storage tab's own routes" -- verified directly
-against `server.js` (`grep -n "fillItemToStorage(" console/api/src/server.js`
-returns nothing) that this was never true: there is no
-`POST /api/storage/{storageId}/fill-item` route, and no other route
-calls `fillItemToStorage()` either. The function is fully implemented
-and unit-tested in `duneDb.js`, but unreachable via any real HTTP
-route today -- the standalone Storage tab only has a Give action, not
-a Fill action. Any operator or future contributor reading the previous
-wording would reasonably believe the Storage tab supports Fill; it
-does not.
+`fillItemToStorage()` is reached by `POST /api/storage/{storageId}/fill-item` and by `mode: "fill"` with a `storage`
+target on `POST /api/give` (see [give-route.md](give-route.md)). Like the Storage Give route, it operates on an
+operator-supplied storage id directly and checks the Storage-tab ownership of that actor itself.
 
 **Give, Give Multiple and Fill use the rules of the destination.** Ordinary storage accepts any
 grantable inventory item in the Console catalog, including clothing and schematics. The same change
