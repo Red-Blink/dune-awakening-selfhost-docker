@@ -1,21 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { checkLiveGrantCapacity } from "../src/liveGrantCapacity.js";
 
 // A live grant (the game command that puts an item in a backpack) takes the same
 // capacity decision as a database grant. The check is best effort: the game can change the backpack between the check and
 // the delivery, and the Console never keeps a lock open across a game command.
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const serverSource = readFileSync(resolve(repoRoot, "console/api/src/server.js"), "utf8");
-const grantBody = () => {
-  const start = serverSource.indexOf("async function grantPlayerItem(");
-  assert.notEqual(start, -1);
-  return serverSource.slice(start, serverSource.indexOf("\n}\n", start));
-};
 
 const spy = () => {
   const calls = [];
@@ -67,37 +56,6 @@ test("a quantity that is not a number is checked as one item, like the route's o
   const { calls, check } = spy();
   await checkLiveGrantCapacity({ check, db: {}, mockMode: false, target: { actorId: "9001" }, templateId: "ScrapMetal", quantity: undefined });
   assert.deepEqual(calls[0][2], [{ templateId: "ScrapMetal", quantity: 1 }]);
-});
-
-// server.js is an entrypoint, so the callers are pinned structurally (the same way giveItemsPreflightRoute.test.js does):
-// every non-route caller reaches the game only through grantPlayerItem, and grantPlayerItem checks before it sends the command.
-test("grantPlayerItem checks capacity in its live branch, before the game command is built or run", () => {
-  const body = grantBody();
-  const check = body.indexOf("checkLiveGrantCapacity(");
-  const command = body.indexOf("buildDuneArgs(");
-  const run = body.indexOf("runDune(");
-  assert.notEqual(check, -1, "the live branch must call checkLiveGrantCapacity");
-  assert.ok(command !== -1 && run !== -1 && check < command && command < run, "the check comes before the command is built and run");
-  assert.ok(check > body.indexOf("if (usesDatabaseGrant)"), "the database grant keeps its own locked check inside giveItemToPlayer");
-});
-
-test("each non-route caller of the live give goes through grantPlayerItem", () => {
-  // addon item reward, addon building unlock, single building unlock, bulk building unlock, customization unlock
-  for (const marker of [
-    "const result = await grantPlayerItem(payload.playerId, {\n      itemId: payload.itemId,",
-    "const result = await grantPlayerItem(payload.playerId, { itemId: resolved.itemId, quantity: 1 }, target);",
-    "const result = await grantPlayerItem(playerId, { itemId: resolved.itemId, quantity: 1 }, target);",
-    "const result = await grantPlayerItem(playerId, { itemId: item.itemId, quantity: 1 }, target);"
-  ]) {
-    assert.ok(serverSource.includes(marker), `caller present: ${marker.slice(0, 70)}`);
-  }
-});
-
-test("the single-item route keeps its own strict check before the grant (an unreadable backpack still stops it there)", () => {
-  const start = serverSource.indexOf("const plan = planPlayerItemGrant(grantContext(), playerId, item, target);");
-  assert.notEqual(start, -1);
-  const section = serverSource.slice(start, start + 400);
-  assert.match(section, /await duneDb\.checkPlayerGrantCapacity\(db, target\.actorId,/);
 });
 
 test("a list of items is checked as one demand, in the order given", async () => {

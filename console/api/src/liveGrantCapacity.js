@@ -7,8 +7,11 @@
 //
 // Best effort also means it only refuses for a reason it knows: a full backpack (the decision marks its refusals with
 // `capacity: true`). An error in READING the backpack (no backpack row, a database error, a schema without the volume
-// column) is logged and the grant goes on, as it did before this check existed: add-on rewards and unlock deliveries never
-// touched the database for this and must not start failing on it.
+// column) is logged and the grant goes on, as it did before this check existed.
+//
+// Scope: the Care Package and the add-on's admin.items.grant, the two live paths that had no check. It is deliberately NOT part
+// of grantPlayerItem: add-on reward deliveries and the operator unlock routes also end there and are unchanged. A refused
+// reward would be recorded failed for good, and an unlock item is not shown to occupy a backpack slot.
 //
 // `check` is duneDb.checkPlayerGrantCapacity, passed in so a test can spy on it.
 

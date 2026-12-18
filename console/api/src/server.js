@@ -97,7 +97,6 @@ import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBluep
 import { createZipArchive } from "./services/zipArchive.js";
 import { resolveMapCombatState } from "./services/mapCombatState.js";
 import { addonGrantCapacityCheck, grantAddonItem } from "./addonItemGrants.js";
-import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
 import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
@@ -7278,9 +7277,6 @@ async function grantPlayerItem(playerId, item, target, plan = planPlayerItemGran
         : undefined
     };
   }
-  // A live grant takes the same capacity decision as a database grant (best effort, no lock: the game writes the row). Every
-  // caller of this function gets it, including the add-on and unlock deliveries.
-  await checkLiveGrantCapacity({ check: duneDb.checkPlayerGrantCapacity, db, mockMode: config.mockMode, target, templateId: resolved.itemId || payload.itemName, quantity: payload.quantity });
   const command = buildDuneArgs(operation, payload);
   if (config.mockMode) return { ok: true, operation, command, ...gradeNotice };
   const result = await runDune(config, command);
