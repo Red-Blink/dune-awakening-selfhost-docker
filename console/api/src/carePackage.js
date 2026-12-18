@@ -5,10 +5,10 @@ import { randomUUID } from "node:crypto";
 import { buildDuneArgs, runDune, validatePlayerId } from "./runner.js";
 import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
-import { checkPlayerGrantCapacity, giveItemToPlayer } from "./duneDb.js";
+import { createCarePackageCapacityCheck, giveItemToPlayer } from "./duneDb.js";
 import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 import { deliverPlayerItem, newDeliveryRun } from "./playerItemDelivery.js";
-import { liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
+import { liveItemGrantAwaitingVerification, liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
 import { CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 
 export { MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
@@ -370,10 +370,11 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
 // The capacity policy of a live Care Package item, from what the caller knows:
 //   mock mode, no actor id for the player, or no database (and no check passed in): "none", there is no backpack to read;
 //   otherwise "lenient" with the shared check, which MUST be present: if it is not, this throws (fail closed) instead of falling
-//   back to "none". A test may pass its own check as context.checkPlayerCapacity.
+//   back to "none". A test may pass its own check as context.checkPlayerCapacity. The package's own check
+//   (createCarePackageCapacityCheck) keeps what it saw of the backpack between items, so one is made per package here.
 function liveCapacityPolicy(config, body, context) {
   if (config.mockMode || !body.actorId) return { capacity: "none", check: null };
-  const check = context.checkPlayerCapacity === undefined ? (context.db ? checkPlayerGrantCapacity : undefined) : context.checkPlayerCapacity;
+  const check = context.checkPlayerCapacity === undefined ? (context.db ? createCarePackageCapacityCheck() : undefined) : context.checkPlayerCapacity;
   if (check === undefined) return { capacity: "none", check: null };
   if (typeof check !== "function") throw new TypeError("The Care Package capacity check is missing although the player's actor id is known; nothing was granted.");
   return { capacity: "lenient", check };
@@ -474,18 +475,16 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
       results.unshift({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
     }
   };
-  // Every item goes through one entry point (playerItemDelivery.js), which holds the live items already DELIVERED by this package
-  // (their game command succeeded). The game has not written them to the database yet, so each live item is checked together
-  // with them, as a list give checks its whole set. An item that was refused or whose command failed is not counted. A test may
-  // pass its own entry point as context.deliverItem.
+  // Every item goes through one entry point (playerItemDelivery.js), which holds the live items already accepted by this package
+  // (a command the game took, or published and awaiting verification: it may arrive at any time). Each live item is checked
+  // together with them, and the package's own check reconciles the part that has already reached the backpack. An item that was
+  // refused or whose command failed is not counted. A test may pass its own entry point as context.deliverItem.
   const deliverItem = context.deliverItem || deliverPlayerItem;
   const run = newDeliveryRun();
   // A policy word the entry point refused is a programming error: it stops the package and leaves the grant as a thrown error, but
   // only after the tail below has done what every other early exit does (record what was delivered, release a first-online claim
   // when nothing was).
   let policyFailure = null;
-  // The lenient shared check (liveGrantCapacity.js): only a real capacity refusal blocks; an error in reading the backpack is
-  // logged and the item is sent as before. Which policy applies was decided at the top (liveCapacity).
   for (const [itemIndex, item] of kit.items.entries()) {
     try {
       const itemNote = itemCheck.warnings.get(itemIndex);
@@ -509,11 +508,22 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         throw new Error("Physical schematic grants require the player to be online so delivery can be verified by the game server.");
       }
       const needsDatabaseGrant = itemRequiresDatabaseGrant(resolved) && !schematic;
-      if (needsDatabaseGrant && context.db && body.actorId) {
-        // The database write checks the backpack inside its own transaction ("in-write").
+      const databaseGrant = needsDatabaseGrant && context.db && body.actorId;
+      const demand = { templateId: resolved.itemId, quantity: item.quantity };
+      // The capacity check of this item: the backpack and the items this package already had accepted (the entry point passes
+      // them), read before the welcome whisper and before anything is sent.
+      const liveCheck = liveCapacity.check
+        ? (items) => checkLiveGrantCapacity({ check: liveCapacity.check, db: context.db, mockMode: config.mockMode, target: { actorId: body.actorId }, items })
+        : null;
+      if (databaseGrant) {
+        // The database write checks the backpack inside its own locked transaction ("in-write"). It is preflighted too ("lenient",
+        // and the write still checks) when game commands are pending or a welcome message that a refusal could repeat is waiting.
+        const preflight = Boolean(liveCheck) && (run.accepted.length > 0 || whisperPending);
         const result = await deliverItem({
-          capacity: "in-write",
-          demand: { templateId: resolved.itemId, quantity: item.quantity },
+          capacity: preflight ? "lenient" : "in-write",
+          check: preflight ? liveCheck : null,
+          demand,
+          run,
           beforeSend: sendWelcomeWhisper,
           send: async () => (config.mockMode
             ? { ok: true, inserted: { template_id: resolved.itemId, stack_size: item.quantity, quality_level: item.quality } }
@@ -538,17 +548,15 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         results.push({ ok: true, operation: "dbGiveItemToPlayer", item: payload, result, warning: combinedWarning || undefined });
       } else {
         const command = buildDuneArgs(operation, payload);
-        // A plain item goes to the game as a command: ask first whether the backpack has room for it and the live items
-        // already accepted in this package. A refusal is this item's own failure (the catch below); the rest still run.
-        const demand = { templateId: resolved.itemId, quantity: item.quantity };
+        // Keep reservations and first-online claim protection for a command that may have arrived: an item the game took, or one
+        // published whose backpack delivery could not be verified, counts against the items after it.
+        const acceptedResult = (answer) => liveItemGrantOk(answer) || liveItemGrantAwaitingVerification(answer);
         const result = await deliverItem({
           capacity: liveCapacity.capacity,
-          check: liveCapacity.check
-            ? (items) => checkLiveGrantCapacity({ check: liveCapacity.check, db: context.db, mockMode: config.mockMode, target: { actorId: body.actorId }, items })
-            : null,
+          check: liveCheck,
           demand,
           run,
-          accepted: liveItemGrantOk,
+          accepted: acceptedResult,
           beforeSend: sendWelcomeWhisper,
           send: async () => (config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : runDune(config, command))
         });
@@ -556,8 +564,11 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
           liveItemGrantWarning(result),
           itemNote
         ].filter(Boolean);
+        const awaitingVerification = liveItemGrantAwaitingVerification(result);
+        const accepted = acceptedResult(result);
         results.push({
-          ok: liveItemGrantOk(result),
+          ok: accepted,
+          ...(awaitingVerification ? { inventoryVerified: false } : {}),
           operation,
           item: payload,
           stdout: result.stdout,

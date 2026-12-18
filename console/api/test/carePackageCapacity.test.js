@@ -65,6 +65,17 @@ const run = (config, context, body = {}) => grantCarePackage(config, "Player#1",
 const itemEntries = (result) => result.results.filter((entry) => entry.item);
 const demandText = (items) => items.map((item) => `${item.templateId}x${item.quantity}`);
 
+test("published items with unreadable backpack counts keep their reservation and show a warning", async t => {
+  const config = setup(t, THREE.slice(0, 2));
+  writeFileSync(config.duneScript, STUB.replace("exit 0", 'echo "Backpack delivery could not be verified." >&2\nexit 0'));
+  const asked = [];
+  const result = await run(config, { checkPlayerCapacity: async (_db, _actorId, items) => asked.push(demandText(items)) });
+  assert.equal(sent(config).length, 2);
+  assert.deepEqual(asked[1], ["PlantFiber_1x10", "CupWater_1x4"]);
+  assert.ok(itemEntries(result).every(entry => entry.ok && entry.inventoryVerified === false));
+  assert.match(result.summary, /backpack delivery could not be verified/i);
+});
+
 test("a plain item that does not fit the backpack is a failed item and is never sent to the game", async (t) => {
   const config = setup(t);
   const asked = [];

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { buildDuneArgs, runDune } from "./runner.js";
-import { liveItemGrantWarning } from "./grantResults.js";
+import { liveItemGrantAwaitingVerification, liveItemGrantWarning } from "./grantResults.js";
 import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
 import { deliverPlayerItem } from "./playerItemDelivery.js";
 
@@ -53,8 +53,8 @@ export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, wa
     let target = null;
     try {
       target = await resolveTarget(grant.playerId);
-    } catch (error) {
-      try { (warn || ((line) => console.warn(line)))(`add-on grant capacity check skipped: ${error?.message || "player not resolved"}`); } catch { /* a broken logger must not break a grant */ }
+    } catch {
+      try { (warn || console.warn)("Add-on grant capacity check skipped because the player could not be resolved."); } catch { /* logging is optional */ }
       return;
     }
     await checkLiveGrantCapacity({ check, db, mockMode, target, templateId: grant.itemId, quantity: grant.quantity, warn });
@@ -94,6 +94,7 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
     return publicReceipt(existing, true);
   }
 
+  let verificationWarning;
   if (!config.mockMode) {
     const result = await deliverItem({
       capacity: policy,
@@ -101,7 +102,8 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
       send: () => runDuneImpl(config, grant.command)
     });
     const warning = liveItemGrantWarning(result);
-    if (warning) throw new Error(warning);
+    if (liveItemGrantAwaitingVerification(result)) verificationWarning = warning;
+    else if (warning) throw new Error(warning);
   }
 
   const receipt = {
@@ -110,6 +112,7 @@ async function executeGrant(config, addonId, grant, runDuneImpl, now, checkCapac
     itemId: grant.itemId,
     quantity: grant.quantity,
     quality: grant.quality,
+    ...(verificationWarning ? { verificationWarning } : {}),
     grantedAt: now().toISOString()
   };
   writeReceipts(receiptPath, [...receipts, receipt].slice(-MAX_RECEIPTS_PER_ADDON));
@@ -154,6 +157,7 @@ function publicReceipt(receipt, duplicate) {
     itemId: receipt.itemId,
     quantity: Number(receipt.quantity),
     quality: Number(receipt.quality),
+    ...(receipt.verificationWarning ? { inventoryVerified: false, warning: receipt.verificationWarning } : {}),
     grantedAt: receipt.grantedAt
   };
 }

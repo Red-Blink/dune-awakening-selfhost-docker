@@ -258,3 +258,53 @@ test("an add-on grant refused by the check reaches the add-on as the call's erro
   assert.deepEqual(sent, []);
   assert.equal(existsSync(join(repoRoot, "runtime/addons/grant-receipts/airdrop-addon.json")), false);
 });
+
+// Upstream verifies a live grant against the receiving backpack: a command that was published but whose backpack delivery could not
+// be verified may still arrive, so the package keeps counting it (and tells the caller it was not verified) through the entry point.
+test("a published item whose delivery could not be verified still counts against the items after it, through the entry point", async (t) => {
+  const config = setup(t);
+  writeFileSync(config.duneScript, STUB.replace("exit 0", 'echo "Backpack delivery could not be verified." >&2\nexit 0'), { mode: 0o700 });
+  const asked = [];
+  const result = await runPackage(config, {
+    checkPlayerCapacity: async (_db, _actorId, items) => { asked.push(items.map((entry) => `${entry.templateId}x${entry.quantity}`).join("+")); },
+    dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} })
+  });
+  assert.deepEqual(asked, ["PlantFiber_1x10", "PlantFiber_1x10+CupWater_1x4"], "the second live item is checked together with the first, which was published but not verified");
+  const live = result.results.filter((entry) => entry.operation && entry.operation !== "dbGiveItemToPlayer" && entry.operation !== "carePackageWelcomeWhisper");
+  assert.equal(live.length, 2);
+  assert.ok(live.every((entry) => entry.ok === true && entry.inventoryVerified === false), JSON.stringify(live));
+});
+
+test("a database item after pending game commands is checked together with them before it is written", async (t) => {
+  const config = setup(t);
+  saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, items: [
+    { itemId: "PlantFiber_1", itemName: "Plant Fiber", quantity: 10, quality: 0 },
+    { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1, quality: 0 }
+  ] }] });
+  const { calls, deliverItem } = recording();
+  const asked = [];
+  const written = [];
+  await runPackage(config, {
+    deliverItem,
+    checkPlayerCapacity: async (_db, _actorId, items) => { asked.push(items.map((entry) => entry.templateId).join("+")); },
+    dbGiveItemToPlayer: async (_actorId, item) => { written.push(item.templateId); return { ok: true, inserted: {} }; }
+  });
+  assert.deepEqual(calls.map((call) => [call.capacity, call.hasCheck]), [["lenient", true], ["lenient", true]], "the database item is preflighted because a game command is pending");
+  assert.deepEqual(asked, ["PlantFiber_1", "PlantFiber_1+ArmorPiercingAugment"]);
+  assert.equal(written.length, 1);
+});
+
+test("a refused preflight of a database item writes nothing", async (t) => {
+  const config = setup(t);
+  saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, items: [
+    { itemId: "PlantFiber_1", itemName: "Plant Fiber", quantity: 10, quality: 0 },
+    { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1, quality: 0 }
+  ] }] });
+  let writes = 0;
+  const result = await runPackage(config, {
+    checkPlayerCapacity: async (_db, _actorId, items) => { if (items.length > 1) throw refusal(); },
+    dbGiveItemToPlayer: async () => { writes += 1; return { ok: true, inserted: {} }; }
+  });
+  assert.equal(writes, 0);
+  assert.equal(result.results.filter((entry) => entry.ok === false && entry.error === FULL).length, 1, JSON.stringify(result.results));
+});

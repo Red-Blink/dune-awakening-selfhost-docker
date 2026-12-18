@@ -112,6 +112,69 @@ test("real PostgreSQL: items that fit one at a time but not together are refused
   });
 });
 
+const scrap = { itemId: "ScrapMetal", itemName: "Scrap Metal", quantity: 1 };
+const augment = { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1 };
+
+// Publish the game write between commands, without depending on a timer.
+for (const scenario of ["slots", "volume", "unrelated pickup", "existing stack", "repeated item"]) {
+  test("a game write between Care Package items is counted once: " + scenario, async (t) => {
+    const existing = scenario === "existing stack";
+    await withDatabase(t, { slots: scenario === "volume" ? 10 : 2 }, async (pool) => {
+      const config = careConfig(t);
+      if (existing) await fillSlots(pool, 1);
+      if (scenario === "volume") await pool.query("update dune.inventories set max_item_volume = 0.3");
+      const items = scenario === "repeated item" ? [scrap, scrap, scrap] : [scrap, scrap];
+      saveCarePackageConfig(config, kit(items));
+      const db = pgTransactionalDb(pool);
+      const query = db.query.bind(db);
+      let persisted = false;
+      db.query = async (...args) => {
+        if (!persisted && sentCommands(config).length === 1) {
+          persisted = true;
+          if (!existing) {
+            await fillSlots(pool, 1);
+            if (scenario === "unrelated pickup") await pool.query("update dune.items set template_id = 'Stone'");
+          }
+        }
+        return query(...args);
+      };
+      const result = await grant(config, db);
+      assert.equal(persisted, true);
+      const expected = existing || scenario === "unrelated pickup" ? [true, false]
+        : items.length === 3 ? [true, true, false] : [true, true];
+      assert.deepEqual(result.results.filter(row => row.item).map(row => row.ok), expected);
+      assert.equal(sentCommands(config).length, expected.filter(Boolean).length);
+    });
+  });
+}
+
+test("a pending live grant reserves the last slot before a database item", async (t) => {
+  await withDatabase(t, { slots: 1 }, async pool => {
+    const config = careConfig(t);
+    saveCarePackageConfig(config, kit([scrap, augment]));
+    const result = await grant(config, pgTransactionalDb(pool));
+    assert.deepEqual(result.results.map(row => row.ok), [true, false]);
+    assert.match(result.results[1].error, /free backpack slots/);
+    assert.equal(sentCommands(config).length, 1);
+    assert.deepEqual(await itemRows(pool), []);
+  });
+});
+
+test("a full backpack blocks a database-only package before the welcome whisper", async (t) => {
+  await withDatabase(t, { slots: 1 }, async pool => {
+    await fillSlots(pool, 1);
+    const config = careConfig(t);
+    const plan = kit([augment]);
+    plan.kits[0].sendMessage = "Welcome";
+    saveCarePackageConfig(config, plan);
+    const result = await grant(config, pgTransactionalDb(pool));
+    assert.equal(result.status, "failed");
+    assert.equal(result.results.length, 1);
+    assert.match(result.results[0].error, /free backpack slots/);
+    assert.equal(sentCommands(config).length, 0);
+  });
+});
+
 test("real PostgreSQL: the game refusing a live item is that item's failure and the rest of the package still runs", async (t) => {
   await withDatabase(t, async (pool) => {
     const config = careConfig(t, { fail: true });
