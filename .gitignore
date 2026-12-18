@@ -2,6 +2,7 @@
 .env
 .env.lock
 runtime/secrets/
+runtime/private-network/
 console/api/runtime/
 runtime/generated/
 runtime/backups/
