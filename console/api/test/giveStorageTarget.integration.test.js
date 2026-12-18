@@ -210,6 +210,17 @@ for (const [mode, run] of MODES) {
       assert.equal(await allRows(pool), baseline);
     });
   });
+
+  test(`real PostgreSQL: the Storage ${mode} refuses a placeable with a type 0 inventory next to another one, and writes nothing`, async (t) => {
+    await withDatabase(t, async (pool, baseline) => {
+      // Type 0 is how a vehicle's cargo hold is told from its component holds; a placeable's storage inventory is not picked that way,
+      // so a placeable with two inventories is never guessed at, whatever their types.
+      await pool.query("update dune.inventories set inventory_type = 0 where actor_id = $1", [LOOSE_CHEST]);
+      await pool.query("insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values ($1, $2, 4, 45)", [LOOSE_CHEST * 10 + 2, LOOSE_CHEST]);
+      await assert.rejects(() => run(pgTransactionalDb(pool), LOOSE_CHEST), /separate storage inventories/i);
+      assert.equal(await allRows(pool), baseline);
+    });
+  });
 }
 
 test("real PostgreSQL: a failed Storage give leaves a vehicle's cargo hold exactly as it was", async (t) => {

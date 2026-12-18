@@ -12263,13 +12263,16 @@ async function selectStorageInventory(tx, actorId, { missing, kind = null }) {
     where actor_id = $1${extraWhere}
     order by id${limit}
     for update`, [actorId]);
-  let found = await (typed ? pick(" and inventory_type = 0", "") : pick("", "\n    limit 1"));
-  if (typed && found.rows.length === 0 && kind === "placeable") {
-    const any = await pick("", "");
-    if (any.rows.length === 1) found = any;
-    else if (any.rows.length > 1) {
-      throw new Error(`Storage target ${actorId} has ${any.rows.length} separate storage inventories, which this action does not support yet. Nothing was written.`);
+  let found;
+  if (typed && kind === "placeable") {
+    // Type 0 tells a vehicle's cargo hold from its component holds; it says nothing about which inventory of a placeable is its
+    // storage. A placeable is written only when it has exactly one inventory, whatever its type: two or more are never guessed at.
+    found = await pick("", "");
+    if (found.rows.length > 1) {
+      throw new Error(`Storage target ${actorId} has ${found.rows.length} separate storage inventories, which this action does not support yet. Nothing was written.`);
     }
+  } else {
+    found = await (typed ? pick(" and inventory_type = 0", "") : pick("", "\n    limit 1"));
   }
   if (!found.rows[0]) throw new Error(missing);
   if (found.rows.length > 1) {
