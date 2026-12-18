@@ -480,6 +480,10 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   // pass its own entry point as context.deliverItem.
   const deliverItem = context.deliverItem || deliverPlayerItem;
   const run = newDeliveryRun();
+  // A policy word the entry point refused is a programming error: it stops the package and leaves the grant as a thrown error, but
+  // only after the tail below has done what every other early exit does (record what was delivered, release a first-online claim
+  // when nothing was).
+  let policyFailure = null;
   // The lenient shared check (liveGrantCapacity.js): only a real capacity refusal blocks; an error in reading the backpack is
   // logged and the item is sent as before. Which policy applies was decided at the top (liveCapacity).
   for (const [itemIndex, item] of kit.items.entries()) {
@@ -563,14 +567,14 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         });
       }
     } catch (error) {
-      // A policy word the entry point refused is a programming error: it leaves the grant, not a failed item with a whisper.
-      if (error?.deliveryPolicy === true) throw error;
+      // A policy word the entry point refused is a programming error: it stops the package, not a failed item with a whisper.
+      if (error?.deliveryPolicy === true) { policyFailure = error; break; }
       // A refusal for lack of room attempted nothing, so the whisper keeps waiting; any other failure counts as an attempt.
       if (error?.capacity !== true) await sendWelcomeWhisper();
       results.push({ ok: false, item, error: error?.message || "Unexpected error." });
     }
   }
-  if (kit.xp > 0) {
+  if (kit.xp > 0 && !policyFailure) {
     await sendWelcomeWhisper();
     try {
       const payload = { playerId, amount: kit.xp };
@@ -604,10 +608,16 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
     finishedAt: new Date().toISOString(),
     results
   };
+  // A policy error with nothing delivered leaves no record (the package never ran); anything delivered before it is recorded.
+  if (policyFailure && !hasDeliveredCarePackageContent(row)) {
+    releaseFirstOnlineClaim(config, firstOnlineReservation);
+    throw policyFailure;
+  }
   appendGrant(config, row);
   if (firstOnlineReservation?.claimed && !hasDeliveredCarePackageContent(row)) {
     releaseFirstOnlineClaim(config, firstOnlineReservation);
   }
+  if (policyFailure) throw policyFailure;
   return row;
 }
 
