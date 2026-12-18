@@ -218,12 +218,11 @@ function shouldNoteApiKeyAuthThrottle(failureKey, at = Date.now()) {
   return true;
 }
 const apiKeys = createApiKeyStore({ file: config.apiKeysFile });
-// The old give, fill, add and delete routes are counted (giveRouteCalls.js). The count is written in batches; a stop writes what is
-// left. Node does not run the exit hook when a signal ends the process, so the two stop signals write it first and then end the
-// process the way they would have (the handler is removed by `once`, so the second signal is the default one).
+// The old give, fill, add and delete routes are counted (giveRouteCalls.js). The count is written in batches, and what is left is
+// written when the process exits. A stop by SIGTERM or SIGINT reaches the exit hook because the audit log's shutdown hooks
+// (installAuditShutdownHooks in audit.js) end the process with process.exit after flushing, which runs it.
 const giveRouteCounter = createGiveRouteCounter({ file: resolve(config.repoRoot, "runtime/generated/give-route-calls.json") });
 process.once("exit", () => { giveRouteCounter.flush(); });
-for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => { giveRouteCounter.flush(); process.kill(process.pid, signal); });
 // Every API key refusal (scope, unknown route, rate limit) goes through here.
 const apiKeyDenials = createApiKeyDenialRecorder({ audit, config, apiKeys });
 const realtime = createRealtime();
