@@ -261,7 +261,7 @@ test("real HTTP: a request that is not valid is refused with 400 and writes noth
     const cases = [
       [{ mode: "give", target: BASE_TARGET, confirmation: "wrong phrase", items: [item] }, /Confirmation phrase required: GIVE ITEMS TO STORAGE/],
       [{ mode: "give", target: BASE_TARGET, items: [item] }, /Confirmation phrase required/],
-      [{ mode: "steal", target: BASE_TARGET, items: [item] }, /mode must be give, fill or add/],
+      [{ mode: "steal", target: BASE_TARGET, items: [item] }, /mode must be give, fill, add or delete/],
       [{ mode: "fill", target: { type: "player", playerId: 5 }, items: [item] }, /player target takes give/],
       [{ mode: "give", target: { ...BASE_TARGET, containerId: "x" }, items: [item] }, /containerId/],
       [{ mode: "fill", target: BASE_TARGET, confirmation: "FILL ITEM TO STORAGE", items: [item, item] }, /exactly one item/],

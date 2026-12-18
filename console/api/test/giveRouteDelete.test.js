@@ -7,8 +7,8 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actionForRoute, allKnownActions, CONTENT_CONDITIONAL_ACTIONS } from "../src/actions.js";
-import { DEFAULT_POLICIES, evaluate } from "../src/policy.js";
+import { actionForRoute, CONTENT_CONDITIONAL_ACTIONS } from "../src/actions.js";
+import { allKnownActions, DEFAULT_POLICIES, evaluate } from "../src/policy.js";
 import { DELETE_ROUTE_ACTION, GIVE_ROUTE_ACTION, parseUnifiedGiveRequest } from "../src/giveRoute.js";
 
 const BASE = { type: "baseContainer", baseId: 12, containerId: 345 };

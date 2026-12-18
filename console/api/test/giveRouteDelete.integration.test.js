@@ -386,9 +386,11 @@ test("real HTTP: an explicit Deny of bases:unified-give turns the whole route of
   ]);
   await withServer(t, async ({ pool, call }) => {
     const [chestItem, chestItem2] = await seedRows(pool, CHEST_INV, ["Stone", "Stone"]);
+    const rowsBefore = await idsIn(pool, CHEST_INV);
     assert.equal((await call("POST", "/api/give", del(BASE_TARGET, { itemId: chestItem }, "DELETE ITEM"))).status, 403);
     assert.equal((await call("POST", "/api/give", GIVE_BODY)).status, 403);
-    assert.deepEqual(await idsIn(pool, CHEST_INV), [chestItem, chestItem2]);
+    assert.deepEqual(await idsIn(pool, CHEST_INV), rowsBefore, "neither the delete nor the give wrote anything");
+    assert.ok(rowsBefore.includes(chestItem) && rowsBefore.includes(chestItem2));
     const old = await call("DELETE", `${BASE_PATH}/items/${chestItem}`, { confirmation: "DELETE ITEM" });
     assert.equal(old.status, 200, "the existing route is not covered by that Deny");
   }, { policies });
