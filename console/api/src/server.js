@@ -1,6 +1,6 @@
 import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
-import { annotateDelivery, deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
+import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { GIVE_ROUTE_ACTION, GIVE_ROUTE_ALTERNATIVE_ACTIONS, parseUnifiedGiveRequest } from "./giveRoute.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
