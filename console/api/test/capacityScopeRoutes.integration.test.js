@@ -30,6 +30,8 @@ async function withConsole(t, run) {
       create table dune.items (id bigint generated always as identity primary key, inventory_id bigint not null references dune.inventories(id) on delete cascade,
         template_id text not null, stack_size bigint not null check (stack_size > 0), quality_level bigint not null default 0,
         position_index bigint not null check (position_index >= 0), stats jsonb not null, volume_override real);
+      create table dune.accounts(id bigint primary key, funcom_id text, "user" text);
+      insert into dune.accounts values (44, 'funcom-scope-test', 'abcdef0123456789abcdef0123456789');
       create table dune.building_progression (character_id bigint, learned_building_sets text[], new_buildable_pieces text[]);
       insert into dune.actors values (${PLAYER_ACTOR}, 'PlayerCharacter', 44, '{}'::jsonb);
       insert into dune.player_state values (5, ${PLAYER_ACTOR}, 44, 55, 'Online');
