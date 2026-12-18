@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { carePackageHistory, grantCarePackage, saveCarePackageConfig } from "../src/carePackage.js";
+import { carePackageHistory, grantCarePackage, grantEligibleCarePackages, saveCarePackageConfig } from "../src/carePackage.js";
 import { grantAddonItem } from "../src/addonItemGrants.js";
 import { deliverPlayerItem } from "../src/playerItemDelivery.js";
 
@@ -107,7 +107,7 @@ test("with a full backpack the live items are refused by the entry point's check
 test("a Care Package whose player and database are known but whose capacity check is missing fails loudly before anything is sent or recorded", async (t) => {
   const config = setup(t);
   const { calls, deliverItem } = recording();
-  await assert.rejects(() => runPackage(config, { deliverItem, checkPlayerCapacity: null }), /capacity check is missing/i);
+  await assert.rejects(() => runPackage(config, { deliverItem, checkPlayerCapacity: "not a function" }), /capacity check is missing/i);
   assert.deepEqual(commandsSent(config), [], "nothing was sent");
   assert.deepEqual(calls, [], "no item reached the entry point");
   assert.equal(carePackageHistory(config).rows.length, 0, "no history row was written");
@@ -307,4 +307,77 @@ test("a refused preflight of a database item writes nothing", async (t) => {
   });
   assert.equal(writes, 0);
   assert.equal(result.results.filter((entry) => entry.ok === false && entry.error === FULL).length, 1, JSON.stringify(result.results));
+});
+
+// The check passed in by a caller is used as given; no check passed (undefined, null, false) means the package's own, as upstream
+// has it (`context.checkPlayerCapacity || ...`): with the database the shared check, without it nothing to check.
+test("no check passed in (null) means the package's own check with a database and none without one, as upstream has it", async (t) => {
+  const config = setup(t);
+  const withDb = recording();
+  await grantCarePackage(config, "Player#1", { confirmation: "GRANT CARE PACKAGE", kitId: "kit", actorId: 101 }, { db: {}, deliverItem: withDb.deliverItem, checkPlayerCapacity: null, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) });
+  assert.deepEqual(withDb.calls.map((call) => [call.capacity, call.hasCheck]), [["in-write", false], ["lenient", true], ["lenient", true]]);
+  const config2 = setup(t);
+  const noDb = recording();
+  await grantCarePackage(config2, "Player#1", { confirmation: "GRANT CARE PACKAGE", kitId: "kit", actorId: 101 }, { deliverItem: noDb.deliverItem, checkPlayerCapacity: null });
+  assert.deepEqual(noDb.calls.map((call) => [call.capacity, call.hasCheck]), [["none", false], ["none", false], ["none", false]]);
+  assert.equal(commandsSent(config2).length, 3, "no database: nothing to check, every item is sent as before");
+});
+
+// The welcome whisper that a refused package would repeat at every automatic scan: a database item is checked first when the
+// whisper is still waiting, even with no game command pending.
+test("a database item is checked before the welcome whisper while the whisper is waiting, and a full backpack writes and whispers nothing", async (t) => {
+  const config = setup(t);
+  saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, sendMessage: "Welcome", items: [
+    { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1, quality: 0 }
+  ] }] });
+  const { calls, deliverItem } = recording();
+  let writes = 0;
+  const result = await runPackage(config, { deliverItem, checkPlayerCapacity: async () => { throw refusal(); }, dbGiveItemToPlayer: async () => { writes += 1; return { ok: true, inserted: {} }; } });
+  assert.deepEqual(calls.map((call) => [call.capacity, call.hasCheck, call.delivered]), [["lenient", true, false]]);
+  assert.equal(writes, 0, "nothing was written");
+  assert.equal(result.results.some((entry) => entry.operation === "carePackageWelcomeWhisper"), false, "no whisper was attempted");
+  assert.equal(result.status, "failed");
+});
+
+test("without a waiting whisper or pending commands a database item is left to its own locked check, and the shared check is not asked", async (t) => {
+  const config = setup(t);
+  saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, items: [
+    { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1, quality: 0 }
+  ] }] });
+  const { calls, deliverItem } = recording();
+  let asked = 0;
+  let writes = 0;
+  await runPackage(config, { deliverItem, checkPlayerCapacity: async () => { asked += 1; }, dbGiveItemToPlayer: async () => { writes += 1; return { ok: true, inserted: {} }; } });
+  assert.deepEqual(calls.map((call) => [call.capacity, call.hasCheck]), [["in-write", false]]);
+  assert.equal(asked, 0);
+  assert.equal(writes, 1);
+});
+
+// A policy error that stops the package after something was delivered is recorded as what it is: the package did not complete.
+test("a policy error after an item was delivered is recorded as a failed package, with the items it stopped before shown as not attempted", async (t) => {
+  const config = setup(t);
+  let calls = 0;
+  const wrongOnSecond = (options) => deliverPlayerItem({ ...options, capacity: ++calls === 2 ? "bogus" : options.capacity });
+  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, { db: {}, checkPlayerCapacity: async () => {}, deliverItem: wrongOnSecond, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) }), TypeError);
+  const rows = carePackageHistory(config).rows;
+  assert.equal(rows.length, 1);
+  assert.notEqual(rows[0].status, "granted", "a package that stopped at an error is not recorded as granted");
+  assert.equal(rows[0].ok, false);
+  assert.equal(rows[0].results.filter((entry) => entry.ok === false && /Plant Fiber|PlantFiber/.test(JSON.stringify(entry.item))).length, 1, "the failing item is shown as failed");
+  assert.equal(rows[0].results.filter((entry) => entry.ok === false && /Not attempted/.test(entry.error || "")).length, 1, "the item after it is shown as not attempted");
+});
+
+test("a bulk grant that meets a policy error after a delivery leaves one history row for that player, not two", async (t) => {
+  const config = setup(t);
+  saveCarePackageConfig(config, { enabled: true, activeKitId: "kit", autoGrantKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, items: [
+    { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1, quality: 0 },
+    { itemId: "PlantFiber_1", itemName: "Plant Fiber", quantity: 10, quality: 0 }
+  ] }] });
+  let calls = 0;
+  const wrongOnSecond = (options) => deliverPlayerItem({ ...options, capacity: ++calls === 2 ? "bogus" : options.capacity });
+  const summary = await grantEligibleCarePackages(config, [{ action_player_id: "Player#1", actor_id: 101, character_name: "A", online_status: "online" }],
+    { confirmation: "GRANT CARE PACKAGE TO ELIGIBLE PLAYERS" }, { db: {}, checkPlayerCapacity: async () => {}, deliverItem: wrongOnSecond, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) });
+  assert.equal(summary.results.length, 1);
+  assert.equal(carePackageHistory(config).rows.length, 1, "one history row, not a delivered row and a second failed row");
+  assert.equal(summary.granted, 0);
 });
