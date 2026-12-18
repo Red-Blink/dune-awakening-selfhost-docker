@@ -1,10 +1,8 @@
 // The shared capacity decision for a player's backpack.
 //
-// Every grant that puts items into a backpack (a database give, a list give, a Care Package, an add-on reward, a live game
-// command) works out the free slots and the free volume the same way: this module. The caller reads the backpack's limits and
-// contents under its own lock and passes plain numbers in; the answer is one stack plan per item, or a refusal whose message
-// carries the numbers (the slots the item needs, the slots and volume that are free). Nothing here touches the database, so
-// each rule is testable on its own, and the real-PostgreSQL tests prove that every caller asks it.
+// Database and list gives, direct item grants, Care Packages and add-on
+// admin.items.grant use these calculations. Reward deliveries and unlocks
+// remain separate. Live checks cannot lock the backpack across game commands.
 //
 // The stack-planning and volume arithmetic were moved here unchanged from duneDb.js, which imports them (and still exports
 // quantityThatFitsByVolume).
