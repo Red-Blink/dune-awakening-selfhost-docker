@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { createApiKeyStore } from "../src/apiKeys.js";
 import { DEFAULT_POLICIES } from "../src/policy.js";
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -133,10 +134,13 @@ function makeRepoRoot(policies) {
   return repoRoot;
 }
 
-function startServer(repoRoot, database) {
+function startServer(repoRoot, database, withAuth = false) {
+  const authEnv = withAuth
+    ? { ADMIN_AUTH_DISABLED: "0", ADMIN_PASSWORD: "Fixture-Give-Route-Password-123", ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "", ADMIN_SECURE_COOKIES: "0" }
+    : { ADMIN_AUTH_DISABLED: "1" };
   return startTestConsole({
     DUNE_DOCKER_DIR: repoRoot,
-    ADMIN_AUTH_DISABLED: "1",
+    ...authEnv,
     ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
     ...pgEnv(database)
   });
@@ -164,7 +168,7 @@ function pgEnv(database) {
   };
 }
 
-async function withServer(t, fn, { policies } = {}) {
+async function withServer(t, fn, { policies, keys } = {}) {
   return withIsolatedDatabase(t, {
     namePrefix: "dune_give_route_http",
     unavailableLabel: "the unified give route HTTP integration test"
@@ -173,10 +177,17 @@ async function withServer(t, fn, { policies } = {}) {
     await pool.query(SEED);
 
     const repoRoot = makeRepoRoot(policies);
-    const { ready, stop, getOutput } = startServer(repoRoot, database);
+    // With `keys` (name -> scopes) the Console runs with authentication on and a call can carry a key as a bearer token.
+    const secrets = {};
+    if (keys) {
+      mkdirSync(join(repoRoot, "runtime/secrets"), { recursive: true });
+      const store = createApiKeyStore({ file: join(repoRoot, "runtime/secrets/api-keys.json") });
+      for (const [name, scopes] of Object.entries(keys)) secrets[name] = (await store.create({ name, scopes })).secret;
+    }
+    const { ready, stop, getOutput } = startServer(repoRoot, database, keys !== undefined);
     try {
       const base = await ready;
-      await fn({ pool, getOutput, repoRoot, call: call.bind(null, base) });
+      await fn({ pool, getOutput, repoRoot, call: (method, path, body, keyName) => call(base, method, path, body, keyName ? secrets[keyName] : undefined) });
     } finally {
       await stop();
       rmSync(repoRoot, { recursive: true, force: true });
@@ -185,10 +196,10 @@ async function withServer(t, fn, { policies } = {}) {
 }
 
 
-async function call(base, method, path, body) {
+async function call(base, method, path, body, secret) {
   const response = await fetch(`${base}${path}`, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   let json;
@@ -267,6 +278,18 @@ test("real HTTP: a request that is not valid is refused with 400 and writes noth
   });
 });
 
+test("real HTTP: a refused request for a player target answers in the player routes' shape, ok false and an error", async (t) => {
+  await withServer(t, async ({ call }) => {
+    const answer = await call("POST", "/api/give", { mode: "fill", target: { type: "player", playerId: "5" }, items: [{ itemId: "AzuriteOre", quantity: 1 }] });
+    assert.equal(answer.status, 400);
+    assert.equal(answer.body.ok, false);
+    assert.match(answer.body.error, /player target takes give/);
+    const container = await call("POST", "/api/give", { mode: "fill", target: BASE_TARGET, items: [] });
+    assert.equal(container.status, 400);
+    assert.equal(container.body.supported, false, "a container target keeps the container routes' shape");
+  });
+});
+
 test("real HTTP: a give that does not fit refuses the whole list, and a fill into a full container is refused with the existing route's slot message", async (t) => {
   await withServer(t, async ({ pool, call }) => {
     await pool.query("update dune.inventories set max_item_count = 3, max_item_volume = 0 where id = $1", [INV]); // 2 rows used, 1 free
@@ -318,43 +341,72 @@ test("real HTTP: the route asks for the action the mode needs, so a narrow polic
   }, { policies });
 });
 
-// A policy saved before the route existed lists the old actions one by one. The Console's pages call the route, so such a
-// policy must keep working with no change: the route's own action is one way in, any
-// specific action the mode needs is the other, and the specific action is always required.
-test("real HTTP: a policy with only the old actions uses the route for the modes it grants (no new action needed)", async (t) => {
+const GIVE_BODY = { mode: "give", target: BASE_TARGET, confirmation: "GIVE ITEMS TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 4 }] };
+const STORAGE_GIVE_BODY = { mode: "give", target: STORAGE_TARGET, confirmation: "GIVE ITEM TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 4 }] };
+
+// The route's own action is the way in: a policy that lists only the specific actions is refused at the door, and the old
+// routes keep working for it.
+test("real HTTP: the specific actions alone do not open the route, and the old routes still work for that policy", async (t) => {
   const policies = structuredClone(DEFAULT_POLICIES);
-  policies.owner.statements = [{ Effect: "Allow", Action: ["settings:write", "bases:read", "storage:read", "bases:give-item", "storage:mutate"] }];
+  policies.owner.statements = [{ Effect: "Allow", Action: ["settings:write", "bases:read", "storage:read", "bases:give-item", "bases:fill-item", "bases:add-item", "storage:mutate"] }];
   await withServer(t, async ({ pool, call }) => {
-    const give = await call("POST", "/api/give", { mode: "give", target: BASE_TARGET, confirmation: "GIVE ITEMS TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 4 }] });
-    assert.equal(give.status, 200, JSON.stringify(give.body));
-    assert.equal((await itemsIn(pool, INV)).length, 3);
-    const storage = await call("POST", "/api/give", { mode: "give", target: STORAGE_TARGET, confirmation: "GIVE ITEM TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 4 }] });
-    assert.equal(storage.status, 200, JSON.stringify(storage.body));
-    const fill = await call("POST", "/api/give", { mode: "fill", target: BASE_TARGET, confirmation: "FILL ITEM TO STORAGE", items: [{ itemId: "ScrapMetal", quantity: 4 }] });
-    assert.equal(fill.status, 403, "fill is a mode this policy does not grant");
+    assert.equal((await call("POST", "/api/give", GIVE_BODY)).status, 403);
+    assert.equal((await call("POST", "/api/give", STORAGE_GIVE_BODY)).status, 403);
+    assert.equal((await itemsIn(pool, INV)).length, 2, "a refused request writes nothing");
     const old = await call("POST", `${PREFIX}/give-item`, { confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 4 });
-    assert.equal(old.status, 200, "the old routes still work for that policy");
+    assert.equal(old.status, 200, "the old route needs the action it always did");
   }, { policies });
 });
 
-test("real HTTP: a principal with none of the route's actions is refused, and an explicit Deny of the route's action wins", async (t) => {
+test("real HTTP: a principal without the route's action is refused, and an explicit Deny of it wins over every Allow", async (t) => {
   const neither = structuredClone(DEFAULT_POLICIES);
   neither.owner.statements = [{ Effect: "Allow", Action: ["settings:write", "bases:read", "storage:read"] }];
   await withServer(t, async ({ pool, call }) => {
-    const answer = await call("POST", "/api/give", { mode: "give", target: BASE_TARGET, confirmation: "GIVE ITEMS TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 4 }] });
-    assert.equal(answer.status, 403);
+    assert.equal((await call("POST", "/api/give", GIVE_BODY)).status, 403);
     assert.equal((await itemsIn(pool, INV)).length, 2);
   }, { policies: neither });
   const denied = structuredClone(DEFAULT_POLICIES);
   denied.owner.statements = [
-    { Effect: "Allow", Action: ["settings:write", "bases:read", "storage:read", "bases:give-item"] },
+    { Effect: "Allow", Action: ["settings:write", "bases:read", "storage:read", "bases:unified-give", "bases:give-item"] },
     { Effect: "Deny", Action: ["bases:unified-give"] }
   ];
   await withServer(t, async ({ pool, call }) => {
-    const answer = await call("POST", "/api/give", { mode: "give", target: BASE_TARGET, confirmation: "GIVE ITEMS TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 4 }] });
-    assert.equal(answer.status, 403, "an operator who denied the route's action keeps it denied");
+    assert.equal((await call("POST", "/api/give", GIVE_BODY)).status, 403, "an operator who denied the route's action keeps it denied");
     assert.equal((await itemsIn(pool, INV)).length, 2);
     const old = await call("POST", `${PREFIX}/give-item`, { confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 4 });
     assert.equal(old.status, 200, "the old route is not covered by that deny");
   }, { policies: denied });
+});
+
+test("real HTTP: a wildcard Deny of bases:* refuses the route even when storage:mutate is allowed", async (t) => {
+  const policies = structuredClone(DEFAULT_POLICIES);
+  policies.owner.statements = [
+    { Effect: "Allow", Action: ["settings:write", "storage:read", "storage:mutate"] },
+    { Effect: "Deny", Action: ["bases:*"] }
+  ];
+  await withServer(t, async ({ pool, call }) => {
+    const answer = await call("POST", "/api/give", STORAGE_GIVE_BODY);
+    assert.equal(answer.status, 403, "the Deny reaches the route's own action, and no other action opens the route");
+    assert.equal((await itemsIn(pool, INV)).length, 2);
+  }, { policies });
+});
+
+// An API key is checked against its scopes twice: at the door for the route's action, and inside for the action the mode needs.
+test("real HTTP with a key: the route's scope opens the door, the specific scope is still needed inside, and a specific scope alone is refused", async (t) => {
+  const keys = {
+    specificOnly: { bases: ["bases:give-item"], storage: ["storage:mutate"] },
+    routeOnly: { bases: ["bases:unified-give"] },
+    both: { bases: ["bases:unified-give", "bases:give-item"] }
+  };
+  await withServer(t, async ({ pool, call }) => {
+    assert.equal((await call("POST", "/api/give", GIVE_BODY, "specificOnly")).status, 403, "a key with only the specific scope is refused at the door");
+    assert.equal((await call("POST", "/api/give", GIVE_BODY, "routeOnly")).status, 403, "a key with only the route scope is refused inside, for want of the specific one");
+    assert.equal((await itemsIn(pool, INV)).length, 2, "both refusals write nothing");
+    const granted = await call("POST", "/api/give", GIVE_BODY, "both");
+    assert.equal(granted.status, 200, JSON.stringify(granted.body));
+    assert.equal((await itemsIn(pool, INV)).length, 3);
+    assert.equal((await call("POST", "/api/give", STORAGE_GIVE_BODY, "both")).status, 403, "the key has no scope for the Storage mode");
+    const old = await call("POST", `${PREFIX}/give-item`, { confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 4 }, "specificOnly");
+    assert.equal(old.status, 200, "the old route still takes the specific scope");
+  }, { keys });
 });

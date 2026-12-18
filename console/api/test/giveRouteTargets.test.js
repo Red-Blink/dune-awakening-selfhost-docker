@@ -1,5 +1,5 @@
 // POST /api/give: the request shapes of a player target, a typed Storage target id with an optional
-// expectation). Pure parsing; the writes are proven in giveRouteTargets.integration.test.js on real PostgreSQL.
+// expectation). Pure parsing; the writes are proven in giveRoutePlayerAndVehicle.integration.test.js and giveStorageTarget.integration.test.js on real PostgreSQL.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -146,7 +146,7 @@ test("asList must be true or false and is for a player target only", () => {
 });
 
 // The old player routes took whatever id the page held (no character check at the route; an unknown id was a 404), so the
-// route the pages call must not be stricter.
+// route must not be stricter.
 test("a player id the old routes accepted is accepted: spaces and non-ASCII letters, up to 256 characters", () => {
   for (const playerId of ["Dante Ö 1", "ÅSA#0042", "a b", "x".repeat(256)]) {
     assert.equal(ok({ mode: "give", target: { type: "player", playerId }, items: [ITEM] }).playerId, playerId);
@@ -159,7 +159,7 @@ test("a player id with a control character, no visible character, or over 256 ch
   }
 });
 
-// A label goes into the admin history file and the Console log: control characters are cut at the route (review finding L3).
+// A label goes into the admin history file and the Console log: control characters are cut at the route.
 test("historyFriendly loses control characters and keeps its words; a label that is only control characters is refused", () => {
   const parsed = ok({ mode: "give", target: PLAYER, items: [ITEM], historyScope: "admin-tools", historyFriendly: "Hydrate\nAll\u0007" });
   assert.equal(parsed.innerBody.historyFriendly, "Hydrate All");

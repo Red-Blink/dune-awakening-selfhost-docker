@@ -259,13 +259,12 @@ test("real HTTP: a player give needs the player give action as well as the route
     const answer = await call("POST", "/api/give", give(OFFLINE, [SCRAP, STONE]));
     assert.equal(answer.status, 403);
     assert.equal(await allRows(pool), baseline);
-    assert.equal(await allRows(pool), baseline);
   }, only("bases:unified-give", "bases:give-item", "storage:mutate", "bases:fill-item", "bases:add-item"));
-  // A policy that worked on the old player routes (players:give-item alone) works on the route the pages call.
-  await withServer(t, async ({ pool, call }) => {
+  // The player give action alone does not open the route; the old route keeps working for that policy.
+  await withServer(t, async ({ pool, call, baseline }) => {
     const answer = await call("POST", "/api/give", give(OFFLINE, [SCRAP, STONE]));
-    assert.equal(answer.status, 200, JSON.stringify(answer.body));
-    assert.equal((await rowsIn(pool, 9001)).length, 2);
+    assert.equal(answer.status, 403);
+    assert.equal(await allRows(pool), baseline);
     const old = await call("POST", `/api/players/${OFFLINE}/give-items`, { items: [SCRAP, STONE] });
     assert.equal(old.status, 200, "the old route needs the action it always did");
   }, only("players:give-item"));
@@ -327,6 +326,21 @@ test("real HTTP: a vehicle given by actorId receives the item in its cargo hold 
     assert.deepEqual(answer.body.result.target, { actorId: String(VEHICLE), kind: "vehicle", name: "Sandy Buggy", class: "BP_Buggy_C" });
     assert.equal((await rowsIn(pool, CARGO_HOLD)).length, 1);
     for (const hold of COMPONENT_HOLDS) assert.equal((await rowsIn(pool, hold)).length, 0);
+  });
+});
+
+test("real HTTP: a Storage fill of a vehicle with a delete queued is refused with 409 on both routes and writes nothing", async (t) => {
+  await withServer(t, async ({ pool, call, root, baseline }) => {
+    writeFileSync(join(root, "runtime/generated/pending-vehicle-deletes.json"),
+      JSON.stringify([{ vehicleId: VEHICLE, map: "HaggaBasin", partitionId: 3, queuedAt: "2026-12-17T00:00:00Z" }]));
+    const unified = await call("POST", "/api/give", { mode: "fill", target: STORAGE(VEHICLE, { expect: "vehicle" }), items: [STORAGE_GIVE], confirmation: "FILL ITEM TO STORAGE" });
+    assert.equal(unified.status, 409, JSON.stringify(unified.body));
+    assert.match(unified.body.error, /pending delete queued/);
+    const direct = await call("POST", `/api/storage/${VEHICLE}/fill-item`, { ...STORAGE_GIVE, confirmation: "FILL ITEM TO STORAGE" });
+    assert.equal(direct.status, 409, JSON.stringify(direct.body));
+    assert.equal(await allRows(pool), baseline);
+    const chest = await call("POST", "/api/give", { mode: "fill", target: STORAGE(CHEST), items: [STORAGE_GIVE], confirmation: "FILL ITEM TO STORAGE" });
+    assert.notEqual(chest.status, 409, "a delete queued for one vehicle does not stop a fill into a chest");
   });
 });
 

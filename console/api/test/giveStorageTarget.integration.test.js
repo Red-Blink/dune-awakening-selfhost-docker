@@ -9,7 +9,7 @@ import { CHEST, ENTITY_ID, withBaseContainerDatabase } from "../test-support/bas
 // The Storage give and fill pick the inventory of an actor, tell the caller what they picked, and can be
 // told what to expect. Real PostgreSQL on the shared base-container fixture, plus vehicles.
 //
-// The finding behind the first tests: a vehicle's actor owns several inventories. The cargo hold is inventory_type 0; the
+// The case behind the first tests: a vehicle's actor owns several inventories. The cargo hold is inventory_type 0; the
 // per-component holds are inventory_type NULL with no capacity (see vehicleStorageFixture.js, transcribed from a real dump).
 // The give and fill took "the lowest inventory id of the actor", so a component hold with a lower id than the cargo hold
 // received the item. These tests fail on main for that reason.
@@ -126,7 +126,7 @@ for (const [mode, run] of MODES) {
     }, { inventoryType: false });
   });
 
-  // Fail closed (V2 finding L1): without inventory_type the cargo hold cannot be told from a component hold, so a vehicle is
+  // Fail closed: without inventory_type the cargo hold cannot be told from a component hold, so a vehicle is
   // refused rather than given the lowest-id inventory, which can be a component hold.
   test(`real PostgreSQL: the Storage ${mode} refuses a vehicle on a database without the inventory_type column and writes nothing`, async (t) => {
     await withDatabase(t, async (pool, baseline) => {

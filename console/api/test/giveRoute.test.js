@@ -23,7 +23,7 @@ test("the gate action is its own action, so a narrow policy opts in to the new r
   assert.equal(GIVE_ROUTE_ACTION, "bases:unified-give");
   assert.equal(actionForRoute("/api/give", "POST"), GIVE_ROUTE_ACTION);
   assert.equal(actionForRoute("/api/give", "GET"), null, "no other method resolves to an action");
-  // "bases:give-item*" and "bases:give-*" style wildcards must not reach the new action by accident (issue 351's lesson).
+  // "bases:give-item*" and "bases:give-*" style wildcards must not reach the new action by accident.
   assert.equal(GIVE_ROUTE_ACTION.startsWith("bases:give"), false);
   assert.equal(GIVE_ROUTE_ACTION.startsWith("bases:fill"), false);
   assert.equal(GIVE_ROUTE_ACTION.startsWith("bases:add"), false);
@@ -91,6 +91,14 @@ test("the phrase is the request's own: a confirmation inside an item never stand
   assert.equal(Object.hasOwn(parsed.innerBody, "confirmation"), false);
   const withOwn = ok({ mode: "fill", target: base, items: [item], confirmation: "FILL ITEM TO STORAGE" });
   assert.equal(withOwn.innerBody.confirmation, "FILL ITEM TO STORAGE");
+});
+
+test("a confirmation inside the items of a base container give is dropped from every item", () => {
+  const items = [{ itemId: "ScrapMetal", quantity: 1, confirmation: "GIVE ITEMS TO STORAGE" }, { itemId: "AzuriteOre", quantity: 2, confirmation: "x" }];
+  const parsed = ok({ mode: "give", target: base, items });
+  assert.equal(Object.hasOwn(parsed.innerBody, "confirmation"), false);
+  assert.deepEqual(parsed.innerBody.items, [{ itemId: "ScrapMetal", quantity: 1 }, { itemId: "AzuriteOre", quantity: 2 }]);
+  assert.equal(items[0].confirmation, "GIVE ITEMS TO STORAGE", "the caller's own list is not changed");
 });
 
 test("a body that is not a request is refused with a message that names the field", () => {
