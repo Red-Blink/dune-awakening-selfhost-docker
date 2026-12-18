@@ -573,12 +573,12 @@
       }
     },
     {
-      "name": "delete one item from a player, ids too large for a JavaScript number (they stay strings)",
+      "name": "delete one item from a player whose id is too large for a JavaScript number (it stays a string)",
       "call": {
         "fn": "playersApi.deleteInventoryItem",
         "args": [
           "9007199254740993",
-          "9007199254740993",
+          "9001",
           "DELETE ITEM"
         ]
       },
@@ -589,13 +589,45 @@
           "playerId": "9007199254740993"
         },
         "selection": {
-          "itemId": "9007199254740993"
+          "itemId": "9001"
         },
         "confirmation": "DELETE ITEM"
       },
       "parsed": {
         "action": "players:delete-item",
         "targetType": "player",
+        "innerBody": {
+          "confirmation": "DELETE ITEM"
+        }
+      }
+    },
+    {
+      "name": "delete one stack whose item id is too large for a JavaScript number (it stays a string)",
+      "call": {
+        "fn": "basesApi.deleteContainerItem",
+        "args": [
+          "12",
+          "345",
+          "9007199254740993",
+          "DELETE ITEM"
+        ]
+      },
+      "body": {
+        "mode": "delete",
+        "target": {
+          "type": "baseContainer",
+          "baseId": "12",
+          "containerId": "345"
+        },
+        "selection": {
+          "itemId": "9007199254740993"
+        },
+        "confirmation": "DELETE ITEM"
+      },
+      "parsed": {
+        "action": "bases:delete-item",
+        "selection": "one",
+        "itemId": "9007199254740993",
         "innerBody": {
           "confirmation": "DELETE ITEM"
         }
