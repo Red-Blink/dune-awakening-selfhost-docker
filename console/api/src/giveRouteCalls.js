@@ -151,6 +151,7 @@ export function createGiveRouteCounter({ file, flushMs = 30000, writeJsonSync = 
     else if (result.unusable) moveAside(result.unusable);
     else if (result.failed) {
       loadPending = true;
+      lastWriteError = "read_failed";
       say(`give-route call count could not be read (${result.failed}); the file is left as it is, and counting goes on in memory.`);
     }
   };
@@ -168,12 +169,20 @@ export function createGiveRouteCounter({ file, flushMs = 30000, writeJsonSync = 
   };
 
   // Writes the counts if there are new ones. Returns true when there is nothing to write or the write worked, false when it
-  // failed (a warning, once per run of failures; the counts stay in memory and the next flush tries again).
+  // failed (a warning, once per run of failures; the counts stay in memory and the timer tries again).
+  const arm = () => {
+    if (flushMs > 0 && !timer) {
+      timer = setTimeout(() => { timer = null; flush(); }, flushMs);
+      timer.unref?.();
+    }
+  };
+
   const flush = () => {
     if (timer) { clearTimeout(timer); timer = null; }
     if (!dirty) return true;
     if (loadPending && !settlePending()) {
       lastWriteError = "read_failed";
+      arm();
       return false;
     }
     try {
@@ -188,6 +197,7 @@ export function createGiveRouteCounter({ file, flushMs = 30000, writeJsonSync = 
         warnedWrite = true;
         say(`give-route call count could not be written (${lastWriteError}); counting continues in memory.`);
       }
+      arm();
       return false;
     }
   };
@@ -202,10 +212,7 @@ export function createGiveRouteCounter({ file, flushMs = 30000, writeJsonSync = 
         entry.firstCallAt ??= stamp;
         entry.lastCallAt = stamp;
         dirty = true;
-        if (flushMs > 0 && !timer) {
-          timer = setTimeout(() => { timer = null; flush(); }, flushMs);
-          timer.unref?.();
-        }
+        arm();
       } catch { /* counting must never fail a call */ }
     },
     flush,
