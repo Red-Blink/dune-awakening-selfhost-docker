@@ -142,13 +142,26 @@ test("a policy error before anything was delivered releases the first-online cla
 
 test("a policy error after an item was delivered records what was delivered, keeps the claim as the existing failure path does, and still throws", async (t) => {
   const config = setup(t);
+  // XP above zero, so the XP step exists to be skipped; the kit's third item has a valid word, so a missing break would deliver it.
+  saveCarePackageConfig(config, {
+    enabled: true, activeKitId: "kit",
+    kits: [{ id: "kit", name: "Kit", xp: 500, items: [
+      { itemId: "ArmorPiercingAugment", itemName: "Armor Piercing Augment", quantity: 1, quality: 0 },
+      { itemId: "PlantFiber_1", itemName: "Plant Fiber", quantity: 10, quality: 0 },
+      { itemId: "CupWater_1", itemName: "Cup of Water", quantity: 4, quality: 0 }
+    ] }]
+  });
   let calls = 0;
-  const wrongOnSecond = (options) => deliverPlayerItem({ ...options, capacity: ++calls === 1 ? options.capacity : "bogus" });
-  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, { db: {}, checkPlayerCapacity: async () => {}, deliverItem: wrongOnSecond, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) }), TypeError);
+  const wrongOnSecond = (options) => deliverPlayerItem({ ...options, capacity: ++calls === 2 ? "bogus" : options.capacity });
+  const context = { db: {}, checkPlayerCapacity: async () => {}, deliverItem: wrongOnSecond, dbGiveItemToPlayer: async () => ({ ok: true, inserted: {} }) };
+  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, context), TypeError);
+  assert.equal(calls, 2, "the third item was never offered to the entry point (the grant stops at the error)");
   const rows = carePackageHistory(config).rows;
   assert.equal(rows.length, 1, "the grant is on record");
   assert.equal(rows[0].results.filter((entry) => entry.ok).length, 1, "with the item that was delivered");
-  assert.equal(commandsSent(config).length, 0, "no game command ran after the policy error");
+  assert.equal(rows[0].results.some((entry) => entry.operation === "adminAddXp"), false, "and no XP step");
+  assert.equal(commandsSent(config).length, 0, "no game command ran after the policy error: no later item, no XP");
+  await assert.rejects(() => grantCarePackage(config, "Player#1", firstOnlineBody, { ...context, deliverItem: recording().deliverItem }), /first-online Care Package was already granted/);
 });
 
 test("a Care Package in mock mode, or for a player whose database is not known, names the policy none for its live items", async (t) => {
