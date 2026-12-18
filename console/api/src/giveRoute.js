@@ -54,7 +54,7 @@ const fail = (error) => ({ ok: false, error });
 // An item id as the delete routes take it: a positive whole number up to the database's bigint, as a number the engine can hold
 // exactly or as a digit string (an id past 2^53 cannot be a number). Returns the id as a string, or null.
 const ITEM_ID = /^[1-9][0-9]{0,18}$/;
-const BIGINT_MAX = 9223372036854775807n;
+const BIGINT_MAX = 2n ** 63n - 1n; // the database's bigint maximum
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 // `wide` is for the targets whose handlers read the id as a bigint (a base container, a vehicle); the player handler reads it as a
 // safe integer, so for it an id above 2^53 is refused here, before the route takes a rate-limit tick or writes an audit row.

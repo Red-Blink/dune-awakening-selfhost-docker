@@ -11,6 +11,10 @@ import { actionForRoute, CONTENT_CONDITIONAL_ACTIONS } from "../src/actions.js";
 import { allKnownActions, DEFAULT_POLICIES, evaluate } from "../src/policy.js";
 import { DELETE_ROUTE_ACTION, GIVE_ROUTE_ACTION, parseUnifiedGiveRequest } from "../src/giveRoute.js";
 
+// The database's bigint maximum, and the first number above it.
+const BIGINT_MAX = String(2n ** 63n - 1n);
+const ABOVE_BIGINT_MAX = String(2n ** 63n);
+
 const BASE = { type: "baseContainer", baseId: 12, containerId: 345 };
 const VEHICLE = { type: "vehicle", vehicleId: 9500 };
 const STORAGE = { type: "storage", actorId: 4242 };
@@ -102,10 +106,10 @@ test("delete: exactly one selection key, and the keys only the right pair can us
 });
 
 test("delete: item ids are positive whole numbers the old routes could name, and a list is 1-200 of them", () => {
-  for (const bad of [0, -1, 1.5, "0", "1.5", "abc", "", null, {}, [], "9223372036854775808", "0123", Number.MAX_SAFE_INTEGER + 1, true]) {
+  for (const bad of [0, -1, 1.5, "0", "1.5", "abc", "", null, {}, [], ABOVE_BIGINT_MAX, "0123", Number.MAX_SAFE_INTEGER + 1, true]) {
     refused({ mode: "delete", target: BASE, selection: { itemId: bad } }, /itemId must be a positive whole number/);
   }
-  assert.equal(ok({ mode: "delete", target: BASE, selection: { itemId: "9223372036854775807" } }).itemId, "9223372036854775807");
+  assert.equal(ok({ mode: "delete", target: BASE, selection: { itemId: BIGINT_MAX } }).itemId, BIGINT_MAX);
   refused({ mode: "delete", target: BASE, selection: { itemIds: [] } }, /itemIds must be a list of 1-200/);
   refused({ mode: "delete", target: BASE, selection: { itemIds: "1,2" } }, /itemIds must be a list of 1-200/);
   refused({ mode: "delete", target: BASE, selection: { itemIds: Array.from({ length: 201 }, (_, i) => i + 1) } }, /itemIds must be a list of 1-200/);
@@ -152,7 +156,7 @@ test("a confirmation key inside the selection is not a phrase", () => {
 // container and a vehicle read item ids as bigint (as strings: an id past 2^53 must not round to a neighbour row); the player route
 // reads it as a safe integer, so an id above 2^53 is refused for the player target here and kept for the other two.
 test("delete: an item id above the safe integer range is refused for a player target, which cannot read it, and kept as a string for a base and a vehicle", () => {
-  const big = ["9007199254740993", "9223372036854775807", "9007199254740992"];
+  const big = ["9007199254740993", BIGINT_MAX, "9007199254740992"];
   for (const id of big) {
     refused({ mode: "delete", target: PLAYER, selection: { itemId: id } }, /itemId must be a positive whole number/);
     assert.equal(ok({ mode: "delete", target: BASE, selection: { itemId: id } }).itemId, id);
