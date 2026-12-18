@@ -89,7 +89,10 @@ An API key refused by its scopes gets `403` with `{"error": "This API key is not
 | POST | `/api/server/restart` | Restart all services | None |
 | POST | `/api/server/restart-service` | Restart specific service | `service` (`postgres`, `rmq-admin`, `rmq-game`, `text-router`/`tr`, `director`/`bgd`, `gateway`/`sgw`, `survival`, `survival-1`, `overmap`, `orchestrator`, `autoscaler`, `coriolis`, or a `dune-server-<name>` container name; 400 otherwise) |
 | POST | `/api/server/title` | Set server title | `title` (1-80 characters, no line breaks) |
-| POST | `/api/server/config` | Set server config | `title?` (as `/api/server/title`), `mode?` (`public` \| `local`); at least one is required |
+| GET | `/api/server/local-ips` | List active LAN and VPN IPv4 choices and saved selection. Requires `server:write-config`. | Returns `selected` (`auto` or IPv4) and `addresses` with `address` and `interface` |
+| GET | `/api/server/private-network` | Read Tailscale state, game ports, saved address and game bindings. A managed identity can include an opaque `removalProof` and a `serverToken` availability flag. | Authenticated owner session with `server:write-config` only. No Console API keys. |
+| POST | `/api/server/private-network` | Manage the optional Tailscale container. Owner and CSRF checks apply. | `action` accepts `install`, `start`, `connect`, `disconnect`, `remove` or `remove-device`. Local `remove` returns `removedIp` (last observed IP or null) in that response only. On HTTP finish manually in Tailscale. HTTPS-only `remove-device` takes the current `removalProof` and either `apiToken` or `useServerToken: true`. The server derives the device ID. Only `connect` can return a private login link. Never store or log request or response bodies. See [Private Network](private-network.md). |
+| POST | `/api/server/config` | Set server config | `title?` (as `/api/server/title`), `mode?` (`public` \| `local`). At least one is required. With `mode: "local"`, `localIp` accepts `"auto"` (default) or an assigned address from the list above. A title-only save preserves the selection. |
 | POST | `/api/server/funcom-token` | Save Funcom token and restart all services (returns 202 with a task) | `token` (string, at least 20 characters) |
 | GET | `/api/server/funcom-token/check` | Check Funcom token validity | `since?` (query: log window such as `10m` or `2h`, or an ISO-8601 UTC timestamp; default `5m`, also used for invalid values) |
 | GET | `/api/server/restart-schedule` | Get restart schedule status | None |
@@ -1324,6 +1327,10 @@ Character transfer settings are persisted and applied through Director's live se
 Automatic scans return skipped-player results without adding routine skips to grant history. When history reaches 8 MiB, background maintenance compacts it to the latest 500 non-skip records within a 4 MiB budget. Existing oversized files are streamed rather than loaded into memory in full. Older display records are removed, not rotated into additional archives.
 
 Successful and partially delivered grants are preserved as compact eligibility receipts independently of display history. These receipts and first-online claims are included in self-update backups; history cleanup does not reset eligibility or authorize duplicate rewards.
+
+The Console checks backpack slots and volume before sending each Care Package item to the game. It reserves space for earlier commands until matching quantity increases appear in the backpack. Database items keep their transaction checks and account for pending commands. The live check is best effort. The game may have newer inventory data, and simultaneous changes to the same item can be indistinguishable from delivery. If the backpack cannot be read, live commands can still proceed.
+
+An item that does not fit has its own failed result. Other items and XP can still be delivered. If capacity blocks every item before any delivery attempt, the player receives no welcome whisper and automatic scans can try again. Once any content succeeds the first-online claim is kept. **Retrying a partial package can duplicate delivered items.** Give only the missing items separately.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|

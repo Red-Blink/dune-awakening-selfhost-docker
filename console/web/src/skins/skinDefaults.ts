@@ -103,6 +103,7 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
     widgets: [
       { id: "server.lifecycle", title: String("Battlegroup & Service Controls"), span: 12, hidden: false },
       { id: "server.config", title: String("Server Settings"), span: 12, hidden: false },
+      { id: "server.privateNetwork", title: String("Private Network"), span: 12, hidden: false },
       { id: "server.token", title: String("Change Funcom Token"), span: 12, hidden: false },
       { id: "server.readiness", title: String("Readiness Timeline"), span: 6, hidden: false },
       { id: "server.ports", title: String("Port Checklist"), span: 6, hidden: false },
@@ -371,6 +372,7 @@ export const BUILTIN_SKIN_PRESETS: DuneSkinProfile[] = [
         widgets: [
           { id: "server.lifecycle", title: String("Battlegroup & Service Controls"), span: 12, hidden: false },
           { id: "server.config", title: String("Server Settings"), span: 8, hidden: false },
+          { id: "server.privateNetwork", title: String("Private Network"), span: 12, hidden: false },
           { id: "server.token", title: String("Change Funcom Token"), span: 4, hidden: false },
           { id: "server.readiness", title: String("Readiness Timeline"), span: 4, hidden: false },
           { id: "server.ports", title: String("Port Checklist"), span: 4, hidden: false },
