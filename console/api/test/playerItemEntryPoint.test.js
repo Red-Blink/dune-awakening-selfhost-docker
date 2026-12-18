@@ -209,7 +209,7 @@ test("an add-on grant refused by the check reaches the add-on as the call's erro
   const repoRoot = mkdtempSync(join(tmpdir(), "player-item-entry-addon-"));
   t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
   const sent = [];
-  const options = { runDuneImpl: async (_config, args) => { sent.push(args); return { code: 0, stdout: "ok", stderr: "" }; }, checkCapacity: async () => { throw refusal(); } };
+  const options = { runDuneImpl: async (_config, args) => { sent.push(args); return { code: 0, stdout: "ok", stderr: "" }; }, capacity: "lenient", checkCapacity: async () => { throw refusal(); } };
   await assert.rejects(() => grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", { requestId: "full-1", playerId: "FLS_TEST", itemId: "WaterBottle_1", quantity: 2 }, options), /Not enough free backpack slots/);
   assert.deepEqual(sent, []);
   assert.equal(existsSync(join(repoRoot, "runtime/addons/grant-receipts/airdrop-addon.json")), false);
