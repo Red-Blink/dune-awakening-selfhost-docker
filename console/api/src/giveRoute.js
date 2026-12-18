@@ -95,6 +95,14 @@ const DELETE_PLAN = {
   }
 };
 const DELETE_SELECTION_KEYS = new Set(["itemId", "itemIds", "all", "count"]);
+// Delete is destructive, so it fails closed: a key it does not know is refused, never ignored (a dry-run flag it does not offer, a
+// misspelt safety flag). The existing delete routes have no dry run, so none is offered here either.
+const DELETE_BODY_KEYS = new Set(["mode", "target", "selection", "confirmation"]);
+const DELETE_TARGET_KEYS = {
+  baseContainer: new Set(["type", "baseId", "containerId"]),
+  vehicle: new Set(["type", "vehicleId"]),
+  player: new Set(["type", "playerId"])
+};
 
 function parseDeleteSelection(selection, targetType) {
   const wide = targetType !== "player";
@@ -131,6 +139,10 @@ function parseDeleteRequest(body) {
   if (type === "storage") return fail("delete is for a base container, a vehicle or a player; a Storage target takes give and fill.");
   if (type !== "baseContainer" && type !== "vehicle" && type !== "player") return fail("target.type must be baseContainer, vehicle or player.");
   if (target.expect !== undefined || target.expectName !== undefined) return fail("expect and expectName are for a Storage target give or fill.");
+  const strayKey = Object.keys(body).find((key) => !DELETE_BODY_KEYS.has(key));
+  if (strayKey !== undefined) return fail(`delete takes only mode, target, selection and confirmation, not ${JSON.stringify(strayKey)}; it has no dry run.`);
+  const strayTargetKey = Object.keys(target).find((key) => !DELETE_TARGET_KEYS[type].has(key));
+  if (strayTargetKey !== undefined) return fail(`a ${type} target takes only ${[...DELETE_TARGET_KEYS[type]].join(", ")}, not ${JSON.stringify(strayTargetKey)}.`);
 
   let ids;
   if (type === "baseContainer") {
