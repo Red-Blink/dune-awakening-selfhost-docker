@@ -68,3 +68,21 @@ describe("details the fixture cannot say", () => {
     expect(api).toHaveBeenCalledWith("/api/bases/12/containers/345/give-item", { method: "POST", body: JSON.stringify({ itemId: "AzuriteOre", quantity: 500, confirmation: "GIVE ITEM TO STORAGE" }) });
   });
 });
+
+describe("a refusal for a missing permission names the actions the route needs", () => {
+  const refused = (status: number, message: string) => Object.assign(new Error(message), { status, name: "ApiError" });
+
+  it("a 403 from the route says that a custom role or key needs bases:unified-give (and bases:unified-delete to delete)", async () => {
+    vi.mocked(post).mockRejectedValue(refused(403, "Your account does not have permission to access this resource."));
+    await expect(Promise.resolve(playersApi.giveItemId("71001", { itemId: "ProcessedIce", quantity: 50 }))).rejects.toThrow(/does not have permission[\s\S]*bases:unified-give[\s\S]*bases:unified-delete/);
+    await expect(Promise.resolve(playersApi.deleteInventoryItem("71001", "9001", "DELETE ITEM"))).rejects.toMatchObject({ status: 403, message: expect.stringContaining("bases:unified-delete") });
+  });
+
+  it("the hint is added once, and an error that is not a 403 is passed on unchanged", async () => {
+    vi.mocked(post).mockRejectedValueOnce(refused(403, "Your account does not have permission to access this resource."));
+    const first = await Promise.resolve(playersApi.giveItemId("71001", { itemId: "ProcessedIce", quantity: 50 })).catch((error: Error) => error);
+    expect((first as Error).message.match(/bases:unified-give/g)).toHaveLength(1);
+    vi.mocked(post).mockRejectedValueOnce(refused(400, "target.baseId must be a positive whole number."));
+    await expect(Promise.resolve(playersApi.giveItemId("71001", { itemId: "ProcessedIce", quantity: 50 }))).rejects.toThrow(/^target\.baseId must be a positive whole number\.$/);
+  });
+});
