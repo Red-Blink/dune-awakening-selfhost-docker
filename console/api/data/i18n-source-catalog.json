@@ -320,6 +320,7 @@
     "Applying Changes",
     "Applying Map Changes",
     "Applying Polar Sink Combat Modes",
+    "Applying Single Deep Desert Layout",
     "Applying this change restarts running game services and disconnects players on affected maps.",
     "Applying...",
     "Applying…",
@@ -1031,6 +1032,7 @@
     "Deep Desert",
     "Deep Desert (Default, 0 Online)",
     "Deep Desert Layout",
+    "Deep Desert Role Saved",
     "Deep Desert instances",
     "Deep evergreen with silver sage and sunlit brass.",
     "Deep forest with fresh mint and soft brass.",
@@ -2783,8 +2785,10 @@
     "Public server mode detected. Confirm UDP game ports are forwarded if players cannot connect.",
     "Purchased",
     "PvE",
+    "PvE saved. The Deep Desert will use this role on its next start.",
     "PvP",
     "PvP Deaths",
+    "PvP saved. The Deep Desert will use this role on its next start.",
     "QA Preview",
     "QA Tester",
     "QA Tester Login",
@@ -3254,6 +3258,7 @@
     "Save Protection Settings",
     "Save Queue",
     "Save Reseed Schedule",
+    "Save Role",
     "Save Row",
     "Save Schedule",
     "Save Settings",
@@ -3288,11 +3293,14 @@
     "Saving Auto Updates",
     "Saving Automatic Backup Settings...",
     "Saving Character Transfer Settings",
+    "Saving Deep Desert Role",
     "Saving Funcom Token...",
     "Saving IP Monitor",
     "Saving Maximum Worlds",
     "Saving Package...",
     "Saving Passphrase",
+    "Saving PvE also changes this instance’s custom PvP policy from FullPVP to NoPVP.",
+    "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited.",
     "Saving Restart Queue",
     "Saving Row...",
     "Saving Schedule",
@@ -3587,6 +3595,8 @@
     "Signing secret (optional)",
     "Signing you out so you can log back in with the new password.",
     "Single",
+    "Single Deep Desert role",
+    "Single Instance",
     "Six Tier 6 Presets · Hagga Basin",
     "Size",
     "Size Bytes",
@@ -3918,6 +3928,8 @@
     "The real import creates a database safety backup first and runs in one transaction.",
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.",
     "The review service returned an invalid receipt.",
+    "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start.",
+    "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.",
     "The row was not updated. Refresh the table and try again.",
     "The saved UserGame combat selection could not be determined.",
     "The saved position could not be loaded.",
@@ -69236,6 +69248,112 @@
           "Zoom In",
           "Fit Map",
           "Zoom"
+        ]
+      }
+    ],
+    "Applying Single Deep Desert Layout": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 2741,
+        "nearby": [
+          "Impact",
+          "Saving Deep Desert Role",
+          "All Polar Sink Worlds",
+          "Force Spawn"
+        ]
+      }
+    ],
+    "Save Role": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 3392,
+        "nearby": [
+          "PvP",
+          "Applying...",
+          "Apply Layout",
+          "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving."
+        ]
+      }
+    ],
+    "Saving Deep Desert Role": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 2741,
+        "nearby": [
+          "Safety",
+          "Impact",
+          "Applying Single Deep Desert Layout",
+          "All Polar Sink Worlds"
+        ]
+      }
+    ],
+    "Saving PvE also changes this instance’s custom PvP policy from FullPVP to NoPVP.": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 3401,
+        "nearby": [
+          "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
+          "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited.",
+          "Partition",
+          "Always On"
+        ]
+      }
+    ],
+    "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited.": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 3400,
+        "nearby": [
+          "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.",
+          "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
+          "Saving PvE also changes this instance’s custom PvP policy from FullPVP to NoPVP.",
+          "Partition"
+        ]
+      }
+    ],
+    "Single Deep Desert role": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 3382,
+        "nearby": [
+          "Third Instance",
+          "Detecting Third Role...",
+          "Third Deep Desert role",
+          "PvE"
+        ]
+      }
+    ],
+    "Single Instance": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 2730,
+        "nearby": [
+          "Apply Layout",
+          "Instances",
+          "Third Instance",
+          "Impact"
+        ]
+      },
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 3381,
+        "nearby": [
+          "Dual",
+          "Triple",
+          "Third Instance",
+          "Detecting Third Role..."
+        ]
+      }
+    ],
+    "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.": [
+      {
+        "file": "console/web/src/features/maps/MapsPanel.tsx",
+        "line": 3398,
+        "nearby": [
+          "Save Role",
+          "Apply Layout",
+          "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
+          "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited."
         ]
       }
     ]

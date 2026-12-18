@@ -4641,7 +4641,19 @@
     "Changing your password signs you out of this browser and all other Console sessions.",
     "Connected apps will stop working until you give them new keys.",
     "Leave unchecked to keep connected apps running.",
-    "Revoke All API Keys"
+    "Revoke All API Keys",
+    "Applying Single Deep Desert Layout",
+    "Save Role",
+    "Saving Deep Desert Role",
+    "Deep Desert Role Saved",
+    "Saving PvE also changes this instance’s custom PvP policy from FullPVP to NoPVP.",
+    "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited.",
+    "Single Deep Desert role",
+    "Single Instance",
+    "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.",
+    "PvP saved. The Deep Desert will use this role on its next start.",
+    "PvE saved. The Deep Desert will use this role on its next start.",
+    "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start."
   ],
   "translations": {
     "FR": {
@@ -21836,7 +21848,19 @@
       "Select all visible bases": "Alle sichtbaren Basen auswählen",
       "Deselect all visible bases": "Alle sichtbaren Basen abwählen",
       "Search base or owner": "Basis oder Besitzer suchen",
-      "Building pieces": "Bauteile"
+      "Building pieces": "Bauteile",
+      "Applying Single Deep Desert Layout": "Einzelinstanz für die Tiefe Wüste wird eingerichtet",
+      "Save Role": "Rolle speichern",
+      "Saving Deep Desert Role": "Rolle der Tiefen Wüste wird gespeichert",
+      "Deep Desert Role Saved": "Rolle der Tiefen Wüste gespeichert",
+      "Saving PvE also changes this instance’s custom PvP policy from FullPVP to NoPVP.": "Beim Speichern von PvE wechselt die benutzerdefinierte PvP-Einstellung dieser Instanz von FullPVP zu NoPVP.",
+      "Saving PvP also changes this instance’s custom PvP policy from NoPVP to Limited.": "Beim Speichern von PvP wechselt die benutzerdefinierte PvP-Einstellung dieser Instanz von NoPVP zu Limited.",
+      "Single Deep Desert role": "Rolle der einzelnen Instanz der Tiefen Wüste",
+      "Single Instance": "Einzelinstanz",
+      "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.": "Die Rolle gilt beim nächsten Start dieser Tiefen Wüste. Eine laufende Instanz kann nach dem Speichern neu gestartet werden.",
+      "PvP saved. The Deep Desert will use this role on its next start.": "PvP gespeichert. Die Tiefe Wüste verwendet diese Rolle beim nächsten Start.",
+      "PvE saved. The Deep Desert will use this role on its next start.": "PvE gespeichert. Die Tiefe Wüste verwendet diese Rolle beim nächsten Start.",
+      "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start.": "Die Rolle ist gespeichert. Du kannst diese Tiefe Wüste jetzt neu starten oder bis zum nächsten Start warten."
     },
     "PL": {
       "Game Server Connections": "Połączenia Serwerów Gry",
