@@ -495,11 +495,11 @@ already used — through three new, Bases-scoped functions
 (`giveItemToBaseContainer`/`fillItemToBaseContainer`/
 `giveMultipleItemsToBaseContainer`, the last renamed from
 `giveMultipleItemsToStorage`, which never had a standalone-tab caller in
-the first place). `giveItemToStorage()` is unchanged and still used by
+the first place). `giveItemToStorage()` is still used by
 the standalone Storage tab's own `storageGiveItemRoute`
 (`POST /api/storage/{storageId}/give-item`), which operates on an
 operator-supplied storage id directly and has no base+placeable
-ownership chain to verify.
+ownership chain to verify. It now picks the inventory of type 0 when the column exists (see [give-route.md](give-route.md)).
 
 `fillItemToStorage()` is reached by `POST /api/storage/{storageId}/fill-item` and by `mode: "fill"` with a `storage`
 target on `POST /api/give` (see [give-route.md](give-route.md)). Like the Storage Give route, it operates on an

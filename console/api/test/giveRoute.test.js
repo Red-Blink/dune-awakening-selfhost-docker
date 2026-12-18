@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actionForRoute } from "../src/actions.js";
+import { DEFAULT_POLICIES, evaluate } from "../src/policy.js";
 import { GIVE_ROUTE_ACTION, parseUnifiedGiveRequest } from "../src/giveRoute.js";
 
 // POST /api/give. This file pins how a request body is read and which action the request needs.
@@ -23,10 +24,21 @@ test("the gate action is its own action, so a narrow policy opts in to the new r
   assert.equal(GIVE_ROUTE_ACTION, "bases:unified-give");
   assert.equal(actionForRoute("/api/give", "POST"), GIVE_ROUTE_ACTION);
   assert.equal(actionForRoute("/api/give", "GET"), null, "no other method resolves to an action");
-  // "bases:give-item*" and "bases:give-*" style wildcards must not reach the new action by accident.
-  assert.equal(GIVE_ROUTE_ACTION.startsWith("bases:give"), false);
-  assert.equal(GIVE_ROUTE_ACTION.startsWith("bases:fill"), false);
-  assert.equal(GIVE_ROUTE_ACTION.startsWith("bases:add"), false);
+});
+
+test("a hand-written wildcard for the old give, fill and add actions does not open the new route, and bases:* and * do", () => {
+  const session = { tier: "owner" };
+  const withAllow = (...actions) => {
+    const policies = structuredClone(DEFAULT_POLICIES);
+    policies.owner.statements = [{ Effect: "Allow", Action: actions }];
+    return policies;
+  };
+  const wildcards = ["bases:give-item*", "bases:give-*", "bases:fill-item*", "bases:fill-*", "bases:add-item*", "bases:add-*", "bases:give-item", "storage:mutate", "players:give-item"];
+  assert.equal(evaluate(session, GIVE_ROUTE_ACTION, withAllow(...wildcards)), false);
+  assert.equal(evaluate(session, "bases:give-item", withAllow("bases:give-*")), true, "the same wildcard does open the old action it names");
+  assert.equal(evaluate(session, GIVE_ROUTE_ACTION, withAllow("bases:*")), true);
+  assert.equal(evaluate(session, GIVE_ROUTE_ACTION, withAllow("*")), true);
+  assert.equal(evaluate(session, GIVE_ROUTE_ACTION, withAllow(GIVE_ROUTE_ACTION)), true);
 });
 
 test("each mode and target needs exactly the action its old route needs", () => {

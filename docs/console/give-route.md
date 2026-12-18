@@ -1,6 +1,6 @@
 # The unified give route
 
-`POST /api/give` is one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a vehicle) or, for give only, a player. It reads the mode and target from the body and runs the matching existing route's handler with the body that route would have read, so the write, the confirmation phrase, the rate limit, the pending-delete and backup checks, the audit entry and the answer are the existing route's own. The existing routes keep working unchanged.
+`POST /api/give` is one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a vehicle) or, for give only, a player. It reads the mode and target from the body and runs the matching existing route's handler with the body that route would have read, so the write, the confirmation phrase, the rate limit, the pending-delete and backup checks, the audit entry and the answer are the existing route's own. The existing routes keep working unchanged, except for the Storage give and fill changes described under "A Storage target says what it resolved" (which inventory a vehicle or a chest is written to, and the added `result.target`).
 
 ## Request
 
@@ -87,5 +87,5 @@ The route reads the body to find the mode, so a body that is not a valid request
 
 ## Known limits
 
-- A Storage give and a Storage fill into a vehicle are refused while a delete is queued for that vehicle. They do not check whether a base delete is queued for the base a chest belongs to, or whether the base is backed up, the way the base container routes do. The existing Storage give has the same gap; this route does not add it, and does not close it.
+- The new Storage fill route refuses a vehicle that has a delete queued (409). The Storage give, which this route also reaches, does not: a Storage give into a vehicle with a delete queued is accepted, and the item is lost when the delete runs. That is the existing Storage give route's behaviour and is unchanged here. Neither Storage route checks whether a base delete is queued for the base a chest belongs to, or whether the base is backed up, the way the base container routes do.
 - A Storage fill into a container that is full is refused with the existing Fill message ("Storage is full by item slot count"), without the counts the base container Fill adds.

@@ -130,7 +130,7 @@ test("the history fields are checked: only the admin-tools scope, a short text, 
   refused({ mode: "give", target: { type: "baseContainer", baseId: 1, containerId: 2 }, items: [ITEM], historyFriendly: "x" }, /history.*player target/i);
 });
 
-// A page that sends one item but reads the list route's answer (Give Multiple Items with a single entry) asks for it with asList
+// A caller that sends one item but wants the list route's answer (a list of one entry) asks for it with asList.
 // Without it, one item is a single give, as before.
 test("asList runs one item through the list route, so the answer keeps the list shape", () => {
   const parsed = ok({ mode: "give", target: PLAYER, items: [ITEM], asList: true });

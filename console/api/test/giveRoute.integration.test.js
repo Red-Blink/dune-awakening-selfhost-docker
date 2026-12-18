@@ -378,17 +378,25 @@ test("real HTTP: a principal without the route's action is refused, and an expli
   }, { policies: denied });
 });
 
-test("real HTTP: a wildcard Deny of bases:* refuses the route even when storage:mutate is allowed", async (t) => {
-  const policies = structuredClone(DEFAULT_POLICIES);
-  policies.owner.statements = [
-    { Effect: "Allow", Action: ["settings:write", "storage:read", "storage:mutate"] },
+// The Allow lists the route's own action and the action the request needs, so only the Deny can be the reason for a 403.
+test("real HTTP: a wildcard Deny of bases:* refuses the route although both the route's action and storage:mutate are allowed", async (t) => {
+  const allowed = structuredClone(DEFAULT_POLICIES);
+  allowed.owner.statements = [{ Effect: "Allow", Action: ["settings:write", "storage:read", "storage:mutate", "bases:unified-give"] }];
+  await withServer(t, async ({ pool, call }) => {
+    const answer = await call("POST", "/api/give", STORAGE_GIVE_BODY);
+    assert.equal(answer.status, 200, `without the Deny the same request is let through: ${JSON.stringify(answer.body)}`);
+    assert.equal((await itemsIn(pool, INV)).length, 3);
+  }, { policies: allowed });
+  const denied = structuredClone(DEFAULT_POLICIES);
+  denied.owner.statements = [
+    { Effect: "Allow", Action: ["settings:write", "storage:read", "storage:mutate", "bases:unified-give"] },
     { Effect: "Deny", Action: ["bases:*"] }
   ];
   await withServer(t, async ({ pool, call }) => {
     const answer = await call("POST", "/api/give", STORAGE_GIVE_BODY);
-    assert.equal(answer.status, 403, "the Deny reaches the route's own action, and no other action opens the route");
+    assert.equal(answer.status, 403, "the Deny alone refuses it");
     assert.equal((await itemsIn(pool, INV)).length, 2);
-  }, { policies });
+  }, { policies: denied });
 });
 
 // An API key is checked against its scopes twice: at the door for the route's action, and inside for the action the mode needs.
