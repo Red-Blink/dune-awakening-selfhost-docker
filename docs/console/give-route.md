@@ -1,11 +1,11 @@
 # The unified give route
 
-`POST /api/give` is one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a vehicle) or, for give only, a player. It reads the mode and target from the body and runs the matching existing route's handler with the body that route would have read, so the write, the confirmation phrase, the rate limit, the pending-delete and backup checks, the audit entry and the answer are the existing route's own. The existing routes keep working unchanged, except for the Storage give and fill changes described under "A Storage target says what it resolved" (which inventory a vehicle or a chest is written to, and the added `result.target`).
+`POST /api/give` is one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a vehicle) or, for give only, a player, and to delete items from a base container, a vehicle's cargo hold or a player. It reads the mode and target from the body and runs the matching existing route's handler with the body that route would have read, so the write, the confirmation phrase, the rate limit, the pending-delete and backup checks, the audit entry and the answer are the existing route's own. The existing routes keep working unchanged, except for the Storage give and fill changes described under "A Storage target says what it resolved" (which inventory a vehicle or a chest is written to, and the added `result.target`).
 
 ## Request
 
-- Targets: `baseContainer` (`baseId`, `containerId`), `storage` (`actorId`, a placeable chest or a vehicle; `storageId` is the older name for the same thing) and `player` (`playerId`, give only).
-- Modes: `give` takes a list of items, `fill` and `add` take exactly one. A base container `give` takes 1 to 50 items. A Storage `give` takes one item per call (the Storage tab has no batch write). `add` is for base containers. A player target takes `give` only, with 1 to 25 items; `fill` and `add` are refused with a 400.
+- Targets: `baseContainer` (`baseId`, `containerId`), `storage` (`actorId`, a placeable chest or a vehicle; `storageId` is the older name for the same thing), `player` (`playerId`; give, and delete of one item) and `vehicle` (`vehicleId`; delete only).
+- Modes: `give` takes a list of items, `fill` and `add` take exactly one. A base container `give` takes 1 to 50 items. A Storage `give` takes one item per call (the Storage tab has no batch write). `add` is for base containers. A player target takes `give` (1 to 25 items) and `delete` (one item); `fill` and `add` are refused with a 400. `delete` takes a `selection` instead of `items` and is described under "Delete".
 - No dry run.
 
 ```json
@@ -77,15 +77,50 @@ Two request fields exist for a `player` target only (any other target refuses th
 
 The Care Package and the add-on item grant API are not targets of this route; they have their own routes, confirmation, rate limit and audit entry.
 
+## Delete
+
+`mode: "delete"` removes item rows. It takes a `selection` instead of `items`, and a `confirmation` phrase that must be the one the matching existing route asks for.
+
+```json
+{
+  "mode": "delete",
+  "target": { "type": "baseContainer", "baseId": 12, "containerId": 345 },
+  "selection": { "itemIds": [61001, 61002] },
+  "confirmation": "DELETE ITEMS"
+}
+```
+
+`selection` is exactly one of `{ "itemId": 61001 }` (with an optional `"count": 5` to take part of a stack), `{ "itemIds": [ ... ] }` (1 to 200 ids) or `{ "all": true }` (every item in the container). Item ids may be sent as numbers or as digit strings; send an id above 2^53 as a string, because a number that large cannot be held exactly and is refused. Each pair of target and selection is one of the seven existing delete routes, and runs that route's handler:
+
+| `target.type` | `selection` | Same as | Phrase | Action needed |
+|---|---|---|---|---|
+| `baseContainer` | `itemId` (and `count`) | `DELETE /api/bases/{baseId}/containers/{containerId}/items/{itemId}` | `DELETE ITEM` | `bases:delete-item` |
+| `baseContainer` | `itemIds` | `DELETE …/items` | `DELETE ITEMS` | `bases:bulk-delete-items` |
+| `baseContainer` | `all` | `DELETE …/all-items` | `DELETE ALL ITEMS` | `bases:bulk-delete-items` |
+| `vehicle` | `itemId` (and `count`) | `DELETE /api/vehicles/{vehicleId}/storage/items/{itemId}` | `DELETE ITEM` | `vehicles:delete-item` |
+| `vehicle` | `itemIds` | `DELETE …/storage/items` | `DELETE ITEMS` | `vehicles:bulk-delete-items` |
+| `vehicle` | `all` | `DELETE …/storage/all-items` | `DELETE ALL ITEMS` | `vehicles:bulk-delete-items` |
+| `player` | `itemId` | `DELETE /api/players/{playerId}/inventory/{itemId}` | `DELETE ITEM` | `players:delete-item` |
+
+The phrase, the rate limit, the pending-delete check (409 when the base or the vehicle has a delete queued), the base-backup check, the Storage-group rule, the all-or-nothing transaction of a bulk delete and the audit entry are the existing route's own. A wrong or missing phrase deletes nothing. A vehicle delete takes the vehicle's cargo hold only (`inventory_type` 0), as the vehicle delete routes do: an item of a component hold is not found there.
+
+These pairs are refused with a 400 before anything runs: `count` with `itemIds` or `all`, or with a player target; `itemIds` or `all` for a player (one item at a time); `items` with `delete`; `selection` with another mode; a `vehicle` target with `give`, `fill` or `add`; `expect` and `expectName`; the player history fields. **A Storage target takes no delete in this version**: a request for one is refused with a 400 and writes nothing. A chest's items are deleted with the `baseContainer` target.
+
+**A fourth target type.** `vehicle` is a target of `delete` only. A vehicle's cargo hold has delete routes of its own (`/api/vehicles/{vehicleId}/storage/...`), separate from the Storage tab's, so the delete mode names it directly. `give` and `fill` to a vehicle keep using the `storage` target with the vehicle's `actorId`.
+
+Deleted rows cannot be undone in the game. The route adds no backup of its own; neither do the existing routes.
+
 ## Authorization
 
-A request needs two actions. `bases:unified-give` is the way in: without it the route answers 403, whatever else the principal holds. The action the mode and target need (the last column above) is then always required as well, so holding `bases:unified-give` alone, or a specific action alone, is refused and nothing is written. An explicit `Deny` of `bases:unified-give` (also a wildcard `Deny` such as `bases:*`) turns the route off for that principal; the existing routes are not covered by that deny. The name shares no prefix with `bases:give-item`, `bases:fill-item` or `bases:add-item`, so a `bases:give-item*` wildcard does not grant it by accident. The shipped owner and admin policies grant it through `*` and `bases:*`. A policy saved in `iam-policies.json` replaces the defaults, so it needs `bases:unified-give` added before its principals can use the route.
+A request needs two actions, and a delete needs three. `bases:unified-give` is the way in for every mode, delete included: without it the route answers 403, whatever else the principal holds. The action the mode and target need (the last column of the tables above) is then always required as well, so holding `bases:unified-give` alone, or a specific action alone, is refused and nothing is written. A delete also needs `bases:unified-delete`, the delete mode's own action, so a policy can allow gives and refuse deletes: a role that has `bases:unified-give` and the specific give actions but not `bases:unified-delete` can give and cannot delete. Holding `bases:unified-delete` alone grants nothing. An explicit `Deny` of `bases:unified-give` (also a wildcard `Deny` such as `bases:*`) turns the whole route off for that principal, delete included; an explicit `Deny` of `bases:unified-delete` turns the delete mode off and leaves give, fill and add alone. The existing routes are not covered by either deny. Neither name shares a prefix with the specific actions (`bases:give-item`, `bases:delete-item` and so on), so a wildcard such as `bases:give-item*` or `bases:delete-*` does not grant them by accident. The shipped owner and admin policies grant it through `*` and `bases:*`. A policy saved in `iam-policies.json` replaces the defaults, so it needs `bases:unified-give` (and, for deletes, `bases:unified-delete`) added before its principals can use the route.
 
-An API key needs the same two scopes: the one for `bases:unified-give` and the one the mode needs.
+An API key needs the same scopes: the one for `bases:unified-give`, the one the mode needs and, for a delete, the one for `bases:unified-delete`. The `bases` Read+write grant of the key editor includes both route actions.
 
 The route reads the body to find the mode, so a body that is not a valid request is answered with 400 before the specific action is checked. A principal who holds the route's action learns the validation message for a request it may not be allowed to make; the request writes nothing either way.
 
 ## Known limits
 
 - The new Storage fill route refuses a vehicle that has a delete queued (409). The Storage give, which this route also reaches, does not: a Storage give into a vehicle with a delete queued is accepted, and the item is lost when the delete runs. That is the existing Storage give route's behaviour and is unchanged here. Neither Storage route checks whether a base delete is queued for the base a chest belongs to, or whether the base is backed up, the way the base container routes do.
+- A Storage target has no delete mode. The Storage tab has no remove route to run, and adding a new destructive route is a change of its own. A chest's items are deleted through the `baseContainer` target.
+- A delete answers with the existing delete route's own shape: `{ supported, backupCreated, result }` on success and `{ supported: false, error, reason }` on a refusal, for every target, a player delete included.
 - A Storage fill into a container that is full is refused with the existing Fill message ("Storage is full by item slot count"), without the counts the base container Fill adds.

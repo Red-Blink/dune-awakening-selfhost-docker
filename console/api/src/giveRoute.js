@@ -1,5 +1,5 @@
 // POST /api/give: the one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a
-// vehicle) or, for give only, a player. This module only reads and checks the request body and says which action the request
+// vehicle) or, for give only, a player, and to delete item rows from a base container, a vehicle's cargo hold or a player. This module only reads and checks the request body and says which action the request
 // needs; server.js runs it through the same write functions, phrase checks, rate limits and audit entries as the existing
 // routes, so the write, the phrase and the audit entry are the existing route's own.
 //
@@ -12,6 +12,11 @@
 // A player target is give only. The route picks the delivery path with the existing player routes' own rules (see server.js)
 // and the answer says which one it used ("delivery"). The existing player routes ask for no confirmation phrase, so this one asks
 // for none.
+//
+// Delete takes a selection instead of items: { itemId, count? }, { itemIds: [1-200] } or { all: true }, and a base container, a
+// vehicle (the one target type only delete has: a vehicle's cargo hold has its own delete routes) or a player target. Each pair is
+// one of the seven existing delete routes and runs that route's handler, so its phrase, pending-delete and backup checks, rate
+// limit and audit entry are the existing route's own. A Storage target takes no delete in this version.
 
 // The gate action: the way in. A body-dependent route is gated on a fixed action first (handleApi cannot read the body), then on
 // the action its mode and target need (requireAction in server.js), so a principal needs both: this action to reach the route and
@@ -19,6 +24,13 @@
 // shares no prefix with bases:give-item, bases:fill-item or bases:add-item, so a "bases:give-item*" style wildcard in a
 // hand-written policy does not grant it by accident; the shipped owner and admin policies grant it through "*" and "bases:*".
 export const GIVE_ROUTE_ACTION = "bases:unified-give";
+// The delete mode's own action, beside the give one, so a policy can allow gives and refuse deletes. A delete needs three actions:
+// the route's own (above, the way in for every mode), this one, and the specific action the pair needs. Holding this one alone
+// grants nothing, and an explicit Deny of it refuses a delete only: the policy engine decides it as it decides every action.
+// Decided from the body, so no route maps to it (actions.js lists it with the other content-conditional actions). The name shares
+// no prefix with the specific delete actions, so a "bases:delete-item*" style wildcard in a hand-written policy does not grant it
+// by accident; the shipped owner and admin policies grant it through "*" and "bases:*".
+export const DELETE_ROUTE_ACTION = "bases:unified-delete";
 export const GIVE_MAX_ITEMS = 50;
 // The Give Multiple Items route takes 1-25 items; a player target keeps that limit.
 export const PLAYER_GIVE_MAX_ITEMS = 25;
@@ -39,6 +51,21 @@ const asId = (value) => {
 
 const fail = (error) => ({ ok: false, error });
 
+// An item id as the delete routes take it: a positive whole number up to the database's bigint, as a number the engine can hold
+// exactly or as a digit string (an id past 2^53 cannot be a number). Returns the id as a string, or null.
+const ITEM_ID = /^[1-9][0-9]{0,18}$/;
+const BIGINT_MAX = 9223372036854775807n;
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+// `wide` is for the targets whose handlers read the id as a bigint (a base container, a vehicle); the player handler reads it as a
+// safe integer, so for it an id above 2^53 is refused here, before the route takes a rate-limit tick or writes an audit row.
+const asItemId = (value, wide = true) => {
+  if (typeof value === "number") return Number.isSafeInteger(value) && value > 0 ? String(value) : null;
+  if (typeof value === "string" && ITEM_ID.test(value) && BigInt(value) <= (wide ? BIGINT_MAX : MAX_SAFE)) return value;
+  return null;
+};
+// The batch delete functions refuse more than 200 ids at once.
+export const DELETE_MAX_ITEMS = 200;
+
 // The existing routes' own gates, by mode and target.
 const BASE_PLAN = {
   give: { action: "bases:give-item", phrase: "GIVE ITEMS TO STORAGE", audit: "bases.container-give-items" },
@@ -49,6 +76,90 @@ const STORAGE_PLAN = {
   give: { action: "storage:mutate", phrase: "GIVE ITEM TO STORAGE", audit: "storage.give-item" },
   fill: { action: "storage:mutate", phrase: "FILL ITEM TO STORAGE", audit: "storage.fill-item" }
 };
+
+// Delete: each target and selection pair, and the existing delete route it runs. The action is what the pair narrows to; the phrase
+// and the audit name are that route's own. A pair with no existing route is not in the table and is refused before anything runs.
+const DELETE_PLAN = {
+  baseContainer: {
+    one: { action: "bases:delete-item", phrase: "DELETE ITEM", audit: "bases.container-item-delete" },
+    several: { action: "bases:bulk-delete-items", phrase: "DELETE ITEMS", audit: "bases.container-items-delete" },
+    all: { action: "bases:bulk-delete-items", phrase: "DELETE ALL ITEMS", audit: "bases.container-all-items-delete" }
+  },
+  vehicle: {
+    one: { action: "vehicles:delete-item", phrase: "DELETE ITEM", audit: "vehicles.storage-item-delete" },
+    several: { action: "vehicles:bulk-delete-items", phrase: "DELETE ITEMS", audit: "vehicles.storage-items-delete" },
+    all: { action: "vehicles:bulk-delete-items", phrase: "DELETE ALL ITEMS", audit: "vehicles.storage-all-items-delete" }
+  },
+  player: {
+    one: { action: "players:delete-item", phrase: "DELETE ITEM", audit: "players.inventory-delete" }
+  }
+};
+const DELETE_SELECTION_KEYS = new Set(["itemId", "itemIds", "all", "count"]);
+
+function parseDeleteSelection(selection, targetType) {
+  const wide = targetType !== "player";
+  if (!selection || typeof selection !== "object" || Array.isArray(selection)) return fail("selection is required: { itemId }, { itemIds: [...] } or { all: true }.");
+  if (Object.keys(selection).some((key) => !DELETE_SELECTION_KEYS.has(key))) return fail("selection takes only itemId, itemIds, all and count.");
+  const given = ["itemId", "itemIds", "all"].filter((key) => selection[key] !== undefined);
+  if (given.length !== 1) return fail("selection takes exactly one of itemId, itemIds or all.");
+  const kind = given[0] === "itemId" ? "one" : given[0] === "itemIds" ? "several" : "all";
+  if (selection.count !== undefined && kind !== "one") return fail("count is for one item (itemId).");
+  if (targetType === "player" && kind !== "one") return fail("A player target deletes one item at a time: selection is { itemId }.");
+  if (selection.count !== undefined && targetType === "player") return fail("count is for a base container or a vehicle.");
+  if (kind === "one") {
+    const itemId = asItemId(selection.itemId, wide);
+    if (itemId === null) return fail("selection.itemId must be a positive whole number.");
+    if (selection.count !== undefined && !(Number.isSafeInteger(selection.count) && selection.count > 0)) return fail("selection.count must be a positive whole number.");
+    return { ok: true, kind, itemId, count: selection.count };
+  }
+  if (kind === "several") {
+    const list = selection.itemIds;
+    if (!Array.isArray(list) || list.length < 1 || list.length > DELETE_MAX_ITEMS) return fail(`selection.itemIds must be a list of 1-${DELETE_MAX_ITEMS} item ids.`);
+    if (list.some((id) => asItemId(id, wide) === null)) return fail("every itemIds entry must be a positive whole number.");
+    return { ok: true, kind, itemIds: list };
+  }
+  if (selection.all !== true) return fail("selection.all must be true.");
+  return { ok: true, kind };
+}
+
+function parseDeleteRequest(body) {
+  const { target, selection } = body;
+  if (body.items !== undefined) return fail("delete takes selection, not items.");
+  if (body.asList !== undefined || body.historyScope !== undefined || body.historyFriendly !== undefined) return fail("asList and the history fields are for a player give.");
+  if (!target || typeof target !== "object" || Array.isArray(target)) return fail("target is required: { type, ... }.");
+  const type = target.type;
+  if (type === "storage") return fail("delete is for a base container, a vehicle or a player; a Storage target takes give and fill.");
+  if (type !== "baseContainer" && type !== "vehicle" && type !== "player") return fail("target.type must be baseContainer, vehicle or player.");
+  if (target.expect !== undefined || target.expectName !== undefined) return fail("expect and expectName are for a Storage target give or fill.");
+
+  let ids;
+  if (type === "baseContainer") {
+    const baseId = asId(target.baseId);
+    const placeableId = asId(target.containerId);
+    if (baseId === null) return fail("target.baseId must be a positive whole number.");
+    if (placeableId === null) return fail("target.containerId must be a positive whole number.");
+    ids = { baseId, placeableId };
+  } else if (type === "vehicle") {
+    const vehicleId = asId(target.vehicleId);
+    if (vehicleId === null) return fail("target.vehicleId must be a positive whole number.");
+    ids = { vehicleId };
+  } else {
+    const playerId = playerIdOf(target);
+    if (playerId === null) return fail(PLAYER_ID_MESSAGE);
+    ids = { playerId };
+  }
+
+  const picked = parseDeleteSelection(selection, type);
+  if (!picked.ok) return picked;
+  const plan = DELETE_PLAN[type][picked.kind];
+  const confirmation = body.confirmation === undefined ? {} : { confirmation: body.confirmation };
+  // The body the existing route would have read: its own keys, and the request's own phrase.
+  let innerBody;
+  if (picked.kind === "several") innerBody = { itemIds: picked.itemIds, ...confirmation };
+  else if (picked.kind === "one" && picked.count !== undefined) innerBody = { count: picked.count, ...confirmation };
+  else innerBody = { ...confirmation };
+  return { ok: true, mode: "delete", targetType: type, ...ids, selection: picked.kind, itemId: picked.itemId, innerBody, ...plan };
+}
 
 // A player target: give only, one to 25 items, and the route the player routes would have taken for this shape of request:
 // a list goes through Give Multiple Items; one item goes through Give Item (by name) or Give Item by id.
@@ -117,7 +228,9 @@ function parsePlayerRequest(mode, target, items, body = {}) {
 export function parseUnifiedGiveRequest(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return fail("The request body must be a JSON object.");
   const { mode, target, items } = body;
-  if (mode !== "give" && mode !== "fill" && mode !== "add") return fail("mode must be give, fill or add.");
+  if (mode !== "give" && mode !== "fill" && mode !== "add" && mode !== "delete") return fail("mode must be give, fill, add or delete.");
+  if (mode === "delete") return parseDeleteRequest(body);
+  if (body.selection !== undefined) return fail("selection is for delete.");
   if (!target || typeof target !== "object" || Array.isArray(target)) return fail("target is required: { type, ... }.");
   if (target.type !== "baseContainer" && target.type !== "storage" && target.type !== "player") return fail("target.type must be baseContainer, storage or player.");
   if (target.type !== "storage" && (target.expect !== undefined || target.expectName !== undefined)) return fail("expect and expectName are for a Storage target.");

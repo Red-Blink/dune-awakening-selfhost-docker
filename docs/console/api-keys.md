@@ -105,7 +105,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | Namespace | Read grants | Read+write additionally grants |
 |---|---|---|
 | `players` | `players:read` | `configure-list`, `delete-item`, `edit-item`, `give-item`, `grant`, `kick-all`, `moderate`, `recover`, `repair`, `reset`, `teleport`, `unclassified` |
-| `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `unified-give`, `write-config` — **the four base-backup actions require explicit grants; see below** |
+| `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `unified-delete`, `unified-give`, `write-config` — **the four base-backup actions require explicit grants; see below** |
 | `vehicles` | `vehicles:read` | `augment`, `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete`. Augment edits and stored-vehicle deletion require explicit grants. |
 | `guilds` | `guilds:read` | `disband`, `membership`, `rank`, `unclassified` |
 | `storage` | `storage:read` | `mutate` |
@@ -127,7 +127,7 @@ namespace" rule, so Create stays disabled until something is selected.
 
 **Upgrade note.** The read grants of `players`, `vehicles` and `bases` include the read-only `appearance` routes (`GET /api/players/{id}/appearance`, `/api/vehicles/{id}/appearance`, `/api/bases/{id}/appearance`): what is applied now (the helmet and Eyes of Ibad flags and the variant and dye of each worn and loadout item, the vehicle look and part dyes, the dyed base pieces) for any player, vehicle or base on the deployment. Keys, and Console roles, that already hold those scopes gain them when the Console is updated, so review which third-party keys hold them.
 
-**`POST /api/give` needs two scopes.** A key reaches the route only with `bases:unified-give` (in the `bases` Read+write grant) and is then checked again for the scope the request needs: `bases:give-item`, `bases:fill-item` or `bases:add-item` for a base container, `storage:mutate` for a Storage container, `players:give-item` for a player. A key with only the specific scope is refused at the door; a key with only `bases:unified-give` is refused inside. The existing routes keep taking the specific scope alone.
+**`POST /api/give` needs two scopes.** A key reaches the route only with `bases:unified-give` (in the `bases` Read+write grant) and is then checked again for the scope the request needs: `bases:give-item`, `bases:fill-item` or `bases:add-item` for a base container, `storage:mutate` for a Storage container, `players:give-item` for a player. A key with only the specific scope is refused at the door; a key with only `bases:unified-give` is refused inside. The existing routes keep taking the specific scope alone. **A delete through the route needs a third scope**, `bases:unified-delete`, besides `bases:unified-give` and the specific one (`bases:delete-item` or `bases:bulk-delete-items` for a base container, `vehicles:delete-item` or `vehicles:bulk-delete-items` for a vehicle, `players:delete-item` for a player). Both route scopes are in the `bases` Read+write grant. A key without `bases:unified-delete` can still give, fill and add.
 
 Private whispers are never collected and have no history endpoint or permission.
 Collection settings and history deletion require `chat:configure`.

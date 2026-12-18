@@ -1,7 +1,7 @@
 import { writeTextAtomic } from "./jsonStore.js";
 import { createServer } from "node:http";
 import { deliveryOfResult, handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
-import { parseUnifiedGiveRequest } from "./giveRoute.js";
+import { DELETE_ROUTE_ACTION, parseUnifiedGiveRequest } from "./giveRoute.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -7017,20 +7017,26 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
 }
 
 // POST /api/give: the one route to give, fill or add items to a base container, a Storage-tab container (a placeable chest or a
-// vehicle) or, for give only, a player. It reads the body, asks for the action the mode and target need (the gate already
-// required the route's own action, so this can only narrow access), then runs the matching existing route's handler with the body
-// that route would have read, so the write, the phrase check, the rate limit, the pending-delete and backup checks and the
-// audit entry are the existing route's own and cannot drift.
+// vehicle) or, for give only, a player, and to delete items from a base container, a vehicle's cargo hold or a player. It reads
+// the body, asks for the action the mode and target need (the gate already required the route's own action, so this can only
+// narrow access; a delete also needs bases:unified-delete), then runs the matching existing route's handler with the body that
+// route would have read, so the write, the phrase check, the rate limit, the pending-delete and backup checks and the audit entry
+// are the existing route's own and cannot drift.
 async function unifiedGiveRoute(req, res) {
   const body = await readJson(req);
   const request = parseUnifiedGiveRequest(body);
   if (!request.ok) {
-    // The player routes answer a refusal as { ok: false, error }; a container or Storage target keeps the container routes' shape.
-    if (body?.target?.type === "player") return json(res, 400, { ok: false, error: request.error });
+    // The player give routes answer a refusal as { ok: false, error }; a container or Storage target, and every delete (the delete
+    // routes answer { supported, error, reason }), keep the container routes' shape.
+    if (body?.target?.type === "player" && body.mode !== "delete") return json(res, 400, { ok: false, error: request.error });
     return json(res, 400, { supported: false, error: request.error, reason: request.error });
   }
+  // A delete is decided on its own action first, so a policy can allow gives and refuse deletes; the policy engine and the key's
+  // scopes both decide it (requireAction), and a Deny of it is what turns the delete mode off.
+  if (request.mode === "delete" && !requireAction(req, res, DELETE_ROUTE_ACTION)) return;
   if (!requireAction(req, res, request.action)) return;
   req.presetJsonBody = request.innerBody;
+  if (request.mode === "delete") return unifiedDeleteRoute(req, res, request);
   if (request.targetType === "player") {
     // The player routes' own rules pick the delivery path; the answer names it ("delivery": database, live, queued or mixed).
     const path = `/api/players/${encodeURIComponent(request.playerId)}/${request.playerRoute}`;
@@ -7047,6 +7053,25 @@ async function unifiedGiveRoute(req, res) {
   if (request.mode === "give") return baseContainerGiveItemsRoute(req, res, `${base}/give-items`);
   if (request.mode === "fill") return baseContainerFillItemRoute(req, res, `${base}/fill-item`);
   return baseContainerItemAddRoute(req, res, `${base}/items`);
+}
+
+// The delete mode of POST /api/give: the matching existing delete route's handler runs with the body that route would have read, so
+// the phrase, the rate limit, the pending-delete and backup checks, the Storage-group rule and the audit entry are that route's own.
+// The path is built from the ids the parser proved, in the shape each handler reads (an item id stays a string).
+async function unifiedDeleteRoute(req, res, request) {
+  if (request.targetType === "baseContainer") {
+    const base = `/api/bases/${request.baseId}/containers/${request.placeableId}`;
+    if (request.selection === "one") return baseContainerItemDeleteRoute(req, res, `${base}/items/${request.itemId}`);
+    if (request.selection === "several") return baseContainerItemsDeleteRoute(req, res, `${base}/items`);
+    return baseContainerAllItemsDeleteRoute(req, res, `${base}/all-items`);
+  }
+  if (request.targetType === "vehicle") {
+    const base = `/api/vehicles/${request.vehicleId}/storage`;
+    if (request.selection === "one") return vehicleStorageItemDeleteRoute(req, res, `${base}/items/${request.itemId}`);
+    if (request.selection === "several") return vehicleStorageItemsDeleteRoute(req, res, `${base}/items`);
+    return vehicleStorageAllItemsDeleteRoute(req, res, `${base}/all-items`);
+  }
+  return inventoryDeleteRoute(req, res, `/api/players/${encodeURIComponent(request.playerId)}/inventory/${request.itemId}`);
 }
 
 async function giveItemsRoute(req, res, path, { annotate = false } = {}) {

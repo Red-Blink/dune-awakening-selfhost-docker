@@ -892,8 +892,16 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
 //     path defeated the Deny on the structured one. Denied to admin by default.
 //     Selection is best-effort (see duneDb.runSql); the read path is enforced
 //     by Postgres, not by this action.
+//   bases:unified-delete -- the delete mode of POST /api/give. The route resolves
+//     to bases:unified-give at the gate (the way in for every mode); a delete
+//     also needs this action and the specific delete action the target and
+//     selection map to (bases:delete-item, bases:bulk-delete-items,
+//     vehicles:delete-item, vehicles:bulk-delete-items, players:delete-item).
+//     It can only narrow: holding it alone grants nothing, and a Deny of it
+//     turns the delete mode off while leaving give, fill and add alone.
 export const CONTENT_CONDITIONAL_ACTIONS = [
   "database:execute",
+  "bases:unified-delete",
 ];
 
 // ---- Removed actions, and what they became ----
