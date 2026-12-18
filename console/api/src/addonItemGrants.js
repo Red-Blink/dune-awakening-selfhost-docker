@@ -52,8 +52,8 @@ export function addonGrantCapacityCheck({ resolveTarget, check, db, mockMode, wa
     let target = null;
     try {
       target = await resolveTarget(grant.playerId);
-    } catch (error) {
-      try { (warn || ((line) => console.warn(line)))(`add-on grant capacity check skipped: ${error?.message || "player not resolved"}`); } catch { /* a broken logger must not break a grant */ }
+    } catch {
+      try { (warn || console.warn)("Add-on grant capacity check skipped because the player could not be resolved."); } catch { /* logging is optional */ }
       return;
     }
     await checkLiveGrantCapacity({ check, db, mockMode, target, templateId: grant.itemId, quantity: grant.quantity, warn });

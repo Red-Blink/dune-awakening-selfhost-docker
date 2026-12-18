@@ -38,7 +38,7 @@ test("an error in reading the backpack is logged and the grant goes on; only a f
     await checkLiveGrantCapacity({ ...base, check: async () => { throw unreadable; } });
   }
   assert.equal(lines.length, 3);
-  assert.match(lines[0], /^live grant capacity check skipped: Player backpack was not found/);
+  assert.deepEqual(lines, Array(3).fill("Live grant capacity check skipped because the backpack could not be read."));
   await assert.rejects(() => checkLiveGrantCapacity({ ...base, check: async () => { throw refusal; } }), (error) => error === refusal);
   assert.equal(lines.length, 3, "a refusal is not logged as a skip");
   await checkLiveGrantCapacity({ ...base, check: async () => { throw new Error("x"); }, warn: () => { throw new Error("logger broke"); } });

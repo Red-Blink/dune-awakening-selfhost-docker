@@ -27,6 +27,6 @@ export async function checkLiveGrantCapacity({ check, db, mockMode, target, temp
     await check(db, actorId, demand);
   } catch (error) {
     if (error?.capacity === true) throw error;
-    try { warn(`live grant capacity check skipped: ${error?.message || "unreadable backpack"}`); } catch { /* a broken logger must not break a grant */ }
+    try { warn("Live grant capacity check skipped because the backpack could not be read."); } catch { /* logging is optional */ }
   }
 }

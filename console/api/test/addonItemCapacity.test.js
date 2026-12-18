@@ -111,6 +111,7 @@ test("the bridge check does not block a player the Console cannot resolve (404 o
     const { check, calls } = wired({ resolveTarget: async () => { throw Object.assign(new Error("Player not found."), { statusCode }); } });
     await check(GRANT);
     assert.deepEqual(calls.checked, []);
+    assert.deepEqual(calls.warned, ["Add-on grant capacity check skipped because the player could not be resolved."]);
   }
 });
 
