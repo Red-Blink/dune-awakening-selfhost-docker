@@ -595,36 +595,3 @@ test("batch refusal #490 checks the whole set before the first insert even if a 
     assert.match(body.error, /Nothing was given.*(Plant Fiber|PlantFiber).*allowed/i);
   });
 });
-
-// The Storage tab's Fill route: POST /api/storage/{id}/fill-item reaches fillItemToStorage through the dispatch chain, with the
-// same confirmation and catalog rules as the Fill route of a base container.
-test("real HTTP: the Storage fill-item route fills with a quantity and to capacity, and writes real rows", async (t) => {
-  await withServer(t, async ({ pool, getOutput, call }) => {
-    const before = await itemsIn(pool, CHEST * 10);
-    const quantity = await call("POST", `/api/storage/${CHEST}/fill-item`, { confirmation: "FILL ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 20 });
-    assert.equal(quantity.status, 200, `unexpected status. Server output:\n${getOutput()}`);
-    assert.equal(quantity.body?.result?.ok, true);
-    const afterQuantity = await itemsIn(pool, CHEST * 10);
-    assert.equal(afterQuantity.length, before.length + 1);
-    assert.ok(afterQuantity.some((row) => row.template_id === "AzuriteOre" && Number(row.stack_size) === 20));
-    const toCapacity = await call("POST", `/api/storage/${CHEST}/fill-item`, { confirmation: "FILL ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 0 });
-    assert.equal(toCapacity.status, 200, JSON.stringify(toCapacity.body));
-    assert.ok((await itemsIn(pool, CHEST * 10)).length > afterQuantity.length, "fill to capacity adds the rest");
-  });
-});
-
-test("real HTTP: the Storage fill-item route refuses without the confirmation, for a container that is not Storage, and for a full container, and writes nothing", async (t) => {
-  await withServer(t, async ({ pool, call }) => {
-    const before = await itemsIn(pool, CHEST * 10);
-    const noPhrase = await call("POST", `/api/storage/${CHEST}/fill-item`, { itemId: "AzuriteOre", quantity: 5 });
-    assert.equal(noPhrase.status, 400);
-    const refinery = await call("POST", `/api/storage/${REFINERY}/fill-item`, { confirmation: "FILL ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 5 });
-    assert.notEqual(refinery.status, 200);
-    assert.equal((await itemsIn(pool, REFINERY * 10)).length, 1, "the refinery keeps its one row");
-    await pool.query("update dune.inventories set max_item_count = 2 where id = $1", [CHEST * 10]);
-    const full = await call("POST", `/api/storage/${CHEST}/fill-item`, { confirmation: "FILL ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 5 });
-    assert.notEqual(full.status, 200);
-    assert.match(String(full.body?.error || ""), /full|slot/i);
-    assert.deepEqual(await itemsIn(pool, CHEST * 10), before);
-  });
-});

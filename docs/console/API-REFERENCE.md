@@ -757,7 +757,6 @@ tab can offer a retry only where retrying could actually help.
 | GET | `/api/storage/{storageId}` | Get storage details | `storageId` |
 | GET | `/api/storage/{storageId}/items` | Get storage inventory | `storageId` |
 | POST | `/api/storage/{storageId}/give-item` | Add item to storage. The six type-restricted 1.6.0 containers (Schematic Archive, Mineral Vault, Sand Silo, Salvage Locker, Medical Storage Bin, Ammunition Chest) skip an item that is not on their allowed list (`runtime/data/typed-container-rules.json`): nothing is written for it, and it is named in `skippedNotAccepted` (`[{ templateId, name, reason }]`). Tags are resolved to catalog item ids in that file; an item id outside the item catalog is refused on those containers unless their own list names it. | `itemName`\|`itemId`, `quantity?` (1-1000000, default 1), `quality?`, `augments?`, `augmentQuality?`, `confirmation: "GIVE ITEM TO STORAGE"` |
-| POST | `/api/storage/{storageId}/fill-item` | Fill a Storage container with one item, with the same rules as the base container Fill: `quantity: 0` fills to capacity, a quantity is cut to the free slots, volume and stack size, and the type-restricted containers skip an item they do not accept. Needs `storage:mutate`. | `itemName`\|`itemId`, `quantity?` (0-1000000, 0 = fill to capacity), `quality?`, `augments?`, `augmentQuality?`, `confirmation: "FILL ITEM TO STORAGE"` |
 | GET | `/api/storage/{storageId}/export` | Export storage as JSON | `storageId` |
 
 ---
