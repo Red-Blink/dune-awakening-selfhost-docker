@@ -15,7 +15,7 @@ import * as addonGrants from "../src/addonItemGrants.js";
 const { grantAddonItem } = addonGrants;
 
 const PAYLOAD = { requestId: "reward-1", playerId: "FLS_TEST", itemId: "WaterBottle_1", quantity: 2 };
-const FULL = "Not enough backpack slots: the grant needs 1 and the backpack has 0 free.";
+const FULL = "Not enough free backpack slots for ScrapMetal: it needs 1 slot and 0 are free (40 of 40 used).";
 const receiptFile = (root) => join(root, "runtime/addons/grant-receipts/airdrop-addon.json");
 
 function setup(t) {
@@ -35,7 +35,7 @@ test("an add-on grant that does not fit is refused: nothing is sent and no recei
   const asked = [];
   await assert.rejects(
     () => grantAddonItem({ repoRoot, mockMode: false }, "airdrop-addon", PAYLOAD, options(async (grant) => { asked.push(grant); throw Object.assign(new Error(FULL), { capacity: true }); })),
-    /Not enough backpack slots/);
+    /Not enough free backpack slots/);
   assert.equal(sent.length, 0, "the game was never asked");
   assert.equal(existsSync(receiptFile(repoRoot)), false, "no receipt, so the same requestId can be retried");
   assert.equal(asked.length, 1);

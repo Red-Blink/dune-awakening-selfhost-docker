@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { grantCarePackage, saveCarePackageConfig } from "../src/carePackage.js";
 
-const FULL = "Not enough backpack slots: the grant needs 1 and the backpack has 0 free.";
+const FULL = "Not enough free backpack slots for Plant Fiber: it needs 1 slot and 0 are free (40 of 40 used).";
 const refusal = (message = FULL) => Object.assign(new Error(message), { capacity: true });
 
 // A stub game command that records every call and fails for any template named in the file `fail-templates`.
@@ -77,7 +77,7 @@ test("a plain item that does not fit the backpack is a failed item and is never 
     assert.equal(entry.stdout, undefined, "nothing was sent to the game");
   }
   assert.equal(result.ok, false);
-  assert.match(result.summary, /Plant Fiber x10 failed: Not enough backpack slots/);
+  assert.match(result.summary, /Plant Fiber x10 failed: Not enough free backpack slots/);
   assert.deepEqual(sent(config), []);
   assert.equal(asked.length, 3, "one check per live item");
   assert.equal(asked[0].actorId, 101);
@@ -94,7 +94,7 @@ test("a package where only one item does not fit gives partial results: the othe
   assert.equal(itemEntries(result)[1].error, FULL);
   assert.equal(result.status, "partial_failed");
   assert.match(result.summary, /2 succeeded, 1 failed/);
-  assert.match(result.summary, /Cup of Water x4 failed: Not enough backpack slots/);
+  assert.match(result.summary, /Cup of Water x4 failed: Not enough free backpack slots/);
   // Each live item is checked together with the live items already delivered in this package; a refused item is not counted.
   assert.deepEqual(asked, [["PlantFiber_1x10"], ["PlantFiber_1x10", "CupWater_1x4"], ["PlantFiber_1x10", "PlantFiber_1x3"]]);
   assert.equal(sent(config).length, 2);
@@ -158,4 +158,69 @@ test("an item that needs a database grant keeps its own capacity check and does 
   const result = await run(config, { checkPlayerCapacity: async () => { live += 1; }, dbGiveItemToPlayer: async () => ({ inserted: true }) });
   assert.equal(live, 0, "the database path checks inside giveItemToPlayer");
   assert.equal(result.results.find((entry) => entry.operation === "dbGiveItemToPlayer")?.ok, true);
+});
+
+// The welcome whisper goes out before the items, as it always has, but not for a package in which nothing could be given
+// because the backpack is full: an automatic scan runs that package again at every interval until there is room, and a
+// whisper each time would message the player over and over. (Upstream already sends no whisper when no item resolves.)
+const kitWith = (items, extra = {}) => ({ enabled: true, activeKitId: "kit", kits: [{ id: "kit", name: "Kit", xp: 0, sendMessage: "Welcome", items, ...extra }] });
+const whisperEntries = (result) => result.results.filter((entry) => entry.operation === "carePackageWelcomeWhisper");
+
+function setupWelcome(t, items = THREE, extra = {}) {
+  const config = tempConfig();
+  t.after(() => rmSync(config.repoRoot, { recursive: true, force: true }));
+  writeCatalog(config);
+  saveCarePackageConfig(config, kitWith(items, extra));
+  return config;
+}
+
+test("a package in which every live item is refused for capacity sends no welcome whisper", async (t) => {
+  const config = setupWelcome(t);
+  const result = await run(config, { checkPlayerCapacity: async () => { throw refusal(); } });
+  assert.deepEqual(whisperEntries(result), []);
+  assert.equal(itemEntries(result).length, 3);
+  assert.deepEqual(sent(config), []);
+  assert.equal(result.ok, false);
+});
+
+test("two automatic scans over a package that is fully refused for capacity send no whisper at all, and a later scan with room delivers it with the whisper first", async (t) => {
+  const config = setupWelcome(t);
+  const auto = (context) => run(config, context, { source: "auto" });
+  const full = { checkPlayerCapacity: async () => { throw refusal(); } };
+  assert.deepEqual(whisperEntries(await auto(full)), []);
+  assert.deepEqual(whisperEntries(await auto(full)), []);
+  assert.deepEqual(sent(config), []);
+  const withRoom = await auto({ checkPlayerCapacity: async () => {} });
+  assert.equal(withRoom.results[0].operation, "carePackageWelcomeWhisper", "the whisper is still the first entry when something is delivered");
+  assert.equal(itemEntries(withRoom).every((entry) => entry.ok), true);
+  assert.equal(sent(config).length, 3);
+});
+
+test("a manual grant of a fully refused package still runs (and reports every refusal)", async (t) => {
+  const config = setupWelcome(t);
+  const result = await run(config, { checkPlayerCapacity: async () => { throw refusal(); } }, { source: "manual" });
+  assert.equal(itemEntries(result).length, 3);
+  assert.equal(result.ok, false);
+  assert.match(result.summary, /Not enough free backpack slots/);
+});
+
+test("a package that partly fits is unchanged: the whisper is attempted first, before the item that fits", async (t) => {
+  const config = setupWelcome(t);
+  const result = await run(config, { checkPlayerCapacity: async (_db, _actorId, items) => { if (items.at(-1).templateId === "CupWater_1") throw refusal(); } });
+  assert.equal(result.results[0].operation, "carePackageWelcomeWhisper");
+  assert.deepEqual(itemEntries(result).map((entry) => entry.ok), [true, false, true]);
+});
+
+test("a package with experience points is not skipped: the whisper is attempted even when every item is refused", async (t) => {
+  const config = setupWelcome(t, THREE, { xp: 100 });
+  const result = await run(config, { checkPlayerCapacity: async () => { throw refusal(); } });
+  assert.equal(result.results[0].operation, "carePackageWelcomeWhisper");
+});
+
+test("a refusal that is not about capacity does not hold the whisper back", async (t) => {
+  const config = setupWelcome(t, THREE);
+  const result = await run(config, { checkPlayerCapacity: async () => { throw new Error("Player backpack was not found"); } });
+  // Only a real capacity refusal blocks; this is a read error, so the items are sent and the whisper goes first.
+  assert.equal(result.results[0].operation, "carePackageWelcomeWhisper");
+  assert.equal(sent(config).length, 3);
 });
