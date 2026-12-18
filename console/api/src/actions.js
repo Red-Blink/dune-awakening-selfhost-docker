@@ -316,6 +316,12 @@ export const ROUTE_ACTIONS = {
   // --- Storage (read) ---
   "GET /api/storage":                          "storage:read",
 
+  // --- Unified give route ---
+  // POST /api/give is gated on its own action here (the gate runs before the body is read); the handler then asks for the
+  // action the mode and target need (bases:give-item, bases:fill-item, bases:add-item, storage:mutate or players:give-item), so
+  // it can only narrow access. The name shares no prefix with those actions: see giveRoute.js.
+  "POST /api/give":                            "bases:unified-give",
+
   // --- Blueprints ---
   "GET /api/blueprints":                       "blueprints:read",
   "GET /api/blueprints/community":             "blueprints:read",

@@ -12205,13 +12205,77 @@ async function requireStorageTabTarget(tx, actorId) {
           where claim_afe.entity_id = p.owner_entity_id)
       limit 1
       for share of p`, [actorId, storageBuildingTypeKeys()]);
-    if (placeable.rows.length > 0) return;
+    if (placeable.rows.length > 0) return "placeable";
   }
   if (await tableExists(tx, "vehicles")) {
     const vehicle = await tx.query("select 1 from dune.vehicles where id = $1 limit 1 for share", [actorId]);
-    if (vehicle.rows.length > 0) return;
+    if (vehicle.rows.length > 0) return "vehicle";
   }
   throw new Error("Select a Storage container at a base or a vehicle. Nothing was written.");
+}
+
+// What the Storage target the id named turned out to be, so a caller who meant another container can see it at once. A bare
+// number is an actor id here, and the same number can be an inventory id of another container: 738 was both a chest's inventory
+// id and the actor id of a loose box. The name is the one the Storage tab lists (the permission actor's name, never the "##"
+// placeholders); the class is the building type of a placeable or the class of a vehicle.
+async function describeStorageTarget(tx, actorId, kind) {
+  let name = "";
+  if (await tableExists(tx, "permission_actor")) {
+    const row = await tx.query(
+      "select max(actor_name) filter (where actor_name not like '##%' and actor_name <> 'None') as name from dune.permission_actor where actor_id = $1", [actorId]);
+    name = String(row.rows[0]?.name ?? "");
+  }
+  let className = "";
+  if (kind === "placeable") {
+    className = String((await storageBuildingType(tx, actorId)) ?? "");
+  } else if ((await columnsFor(tx, "actors")).has("class")) {
+    const row = await tx.query("select class from dune.actors where id = $1", [actorId]);
+    className = String(row.rows[0]?.class ?? "");
+  }
+  return { actorId: String(actorId), kind, name, class: className };
+}
+
+const sameStorageName = (a, b) => String(a).trim().replace(/\s+/g, " ").toLowerCase() === String(b).trim().replace(/\s+/g, " ").toLowerCase();
+
+// The caller's own expectation of the target, checked after the target is proven and before anything is written.
+function checkStorageExpectation(target, { expect, expectName } = {}) {
+  if (expect && expect !== target.kind) throw new Error(`Storage target ${target.actorId} is a ${target.kind}, not a ${expect}. Nothing was written.`);
+  if (expectName && !sameStorageName(expectName, target.name)) {
+    throw new Error(`Storage target ${target.actorId} is named "${target.name}", not "${String(expectName).trim()}". Nothing was written.`);
+  }
+}
+
+// The one inventory a Storage give or fill writes into. A vehicle's actor owns several inventories: its cargo hold is
+// inventory_type 0 and its per-component holds are inventory_type NULL with no capacity, so "the lowest id of the actor" could be
+// a component hold. On a database with the column, only inventory_type 0 counts, and more than one such inventory is refused
+// rather than guessed at. A placeable with no inventory_type 0 inventory but exactly one inventory of any type keeps that one
+// (nothing to choose between, and what the lowest-id pick did); a vehicle never does. A database without the column keeps the
+// lowest-id pick for a placeable, but a vehicle is refused: without the column its cargo hold cannot be told from a component
+// hold, and the lowest id may be the component.
+async function selectStorageInventory(tx, actorId, { missing, kind = null }) {
+  const typed = (await columnsFor(tx, "inventories")).has("inventory_type");
+  if (!typed && kind === "vehicle") {
+    throw new Error(`Storage target ${actorId} is a vehicle, and this game database has no inventory_type column to tell its cargo hold from its component holds, so this action does not support it. Nothing was written.`);
+  }
+  const pick = (extraWhere, limit) => tx.query(`
+    select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::real as max_item_volume
+    from dune.inventories
+    where actor_id = $1${extraWhere}
+    order by id${limit}
+    for update`, [actorId]);
+  let found = await (typed ? pick(" and inventory_type = 0", "") : pick("", "\n    limit 1"));
+  if (typed && found.rows.length === 0 && kind === "placeable") {
+    const any = await pick("", "");
+    if (any.rows.length === 1) found = any;
+    else if (any.rows.length > 1) {
+      throw new Error(`Storage target ${actorId} has ${any.rows.length} separate storage inventories, which this action does not support yet. Nothing was written.`);
+    }
+  }
+  if (!found.rows[0]) throw new Error(missing);
+  if (found.rows.length > 1) {
+    throw new Error(`Storage target ${actorId} has ${found.rows.length} separate storage inventories, which this action does not support yet. Nothing was written.`);
+  }
+  return found.rows[0];
 }
 
 async function storageBuildingType(tx, actorId) {
@@ -12376,7 +12440,7 @@ function volumeOverrideForInsert(itemVolumeNum) {
   return itemVolumeNum > 0 ? itemVolumeNum : null;
 }
 
-export async function giveItemToStorage(db, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }) {
+export async function giveItemToStorage(db, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }, expectations = {}) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
   const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
@@ -12397,20 +12461,14 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
   // live incident -- fixed proactively before it could become one.
   const itemVolumeNum = Number(itemVolume) || 0;
   return db.transaction(async (tx) => {
-    await requireStorageTabTarget(tx, target);
+    const targetKind = await requireStorageTabTarget(tx, target);
+    const resolvedTarget = await describeStorageTarget(tx, target, targetKind);
+    checkStorageExpectation(resolvedTarget, expectations);
     const itemColumns = await columnsFor(tx, "items");
-    const storage = await tx.query(`
-      select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::real as max_item_volume
-      from dune.inventories
-      where actor_id = $1
-      order by id
-      limit 1
-      for update`, [target]);
-    if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor");
-    const inventory = storage.rows[0];
+    const inventory = await selectStorageInventory(tx, target, { kind: targetKind, missing: "Storage inventory was not found for the selected storage actor -- if this is a vehicle, it may not have a storage module attached" });
     const buildingType = await storageBuildingType(tx, inventory.actor_id);
     const notAccepted = notAcceptedEntry(buildingType, resolvedTemplate);
-    if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
+    if (notAccepted) return { ok: true, storage: inventory, target: resolvedTarget, ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
     requireSafeListedQuantity(buildingType, resolvedTemplate, requestedQuantity, inventory.max_item_volume);
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
@@ -12492,6 +12550,7 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
     return {
       ok: true,
       storage: inventory,
+      target: resolvedTarget,
       inserted: insertedRows[0],
       insertedStacks: insertedRows,
       stacks: insertedRows.length,
@@ -12612,7 +12671,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
   });
 }
 
-export async function fillItemToStorage(db, repoRoot, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }) {
+export async function fillItemToStorage(db, repoRoot, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }, expectations = {}) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
   const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
@@ -12630,27 +12689,17 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
   const itemVolumeNum = Number(itemVolume) || 0;
   return db.transaction(async (tx) => {
-    await requireStorageTabTarget(tx, target);
+    const targetKind = await requireStorageTabTarget(tx, target);
+    const resolvedTarget = await describeStorageTarget(tx, target, targetKind);
+    checkStorageExpectation(resolvedTarget, expectations);
     const itemColumns = await columnsFor(tx, "items");
-    // A vehicle's storage inventory is linked via dune.inventories.actor_id
-    // the same as a placeable's (inventory_type = 0, actor_id = the
-    // vehicle's own actor id) -- confirmed live 2026-07-31 against a
-    // real spawned+owned Buggy with a genuine BuggyInventory_5 module
-    // attached. dune.inventories.vehicle_module_id and
-    // dune.vehicle_module_inventories exist in the schema but were
-    // empty in that real case; do not join through them here.
-    const storage = await tx.query(`
-      select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::real as max_item_volume
-      from dune.inventories
-      where actor_id = $1
-      order by id
-      limit 1
-      for update`, [target]);
-    if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor -- if this is a vehicle, it may not have a storage module attached");
-    const inventory = storage.rows[0];
+    // A vehicle's storage inventory is linked via dune.inventories.actor_id the same as a placeable's (inventory_type = 0,
+    // actor_id = the vehicle's own actor id); dune.inventories.vehicle_module_id and dune.vehicle_module_inventories exist in the
+    // schema but were empty in a real spawned and owned Buggy with a genuine module attached, so nothing joins through them here.
+    const inventory = await selectStorageInventory(tx, target, { kind: targetKind, missing: "Storage inventory was not found for the selected storage actor -- if this is a vehicle, it may not have a storage module attached" });
     const buildingType = await storageBuildingType(tx, inventory.actor_id);
     const notAccepted = notAcceptedEntry(buildingType, resolvedTemplate);
-    if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
+    if (notAccepted) return { ok: true, storage: inventory, target: resolvedTarget, ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
     requireSafeListedQuantity(buildingType, resolvedTemplate, requestedQuantity, inventory.max_item_volume);
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
@@ -12745,6 +12794,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
     return {
       ok: true,
       storage: inventory,
+      target: resolvedTarget,
       inserted: insertedRows[0],
       insertedStacks: insertedRows,
       stacks: insertedRows.length,
