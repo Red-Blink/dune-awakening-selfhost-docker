@@ -22,7 +22,7 @@ import { friendlyServiceName } from "../../lib/serviceDisplay";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { QueueBadges, queueCountsSummary, queueCountsTotal, type QueueCounts } from "../../components/common/QueueBadges";
 import { childAccessPieceCount, usePendingQueues } from "../../lib/usePendingRefills";
-import { PermissionGate } from "../../lib/consoleAccess";
+import { PermissionGate, useConsoleAccess } from "../../lib/consoleAccess";
 import { returnFocusAfterCancel } from "../../components/common/accessibility";
 export type HomeLoadResult = { statusLoaded: boolean; readinessLoaded: boolean; statusError: string; readinessError: string; statusText: string; readinessText: string; sampledAtMs: number };
 export type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
@@ -960,13 +960,18 @@ export function ServerPanel(props: {
   const [cleanupScheduleSaving, setCleanupScheduleSaving] = useState(false);
   const [cleanupScheduleError, setCleanupScheduleError] = useState("");
   const [cleanupScheduleLoadError, setCleanupScheduleLoadError] = useState("");
-  const serverTabs = usePageTabs("arrakis.serverControlTab", SERVER_CONTROL_TABS);
+  // Choosing the address the game advertises and managing the private network
+  // change who can reach the server, so they follow the server IP change: the
+  // credential action, owner-only and never granted to an API key.
+  const canManageNetwork = useConsoleAccess().can("server:write-credentials");
+  const serverControlTabs = canManageNetwork ? SERVER_CONTROL_TABS : SERVER_CONTROL_TABS.filter(tab => tab.id !== "private-network");
+  const serverTabs = usePageTabs("arrakis.serverControlTab", serverControlTabs);
   const [skin] = useSkinConfig();
   // Keep the token widget available independently in custom layouts and the editor.
   const combineServerSettings = skin.id === "default" && !serverTabs.layoutEditMode;
   const shows = serverTabs.shows;
-  const localIp = useLocalIp(serverMode === "local" && shows("server.config"));
-  const needsLocalIp = serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);
+  const localIp = useLocalIp(canManageNetwork && serverMode === "local" && shows("server.config"));
+  const needsLocalIp = canManageNetwork && serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);
   const doctorVisible = shows("server.doctor");
   const cleanupScheduleFacts: [string, string][] = [];
   if (cleanupSchedule?.nextRunAt) cleanupScheduleFacts.push(["Next Cleanup", new Date(cleanupSchedule.nextRunAt).toLocaleString()]);
@@ -1536,8 +1541,8 @@ export function ServerPanel(props: {
   return (
     <LayoutZone page="Server Control" className="panel server-control-panel">
       <h2 className="wide">Server Control</h2>
-      {!serverTabs.layoutEditMode && <PageTabBar tabs={SERVER_CONTROL_TABS} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
-      {shows("server.privateNetwork") && <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network">
+      {!serverTabs.layoutEditMode && <PageTabBar tabs={serverControlTabs} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
+      {canManageNetwork && shows("server.privateNetwork") && <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network">
         {serverTabs.layoutEditMode ? <h4>Private Network</h4> : <PrivateNetwork
           confirm={confirmAction} apply={saveServerConfig} result={settingsResult} serverTitle={savedServerTitle}
           disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving} />}
@@ -1573,7 +1578,7 @@ export function ServerPanel(props: {
               <option value="public">Public</option>
               <option value="local">Local</option>
             </select></label>
-            {serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || serviceRestartRunning || titleSaving} onSetup={() => serverTabs.select("private-network")} />}
+            {canManageNetwork && serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || serviceRestartRunning || titleSaving} onSetup={() => serverTabs.select("private-network")} />}
             <ServerHostnameSetting hostname={hostname} disabled={actionRunning || serviceRestartRunning || titleSaving} />
             <PermissionGate action="server:write-config"><button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)} onClick={() => saveServerConfig()}>Save Settings</button></PermissionGate>
             {settingsResult}

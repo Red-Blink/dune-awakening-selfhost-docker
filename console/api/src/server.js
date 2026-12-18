@@ -1874,11 +1874,14 @@ async function handleApi(req, res) {
     if (!privateNetworkAllowed(config, session, bearer)) {
       return json(res, 403, { error: "Sign in as the Console owner to manage the private network." }, headers);
     }
+    if (req.method === "POST" && !applyMutationRateLimit(req, res, "server.private-network")) return;
     const body = req.method === "POST" ? await readJsonBody(req, 4096) : undefined;
     const action = req.method === "POST" ? body?.action ?? null : undefined;
     if ((action === "remove-device" || body?.apiToken !== undefined) && !secureTokenOrigin(req.headers.origin)) {
       return json(res, 400, { error: "Automatic account removal requires HTTPS. Remove locally and finish in Tailscale." }, headers);
     }
+    // The action only: the body can carry a Tailscale API token.
+    if (req.method === "POST") audit(config, req, "server.private-network", { action: typeof action === "string" ? action : null });
     const result = await privateNetwork(action, body ?? {});
     return json(res, result.status, result.value ?? { error: result.error }, headers);
   }
@@ -1891,6 +1894,9 @@ async function handleApi(req, res) {
     if (body.title !== undefined) payload.title = body.title;
     if (body.mode !== undefined) payload.mode = body.mode;
     if (body.localIp !== undefined) {
+      // Choosing the advertised address is a server IP change: the credential
+      // action, on top of the config action this route asks for.
+      if (!requireAction(req, res, "server:write-credentials")) return;
       if (body.mode !== "local" || typeof body.localIp !== "string" ||
           (body.localIp !== "auto" && !isIPv4(body.localIp))) {
         return json(res, 400, { error: "Select Automatic or a local IPv4 address in Local mode." });

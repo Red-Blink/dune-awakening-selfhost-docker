@@ -81,6 +81,16 @@ describe("Server Control for a limited role", () => {
     expect(screen.queryByLabelText("Restart Service")).toBeNull();
   });
 
+  it("offers the Private Network tab only with the credential action, as the server does", async () => {
+    actAs(["server:read", "server:write-config"]);
+    await renderPanel();
+    expect(screen.queryByRole("tab", { name: "Private Network" })).toBeNull();
+    cleanup();
+    actAs(["server:read", "server:write-config", "server:write-credentials"]);
+    await renderPanel();
+    expect(screen.getByRole("tab", { name: "Private Network" })).toBeVisible();
+  });
+
   it("needs both credential and config rights for the Funcom token", async () => {
     actAs(["server:read", "server:write-credentials"]);
     await renderPanel();

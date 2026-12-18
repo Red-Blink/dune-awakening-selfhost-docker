@@ -148,7 +148,7 @@ test("the console refuses a moved route to a stored policy that lacks the earlie
   });
 });
 
-test("an API key needs the map scope and the resource scope for a map layer", { timeout: 60000 }, async () => {
+test("an API key needs the map scope and the resource scope for a map layer, and a server write key cannot reach the network routes", { timeout: 60000 }, async () => {
   await withConsole(1, null, async ({ call }) => {
     const keyWith = async (name, scopes) => {
       const created = await call("POST", "/api/settings/api-keys", undefined, { name, scopes });
@@ -163,5 +163,14 @@ test("an API key needs the map scope and the resource scope for a map layer", { 
     assert.equal((await call("GET", "/api/map/players", playersOnly)).status, 403);
     assert.equal((await call("GET", "/api/map/players", mapsOnly)).status, 403);
     assert.notEqual((await call("GET", "/api/map/players", both)).status, 403);
+
+    // `server: write` reaches the config route, but choosing the advertised
+    // address and the private network change who can reach the server.
+    const serverWrite = await keyWith("server write", { server: "write" });
+    assert.equal((await call("GET", "/api/server/local-ips", serverWrite)).status, 403);
+    assert.equal((await call("GET", "/api/server/private-network", serverWrite)).status, 403);
+    assert.equal((await call("POST", "/api/server/private-network", serverWrite, { action: "connect" })).status, 403);
+    assert.equal((await call("POST", "/api/server/config", serverWrite, { mode: "local", localIp: "auto" })).status, 403);
+    assert.notEqual((await call("POST", "/api/server/config", serverWrite, { title: "Keep IP" })).status, 403);
   });
 });
