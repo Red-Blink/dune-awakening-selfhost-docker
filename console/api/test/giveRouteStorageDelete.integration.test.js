@@ -509,3 +509,16 @@ test("real HTTP: a database error in the read answers 500 with a redacted messag
     assert.equal(audits("bases.container-item-delete").length, 0, "no handler ran");
   });
 });
+
+// A principal with no Storage delete action is refused before anything is read: with the database unable to answer it still gets
+// the 403, not the 500 a read would have given.
+test("real HTTP: a principal with no Storage delete action is refused before the read, even when the read would fail", async (t) => {
+  const policies = policyOf([{ Effect: "Allow", Action: WAY_IN }]);
+  await withServer(t, async ({ pool, call }) => {
+    await pool.query("drop table dune.building_instances cascade");
+    for (const target of [STORAGE_CHEST, STORAGE_VEHICLE, { type: "storage", actorId: REFINERY }]) {
+      const answer = await call("POST", "/api/give", del(target, { all: true }, "DELETE ALL ITEMS"));
+      assert.equal(answer.status, 403, JSON.stringify(answer.body));
+    }
+  }, { policies });
+});
