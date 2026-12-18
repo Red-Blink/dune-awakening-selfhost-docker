@@ -116,10 +116,12 @@ test("a confirmation inside the items of a base container give is dropped from e
 test("a body that is not a request is refused with a message that names the field", () => {
   assert.match(refused(null), /JSON object/);
   assert.match(refused([]), /JSON object/);
-  assert.match(refused({ target: base, items: [{}] }), /mode must be give, fill or add/);
-  assert.match(refused({ mode: "remove", target: base, items: [{}] }), /mode must be give, fill or add/);
-  // delete is not a mode of this route.
-  assert.match(refused({ mode: "delete", target: base, items: [{}] }), /mode must be give, fill or add/);
+  assert.match(refused({ target: base, items: [{}] }), /mode must be give, fill, add or delete/);
+  assert.match(refused({ mode: "remove", target: base, items: [{}] }), /mode must be give, fill, add or delete/);
+  // delete takes a selection, not items (its own requests are pinned in giveRouteDelete.test.js).
+  assert.match(refused({ mode: "delete", target: base, items: [{}] }), /delete takes selection, not items/);
+  // selection belongs to delete only.
+  assert.match(refused({ mode: "give", target: base, items: [{ itemId: "ScrapMetal", quantity: 1 }], selection: { all: true } }), /selection is for delete/);
   assert.match(refused({ mode: "give", items: [{}] }), /target/);
   assert.match(refused({ mode: "give", target: { type: "vehicle" }, items: [{}] }), /target\.type must be baseContainer, storage or player/);
   assert.match(refused({ mode: "give", target: base }), /items/);
