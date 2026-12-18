@@ -255,5 +255,5 @@ test("real HTTP: the count is in a file with mode 0600, written when the Console
   assert.equal(parsed.routes["POST /api/storage/:storageId/give-item"].calls, 2);
   assert.equal(Object.keys(parsed.routes).length, OLD_GIVE_ROUTES.length);
   if (process.platform !== "win32") assert.equal(written.mode, 0o600);
-  assert.doesNotMatch(written.text, /not the phrase|Stone|itemId|127\.0\.0\.1/, "no body, item or address in the file");
+  assert.doesNotMatch(written.text, /not the phrase|Stone|quantity|127\.0\.0\.1|localhost/, "no body, item or address in the file");
 });
