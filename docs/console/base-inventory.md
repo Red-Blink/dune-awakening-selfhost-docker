@@ -784,6 +784,8 @@ is **not** gated by this toggle and stays exactly as exposed as it was before th
 | Delete several checked items | `DELETE …/containers/{placeableId}/items` (body: `{ itemIds }`) | `duneDb.deleteMultipleBaseContainerItems()` | `DELETE ITEMS` |
 | Delete every item in the container | `DELETE …/containers/{placeableId}/all-items` | `duneDb.deleteAllBaseContainerItems()` | `DELETE ALL ITEMS` |
 
+The three delete routes (one item, several, all) can also be reached with `mode: "delete"` on `POST /api/give`, which runs the same handlers with the same phrases (see [give-route.md](give-route.md)). Nothing about them changes.
+
 **Ownership is re-resolved once per batch, not once per item** — both share a `resolveOwnedStorageContainer()`
 helper that runs the same claim-CTE/allowlist/`is_hologram`/`max_item_count >= 0` resolution the single-item
 delete uses. Ownership is checked once, the resulting inventory row locked (`for update of inv`) for the

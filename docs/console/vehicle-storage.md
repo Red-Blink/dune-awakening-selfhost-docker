@@ -176,6 +176,8 @@ supported path for *staging* items, and a vehicle hold has no such requirement.
 | `DELETE /api/vehicles/{id}/storage/items` | `vehicles:bulk-delete-items` | `DELETE ITEMS` |
 | `DELETE /api/vehicles/{id}/storage/all-items` | `vehicles:bulk-delete-items` | `DELETE ALL ITEMS` |
 
+The same three deletes can also be reached with `mode: "delete"` and a `vehicle` target on `POST /api/give`, which runs these handlers with the same phrases (see [give-route.md](give-route.md)). Nothing about them changes.
+
 Each goes through `directDbMutation`, which supplies the confirmation phrase,
 per-action rate limiting, and an audit record on success *and* failure. No
 database backup is taken — these are item rows, not a whole vehicle, and a full
