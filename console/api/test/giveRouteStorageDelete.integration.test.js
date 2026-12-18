@@ -564,7 +564,7 @@ test("real HTTP: a principal with one kind gets the same 403 for a two-base ches
 
 // A vehicle-only key (the mirror of the chest-only key above).
 test("real HTTP: an API key with only the vehicle action gets the same 403 body for a chest and for an actor that is no target", async (t) => {
-  const keys = { vehicleKey: { bases: [...WAY_IN, "vehicles:delete-item"] } };
+  const keys = { vehicleKey: { bases: WAY_IN, vehicles: ["vehicles:delete-item"] } };
   await withServer(t, async ({ pool, call }) => {
     const [chestItem] = await seedRows(pool, CHEST_INV, ["Stone"]);
     const [cargoItem] = await seedRows(pool, CARGO_HOLD, ["Stone"]);
