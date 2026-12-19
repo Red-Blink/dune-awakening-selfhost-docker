@@ -7,8 +7,12 @@ import { createHash } from "node:crypto";
 // keeps each session's Discord access token in memory only (never persisted, never logged)
 // and re-resolves identity + tier on a short interval:
 //   - tier changed       -> session tier updated in place (a demotion takes effect at once)
-//   - token rejected (401/403/404) or no tier (role removed, left the guild)
-//     -> revoked on the second consecutive sweep (a one-off Discord blip must not sign people out)
+//   - no tier (role removed, left the guild) -> an owner or admin session is revoked at once;
+//     a moderator or player session on the second consecutive sweep
+//   - token rejected (401/403/404) -> revoked on the second consecutive sweep (it can also be an
+//     IP ban or a missing scope, and a one-off Discord blip must not sign people out)
+//   - before any change (non-GET request), confirmForWrite() asks Discord again unless the tier
+//     was confirmed in the last few seconds, and refuses the change unless Discord confirms it
 //   - Discord or the handoff unreachable (network, 5xx, handoff "unreachable") -> keep the
 //     session for up to `staleGraceMs`, then revoke. An outage must neither lock everyone out
 //     at once nor let a removed user ride it out indefinitely.
@@ -24,13 +28,17 @@ import { createHash } from "node:crypto";
 // that fails every session on every sweep leaves a few lines, not a flood.
 const FAULT_LOG_INTERVAL_MS = 10 * 60 * 1000;
 const LOG_TEXT_MAX = 200;
+// A Discord-confirmed tier younger than this lets a write through without asking again.
+const WRITE_FRESH_MS = 5 * 1000;
+// Tiers whose loss of role ends the session at the first definite answer, not the second.
+const HIGH_TIERS = new Set(["owner", "admin"]);
 
 // The session id is also the session cookie's secret, so a log line carries a short
 // hash of it: enough to tell sessions apart, useless to anyone who reads the log.
 const sessionLogId = (id) => createHash("sha256").update(String(id)).digest("hex").slice(0, 8);
 
 export function createSessionRevalidator({
-  auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000,
+  auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000, writeFreshMs = WRITE_FRESH_MS,
   now = Date.now, audit = () => {}, log = (line) => console.warn(line), setTimer = setInterval, clearTimer = clearInterval
 }) {
   const tokens = new Map(); // session id -> { accessToken, lastOkAt }
@@ -65,7 +73,10 @@ export function createSessionRevalidator({
     return held.denials >= 2 ? revoke(entry, reason) : "kept";
   };
 
-  async function checkOne(entry) {
+  // `strict`: a definite "no tier" answer (the role resolver said no; not a token
+  // rejection, not a Discord outage) revokes at once instead of on the second check.
+  // Used for owner and admin sessions in the sweep, and for every tier before a write.
+  async function checkOne(entry, { strict = HIGH_TIERS.has(entry.tier) } = {}) {
     const held = tokens.get(entry.id);
     if (!held) return revoke(entry, "no_token_held");
     let identity;
@@ -87,7 +98,8 @@ export function createSessionRevalidator({
     if (!resolved?.tier) {
       if (identity?.roleLookupFailed) return transient(entry, held, "role_lookup_failed"); // Discord outage, not a removed role
       if (resolved?.source === "handoff" && handoffOutage(resolved.reason)) return transient(entry, held, "handoff_unreachable");
-      return strike(entry, held, resolved?.reason || "no_longer_authorized");
+      const reason = resolved?.reason || "no_longer_authorized";
+      return strict ? revoke(entry, reason) : strike(entry, held, reason);
     }
     held.denials = 0;
     held.lastOkAt = now();
@@ -164,6 +176,29 @@ export function createSessionRevalidator({
     }
   }
 
+  // Live check before a change. A session's tier is otherwise only as fresh as the last
+  // sweep, so a member whose role was just removed could still act for up to two
+  // intervals. A write is allowed only when Discord confirmed the tier within the last
+  // `writeFreshMs`, or confirms it now. Concurrent writes from one session share one
+  // Discord request. Returns { ok: true } or { ok: false, reason: "revoked" | "unconfirmed" }:
+  // "unconfirmed" (Discord unreachable, token rejected once) refuses the write but keeps
+  // the session, whose fate the sweep and its grace rules still decide.
+  async function confirmForWrite(entry) {
+    if (!enabled) return { ok: true };
+    const held = tokens.get(entry.id);
+    if (!held) {
+      revoke(entry, "no_token_held");
+      return { ok: false, reason: "revoked" };
+    }
+    if (!held.denials && now() - held.lastOkAt <= writeFreshMs) return { ok: true };
+    if (!held.inflight) {
+      held.inflight = checkOne(entry, { strict: true }).finally(() => { held.inflight = null; });
+    }
+    const outcome = await held.inflight;
+    if (outcome === "ok") return { ok: true };
+    return { ok: false, reason: outcome === "revoked" || !tokens.has(entry.id) ? "revoked" : "unconfirmed" };
+  }
+
   function start() {
     if (timer || !enabled) return;
     const sweepAndLog = () => sweep().catch((error) => logFailure(`[session-revalidator] sweep failed: ${failureText(error)}`));
@@ -173,5 +208,5 @@ export function createSessionRevalidator({
   }
   function stop() { if (timer) { clearTimer(timer); timer = null; } }
 
-  return { remember, forget, forgetAll, transfer, sweep, start, stop, _tokens: tokens };
+  return { remember, forget, forgetAll, transfer, sweep, confirmForWrite, start, stop, _tokens: tokens };
 }

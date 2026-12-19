@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createSessionRevalidator } from "../src/integrations/discord/sessionRevalidator.js";
 
-function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer, log, staleGraceMs } = {}) {
+function rig({ identity = async () => ({ userId: "u1" }), sessionTier = "admin", tier = async () => ({ tier: sessionTier, source: "roles" }), intervalMs = 30000, setTimer, log, staleGraceMs } = {}) {
   let clock = 1_000_000;
-  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
+  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: sessionTier, scope: null }]]);
   const events = [];
   const auth = {
     listSessions: () => [...sessions.values()],
@@ -30,8 +30,8 @@ test("an unchanged session survives sweeps", async () => {
   assert.ok(sessions.has("s1"));
 });
 
-test("a removed role (no tier) revokes on the second consecutive sweep, not the first", async () => {
-  const { rev, sessions, r, events } = rig();
+test("a moderator's removed role (no tier) revokes on the second consecutive sweep, not the first", async () => {
+  const { rev, sessions, r, events } = rig({ sessionTier: "moderator" });
   r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
   await rev.sweep();
   assert.ok(sessions.has("s1"), "one denial can be a Discord blip");
@@ -41,10 +41,10 @@ test("a removed role (no tier) revokes on the second consecutive sweep, not the 
 });
 
 test("a single blip followed by recovery resets the strike", async () => {
-  const { rev, sessions, r } = rig();
+  const { rev, sessions, r } = rig({ sessionTier: "player" });
   r.resolveTier = async () => ({ tier: "", reason: "x" });
   await rev.sweep();
-  r.resolveTier = async () => ({ tier: "admin" });
+  r.resolveTier = async () => ({ tier: "player" });
   await rev.sweep();
   r.resolveTier = async () => ({ tier: "", reason: "x" });
   await rev.sweep();
@@ -262,7 +262,8 @@ test("a token straddling character 200 of a failure message is redacted before t
 test("the token is still redacted when the failure happens after revoke() deleted it", async () => {
   const lines = [];
   const token = "TOKEN-AFTER-REVOKE-987";
-  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
+  // A moderator, so the revoke comes on the second denial (an admin's comes on the first).
+  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "moderator", scope: null }]]);
   const rev = createSessionRevalidator({
     auth: {
       listSessions: () => [...sessions.values()],
@@ -316,4 +317,91 @@ test("a resolver error is logged (with no code when it has none) on its own 10-m
   await rev.sweep();
   assert.equal(lines.length, 3);
   assert.ok(sessions.has("s1"));
+});
+
+// #1781: a removed admin must not keep acting for two sweep intervals.
+for (const sessionTier of ["admin", "owner"]) {
+  test(`an ${sessionTier}'s removed role revokes at the first sweep`, async () => {
+    const { rev, sessions, r, events } = rig({ sessionTier });
+    r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
+    await rev.sweep();
+    assert.ok(!sessions.has("s1"));
+    assert.deepEqual(events.at(-1), ["auth.session.revoked", "not_authorized"]);
+  });
+}
+
+test("an admin's rejected token still takes two sweeps (an IP ban or blip must not sign out every admin)", async () => {
+  const { rev, sessions, r } = rig();
+  r.fetchIdentity = async () => { throw Object.assign(new Error("nope"), { upstreamStatus: 401 }); };
+  await rev.sweep();
+  assert.ok(sessions.has("s1"));
+  await rev.sweep();
+  assert.ok(!sessions.has("s1"));
+});
+
+test("confirmForWrite: a tier confirmed in the last few seconds lets a write through without asking Discord", async () => {
+  const { rev, r, advance } = rig();
+  let calls = 0;
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1" }; };
+  advance(4000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+  assert.equal(calls, 0);
+  advance(2000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+  assert.equal(calls, 1, "older than the fresh window: asks Discord");
+});
+
+test("confirmForWrite: a role removed since the last sweep refuses the write and ends the session at once, for any tier", async () => {
+  for (const sessionTier of ["admin", "moderator", "player"]) {
+    const { rev, sessions, r, events, advance } = rig({ sessionTier });
+    advance(10000);
+    r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
+    assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: sessionTier }), { ok: false, reason: "revoked" });
+    assert.ok(!sessions.has("s1"), sessionTier);
+    assert.deepEqual(events.at(-1), ["auth.session.revoked", "not_authorized"]);
+  }
+});
+
+test("confirmForWrite: a demotion found before the write updates the session tier and allows the request on to the policy check", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(10000);
+  r.resolveTier = async () => ({ tier: "moderator", source: "roles" });
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+  assert.equal(sessions.get("s1").tier, "moderator");
+});
+
+test("confirmForWrite: Discord unreachable refuses the write but keeps the session", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(10000);
+  r.fetchIdentity = async () => { throw new Error("ECONNRESET"); };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: false, reason: "unconfirmed" });
+  assert.ok(sessions.has("s1"));
+});
+
+test("confirmForWrite: a session with no token held is revoked", async () => {
+  const { rev, sessions } = rig();
+  rev.forget("s1");
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: false, reason: "revoked" });
+  assert.ok(!sessions.has("s1"));
+});
+
+test("confirmForWrite: concurrent writes from one session share one Discord request", async () => {
+  const { rev, r, advance } = rig();
+  advance(10000);
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  r.fetchIdentity = async () => { calls += 1; await gate; return { userId: "u1" }; };
+  const both = Promise.all([
+    rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }),
+    rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })
+  ]);
+  release();
+  assert.deepEqual(await both, [{ ok: true }, { ok: true }]);
+  assert.equal(calls, 1);
+});
+
+test("confirmForWrite: re-validation off lets writes through (no tokens are kept to check with)", async () => {
+  const { rev } = rig({ intervalMs: 0 });
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
 });

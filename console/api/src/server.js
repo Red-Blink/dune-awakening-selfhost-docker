@@ -1701,6 +1701,21 @@ async function handleApi(req, res) {
   // resolve to a different (or newly revoked) key than the first one did.
   req.authApiKey = bearer?.key || null;
 
+  // A Discord-derived session's tier is re-checked with Discord before any change (#1781):
+  // without this, a member whose role was just removed keeps acting until the next sweeps
+  // notice. A demotion found here updates `session` in place, so the policy check below
+  // already sees the new tier. Password sessions (no userId) and API keys are not Discord's.
+  if (!bearer && session.userId && !session.scope && !["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
+    const live = await sessionRevalidator.confirmForWrite({ id: session.id, userId: session.userId, tier: session.tier, scope: null });
+    if (!live.ok) {
+      audit(config, req, "auth.session.write-refused", { ok: false, reason: live.reason, tier: session.tier, action: actionForRoute(path, req.method) || null });
+      if (live.reason === "revoked") {
+        return json(res, 401, { error: "Your Discord roles no longer allow access to this console. Sign in again." });
+      }
+      return json(res, 503, { error: "The console could not confirm your Discord roles just now, so nothing was changed. Try again in a moment, or sign in with the console password." }, { "retry-after": "5" });
+    }
+  }
+
   const action = actionForRoute(path, req.method);
   // A key gets its own answer for a route the console does not know: the
   // account message below sent key owners looking at the wrong thing.
