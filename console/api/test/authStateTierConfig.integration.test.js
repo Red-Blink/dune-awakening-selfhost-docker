@@ -1,0 +1,46 @@
+// #1802: the sign-in state route gives the host install directory and the bound
+// host to the Owner only. Every other signed-in tier gets the state without them,
+// and a player also gets no port numbers.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { OWNER_PASSWORD, startDiscordConsole } from "../test-support/discordConsole.js";
+
+const options = { timeout: 120000 };
+
+test("the sign-in state route returns the host install directory to the Owner only", options, async () => {
+  const console_ = await startDiscordConsole();
+  try {
+    const ownerLogin = await fetch(`${console_.base}/api/auth/login`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: OWNER_PASSWORD })
+    });
+    assert.equal(ownerLogin.status, 200);
+    const ownerCookie = ownerLogin.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.startsWith("asc_session="));
+    const owner = await (await console_.get("/api/auth/state", { cookie: ownerCookie })).json();
+    assert.equal(typeof owner.config.repoRoot, "string");
+    assert.ok(owner.config.repoRoot.includes(console_.tempDir) || console_.tempDir.includes(owner.config.repoRoot), "the Owner still gets the install directory");
+    assert.equal(owner.config.host, "127.0.0.1");
+    assert.ok(owner.config.ports && owner.config.port, "the Owner still gets the port details");
+
+    for (const tier of ["admin", "moderator", "player"]) {
+      console_.discord.tier = tier;
+      const session = await console_.signIn();
+      const response = await console_.get("/api/auth/state", session);
+      assert.equal(response.status, 200, tier);
+      const text = await response.text();
+      const state = JSON.parse(text);
+      assert.equal(state.authenticated, true, tier);
+      assert.equal(text.includes(owner.config.repoRoot), false, `${tier} is not given the install directory`);
+      assert.equal(text.includes(console_.tempDir), false, `${tier} is not given any host path`);
+      for (const key of ["repoRoot", "host"]) assert.equal(key in state.config, false, `${tier}: config has no ${key}`);
+      // What the web app draws stays.
+      assert.equal(state.config.appName, owner.config.appName, tier);
+      assert.equal(state.config.version, owner.config.version, tier);
+      assert.equal(typeof state.config.discordOAuthConfigured, "boolean", tier);
+      assert.equal("ports" in state.config, tier !== "player", `${tier}: port map presence`);
+      assert.equal("port" in state.config, tier !== "player", `${tier}: port presence`);
+    }
+  } finally {
+    await console_.stop();
+  }
+});
