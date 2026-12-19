@@ -638,6 +638,20 @@ export function createListedMarketUnitPrice(plan, schedule) {
   };
 }
 
+// The factor between a row's plan price and its in-game price, or null when the
+// price follows the matching schematic and the row's own price has no effect.
+export function createListedPriceFactor(plan, schedule) {
+  const schematicPrices = augmentSchematicPriceMap(plan.rows || []);
+  const augmentPricing = normalizeAugmentPricing(schedule?.augmentPricing);
+  const source = Math.max(1, Number(plan.sourceMultiplier) || 1);
+  const priceMultiplier = Math.max(1, Number(schedule?.priceMultiplier) || 1);
+  return (row) => {
+    const base = (price) => seedRowBasePrice({ ...row, price }, augmentPricing, schematicPrices);
+    if (base(1) === base(2)) return null;
+    return (base(1) / source) * priceMultiplier * seedRowCategoryMultiplier(row, schedule);
+  };
+}
+
 // Shared single-row convenience helper. Bulk callers should create one
 // plan-scoped pricer with createListedMarketUnitPrice and reuse it.
 export function listedMarketUnitPrice(plan, row, schedule) {

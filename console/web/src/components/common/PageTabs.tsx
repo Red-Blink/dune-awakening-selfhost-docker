@@ -7,7 +7,7 @@ import { useSkinConfig } from "../../skins/useSkinConfig";
 // every page with several sections). Each tab lists the LayoutWidget ids it
 // shows. In the skin layout editor every widget stays visible, and the tab bar
 // is hidden, so widgets can still be arranged across the whole page.
-export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[] };
+export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[]; badge?: string };
 
 function readStoredTab(storageKey: string, tabs: PageTab[]) {
   try {
@@ -44,8 +44,8 @@ export function PageTabBar({ tabs, active, onSelect, label, idPrefix, panelId }:
   panelId?: string;
 }) {
   return <nav className="page-tabs" role="tablist" aria-label={label} onKeyDown={moveOptionFocus}>
-    {tabs.map(({ id, label: tabLabel, icon: Icon }) => <button type="button" key={id} role="tab" tabIndex={active === id ? 0 : -1} id={`${idPrefix}-${id}`}
+    {tabs.map(({ id, label: tabLabel, icon: Icon, badge }) => <button type="button" key={id} role="tab" tabIndex={active === id ? 0 : -1} id={`${idPrefix}-${id}`}
       aria-selected={active === id} aria-controls={panelId} className={active === id ? "active" : ""}
-      onClick={() => onSelect(id)}><Icon size={16} aria-hidden="true" /><span>{tabLabel}</span></button>)}
+      onClick={() => onSelect(id)}><Icon size={16} aria-hidden="true" /><span>{tabLabel}</span>{badge && <span className="page-tab-badge">{badge}</span>}</button>)}
   </nav>;
 }

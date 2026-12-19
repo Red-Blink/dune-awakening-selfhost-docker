@@ -8380,7 +8380,8 @@ export function adminItemMetadata() {
         // adminCatalog's isValidStackSize -- keep the two in sync).
         stackSize: typeof item.stackSize === "number" && Number.isInteger(item.stackSize) && item.stackSize > 0
           ? item.stackSize
-          : null
+          : null,
+        tier: Number.isInteger(item.tier) && item.tier >= 0 ? item.tier : null
       });
     }
     // A row's grantId is the id the item carries in a player's inventory when it
