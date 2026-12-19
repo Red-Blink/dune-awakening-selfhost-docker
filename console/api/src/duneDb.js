@@ -18331,6 +18331,22 @@ export async function resolvePlayerByName(db, characterName) {
   return result.rows;
 }
 
+// One player by controller id, in the same shape resolvePlayerByName returns.
+export async function resolvePlayerByControllerId(db, playerControllerId) {
+  const result = await db.query(`
+    select distinct on (ps.player_controller_id)
+           ps.player_controller_id::text as player_controller_id,
+           ps.character_name,
+           ps.player_pawn_id::text as player_pawn_id,
+           coalesce(ps.online_status::text, 'Offline') as online_status
+    from dune.player_state ps
+    where ps.player_controller_id::text = $1
+    order by ps.player_controller_id,
+             case when coalesce(ps.online_status::text, '') = 'Online' then 0 else 1 end,
+             ps.player_pawn_id desc`, [String(playerControllerId).trim()]);
+  return result.rows;
+}
+
 export async function getLinkedPlayer(db, discordUserId) {
   const result = await db.query(`
     select dpl.discord_user_id,

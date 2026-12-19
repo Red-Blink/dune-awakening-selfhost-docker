@@ -35,6 +35,7 @@ import { broadcastProvider } from "./broadcastProvider.js";
 import { buildDuneArgs, runDockerLogs, runDune, validateServiceName } from "../../runner.js";
 import { sanitizeDiscordValue } from "./sanitize.js";
 import { infraOutputForTier, scrubTextForTier } from "./infraView.js";
+import { resolveSubjectPlayer } from "./playerTarget.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
 
 const INFRA_OPERATIONS = Object.freeze({
@@ -302,7 +303,7 @@ export async function handleDiscordAdapterRoute({
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.INVENTORY_READ);
-      const linked = await requireLinkedPlayer(db, actor.userId);
+      const linked = await resolveSubjectPlayer({ db, config, req, actor, mapping, target: body.player, route: path });
       return json(res, 200, await playerInventoryProvider(db, {
         playerPawnId: linked.player_pawn_id,
         characterName: linked.character_name
@@ -314,11 +315,13 @@ export async function handleDiscordAdapterRoute({
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.STORAGE_READ);
-      const linked = await requireLinkedPlayer(db, actor.userId);
       const scope = body.scope || "owned";
       if (scope !== "owned" && scope !== "guild") {
         throw policyError("invalid_scope", 'Storage scope must be "owned" or "guild".');
       }
+      // Guild storage has its own capability; owning storage:read must not reach it.
+      if (scope === "guild") requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.GUILD_READ);
+      const linked = await resolveSubjectPlayer({ db, config, req, actor, mapping, target: body.player, route: path });
       return json(res, 200, await playerStorageProvider(db, {
         playerControllerId: linked.player_controller_id,
         scope
@@ -330,11 +333,12 @@ export async function handleDiscordAdapterRoute({
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.INVENTORY_READ);
-      const linked = await requireLinkedPlayer(db, actor.userId);
       const scope = body.scope || "owned";
       if (scope !== "owned" && scope !== "guild") {
         throw policyError("invalid_scope", 'Search scope must be "owned" or "guild".');
       }
+      if (scope === "guild") requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.GUILD_READ);
+      const linked = await resolveSubjectPlayer({ db, config, req, actor, mapping, target: body.player, route: path });
       return json(res, 200, await itemSearchProvider(db, {
         playerControllerId: linked.player_controller_id,
         query: body.query,
@@ -347,7 +351,7 @@ export async function handleDiscordAdapterRoute({
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.INVENTORY_READ);
-      const linked = await requireLinkedPlayer(db, actor.userId);
+      const linked = await resolveSubjectPlayer({ db, config, req, actor, mapping, target: body.player, route: path });
       return json(res, 200, await inventorySearchProvider(db, {
         playerPawnId: linked.player_pawn_id,
         query: body.query

@@ -131,9 +131,10 @@ the body.
 | `/api/integrations/discord/population` | POST | Player count (aggregate only) | Moderator |
 | `/api/integrations/discord/map-state` | POST | Map state | Moderator |
 | `/api/integrations/discord/announcements` | POST | Player announcement settings and defaults | Moderator |
-| `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code) | Moderator |
-| `/api/integrations/discord/players/me`, `/players/inventory`, `/players/find`, `/players/inventory-search` | POST | Linked player's identity, inventory and item search | Moderator |
-| `/api/integrations/discord/players/storage`, `/guilds/storage`, `/guilds/find` | POST | Owned or guild storage and search for the linked player | Moderator |
+| `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code) | Player |
+| `/api/integrations/discord/players/me`, `/players/inventory`, `/players/find`, `/players/inventory-search` | POST | The caller's own linked character: identity, inventory and item search. `inventory`, `find` and `inventory-search` also take an optional `player` (character name or player id) that only Admin and Owner may send, to read another player without being linked; any other tier is refused with `lookup_not_allowed`, and each Admin lookup is audited as `discord.player.lookup` | Player (`player` target: Admin) |
+| `/api/integrations/discord/players/storage` | POST | Owned storage of the caller's linked character (same optional `player` target, Admin only). `scope: guild` needs the guild tier | Player (guild scope: Moderator) |
+| `/api/integrations/discord/guilds/storage`, `/guilds/find` | POST | Guild storage and search for the linked player | Moderator |
 | `/api/integrations/discord/logs` | POST | Capped, redacted service logs | Admin |
 | `/api/integrations/discord/ops/activity`, `/ops/combat`, `/ops/resources`, `/ops/economy`, `/ops/inventory`, `/ops/soc`, `/ops/prometheus` | POST | Operational summaries | Admin |
 | `/api/integrations/discord/broadcast` | POST | In-game broadcast (needs `DUNE_DISCORD_WRITES_ENABLED`) | Admin |
@@ -145,8 +146,8 @@ console:
 
 | Variable | Tier and what it can reach |
 |----------|----------------------------|
-| `DISCORD_PLAYER_ROLE_IDS` | Player: status, readiness, services, maintenance, servers, ports, db |
-| `DISCORD_MODERATOR_ROLE_IDS` | Moderator: everything Player can, plus population, map state, announcements, player link, inventory, storage and guild routes |
+| `DISCORD_PLAYER_ROLE_IDS` | Player: status, readiness, services, maintenance, servers, ports, db, and their own character: player link, whoami, inventory, storage and item search |
+| `DISCORD_MODERATOR_ROLE_IDS` | Moderator: everything Player can, plus population, map state, backup list, announcements and guild routes |
 | `DISCORD_ADMIN_ROLE_IDS` | Admin: everything, including diagnostic status, logs, `ops/*` and broadcast |
 | `DISCORD_OWNER_ROLE_IDS` | Owner: same access as Admin |
 

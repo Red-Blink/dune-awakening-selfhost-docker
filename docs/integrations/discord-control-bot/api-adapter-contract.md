@@ -25,7 +25,7 @@ The bot must not call broad WebUI routes directly. It must call adapter routes t
 2. Every route except `health`, `catalog` and `version` takes Discord actor context and enforces capability authorization server-side.
 3. Public-safe responses must not expose internal IPs, SSH hosts, DB URLs, tokens, raw `.env`, stack traces, host paths, or backup filesystem paths.
 4. The only writes are:
-   - Player-link bookkeeping in the console's own `dune.discord_player_links` and `dune.discord_pending_links` tables (`player-link:write`, moderator and above). Linking also whispers a verification code to the online player.
+   - Player-link bookkeeping in the console's own `dune.discord_player_links` and `dune.discord_pending_links` tables (`player-link:write`, player and above). Linking also whispers a verification code to the online player.
    - `POST /broadcast` (`broadcast:send`, admin and owner), available only when `DUNE_DISCORD_WRITES_ENABLED` is true on the console. `health` reports this as `writesEnabled`.
 5. No other game-data mutation, destructive action, credential, Docker lifecycle, backup mutation, player mutation, addon mutation or map mutation route exists.
 6. The adapter reuses existing Dune Console backend functions rather than duplicating privileged logic inside the bot.
@@ -87,8 +87,8 @@ Include an `actor` object on each route that requires one.
 | Tier | Intended Use |
 | --- | --- |
 | public | Basic non-sensitive status only. |
-| player | Status, readiness, services and infrastructure checks. |
-| moderator | Player plus population, map state, backup list, announcements, player link and linked-player inventory, storage and guild routes. |
+| player | Status, readiness, services and infrastructure checks, plus link, whoami, inventory, storage and item search for their own linked character. |
+| moderator | Player plus population, map state, backup list, announcements and guild routes. |
 | admin | Everything, including diagnostic status, logs, `ops/*` and broadcast. |
 | owner | Same capabilities as admin. |
 
@@ -106,10 +106,11 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | `population:read` | Population summary and online count | moderator |
 | `maps:read` | Map state and announcements | moderator |
 | `backups:read` | Backup list metadata | moderator |
-| `inventory:read` | Linked player identity, inventory and item search | moderator |
-| `storage:read` | Linked player storage | moderator |
+| `inventory:read` | The caller's own linked character: identity, inventory and item search | player |
+| `storage:read` | The caller's own owned storage (`scope: guild` also needs `guild:read`) | player |
+| `players:lookup` | Read another player's inventory, storage or items by character name or player id (the `player` field), without being linked. Audited as `discord.player.lookup` | admin |
 | `guild:read` | Guild storage and search | moderator |
-| `player-link:write` | Link, verify and unlink | moderator |
+| `player-link:write` | Link, verify and unlink | player |
 | `logs:read` | Capped, redacted service logs; diagnostic status | admin |
 | `ops:activity:read`, `ops:combat:read`, `ops:resources:read`, `ops:economy:read`, `ops:inventory:read`, `ops:soc:read`, `ops:prometheus:read` | `ops/*` routes | admin |
 | `broadcast:send` | In-game broadcast (also needs `DUNE_DISCORD_WRITES_ENABLED`) | admin |
