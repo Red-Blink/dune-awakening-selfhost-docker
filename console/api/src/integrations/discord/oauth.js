@@ -424,6 +424,29 @@ export function oauthStateCookie(value) {
   return `${OAUTH_STATE_COOKIE}=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=600; Secure`;
 }
 
+// "Choose the account" marker (#1778). /start normally asks Discord for
+// prompt=none, which silently reuses whatever Discord account the browser is
+// signed in to -- so after a console sign-out the next Discord sign-in came
+// straight back as the same account, with no way to pick another. Logout sets
+// this short-lived marker; /start (and an explicit ?interactive=1) then asks
+// for prompt=consent so Discord shows its screen, with the account and its
+// own "Not you?" switch. Path-scoped to the start route, consumed on use.
+// SameSite=Lax is enough: /start is always a same-site top-level navigation.
+export const OAUTH_INTERACTIVE_COOKIE = "discord_oauth_interactive";
+export function oauthInteractiveCookie({ secure = false } = {}) {
+  return `${OAUTH_INTERACTIVE_COOKIE}=1; HttpOnly; SameSite=Lax; Path=/api/auth/discord/start; Max-Age=900${secure ? "; Secure" : ""}`;
+}
+export function clearOAuthInteractiveCookie({ secure = false } = {}) {
+  return `${OAUTH_INTERACTIVE_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/auth/discord/start; Max-Age=0${secure ? "; Secure" : ""}`;
+}
+// prompt for /start: "consent" when the visitor asked to choose the account
+// (?interactive=1) or just signed out of the console; otherwise "none".
+export function startPromptFor(startUrl, cookies) {
+  const asked = startUrl.searchParams.get("interactive") === "1";
+  const afterLogout = cookies.get(OAUTH_INTERACTIVE_COOKIE) === "1";
+  return { prompt: asked || afterLogout ? "consent" : "none", interactive: asked || afterLogout, afterLogout };
+}
+
 export function clearOAuthStateCookie() {
   return `${OAUTH_STATE_COOKIE}=; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=0; Secure`;
 }
