@@ -50,6 +50,40 @@ services:
       DUNE_REALTIME_AGENT_URL: "${DUNE_REALTIME_AGENT_URL:-}"
       ADMIN_SECURE_COOKIES: "${ADMIN_SECURE_COOKIES:-0}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      # Tier 3 second factor (docs/rfc-console-auth.md §2.3/§4). Off unless the
+      # operator sets it in .env. Must be passed through here explicitly: the
+      # console reads process.env inside the container, so a value that only
+      # exists in .env on the host is invisible to it.
+      CONSOLE_TOTP_ENABLED: "${CONSOLE_TOTP_ENABLED:-0}"
+      CONSOLE_TRUSTED_PROXY_IPS: "${CONSOLE_TRUSTED_PROXY_IPS:-}"
+      # Discord OAuth sign-in (docs/rfc-console-auth.md §2.1 / §2.1.1). All optional;
+      # unset keeps password-only sign-in. Every key .env.example documents must
+      # be passed through here: the console reads process.env inside the
+      # container and never parses .env itself, so a value set only in .env is
+      # invisible to it. The two secrets may instead live in runtime/secrets/
+      # files (preferred; Settings -> Discord OAuth writes the client secret
+      # there); the inline form is passed through too so .env.example's "or set
+      # it in .env" is true.
+      DISCORD_OAUTH_CLIENT_ID: "${DISCORD_OAUTH_CLIENT_ID:-}"
+      DISCORD_OAUTH_CLIENT_SECRET: "${DISCORD_OAUTH_CLIENT_SECRET:-}"
+      # Settings -> Discord OAuth "Disable"/"Enable" (docs/design/auth-settings-consolidation-l1-design-2026-09-03.md).
+      # Same passthrough requirement as every other Discord OAuth key below:
+      # console/api/src/config.js reads this from process.env, so a value that
+      # only exists in .env on the host is invisible to it without this line.
+      DISCORD_OAUTH_DISABLED: "${DISCORD_OAUTH_DISABLED:-0}"
+      DISCORD_OAUTH_BASE_URL: "${DISCORD_OAUTH_BASE_URL:-https://discord.com/api/v10}"
+      DISCORD_OAUTH_REDIRECT_URI: "${DISCORD_OAUTH_REDIRECT_URI:-}"
+      DISCORD_HOME_GUILD_ID: "${DISCORD_HOME_GUILD_ID:-}"
+      DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "${DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP:-0}"
+      DISCORD_OAUTH_OWNER_ALLOWLIST: "${DISCORD_OAUTH_OWNER_ALLOWLIST:-}"
+      DISCORD_CONSOLE_ADMIN_ROLE_IDS: "${DISCORD_CONSOLE_ADMIN_ROLE_IDS:-}"
+      DISCORD_CONSOLE_MODERATOR_ROLE_IDS: "${DISCORD_CONSOLE_MODERATOR_ROLE_IDS:-}"
+      DISCORD_CONSOLE_PLAYER_ROLE_IDS: "${DISCORD_CONSOLE_PLAYER_ROLE_IDS:-}"
+      DISCORD_SESSION_MAX_AGE_MINUTES: "${DISCORD_SESSION_MAX_AGE_MINUTES:-}"
+      DISCORD_SESSION_REVALIDATE_SECONDS: "${DISCORD_SESSION_REVALIDATE_SECONDS:-}"
+      DISCORD_OAUTH_REQUIRE_MFA_TIERS: "${DISCORD_OAUTH_REQUIRE_MFA_TIERS:-}"
+      DISCORD_BOT_HANDOFF_URL: "${DISCORD_BOT_HANDOFF_URL:-}"
+      DISCORD_BOT_HANDOFF_SECRET: "${DISCORD_BOT_HANDOFF_SECRET:-}"
       ADMIN_TASK_RETENTION: "${ADMIN_TASK_RETENTION:-200}"
       # Seed values for the Bases auto-refill settings. The console settings
       # overlay writes runtime/generated/auto-refill-settings.json, which wins
@@ -117,7 +151,83 @@ services:
       DUNE_DISCORD_ADAPTER_ENABLED: "${DUNE_DISCORD_ADAPTER_ENABLED:-false}"
       DUNE_DISCORD_ADAPTER_TOKEN: "${DUNE_DISCORD_ADAPTER_TOKEN:-}"
       DUNE_BOT_API_TOKEN_FILE: "${DUNE_BOT_API_TOKEN_FILE:-}"
-      DISCORD_OBSERVER_ROLE_IDS: "${DISCORD_OBSERVER_ROLE_IDS:-}"
+      DUNE_DISCORD_ADAPTER_TOKEN_FILE: "${DUNE_DISCORD_ADAPTER_TOKEN_FILE:-}"
+      # Hosted-bot console-initiated OAuth registration settings. Every value
+      # in this allowlist has to be passed through explicitly (see the
+      # CONSOLE_TOTP_ENABLED comment above), or it reads as unset inside any
+      # docker-compose deployment whatever .env says: /oauth/start's
+      # deploymentChoice gate would fail closed permanently, the hosted-bot
+      # redirect URI (no secrets-file fallback, unlike
+      # DISCORD_OAUTH_CLIENT_SECRET, so it is env-only) would never reach
+      # buildAuthorizeUrl(), and a registration's persisted "Connected to
+      # hosted bot for X" status would not survive a container recreate. `:-`
+      # (not `-`) is correct for all 4: unlike DISCORD_PLAYER_ROLE_IDS below,
+      # none of these values distinguish "explicitly cleared to empty" from
+      # "genuinely unset" -- both normalizeDeploymentChoice()
+      # (adapterSettings.js) and readDiscordBotSettingsState()'s `|| null`
+      # reads treat an empty string exactly the same as unset, so there is no
+      # legacy-fallback/revocation-bypass hazard to guard against.
+      DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE: "${DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE:-}"
+      DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID:-}"
+      DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME:-}"
+      DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED: "${DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED:-}"
+      # Redirect URI for the hosted-bot "Advanced: use my own Discord
+      # Application" fallback flow. That Application is FULLY INDEPENDENT of
+      # the one used for console sign-in, not a second redirect URI on it.
+      DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: "${DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI:-}"
+      # The independent Discord Application's Client ID, which config.js reads
+      # (discordHostedBotOAuthClientId). Without this entry
+      # hostedBotOAuthConfigured would stay false (and the whole "Connect to
+      # hosted bot" flow unreachable) in any docker-compose deployment, even
+      # after an operator saves it via Settings -> Discord Bot.
+      DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "${DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID:-}"
+      # The client secret itself needs no entry for a plaintext install:
+      # config.js's readInlineOrFile() reads the bind-mounted
+      # runtime/secrets/discord-hosted-bot-oauth-client-secret.txt file directly
+      # when this env var is unset. The entry exists so
+      # runtime/scripts/console.sh's prepare_discord_hosted_bot_oauth_secret()
+      # (age-secrets wiring) has somewhere to hand off the *decrypted* value
+      # once an operator migrates this secret: the container can never reach
+      # the age identity itself (deliberately outside the repo, never
+      # bind-mounted), so the host decrypts and passes the plaintext value
+      # through here. `:-` (empty string) is correct, not `-`:
+      # readInlineOrFile() treats "" exactly like unset, so an operator who
+      # never configures or never migrates this secret sees no change.
+      DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "${DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET:-}"
+      # The hosted bot service's endpoints and Discord Application ID (config.js
+      # reads them server-side; all five are empty by default). Declared here so
+      # an operator who uses a hosted bot service can set them in .env.
+      MENTAT_BACKEND_REGISTER_URL: "${MENTAT_BACKEND_REGISTER_URL:-}"
+      MENTAT_LINK_AUTO_INVITE_START_URL: "${MENTAT_LINK_AUTO_INVITE_START_URL:-}"
+      MENTAT_LINK_CONFIRMATION_STATUS_URL: "${MENTAT_LINK_CONFIRMATION_STATUS_URL:-}"
+      AUTO_INVITE_DISCORD_REDIRECT_URI: "${AUTO_INVITE_DISCORD_REDIRECT_URI:-}"
+      AUTO_INVITE_DISCORD_CLIENT_ID: "${AUTO_INVITE_DISCORD_CLIENT_ID:-}"
+      # A bare map-form interpolated entry here ("${DISCORD_PLAYER_ROLE_IDS:-}")
+      # would ALWAYS set this var in the container -- as an empty string when
+      # unset in .env, never omitted. process.env.DISCORD_PLAYER_ROLE_IDS would
+      # then never be `undefined` inside a deployed container, so
+      # discordRoleMappingFromEnv()'s `!== undefined` legacy-fallback branch
+      # (adapter.js) could never fire there. An operator with
+      # DISCORD_OBSERVER_ROLE_IDS set (and no DISCORD_PLAYER_ROLE_IDS) would
+      # silently lose that role mapping's bot access on the next
+      # `docker compose up`. Nested `${VAR-${OTHER-default}}` interpolation is
+      # valid per the Compose Specification and supported by Compose V2
+      # (compose-go); confirm with `docker compose -f docker-compose.web.yml
+      # config` (only DISCORD_OBSERVER_ROLE_IDS set in .env) before relying on
+      # it alone. runtime/scripts/self-update.sh's migrate_discord_role_ids_env()
+      # is a second, independently testable layer for the same gap: it copies
+      # the legacy value into .env's own DISCORD_PLAYER_ROLE_IDS key directly,
+      # so the correct value reaches the container even if some Compose
+      # version did not support the nested fallback.
+      #
+      # Deliberately `-` (substitute only when the var is genuinely UNSET),
+      # never `:-` (which also substitutes on an explicitly cleared empty
+      # string). `:-` here would resurrect a stale legacy role mapping the
+      # moment an operator clears Player role IDs via the Settings UI to revoke
+      # access, reopening the revocation bypass that adapter.js's
+      # `!== undefined` check and its regression test (selfUpdateScript.test.js)
+      # close.
+      DISCORD_PLAYER_ROLE_IDS: "${DISCORD_PLAYER_ROLE_IDS-${DISCORD_OBSERVER_ROLE_IDS-}}"
       DISCORD_MODERATOR_ROLE_IDS: "${DISCORD_MODERATOR_ROLE_IDS:-}"
       DISCORD_ADMIN_ROLE_IDS: "${DISCORD_ADMIN_ROLE_IDS:-}"
       DISCORD_OWNER_ROLE_IDS: "${DISCORD_OWNER_ROLE_IDS:-}"

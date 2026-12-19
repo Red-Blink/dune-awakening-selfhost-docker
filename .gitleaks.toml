@@ -23,6 +23,12 @@
     # docs/integrations/discord-control-bot/admin-guide.md's curl example
     # ("Authorization: Bearer local-dev-bot-api"): a documentation placeholder, not a credential.
     "^local-dev-bot-api$",
+    # Synthetic Discord client ID used by test fixtures (console/api/test/envFile.test.js,
+    # console/api/test/discordOAuthDisable.integration.test.js, console/web/src/features/auth/DiscordSetupWizard.test.tsx):
+    # an obviously fake sequential-digit placeholder, never a real client ID. Anchored, so only a value that IS the
+    # placeholder is allowed. (gitleaks' discord-client-id rule matches it; the earlier [[allowlists]] block for it
+    # had no effect on the pinned v8.24.3 and could not coexist with this table on newer releases.)
+    "^123456789012345678$",
   ]
   # Generated map of game research keys to item ids (console/web/scripts/build-research-row-pictures.mjs). Ids such as
   # RCP_UniqueRapier_02_recipe and T6_Augment_Ch5_Maulapistol1 contain "api", which the generic-api-key rule reads as a

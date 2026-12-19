@@ -49,6 +49,18 @@ test("only signed local TLS forwarding identities can affect the IP allowlist", 
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("a relayed managed HTTPS request has no client address", () => {
+  const relayed = (headers, socket = { remoteAddress: "127.0.0.1", localAddress: "127.0.0.1" }) =>
+    tlsClientAddress({ method: "GET", url: "/api/health", socket, headers }, join(tmpdir(), "missing"));
+  assert.equal(relayed({ "x-dune-console-proxy": "1" }), "");
+  assert.equal(relayed({ "x-dune-console-proxy": "1" }, { remoteAddress: "::ffff:192.168.1.20", localAddress: "192.168.1.20" }), "");
+  // The marker means nothing from another host, or behind a reverse proxy.
+  assert.equal(relayed({ "x-dune-console-proxy": "1" }, { remoteAddress: "203.0.113.8", localAddress: "192.168.1.20" }), "203.0.113.8");
+  assert.equal(relayed({ "x-dune-console-proxy": "1", "x-forwarded-for": "203.0.113.8" }), "127.0.0.1");
+  // It cannot carry a signed address of its own.
+  assert.equal(relayed({ "x-dune-console-proxy": "1", "x-dune-tls-client": "203.0.113.9" }), null);
+});
+
 test("Console port changes and deployment paths reconcile the optional TLS front", () => {
   const server = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
   const restart = server.slice(server.indexOf("function scheduleConsoleRestart"), server.indexOf("function scheduleConsoleRestart") + 4000);

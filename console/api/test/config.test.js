@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // The checked-out repo, not a temp fixture: the forwarding test below reads the
 // real compose file and .env.example.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-import { loadConfig, publicConfig, readConsoleBuildId, resolvePorts } from "../src/config.js";
+import { loadConfig, publicConfig, readConsoleBuildId, resolvePorts, APP_NAME } from "../src/config.js";
 
 test("frontend build ID changes when the built entry file changes", () => {
   const staticDir = mkdtempSync(join(tmpdir(), "arrakis-build-id-"));
@@ -45,6 +45,25 @@ test("web config exposes safe deployment flags and JSON body limit", () => {
 
     process.env.ADMIN_SECURE_COOKIES = "0";
     assert.equal(loadConfig().secureCookies, false);
+  } finally {
+    process.env = previous;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+// #690: totpIssuer itself is just the static fallback (APP_NAME) -- the real,
+// live SERVER_TITLE-based issuer is computed per-request from the .env FILE
+// in the /api/auth/2fa/setup route handler, not baked into boot-time config
+// via process.env (docker-compose.web.yml's environment: passthrough doesn't
+// carry SERVER_TITLE, so a process.env-based version of this silently never
+// worked -- found live). See totpOptIn.integration.test.js's two issuer
+// tests for the real, route-level coverage.
+test("totpIssuer is the static fallback app name", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const previous = { ...process.env };
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    assert.equal(loadConfig().totpIssuer, APP_NAME);
   } finally {
     process.env = previous;
     rmSync(repoRoot, { recursive: true, force: true });
@@ -507,4 +526,132 @@ test("the documented restore preview window is forwarded into the console contai
   const envExample = readFileSync(resolve(REPO_ROOT, ".env.example"), "utf8");
   assert.match(compose, /^\s+ADMIN_RESTORE_PREVIEW_TTL_MS:\s+"\$\{ADMIN_RESTORE_PREVIEW_TTL_MS:-900000\}"$/m);
   assert.match(envExample, /^ADMIN_RESTORE_PREVIEW_TTL_MS=900000$/m);
+});
+
+// "Disable Discord sign-in" is written to .env, and a container that was only
+// restarted still carries the value it was created with.
+test("a Discord sign-in disable in .env is read in every form Compose accepts", () => {
+  const forms = [
+    ["DISCORD_OAUTH_DISABLED=1", true],
+    ['DISCORD_OAUTH_DISABLED="1"', true],
+    ["DISCORD_OAUTH_DISABLED='1'", true],
+    ["export DISCORD_OAUTH_DISABLED=1", true],
+    ["  export   DISCORD_OAUTH_DISABLED = 1", true],
+    ["DISCORD_OAUTH_DISABLED=1 # note", true],
+    ['DISCORD_OAUTH_DISABLED="1" # note', true],
+    ["export DISCORD_OAUTH_DISABLED=1 # note", true],
+    ["DISCORD_OAUTH_DISABLED=0\nDISCORD_OAUTH_DISABLED=1", true],
+    ["DISCORD_OAUTH_DISABLED=1\nDISCORD_OAUTH_DISABLED=0", false],
+    ["DISCORD_OAUTH_DISABLED=0 # note", false],
+    ["# DISCORD_OAUTH_DISABLED=1", false],
+    ["DISCORD_OAUTH_DISABLED_NOTE=1", false],
+    ["", false]
+  ];
+  const previous = { ...process.env };
+  for (const [text, disabled] of forms) {
+    const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-disable-"));
+    process.env.DUNE_DOCKER_DIR = repoRoot;
+    // The container was created before the disable was saved.
+    process.env.DISCORD_OAUTH_DISABLED = "0";
+    try {
+      writeFileSync(join(repoRoot, ".env"), `${text}\n`);
+      assert.equal(loadConfig().discordOAuthDisabled, disabled, JSON.stringify(text));
+    } finally {
+      process.env = { ...previous };
+      rmSync(repoRoot, { recursive: true, force: true });
+    }
+  }
+});
+
+test("the Discord session re-check interval cannot be turned off", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const saved = { dir: process.env.DUNE_DOCKER_DIR, value: process.env.DISCORD_SESSION_REVALIDATE_SECONDS };
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    const intervalFor = (value) => {
+      if (value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS;
+      else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = value;
+      return loadConfig().discordSessionRevalidateMs;
+    };
+    assert.equal(intervalFor(undefined), 30_000);
+    assert.equal(intervalFor("0"), 30_000, "0 must not switch re-validation off");
+    assert.equal(intervalFor("-5"), 30_000);
+    assert.equal(intervalFor("soon"), 30_000);
+    assert.equal(intervalFor("1"), 5_000, "a positive value is raised to the 5 second floor");
+    assert.equal(intervalFor("60"), 60_000);
+  } finally {
+    if (saved.dir === undefined) delete process.env.DUNE_DOCKER_DIR; else process.env.DUNE_DOCKER_DIR = saved.dir;
+    if (saved.value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS; else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = saved.value;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("an ignored Discord session re-check interval is reported once at boot, a valid or unset one is not", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const saved = { dir: process.env.DUNE_DOCKER_DIR, value: process.env.DISCORD_SESSION_REVALIDATE_SECONDS };
+  const originalWarn = console.warn;
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    const warningsFor = (value) => {
+      if (value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS;
+      else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = value;
+      const lines = [];
+      console.warn = (...args) => { lines.push(args.join(" ")); };
+      try { loadConfig(); } finally { console.warn = originalWarn; }
+      return lines.filter((line) => line.includes("DISCORD_SESSION_REVALIDATE_SECONDS"));
+    };
+    for (const bad of ["0", "-5", "soon"]) {
+      const lines = warningsFor(bad);
+      assert.equal(lines.length, 1, `one warning for ${bad}`);
+      assert.match(lines[0], /was ignored/);
+      assert.match(lines[0], /default of 30 seconds/);
+    }
+    assert.deepEqual(warningsFor(undefined), []);
+    assert.deepEqual(warningsFor(""), []);
+    assert.deepEqual(warningsFor("60"), []);
+    assert.deepEqual(warningsFor("1"), []);
+  } finally {
+    console.warn = originalWarn;
+    if (saved.dir === undefined) delete process.env.DUNE_DOCKER_DIR; else process.env.DUNE_DOCKER_DIR = saved.dir;
+    if (saved.value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS; else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = saved.value;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("an ignored Discord session max-age is reported once at boot with a bounded echo, a valid or unset one is not", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const saved = { dir: process.env.DUNE_DOCKER_DIR, value: process.env.DISCORD_SESSION_MAX_AGE_MINUTES };
+  const originalWarn = console.warn;
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    const run = (value) => {
+      if (value === undefined) delete process.env.DISCORD_SESSION_MAX_AGE_MINUTES;
+      else process.env.DISCORD_SESSION_MAX_AGE_MINUTES = value;
+      const lines = [];
+      console.warn = (...args) => { lines.push(args.join(" ")); };
+      let config;
+      try { config = loadConfig(); } finally { console.warn = originalWarn; }
+      return { ms: config.discordSessionMaxAgeMs, lines: lines.filter((line) => line.includes("DISCORD_SESSION_MAX_AGE_MINUTES")) };
+    };
+    for (const bad of ["-1", "soon"]) {
+      const { ms, lines } = run(bad);
+      assert.equal(ms, 60 * 60 * 1000, `${bad} falls back to the default`);
+      assert.equal(lines.length, 1, `one warning for ${bad}`);
+      assert.match(lines[0], /was ignored/);
+      assert.match(lines[0], /default of 60 minutes/);
+    }
+    const long = run("x".repeat(200)).lines[0];
+    assert.ok(long.length < 300, "only a bounded slice of the value is echoed");
+    assert.doesNotMatch(long, /x{41}/);
+    assert.deepEqual(run(undefined).lines, []);
+    assert.deepEqual(run("").lines, []);
+    assert.deepEqual(run("0").lines, [], "0 is a valid way to turn the cap off");
+    assert.deepEqual(run("90").lines, []);
+    assert.equal(run("0").ms, 0);
+  } finally {
+    console.warn = originalWarn;
+    if (saved.dir === undefined) delete process.env.DUNE_DOCKER_DIR; else process.env.DUNE_DOCKER_DIR = saved.dir;
+    if (saved.value === undefined) delete process.env.DISCORD_SESSION_MAX_AGE_MINUTES; else process.env.DISCORD_SESSION_MAX_AGE_MINUTES = saved.value;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
 });
