@@ -237,6 +237,175 @@ export async function listExchangeItems(db, {
   };
 }
 
+// One row per item + grade with player and bot listings kept apart, so the board
+// can group an item's grades and compare both sides within the same grade.
+async function boardGrades(db, { botIds, blacklist, includeNpcBroker, repoRoot }) {
+  const key = `board|${includeNpcBroker ? 1 : 0}|${botIds.join(",")}|${blacklist.join(",")}`;
+  const now = Date.now();
+  const cached = aggregateCache.get(key);
+  if (cached && now - cached.at < AGG_CACHE_TTL_MS) return cached.rows;
+  const bot = `(${includeNpcBroker ? "o.is_npc_order" : "false"} or o.owner_id = any($1::bigint[]))`;
+  const stock = "coalesce(i.stack_size, s.initial_stack_size)";
+  const result = await db.query(`
+    select o.template_id,
+           coalesce(o.quality_level, 0) as quality_level,
+           min(o.item_price) filter (where not ${bot}) as player_price,
+           min(o.item_price) filter (where ${bot}) as bot_price,
+           coalesce(sum(${stock}) filter (where not ${bot}), 0) as player_stock,
+           coalesce(sum(${stock}) filter (where ${bot}), 0) as bot_stock,
+           count(*) filter (where not ${bot}) as player_listings,
+           count(*) filter (where ${bot}) as bot_listings
+    from dune.dune_exchange_orders o
+    join dune.dune_exchange_sell_orders s on s.order_id = o.id
+    left join dune.items i on i.id = o.item_id
+    where o.owner_id <> all($2::bigint[])
+    group by o.template_id, coalesce(o.quality_level, 0)`, [botIds, blacklist]);
+  const metadata = adminItemMetadata();
+  const price = (value) => value === null || value === undefined ? null : num(value);
+  const rows = result.rows.map((row) => {
+    const templateId = String(row.template_id || "");
+    const meta = metadata.get(templateId);
+    return {
+      template_id: templateId,
+      display_name: meta?.name || templateId,
+      category: meta?.category || "",
+      tier: meta?.tier ?? parseTier(templateId),
+      icon: itemImagePath(repoRoot, templateId),
+      quality: num(row.quality_level),
+      player_price: price(row.player_price),
+      bot_price: price(row.bot_price),
+      player_stock: num(row.player_stock),
+      bot_stock: num(row.bot_stock),
+      player_listings: num(row.player_listings),
+      bot_listings: num(row.bot_listings)
+    };
+  });
+  aggregateCache.set(key, { at: now, rows });
+  return rows;
+}
+
+const BOARD_VIEWS = ["all", "player", "bot", "below"];
+const BOARD_SORT_COLUMNS = { display_name: "str", lowest_price: "num", delta: "num", total_stock: "num", listing_count: "num" };
+
+function gradeInView(grade, view) {
+  if (view === "player") return grade.player_listings > 0;
+  if (view === "bot") return grade.bot_listings > 0;
+  return true;
+}
+
+// Folds one item's grades into a board row for the chosen view. The player/bot
+// comparison never crosses grades: a Grade 1 price says nothing about Grade 5.
+function boardRow(grades, view) {
+  const visible = grades.filter((grade) => gradeInView(grade, view));
+  if (!visible.length) return null;
+  const scoped = visible.map((grade) => {
+    const prices = [view === "bot" ? null : grade.player_price, view === "player" ? null : grade.bot_price].filter((value) => value !== null);
+    return {
+      quality: grade.quality,
+      lowest_price: prices.length ? Math.min(...prices) : 0,
+      player_price: grade.player_price,
+      bot_price: grade.bot_price,
+      total_stock: (view === "bot" ? 0 : grade.player_stock) + (view === "player" ? 0 : grade.bot_stock),
+      listing_count: (view === "bot" ? 0 : grade.player_listings) + (view === "player" ? 0 : grade.bot_listings)
+    };
+  }).sort((a, b) => a.quality - b.quality);
+  let delta = null;
+  let deltaQuality = null;
+  for (const grade of scoped) {
+    if (grade.player_price === null || !grade.bot_price) continue;
+    const next = grade.player_price / grade.bot_price - 1;
+    if (delta === null || next < delta) {
+      delta = next;
+      deltaQuality = grade.quality;
+    }
+  }
+  if (view === "below" && !(delta < 0)) return null;
+  const { template_id, display_name, category, tier, icon } = grades[0];
+  return {
+    template_id, display_name, category, tier, icon,
+    grades: scoped,
+    lowest_price: Math.min(...scoped.map((grade) => grade.lowest_price)),
+    total_stock: scoped.reduce((sum, grade) => sum + grade.total_stock, 0),
+    listing_count: scoped.reduce((sum, grade) => sum + grade.listing_count, 0),
+    delta,
+    delta_quality: deltaQuality
+  };
+}
+
+function facet(items, valuesOf) {
+  const counts = new Map();
+  for (const item of items) for (const value of new Set(valuesOf(item))) counts.set(value, (counts.get(value) || 0) + 1);
+  return [...counts].map(([value, count]) => ({ value, count }))
+    .sort((a, b) => typeof a.value === "number" ? a.value - b.value : String(a.value).localeCompare(String(b.value)));
+}
+
+export async function listExchangeBoard(db, {
+  q = "", templateId = "", page = 0, pageSize = 50, sortColumn = "display_name", sortDirection = "asc",
+  view = "all", category = "", tier = "", quality = "",
+  botOwnerIds = [], blacklist = [], includeNpcBroker = true, repoRoot = ""
+} = {}) {
+  const none = { all: 0, player: 0, bot: 0, below: 0 };
+  if (!(await exchangeSupported(db))) return { ...unsupported(), totalCount: 0, counts: none, categories: [], tiers: [], qualities: [] };
+
+  const safePageSize = intParam(pageSize, "pageSize", 1, 200);
+  const safePage = intParam(page, "page", 0);
+  const safeTier = String(tier).trim() === "" ? null : intParam(tier, "tier", 0, 99);
+  const safeQuality = String(quality).trim() === "" ? null : intParam(quality, "quality", 0, 99);
+  const safeView = BOARD_VIEWS.includes(view) ? view : "all";
+  const safeSort = Object.hasOwn(BOARD_SORT_COLUMNS, sortColumn) ? sortColumn : "display_name";
+  const factor = String(sortDirection).toLowerCase() === "desc" ? -1 : 1;
+
+  const byTemplate = new Map();
+  for (const grade of await boardGrades(db, {
+    botIds: coerceIdList(botOwnerIds), blacklist: coerceIdList(blacklist), includeNpcBroker: includeNpcBroker !== false, repoRoot
+  })) {
+    if (!byTemplate.has(grade.template_id)) byTemplate.set(grade.template_id, []);
+    byTemplate.get(grade.template_id).push(grade);
+  }
+  const items = [...byTemplate.values()];
+  const term = String(q || "").trim().toLowerCase();
+  const exactId = String(templateId || "").trim();
+  const matching = items.filter(([item]) => (!category || item.category === category)
+    // Tier 0 also covers items whose tier is unknown (null in the response).
+    && (safeTier === null || (item.tier ?? 0) === safeTier)
+    && (!exactId || item.template_id === exactId)
+    && (!term || `${item.display_name}\n${item.category}\n${item.template_id}`.toLowerCase().includes(term)))
+    .map((grades) => safeQuality === null ? grades : grades.filter((grade) => grade.quality === safeQuality))
+    .filter((grades) => grades.length);
+
+  const rowsByView = Object.fromEntries(BOARD_VIEWS.map((name) => [name, matching.map((grades) => boardRow(grades, name)).filter(Boolean)]));
+  const rows = rowsByView[safeView].sort((a, b) => {
+    const left = a[safeSort];
+    const right = b[safeSort];
+    // Items without a comparison stay last in both directions.
+    if (left === null || right === null) {
+      if (left !== right) return left === null ? 1 : -1;
+    } else {
+      const cmp = BOARD_SORT_COLUMNS[safeSort] === "num" ? left - right : String(left).toLowerCase().localeCompare(String(right).toLowerCase());
+      if (cmp) return cmp * factor;
+    }
+    return a.display_name.localeCompare(b.display_name) || a.template_id.localeCompare(b.template_id);
+  });
+  return {
+    capabilities: { exchange: true },
+    rows: rows.slice(safePage * safePageSize, (safePage + 1) * safePageSize),
+    totalCount: rows.length,
+    counts: Object.fromEntries(BOARD_VIEWS.map((name) => [name, rowsByView[name].length])),
+    categories: facet(items, ([item]) => item.category ? [item.category] : []),
+    tiers: facet(items, ([item]) => [item.tier ?? 0]),
+    qualities: facet(items, (grades) => grades.map((grade) => grade.quality))
+  };
+}
+
+// Lowest live player price per template and grade, for the Bot Items page.
+export async function exchangePlayerPrices(db, { botOwnerIds = [], blacklist = [], includeNpcBroker = true, repoRoot = "" } = {}) {
+  if (!(await exchangeSupported(db))) return new Map();
+  const grades = await boardGrades(db, {
+    botIds: coerceIdList(botOwnerIds), blacklist: coerceIdList(blacklist), includeNpcBroker: includeNpcBroker !== false, repoRoot
+  });
+  return new Map(grades.filter((grade) => grade.player_price !== null).map((grade) => [`${grade.template_id}\0${grade.quality}`, grade.player_price]));
+}
+
 export async function listExchangeListings(db, {
   templateId = "", qualityLevel = "", owner = "all", botOwnerIds = [], blacklist = [], includeNpcBroker = true
 } = {}) {
@@ -283,6 +452,7 @@ export async function listExchangeListings(db, {
     return {
       order_id: row.order_id,
       template_id: String(row.template_id || ""),
+      owner_id: String(row.owner_id ?? ""),
       owner_type: isBot ? "bot" : "player",
       owner_name: String(row.owner_name || "Unknown"),
       price: num(row.item_price),
@@ -341,11 +511,16 @@ export function saveExchangeConfig(repoRoot, next) {
   return config;
 }
 
+// Market Bot runs change the listings, so the next read must not be a cached one.
+export function clearExchangeCache() {
+  aggregateCache.clear();
+}
+
 export const exchangeInternals = Object.freeze({
   REQUIRED_TABLES,
   EXCHANGE_SORT_COLUMNS,
   parseTier,
   coerceIdList,
   ownerClause,
-  clearCache: () => aggregateCache.clear()
+  clearCache: clearExchangeCache
 });
