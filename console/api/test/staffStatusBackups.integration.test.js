@@ -32,6 +32,7 @@ test("the status and backups bodies carry no host detail for staff, and the Owne
         const body = JSON.parse(text);
         assert.equal(body.schemaVersion, 1);
         assert.ok(body.data?.summary, "data.summary is missing");
+        assert.equal(body.data.summary.overall, "RUNNING");
         assert.equal(body.data.summary.serverIp, null);
         assert.match(body.stdout, /Overall status: RUNNING/);
       });
