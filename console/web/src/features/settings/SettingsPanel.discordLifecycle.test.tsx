@@ -125,7 +125,7 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     mockPost.mockRejectedValue(new Error("boom"));
     render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
     fireEvent.click(await screen.findByText("Enable Discord Sign In"));
-    await screen.findByText(/boom/);
+    await screen.findByText(/Enable Failed/);
     expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
   });
 
