@@ -307,6 +307,12 @@ way (log download and stream, task stream, JSON and CSV attachments) call the
 same module; `test/responseChoke.test.js` fails for a new write that does not say
 which way it is covered.
 
+Two routes go one step further for Admin, Moderator and API keys. `GET
+/api/server/status` keeps the structured `data` and the text Home parses, but
+`data.summary.serverIp` is `null`. `GET /api/backups` lists each backup by name,
+battlegroup id, created time, size and type only, and `stdout` and `stderr` are
+empty: the page reads `rows`, and parses `stdout` only when there are none.
+
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
 policy permits; tasks the console starts itself, such as a queued restart, are
