@@ -231,7 +231,17 @@ export async function handleDiscordAdapterRoute({
     }
 
     // Backup metadata only. No create, restore, delete, or filesystem paths.
-    if (path === DISCORD_ADAPTER_ROUTES.BACKUPS_LIST && req.method === "GET") {
+    // The tier gate needs the caller's roles, so the route takes the actor in a
+    // POST body like every other tiered route (backups:read, Moderator and
+    // above). A bare GET carries no actor and cannot be tiered, so it is
+    // refused rather than answered for everyone holding the bot credential.
+    if (path === DISCORD_ADAPTER_ROUTES.BACKUPS_LIST && (req.method === "POST" || req.method === "GET")) {
+      if (req.method === "GET") {
+        throw policyError("actor_required", "Backup metadata needs the caller's Discord roles. Send POST with an actor.", 403);
+      }
+      const body = await readJson(req);
+      const actor = validateDiscordActor(body.actor);
+      requireDiscordCapability(actor, discordRoleMappingFromEnv(), DISCORD_CAPABILITIES.BACKUPS_READ);
       const result = await commandRunner(config, buildDuneArgs("backupList"), {
         timeoutMs: 15000,
         allowedExitCodes: [0]

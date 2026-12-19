@@ -22,7 +22,7 @@ The bot must not call broad WebUI routes directly. It must call adapter routes t
 ## Design Requirements
 
 1. The bot authenticates with a dedicated Dune bot API token, not the WebUI admin password.
-2. Every route except `health`, `catalog`, `version` and `backups/list` takes Discord actor context and enforces capability authorization server-side.
+2. Every route except `health`, `catalog` and `version` takes Discord actor context and enforces capability authorization server-side.
 3. Public-safe responses must not expose internal IPs, SSH hosts, DB URLs, tokens, raw `.env`, stack traces, host paths, or backup filesystem paths.
 4. The only writes are:
    - Player-link bookkeeping in the console's own `dune.discord_player_links` and `dune.discord_pending_links` tables (`player-link:write`, moderator and above). Linking also whispers a verification code to the online player.
@@ -88,7 +88,7 @@ Include an `actor` object on each route that requires one.
 | --- | --- |
 | public | Basic non-sensitive status only. |
 | player | Status, readiness, services and infrastructure checks. |
-| moderator | Player plus population, map state, announcements, player link and linked-player inventory, storage and guild routes. |
+| moderator | Player plus population, map state, backup list, announcements, player link and linked-player inventory, storage and guild routes. |
 | admin | Everything, including diagnostic status, logs, `ops/*` and broadcast. |
 | owner | Same capabilities as admin. |
 
@@ -105,7 +105,7 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | `services:read` | Service list/status, `servers`, `ports`, `db` | player |
 | `population:read` | Population summary and online count | moderator |
 | `maps:read` | Map state and announcements | moderator |
-| `backups:read` | Backup list metadata (the route itself is bearer-only) | moderator |
+| `backups:read` | Backup list metadata | moderator |
 | `inventory:read` | Linked player identity, inventory and item search | moderator |
 | `storage:read` | Linked player storage | moderator |
 | `guild:read` | Guild storage and search | moderator |
@@ -211,11 +211,11 @@ Purpose: map, sietch, and deep desert read-only state.
 
 Capability: `maps:read`.
 
-### `GET /api/integrations/discord/backups/list`
+### `POST /api/integrations/discord/backups/list`
 
 Purpose: backup list metadata (up to 100 rows).
 
-Authorization: bearer token only. The route takes no actor and does not currently enforce `backups:read`.
+Capability: `backups:read` (moderator and above). The body carries the Discord actor like every other tiered route. A `GET` carries no actor and cannot be tiered, so it is refused with `403` and code `actor_required`; a bot that still calls `GET` must switch this one route to `POST` (the hosted bot reads the method from `DUNE_ADAPTER_BACKUPS_METHOD`).
 
 Requirements:
 

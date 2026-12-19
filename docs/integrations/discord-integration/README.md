@@ -120,7 +120,7 @@ the body.
 | `/api/integrations/discord/health` | GET | Adapter health and route listing | Bearer token only |
 | `/api/integrations/discord/catalog` | GET | Machine-readable command catalog (authoritative route and tier list) | Bearer token only |
 | `/api/integrations/discord/version` | GET | Dune stack version | Bearer token only |
-| `/api/integrations/discord/backups/list` | GET | Backup metadata (no paths) | Bearer token only |
+| `/api/integrations/discord/backups/list` | POST | Backup metadata (no paths) | Bearer token and actor; `backups:read` (Moderator and above) |
 | `/api/integrations/discord/status` | POST | Public status summary; `diagnostic: true` returns detailed output | Public (diagnostic: Admin) |
 | `/api/integrations/discord/readiness` | POST | Readiness checks | Player |
 | `/api/integrations/discord/services` | POST | Service container state | Player |

@@ -65,8 +65,8 @@ export const CATALOG_VERSION = 2;
 //
 // method: the exact HTTP method routes.js's real dispatch table checks for
 // this route (`req.method === "GET"|"POST"`) -- defaults to "POST" when
-// omitted (buildCommandCatalog() below), since all but 3 live routes
-// (HEALTH, VERSION, BACKUPS_LIST) are POST; those 3 set method: "GET"
+// omitted (buildCommandCatalog() below), since all but 2 live routes
+// (HEALTH, VERSION) are POST; those 2 set method: "GET"
 // explicitly rather than every other entry repeating "POST".
 //
 // params[].bodyField: the real JSON body field name routes.js actually
@@ -173,17 +173,10 @@ export const COMMAND_METADATA = Object.freeze({
   [DISCORD_ADAPTER_ROUTES.BACKUPS_LIST]: {
     group: "data", subcommand: "backups",
     description: "List recent backup metadata (read-only).",
-    // BACKUPS_LIST has no requireDiscordCapability() call in routes.js --
-    // it is unauthenticated at the route-handler level (relies on the
-    // adapter's bearer-token auth only, checked earlier in the dispatch
-    // pipeline via requireDiscordBotToken()). Recorded as BACKUPS_READ's
-    // tier (moderator) for catalog/UX purposes since that's the capability
-    // DISCORD_CAPABILITIES.BACKUPS_READ exists to describe, but this is NOT
-    // enforced per-actor by this specific route today -- flagged here
-    // rather than silently assumed.
+    // The route takes the actor in a POST body and enforces BACKUPS_READ
+    // (moderator). A GET carries no actor, so the route refuses it.
     capability: DISCORD_CAPABILITIES.BACKUPS_READ,
-    routeEnforcesCapability: false,
-    method: "GET",
+    method: "POST",
     params: []
   },
   [DISCORD_ADAPTER_ROUTES.ANNOUNCEMENTS]: {

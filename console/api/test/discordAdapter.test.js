@@ -376,7 +376,7 @@ test("adapter routes respond through mounted HTTP server path", async () => {
           assert.equal(mapState.ok, true);
           assert.deepEqual(mapState.maps, ["Hagga Basin  running", "Deep Desert  running"]);
 
-          const backups = await (await fetch(`${base}/api/integrations/discord/backups/list`, { headers: auth })).json();
+          const backups = await (await fetch(`${base}/api/integrations/discord/backups/list`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-moderator"]) }) })).json();
           assert.equal(backups.ok, true);
           assert.equal(backups.backups[0].name, "dune-db-test-20260809-123400.backup");
 
