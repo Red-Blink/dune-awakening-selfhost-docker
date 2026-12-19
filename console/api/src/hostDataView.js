@@ -1,0 +1,118 @@
+// What a caller below the Owner may see of the host.
+//
+// Many read routes return the output of the `dune` command as
+// { stdout, stderr, exitCode }, next to the typed `data` parsed from it. That
+// text names the host: its LAN and public addresses, the directories it keeps
+// the stack and its backups in, a contact address. The Owner owns the host and
+// reads it unchanged. Every other caller (Admin, Moderator and an API key, which
+// is scoped automation, not the Owner) gets the same body with those details
+// replaced, so the pages that read `stdout` keep working and `data` keeps its
+// shape.
+//
+// One function, applied where every JSON response is written (auth.js json()),
+// so a route added later is covered without being listed here. The Player tier
+// is limited by its own route allowlist and views (playerScope.js); this runs
+// for it too, as a second layer.
+//
+// Replaced in a body that carries command output, in every field of it:
+//   IPv4 and IPv6 addresses (loopback and "any" addresses stay)  -> [address hidden]
+//   e-mail addresses                                              -> [email hidden]
+//   absolute host paths (home, var, opt, tmp, the install dir ...) -> the last name only
+
+const ADDRESS_NOTICE = "[address hidden]";
+const EMAIL_NOTICE = "[email hidden]";
+const OUTPUT_KEYS = new Set(["stdout", "stderr"]);
+const MAX_DEPTH = 8;
+
+const IPV4 = /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w])/g;
+const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}))(?![\w:])/gi;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const SYSTEM_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage";
+
+let installRoots = [];
+let pathPattern = buildPathPattern(installRoots);
+
+function escapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildPathPattern(roots) {
+  const own = roots.map((root) => escapeRegExp(root.replace(/\/+$/, ""))).sort((a, b) => b.length - a.length);
+  const posix = [`/(?:${SYSTEM_ROOTS})`, ...own].join("|");
+  const body = "[^\\s\"'`<>|,;()\\[\\]{}]*";
+  // POSIX roots, then Windows drive paths (a console started on Windows hosts).
+  return new RegExp(`(?<![\\w.~-])(?:(?:${posix})(?![\\w-])(?:/${body})?|[A-Za-z]:[\\\\/]${body})`, "g");
+}
+
+// The console's own install directory is a host path whatever it is called.
+// Called once at start-up with the configured roots.
+export function setHostRoots(roots) {
+  installRoots = [...new Set((roots || []).filter((root) => typeof root === "string" && root.length > 3 && root.startsWith("/")))];
+  pathPattern = buildPathPattern(installRoots);
+}
+
+function lastName(path) {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const name = trimmed.split(/[\\/]/).pop() || "";
+  return name;
+}
+
+function isOrdinaryAddress(text) {
+  return /^(?:127\.|0\.0\.0\.0$)/.test(text) || text === "::1" || text === "::";
+}
+
+// The text with host addresses, e-mail addresses and directories replaced.
+export function scrubHostText(text) {
+  if (typeof text !== "string" || text === "") return text;
+  return text
+    .replace(EMAIL, EMAIL_NOTICE)
+    .replace(pathPattern, (path) => lastName(path))
+    .replace(IPV4, (match) => (isOrdinaryAddress(match) ? match : ADDRESS_NOTICE))
+    .replace(IPV6, (match) => (isOrdinaryAddress(match) ? match : ADDRESS_NOTICE));
+}
+
+// Every string inside `value`, scrubbed; arrays and objects are copied only
+// where something changed, so a cached body is never altered.
+function scrubStrings(value, depth = 0) {
+  if (typeof value === "string") return scrubHostText(value);
+  if (!value || typeof value !== "object" || depth > MAX_DEPTH) return value;
+  if (Array.isArray(value)) {
+    let copy = null;
+    value.forEach((item, index) => {
+      const next = scrubStrings(item, depth + 1);
+      if (next !== item) { copy ||= value.slice(); copy[index] = next; }
+    });
+    return copy || value;
+  }
+  let copy = null;
+  for (const [key, item] of Object.entries(value)) {
+    const next = scrubStrings(item, depth + 1);
+    if (next !== item) { copy ||= { ...value }; copy[key] = next; }
+  }
+  return copy || value;
+}
+
+// Whether the body carries command output anywhere: an object with a string
+// `stdout` or `stderr`, at any depth.
+function carriesCommandOutput(value, depth = 0) {
+  if (!value || typeof value !== "object" || depth > MAX_DEPTH) return false;
+  if (Array.isArray(value)) return value.some((item) => carriesCommandOutput(item, depth + 1));
+  return Object.entries(value).some(([key, item]) => (OUTPUT_KEYS.has(key) && typeof item === "string") || carriesCommandOutput(item, depth + 1));
+}
+
+// True for the Owner's own session. An API key carries the owner tier so the
+// policy engine accepts it, but it is a scoped credential, not the Owner.
+export function seesHostDetails(session) {
+  return session?.tier === "owner" && !session.apiKeyId;
+}
+
+// The body `session` may be sent. The Owner (and a request with no session, such
+// as a public route) gets it unchanged. A body that carries command output has
+// every string in it scrubbed, not only `stdout` and `stderr`: the fields built
+// from that output (`data`, `status`, `rows`) hold the same addresses and paths.
+// A body with no command output, such as a list read from the database, is not
+// rewritten.
+export function bodyForHostView(session, body) {
+  if (!session || seesHostDetails(session) || !body || typeof body !== "object") return body;
+  return carriesCommandOutput(body) ? scrubStrings(body) : body;
+}

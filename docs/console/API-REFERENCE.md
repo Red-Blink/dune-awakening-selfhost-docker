@@ -6,6 +6,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 **Format:** HTTP Method | Route | Description | Parameters
 
+**Host details in responses:** routes that return command output (`stdout`, `stderr`, `exitCode`, and the typed `data` parsed from them) send that text unchanged only to the Owner's browser session. For Admin, Moderator, Player and every API key, IP addresses are replaced by `[address hidden]`, e-mail addresses by `[email hidden]`, and absolute host paths are cut to their last name; the field names and the exit code are unchanged. See [console-iam.md](../console-iam.md).
+
 ---
 
 ## Table of Contents

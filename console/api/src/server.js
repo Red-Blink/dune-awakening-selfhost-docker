@@ -94,6 +94,7 @@ import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js
 import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
+import { setHostRoots } from "./hostDataView.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
 import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
@@ -156,6 +157,7 @@ import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEna
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
+setHostRoots([config.repoRoot]);
 const consoleInstanceId = randomUUID();
 const privateNetwork = createPrivateNetwork(config, serverLocalIps);
 const consoleAccess = createConsoleAccess({

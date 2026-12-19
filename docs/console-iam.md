@@ -288,6 +288,19 @@ background workers, task output), command output, log lines and routes not named
 above can still carry database or command text to these roles. Check a route
 before widening a moderator or player policy to include it.
 
+**Host details.** Many read routes return the output of the `dune` command as
+`stdout`, `stderr` and `exitCode`, next to the typed `data` parsed from it. Only
+the Owner's own session receives that text unchanged. Admin, Moderator, Player
+and an API key (a scoped credential, not the Owner) receive the same fields with
+IPv4 and IPv6 addresses replaced by `[address hidden]`, e-mail addresses by
+`[email hidden]`, and absolute host paths (the install directory, backup and
+data directories) cut to their last name. Loopback and "any" addresses stay. The
+fields, their order and the exit code do not change, so the pages that parse
+`stdout` keep working. The replacement is applied once, where every JSON
+response is written (`console/api/src/hostDataView.js`), so a route added later
+is covered. Rows read from the database (player and base lists, table views) are
+not rewritten.
+
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
 policy permits; tasks the console starts itself, such as a queued restart, are

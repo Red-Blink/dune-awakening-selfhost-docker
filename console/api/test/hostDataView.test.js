@@ -104,3 +104,15 @@ test("the input is never changed, so a cached command result stays raw for the O
   bodyForHostView(ADMIN, body);
   assert.deepEqual(body, copy);
 });
+
+test("fields built from the output beside it (status, rows) are scrubbed too", () => {
+  const body = {
+    stdout: "Backup directory: /srv/dune/runtime/backups/db", stderr: "", exitCode: 0,
+    status: { enabled: true, backupDirectory: "/srv/dune/runtime/backups/db", timer: "dune-backup.timer" },
+    rows: [{ name: "base-1.dump", path: "/srv/dune/runtime/backups/db/base-1.dump", size: "1.2 MB" }]
+  };
+  const shown = bodyForHostView(ADMIN, body);
+  assert.equal(shown.status.backupDirectory, "db");
+  assert.equal(shown.status.timer, "dune-backup.timer");
+  assert.deepEqual(shown.rows, [{ name: "base-1.dump", path: "base-1.dump", size: "1.2 MB" }]);
+});

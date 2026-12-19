@@ -5,6 +5,7 @@ import { writeJsonAtomic } from "./jsonStore.js";
 import { verifyLiteralPassword, verifyPassword } from "./passwordHash.js";
 import { preferredContentEncoding } from "./http/contentEncoding.js";
 import { bodyForViewer } from "./errorDisclosure.js";
+import { bodyForHostView } from "./hostDataView.js";
 
 const MIN_JSON_COMPRESSION_BYTES = 1024;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -445,7 +446,8 @@ export function json(res, status, body, headers = {}) {
     body = { error: "The Console could not complete this request." };
   }
   headers = defaultNoStoreHeaders(res, headers);
-  const payload = serializeJsonResponse(bodyForViewer(res?.req?.authSession, status, body));
+  const session = res?.req?.authSession;
+  const payload = serializeJsonResponse(bodyForHostView(session, bodyForViewer(session, status, body)));
   const acceptEncoding = String(res?.req?.headers?.["accept-encoding"] || "").toLowerCase();
   const rawBuffer = acceptEncoding ? Buffer.from(payload, "utf8") : null;
   const encoding = preferredContentEncoding(acceptEncoding);
