@@ -125,9 +125,9 @@ the body.
 | `/api/integrations/discord/readiness` | POST | Readiness checks | Player |
 | `/api/integrations/discord/services` | POST | Service container state | Player |
 | `/api/integrations/discord/maintenance` | POST | Readiness output | Player |
-| `/api/integrations/discord/servers` | POST | Game server partitions | Player |
-| `/api/integrations/discord/ports` | POST | Network port status | Player |
-| `/api/integrations/discord/db` | POST | Database health | Player |
+| `/api/integrations/discord/servers` | POST | Game server partitions (addresses hidden below Admin) | Player |
+| `/api/integrations/discord/ports` | POST | Network port status. Player and Moderator see port, protocol and listening state only; Admin and Owner also see the advertised and bound addresses | Player |
+| `/api/integrations/discord/db` | POST | Database health (addresses hidden below Admin) | Player |
 | `/api/integrations/discord/population` | POST | Player count (aggregate only) | Moderator |
 | `/api/integrations/discord/map-state` | POST | Map state | Moderator |
 | `/api/integrations/discord/announcements` | POST | Player announcement settings and defaults | Moderator |

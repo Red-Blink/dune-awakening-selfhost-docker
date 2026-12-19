@@ -102,7 +102,7 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | --- | --- | --- |
 | `status:read` | Basic status | public |
 | `readiness:read` | Readiness checks, maintenance route | player |
-| `services:read` | Service list/status, `servers`, `ports`, `db` | player |
+| `services:read` | Service list/status, `servers`, `ports`, `db`. Below admin, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden | player |
 | `population:read` | Population summary and online count | moderator |
 | `maps:read` | Map state and announcements | moderator |
 | `backups:read` | Backup list metadata | moderator |
