@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { api, post, postForResult } from "../../api/client";
 import { SettingsPanel } from "./SettingsPanel";
+import { restartConsoleAndReload } from "../../lib/consoleRestart";
 
 // #676 §3 (tri-state Settings restructure), §6 (disable/enable/forget), §7
 // (the zero-2FA guard's UI half), §8 (contextual copy for a Discord session).
@@ -95,6 +96,52 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
     fireEvent.click(await screen.findByText("Enable Discord Sign In"));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-oauth/enable", {}));
+  });
+
+  // #1789: Enable restarts the Console, so it asks first and cannot be re-armed mid-restart.
+  it("Enable asks for confirmation and does nothing when it is declined", async () => {
+    mockBackend({ discordOAuthDisabled: true });
+    confirmAction.mockResolvedValue(false);
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Enable Discord Sign In"));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(confirmAction.mock.calls[0][1]).toMatchObject({ title: "Enable Discord Sign In?", confirmLabel: "Enable" });
+    expect(mockPost).not.toHaveBeenCalledWith("/api/settings/discord-oauth/enable", expect.anything());
+    expect(vi.mocked(restartConsoleAndReload)).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
+  });
+
+  it("Enable stays disarmed after a good save while the page waits to reload", async () => {
+    mockBackend({ discordOAuthDisabled: true });
+    mockPost.mockResolvedValue({ ok: true } as never);
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Enable Discord Sign In"));
+    await waitFor(() => expect(vi.mocked(restartConsoleAndReload)).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Enabling..." })).toBeDisabled());
+  });
+
+  it("Enable is armed again after a failed save", async () => {
+    mockBackend({ discordOAuthDisabled: true });
+    mockPost.mockRejectedValue(new Error("boom"));
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Enable Discord Sign In"));
+    await screen.findByText(/boom/);
+    expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
+  });
+
+  it("Remove sits below a separator, and its toggle is disabled while Enable is running", async () => {
+    mockBackend({ discordOAuthDisabled: true });
+    mockPost.mockResolvedValue({ ok: true } as never);
+    const { container } = render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    const enable = await screen.findByRole("button", { name: "Enable Discord Sign In" });
+    const separator = container.querySelector(".settings-discord-remove-separator");
+    const remove = screen.getByRole("button", { name: "Remove Discord Connection" });
+    expect(separator).toBeTruthy();
+    expect(enable.compareDocumentPosition(separator as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((separator as Element).compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(remove).not.toBeDisabled();
+    fireEvent.click(enable);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove Discord Connection" })).toBeDisabled());
   });
 
   it("Forget stays disabled until \"forget\" is typed exactly, and requires a password", async () => {

@@ -451,18 +451,26 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
 
   // No fresh proof required -- re-enabling only restores an
   // existing login option, it can never strand the acting session.
+  // It still asks first (#1789): it restarts the Console and signs everyone
+  // out, so one stray click must not start it. After a good save the button
+  // stays disarmed while the page waits for the restart and reloads; it is
+  // armed again only on a failure or a timeout.
   async function enableDiscordOAuth() {
+    const confirmed = await confirmAction(
+      "Discord sign in will be turned back on. The Console will restart and everyone will be signed out for about a minute. Game servers are not affected.",
+      { title: "Enable Discord Sign In?", confirmLabel: "Enable" }
+    );
+    if (!confirmed) return;
     setDiscordEnableSaving(true);
     setDiscordEnableResult({ status: "running", title: "Enabling Discord Sign In..." });
     try {
       await post("/api/settings/discord-oauth/enable", {});
       await restartConsoleAndReload((c) => c.discordOAuthDisabled !== true, {
         onRestarting: () => setDiscordEnableResult({ status: "running", title: "Rebuilding Console..." }),
-        onTimeout: (message) => setDiscordEnableResult({ status: "failed", title: "Console Still Rebuilding", message }),
+        onTimeout: (message) => { setDiscordEnableResult({ status: "failed", title: "Console Still Rebuilding", message }); setDiscordEnableSaving(false); },
       });
     } catch (error) {
       setDiscordEnableResult({ status: "failed", title: "Enable Failed", message: error instanceof Error ? error.message : String(error) });
-    } finally {
       setDiscordEnableSaving(false);
     }
   }
@@ -750,8 +758,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
             {discordEnableResult.message && <span className="inline-task-message">{formatResultMessage(discordEnableResult.message)}</span>}
           </span>}
         </div>
-        <div className="settings-section-separator" role="separator" />
-        <button type="button" className="login-password-toggle" onClick={() => setDiscordForgetOpen(!discordForgetOpen)}>{discordForgetOpen ? "Hide" : "Remove Discord Connection"}</button>
+        <div className="settings-section-separator settings-discord-remove-separator" role="separator" />
+        <button type="button" className="login-password-toggle settings-discord-remove-toggle" disabled={discordEnableSaving} onClick={() => setDiscordForgetOpen(!discordForgetOpen)}>{discordForgetOpen ? "Hide" : "Remove Discord Connection"}</button>
         {discordForgetOpen && <div className="settings-discord-forget-form">
           <p className="attention-text">Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.</p>
           <div className="settings-password-grid">
