@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import { createServer as createNetServer, isIPv4 } from "node:net";
 import { totalmem } from "node:os";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
@@ -1545,6 +1545,10 @@ async function handleApi(req, res) {
       scope: session.scope || null,
       secondFactorEnrolled,
       secondFactorUnavailable: factorStoreUnavailable,
+      // A saved change that only a console restart applies (#1786), shown to
+      // those who may read settings. In memory on purpose: the restart itself
+      // is what clears it.
+      consoleRestartPending: evaluate(session, "settings:read") ? consoleRestartPending : null,
       // What the policy engine will allow this session, so the UI can hide what
       // a 403 would refuse anyway. Enrollment-scope sessions get nothing, and so
       // does a session whose tier the policy engine does not recognise: evaluate()
@@ -1650,6 +1654,16 @@ async function handleApi(req, res) {
   }
   if (isDiscordAdapterRoute(path)) {
     return handleDiscordAdapterRoute({ req, res, path, config, readJson, json, db });
+  }
+  // A restart asked for with the one-time token the disable/forget/enable routes
+  // hand back (#1786). Runs before requireAuth because disabling Discord sign in
+  // ends the Discord session that would otherwise have to ask for the restart.
+  if (path === "/api/setup/discord-restart" && req.method === "POST" && req.headers["x-console-restart-token"]) {
+    const accepted = consumeConsoleRestartToken(req.headers["x-console-restart-token"]);
+    audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: accepted, via: "restart-token" });
+    if (!accepted) return json(res, 403, { error: "That restart request is no longer valid. Sign in and restart the Console from Settings." });
+    scheduleConsoleRestart(config.port);
+    return json(res, 202, { ok: true, instanceId: consoleInstanceId, message: "Rebuilding the Console. This page will reconnect when the new Console is ready." });
   }
   if (isPublicOrMeshI18nRoute(path, req.method)) {
     return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
@@ -4831,6 +4845,33 @@ function discordOAuthSecretFile() {
 // otherwise use the stale boot-time config to grant Discord-authenticated
 // access.
 let discordOAuthSoftDisabledInProcess = false;
+
+// "A saved change needs a console restart" (#1786). The save routes set it, so
+// it does not depend on the browser's follow-up request and every signed-in
+// administrator sees it through /api/auth/me. In memory: a restart clears it.
+let consoleRestartPending = null;
+// The follow-up restart request cannot always carry a session: disabling
+// Discord sign in ends the Discord session that made the change. So the routes
+// that proved who is asking (the fresh password check on disable and forget)
+// hand back a random token that asks for this one restart, once, for 15
+// minutes. Only its hash is kept. It can do nothing else.
+const CONSOLE_RESTART_TOKEN_TTL_MS = 15 * 60 * 1000;
+let consoleRestartTokenHash = null;
+let consoleRestartTokenExpiresAt = 0;
+function markConsoleRestartPending(reason) {
+  consoleRestartPending = { since: new Date().toISOString(), reason };
+  const token = randomBytes(32).toString("hex");
+  consoleRestartTokenHash = createHash("sha256").update(token).digest();
+  consoleRestartTokenExpiresAt = Date.now() + CONSOLE_RESTART_TOKEN_TTL_MS;
+  return token;
+}
+function consumeConsoleRestartToken(value) {
+  if (!consoleRestartTokenHash || Date.now() > consoleRestartTokenExpiresAt) return false;
+  const given = createHash("sha256").update(String(value || "")).digest();
+  if (!timingSafeEqual(given, consoleRestartTokenHash)) return false;
+  consoleRestartTokenHash = null;
+  return true;
+}
 // Distinct from the flag above.
 // Forget is destructive (deletes the Client Secret file, clears guild/role
 // .env fields) and Enable deliberately requires no fresh credential proof
@@ -4885,7 +4926,7 @@ async function discordOAuthDisableRoute(req, res) {
   sessionRevalidator.forgetAll();
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
-  return json(res, 200, { ok: true, restartRequired: true });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was disabled") });
 }
 
 async function discordOAuthEnableRoute(req, res) {
@@ -4922,7 +4963,7 @@ async function discordOAuthEnableRoute(req, res) {
   discordOAuthSoftDisabledInProcess = false;
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "0");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
-  return json(res, 200, { ok: true, restartRequired: true });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was enabled") });
 }
 
 async function discordOAuthForgetRoute(req, res) {
@@ -5010,7 +5051,7 @@ async function discordOAuthForgetRoute(req, res) {
     }
   }
   audit(config, auditUrl, ACTION, { ok: true, ...actor, recoverable });
-  return json(res, 200, { ok: true, restartRequired: true });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("The Discord connection was removed") });
 }
 
 async function apiKeyCreateRoute(req, res) {
@@ -9274,6 +9315,7 @@ async function discordSetupFinalize(req, res, session) {
   try { writeFileSync(resolve(config.generatedDir, "discord-setup-pending-restart"), `${guildId}\n`, { mode: 0o600 }); } catch { /* best effort */ }
   audit(config, auditUrl, "setup.discord-finalize", { ok: true, guildId, userId: captured.userId, keys: Object.keys(fields) });
   delete session.pendingDiscordSetup;
+  markConsoleRestartPending("Discord sign in setup was finished");
   return json(res, 200, { ok: true, guild: { id: guild.id, name: guild.name }, owner: { id: captured.userId, username: captured.username }, restartRequired: true });
 }
 

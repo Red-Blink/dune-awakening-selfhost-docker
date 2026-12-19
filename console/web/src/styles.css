@@ -10762,3 +10762,7 @@ fieldset.wh-guard { margin: 0; min-width: 0; border-width: 1px 0 0; border-style
   .maps-overview-actions > button { flex: 1 1 auto; }
   .maps-search, .maps-search input { width: 100%; }
 }
+
+/* Console restart pending (#1786): stays visible until the Console has restarted. */
+.console-restart-banner { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; background: var(--surface-aj, #3a2f12); border-bottom: 1px solid var(--warning-strong, #c89b2c); }
+.console-restart-banner > span:first-child { flex: 1 1 320px; }
