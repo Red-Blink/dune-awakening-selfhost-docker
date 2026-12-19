@@ -1,12 +1,10 @@
 // POST /api/database/query authorizes on the SQL it was given, not just on its
 // route.
 //
-// The route resolves to database:query, a read-shaped name the default admin
-// policy grants. That same route also accepts UPDATE/DELETE/DROP, so before the
-// split it made admin's explicit Deny on database:mutate and
-// database:write-config decorative -- the narrow structured cell-edit was
-// denied while arbitrary write SQL stayed reachable. Write SQL now needs
-// database:execute on top, checked inside the handler once the body is parsed.
+// The route resolves to database:query, a read-shaped name. That same route
+// also accepts UPDATE/DELETE/DROP, so write SQL needs database:execute on top,
+// checked inside the handler once the body is parsed. Both actions are reserved
+// for owner in the shipped policies.
 //
 // server.js starts a listener on import, so handleApi and databaseQuery cannot
 // be called from a test; the ordering assertions below are static analysis, the
@@ -21,7 +19,7 @@ import { fileURLToPath } from "node:url";
 
 import { isReadOnlySql as gateClassifier } from "../src/runner.js";
 import { isReadOnlySql as executionClassifier, hasExecutableStatement } from "../src/db.js";
-import { allKnownActions, evaluate } from "../src/policy.js";
+import { allKnownActions, DEFAULT_POLICIES, evaluate } from "../src/policy.js";
 import { actionForRoute, CONTENT_CONDITIONAL_ACTIONS } from "../src/actions.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -107,30 +105,31 @@ test("owner may run write SQL, admin may not", () => {
   assert.equal(evaluate({ tier: "admin" }, "database:execute"), false);
 });
 
-test("admin keeps read SQL and export", () => {
-  // The split must not cost admin the read half it legitimately had.
-  assert.equal(evaluate({ tier: "admin" }, "database:query"), true);
+test("admin keeps the table browser, but neither raw SQL nor the full-DB export", () => {
+  // Fork-specific note: unlike upstream's default, this fork's Tier 1 admin is
+  // deliberately denied the raw SQL console and the export as crown jewels
+  // (see policy.js's CROWN_JEWEL_DENY_ACTIONS).
+  assert.equal(evaluate({ tier: "admin" }, "database:query"), false);
   assert.equal(evaluate({ tier: "admin" }, "database:read"), true);
-  assert.equal(evaluate({ tier: "admin" }, "database:export"), true);
+  assert.equal(evaluate({ tier: "admin" }, "database:export"), false);
 });
 
 test("the deny survives a widened allow list", () => {
-  // The Deny on database:execute is redundant against the shipped admin Allow
-  // list, which names database:read/query/export individually -- default-deny
-  // already refuses it. Its value is against the tidy-up that collapses those
-  // three into database:*. This asserts the Deny still wins in that world, so
-  // the line is not dropped later as dead weight.
+  // The Deny entries are redundant against the shipped admin Allow list, which
+  // names only database:read -- default-deny already refuses the rest. Their
+  // value is against the tidy-up that widens the Allow to database:*. This
+  // asserts the Deny still wins in that world, so the lines are not dropped
+  // later as dead weight.
+  const shippedDeny = DEFAULT_POLICIES.admin.statements.filter((statement) => statement.Effect === "Deny");
   const widened = {
     admin: {
       version: 1,
       tier: "admin",
-      statements: [
-        { Effect: "Allow", Action: ["database:*"] },
-        { Effect: "Deny", Action: ["database:execute"] }
-      ]
+      statements: [{ Effect: "Allow", Action: ["database:*"] }, ...shippedDeny]
     }
   };
-  assert.equal(evaluate({ tier: "admin" }, "database:query", widened), true);
+  assert.equal(evaluate({ tier: "admin" }, "database:read", widened), true);
+  assert.equal(evaluate({ tier: "admin" }, "database:query", widened), false);
   assert.equal(evaluate({ tier: "admin" }, "database:execute", widened), false);
 });
 

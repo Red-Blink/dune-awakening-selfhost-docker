@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { redact } from "./redact.js";
 import { resolvePorts } from "./config.js";
+import { isBackendError, markBackendError } from "./errorDisclosure.js";
 
 const { Pool } = pg;
 const DATABASE_RESTORE_MAINTENANCE_PATH = "runtime/generated/db-restore-maintenance";
@@ -169,6 +170,9 @@ export function createDb(config) {
     console.warn(`Database connection interrupted: ${redactDbError(error)}`);
   });
 
+  // Marks a failed statement or connection as a backend error.
+  const fromDatabase = (pending) => pending.catch((error) => { throw markBackendError(error); });
+
   async function query(text, values = []) {
     if (databaseRestoreMaintenanceActive(repoRoot)) {
       schemaCache.refresh();
@@ -177,7 +181,7 @@ export function createDb(config) {
     try {
       return await pool.query(text, values);
     } catch (error) {
-      throw new Error(redactDbError(error));
+      throw markBackendError(new Error(redactDbError(error)));
     } finally {
       schemaCache.noteStatement(text);
     }
@@ -190,15 +194,15 @@ export function createDb(config) {
   async function transaction(fn, options = {}) {
     if (databaseRestoreMaintenanceActive(repoRoot)) throw new Error(DATABASE_RESTORE_MAINTENANCE_MESSAGE);
     const queryTimeoutMs = Number(options?.queryTimeoutMs);
-    const client = await pool.connect();
+    const client = await fromDatabase(pool.connect());
     let ranDdl = false;
     try {
-      await client.query(options.reader ? "begin read only" : "begin");
+      await fromDatabase(client.query(options.reader ? "begin read only" : "begin"));
       if (options.reader) {
         // Do not lend the installation role's administrative rights to a reader.
         // Preserve narrower grants on non-superuser external databases.
-        const identity = await client.query("select current_setting('is_superuser') as elevated");
-        if (identity.rows[0]?.elevated === "on") await client.query("set local role pg_read_all_data");
+        const identity = await fromDatabase(client.query("select current_setting('is_superuser') as elevated"));
+        if (identity.rows[0]?.elevated === "on") await fromDatabase(client.query("set local role pg_read_all_data"));
       }
       const runQuery = Number.isFinite(queryTimeoutMs) && queryTimeoutMs > 0
         ? (text, values = []) => client.query({ text, values, query_timeout: queryTimeoutMs })
@@ -207,20 +211,22 @@ export function createDb(config) {
         config: publicDbConfig(dbConfig),
         query: (text, values = []) => {
           if (isDdlStatement(text)) ranDdl = true;
-          if (options.reader) return client.query({ text, values, queryMode: "extended" });
-          return runQuery(text, values);
+          if (options.reader) return fromDatabase(client.query({ text, values, queryMode: "extended" }));
+          return fromDatabase(runQuery(text, values));
         }
       };
       const result = await fn(tx);
-      await client.query(options.reader ? "rollback" : "commit");
+      await fromDatabase(client.query(options.reader ? "rollback" : "commit"));
       if (ranDdl) schemaCache.invalidate();
       return result;
     } catch (error) {
       try { await client.query("rollback"); } catch {}
       if (ranDdl) schemaCache.invalidate();
-      const safeError = new Error(redactDbError(error));
-      if (error?.severity === undefined && error?.statusCode === 400) safeError.statusCode = 400;
-      throw safeError;
+      // `fn` also throws the console's own validation errors; those stay unmarked
+      // (and keep their 400 status when they carry one).
+      const rethrown = new Error(redactDbError(error));
+      if (error?.severity === undefined && error?.statusCode === 400) rethrown.statusCode = 400;
+      throw isBackendError(error) ? markBackendError(rethrown) : rethrown;
     } finally {
       // Do not pool caller-controlled session state or advisory locks.
       client.release(Boolean(options.reader));
@@ -271,9 +277,21 @@ export function quoteQualified(schema, table) {
   return `${quoteIdentifier(schema)}.${quoteIdentifier(table)}`;
 }
 
+// #1346 (Layer 3 pentest finding): a bad caller-supplied id/limit/offset is a
+// client input-validation failure, not a server fault -- flagging it with
+// statusCode 400 (the same convention server.js/duneDb.js already use for
+// this) lets apiErrorPayload() return 400 instead of its 500 fallback. Found
+// live: /api/players/<bad-id>/teleport-destinations and .../character-recovery
+// returned 500 for a nonexistent player id with no route-specific validation
+// of its own, both routing through this same intParam() call with no error
+// body leak either way -- just the wrong status.
 export function intParam(value, label, min = 0, max = Number.MAX_SAFE_INTEGER) {
   const n = Number(value);
-  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`Invalid ${label}`);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    const error = new Error(`Invalid ${label}`);
+    error.statusCode = 400;
+    throw error;
+  }
   return n;
 }
 
@@ -282,9 +300,17 @@ export function intParam(value, label, min = 0, max = Number.MAX_SAFE_INTEGER) {
 // make a destructive request target a different row.
 export function bigintParam(value, label, min = 1n, max = 9223372036854775807n) {
   const raw = String(value ?? "").trim();
-  if (!/^[0-9]+$/.test(raw)) throw new Error(`Invalid ${label}`);
+  if (!/^[0-9]+$/.test(raw)) {
+    const error = new Error(`Invalid ${label}`);
+    error.statusCode = 400;
+    throw error;
+  }
   const n = BigInt(raw);
-  if (n < min || n > max) throw new Error(`Invalid ${label}`);
+  if (n < min || n > max) {
+    const error = new Error(`Invalid ${label}`);
+    error.statusCode = 400;
+    throw error;
+  }
   return n.toString();
 }
 

@@ -1,3 +1,4 @@
+import { PermissionGate, PermissionFields, useConsoleAccess } from "../../lib/consoleAccess";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Bell, CalendarClock, ChevronDown, ChevronUp, History, Megaphone, MessageSquare, Radio } from "lucide-react";
 import { SegmentedControl } from "../../components/common/SegmentedControl";
@@ -52,6 +53,7 @@ const ADMIN_TOOLS_TABS: PageTab[] = [
 export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps) {
   const adminTabs = usePageTabs("arrakis.adminToolsTab", ADMIN_TOOLS_TABS);
   const scheduleVisible = adminTabs.shows("admin.schedule");
+  const access = useConsoleAccess();
   const [players, setPlayers] = useState<Record<string, unknown>[]>([]);
   const [restartSchedule, setRestartSchedule] = useState<{ stdout?: string; stderr?: string; exitCode?: number } | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
@@ -158,6 +160,18 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     setCanReadPrivateMessages(false);
     setLiveTool((current) => current === "private" ? "broadcasts" : current);
   }, []);
+  // Each Live Tools group is offered only to a role that holds at least one of
+  // its actions; the open group falls back to the first one the role can use.
+  const visibleLiveToolGroups = LIVE_TOOL_GROUPS.filter(({ id }) => {
+    if (id === "private") return canReadPrivateMessages && access.can("admin:player-login-messages:read");
+    if (id === "announcements") return access.can("admin:motd:read") || access.can("admin:announcements:read");
+    return access.can("admin:broadcast") || access.can("admin:map-chat");
+  });
+  const activeLiveTool = visibleLiveToolGroups.some(({ id }) => id === liveTool) ? liveTool : visibleLiveToolGroups[0]?.id;
+  // Send Now offers a style only to a role that holds its action; a role with one falls back to it.
+  const canBroadcast = access.can("admin:broadcast");
+  const canMapChat = access.can("admin:map-chat");
+  const activeComposeStyle = canBroadcast && canMapChat ? composeStyle : canMapChat ? "mapChat" : "broadcast";
 
   async function run(action: () => Promise<unknown>) {
     onError("");
@@ -182,6 +196,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadHistory() {
+    if (!access.can("admin:history:read")) return;
     setHistory((await adminApi.history()).stdout || "");
   }
 
@@ -203,6 +218,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadRestartSchedule() {
+    if (!access.can("server:read") || !access.can("server:write-config")) return;
     setScheduleLoading(true);
     try {
       const result = await serverApi.restartSchedule();
@@ -257,6 +273,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadDeferredRestartPending() {
+    if (!access.can("maps:read")) return;
     try {
       setDeferredRestartPending(await mapsApi.deferredRestartPending());
     } catch {
@@ -266,6 +283,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadRestartQueue(options: { showLoading?: boolean; syncControls?: boolean } = {}) {
+    if (!access.can("server:read") || !access.any(["server:restart", "server:write-config"])) return;
     const showLoading = options.showLoading ?? true;
     const syncControls = options.syncControls ?? true;
     if (showLoading) setQueueLoading(true);
@@ -353,6 +371,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadIpChangeRestart(options: { showLoading?: boolean; syncControls?: boolean } = {}) {
+    if (!access.can("server:read") || !access.can("server:write-credentials")) return;
     const showLoading = options.showLoading ?? true;
     const syncControls = options.syncControls ?? true;
     if (showLoading) setIpChangeLoading(true);
@@ -429,6 +448,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadShutdownProtection() {
+    if (!access.can("server:read") || !access.can("server:write-config")) return;
     setShutdownProtectionLoading(true);
     try {
       const result = await serverApi.shutdownProtection();
@@ -486,6 +506,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadTransferSettings() {
+    if (!access.can("admin:transfer-settings:read")) return;
     setTransferLoading(true);
     try {
       const result = await adminApi.characterTransferSettings();
@@ -500,6 +521,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadMessageOfTheDay() {
+    if (!access.can("admin:motd:read")) return;
     const result = await adminApi.messageOfTheDay();
     setMessageOfTheDay(result.settings);
     setMessageOfTheDayOriginal(result.settings);
@@ -508,6 +530,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadPlayerAnnouncements() {
+    if (!access.can("admin:announcements:read")) return;
     const result = await adminApi.playerAnnouncements();
     setPlayerAnnouncements(result.settings);
     setPlayerAnnouncementsOriginal(result.settings);
@@ -551,7 +574,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   useEffect(() => {
-    playersApi.listAll().then((result) => setPlayers(result.rows || [])).catch(() => undefined);
+    if (access.can("players:read")) playersApi.listAll().then((result) => setPlayers(result.rows || [])).catch(() => undefined);
     loadMapChatOptions().catch(() => undefined);
     loadMessageOfTheDay().catch(() => undefined);
     loadPlayerAnnouncements().catch(() => undefined);
@@ -565,7 +588,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     return () => {
       if (resultTimer.current) window.clearTimeout(resultTimer.current);
     };
-  }, []);
+  }, [access]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -573,7 +596,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
       loadIpChangeRestart({ showLoading: false, syncControls: false }).catch(() => undefined);
     }, 30000);
     return () => window.clearInterval(id);
-  }, [ipChangeResult?.status]);
+  }, [access, ipChangeResult?.status]);
 
   useEffect(() => {
     if (!scheduleResult || scheduleResult.status === "running") return;
@@ -589,7 +612,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
       loadDeferredRestartPending().catch(() => undefined);
     }, 10000);
     return () => window.clearInterval(id);
-  }, [scheduleVisible, queueResult?.status]);
+  }, [access, scheduleVisible, queueResult?.status]);
 
   useEffect(() => {
     if (!queueEntries.length) return undefined;
@@ -766,6 +789,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function loadMapChatOptions() {
+    if (!access.can("server:read") || !access.can("admin:map-chat")) return;
     const result = await liveMapApi.services();
     const options = await buildNamedMapChatOptions(result.rows || []);
     if (!options.length) return;
@@ -779,7 +803,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     return <label className="character-transfer-row character-transfer-boolean-row">
       <span>{label}</span>
       <strong>{value ? "True" : "False"}</strong>
-      <input type="checkbox" disabled={transferSaving} checked={value} onChange={(event) => updateTransferSetting(key, event.target.checked as CharacterTransferSettings[typeof key])} />
+      <input type="checkbox" disabled={transferSaving || !access.can("admin:transfer-settings:write")} checked={value} onChange={(event) => updateTransferSetting(key, event.target.checked as CharacterTransferSettings[typeof key])} />
     </label>;
   };
 
@@ -852,78 +876,78 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   return <LayoutZone page="Admin Tools" className="panel admin-tools-panel">
     <h2 className="wide">Admin Tools</h2>
     {!adminTabs.layoutEditMode && <PageTabBar tabs={ADMIN_TOOLS_TABS} active={adminTabs.active} onSelect={adminTabs.select} label="Admin Tools sections" idPrefix="admin-tools-tab" />}
-    {shows("admin.liveTools") && <LayoutWidget id="admin.liveTools" widgetTitle="Live Tools">
+    {shows("admin.liveTools") && <PermissionGate anyOf={["players:kick-all","players:give-item","admin:motd:read","admin:broadcast","admin:map-chat","admin:announcements:read","admin:player-login-messages:read"]}><LayoutWidget id="admin.liveTools" widgetTitle="Live Tools">
       <div className="global-live-tools">
         <section className="live-player-actions" aria-labelledby="live-player-actions-title">
           <div className="live-player-action-row">
             <h4 id="live-player-actions-title" className="live-tool-section-title">Player Actions</h4>
-            <div className="action-line">
-              <button type="button" className="success" onClick={() => run(hydrateOnlinePlayers)}>Hydrate All</button>
-              <button type="button" className="danger" onClick={() => run(kickAllPlayers)}>Kick All</button>
-            </div>
+            <PermissionGate anyOf={["players:kick-all", "players:give-item"]}><div className="action-line">
+              <PermissionGate action="players:give-item"><button type="button" className="success" onClick={() => run(hydrateOnlinePlayers)}>Hydrate All</button></PermissionGate>
+              <PermissionGate action="players:kick-all"><button type="button" className="danger" onClick={() => run(kickAllPlayers)}>Kick All</button></PermissionGate>
+            </div></PermissionGate>
           </div>
           <InlineActionResult result={actionResult} resultKey="global" />
         </section>
         <nav className="live-tools-nav" aria-label="Live Tools Sections">
-          {LIVE_TOOL_GROUPS.filter(({ id }) => id !== "private" || canReadPrivateMessages).map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-pressed={liveTool === id}
+          {visibleLiveToolGroups.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-pressed={activeLiveTool === id}
             aria-controls={`live-tools-${id}`} onClick={() => setLiveTool(id)}>
             <Icon size={17} aria-hidden="true" />
             <span>{label}</span>
           </button>)}
         </nav>
-        <div className="live-tools-group" id="live-tools-private" hidden={liveTool !== "private"}>
-          <PlayerLoginMessages active={liveTool === "private"} onAccessDenied={hidePrivateMessages} />
+        <div className="live-tools-group" id="live-tools-private" hidden={activeLiveTool !== "private"}>
+          <PermissionGate action="admin:player-login-messages:read"><PlayerLoginMessages active={activeLiveTool === "private"} onAccessDenied={hidePrivateMessages} /></PermissionGate>
         </div>
-        <div className="live-tools-group" id="live-tools-announcements" hidden={liveTool !== "announcements"}>
+        <div className="live-tools-group" id="live-tools-announcements" hidden={activeLiveTool !== "announcements"}>
           <section className="live-announcements" aria-label="Announcements">
             <InlineActionResult result={actionResult} resultKey="message-of-the-day" />
             <InlineActionResult result={actionResult} resultKey="player-announcements" />
-            {announcementRow("motd", "Message of the Day", messageOfTheDay.message, motdStatus,
-              { checked: messageOfTheDay.enabled, label: "Message of the Day", disabled: !messageOfTheDayReady || messageOfTheDaySaving, onChange: (next) => run(() => toggleMessageOfTheDay(next)) },
+            {access.can("admin:motd:read") && announcementRow("motd", "Message of the Day", messageOfTheDay.message, motdStatus,
+              { checked: messageOfTheDay.enabled, label: "Message of the Day", disabled: !access.can("admin:motd:write") || !messageOfTheDayReady || messageOfTheDaySaving, onChange: (next) => run(() => toggleMessageOfTheDay(next)) },
               <>
                 <p className="muted">Private message shown {messageOfTheDayDeliveryDescription(messageOfTheDay.deliveryMode)}. Use <code>{"{playerName}"}</code> for the character's name.</p>
                 {messageOfTheDayStatus.lastScanError && <p className="danger-note">Last MOTD scan was interrupted: {messageOfTheDayStatus.lastScanAt ? new Date(messageOfTheDayStatus.lastScanAt).toLocaleString() : "time unavailable"} ({messageOfTheDayStatus.lastScanError}). It will retry automatically.</p>}
                 {messageOfTheDayStatus.lastAttemptAt && <p className={messageOfTheDayStatus.lastFailed > 0 ? "danger-note" : "muted"}>Last delivery attempt: {new Date(messageOfTheDayStatus.lastAttemptAt).toLocaleString()} — sent {messageOfTheDayStatus.lastSent}, failed {messageOfTheDayStatus.lastFailed}{messageOfTheDayStatus.lastError ? ` (${messageOfTheDayStatus.lastError})` : ""}.</p>}
-                <div className="live-field">
+                <PermissionFields writeAction="admin:motd:write"><div className="live-field">
                   <span className="live-field-label">Delivery</span>
                   <SegmentedControl name="live-motd-delivery" ariaLabel="Delivery" value={messageOfTheDay.deliveryMode} onChange={(value) => setMessageOfTheDay((current) => ({ ...current, deliveryMode: value }))} options={[{ value: "login", label: "Once Per Login" }, { value: "daily", label: "Once Per Day" }, { value: "map", label: "Every Map Transfer" }]} disabled={!messageOfTheDayReady} />
                 </div>
-                <label className="broadcast-message">Message<textarea rows={3} value={messageOfTheDay.message} disabled={!messageOfTheDayReady} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, message: event.target.value }))} placeholder="Message shown to players" /></label>
+                <label className="broadcast-message">Message<textarea rows={3} value={messageOfTheDay.message} disabled={!messageOfTheDayReady} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, message: event.target.value }))} placeholder="Message shown to players" /></label></PermissionFields>
                 <div className="broadcast-controls-row">
-                  <button disabled={!messageOfTheDayReady || messageOfTheDaySaving || !messageOfTheDayDirty} onClick={() => run(saveMessageOfTheDay)}>Save MOTD</button>
-                  <button disabled={!messageOfTheDayReady || messageOfTheDaySaving} onClick={() => run(restoreMessageOfTheDay)}>Restore Defaults</button>
+                  <PermissionGate action="admin:motd:write"><button disabled={!messageOfTheDayReady || messageOfTheDaySaving || !messageOfTheDayDirty} onClick={() => run(saveMessageOfTheDay)}>Save MOTD</button></PermissionGate>
+                  <PermissionGate action="admin:motd:write"><button disabled={!messageOfTheDayReady || messageOfTheDaySaving} onClick={() => run(restoreMessageOfTheDay)}>Restore Defaults</button></PermissionGate>
                 </div>
               </>)}
-            {announcementRow("join", "Join Message", playerAnnouncements.joinMessage, announcementStatus(playerAnnouncements.joinEnabled, "joinMessage"),
-              { checked: playerAnnouncements.joinEnabled, label: "Enable Join Announcements", disabled: playerAnnouncementsSaving, onChange: (next) => run(() => togglePlayerAnnouncement("joinEnabled", next)) },
+            {access.can("admin:announcements:read") && announcementRow("join", "Join Message", playerAnnouncements.joinMessage, announcementStatus(playerAnnouncements.joinEnabled, "joinMessage"),
+              { checked: playerAnnouncements.joinEnabled, label: "Enable Join Announcements", disabled: playerAnnouncementsSaving || !access.can("admin:announcements:write"), onChange: (next) => run(() => togglePlayerAnnouncement("joinEnabled", next)) },
               <>
-                <label className="broadcast-message">Join Message<textarea rows={2} disabled={playerAnnouncementsSaving} value={playerAnnouncements.joinMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_JOIN_MESSAGE} /></label>
+                <PermissionFields writeAction="admin:announcements:write"><label className="broadcast-message">Join Message<textarea rows={2} disabled={playerAnnouncementsSaving} value={playerAnnouncements.joinMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_JOIN_MESSAGE} /></label></PermissionFields>
                 <div className="broadcast-controls-row">
-                  <button disabled={playerAnnouncementsSaving || !playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
-                  <button disabled={playerAnnouncementsSaving} onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
+                  <PermissionGate action="admin:announcements:write"><button disabled={playerAnnouncementsSaving || !playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button></PermissionGate>
+                  <PermissionGate action="admin:announcements:write"><button disabled={playerAnnouncementsSaving} onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button></PermissionGate>
                 </div>
               </>)}
-            {announcementRow("leave", "Leave Message", playerAnnouncements.leaveMessage, announcementStatus(playerAnnouncements.leaveEnabled, "leaveMessage"),
-              { checked: playerAnnouncements.leaveEnabled, label: "Enable Leave Announcements", disabled: playerAnnouncementsSaving, onChange: (next) => run(() => togglePlayerAnnouncement("leaveEnabled", next)) },
+            {access.can("admin:announcements:read") && announcementRow("leave", "Leave Message", playerAnnouncements.leaveMessage, announcementStatus(playerAnnouncements.leaveEnabled, "leaveMessage"),
+              { checked: playerAnnouncements.leaveEnabled, label: "Enable Leave Announcements", disabled: playerAnnouncementsSaving || !access.can("admin:announcements:write"), onChange: (next) => run(() => togglePlayerAnnouncement("leaveEnabled", next)) },
               <>
-                <label className="broadcast-message">Leave Message<textarea rows={2} disabled={playerAnnouncementsSaving} value={playerAnnouncements.leaveMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_LEAVE_MESSAGE} /></label>
+                <PermissionFields writeAction="admin:announcements:write"><label className="broadcast-message">Leave Message<textarea rows={2} disabled={playerAnnouncementsSaving} value={playerAnnouncements.leaveMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_LEAVE_MESSAGE} /></label></PermissionFields>
                 <div className="broadcast-controls-row">
-                  <button disabled={playerAnnouncementsSaving || !playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
-                  <button disabled={playerAnnouncementsSaving} onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
+                  <PermissionGate action="admin:announcements:write"><button disabled={playerAnnouncementsSaving || !playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button></PermissionGate>
+                  <PermissionGate action="admin:announcements:write"><button disabled={playerAnnouncementsSaving} onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button></PermissionGate>
                 </div>
               </>)}
           </section>
         </div>
-        <div className="live-tools-group" id="live-tools-broadcasts" hidden={liveTool !== "broadcasts"}>
-          <section className="broadcast-line live-compose">
+        <div className="live-tools-group" id="live-tools-broadcasts" hidden={activeLiveTool !== "broadcasts"}>
+          <PermissionGate anyOf={["admin:broadcast", "admin:map-chat"]}><section className="broadcast-line live-compose">
             <h4 className="live-tool-section-title">Send Now</h4>
-            <SegmentedControl name="live-compose-style" ariaLabel="Send Now" value={composeStyle} onChange={setComposeStyle} options={[{ value: "broadcast", label: "Server Broadcast" }, { value: "mapChat", label: "Map Chat" }]} />
-            {composeStyle === "broadcast" ? <>
+            {canBroadcast && canMapChat && <SegmentedControl name="live-compose-style" ariaLabel="Send Now" value={composeStyle} onChange={setComposeStyle} options={[{ value: "broadcast", label: "Server Broadcast" }, { value: "mapChat", label: "Map Chat" }]} />}
+            {activeComposeStyle === "broadcast" ? <>
               <label className="broadcast-title">Broadcast Title<input value={broadcastDraft.title} onChange={(event) => setBroadcastDraft({ ...broadcastDraft, title: event.target.value })} placeholder="Title shown in-game" /></label>
               <label className="broadcast-message">Broadcast Body<textarea rows={3} value={broadcastDraft.body} onChange={(event) => setBroadcastDraft({ ...broadcastDraft, body: event.target.value })} placeholder="Message shown to online players" /></label>
               <div className="broadcast-controls-row">
                 <label className="inline-field">Duration Seconds<input type="number" min="1" max="3600" value={broadcastDraft.duration} onChange={(event) => setBroadcastDraft({ ...broadcastDraft, duration: event.target.value })} /></label>
-                <button disabled={sendNowPending} onClick={() => run(sendBroadcast)}>Send Broadcast</button>
+                <PermissionGate action="admin:broadcast"><button disabled={sendNowPending} onClick={() => run(sendBroadcast)}>Send Broadcast</button></PermissionGate>
                 <InlineActionResult result={actionResult} resultKey="broadcast" />
               </div>
             </> : <>
@@ -932,18 +956,18 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
               </select></label>
               <label className="broadcast-message">Message<textarea rows={3} value={mapChatDraft.body} onChange={(event) => setMapChatDraft({ ...mapChatDraft, body: event.target.value })} placeholder="Message shown in this map chat" /></label>
               <div className="broadcast-controls-row">
-                <button disabled={sendNowPending} onClick={() => run(sendMapChat)}>Send Message</button>
+                <PermissionGate action="admin:map-chat"><button disabled={sendNowPending} onClick={() => run(sendMapChat)}>Send Message</button></PermissionGate>
                 <InlineActionResult result={actionResult} resultKey="map-chat" />
               </div>
             </>}
-          </section>
-          <section className="broadcast-line map-chat-line">
+          </section></PermissionGate>
+          <PermissionGate action="admin:map-chat"><section className="broadcast-line map-chat-line">
             <ScheduledMapMessages mapOptions={mapChatOptions} confirmAction={confirmAction} onDelivery={() => loadHistory()} />
-          </section>
+          </section></PermissionGate>
         </div>
       </div>
-    </LayoutWidget>}
-    {shows("admin.schedule") && <LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
+    </LayoutWidget></PermissionGate>}
+    {shows("admin.schedule") && <PermissionGate anyOf={["server:write-config","server:write-credentials","server:restart"]}><LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
     <div className="playerAdmin_box admin-tools-section">
         {queueEntries.length > 0 && <div className="restart-queue-active">{queueEntries.map((entry) => {
           const restartAtMs = Number(entry.restartAt) || (queueNow + Math.max(0, Number(entry.remainingSeconds) || 0) * 1000);
@@ -965,13 +989,13 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
             <p className="muted">{subtext}</p>
             <KeyValueGrid items={[["Players Online", queuePlayersLabel], ["Warnings Sent", warningsSent], ["Requested By", entry.requestedBy || "Unknown"]]} />
             <div className="action-line schedule-action-line">
-              <button disabled={entry.status === "restarting"} onClick={() => restartQueueEntryNow(entry.id)}>Restart Now</button>
-              <button className="danger" disabled={entry.status === "restarting"} onClick={() => cancelQueueEntry(entry.id)}>Cancel Restart</button>
+              <PermissionGate action="server:restart"><button disabled={entry.status === "restarting"} onClick={() => restartQueueEntryNow(entry.id)}>Restart Now</button></PermissionGate>
+              <PermissionGate action="server:restart"><button className="danger" disabled={entry.status === "restarting"} onClick={() => cancelQueueEntry(entry.id)}>Cancel Restart</button></PermissionGate>
             </div>
           </div>;
         })}</div>}
         <div className="live-announcements restart-schedule-rows">
-          {scheduleRow("daily", "Daily Restart", dailySummary, dailyStatus,
+          {access.can("server:write-config") && scheduleRow("daily", "Daily Restart", dailySummary, dailyStatus,
             { checked: restartEnabled, label: "Service Status", disabled: scheduleLoading || scheduleSaving, onChange: (next) => run(() => saveSchedule(next)) },
             <>
               <KeyValueGrid items={[["Current Status", scheduleStatusLabel], ["Restart Time (Local Server Time)", toHourMinuteTime(restartScheduleValues.restart_time || restartTime)], ["In-Game Notice Before", `${restartNotifyMinutes} minutes`], ["Timer", scheduleDisplayTimerLabel]]} />
@@ -983,20 +1007,20 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
               </div>
             </>,
             scheduleResult && <span className={`inline-task-result result-${scheduleResult.status === "succeeded" ? "ok" : scheduleResult.status === "failed" ? "fail" : "running"}`}><strong className={scheduleResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(scheduleResult.title, scheduleResult.status === "running")}</strong></span>)}
-          {scheduleRow("queue", "Restart Queue", queueSummary, queueRowStatus,
-            { checked: queueEnabled, label: "Queue Status", disabled: queueLoading || queueSaving, onChange: (next) => run(() => saveRestartQueue(next)) },
+          {access.any(["server:restart", "server:write-config"]) && scheduleRow("queue", "Restart Queue", queueSummary, queueRowStatus,
+            { checked: queueEnabled, label: "Queue Status", disabled: queueLoading || queueSaving || !access.can("server:write-config"), onChange: (next) => run(() => saveRestartQueue(next)) },
             <>
               <p className="muted">When enabled and players are online, restart requests hold in a countdown queue with in-game warnings before the server cycles. Restarts requested while no players are online run immediately.</p>
               {!queueEntries.length && <KeyValueGrid items={[["Current Status", queueStatusLabel], ["Players Online", queuePlayersLabel], ["Active Queue", "None"], ["Default Countdown", queueDefaultCountdownLabel], ["Broadcast At", queueCheckpointsLabel], ["Settings Pending", deferredRestartPending.pending ? `Yes — ${deferredRestartPending.label || "settings"} awaiting restart` : "No"]]} />}
-              <div className="action-line schedule-action-line">
+              <PermissionGate action="server:write-config"><div className="action-line schedule-action-line">
                 <label className="compact-select schedule-notify-field">Default Countdown (Min)<input type="number" min="1" max="1440" step="1" disabled={queueSaving} value={queueCountdownMinutes} onChange={(event) => setQueueCountdownMinutes(event.target.value)} /></label>
                 <label className="compact-select schedule-checkpoints-field">Broadcast Checkpoints (Min)<input type="text" disabled={queueSaving} value={queueCheckpoints} onChange={(event) => setQueueCheckpoints(event.target.value)} placeholder="15, 10, 5, 1" /></label>
                 <button disabled={queueSaving || queueLoading} onClick={() => saveRestartQueue()}>Save Queue</button>
                 <button disabled={queueLoading || !queueSettings} onClick={() => setQueueMessagesOpen(true)}>Edit Messages</button>
-              </div>
+              </div></PermissionGate>
             </>,
             queueResult && <span className={`inline-task-result result-${queueResult.status === "succeeded" ? "ok" : queueResult.status === "failed" ? "fail" : "running"}`}><strong className={queueResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(queueResult.title, queueResult.status === "running")}</strong></span>)}
-          {scheduleRow("ipChange", "Restart On Public IP Change", ipChangeSummary, ipChangeRowStatus,
+          {access.can("server:write-credentials") && scheduleRow("ipChange", "Restart On Public IP Change", ipChangeSummary, ipChangeRowStatus,
             { checked: ipChangeEnabled, label: "IP Monitor", disabled: ipChangeLoading || ipChangeSaving, onChange: (next) => run(() => saveIpChangeRestart(next)) },
             <>
               <KeyValueGrid items={[["Current Status", ipChangeStatusLabel], ["Check Interval", `${ipChangeIntervalMinutes} minutes`], ["In-Game Notice", `${ipChangeNotifyMinutes} minutes`], ["Last Public IP", ipChangeValues.last_known_public_ip || "Unavailable"], ["Last Check", ipChangeValues.last_check || "Unavailable"], ["Last Restart", ipChangeValues.last_restart || "Unavailable"], ["Timer", ipChangeDisplayTimerLabel]]} />
@@ -1010,7 +1034,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
               </div>
             </>,
             ipChangeResult && <span className={`inline-task-result result-${ipChangeResult.status === "succeeded" ? "ok" : ipChangeResult.status === "failed" ? "fail" : "running"}`}><strong className={ipChangeResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(ipChangeResult.title, ipChangeResult.status === "running")}</strong></span>)}
-          {scheduleRow("shutdown", "Host Shutdown Protection", shutdownSummary, shutdownRowStatus,
+          {access.can("server:write-config") && scheduleRow("shutdown", "Host Shutdown Protection", shutdownSummary, shutdownRowStatus,
             { checked: shutdownProtectionEnabled, label: "Clean Stop", disabled: shutdownProtectionLoading || shutdownProtectionSaving, onChange: (next) => run(() => saveShutdownProtection(next)) },
             <>
               <KeyValueGrid items={[["Current Status", shutdownProtectionStatusLabel], ["Systemd Service", shutdownProtectionServiceLabel], ["Systemd Enabled", shutdownProtectionEnabledValue ? formatTimerStatus(shutdownProtectionEnabledValue) : "Not Installed"], ["Timeout", shutdownProtectionValues.timeout || "240 seconds"]]} />
@@ -1023,7 +1047,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
             </>,
             shutdownProtectionResult && <span className={`inline-task-result result-${shutdownProtectionResult.status === "succeeded" ? "ok" : shutdownProtectionResult.status === "failed" ? "fail" : "running"}`}><strong className={shutdownProtectionResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(shutdownProtectionResult.title, shutdownProtectionResult.status === "running")}</strong></span>)}
         </div>
-        {queueMessagesOpen && queueSettings && restartQueue?.defaults && <RestartMessagesModal
+        {access.can("server:write-config") && queueMessagesOpen && queueSettings && restartQueue?.defaults && <RestartMessagesModal
           messages={queueSettings.messages}
           defaults={restartQueue.defaults.messages}
           durationSec={queueSettings.broadcastDurationSec}
@@ -1034,43 +1058,43 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
           onClose={() => { setQueueMessagesOpen(false); setQueueMessagesError(""); }}
         />}
     </div>
-    </LayoutWidget>}
-    {shows("admin.transfer") && <LayoutWidget id="admin.transfer" widgetTitle="Character Transfer Settings">
+    </LayoutWidget></PermissionGate>}
+    {shows("admin.transfer") && <PermissionGate action="admin:transfer-settings:read"><LayoutWidget id="admin.transfer" widgetTitle="Character Transfer Settings">
     <div className="playerAdmin_box admin-tools-section">
         {transferDirty && <p className="dirty-note">Unsaved changes: Character Transfer Settings</p>}
         <p className="muted">Saving applies these transfer rules immediately without restarting Director or game maps. Settings are also saved for future starts.</p>
         {transferNeedsApply && !transferSaving && !transferDirty && <p className="dirty-note">Live settings are not confirmed. Save to apply the saved settings again.</p>}
         {transferSettings && <div className="character-transfer-grid">
           {transferBooleanRow("ShouldDeleteOriginCharactersDuringTransfers", "Delete origin character after transfer")}
-          <label className="character-transfer-row"><span>Incoming character transfer policy</span><select disabled={transferSaving} value={transferSettings.IncomingCharacterTransfers} onChange={(event) => updateTransferSetting("IncomingCharacterTransfers", Number(event.target.value))}>{transferPolicies.map((policy) => <option key={policy.value} value={policy.value}>{policy.label}</option>)}</select><span className="character-transfer-spacer" /></label>
+          <label className="character-transfer-row"><span>Incoming character transfer policy</span><select disabled={transferSaving || !access.can("admin:transfer-settings:write")} value={transferSettings.IncomingCharacterTransfers} onChange={(event) => updateTransferSetting("IncomingCharacterTransfers", Number(event.target.value))}>{transferPolicies.map((policy) => <option key={policy.value} value={policy.value}>{policy.label}</option>)}</select><span className="character-transfer-spacer" /></label>
           {transferBooleanRow("AcceptOutgoingCharacterTransfers", "Accept outgoing character transfers")}
-          <label className="character-transfer-row"><span>Export timeout, seconds</span><input type="number" min="1" step="1" disabled={transferSaving} value={transferSettings.ExportCharacterTimeout} onChange={(event) => updateTransferSetting("ExportCharacterTimeout", Number(event.target.value))} /><span className="character-transfer-spacer" /></label>
-          <label className="character-transfer-row"><span>Import timeout, seconds</span><input type="number" min="1" step="1" disabled={transferSaving} value={transferSettings.ImportCharacterTimeout} onChange={(event) => updateTransferSetting("ImportCharacterTimeout", Number(event.target.value))} /><span className="character-transfer-spacer" /></label>
+          <label className="character-transfer-row"><span>Export timeout, seconds</span><input type="number" min="1" step="1" disabled={transferSaving || !access.can("admin:transfer-settings:write")} value={transferSettings.ExportCharacterTimeout} onChange={(event) => updateTransferSetting("ExportCharacterTimeout", Number(event.target.value))} /><span className="character-transfer-spacer" /></label>
+          <label className="character-transfer-row"><span>Import timeout, seconds</span><input type="number" min="1" step="1" disabled={transferSaving || !access.can("admin:transfer-settings:write")} value={transferSettings.ImportCharacterTimeout} onChange={(event) => updateTransferSetting("ImportCharacterTimeout", Number(event.target.value))} /><span className="character-transfer-spacer" /></label>
           {transferBooleanRow("FreeToTransferCharactersFrom", "Free transfers from this server")}
           {transferBooleanRow("FreeToTransferCharactersTo", "Free transfers to this server")}
-          <label className="character-transfer-row"><span>Validate-before-import timeout, seconds</span><input type="number" min="1" step="1" disabled={transferSaving} value={transferSettings.ValidateBeforeImportCharacterTimeout} onChange={(event) => updateTransferSetting("ValidateBeforeImportCharacterTimeout", Number(event.target.value))} /><span className="character-transfer-spacer" /></label>
+          <label className="character-transfer-row"><span>Validate-before-import timeout, seconds</span><input type="number" min="1" step="1" disabled={transferSaving || !access.can("admin:transfer-settings:write")} value={transferSettings.ValidateBeforeImportCharacterTimeout} onChange={(event) => updateTransferSetting("ValidateBeforeImportCharacterTimeout", Number(event.target.value))} /><span className="character-transfer-spacer" /></label>
           {transferBooleanRow("ForceIsWorldClosed", "Force world closed")}
           {transferBooleanRow("ForceIsWorldClosingSoon", "Force world closing soon")}
         </div>}
         <div className="action-line schedule-action-line">
-          <button disabled={transferLoading || transferSaving || !transferSettings || (!transferDirty && !transferNeedsApply)} onClick={() => saveTransferSettings()}>Save</button>
-          <button disabled={transferLoading || transferSaving || !transferDefaults} onClick={() => restoreTransferDefaults()}>Restore Defaults</button>
+          <PermissionGate action="admin:transfer-settings:write"><button disabled={transferLoading || transferSaving || !transferSettings || (!transferDirty && !transferNeedsApply)} onClick={() => saveTransferSettings()}>Save</button></PermissionGate>
+          <PermissionGate action="admin:transfer-settings:write"><button disabled={transferLoading || transferSaving || !transferDefaults} onClick={() => restoreTransferDefaults()}>Restore Defaults</button></PermissionGate>
           {transferResult && <span className={`inline-task-result result-${transferResult.status === "succeeded" ? "ok" : transferResult.status === "failed" ? "fail" : "running"}`}>
             <strong className={transferResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(transferResult.title, transferResult.status === "running")}</strong>
           </span>}
         </div>
         {transferResult?.status === "failed" && transferResult.details && <p className="danger-note" role="alert">{transferResult.details}</p>}
     </div>
-    </LayoutWidget>}
-    {shows("admin.history") && <LayoutWidget id="admin.history" widgetTitle="Admin Command History">
+    </LayoutWidget></PermissionGate>}
+    {shows("admin.history") && <PermissionGate action="admin:history:read"><LayoutWidget id="admin.history" widgetTitle="Admin Command History">
     <div className="playerAdmin_box admin-tools-section admin-history-panel">
       <div className="admin-history-content">
-        {historyRows.length > 0 && <div className="action-row admin-history-actions"><button onClick={() => run(clearHistory)}>Clear</button></div>}
+        {historyRows.length > 0 && <div className="action-row admin-history-actions"><PermissionGate action="admin:history:clear"><button onClick={() => run(clearHistory)}>Clear</button></PermissionGate></div>}
         {historyRows.length ? <div className="admin-history-table"><DataTable rows={historyRows} columns={["time", "action", "target", "status", "summary"]} tableClassName="admin-history-grid" /></div> : <div className="admin-history-empty">Command history will appear here after an admin action runs.</div>}
         {history && <TechnicalDetails title="Advanced history output" text={history} />}
       </div>
     </div>
-    </LayoutWidget>}
+    </LayoutWidget></PermissionGate>}
   </LayoutZone>;
 }
 
