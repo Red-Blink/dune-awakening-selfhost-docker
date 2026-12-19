@@ -88,13 +88,17 @@ test("rejected application credentials produce an actionable callback page inste
   assert.doesNotMatch(JSON.stringify(owner), /synthetic-private-value|provider-private-diagnostic/);
   const login = oauthCallbackFailure(rejected);
   assert.equal(login.status, 400);
-  assert.match(login.message, /Console password/);
-  assert.doesNotMatch(login.message, /Change Application Credentials/);
+  // A visitor who is not signed in gets the generic page; the cause is in `operator` (#1785).
+  assert.doesNotMatch(login.message, /password|credentials|Settings/i);
+  assert.match(login.operator, /Change Application Credentials/);
   assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "identity", upstreamStatus: 401, statusCode: 502 }).status, 503, "identity failures must not be misclassified as a rejected client");
   assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "token", upstreamStatus: 400, statusCode: 502 }).reason, "discord_authorization_rejected");
   assert.equal(owner.title, "Discord Application Needs Updating");
-  assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "token", upstreamStatus: 400, statusCode: 502 }).title, "Discord Declined The Request");
-  assert.equal(oauthCallbackFailure({ statusCode: 502 }).title, "Discord Could Not Connect");
+  assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "token", upstreamStatus: 400, statusCode: 502 }, { setup: true }).title, "Discord Declined The Request");
+  assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "token", upstreamStatus: 400, statusCode: 502 }).title, "Sign In Could Not Be Completed");
+  assert.equal(oauthCallbackFailure({ statusCode: 502 }, { setup: true }).title, "Discord Could Not Connect");
+  assert.equal(oauthCallbackFailure({ statusCode: 502 }).title, "Sign In Could Not Be Completed");
+  assert.equal(oauthCallbackFailure({ statusCode: 502 }).kind, "incomplete");
 });
 
 test("token exchange: unreachable host yields tied-down error, not a throw", async () => {

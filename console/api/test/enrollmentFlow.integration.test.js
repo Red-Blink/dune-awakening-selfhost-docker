@@ -408,11 +408,23 @@ test("login on a console rolled back below the state's version says upgrade, nev
     const res = await api(port, "/api/auth/login", { body: { password: PASSWORD } });
     assert.equal(res.status, 503, "a state file from a newer console must fail closed");
     assert.ok(!cookieFrom(res), "no session cookie on the fail-closed path");
-    const { error } = await res.json();
-    assert.match(error, /NEWER console version/, "the operator must be told the console is behind, not the state");
-    assert.match(error, /upgrade the console/i);
+    const { error, reference } = await res.json();
+    // The visitor is told what it means (the console is behind, nothing to delete)
+    // without the file's path or the steps (#1785); those are in the log and the audit.
+    assert.match(error, /upgraded to a newer version/, "the visitor must be told the console is behind, not the state");
+    assert.match(error, /Nothing needs to be deleted/);
     assert.doesNotMatch(error, /remove it to re-enroll/,
       "this message must never carry the corrupt-file 'delete it' remedy -- the state here is valid");
+    assert.doesNotMatch(error, /runtime\/|console-second-factor|\.json/, "no file path before sign-in");
+    assert.match(reference, /^[A-Z]{4}-[A-Z]{4}$/);
+    assert.ok(error.includes(`Reference: ${reference}`));
+    const audited = readFileSync(join(genDir, "web-admin-audit.jsonl"), "utf8").trim().split("\n").map(JSON.parse)
+      .find((row) => row.detail?.ref === reference);
+    assert.ok(audited, "the audit log holds a row under the reference code");
+    assert.equal(audited.detail.reason, "second_factor_version");
+    assert.match(audited.detail.operator, /NEWER console version/);
+    assert.match(audited.detail.operator, /Do not delete runtime\/generated\/console-second-factor\.json/);
+    assert.match(console.logs(), new RegExp(`\\[sign-in ${reference}\\] .*NEWER console version`), "the console log holds the detail under the same code");
     assert.ok(existsSync(statePath), "the console must not have deleted or rewritten valid state");
   } finally {
     await stopProcess(console.child);

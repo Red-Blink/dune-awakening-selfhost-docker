@@ -11,6 +11,20 @@ import { fileURLToPath } from "node:url";
 import { signPayload } from "../src/integrations/discord/handoff.js";
 import { DEFAULT_POLICIES } from "../src/policy.js";
 
+// #1785: a page for a visitor who is not signed in carries no identifier, setting name,
+// path, tier name or administrator step, and shows a reference code.
+function assertPlainSignedOutPage(html, label = "page") {
+  const visible = html.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
+  for (const [pattern, what] of [
+    [/\d{15,}/, "a role-id-length digit string"], [/\bsettings?\b/i, "the word Settings"], [/password/i, "the word password"],
+    [/\blogs?\b/i, "the word log"], [/\bbot\b/i, "the word bot"], [/\b(?:owner|admin|moderator|player)\b/i, "an access tier name"],
+    [/DISCORD_|\.env\b|runtime\//, "a key name or a path"]
+  ]) assert.doesNotMatch(visible, pattern, `${label} must not contain ${what}: ${visible.replace(/\s+/g, " ")}`);
+  const ref = visible.match(/Reference: ([A-Z]{4}-[A-Z]{4})/);
+  assert.ok(ref, `${label} shows a reference code`);
+  return ref[1];
+}
+
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const repoRoot = dirname(dirname(apiRoot));
 const HOME_GUILD = "111111111111111111";
@@ -294,13 +308,15 @@ test("handoff configured but bot unreachable denies with the HTML error page -- 
     assert.equal(callback.status, 403, "handoff failure must deny -- never fall through to the bootstrap allowlist");
     assert.match(callback.headers.get("content-type") || "", /text\/html/);
     const body = await callback.text();
-    assert.match(body, /could not verify your current Discord role/i);
+    const handoffRef = assertPlainSignedOutPage(body, "handoff-down page");
+    assert.doesNotMatch(body, /companion|reachable|bot is running/i);
     assert.match(body, /href="\/"/, "error page must link back to sign-in");
     assert.ok(!callback.headers.getSetCookie().some((c) => c.startsWith("asc_session=")), "no session may be minted");
 
     const auditRows = readFileSync(join(tempDir, "runtime", "generated", "web-admin-audit.jsonl"), "utf8");
     assert.match(auditRows, /"auth\.handoff-denied"/, "denial must be recorded under auth.handoff-denied");
     assert.match(auditRows, /"reason":"unreachable"/, "audit row must carry the reason code");
+    assert.match(auditRows, new RegExp(`"auth\\.signed-out-page".*"ref":"${handoffRef}"`), "the audit log holds the page's reference code");
   } finally {
     await stopProcess(console.child);
     await closeDiscordServer(discordServer);
@@ -545,12 +561,13 @@ test("2FA gate: when set, an admin without Discord 2FA is refused and told why, 
     await waitForHealth(consolePort);
     const denied = await signInWithCode(consolePort, "admin");        // admin role, mfa_enabled false
     assert.equal(denied.status, 403);
-    assert.match(denied.body, /two-factor authentication on your Discord account/);
-    assert.match(denied.body, /admin access/);
+    assert.match(denied.body, /two-factor authentication turned on/);
+    assert.doesNotMatch(denied.body, /admin access|\badmin\b|\bowner\b/i, "the page does not name the access level that was denied (#1785)");
+    assert.match(denied.body, /Reference: [A-Z]{4}-[A-Z]{4}/);
     // The page matches the sign-in screen and names the cause (UI-5).
     assert.match(denied.body, /<h1>Two Factor Required<\/h1>/);
     assert.match(denied.body, /<title>Two Factor Required<\/title>/);
-    assert.match(denied.body, /User Settings, My Account/);
+    assertPlainSignedOutPage(denied.body, "two-factor page");
     assert.doesNotMatch(denied.body, /->|<script/i);
     assert.match(denied.body, /\/dune-docker-logo\.png/);
     assert.match(denied.body, /\/assets\/dune\/login_background\.png/);
@@ -1175,6 +1192,10 @@ test("repeatedly hitting the setup-purpose owner-session-gone failure trips the 
       const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner&state=${encodeURIComponent(state)}`, { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${state}` } });
       if (cb.status === 429) { limited = { at: i, retryAfter: cb.headers.get("retry-after") }; break; }
       assert.equal(cb.status, 403, `request ${i}: should fail as owner_session_gone, not something else`);
+      if (i === 0) {
+        const goneRef = assertPlainSignedOutPage(await cb.text(), "session-ended page");
+        assert.match(readFileSync(join(tempDir, "runtime", "generated", "web-admin-audit.jsonl"), "utf8"), new RegExp(`"reason":"owner_session_gone".*"ref":"${goneRef}"|"ref":"${goneRef}".*"reason":"owner_session_gone"`));
+      }
     }
     assert.ok(limited, "repeated owner-session-gone failures must trip the shared callback rate limiter, the same as every other failure branch");
     assert.ok(Number(limited.retryAfter) > 0, "429 must carry retry-after");
@@ -1341,6 +1362,7 @@ test("a callback already waiting on Discord cannot issue a session after Disable
       !(callback.headers.getSetCookie() || []).some((c) => c.startsWith("asc_session=")),
       "an in-flight callback must not issue a session after a concurrent Disable succeeded"
     );
+    assertPlainSignedOutPage(await callback.text(), "disabled-mid-sign-in page");
 
     // Confirm Discord sign-in is genuinely, immediately off -- not just that
     // this one callback happened to lose a race.
