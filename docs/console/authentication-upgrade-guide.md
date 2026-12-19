@@ -323,13 +323,18 @@ Settings section isn't there at all, that's the real problem: confirm you ran
 If it prints nothing, the compose file in your checkout predates this feature —
 update it.
 
-**After updating, sign-in says my two-factor state was written by a newer
-console.** You have rolled the console back to an older version than the one
-that last ran. Your state is fine; **do not delete it**. Update the console
-forward again and sign in normally.
+**Sign-in says it is not available and the console needs to be upgraded to
+a newer version.** The sign-in message gives no file name and ends with a
+reference code. The same code is in the console log and the audit log with the
+full text: the two-factor state was written by a newer console, so you have
+rolled the console back to an older version than the one that last ran. Your
+state is fine; **do not delete it**. Update the console forward again and sign
+in normally. (The Owner's Settings page lists the same fault once signed in.)
 
-**Sign-in says the two-factor state is unreadable.** The state file itself is
-damaged. Restore `runtime/generated/console-second-factor.json` from a backup,
+**Sign-in says it is not available right now, with a reference code.** Find the
+code in the console log or the audit log (`auth.login` row, `ref` field): the
+text under it says whether the two-factor state is unreadable or could not be
+saved. If it is unreadable, the state file itself is damaged. Restore `runtime/generated/console-second-factor.json` from a backup,
 or — if you have no backup — remove it and enable two-factor again from
 Settings, exactly as in Step 3.
 

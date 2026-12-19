@@ -595,6 +595,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     }
   }
   const config = (settings?.config as Record<string, unknown> | undefined) || {};
+  const signInFaults = settings?.signInFaults as { heading: string; recentLabel: string; conditions: { kind: string; text: string }[]; recent: { ref: string }[] } | undefined;
   const publicDirectory = (settings?.publicDirectory as PublicDirectorySettings | undefined) || {};
   const serverListingVisible = settings !== null && publicDirectory.available === true;
   const serverListingEnabled = publicDirectory.enabled === true;
@@ -856,6 +857,12 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     {serverListingError && <p className="error settings-server-listing-error">{serverListingError}</p>}
     {serverListingVisible && serverListingEnabled && publicDirectory.probeError &&
       <p className="error settings-server-listing-error">Server listing issue: {publicDirectory.probeError}</p>}
+    {/* Detail a signed-out visitor is not given (#1785). The wording comes from the API, so it is not a static interface phrase. */}
+    {signInFaults && (signInFaults.conditions.length > 0 || signInFaults.recent.length > 0) && <div className="settings-section-stack settings-sign-in-faults" role="status">
+      <p className="attention-text"><strong>{signInFaults.heading}</strong></p>
+      {signInFaults.conditions.map((item) => <p key={item.kind} className="attention-text">{item.text}</p>)}
+      {signInFaults.recent.length > 0 && <p className="muted">{signInFaults.recentLabel} {signInFaults.recent.map((item) => item.ref).join(", ")}</p>}
+    </div>}
     {(regeneratedCodes || secondFactorUnavailable) && <div className="settings-section-stack">
       {/* Rendered OUTSIDE the LayoutZone, so a saved layout cannot hide or
           collapse it, and OUTSIDE the secondFactorEnrolled gate. While these codes are on
