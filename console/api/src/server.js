@@ -11,7 +11,7 @@ import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
+import { loadConfig, publicConfig, publicConfigForTier, parseAllowedIps, resolvePorts } from "./config.js";
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
@@ -1130,7 +1130,7 @@ async function handleApi(req, res) {
     // from a normal one: without it the client treated the restricted session
     // as signed in and rendered a console where every route is 403.
     const info = {
-      ...publicConfig(config),
+      ...publicConfigForTier(config, session ? session.tier : "player"),
       discordSetupPendingRestart,
       discordOAuthConfigured: config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess,
       discordOAuthDisabled: config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess,

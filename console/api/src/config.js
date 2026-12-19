@@ -631,6 +631,20 @@ function getOrCreateSecret(path, bytes) {
   return value;
 }
 
+// What the sign-in state route returns to a signed-in session of a given tier
+// (#1802). The install directory and the bound host are for the Owner (and the
+// Owner's own two-factor setup session) only; the port numbers go to the staff
+// tiers whose Server Control pages draw them, and not to a player.
+export function publicConfigForTier(config, tier) {
+  const full = publicConfig(config);
+  const level = tier || "owner";
+  if (level === "owner" || level === "enroll") return full;
+  const { repoRoot, host, ...withoutHostDetails } = full;
+  if (level === "admin" || level === "moderator") return withoutHostDetails;
+  const { port, ports, ...forPlayer } = withoutHostDetails;
+  return forPlayer;
+}
+
 export function publicConfig(config) {
   return {
     appName: config.appName,
