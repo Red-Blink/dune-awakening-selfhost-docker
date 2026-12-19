@@ -949,14 +949,17 @@ async function tokenStatus(port, token) {
   return (await fetch(`http://127.0.0.1:${port}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${token}` } })).status;
 }
 
-async function withSharedToken(label, { confirmation = { status: "pending" }, nodeArgs = [] } = {}, check) {
+// roles: false leaves no role mapped, which is how the wizard's first step leaves
+// the adapter: an attempt that ends then switches it off again.
+async function withSharedToken(label, { confirmation = { status: "pending" }, nodeArgs = [], roles = true } = {}, check) {
   const port = await getFreePort();
   const startPort = await getFreePort();
   const statusPort = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), `auto-invite-routes-e2e-token-${label}-`));
   const env = {
     MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${startPort}/api/consoles/auto-invite/start`,
-    MENTAT_LINK_CONFIRMATION_STATUS_URL: `http://127.0.0.1:${statusPort}/api/consoles/auto-invite/confirmation-status`
+    MENTAT_LINK_CONFIRMATION_STATUS_URL: `http://127.0.0.1:${statusPort}/api/consoles/auto-invite/confirmation-status`,
+    ...(roles ? { DISCORD_PLAYER_ROLE_IDS: "111111111111111111" } : {})
   };
   let console_ = startConsole(port, tempDir, env, nodeArgs);
   const startService = await startFakeMentatLinkStart(startPort, { state: "token-state-value" });
@@ -1065,6 +1068,103 @@ test("a failed attempt on an already enabled adapter replaces the token it sent 
     await closeServer(mentatLink.server);
     rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+// --- What an attempt that ends without a connection leaves behind ---
+
+const abandonRoute = "/api/integrations/discord/hosted-bot/auto-invite/abandon";
+
+// The adapter as the wizard's first step leaves it, once the attempt is over:
+// off, no token, no choice, nothing marked as shared.
+async function assertSetupUndone({ port, tempDir, call, token }) {
+  assert.notEqual(await tokenStatus(port, token), 200, "the shared token must not work");
+  const settings = await (await call("/api/settings/discord-bot")).json();
+  assert.equal(settings.enabled, false);
+  assert.equal(settings.tokenConfigured, false);
+  assert.equal(settings.deploymentChoice, null);
+  assert.equal(existsSync(adapterTokenPath(tempDir)), false, "the token file must be deleted");
+  assert.doesNotMatch(readFileSync(join(tempDir, ".env"), "utf8"), /^DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED="?true"?$/m);
+}
+
+test("an attempt that fails on the hosted side switches off the adapter that the setup had enabled", async () => {
+  await withSharedToken("failed-undo", { roles: false }, async (ctx) => {
+    const { call, tempDir, token } = ctx;
+    const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=false&reason=discord_unreachable", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(complete.status, 200);
+    await assertSetupUndone(ctx);
+    assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
+    const disabled = auditRows(tempDir).filter((row) => row.action === "settings.discord-bot.disabled").map((row) => row.detail.reason);
+    assert.deepEqual(disabled, ["hosted_bot_attempt_unconfirmed"]);
+    assert.notEqual(await tokenStatus(ctx.port, token), 200);
+  });
+});
+
+test("an attempt that ends without a connection leaves an adapter with mapped roles enabled, with a new token", async () => {
+  await withSharedToken("failed-keeps-roles", {}, async ({ port, call, tempDir, token }) => {
+    await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=false&reason=denied", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(await tokenStatus(port, token), 401);
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.enabled, true);
+    assert.equal(settings.tokenConfigured, true);
+    assert.deepEqual(settings.roleIds.player, ["111111111111111111"]);
+    assert.equal(auditRows(tempDir).filter((row) => row.action === "settings.discord-bot.disabled").length, 0);
+  });
+});
+
+for (const status of ["denied", "owner_changed", "timed_out", "failed", "expired"]) {
+  test(`a confirmation status of ${status} switches off the adapter that the setup had enabled`, async () => {
+    await withSharedToken(`status-undo-${status}`, { roles: false, confirmation: { status } }, async (ctx) => {
+      const poll = await ctx.call(...confirmationPoll);
+      assert.equal(poll.status, 200);
+      assert.equal((await poll.json()).status, status);
+      await assertSetupUndone(ctx);
+    });
+  });
+}
+
+test("the page's report that an attempt was abandoned replaces the token and switches off what the setup enabled", async () => {
+  await withSharedToken("abandon", { roles: false }, async (ctx) => {
+    const res = await ctx.call(abandonRoute, { method: "POST", body: {} });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true });
+    await assertSetupUndone(ctx);
+    assert.deepEqual(replacementAudits(ctx.tempDir), ["hosted_bot_attempt_unconfirmed"]);
+    const row = auditRows(ctx.tempDir).filter((entry) => entry.action === "hosted-bot.auto-invite.abandon").at(-1);
+    assert.equal(row.detail.ok, true);
+    assert.equal(row.detail.tokenReplaced, true);
+  });
+});
+
+test("reporting an abandoned attempt twice changes nothing the second time", async () => {
+  await withSharedToken("abandon-twice", { roles: false }, async ({ call, tempDir }) => {
+    assert.equal((await (await call(abandonRoute, { method: "POST", body: {} })).json()).tokenReplaced, true);
+    const again = await call(abandonRoute, { method: "POST", body: {} });
+    assert.equal(again.status, 200);
+    assert.deepEqual(await again.json(), { ok: true, tokenReplaced: false });
+    assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
+  });
+});
+
+test("reporting an abandoned attempt leaves a confirmed connection and its token alone", async () => {
+  await withSharedToken("abandon-confirmed", { roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir }) => {
+    await call(...confirmationPoll);
+    const res = await call(abandonRoute, { method: "POST", body: {} });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false });
+    assert.equal(await tokenStatus(port, token), 200);
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.enabled, true);
+    assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
+    assert.deepEqual(replacementAudits(tempDir), []);
+  });
+});
+
+test("the abandon route needs a real session", async () => {
+  await withSharedToken("abandon-anonymous", {}, async ({ port, token }) => {
+    const res = await fetch(`http://127.0.0.1:${port}${abandonRoute}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(res.status, 401);
+    assert.equal(await tokenStatus(port, token), 200, "an anonymous caller must not end the attempt");
+  });
 });
 
 // --- Attempts the console never hears the end of ---

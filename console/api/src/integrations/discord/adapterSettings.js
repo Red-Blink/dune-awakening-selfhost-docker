@@ -211,12 +211,27 @@ const hostedBotConnected = () => Boolean(process.env[MANAGED_ENV_KEYS.hostedBotC
 // revokeUnconfirmedHostedBotToken: a connection attempt ended without a
 // confirmed connection, so the token it shared is replaced. An already
 // confirmed connection keeps its token.
+//
+// An adapter that only the hosted setup turned on (hosted choice, no role IDs
+// mapped, nothing connected) is switched off again, so the wizard starts over
+// at step 1 instead of showing a bot that is enabled but connected to nothing.
+// An adapter with roles mapped stays enabled: the operator set that up.
+// Returns { tokenReplaced, disabled }.
 export function revokeUnconfirmedHostedBotToken(config) {
   return withStateLock(async () => {
-    if (!hostedBotTokenShared() || hostedBotConnected()) return { tokenReplaced: false };
+    if (!hostedBotTokenShared() || hostedBotConnected()) return { tokenReplaced: false, disabled: false };
     await regenerateTokenNow(config);
-    return { tokenReplaced: true };
+    const disabled = enabledOnlyByHostedSetup(config);
+    if (disabled) await disableAdapterNow(config);
+    return { tokenReplaced: true, disabled };
   });
+}
+
+function enabledOnlyByHostedSetup(config) {
+  if (!discordAdapterEnabled(config)) return false;
+  if (normalizeDeploymentChoice(process.env[MANAGED_ENV_KEYS.deploymentChoice] || null) !== "hosted") return false;
+  const { playerRoleIds, moderatorRoleIds, adminRoleIds, ownerRoleIds } = discordRoleMappingFromEnv();
+  return playerRoleIds.length + moderatorRoleIds.length + adminRoleIds.length + ownerRoleIds.length === 0;
 }
 
 // Switching to self-hosted ends any hosted bot connection. A token the hosted

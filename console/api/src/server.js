@@ -451,7 +451,7 @@ const hostedBotOAuthPendingStates = createPendingStateStore();
 const hostedBotAutoInvitePendingStates = createAutoInvitePendingStateStore();
 let hostedBotAutoInviteStartInFlight = false;
 // Confirmation statuses that end a connection attempt without a connection.
-const HOSTED_BOT_ENDED_UNCONFIRMED = new Set(["denied", "owner_changed", "timed_out"]);
+const HOSTED_BOT_ENDED_UNCONFIRMED = new Set(["denied", "owner_changed", "timed_out", "failed", "expired"]);
 const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Regenerate Token to get a new one.";
 // How long a connection attempt may stay unconfirmed: the 20 minutes allowed
 // for the Discord sign-in, and again for the owner's confirmation, plus a margin.
@@ -3516,6 +3516,23 @@ async function handleApi(req, res) {
     // not say the attempt is over.
     if (HOSTED_BOT_ENDED_UNCONFIRMED.has(status)) await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"));
     return json(res, 200, { status, guildName: status === "confirmed" ? String(statusBody?.guildName || "") : undefined });
+  }
+
+  // The page's own report that an attempt ended without an answer from the
+  // hosted service: the Discord window was closed before it came back, or the
+  // wait for the owner's confirmation ran out. The console's own time limit
+  // (watchHostedBotAttempt) would end it too, but only minutes later and
+  // without the page knowing. Replaces the shared token like any other
+  // unconfirmed end, and does nothing once a connection is confirmed.
+  if (path === "/api/integrations/discord/hosted-bot/auto-invite/abandon" && req.method === "POST") {
+    if (hostedBotAutoInviteStartInFlight) {
+      audit(config, req, "hosted-bot.auto-invite.abandon", { ok: false, reason: "already_starting" });
+      return json(res, 409, { error: "A connection attempt is still starting. Try again in a moment." });
+    }
+    const tokenReplaced = await revokeAfterUnconfirmedAttempt(req);
+    res.setHeader("Set-Cookie", clearAutoInviteConfirmationIdCookie(config.secureCookies));
+    audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, tokenReplaced });
+    return json(res, 200, { ok: true, tokenReplaced });
   }
 
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
@@ -10597,8 +10614,10 @@ function auditHostedBotTokenReplaced(req, reason) {
 }
 
 async function revokeAfterUnconfirmedAttempt(req) {
-  const { tokenReplaced } = await revokeUnconfirmedHostedBotToken(config);
+  const { tokenReplaced, disabled } = await revokeUnconfirmedHostedBotToken(config);
   if (tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
+  // The adapter that the hosted setup had turned on is switched off again.
+  if (disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
   return tokenReplaced;
 }
 

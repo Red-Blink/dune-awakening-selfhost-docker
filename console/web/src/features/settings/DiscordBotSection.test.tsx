@@ -961,24 +961,77 @@ describe("DiscordBotSection", () => {
       expect(screen.getAllByText("Fleetyard").length).toBeGreaterThan(0);
     });
 
-    it("shows a distinct message and re-enables Start Again when the owner denies the request", async () => {
+    const ABANDON = "/api/integrations/discord/hosted-bot/auto-invite/abandon";
+    const SETTINGS_STATE = "/api/settings/discord-bot";
+
+    // Connects, then lets the confirmation poll answer `status`. Afterwards
+    // the console reports what it did on its own side: the adapter that the
+    // hosted setup turned on is off again.
+    async function endAttemptWithPollStatus(status: string) {
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       await reachStep1HostedBranch();
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
-
       mockApi.mockImplementation((path: string) => {
-        if (String(path).includes("confirmation-status")) return Promise.resolve({ status: "denied" } as never);
-        return Promise.resolve({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
+        if (String(path).includes("confirmation-status")) return Promise.resolve({ status } as never);
+        return Promise.resolve({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
       });
-
       vi.useFakeTimers();
       act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    }
 
-      expect(screen.getByText(/The server owner denied the request on Discord/i)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: /^Start Again$/i }));
+    for (const [status, reason] of [
+      ["denied", /The server owner denied the request on Discord/i],
+      ["owner_changed", /ownership changed on Discord/i],
+      ["timed_out", /didn't respond in time/i],
+      ["failed", /could not finish the connection/i],
+      ["expired", /request expired/i]
+    ] as const) {
+      it(`returns to step 1 with the next step named when the hosted service reports ${status}`, async () => {
+        await endAttemptWithPollStatus(status);
+
+        expect(screen.getByText(reason)).toBeInTheDocument();
+        // What the operator needs next, and what may be left behind.
+        expect(screen.getByText(/The bot token that was shared was replaced/i)).toBeInTheDocument();
+        expect(screen.getByText(/may already be in your Discord server/i)).toBeInTheDocument();
+        expect(screen.getByText(/Select Connect Bot to try again/i)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /^Connect Bot$/i })).not.toBeDisabled();
+        expect(screen.queryByText(/Request sent/i)).toBeNull();
+        expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+        expect(window.localStorage.getItem(CONFIRMATION_POLL_KEY)).toBeNull();
+        // The console saw the end itself, so the page does not report it again,
+        // and it reads the state the console left behind.
+        expect(mockPost).not.toHaveBeenCalledWith(ABANDON, expect.anything());
+        expect(mockApi.mock.calls.filter(([path]) => path === SETTINGS_STATE).length).toBeGreaterThan(1);
+      });
+    }
+
+    it("sends the wizard back from step 2 to step 1 when the attempt ends while the operator is already on a later step", async () => {
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      await reachStep1HostedBranch();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await screen.findByRole("button", { name: /Connecting…/i });
+      mockApi.mockImplementation((path: string) => {
+        if (String(path).includes("confirmation-status")) return Promise.resolve({ status: "failed" } as never);
+        return Promise.resolve({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
+      });
+      vi.useFakeTimers();
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
+      expect(screen.getByRole("heading", { name: "Access Roles" })).toBeInTheDocument();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+
+      expect(screen.queryByRole("heading", { name: "Access Roles" })).toBeNull();
+      expect(screen.getByText(/Select Connect Bot to try again/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^Connect Bot$/i })).toBeInTheDocument();
+    });
+
+    it("keeps waiting while the hosted service still reports the request as pending", async () => {
+      await endAttemptWithPollStatus("pending");
+      expect(screen.getByText(/Request sent. check Discord to confirm the connection/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Select Connect Bot to try again/i)).toBeNull();
     });
 
     it("gives up with an actionable message after the poll's own ~20-minute budget, without polling forever", async () => {
@@ -1008,6 +1061,9 @@ describe("DiscordBotSection", () => {
       // The 120th tick crosses the ~20-minute budget.
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
       expect(screen.getByText(/Didn't hear back in time/i)).toBeInTheDocument();
+      expect(screen.getByText(/Select Connect Bot to try again/i)).toBeInTheDocument();
+      // Only the page knows the wait ran out, so it tells the console.
+      expect(mockPost).toHaveBeenCalledWith("/api/integrations/discord/hosted-bot/auto-invite/abandon", {});
     }, 20000);
 
     it("persists the poll across an unmount/remount (accordion collapse/reopen) so it doesn't silently revert to idle mid-wait", async () => {
@@ -1108,7 +1164,10 @@ describe("DiscordBotSection", () => {
       expect(openerWhenNavigated).toBeNull();
     });
 
-    it("resets to idle, with no error, when the operator closes the popup before any outcome arrives (abandonment, not a failure)", async () => {
+    // The hosted service can fail after the operator approved on Discord. It
+    // shows its own error page in the popup, which the operator then closes, and
+    // the console hears nothing: the page must end the attempt itself.
+    it("ends the attempt, tells the console and returns to step 1 when the operator closes the popup before any outcome arrives", async () => {
       const fakePopup = { closed: false, close: vi.fn(), location: { href: "" } };
       vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
       // Fake timers are enabled only AFTER reaching step 1 -- reachStep1HostedBranch()
@@ -1118,14 +1177,69 @@ describe("DiscordBotSection", () => {
       await reachStep1HostedBranch();
       vi.useFakeTimers();
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
-      await act(async () => { await Promise.resolve(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(screen.getByRole("button", { name: /Connecting…/i })).toBeInTheDocument();
 
       fakePopup.closed = true;
-      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(500 + 1500); });
 
-      expect(screen.getByRole("button", { name: /^Connect Bot$/i })).toBeInTheDocument();
+      expect(mockPost).toHaveBeenCalledWith("/api/integrations/discord/hosted-bot/auto-invite/abandon", {});
+      expect(screen.getByRole("button", { name: /^Connect Bot$/i })).not.toBeDisabled();
+      expect(screen.getByText(/The Discord window was closed before the connection finished/i)).toBeInTheDocument();
+      expect(screen.getByText(/Select Connect Bot to try again/i)).toBeInTheDocument();
       expect(screen.queryByText(/Could not connect/i)).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("still returns to step 1 when the console cannot be told that the popup was closed", async () => {
+      const fakePopup = { closed: false, close: vi.fn(), location: { href: "" } };
+      vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
+      await reachStep1HostedBranch();
+      mockPost.mockImplementation((path: string) => {
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/abandon") return Promise.reject(new Error("offline"));
+        return Promise.resolve({ ok: true });
+      });
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      fakePopup.closed = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(500 + 1500); });
+
+      expect(screen.getByText(/Select Connect Bot to try again/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Connect Bot$/i })).not.toBeDisabled();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("does not end the attempt when the outcome arrives just after the popup closed itself", async () => {
+      const fakePopup = { closed: false, close: vi.fn(), location: { href: "" } };
+      vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
+      await reachStep1HostedBranch();
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      // The return page posts its outcome and closes itself a moment later.
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      fakePopup.closed = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(500 + 1500 + 500); });
+
+      expect(mockPost).not.toHaveBeenCalledWith("/api/integrations/discord/hosted-bot/auto-invite/abandon", expect.anything());
+      expect(screen.getByText(/Request sent. check Discord to confirm the connection/i)).toBeInTheDocument();
+    });
+
+    it("re-reads the console's state after a failed outcome, which has already replaced the token", async () => {
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      await reachStep1HostedBranch();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await screen.findByRole("button", { name: /Connecting…/i });
+      const readsBefore = mockApi.mock.calls.filter(([path]) => path === "/api/settings/discord-bot").length;
+
+      act(() => { finishInPopup({ ok: false, reason: "discord_unreachable" }); });
+
+      await screen.findByText(/Could not reach Discord/i);
+      await waitFor(() => expect(mockApi.mock.calls.filter(([path]) => path === "/api/settings/discord-bot").length).toBeGreaterThan(readsBefore));
     });
 
     it("shows a click-through link when the popup is blocked by the browser", async () => {

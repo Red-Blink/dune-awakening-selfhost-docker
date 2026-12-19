@@ -14,7 +14,9 @@ import {
   discordAdminRoleIdsChanged,
   persistHostedBotConnectedGuild,
   clearHostedBotConnectedGuild,
-  setDeploymentChoice
+  setDeploymentChoice,
+  markHostedBotTokenShared,
+  revokeUnconfirmedHostedBotToken
 } from "../src/integrations/discord/adapterSettings.js";
 import { readDiscordBotApiToken } from "../src/integrations/discord/routes.js";
 
@@ -821,4 +823,68 @@ test("switching to self-hosted replaces the token of a connection recorded witho
   await persistHostedBotConnectedGuild(config, { guildId: "111111111111111111", guildName: "Fleetyard" });
   assert.deepEqual(await setDeploymentChoice(config, "self-hosted"), { ok: true, tokenReplaced: true });
   assert.notEqual(readDiscordBotApiToken(config), token);
+});
+
+// --- An attempt ends without a confirmed connection ---
+
+function clearHostedEnv() {
+  clearAdapterEnv();
+  for (const key of ["DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED", "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID", "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME", "DISCORD_PLAYER_ROLE_IDS", "DISCORD_OBSERVER_ROLE_IDS", "DISCORD_MODERATOR_ROLE_IDS", "DISCORD_ADMIN_ROLE_IDS", "DISCORD_OWNER_ROLE_IDS"]) delete process.env[key];
+}
+
+async function sharedHostedSetup(roleIds = {}, choice = "hosted") {
+  clearHostedEnv();
+  const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-unconfirmed-")) };
+  const { token } = await enableDiscordBotAdapter(config, roleIds, { deploymentChoice: choice });
+  await markHostedBotTokenShared(config);
+  return { config, token };
+}
+
+test("an unconfirmed attempt replaces the shared token and switches off an adapter that only the hosted setup enabled", async () => {
+  const { config, token } = await sharedHostedSetup();
+  const result = await revokeUnconfirmedHostedBotToken(config);
+  assert.deepEqual(result, { tokenReplaced: true, disabled: true });
+  const state = readDiscordBotSettingsState(config);
+  assert.equal(state.enabled, false);
+  assert.equal(state.tokenConfigured, false);
+  assert.equal(state.deploymentChoice, null);
+  assert.equal(readDiscordBotApiToken(config), "");
+  assert.notEqual(readDiscordBotApiToken(config), token);
+  assert.equal(existsSync(join(config.repoRoot, "runtime", "secrets", "discord-adapter-token.txt")), false);
+  assert.equal(process.env.DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED, "");
+  assert.doesNotMatch(readFileSync(join(config.repoRoot, ".env"), "utf8"), /^DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED="?true"?$/m);
+});
+
+test("an unconfirmed attempt replaces the token but keeps an adapter with mapped roles enabled", async () => {
+  const { config, token } = await sharedHostedSetup({ player: ["111111111111111111"] });
+  const result = await revokeUnconfirmedHostedBotToken(config);
+  assert.deepEqual(result, { tokenReplaced: true, disabled: false });
+  const state = readDiscordBotSettingsState(config);
+  assert.equal(state.enabled, true);
+  assert.equal(state.tokenConfigured, true);
+  assert.deepEqual(state.roleIds.player, ["111111111111111111"]);
+  assert.notEqual(readDiscordBotApiToken(config), token);
+});
+
+test("an unconfirmed attempt does not switch off an adapter that was chosen as self-hosted", async () => {
+  const { config } = await sharedHostedSetup({}, "self-hosted");
+  assert.deepEqual(await revokeUnconfirmedHostedBotToken(config), { tokenReplaced: true, disabled: false });
+  assert.equal(readDiscordBotSettingsState(config).enabled, true);
+});
+
+test("an unconfirmed attempt does nothing once a connection is confirmed", async () => {
+  const { config, token } = await sharedHostedSetup();
+  await persistHostedBotConnectedGuild(config, { guildId: "111111111111111111", guildName: "Fleetyard" });
+  assert.deepEqual(await revokeUnconfirmedHostedBotToken(config), { tokenReplaced: false, disabled: false });
+  assert.equal(readDiscordBotSettingsState(config).enabled, true);
+  assert.equal(readDiscordBotApiToken(config), token);
+});
+
+test("an unconfirmed attempt does nothing when the token was never shared", async () => {
+  clearHostedEnv();
+  const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-never-shared-end-")) };
+  const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted" });
+  assert.deepEqual(await revokeUnconfirmedHostedBotToken(config), { tokenReplaced: false, disabled: false });
+  assert.equal(readDiscordBotSettingsState(config).enabled, true);
+  assert.equal(readDiscordBotApiToken(config), token);
 });

@@ -113,6 +113,24 @@ function openBotInviteWindow(clientId: string, onReturn: () => void) {
 // the outcome of a connection attempt on.
 const AUTO_INVITE_CHANNEL = "hosted-bot-auto-invite";
 
+// How long a closed Discord window may still be followed by an outcome before
+// the attempt is treated as abandoned.
+const POPUP_CLOSED_GRACE_MS = 1500;
+
+type EndedAttempt = "denied" | "owner_changed" | "timed_out" | "failed" | "expired" | "gave_up" | "abandoned";
+const ENDED_ATTEMPT_REASON: Record<EndedAttempt, string> = {
+  denied: "The server owner denied the request on Discord.",
+  owner_changed: "This server's ownership changed on Discord since the request was sent.",
+  timed_out: "The server owner didn't respond in time.",
+  failed: "The hosted bot service could not finish the connection.",
+  expired: "The connection request expired.",
+  gave_up: "Didn't hear back in time.",
+  abandoned: "The Discord window was closed before the connection finished."
+};
+// The next step is named, and so is what an ended attempt can leave behind: the
+// hosted bot service adds the bot to the server before it connects it.
+const ENDED_ATTEMPT_NEXT_STEP = "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+
 type Choice = "hosted" | "self-hosted" | null;
 type Phase = "loading" | "disabled" | "enabled" | "failed";
 // The first-time setup wizard's own step, independent of Phase above.
@@ -344,10 +362,10 @@ function DiscordBotSectionContent() {
   // The confirmation-status poll's own elapsed-time-aware wait copy. Ticks
   // once per poll interval while a poll is active.
   const [confirmationPollElapsedMs, setConfirmationPollElapsedMs] = useState(0);
-  // The poll's own terminal outcome, distinct from autoInviteStatus's
-  // "waiting-for-owner" (which only ever means "request sent," never
-  // "confirmed"). Drives the wizard auto-advance and status-specific copy.
-  const [confirmationPollOutcome, setConfirmationPollOutcome] = useState<"" | "denied" | "owner_changed" | "timed_out" | "gave_up">("");
+  // Why the last connection attempt ended without a connection, and what to do
+  // next. Shown on the wizard's first step, where an ended attempt sends the
+  // operator back (see endAttempt() below).
+  const [attemptEndedMessage, setAttemptEndedMessage] = useState("");
   // A real backend request can still be outstanding on mentat's side even
   // after the operator clicks "Start over" (which only resets the VISIBLE
   // autoInviteStatus back to "idle" client-side; there is no cancel
@@ -405,7 +423,7 @@ function DiscordBotSectionContent() {
         setAutoInviteStatus("waiting-for-owner");
         setAutoInviteReclaimed(Boolean(data.result.reclaimed));
         setAutoInviteBlockUntil(Date.now() + AUTO_INVITE_BLOCK_MS);
-        setConfirmationPollOutcome("");
+        setAttemptEndedMessage("");
         setConfirmationPollElapsedMs(0);
         // confirmationId arrives here in the popup's own broadcast. The
         // popup itself is gone ~1.2s after loading, so this is the only
@@ -425,6 +443,9 @@ function DiscordBotSectionContent() {
       } else {
         setAutoInviteStatus("failed");
         setAutoInviteFailureReason(data.result.reason || "");
+        // The console has already replaced the token and switched off what the
+        // setup had enabled: show that, and start the wizard over.
+        void syncAfterEndedAttempt();
       }
     };
     return () => channel.close();
@@ -434,15 +455,22 @@ function DiscordBotSectionContent() {
   // ever arrives (normal abandonment, not a failure) --
   // the channel listener above can't distinguish "still working" from
   // "gave up," so this is the only signal for that case.
+  //
+  // The hosted service can also fail after the operator has approved on Discord
+  // (it shows its own error page in the popup, which is then closed by hand),
+  // and the console hears nothing from that either. A closed popup therefore
+  // ends the attempt: the grace period lets an outcome that was posted just
+  // before the popup closed arrive first, and a status change cancels it.
   useEffect(() => {
     if (autoInviteStatus !== "awaiting-popup") return undefined;
+    let graceTimer: number | undefined;
     const timer = window.setInterval(() => {
       if (autoInvitePopupRef.current?.closed) {
         window.clearInterval(timer);
-        setAutoInviteStatus((prev) => (prev === "awaiting-popup" ? "idle" : prev));
+        graceTimer = window.setTimeout(() => { void endAttempt("abandoned", { notifyServer: true }); }, POPUP_CLOSED_GRACE_MS);
       }
     }, 500);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); window.clearTimeout(graceTimer); };
   }, [autoInviteStatus]);
 
   // The completion-signal poll itself. Without it, "waiting-for-owner"
@@ -484,6 +512,7 @@ function DiscordBotSectionContent() {
           setAutoInviteBlockUntil(null);
           setConnectedGuildName(result.guildName || "");
           setConnectedViaAutoInvite(true);
+          setAttemptEndedMessage("");
           // Don't yank the operator away from the "Advanced" fallback form
           // if they have it open.
           if (wizardStep === 1 && !advancedDetailsRef.current?.open) {
@@ -491,12 +520,11 @@ function DiscordBotSectionContent() {
           }
           return;
         }
-        if (result.status === "denied" || result.status === "owner_changed" || result.status === "timed_out") {
+        if (result.status === "denied" || result.status === "owner_changed" || result.status === "timed_out" || result.status === "failed" || result.status === "expired") {
+          // The console has already replaced the token (server.js).
           stopped = true;
           window.clearInterval(interval);
-          persistConfirmationPoll(null);
-          setAutoInviteBlockUntil(null);
-          setConfirmationPollOutcome(result.status);
+          void endAttempt(result.status, { notifyServer: false });
           return;
         }
         // "pending" or "not_found" (the latter only past mentat's own
@@ -520,13 +548,44 @@ function DiscordBotSectionContent() {
       if (Date.now() >= deadline) {
         stopped = true;
         window.clearInterval(interval);
-        persistConfirmationPoll(null);
-        setAutoInviteBlockUntil(null);
-        setConfirmationPollOutcome("gave_up");
+        void endAttempt("gave_up", { notifyServer: true });
       }
     }, CONFIRMATION_POLL_INTERVAL_MS);
     return () => { stopped = true; window.clearInterval(interval); };
   }, [autoInviteStatus, wizardStep]);
+
+  // The page's side of an attempt that ended without a confirmed connection.
+  // The console has replaced the shared token and switched off an adapter that
+  // only this setup had turned on; this reloads that state and sends the wizard
+  // back to its first step, which names what to do next.
+  async function syncAfterEndedAttempt() {
+    try {
+      await refresh({ preserveInputs: true });
+    } catch {
+      setError(LOAD_ERROR);
+    }
+    setWizardStep(1);
+  }
+
+  // An attempt ended with no connection: denied, expired, failed on the hosted
+  // side, not answered in time, or abandoned (the Discord window was closed).
+  // notifyServer is for the ends the console cannot see by itself.
+  async function endAttempt(outcome: EndedAttempt, { notifyServer }: { notifyServer: boolean }) {
+    persistConfirmationPoll(null);
+    setAutoInviteBlockUntil(null);
+    setAutoInviteStatus("idle");
+    setConnectedViaAutoInvite(false);
+    setAutoInvitePopupBlockedUrl(null);
+    setAttemptEndedMessage(`${ENDED_ATTEMPT_REASON[outcome]} ${ENDED_ATTEMPT_NEXT_STEP}`);
+    if (notifyServer) {
+      try {
+        await discordHostedBotApi.abandonAutoInvite();
+      } catch {
+        // The console ends the attempt by itself once its own time limit is up.
+      }
+    }
+    await syncAfterEndedAttempt();
+  }
 
   function autoInviteFailureMessage(reason: string) {
     switch (reason) {
@@ -543,6 +602,7 @@ function DiscordBotSectionContent() {
     setSubmitting(true);
     setError("");
     setAutoInvitePopupBlockedUrl(null);
+    setAttemptEndedMessage("");
     // Clear any previous failed-attempt state before a retry. Otherwise a
     // first attempt that failed, followed by a second attempt whose popup
     // gets blocked, would render both the old failure message AND the new
@@ -1030,17 +1090,6 @@ function DiscordBotSectionContent() {
   // screen, covering both bot-install and ownership verification.
   // Shared between wizard step 1 and the enabled-phase management view,
   // same convention as renderHostedBotConnection() below.
-  function confirmationPollOutcomeMessage(outcome: "denied" | "owner_changed" | "timed_out" | "gave_up") {
-    // Distinct copy per terminal status: never collapse meaningfully
-    // different outcomes into one generic message.
-    switch (outcome) {
-      case "denied": return "The server owner denied the request on Discord. Click Start Again to try again.";
-      case "owner_changed": return "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.";
-      case "timed_out": return "The server owner didn't respond in time. Click Start Again to try again.";
-      case "gave_up": return "Didn't hear back in time. Check Discord directly, or click Start Again to try again.";
-    }
-  }
-
   // The hosted bot service's endpoints have no built-in default: while the
   // console has none, the hosted actions would only be refused, so they are
   // replaced by a plain note (the self-hosted choice is not affected).
@@ -1051,14 +1100,6 @@ function DiscordBotSectionContent() {
       return <p className="muted" role="status">The hosted bot service is not configured on this console.</p>;
     }
     if (autoInviteStatus === "waiting-for-owner") {
-      if (confirmationPollOutcome) {
-        return (
-          <div className="settings-auto-invite-waiting" role="status">
-            <p>{confirmationPollOutcomeMessage(confirmationPollOutcome)}</p>
-            <button type="button" onClick={() => { persistConfirmationPoll(null); setAutoInviteStatus("idle"); setConfirmationPollOutcome(""); }}>Start Again</button>
-          </div>
-        );
-      }
       // Elapsed-time-aware copy so a wait that can genuinely run up to ~20
       // minutes doesn't look identical to "silently broken" (a static,
       // unchanging message would).
@@ -1092,6 +1133,7 @@ function DiscordBotSectionContent() {
     }
     return (
       <div className="settings-auto-invite">
+        {attemptEndedMessage && <p className="settings-auto-invite-ended" role="status">{attemptEndedMessage}</p>}
         <p className="muted">Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.</p>
         <PermissionGate action="settings:discord-bot-hosted-oauth"><button type="button" disabled={submitting || autoInviteStatus === "awaiting-popup"} onClick={() => { void handleStartAutoInvite(); }}>
           {autoInviteStatus === "awaiting-popup" ? "Connecting…" : "Connect Bot"}
