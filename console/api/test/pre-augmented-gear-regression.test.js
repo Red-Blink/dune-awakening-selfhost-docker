@@ -56,6 +56,9 @@ function fakePlayerDb(calls, { templateId = WEAPON_SWORD, augmentedStats, slotNa
         ]);
         return { rows: requested.map((id, index) => known.get(id) || augmentRollRow(id, 100 + index)) };
       }
+      if (text.includes("select distinct inv.id as inventory_id") && text.includes("inv.inventory_type = 0")) {
+        return { rows: [{ inventory_id: 7, actor_id: values[0], max_item_count: 30, max_item_volume: 0 }] };
+      }
       if (text.includes("where actor_id = $1 and inventory_type = 0")) return { rows: [{ id: 7, actor_id: 123, max_item_count: 30, max_item_volume: 0 }] };
       if (text.includes("where actor_id = $1") && text.includes("order by id") && text.includes("from dune.inventories")) return { rows: [{ id: 7, actor_id: 123, max_item_count: 30, max_item_volume: 0 }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };

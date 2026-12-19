@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fillItemToStorage, giveItemToStorage } from "../src/duneDb.js";
+import { fillItemToStorage, giveItemToStorage, queueBaseDelete, queueVehicleDelete } from "../src/duneDb.js";
 import { pgTransactionalDb } from "../test-support/pgIntegrationDb.js";
 import { INJECTED, failingOnInsert } from "../test-support/failingInsertDb.js";
-import { CHEST, ENTITY_ID, withBaseContainerDatabase } from "../test-support/baseContainerFixture.js";
+import { BUILDING_ACTOR, CLAIM_ACTOR, CHEST, ENTITY_ID, withBaseContainerDatabase } from "../test-support/baseContainerFixture.js";
 
-// The Storage give and fill pick the inventory of an actor, tell the caller what they picked, and can be
-// told what to expect. Real PostgreSQL on the shared base-container fixture, plus vehicles.
+// Give and Fill must resolve one valid destination before writing. Real PostgreSQL on
+// the shared base-container fixture, plus vehicles.
 //
 // The case behind the first tests: a vehicle's actor owns several inventories. The cargo hold is inventory_type 0; the
 // per-component holds are inventory_type NULL with no capacity (see vehicleStorageFixture.js, transcribed from a real dump).
@@ -20,7 +23,7 @@ const COMPONENT_HOLDS = [95001, 95002]; // inventory_type NULL, lower ids than t
 const CARGO_HOLD = 95009; // inventory_type 0
 const ONLY_COMPONENTS_VEHICLE = 9501;
 const TWO_CARGO_VEHICLE = 9502;
-const LOOSE_CHEST = CHEST * 10; // an actor id equal to the chest's INVENTORY id: the id that is valid both ways
+const SECOND_CHEST = CHEST + 20;
 
 function withDatabase(t, run, { inventoryType = true } = {}) {
   return withBaseContainerDatabase(t, {
@@ -29,16 +32,15 @@ function withDatabase(t, run, { inventoryType = true } = {}) {
   }, async (pool) => {
     await pool.query("alter table dune.items add column if not exists volume_override real");
     await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
-    await pool.query("alter table dune.actors add column if not exists class text");
+    await pool.query("alter table dune.actors add column state text");
     if (inventoryType) await pool.query("alter table dune.inventories add column inventory_type integer");
     await pool.query(`
       create table dune.vehicles (id bigint primary key references dune.actors(id) on delete cascade);
-      insert into dune.actors (id, map, partition_id, class) values
-        (${VEHICLE}, 'HaggaBasin', 3, 'BP_Buggy_C'),
-        (${ONLY_COMPONENTS_VEHICLE}, 'HaggaBasin', 3, 'BP_Buggy_C'),
-        (${TWO_CARGO_VEHICLE}, 'HaggaBasin', 3, 'BP_Buggy_C');
+      insert into dune.actors (id, map, partition_id) values
+        (${VEHICLE}, 'HaggaBasin', 3),
+        (${ONLY_COMPONENTS_VEHICLE}, 'HaggaBasin', 3),
+        (${TWO_CARGO_VEHICLE}, 'HaggaBasin', 3);
       insert into dune.vehicles (id) values (${VEHICLE}), (${ONLY_COMPONENTS_VEHICLE}), (${TWO_CARGO_VEHICLE});
-      insert into dune.permission_actor (actor_id, actor_name) values (${VEHICLE}, 'Sandy Buggy'), (${CHEST}, 'Ore Locker');
     `);
     if (inventoryType) {
       await pool.query(`
@@ -58,14 +60,12 @@ function withDatabase(t, run, { inventoryType = true } = {}) {
           (${CARGO_HOLD}, ${VEHICLE}, 20, 2000);
       `);
     }
-    // A second chest at the same base whose ACTOR id equals the first chest's INVENTORY id. A bare integer cannot say which
-    // of the two it means; the typed target must say what it resolved to.
+    // An additional chest at the same base for ambiguous inventory tests.
     await pool.query(`
-      insert into dune.actors (id, map, partition_id) values (${LOOSE_CHEST}, 'HaggaBasin', 3);
-      insert into dune.placeables (id, owner_entity_id, building_type) values (${LOOSE_CHEST}, ${ENTITY_ID}, 'storagecontainer_placeable');
+      insert into dune.actors (id, map, partition_id) values (${SECOND_CHEST}, 'HaggaBasin', 3);
+      insert into dune.placeables (id, owner_entity_id, building_type) values (${SECOND_CHEST}, ${ENTITY_ID}, 'storagecontainer_placeable');
       insert into dune.inventories (id, actor_id, max_item_count${inventoryType ? ", inventory_type" : ""})
-        values (${LOOSE_CHEST * 10 + 1}, ${LOOSE_CHEST}, 30${inventoryType ? ", 0" : ""});
-      insert into dune.permission_actor (actor_id, actor_name) values (${LOOSE_CHEST}, 'Dump Box');
+        values (${SECOND_CHEST * 10 + 1}, ${SECOND_CHEST}, 30${inventoryType ? ", 0" : ""});
     `);
     return run(pool, await allRows(pool));
   });
@@ -75,8 +75,8 @@ const rowsIn = async (pool, inventoryId) => Number((await pool.query("select cou
 const allRows = async (pool) => Number((await pool.query("select count(*) as n from dune.items")).rows[0].n);
 const GIVE = { templateId: "ScrapMetal", quantity: 5 };
 const MODES = [
-  ["give", (db, id, options, request = GIVE) => giveItemToStorage(db, id, request, options)],
-  ["fill", (db, id, options, request = GIVE) => fillItemToStorage(db, REPO_ROOT, id, request, options)]
+  ["give", (db, id, repoRoot = REPO_ROOT, request = GIVE) => giveItemToStorage(db, id, request, repoRoot)],
+  ["fill", (db, id, repoRoot = REPO_ROOT, request = GIVE) => fillItemToStorage(db, repoRoot, id, request)]
 ];
 const THREE_STACKS = { templateId: "ScrapMetal", quantity: 1200 }; // stack size 500: three rows
 
@@ -135,48 +135,7 @@ for (const [mode, run] of MODES) {
     }, { inventoryType: false });
   });
 
-  test(`real PostgreSQL: the Storage ${mode} says what it resolved: the actor, its kind, name and class`, async (t) => {
-    await withDatabase(t, async (pool) => {
-      const db = pgTransactionalDb(pool);
-      const vehicle = await run(db, VEHICLE);
-      assert.deepEqual(vehicle.target, { actorId: String(VEHICLE), kind: "vehicle", name: "Sandy Buggy", class: "BP_Buggy_C" });
-      const chest = await run(db, CHEST);
-      assert.deepEqual(chest.target, { actorId: String(CHEST), kind: "placeable", name: "Ore Locker", class: "storagecontainer_placeable" });
-    });
-  });
 
-  test(`real PostgreSQL: the Storage ${mode} writes to the ACTOR a bare id names, and the answer shows which container that was`, async (t) => {
-    await withDatabase(t, async (pool) => {
-      // LOOSE_CHEST is the actor id AND the id of the first chest's inventory. The id means the actor; the answer must make
-      // that visible, so a caller who meant the other container sees the mismatch at once.
-      const chestBefore = await rowsIn(pool, CHEST * 10);
-      const answer = await run(pgTransactionalDb(pool), LOOSE_CHEST);
-      assert.equal(await rowsIn(pool, CHEST * 10), chestBefore, "the chest whose inventory id equals the number is untouched");
-      assert.equal(await rowsIn(pool, LOOSE_CHEST * 10 + 1), 1);
-      assert.equal(answer.target.name, "Dump Box");
-      assert.equal(answer.target.actorId, String(LOOSE_CHEST));
-    });
-  });
-
-  test(`real PostgreSQL: the Storage ${mode} with expect refuses a target of another kind and writes nothing`, async (t) => {
-    await withDatabase(t, async (pool, baseline) => {
-      const db = pgTransactionalDb(pool);
-      await assert.rejects(() => run(db, CHEST, { expect: "vehicle" }), /placeable.*not a vehicle|not a vehicle/i);
-      await assert.rejects(() => run(db, VEHICLE, { expect: "placeable" }), /vehicle.*not a placeable|not a placeable/i);
-      assert.equal(await allRows(pool), baseline);
-      assert.equal((await run(db, VEHICLE, { expect: "vehicle" })).given, 5);
-      assert.equal((await run(db, CHEST, { expect: "placeable" })).given, 5);
-    });
-  });
-
-  test(`real PostgreSQL: the Storage ${mode} with expectName refuses another name (case and spaces ignored) and writes nothing`, async (t) => {
-    await withDatabase(t, async (pool, baseline) => {
-      const db = pgTransactionalDb(pool);
-      await assert.rejects(() => run(db, LOOSE_CHEST, { expectName: "Ore Locker" }), /named .*Dump Box|not .*Ore Locker/i);
-      assert.equal(await allRows(pool), baseline);
-      assert.equal((await run(db, LOOSE_CHEST, { expectName: "  dump BOX " })).given, 5);
-    });
-  });
 }
 
 for (const [mode, run] of MODES) {
@@ -195,18 +154,18 @@ for (const [mode, run] of MODES) {
 for (const [mode, run] of MODES) {
   test(`real PostgreSQL: the Storage ${mode} keeps writing into a placeable's only inventory whatever its inventory_type`, async (t) => {
     await withDatabase(t, async (pool) => {
-      await pool.query("update dune.inventories set inventory_type = 3 where actor_id = $1", [LOOSE_CHEST]);
-      const answer = await run(pgTransactionalDb(pool), LOOSE_CHEST);
+      await pool.query("update dune.inventories set inventory_type = 3 where actor_id = $1", [SECOND_CHEST]);
+      const answer = await run(pgTransactionalDb(pool), SECOND_CHEST);
       assert.equal(answer.given, 5);
-      assert.equal(await rowsIn(pool, LOOSE_CHEST * 10 + 1), 1);
+      assert.equal(await rowsIn(pool, SECOND_CHEST * 10 + 1), 1);
     });
   });
 
   test(`real PostgreSQL: the Storage ${mode} refuses a placeable with two inventories and none of type 0, and writes nothing`, async (t) => {
     await withDatabase(t, async (pool, baseline) => {
-      await pool.query("update dune.inventories set inventory_type = 3 where actor_id = $1", [LOOSE_CHEST]);
-      await pool.query("insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values ($1, $2, 12, 10)", [LOOSE_CHEST * 10 + 2, LOOSE_CHEST]);
-      await assert.rejects(() => run(pgTransactionalDb(pool), LOOSE_CHEST), /separate storage inventories/i);
+      await pool.query("update dune.inventories set inventory_type = 3 where actor_id = $1", [SECOND_CHEST]);
+      await pool.query("insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values ($1, $2, 12, 10)", [SECOND_CHEST * 10 + 2, SECOND_CHEST]);
+      await assert.rejects(() => run(pgTransactionalDb(pool), SECOND_CHEST), /separate storage inventories/i);
       assert.equal(await allRows(pool), baseline);
     });
   });
@@ -215,9 +174,9 @@ for (const [mode, run] of MODES) {
     await withDatabase(t, async (pool, baseline) => {
       // Type 0 is how a vehicle's cargo hold is told from its component holds; a placeable's storage inventory is not picked that way,
       // so a placeable with two inventories is never guessed at, whatever their types.
-      await pool.query("update dune.inventories set inventory_type = 0 where actor_id = $1", [LOOSE_CHEST]);
-      await pool.query("insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values ($1, $2, 4, 45)", [LOOSE_CHEST * 10 + 2, LOOSE_CHEST]);
-      await assert.rejects(() => run(pgTransactionalDb(pool), LOOSE_CHEST), /separate storage inventories/i);
+      await pool.query("update dune.inventories set inventory_type = 0 where actor_id = $1", [SECOND_CHEST]);
+      await pool.query("insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values ($1, $2, 4, 45)", [SECOND_CHEST * 10 + 2, SECOND_CHEST]);
+      await assert.rejects(() => run(pgTransactionalDb(pool), SECOND_CHEST), /separate storage inventories/i);
       assert.equal(await allRows(pool), baseline);
     });
   });
@@ -231,3 +190,77 @@ test("real PostgreSQL: a failed Storage give leaves a vehicle's cargo hold exact
     assert.deepEqual((await pool.query("select template_id, stack_size::int as n, position_index::int as p from dune.items where inventory_id = $1 order by id", [CARGO_HOLD])).rows, [{ template_id: "Spice", n: 3, p: 0 }]);
   });
 });
+
+
+function isolatedRepoRoot(t) {
+  const root = mkdtempSync(join(tmpdir(), "dune-storage-target-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+for (const [mode, run] of MODES) {
+  test(`real PostgreSQL: the Storage ${mode} refuses a pending vehicle delete`, async (t) => {
+    const root = isolatedRepoRoot(t);
+    await withDatabase(t, async (pool, baseline) => {
+      queueVehicleDelete(root, { vehicleId: VEHICLE });
+      await assert.rejects(() => run(pgTransactionalDb(pool), VEHICLE, root), /pending delete queued/);
+      assert.equal(await allRows(pool), baseline);
+    });
+  });
+
+  test(`real PostgreSQL: the Storage ${mode} refuses a pending base delete`, async (t) => {
+    const root = isolatedRepoRoot(t);
+    await withDatabase(t, async (pool, baseline) => {
+      queueBaseDelete(root, { baseId: BUILDING_ACTOR });
+      await assert.rejects(() => run(pgTransactionalDb(pool), CHEST, root), /pending delete queued/);
+      assert.equal(await allRows(pool), baseline);
+    });
+  });
+
+  test(`real PostgreSQL: the Storage ${mode} rolls back when a vehicle delete is queued during the insert`, async (t) => {
+    const root = isolatedRepoRoot(t);
+    await withDatabase(t, async (pool, baseline) => {
+      const original = pgTransactionalDb(pool);
+      const db = {
+        query: original.query.bind(original),
+        transaction: (fn) => original.transaction((tx) => fn({
+          query: async (sql, params) => {
+            const result = await tx.query(sql, params);
+            if (/insert into dune\.items/i.test(sql)) queueVehicleDelete(root, { vehicleId: VEHICLE });
+            return result;
+          }
+        }))
+      };
+      await assert.rejects(() => run(db, VEHICLE, root), /pending delete queued/);
+      assert.equal(await allRows(pool), baseline);
+    });
+  });
+
+  test(`real PostgreSQL: the Storage ${mode} refuses inaccessible vehicle cargo`, async (t) => {
+    await withDatabase(t, async (pool, baseline) => {
+      for (const state of ["Travel", "VehicleBackup", "VehicleRecovery"]) {
+        await pool.query("update dune.actors set state = $1 where id = $2", [state, VEHICLE]);
+        await assert.rejects(() => run(pgTransactionalDb(pool), VEHICLE), /cargo cannot be changed/);
+        assert.equal(await allRows(pool), baseline);
+      }
+    });
+  });
+
+  test(`real PostgreSQL: the Storage ${mode} refuses a picked-up base`, async (t) => {
+    await withDatabase(t, async (pool, baseline) => {
+      await pool.query("create table dune.base_backup_linked_actors (actor_id bigint)");
+      await pool.query("insert into dune.base_backup_linked_actors values ($1)", [CLAIM_ACTOR]);
+      await pool.query("delete from dune.permission_actor where actor_id = $1", [CLAIM_ACTOR]);
+      await assert.rejects(() => run(pgTransactionalDb(pool), CHEST), /picked up into a backup/);
+      assert.equal(await allRows(pool), baseline);
+    });
+  });
+
+  test(`real PostgreSQL: the Storage ${mode} refuses a placeable with two inventories even on a legacy schema`, async (t) => {
+    await withDatabase(t, async (pool, baseline) => {
+      await pool.query("insert into dune.inventories (id, actor_id, max_item_count) values ($1, $2, 45)", [SECOND_CHEST * 10 + 2, SECOND_CHEST]);
+      await assert.rejects(() => run(pgTransactionalDb(pool), SECOND_CHEST), /separate storage inventories/);
+      assert.equal(await allRows(pool), baseline);
+    }, { inventoryType: false });
+  });
+}

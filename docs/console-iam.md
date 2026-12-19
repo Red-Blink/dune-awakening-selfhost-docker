@@ -129,7 +129,6 @@ Add and remove stay one action deliberately: two directions of the same roster k
 | `bases:add-item` | create a new stored item |
 | `bases:give-item` | give-item, give-items |
 | `bases:fill-item` | fill an existing stack to its cap |
-| `bases:unified-give` | the way in to `POST /api/give`, which gives, fills or adds items to a base container, a Storage container or a player. The specific action the mode and target need (`bases:give-item`, `bases:fill-item`, `bases:add-item`, `storage:mutate`, `players:give-item`) is required as well; a Deny of this action turns the route off |
 | `bases:write-config` | the auto-refill thresholds and scan intervals |
 | `bases:export-backup` | download a base backup file: an existing backup, or a live base as a backup |
 | `bases:import-backup` | import a base backup file as a new backup for a player |
