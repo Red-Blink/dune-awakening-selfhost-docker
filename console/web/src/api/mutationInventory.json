@@ -230,6 +230,7 @@
     "api/backups.ts#backupsApi.restore POST",
     "api/backups.ts#backupsApi.restoreSystem POST",
     "api/baseBackups.ts#baseBackupsApi.importFile POST",
+    "api/discordHostedBotApi.ts#discordHostedBotApi.abandonAutoInvite POST",
     "api/discordHostedBotApi.ts#discordHostedBotApi.register POST",
     "api/discordHostedBotApi.ts#discordHostedBotApi.startAutoInvite POST",
     "api/marketBot.ts#marketBotApi.refreshBuybackLog POST",
