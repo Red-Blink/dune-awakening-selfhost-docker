@@ -5321,7 +5321,7 @@ async function storageGiveItemRoute(req, res, path) {
     // Only items the catalog actually has a volume for (raw/refined
     // resources, components) gain the new volume enforcement.
     const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
-    return duneDb.giveItemToStorage(db, storageId, { ...body, templateId: resolved.itemId, itemVolume });
+    return duneDb.giveItemToStorage(db, storageId, { ...body, templateId: resolved.itemId, itemVolume }, config.repoRoot);
   }, { storageId });
 }
 

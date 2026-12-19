@@ -10086,8 +10086,8 @@ function fakeMutationDb(calls, fixtures = {}) {
   const db = {
     async query(text, values = []) {
       calls.push({ text, values });
-      if (text.includes("lower(p.building_type) = any($2::text[])") && text.includes("p.is_hologram = false")) return { rows: [{ id: values[0] }] };
-      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("lower(p.building_type) = any($2::text[])") && text.includes("p.is_hologram = false")) return { rows: [{ base_id: 1 }] };
+      if (text.includes("to_regclass")) return { rows: [{ exists: values[0] !== "dune.base_backup_linked_actors" }] };
       if (text.includes("to_regprocedure")) {
         const signature = String(values[0] || "");
         if (signature.includes("create_or_update_tutorial_entry")) {

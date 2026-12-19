@@ -26,6 +26,7 @@ function withDatabase(t, run) {
   }, async (pool) => {
     await pool.query("alter table dune.items add column if not exists volume_override real");
     await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
+    await pool.query("alter table dune.inventories add column inventory_type integer");
     await pool.query(`
       insert into dune.actors (id, map, partition_id) values (${PLAYER_ACTOR}, 'HaggaBasin', 3);
       insert into dune.inventories (id, actor_id, max_item_count) values (${PLAYER_ACTOR} * 10, ${PLAYER_ACTOR}, 40);
@@ -34,7 +35,7 @@ function withDatabase(t, run) {
       create table dune.vehicles (id bigint primary key references dune.actors(id) on delete cascade);
       insert into dune.actors (id, map, partition_id) values (${VEHICLE_ACTOR}, 'HaggaBasin', 3);
       insert into dune.vehicles (id) values (${VEHICLE_ACTOR});
-      insert into dune.inventories (id, actor_id, max_item_count) values (${VEHICLE_ACTOR} * 10, ${VEHICLE_ACTOR}, 20);
+      insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (${VEHICLE_ACTOR} * 10, ${VEHICLE_ACTOR}, 0, 20);
       insert into dune.actors (id, map, partition_id) values (${OWNERLESS_CHEST}, 'HaggaBasin', 3);
       insert into dune.placeables (id, owner_entity_id, building_type) values (${OWNERLESS_CHEST}, null, 'storagecontainer_placeable');
       insert into dune.inventories (id, actor_id, max_item_count) values (${OWNERLESS_CHEST} * 10, ${OWNERLESS_CHEST}, 20);
