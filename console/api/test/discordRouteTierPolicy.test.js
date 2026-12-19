@@ -93,7 +93,7 @@ test("for every catalog command the route's enforced minimum tier equals the dec
   assert.ok(entries.length > 20, "the catalog must not be empty");
   const checked = [];
   for (const entry of entries) {
-    if (!entry.capability) continue; // health, version: no tier declared, covered below
+    if (!entry.capability || !entry.routeEnforcesCapability) continue; // health, version: no tier enforced, covered below
     const enforced = await lowestAllowedTier(entry, {});
     assert.equal(enforced, entry.minTier,
       `${entry.command} (${entry.method} ${entry.route}): catalog declares ${entry.minTier}, the route enforces ${enforced}`);
@@ -107,9 +107,9 @@ test("for every catalog command the route's enforced minimum tier equals the dec
   assert.ok(checked.includes("data maps") && checked.includes("data backups"));
 });
 
-test("a catalog command that declares no capability answers no actor-tier question (only health and version)", () => {
-  const untiered = flatten(buildCommandCatalog()).filter((entry) => !entry.capability).map((entry) => entry.command).sort();
-  assert.deepEqual(untiered, ["server health", "infra version"].sort());
+test("only health and version enforce no tier (every other catalog command is probed above)", () => {
+  const unenforced = flatten(buildCommandCatalog()).filter((entry) => !entry.capability || !entry.routeEnforcesCapability).map((entry) => entry.command).sort();
+  assert.deepEqual(unenforced, ["infra version", "server health"]);
 });
 
 test("data maps and data backups are Moderator and above, and a Player is refused", async () => {
