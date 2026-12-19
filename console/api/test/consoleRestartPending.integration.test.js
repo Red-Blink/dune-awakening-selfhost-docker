@@ -64,7 +64,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
       assert.equal((await restartWith(port, restartToken)).status, 403);
 
       const rows = audit(tempDir).filter((row) => row.action === "setup.discord-restart");
-      assert.deepEqual(rows.map((row) => [row.ok, row.via]), [[true, "restart-token"], [false, "restart-token"]]);
+      assert.deepEqual(rows.map((row) => [row.detail.ok, row.detail.via]), [[true, "restart-token"], [false, "restart-token"]]);
     });
   });
 
@@ -78,7 +78,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
       assert.equal((await api(port, "/api/setup/discord-restart", { body: {} })).status, 401);
       // The real token was not spent by the failures.
       assert.equal((await restartWith(port, restartToken)).status, 202);
-      assert.equal(audit(tempDir).filter((row) => row.action === "setup.discord-restart" && row.ok === true).length, 1);
+      assert.equal(audit(tempDir).filter((row) => row.action === "setup.discord-restart" && row.detail.ok === true).length, 1);
     });
   });
 
