@@ -15,6 +15,7 @@ source runtime/scripts/host-file-ownership.sh
 source runtime/scripts/lib/postgres.sh
 # shellcheck source=runtime/scripts/lib/polar-worlds.sh
 source runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/startup-jobs.sh
 
 PARTITION_CATALOG="runtime/generated/partition-catalog.json"
 SERVER_CATALOG="runtime/generated/server-catalog.json"
@@ -1743,11 +1744,28 @@ set_polar_maximum_worlds() {
   done
 }
 
+# Called by reconcile_map_dimensions while its parent-owned launch pool
+# is active. Only count a successful, assigned dimension.
+wait_for_sietch_spawn() {
+  startup_wait_job
+  local assigned
+  assigned="$(psql_value "select coalesce(server_id, '') from dune.world_partition where partition_id = $startup_finished_partition limit 1;" | tr -d '[:space:]')" || assigned=""
+  if [ "$startup_finished_status" -eq 0 ] && [ -n "$assigned" ]; then
+    log_sietch_lifecycle "reconcile_spawn" "{\"map\":\"$map\",\"partition\":$startup_finished_partition,\"role\":\"dimension\"}"
+    assigned_count=$((assigned_count + 1))
+    topology_changed=1
+  else
+    echo "WARN Survival Sietch partition=$startup_finished_partition has not completed assignment; reconciliation will retry."
+    spawn_failed=1
+  fi
+}
+
 reconcile_map_dimensions() {
   local map="$1"
   local safe_map target target_state target_explicit available base_partition assigned_count initial_assigned_count
   local topology_changed=0
-  local topology_removed=0
+  local topology_removed=0 spawn_failed=0
+  local startup_parallelism=1 launch_lock_fd pending memory STARTUP_POOL_LOCK_FD=""
 
   ensure_config
 
@@ -1828,6 +1846,28 @@ PY
       topology_changed=1
     fi
 
+
+
+    if [ "$map" = "Survival_1" ] && [ "$assigned_count" -lt "$target" ]; then
+      startup_parallelism="$(runtime/scripts/host-memory-safety.sh startup-parallelism "${DUNE_ALWAYS_ON_STARTUP_PARALLELISM:-1}" 2>/dev/null || echo 1)"
+      if [ "$startup_parallelism" -gt 1 ]; then
+        # Share the scheduler lock with Always On reconciliation, preventing
+        # two independent launch pools from exceeding the host budget.
+        local launch_lock="${DUNE_ALWAYS_ON_RECONCILE_LOCK_FILE:-runtime/generated/map-modes-reconcile.lock}"
+        mkdir -p "$(dirname "$launch_lock")"
+        exec {launch_lock_fd}>>"$launch_lock"
+        dune_set_host_path_owner "$launch_lock"
+        flock "$launch_lock_fd"
+        STARTUP_POOL_LOCK_FD="$launch_lock_fd"
+      fi
+    fi
+
+    # Re-read assignment state after obtaining the shared launch lock.
+    # Another reconcile may have completed while this caller waited.
+    if [ -n "${launch_lock_fd:-}" ]; then
+      assigned_count="$(psql_value "select count(*) from dune.world_partition where lower(map) = lower('$safe_map') and coalesce(server_id, '') <> '';" | tr -d '[:space:]')"
+      initial_assigned_count="$assigned_count"
+    fi
     mapfile -t survival_partitions < <(psql_value "
       select partition_id || '|' || coalesce(server_id, '')
       from dune.world_partition
@@ -1837,17 +1877,46 @@ PY
     ")
 
     for partition_row in "${survival_partitions[@]}"; do
-      [ "$assigned_count" -lt "$target" ] || break
+      [ "$((assigned_count + ${#startup_job_pids[@]}))" -lt "$target" ] || break
       IFS='|' read -r next_partition next_server_id <<< "$partition_row"
       [ -n "$next_partition" ] || continue
-      if [ -n "$next_server_id" ]; then
-        continue
+      [ -z "$next_server_id" ] || continue
+      if [ "$startup_parallelism" -gt 1 ]; then
+        while [ "${#startup_job_pids[@]}" -ge "$startup_parallelism" ]; do
+          wait_for_sietch_spawn
+        done
+        [ "$((assigned_count + ${#startup_job_pids[@]}))" -lt "$target" ] || break
+        pending="$(startup_pending_memory)"
+        while ! DUNE_STARTUP_PENDING_MEMORY_GIB="$pending" runtime/scripts/host-memory-safety.sh check-map "$map" "$next_partition"; do
+          if [ "${#startup_job_pids[@]}" -eq 0 ]; then
+            spawn_failed=1
+            break
+          fi
+          wait_for_sietch_spawn
+          pending="$(startup_pending_memory)"
+        done
+        [ "$spawn_failed" -eq 0 ] || break
+        memory="$(runtime/scripts/host-memory-safety.sh requested-gib "$map" "$next_partition")" || { spawn_failed=1; break; }
+        startup_start_job "$next_partition" "$memory" runtime/scripts/spawn-server.sh "$next_partition"
+      else
+        if runtime/scripts/spawn-server.sh "$next_partition"; then
+          log_sietch_lifecycle "reconcile_spawn" "{\"map\":\"$map\",\"partition\":$next_partition,\"role\":\"dimension\"}"
+          assigned_count=$((assigned_count + 1))
+          topology_changed=1
+        else
+          spawn_failed=1
+          break
+        fi
       fi
-      runtime/scripts/spawn-server.sh "$next_partition"
-      log_sietch_lifecycle "reconcile_spawn" "{\"map\":\"$map\",\"partition\":$next_partition,\"role\":\"dimension\"}"
-      assigned_count=$((assigned_count + 1))
-      topology_changed=1
     done
+    while [ "${#startup_job_pids[@]}" -gt 0 ]; do
+      wait_for_sietch_spawn
+    done
+    if [ -n "${launch_lock_fd:-}" ]; then
+      exec {launch_lock_fd}>&-
+      assigned_count="$(psql_value "select count(*) from dune.world_partition where lower(map) = lower('$safe_map') and coalesce(server_id, '') <> '';" | tr -d '[:space:]')"
+    fi
+
 
     # Only a target explicitly saved by the user may remove a running
     # dimension. A recovered/default target is useful for additions, but must
@@ -1951,7 +2020,7 @@ where wp.partition_id = ranked.partition_id;
   sync_sietch_config_from_db "reconcile-$map" >/dev/null || true
   log_sietch_lifecycle "reconcile" "{\"map\":\"$map\",\"target\":$target,\"assigned_before\":$initial_assigned_count,\"assigned_after\":$assigned_count}"
 
-  if [ "$map" = "Survival_1" ] && [ "$topology_changed" -eq 1 ] && [ "$target" -gt "$initial_assigned_count" ] 2>/dev/null; then
+  if [ "$map" = "Survival_1" ] && [ "$topology_changed" -eq 1 ] && [ "$target" -gt "$initial_assigned_count" ] && [ "$assigned_count" -ge "$target" ] 2>/dev/null; then
     wait_for_survival_topology_settle "$target" 90 || true
     sync_sietch_config_from_db "reconcile-$map-settled" >/dev/null || true
     sync_survival_sietch_topology_state
@@ -1971,6 +2040,7 @@ where wp.partition_id = ranked.partition_id;
       runtime/scripts/publish-sietch-overrides.sh once >/dev/null 2>&1 || true
     )
   fi
+  [ "$spawn_failed" -eq 0 ]
 }
 
 set_partition_value() {

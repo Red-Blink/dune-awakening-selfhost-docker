@@ -62,6 +62,26 @@ recommended_parallelism() {
   echo "$slots"
 }
 
+startup_parallelism() {
+  local requested="${1:-1}" cpu safe
+  [[ "$requested" =~ ^[1-9][0-9]*$ ]] || requested=1
+  cpu="$(nproc 2>/dev/null || echo 1)"
+  [[ "$cpu" =~ ^[1-9][0-9]*$ ]] || cpu=1
+  [ "$requested" -le "$cpu" ] || requested="$cpu"
+  if [ "${DUNE_ALWAYS_ON_HOST_MEMORY_SAFETY:-1}" != "0" ]; then
+    safe="$(recommended_parallelism)"
+    [ "$requested" -le "$safe" ] || requested="$safe"
+  fi
+  printf '%s\n' "$requested"
+}
+
+requested_gib() {
+  local memory requested
+  memory="$(effective_memory_for_map "$1" "${2:-}")"
+  requested="$(memory_bytes "$memory")" || return 1
+  gib_rounded_up "$requested"
+}
+
 check_map() {
   local map="$1"
   local partition="${2:-}"
@@ -114,7 +134,7 @@ status_field() {
 map_status() {
   local map="$1"
   local partition="${2:-}"
-  local memory requested total available swap_free reserve required
+  local memory requested total available swap_free reserve required pending
 
   if [ "${DUNE_ALWAYS_ON_HOST_MEMORY_SAFETY:-1}" = "0" ]; then
     echo "state=disabled reason=operator-override"
@@ -127,7 +147,9 @@ map_status() {
     return
   }
   IFS='|' read -r total available swap_free reserve < <(host_memory_snapshot)
-  required=$((requested + reserve))
+  pending="${DUNE_STARTUP_PENDING_MEMORY_GIB:-0}"
+  [[ "$pending" =~ ^(0|[1-9][0-9]{0,5})$ ]] || pending=0
+  required=$((requested + reserve + pending * GIB))
 
   if [ "$available" -lt "$required" ]; then
     printf 'state=blocked reason=host-memory available_gib=%s requested_gib=%s reserve_gib=%s required_gib=%s swap_free_gib=%s\n' \
@@ -213,6 +235,13 @@ case "${1:-status}" in
   map-status)
     [ "$#" -ge 2 ] || { echo "Usage: $0 map-status <map> [partition]"; exit 2; }
     map_status "$2" "${3:-}"
+    ;;
+  startup-parallelism)
+    startup_parallelism "${2:-1}"
+    ;;
+  requested-gib)
+    [ "$#" -ge 2 ] || exit 2
+    requested_gib "$2" "${3:-}"
     ;;
   recommended-parallelism)
     recommended_parallelism
