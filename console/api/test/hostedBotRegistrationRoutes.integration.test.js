@@ -913,7 +913,7 @@ test("GET .../hosted-bot/oauth/start refuses a navigation that another site star
   }
 });
 
-test("a registration the hosted service rejects refuses the token that was sent", async () => {
+test("a registration the hosted service rejects refuses the token that was sent and switches off what the setup enabled", async () => {
   const consolePort = await getFreePort();
   const discordPort = await getFreePort();
   const mentatPort = await getFreePort();
@@ -942,10 +942,18 @@ test("a registration the hosted service rejects refuses the token that was sent"
       body: { guildId: OWNED_GUILD, consoleUrl: "https://console.example.test" }
     });
     assert.equal(register.status, 502);
-    assert.match((await register.json()).error, /Regenerate Token/);
+    // The hosted setup was all that had enabled the adapter, so it is switched
+    // off again and there is no token to regenerate.
+    const { error } = await register.json();
+    assert.match(error, /setup was reset/);
+    assert.doesNotMatch(error, /Regenerate Token/);
     const [forwarded] = mentat.requests();
     const health = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${forwarded.adapterToken}` } });
-    assert.equal(health.status, 401);
+    assert.notEqual(health.status, 200, "the token that was sent must no longer work");
+    const settings = await (await api(consolePort, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    assert.equal(settings.enabled, false);
+    assert.equal(settings.tokenConfigured, false);
+    assert.equal(settings.deploymentChoice, null);
   } finally {
     await stopProcess(console_.child);
     await closeServer(discordServer);

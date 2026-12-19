@@ -1126,12 +1126,13 @@ test("the page's report that an attempt was abandoned replaces the token and swi
   await withSharedToken("abandon", { roles: false }, async (ctx) => {
     const res = await ctx.call(abandonRoute, { method: "POST", body: {} });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true });
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true, disabled: true });
     await assertSetupUndone(ctx);
     assert.deepEqual(replacementAudits(ctx.tempDir), ["hosted_bot_attempt_unconfirmed"]);
     const row = auditRows(ctx.tempDir).filter((entry) => entry.action === "hosted-bot.auto-invite.abandon").at(-1);
     assert.equal(row.detail.ok, true);
-    assert.equal(row.detail.tokenReplaced, true);
+    assert.equal(row.detail.replaced, true);
+    assert.equal(row.detail.disabled, true);
   });
 });
 
@@ -1140,7 +1141,7 @@ test("reporting an abandoned attempt twice changes nothing the second time", asy
     assert.equal((await (await call(abandonRoute, { method: "POST", body: {} })).json()).tokenReplaced, true);
     const again = await call(abandonRoute, { method: "POST", body: {} });
     assert.equal(again.status, 200);
-    assert.deepEqual(await again.json(), { ok: true, tokenReplaced: false });
+    assert.deepEqual(await again.json(), { ok: true, tokenReplaced: false, disabled: false });
     assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
   });
 });
@@ -1150,7 +1151,7 @@ test("reporting an abandoned attempt leaves a confirmed connection and its token
     await call(...confirmationPoll);
     const res = await call(abandonRoute, { method: "POST", body: {} });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false });
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false });
     assert.equal(await tokenStatus(port, token), 200);
     const settings = await (await call("/api/settings/discord-bot")).json();
     assert.equal(settings.enabled, true);

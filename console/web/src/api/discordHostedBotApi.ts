@@ -65,6 +65,6 @@ export const discordHostedBotApi = {
   // the hosted bot service was given and switches off what the hosted setup
   // had enabled. Does nothing once a connection is confirmed.
   abandonAutoInvite: () => {
-    return post<{ ok: boolean; tokenReplaced: boolean }>("/api/integrations/discord/hosted-bot/auto-invite/abandon", {});
+    return post<{ ok: boolean; tokenReplaced: boolean; disabled: boolean }>("/api/integrations/discord/hosted-bot/auto-invite/abandon", {});
   }
 };
