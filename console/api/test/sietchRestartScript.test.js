@@ -29,6 +29,7 @@ function runFixture(row, args) {
   copyFileSync(join(repoRoot, "runtime/scripts/lib/ports.sh"), join(scripts, "lib/ports.sh"));
   copyFileSync(join(repoRoot, "runtime/scripts/lib/postgres.sh"), join(scripts, "lib/postgres.sh"));
   copyFileSync(join(repoRoot, "runtime/scripts/lib/polar-worlds.sh"), join(scripts, "lib/polar-worlds.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/lib/startup-jobs.sh"), join(scripts, "lib/startup-jobs.sh"));
   copyFileSync(join(repoRoot, "runtime/scripts/sietch-name.sh"), join(scripts, "sietch-name.sh"));
   copyFileSync(join(repoRoot, "runtime/scripts/host-file-ownership.sh"), join(scripts, "host-file-ownership.sh"));
   writeFileSync(join(generated, "sietch-config.json"), '{"maps":{"Survival_1":{"active_dimensions":2}},"partitions":{}}\n');
@@ -193,7 +194,7 @@ test("Sietch config preflight rejects invalid state without replacing it with de
   const generated = join(fixture, "runtime", "generated");
   mkdirSync(join(scripts, "lib"), { recursive: true });
   mkdirSync(generated, { recursive: true });
-  for (const name of ["sietches.sh", "sietch-name.sh", "host-file-ownership.sh", "lib/ports.sh", "lib/postgres.sh", "lib/polar-worlds.sh"]) {
+  for (const name of ["sietches.sh", "sietch-name.sh", "host-file-ownership.sh", "lib/ports.sh", "lib/postgres.sh", "lib/polar-worlds.sh", "lib/startup-jobs.sh"]) {
     copyFileSync(join(repoRoot, "runtime/scripts", name), join(scripts, name));
   }
   const config = join(generated, "sietch-config.json");

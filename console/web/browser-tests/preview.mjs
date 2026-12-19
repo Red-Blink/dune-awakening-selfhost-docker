@@ -65,7 +65,14 @@ try{
   const names=await page.locator('main').getByRole('tab').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')||node.textContent));
   for(const name of [...new Set(names)]){
    const tab=page.locator('main').getByRole('tab',{name:name.trim(),exact:true}).first();
-   if(await tab.count()&&await tab.isVisible()&&!await tab.isDisabled()){await tab.click();if(!label.startsWith('Map Modifiers'))await expand();await report(label+'/'+name.trim());}
+   if(await tab.count()&&await tab.isVisible()&&!await tab.isDisabled()){
+     await tab.click();if(!label.startsWith('Map Modifiers'))await expand();
+     if(label==='Server Control'&&name.trim()==='Private Network'){
+      await page.locator('.private-network').getByRole('status').filter({hasText:'Connected'}).waitFor();
+      assert.match(await page.locator('.private-network').innerText(),/100\.64\.0\.42/);
+     }
+     await report(label+'/'+name.trim());
+    }
   }
  }
  const tabs=['Home','Server Control','Players','Guilds','Bases','Vehicles','Exchange','Landsraad','Admin Tools','Live Map','Maps','Care Package','Addons','Database','Backups','Logs','Updates','Settings'];

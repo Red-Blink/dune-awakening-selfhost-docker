@@ -18,6 +18,9 @@ import {
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { invalidSeedPlanCsvMessage } from "./seedPlanCsvGuard";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
+import { downloadBlob } from "./downloadBlob";
+import { errorText } from "./format";
+import { confirmBuybackRun, confirmSeedRun, executeBuybackRun, executeSeedRun, skippedSuffix } from "./marketBotRuns";
 // Console-managed NPC market bot (EDA Exchange Bot engine, first-class):
 // seed the CHOAM exchange with NPC sell listings from the active named seed
 // plan, and buy back player listings priced at or below a percentage of a
@@ -25,14 +28,11 @@ import { dismissModal, modalFocus } from "../../components/common/accessibility"
 // to stay open); every write is preceded by a database backup.
 
 type MarketBotOverlayProps = {
+  canWrite?: boolean;
   onClose: () => void;
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean }) => Promise<boolean>;
 };
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function SectionTitle({ title, id, help }: { title: string; id: string; help: string }) {
   return <div className="market-bot-section-title">
@@ -175,17 +175,6 @@ function planOptionLabel(plan: MarketSeedPlanInfo) {
   return `${plan.name}${plan.active ? " (active)" : ""}${count}`;
 }
 
-function downloadBlob(filename: string, blob: Blob) {
-  const href = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(href);
-}
-
 function buybackOverrides(exchangeId: string, priceMultiplier: number, category: MarketCategoryMultipliers, buybackPercent: number, buybackPriceBasis: MarketPriceBasis, maxBuys: number) {
   return {
     ...(exchangeId ? { exchangeId } : {}),
@@ -209,11 +198,13 @@ function formatLogTime(value: string) {
 function BuybackSweepLog({
   batches,
   busy,
+  canWrite,
   onRefresh,
   onClear
 }: {
   batches: MarketBuybackLogBatch[];
   busy: string;
+  canWrite: boolean;
   onRefresh: () => void;
   onClear: () => void;
 }) {
@@ -226,8 +217,8 @@ function BuybackSweepLog({
         help="Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep."
       />
       <div className="confirm-modal-actions market-bot-actions">
-        <button onClick={onRefresh} disabled={Boolean(busy)}>{busy === "refresh-log" ? "Refreshing…" : "Refresh Log (Dry-Run)"}</button>
-        <button onClick={onClear} disabled={Boolean(busy) || !batches.length}>{busy === "clear-log" ? "Clearing…" : "Clear Log"}</button>
+        <button onClick={onRefresh} disabled={!canWrite || Boolean(busy)}>{busy === "refresh-log" ? "Refreshing…" : "Refresh Log (Dry-Run)"}</button>
+        <button onClick={onClear} disabled={!canWrite || Boolean(busy) || !batches.length}>{busy === "clear-log" ? "Clearing…" : "Clear Log"}</button>
       </div>
       <p className="muted" role="status">
         {batches.length
@@ -279,7 +270,7 @@ function BuybackSweepLog({
   );
 }
 
-export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotOverlayProps) {
+export function MarketBotOverlay({ onClose, onError, confirmAction, canWrite = true }: MarketBotOverlayProps) {
   const [activeTab, setActiveTab] = useState<"buyback" | "reseed" | "activity">("buyback");
   const [status, setStatus] = useState<MarketBotStatus | null>(null);
   const [exchanges, setExchanges] = useState<MarketExchange[]>([]);
@@ -461,7 +452,6 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
 
   // Missing settings (older API) mean backups are on, matching the server default.
   const safetyBackups = status?.settings?.safetyBackups !== false;
-  const skippedSuffix = (result: { backupSkipped?: boolean }) => (result.backupSkipped ? " No safety backup was taken." : "");
 
   async function setSafetyBackups(enabled: boolean) {
     if (!enabled) {
@@ -512,18 +502,8 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
   }
 
   async function runBuybackNow() {
-    const confirmed = await confirmAction(
-      `Run a buyback sweep now with the saved schedule settings? The console probes eligibility first${safetyBackups ? " and takes a database backup only when there is something to buy." : ". Safety backups are off, so no backup is taken."}`,
-      { title: "Run Buyback Sweep", confirmLabel: "Run Sweep", danger: true }
-    );
-    if (!confirmed) return;
-    await run("run-buyback", async () => {
-      const result = await marketBotApi.runBuyback();
-      if (result.status === "swept") {
-        return `Sweep finished: bought ${result.purchased ?? 0} listing(s), ${result.totalUnits ?? "0"} units for ${result.totalSolari ?? "0"} Solari.${skippedSuffix(result)}`;
-      }
-      return result.detail || "Nothing eligible; no backup was taken.";
-    });
+    if (!await confirmBuybackRun(confirmAction, safetyBackups)) return;
+    await run("run-buyback", executeBuybackRun);
   }
 
   function refreshLogDryRun() {
@@ -543,15 +523,8 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
   }
 
   async function runSeedNow() {
-    const confirmed = await confirmAction(
-      `Reseed the NPC sell market now with the saved schedule settings? The console ${safetyBackups ? "takes a database backup, clears" : "clears (safety backups are off, so no backup is taken)"} the bot's own listings on that exchange, then seeds fresh from the active seed plan. Player listings are never touched.`,
-      { title: "Run Market Reseed", confirmLabel: "Run Reseed", danger: true }
-    );
-    if (!confirmed) return;
-    await run("run-seed", async () => {
-      const result = await marketBotApi.runSeed();
-      return `Reseed finished: ${result.listingCount ?? "0"} listings on exchange ${result.exchangeId ?? "?"}.${skippedSuffix(result)}`;
-    });
+    if (!await confirmSeedRun(confirmAction, safetyBackups)) return;
+    await run("run-seed", executeSeedRun);
   }
 
   async function runUnseedNow() {
@@ -676,6 +649,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
           <div className="market-bot-title"><h3>Market Bot</h3><InfoTooltip id="market-bot-overview-help" label="About Market Bot">{`Market Bot can seed NPC sell listings and buy eligible player listings. Schedules run inside the Console without this window remaining open. ${safetyBackups ? "Every database write is preceded by a backup." : "Safety backups are off: database writes run without a backup."}`}</InfoTooltip></div>
           <button className="exchange-config-close" aria-label="Close" onClick={onClose}><X size={16} /></button>
         </div>
+        {!canWrite && <p className="action-help-note">You have read-only access to these settings.</p>}
         {loading && <p className="muted">Loading…</p>}
         {!loading && !supported && <p className="muted">{status?.reason || "The Market Bot is unsupported by the detected database schema."}</p>}
         {!loading && supported && !planReady && !planCatalog.length && <p className="muted">The bundled market seed plan is missing. Repair or reinstall the console release.</p>}
@@ -697,6 +671,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                   <label>Plan Name
                     <input
                       aria-label="Seed Plan Name"
+                      disabled={!canWrite}
                       value={planNameDraft}
                       onChange={(event) => setPlanNameDraft(event.target.value)}
                       maxLength={80}
@@ -709,9 +684,9 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                   {status.plan.available === false ? " The bot cannot seed until an available plan is active." : ""}
                 </p>
                 <div className="confirm-modal-actions market-bot-actions market-bot-plan-actions">
-                  <button type="button" onClick={() => void setActivePlan()} disabled={Boolean(busy) || !selectedPlan || selectedIsActive}>{busy === "set-active-plan" ? "Setting…" : "Set as Active Plan"}</button>
-                  <button type="button" onClick={() => void savePlanName()} disabled={Boolean(busy) || selectedIsReadOnly || !planNameDraft.trim()}>{busy === "rename-plan" ? "Saving…" : "Save Plan Name"}</button>
-                  <button type="button" onClick={() => void savePlanAs()} disabled={Boolean(busy) || !selectedPlan || !planNameDraft.trim()}>{busy === "save-plan-as" ? "Saving…" : "Save as New Plan"}</button>
+                  <button type="button" onClick={() => void setActivePlan()} disabled={!canWrite || Boolean(busy) || !selectedPlan || selectedIsActive}>{busy === "set-active-plan" ? "Setting…" : "Set as Active Plan"}</button>
+                  <button type="button" onClick={() => void savePlanName()} disabled={!canWrite || Boolean(busy) || selectedIsReadOnly || !planNameDraft.trim()}>{busy === "rename-plan" ? "Saving…" : "Save Plan Name"}</button>
+                  <button type="button" onClick={() => void savePlanAs()} disabled={!canWrite || Boolean(busy) || !selectedPlan || !planNameDraft.trim()}>{busy === "save-plan-as" ? "Saving…" : "Save as New Plan"}</button>
                   <button type="button" onClick={() => void downloadPlanCsv()} disabled={Boolean(busy) || !selectedPlan}>{busy === "download-csv" ? "Downloading…" : "Download CSV"}</button>
                   <label className="button-link">
                     {busy === "upload-csv" ? "Uploading…" : "Upload CSV"}
@@ -721,7 +696,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                       type="file"
                       accept=".csv,text/csv"
                       aria-label="Upload CSV"
-                      disabled={Boolean(busy)}
+                      disabled={!canWrite || Boolean(busy)}
                       onChange={(event) => void uploadPlanCsv(event.target.files?.[0] || null)}
                     />
                   </label>
@@ -742,7 +717,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
               <div className="market-bot-backups-row">
                 <SectionTitle title={safetyBackups ? "Safety Backups" : "Safety Backups Off"} id="market-bot-backups-help" help="When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept." />
                 <label className="market-bot-toggle">
-                  <input aria-label="Back Up the Database Before Every Write" type="checkbox" checked={safetyBackups} disabled={Boolean(busy)} onChange={(event) => void setSafetyBackups(event.target.checked)} />
+                  <input aria-label="Back Up the Database Before Every Write" type="checkbox" checked={safetyBackups} disabled={!canWrite || Boolean(busy)} onChange={(event) => void setSafetyBackups(event.target.checked)} />
                   <span>Back Up Before Every Write</span>
                 </label>
               </div>
@@ -755,12 +730,12 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                   <SectionTitle title="Optional Content" id="market-bot-content-help" help="Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed." />
                   {contentPacks.map((pack) => (
                     <label key={pack.id} className="market-bot-toggle">
-                      <input aria-label={`Include ${pack.label} Items`} type="checkbox" checked={pack.enabled} disabled={Boolean(busy)} onChange={(event) => void setContentPack(pack, event.target.checked)} />
+                      <input aria-label={`Include ${pack.label} Items`} type="checkbox" checked={pack.enabled} disabled={!canWrite || Boolean(busy)} onChange={(event) => void setContentPack(pack, event.target.checked)} />
                       <span>{`Include ${pack.label} Items`}</span>
                     </label>
                   ))}
                   <label className="market-bot-toggle" title="Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.">
-                    <input aria-label="Buy Back Vendor-Only Schematics" type="checkbox" checked={vendorOnlyBuyback} disabled={Boolean(busy)} onChange={(event) => void setVendorOnlyBuyback(event.target.checked)} />
+                    <input aria-label="Buy Back Vendor-Only Schematics" type="checkbox" checked={vendorOnlyBuyback} disabled={!canWrite || Boolean(busy)} onChange={(event) => void setVendorOnlyBuyback(event.target.checked)} />
                     <span>Buy Back Vendor-Only Schematics</span>
                   </label>
                 </div>
@@ -781,10 +756,10 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                 <strong>Schedule</strong>
                 <div className="market-bot-grid market-bot-schedule-grid">
                   <label>Interval (Minutes)
-                    <input aria-label="Buyback Interval Minutes" type="number" min={10} max={1440} value={buybackInterval} onChange={(event) => setBuybackInterval(Number(event.target.value))} />
+                    <input aria-label="Buyback Interval Minutes" disabled={!canWrite} type="number" min={10} max={1440} value={buybackInterval} onChange={(event) => setBuybackInterval(Number(event.target.value))} />
                   </label>
                   <label className="market-bot-toggle">
-                    <input aria-label="Run Buyback on a Schedule" type="checkbox" checked={buybackEnabled} onChange={(event) => setBuybackEnabled(event.target.checked)} />
+                    <input aria-label="Run Buyback on a Schedule" disabled={!canWrite} type="checkbox" checked={buybackEnabled} onChange={(event) => setBuybackEnabled(event.target.checked)} />
                     <span>Run Automatically</span>
                   </label>
                 </div>
@@ -793,29 +768,29 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                 <strong>Pricing and Limits</strong>
               <div className="market-bot-grid">
                 <label>Price Multiplier
-                  <input aria-label="Buyback Price Multiplier" type="number" min={1} max={100} value={buybackMultiplier} onChange={(event) => setBuybackMultiplier(Number(event.target.value))} />
+                  <input aria-label="Buyback Price Multiplier" disabled={!canWrite} type="number" min={1} max={100} value={buybackMultiplier} onChange={(event) => setBuybackMultiplier(Number(event.target.value))} />
                 </label>
                 <label>Buyback Percent
-                  <input aria-label="Buyback Percent" type="number" min={1} max={500} value={buybackPercent} onChange={(event) => setBuybackPercent(Number(event.target.value))} />
+                  <input aria-label="Buyback Percent" disabled={!canWrite} type="number" min={1} max={500} value={buybackPercent} onChange={(event) => setBuybackPercent(Number(event.target.value))} />
                 </label>
                 <label>Price Basis
-                  <select aria-label="Buyback Price Basis" value={buybackBasis} onChange={(event) => setBuybackBasis(event.target.value as MarketPriceBasis)}>
+                  <select aria-label="Buyback Price Basis" disabled={!canWrite} value={buybackBasis} onChange={(event) => setBuybackBasis(event.target.value as MarketPriceBasis)}>
                     <option value="seeded">Seeded NPC Price</option>
                     <option value="average">Live Market Average</option>
                     <option value="lowest">Live Market Lowest</option>
                   </select>
                 </label>
                 <label>Max Buys Per Sweep
-                  <input aria-label="Max Buys Per Sweep" type="number" min={1} max={5000} value={maxBuys} onChange={(event) => setMaxBuys(Number(event.target.value))} />
+                  <input aria-label="Max Buys Per Sweep" disabled={!canWrite} type="number" min={1} max={5000} value={maxBuys} onChange={(event) => setMaxBuys(Number(event.target.value))} />
                 </label>
               </div>
               </div>
-              <details className="market-bot-advanced"><summary>Category Price Tuning</summary><div className="market-bot-grid"><CategoryMultiplierInputs section="Buyback" values={buybackCategoryMultipliers} onChange={setBuybackCategoryMultipliers} /></div></details>
+              <details className="market-bot-advanced"><summary>Category Price Tuning</summary><fieldset className="market-fieldset market-bot-grid" disabled={!canWrite}><CategoryMultiplierInputs section="Buyback" values={buybackCategoryMultipliers} onChange={setBuybackCategoryMultipliers} /></fieldset></details>
               <p className="muted market-bot-run-summary">{runSummary(status.buyback)}{savedBuybackExchange ? ` | Saved exchange ${savedBuybackExchange}` : ""}</p>
               <div className="confirm-modal-actions market-bot-actions">
-                <button onClick={() => void saveBuyback()} disabled={Boolean(busy)}>{busy === "save-buyback" ? "Saving…" : "Save Buyback Schedule"}</button>
+                <button onClick={() => void saveBuyback()} disabled={!canWrite || Boolean(busy)}>{busy === "save-buyback" ? "Saving…" : "Save Buyback Schedule"}</button>
                 <button onClick={() => void probe()} disabled={Boolean(busy)}>{busy === "probe" ? "Probing…" : "Probe Eligibility"}</button>
-                <button className="danger" onClick={() => void runBuybackNow()} disabled={Boolean(busy) || !savedBuybackExchange}>{busy === "run-buyback" ? "Running…" : "Run Sweep Now"}</button>
+                <button className="danger" onClick={() => void runBuybackNow()} disabled={!canWrite || Boolean(busy) || !savedBuybackExchange}>{busy === "run-buyback" ? "Running…" : "Run Sweep Now"}</button>
               </div>
               {probeResult && (
                 <div className="market-bot-diagnostics" aria-label="Buyback Diagnostics">
@@ -840,10 +815,10 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                 <strong>Schedule</strong>
                 <div className="market-bot-grid market-bot-schedule-grid">
                   <label>Interval (Minutes)
-                    <input aria-label="Seed Interval Minutes" type="number" min={10} max={1440} value={seedInterval} onChange={(event) => setSeedInterval(Number(event.target.value))} />
+                    <input aria-label="Seed Interval Minutes" disabled={!canWrite} type="number" min={10} max={1440} value={seedInterval} onChange={(event) => setSeedInterval(Number(event.target.value))} />
                   </label>
                   <label className="market-bot-toggle">
-                    <input aria-label="Run Reseed on a Schedule" type="checkbox" checked={seedEnabled} onChange={(event) => setSeedEnabled(event.target.checked)} />
+                    <input aria-label="Run Reseed on a Schedule" disabled={!canWrite} type="checkbox" checked={seedEnabled} onChange={(event) => setSeedEnabled(event.target.checked)} />
                     <span>Run Automatically</span>
                   </label>
                 </div>
@@ -852,29 +827,30 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                 <strong>Pricing</strong>
               <div className="market-bot-grid">
                 <label>Price Multiplier
-                  <input aria-label="Seed Price Multiplier" type="number" min={1} max={100} value={seedMultiplier} onChange={(event) => setSeedMultiplier(Number(event.target.value))} />
+                  <input aria-label="Seed Price Multiplier" disabled={!canWrite} type="number" min={1} max={100} value={seedMultiplier} onChange={(event) => setSeedMultiplier(Number(event.target.value))} />
                 </label>
                 <label>Augment Pricing
-                  <select aria-label="Augment Pricing" value={augmentPricing} onChange={(event) => setAugmentPricing(event.target.value as MarketAugmentPricing)}>
+                  <select aria-label="Augment Pricing" disabled={!canWrite} value={augmentPricing} onChange={(event) => setAugmentPricing(event.target.value as MarketAugmentPricing)}>
                     <option value="discounted">Cheaper Than Patterns</option>
                     <option value="original">Original Plan Prices</option>
                   </select>
                 </label>
               </div>
               </div>
-              <details className="market-bot-advanced"><summary>Category Price Tuning</summary><div className="market-bot-grid"><CategoryMultiplierInputs section="Seed" values={seedCategoryMultipliers} onChange={setSeedCategoryMultipliers} /></div></details>
-              {commodityCatalog.length > 0 && <details className="market-bot-advanced market-bot-commodity-panel"><summary>Commodity Stack Quantities</summary><CommodityStackInputs catalog={commodityCatalog} groups={commodityGroups} values={commodityStacks} onChange={setCommodityStacks} /></details>}
+              <details className="market-bot-advanced"><summary>Category Price Tuning</summary><fieldset className="market-fieldset market-bot-grid" disabled={!canWrite}><CategoryMultiplierInputs section="Seed" values={seedCategoryMultipliers} onChange={setSeedCategoryMultipliers} /></fieldset></details>
+              {commodityCatalog.length > 0 && <details className="market-bot-advanced market-bot-commodity-panel"><summary>Commodity Stack Quantities</summary><fieldset className="market-fieldset" disabled={!canWrite}><CommodityStackInputs catalog={commodityCatalog} groups={commodityGroups} values={commodityStacks} onChange={setCommodityStacks} /></fieldset></details>}
               <p className="muted market-bot-run-summary">{runSummary(status.seed)}{savedSeedExchange ? ` | Saved exchange ${savedSeedExchange}` : ""}</p>
               <div className="confirm-modal-actions market-bot-actions">
-                <button onClick={() => void saveSeed()} disabled={Boolean(busy)}>{busy === "save-seed" ? "Saving…" : "Save Reseed Schedule"}</button>
-                <button className="danger" onClick={() => void runSeedNow()} disabled={Boolean(busy) || !savedSeedExchange}>{busy === "run-seed" ? "Running…" : "Run Reseed Now"}</button>
-                <button className="danger" onClick={() => void runUnseedNow()} disabled={Boolean(busy) || !exchangeId}>{busy === "unseed" ? "Removing…" : "Remove NPC Listings"}</button>
+                <button onClick={() => void saveSeed()} disabled={!canWrite || Boolean(busy)}>{busy === "save-seed" ? "Saving…" : "Save Reseed Schedule"}</button>
+                <button className="danger" onClick={() => void runSeedNow()} disabled={!canWrite || Boolean(busy) || !savedSeedExchange}>{busy === "run-seed" ? "Running…" : "Run Reseed Now"}</button>
+                <button className="danger" onClick={() => void runUnseedNow()} disabled={!canWrite || Boolean(busy) || !exchangeId}>{busy === "unseed" ? "Removing…" : "Remove NPC Listings"}</button>
               </div>
             </div>}
 
             {activeTab === "activity" && <BuybackSweepLog
               batches={logBatches}
               busy={busy}
+              canWrite={canWrite}
               onRefresh={() => void refreshLogDryRun()}
               onClear={() => void clearLog()}
             />}
