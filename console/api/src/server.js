@@ -1324,7 +1324,11 @@ async function handleApi(req, res) {
     const enrollSession = auth.readSession(req);
     if (enrollSession && SETUP_SCOPES.has(enrollSession.scope)) {
       if (!ENROLL_ALLOWED.has(path)) {
-        return json(res, 403, { enrollmentRequired: true, error: "Finish setting up two-factor authentication before using the console." });
+        const enrollmentMessage = "Finish setting up two-factor authentication before using the console.";
+        // A browser navigation (for example a stale Discord sign-in return opened from history while
+        // a re-setup is open) gets a readable page, not raw JSON; a script request keeps the JSON.
+        if (acceptsHtmlPage(req)) return html(res, 403, oauthErrorPage(enrollmentMessage, "Finish Two-Factor Setup"));
+        return json(res, 403, { enrollmentRequired: true, error: enrollmentMessage });
       }
     }
   }
@@ -9852,6 +9856,16 @@ function oauthRedirect(res, location) {
 // HTML with a way back to the sign-in screen -- a JSON body would be
 // rendered raw by the browser with no path to the password fallback the
 // message text offers (see rfc-console-auth.md).
+// True for a browser navigation: the request names text/html and does not rank JSON ahead of it.
+// fetch() and curl send */* or application/json and so keep getting JSON.
+function acceptsHtmlPage(req) {
+  const types = String(req.headers?.accept || "").split(",").map((part) => part.trim().split(";")[0].toLowerCase());
+  const htmlAt = types.indexOf("text/html");
+  if (htmlAt === -1) return false;
+  const jsonAt = types.indexOf("application/json");
+  return jsonAt === -1 || htmlAt < jsonAt;
+}
+
 function oauthErrorPage(message, title = "Discord Could Not Connect") {
   const escape = (value) => String(value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

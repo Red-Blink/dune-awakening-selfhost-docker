@@ -272,7 +272,7 @@ break-glass reset, see T17) and `dune console restart`, so setup runs again.
 3. **Without finishing setup**, try to reach the console (type a console URL, or use Back).
 
 **Expected**
-- Blocked with a message like *Finish setting up two-factor authentication before using the console.*
+- Blocked with a message like *Finish setting up two-factor authentication before using the console.* A browser page (including an old Discord sign-in return opened from history) shows this on a plain page with a link back to sign in, not raw JSON.
 4. Scan the new QR (delete the old entry on the phone first), **Confirm**, save
    the **new** 10 codes, tick the box, *Continue to sign in*, then sign in with
    password + new-phone code.

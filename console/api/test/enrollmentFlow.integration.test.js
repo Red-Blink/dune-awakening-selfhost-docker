@@ -550,3 +550,39 @@ test("POST /api/auth/2fa/confirm is rate-limited per session (review finding: un
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+// #1788: a stale sign-in return during two-factor re-setup showed raw JSON.
+test("the enrollment gate answers a browser navigation with a page and a script request with JSON", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "enroll-page-"));
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const enable = await beginEnrollment(port);
+    assert.equal(enable.status, 200);
+    const cookie = cookieFrom(enable);
+    assert.ok(cookie);
+    const get = (path, accept) => fetch(`http://127.0.0.1:${port}${path}`, {
+      headers: { cookie: `asc_session=${cookie}`, ...(accept ? { accept } : {}) }, redirect: "manual"
+    });
+    const message = "Finish setting up two-factor authentication before using the console.";
+    for (const path of ["/api/auth/discord/callback?code=x&state=y", "/api/auth/characters"]) {
+      const page = await get(path, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+      assert.equal(page.status, 403, path);
+      assert.match(page.headers.get("content-type"), /^text\/html/);
+      const text = await page.text();
+      assert.ok(text.includes(message), "the page carries the same message");
+      assert.ok(text.includes('href="/"'), "and a link back to sign in");
+      assert.ok(!text.includes("enrollmentRequired"), "and no raw JSON");
+      for (const accept of ["application/json", "*/*", undefined, "application/json, text/html"]) {
+        const json = await get(path, accept);
+        assert.equal(json.status, 403, `${path} ${accept}`);
+        assert.match(json.headers.get("content-type"), /^application\/json/, `${path} ${accept}`);
+        assert.deepEqual(await json.json(), { enrollmentRequired: true, error: message });
+      }
+    }
+  } finally {
+    await stopProcess(console);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
