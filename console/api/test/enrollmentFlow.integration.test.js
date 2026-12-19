@@ -582,7 +582,7 @@ test("the enrollment gate answers a browser navigation with a page and a script 
       }
     }
   } finally {
-    await stopProcess(console);
+    await stopProcess(console.child);
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
