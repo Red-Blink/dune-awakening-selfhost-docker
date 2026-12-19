@@ -152,6 +152,9 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
       const rejected = oauthError("oauth_upstream_error", `Discord rejected the ${label} request (HTTP ${response.status}).`, 502);
       rejected.upstreamStatus = response.status; // callers may treat 403/404 as "not a member", never as "sign-in failed"
       rejected.upstreamOperation = label;
+      // A rate limit says when to come back; callers that re-check (the session revalidator) honour it.
+      const retryAfter = Number(response.headers?.get?.("retry-after"));
+      if (Number.isFinite(retryAfter) && retryAfter >= 0) rejected.retryAfterMs = Math.round(retryAfter * 1000);
       throw rejected;
     }
     let payload;
