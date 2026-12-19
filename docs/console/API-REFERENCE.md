@@ -6,7 +6,11 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 **Format:** HTTP Method | Route | Description | Parameters
 
+<<<<<<< HEAD
 **Host details in responses:** command output (`stdout`, `stderr`, `exitCode`, the typed `data` parsed from them), task results, log downloads and streams, and exports are sent unchanged only to the Owner's browser session. For Admin, Moderator, Player, every API key and a request with no session, IP addresses are replaced by `[address hidden]`, e-mail addresses by `[email hidden]`, and host paths are cut to their last name, in every string and key of the body; the field names and the exit code are unchanged. For those callers `data.summary.serverIp` of `GET /api/server/status` is `null`, and `GET /api/backups` returns each backup as name, battlegroup id, created time, size and type with empty `stdout` and `stderr`. See [console-iam.md](../console-iam.md).
+=======
+**Host details in responses:** routes that return command output (`stdout`, `stderr`, `exitCode`, and the typed `data` parsed from them) send that text unchanged only to the Owner's browser session. For Admin, Moderator, Player and every API key, IP addresses are replaced by `[address hidden]`, e-mail addresses by `[email hidden]`, and absolute host paths are cut to their last name; the field names and the exit code are unchanged. For those callers `data.summary.serverIp` of `GET /api/server/status` is `null`, and `GET /api/backups` returns each backup as name, battlegroup id, created time, size and type with empty `stdout` and `stderr`. `config.repoRoot` is left out of `GET /api/setup/state` and `GET /api/settings`, and host paths in error, reason and `path` text are cut to the file name. See [console-iam.md](../console-iam.md).
+>>>>>>> ee047135 (Leave the install directory and host paths out of setup, settings and error bodies for staff (#1800))
 
 ---
 

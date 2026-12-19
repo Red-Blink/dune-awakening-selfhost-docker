@@ -59,6 +59,15 @@ export function bodyForHostView(session, body) {
   return scrubValue(body);
 }
 
+// The config object of the setup state for `session`: below the Owner it has
+// no install directory and no bound host address.
+export function setupConfigForViewer(session, config) {
+  if (seesHostDetails(session) || !config || typeof config !== "object") return config;
+  const { repoRoot, host, ...rest } = config;
+  void repoRoot; void host;
+  return rest;
+}
+
 // Plain text (a log download, a CSV, one log line of a stream).
 export function textForViewer(session, text) {
   return seesHostDetails(session) ? text : scrubHostText(text);

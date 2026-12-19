@@ -313,6 +313,14 @@ Two routes go one step further for Admin, Moderator and API keys. `GET
 battlegroup id, created time, size and type only, and `stdout` and `stderr` are
 empty: the page reads `rows`, and parses `stdout` only when there are none.
 
+In every response, for those same callers, `config.repoRoot` (the install
+directory, in `GET /api/setup/state` and `GET /api/settings`) is left out, and
+the text of an `error`, `reason`, `message`, `warning`, `detail` or `path` field
+that names an absolute host path shows the file or directory name only, so an
+error says which file could not be opened and not where it sits (character
+transfer settings `path`, the item catalogs, building unlocks, the user
+settings scripts).
+
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
 policy permits; tasks the console starts itself, such as a queued restart, are
