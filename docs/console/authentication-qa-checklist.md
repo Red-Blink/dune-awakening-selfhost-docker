@@ -483,7 +483,7 @@ substitute for. Results below are still blank pending that pass.
 
 **Expected**
 - Step 1: A shows Role: Moderator without signing in again; Moderator-only menus remain.
-- Step 2: the change is refused ("Your Discord roles no longer allow access to this console"), A is back at the sign-in page, and the audit log has `auth.session.write-refused` with `reason: revoked` and the action. Nothing was changed.
+- Step 2: the change is refused (the server says "Your Discord roles no longer allow access to this console"; the web app shows its usual "session expired" message for any 401), A is back at the sign-in page, and the audit log has `auth.session.write-refused` with `reason: revoked` and the action. Nothing was changed.
 - Step 3: the session ends within about a minute (`auth.session.revoked`, reason `not_authorized`); an Admin's ends within about 30 seconds.
 
 ### T31 · Discord 2FA requirement (opt-in)

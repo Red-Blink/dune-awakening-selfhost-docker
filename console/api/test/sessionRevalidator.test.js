@@ -405,3 +405,53 @@ test("confirmForWrite: re-validation off lets writes through (no tokens are kept
   const { rev } = rig({ intervalMs: 0 });
   assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
 });
+
+test("confirmForWrite: an unconfirmed write is not retried against Discord for a few seconds", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(10000);
+  let calls = 0;
+  r.fetchIdentity = async () => { calls += 1; throw new Error("ECONNRESET"); };
+  assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })).reason, "unconfirmed");
+  assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })).reason, "unconfirmed");
+  assert.equal(calls, 1, "the second attempt did not ask Discord");
+  advance(6000);
+  await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" });
+  assert.equal(calls, 2);
+  assert.ok(sessions.has("s1"));
+});
+
+test("confirmForWrite: a session that ends while Discord is answering does not let the write through", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(10000);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  r.fetchIdentity = async () => { await gate; return { userId: "u1" }; };
+  const pending = rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" });
+  rev.forget("s1"); sessions.delete("s1"); // signed out / Discord sign-in disabled meanwhile
+  release();
+  assert.deepEqual(await pending, { ok: false, reason: "revoked" });
+});
+
+test("handoff faults that are not an explicit denial never end a session, even strictly", async () => {
+  for (const reason of ["bad_signature", "stale_handoff", "invalid_tier", "http_401", "http_404"]) {
+    const { rev, sessions, r } = rig();
+    r.resolveTier = async () => ({ tier: "", source: "handoff", reason });
+    await rev.sweep(); await rev.sweep();
+    assert.ok(sessions.has("s1"), reason);
+  }
+});
+
+test("a sweep and a write that arrive together share one Discord request", async () => {
+  const { rev, r, advance } = rig();
+  advance(10000);
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  r.fetchIdentity = async () => { calls += 1; await gate; return { userId: "u1" }; };
+  const sweeping = rev.sweep();
+  const writing = rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" });
+  release();
+  await sweeping;
+  assert.deepEqual(await writing, { ok: true });
+  assert.equal(calls, 1);
+});

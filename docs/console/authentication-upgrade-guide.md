@@ -660,7 +660,7 @@ the role is gone the change is refused and they are signed out at once, so a
 removed admin cannot act in the time before the next check. If Discord cannot
 be reached at that moment the change is refused with "could not confirm your
 Discord roles"; they can try again, or sign in with the console password.
-Viewing pages is not held up by this.
+Viewing pages is not held up by this. A few read-only actions that the console sends as a change request (a database query, the update checks) are confirmed the same way. A change that could not be confirmed is not retried against Discord for a few seconds.
 
 * Change the interval with `DISCORD_SESSION_REVALIDATE_SECONDS` in `.env`
   (default `30`, minimum `5`). Live re-checking cannot be turned off: `0` or

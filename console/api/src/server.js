@@ -502,6 +502,14 @@ const apiKeyAuthFailureLimiter = createApiKeyRateLimiter({ globalMaxRequests: AP
 // X-Forwarded-For, so behind a proxy this is one bucket for everyone.
 const apiKeyAuthThrottleNotices = new Map();
 
+const writeRefusalNotedAt = new Map();
+function shouldNoteWriteRefusal(sessionId, at = Date.now()) {
+  const last = writeRefusalNotedAt.get(sessionId);
+  if (last !== undefined && at - last < 60 * 1000) return false;
+  if (writeRefusalNotedAt.size > 500) writeRefusalNotedAt.clear();
+  writeRefusalNotedAt.set(sessionId, at);
+  return true;
+}
 function shouldNoteApiKeyAuthThrottle(failureKey, at = Date.now()) {
   const last = apiKeyAuthThrottleNotices.get(failureKey);
   if (last && at - last < API_KEY_AUTH_THROTTLE_WINDOW_MS) return false;
@@ -1708,7 +1716,10 @@ async function handleApi(req, res) {
   if (!bearer && session.userId && !session.scope && !["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
     const live = await sessionRevalidator.confirmForWrite({ id: session.id, userId: session.userId, tier: session.tier, scope: null });
     if (!live.ok) {
-      audit(config, req, "auth.session.write-refused", { ok: false, reason: live.reason, tier: session.tier, action: actionForRoute(path, req.method) || null });
+      // "unconfirmed" can repeat as fast as a client retries, so it is noted at most once a minute per session.
+      if (live.reason === "revoked" || shouldNoteWriteRefusal(session.id)) {
+        audit(config, req, "auth.session.write-refused", { ok: false, reason: live.reason, tier: session.tier, action: actionForRoute(path, req.method) || null });
+      }
       if (live.reason === "revoked") {
         return json(res, 401, { error: "Your Discord roles no longer allow access to this console. Sign in again." });
       }
