@@ -642,14 +642,25 @@ are read again, so a change takes effect at the next sign-in at the latest.
 * The console password sign-in is not affected.
 * The first start after updating signs existing Discord users out once, so they
   pick up the cap.
-* The cap is a backstop; live re-checking (below) ends a removed role within
-  about a minute, or within 5 minutes if Discord is unreachable.
+* The cap is a backstop; live re-checking (below) refuses a removed member's
+  next change at once and ends their session within a minute, or within
+  5 minutes if Discord is unreachable.
 
 **Live re-check.** While someone is signed in, the console also asks Discord
-every 30 seconds whether they still hold a console role. If a role was removed,
-or they left or were banned from your server, the session ends within about a
-minute (two checks in a row, so one Discord hiccup cannot sign people out); if
-they moved to a lower role they are demoted straight away.
+every 30 seconds whether they still hold a console role. If they moved to a
+lower role they are demoted straight away. If a role was removed, or they left
+or were banned from your server, an owner or admin session ends at the next
+check; a moderator or player session at the second check in a row, so one
+Discord hiccup cannot sign them out.
+
+**Before every change.** Whenever a Discord-signed-in person changes anything
+(a backup, a restore, an item grant, a restart, a setting), the console asks
+Discord again first, unless it confirmed their role in the last 5 seconds. If
+the role is gone the change is refused and they are signed out at once, so a
+removed admin cannot act in the time before the next check. If Discord cannot
+be reached at that moment the change is refused with "could not confirm your
+Discord roles"; they can try again, or sign in with the console password.
+Viewing pages is not held up by this.
 
 * Change the interval with `DISCORD_SESSION_REVALIDATE_SECONDS` in `.env`
   (default `30`, minimum `5`). Live re-checking cannot be turned off: `0` or
