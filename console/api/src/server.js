@@ -94,7 +94,7 @@ import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js
 import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
-import { bodyForHostView, jsonTextForViewer, setHostRoots, sseFrameForViewer, textForViewer } from "./hostDataView.js";
+import { backupListForSession, bodyForHostView, jsonTextForViewer, setHostRoots, sseFrameForViewer, textForViewer } from "./hostDataView.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
 import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
@@ -4157,10 +4157,11 @@ async function safeCommandJson(res, operation, payload = {}) {
 }
 
 async function backupsListRoute(res) {
+  const session = res.req?.authSession;
   const currentBattlegroupId = readCurrentBattlegroupId(config) || "Unknown";
   if (config.mockMode) return json(res, 200, { ...mockCommand("backupList"), currentBattlegroupId, rows: [] });
   const result = await runDune(config, buildDuneArgs("backupList"));
-  return json(res, 200, { operation: "backupList", stdout: result.stdout, stderr: result.stderr, exitCode: result.code, currentBattlegroupId, rows: enrichBackupRows(config, parseBackupListRows(result.stdout)) });
+  return json(res, 200, backupListForSession(session, { operation: "backupList", stdout: result.stdout, stderr: result.stderr, exitCode: result.code, currentBattlegroupId, rows: enrichBackupRows(config, parseBackupListRows(result.stdout)) }));
 }
 
 async function externalBackupImportRoute(req, res) {

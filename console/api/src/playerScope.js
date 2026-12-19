@@ -19,6 +19,8 @@
 // Widening this list is a reviewed change: test/playerRouteAllowlist.test.js
 // pins the exact set reachable by default.
 
+import { staffServerStatusView } from "./hostDataView.js";
+
 const PLAYER_EXACT_GET_ROUTES = new Set([
   // Home: server health only. /api/server/status is reduced to a safe projection
   // (playerServerStatusView). /api/server/readiness and /api/map/status are NOT
