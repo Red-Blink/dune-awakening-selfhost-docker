@@ -34,6 +34,7 @@ import {
 import { broadcastProvider } from "./broadcastProvider.js";
 import { buildDuneArgs, runDockerLogs, runDune, validateServiceName } from "../../runner.js";
 import { sanitizeDiscordValue } from "./sanitize.js";
+import { infraOutputForTier } from "./infraView.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
 
 const INFRA_OPERATIONS = Object.freeze({
@@ -42,19 +43,22 @@ const INFRA_OPERATIONS = Object.freeze({
   DB: { operation: "dbStatus", timeoutMs: 15000, capability: DISCORD_CAPABILITIES.SERVICES_READ }
 });
 
-async function handleSecureInfraRoute({ key, config, json, res, actor }) {
+async function handleSecureInfraRoute({ key, config, json, res, actor, commandRunner }) {
   const op = INFRA_OPERATIONS[key];
   if (!op) throw policyError("not_found", "Unsupported infrastructure operation.", 404);
   const mapping = discordRoleMappingFromEnv();
   requireDiscordCapability(actor, mapping, op.capability);
-  const result = await runDune(config, buildDuneArgs(op.operation), {
+  const result = await commandRunner(config, buildDuneArgs(op.operation), {
     timeoutMs: op.timeoutMs,
     allowedExitCodes: [0]
   });
+  // Addresses are for admins; below that tier the output is rebuilt (ports)
+  // or scrubbed (servers, db) before it is capped and sent.
+  const output = infraOutputForTier(op.operation, result.stdout || "", discordActorTier(actor, mapping));
   return json(res, 200, {
     ok: true,
     operation: op.operation,
-    result: { output: (result.stdout || "").slice(0, 4000) }
+    result: { output: output.slice(0, 4000) }
   });
 }
 
@@ -378,17 +382,17 @@ export async function handleDiscordAdapterRoute({
     if (path === DISCORD_ADAPTER_ROUTES.SERVERS && req.method === "POST") {
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
-      return await handleSecureInfraRoute({ key: "SERVERS", config, json, res, actor });
+      return await handleSecureInfraRoute({ key: "SERVERS", config, json, res, actor, commandRunner });
     }
     if (path === DISCORD_ADAPTER_ROUTES.PORTS && req.method === "POST") {
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
-      return await handleSecureInfraRoute({ key: "PORTS", config, json, res, actor });
+      return await handleSecureInfraRoute({ key: "PORTS", config, json, res, actor, commandRunner });
     }
     if (path === DISCORD_ADAPTER_ROUTES.DB && req.method === "POST") {
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
-      return await handleSecureInfraRoute({ key: "DB", config, json, res, actor });
+      return await handleSecureInfraRoute({ key: "DB", config, json, res, actor, commandRunner });
     }
 
     if (path === DISCORD_ADAPTER_ROUTES.VERSION && req.method === "GET") {
