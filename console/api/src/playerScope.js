@@ -204,7 +204,10 @@ export function ownedViewForSession(session, result) {
   return session?.tier === "player" ? redactSharedWith(result) : result;
 }
 
-// Status body for a session: players get the reduced projection.
+// Status body for a session: players get the reduced projection; Admin,
+// Moderator and API keys get the structured body without the server's own
+// address (the command text in it is cleaned where the response is written,
+// hostDataView.js); the Owner gets it unchanged.
 export function statusBodyForSession(session, body) {
-  return session?.tier === "player" ? playerServerStatusView(body) : body;
+  return session?.tier === "player" ? playerServerStatusView(body) : staffServerStatusView(session, body);
 }
