@@ -819,7 +819,7 @@ test("guided setup: anonymous cannot start; the owner round-trip mints no sessio
     assert.equal(ok.guild.name, "Fleetyard"); assert.equal(ok.owner.id, USER_ID); assert.equal(ok.restartRequired, true);
     // The sign-in page now reports "configured -- restart pending" (not the
     // setup entry), so an operator between finalize and restart is not looped.
-    const afterState = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`)).json();
+    const afterState = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`, { headers: H })).json();
     assert.equal(afterState.config.discordSetupPendingRestart, true);
     const env = readFileSync(join(tempDir, ".env"), "utf8");
     assert.match(env, new RegExp(`^DISCORD_HOME_GUILD_ID="?${HOME_GUILD}"?$`, "m"));
@@ -907,7 +907,7 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     const base = `http://127.0.0.1:${consolePort}`;
     const owner = await passwordOwnerSession(consolePort);
     const headers = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
-    // Signed in: a signed-out caller only sees whether Discord sign-in is offered.
+    // Signed in: a signed-out caller does not see the instance id.
     const stateBefore = await (await fetch(`${base}/api/auth/state`, { headers })).json();
     assert.ok(stateBefore.instanceId);
     assert.equal(stateBefore.config.discordOAuthAppConfigured, false);
@@ -932,7 +932,7 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     assert.equal((await fetch(`${base}/api/auth/me`, { headers })).status, 200, "setup preserves the owner's authenticated session");
     const finish = await post("/api/setup/discord-finalize", { guildId: HOME_GUILD, adminRoleIds: ADMIN_ROLE, requireMfa: true });
     assert.equal(finish.status, 200, await finish.text());
-    const stateAfter = await (await fetch(`${base}/api/auth/state`)).json();
+    const stateAfter = await (await fetch(`${base}/api/auth/state`, { headers })).json();
     assert.equal(stateAfter.instanceId, stateBefore.instanceId, "all setup completes in the original process");
     assert.equal(stateAfter.config.discordOAuthConfigured, false, "public access awaits the final restart");
     const nextStart = await fetch(`${base}/api/auth/discord/start?setup=1`, { redirect: "manual", headers });
@@ -1344,8 +1344,11 @@ test("a callback already waiting on Discord cannot issue a session after Disable
 
     // Confirm Discord sign-in is genuinely, immediately off -- not just that
     // this one callback happened to lose a race.
-    const state = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`)).json();
+    const state = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`, { headers: { cookie: owner.cookie } })).json();
     assert.equal(state.config.discordOAuthDisabled, true);
+    const signedOutState = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`)).json();
+    assert.equal(signedOutState.config.discordOAuthConfigured, false);
+    assert.equal("discordOAuthDisabled" in signedOutState.config, false, "a signed-out caller is not told why Discord sign-in is off");
   } finally {
     await stopProcess(console.child);
     await closeDiscordServer(discordServer);
