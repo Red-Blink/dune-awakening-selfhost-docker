@@ -237,6 +237,99 @@ export async function exchangeActivityForWalletAlerts(db, alerts, blacklist) {
   }
 }
 
+const HISTORY_SQL = `from ${HISTORY_SCHEMA}.${HISTORY_TABLE} h`;
+// Resolving names costs a lookup per sale. Only listing rows and searching need it.
+const NAMED_HISTORY_SQL = `${HISTORY_SQL}
+    left join dune.actors a on a.id = h.owner_id
+    left join lateral (
+      select min(nullif(p.character_name, '')) as character_name
+      from dune.player_state p where p.account_id = a.owner_account_id
+    ) ps on true`;
+const PREVIOUS_PERIOD = "previous";
+const BOT_PARAM = "$1";
+
+function badRequest(message) {
+  return Object.assign(new Error(message), { statusCode: 400 });
+}
+
+function ownerIdFilter(value) {
+  const id = String(value || "").trim();
+  if (!id) return "";
+  if (!/^\d{1,19}$/.test(id) || BigInt(id) > 9223372036854775807n) throw badRequest("Invalid owner id.");
+  return id;
+}
+
+function templateIdFilter(value) {
+  const id = String(value || "").trim();
+  if (id.length > 240 || /[\r\n\0]/.test(id)) throw badRequest("Invalid item template id.");
+  return id;
+}
+
+function timeFilter(value, name) {
+  if (!value) return "";
+  const date = new Date(String(value));
+  if (Number.isNaN(+date)) throw badRequest(`Invalid ${name} time.`);
+  return date.toISOString();
+}
+
+// The filters shared by the transaction list and its overview.
+function parseHistoryFilters(options) {
+  const exchangeId = String(options.exchangeId || "").trim();
+  if (exchangeId && !/^\d{1,19}$/.test(exchangeId)) throw badRequest("Invalid exchange id.");
+  const requestedHours = intParam(options.hours, "hours", 0, 2160);
+  const term = String(options.q || "").trim().slice(0, 120);
+  return {
+    botOwnerIds: options.botOwnerIds.map(String),
+    blacklist: options.blacklist.map(String),
+    walletInterval: options.interval ? validateInterval(options.interval) : null,
+    hours: TIME_RANGES.has(requestedHours) ? requestedHours : 168,
+    party: PARTY_TYPES.has(String(options.party)) ? String(options.party) : "all",
+    exchangeId,
+    templateId: templateIdFilter(options.templateId),
+    ownerId: ownerIdFilter(options.ownerId),
+    quality: String(options.quality ?? "").trim() === "" ? null : intParam(options.quality, "quality", 0, 99),
+    since: timeFilter(options.since, "since"),
+    until: timeFilter(options.until, "until"),
+    term,
+    catalogMatches: term
+      ? [...adminItemMetadata().entries()]
+        .filter(([templateId, item]) => `${templateId} ${item?.name || ""} ${item?.category || ""}`.toLowerCase().includes(term.toLowerCase()))
+        .map(([templateId]) => templateId)
+        .slice(0, 2000)
+      : []
+  };
+}
+
+function historyWhere(filters, { period = "current" } = {}) {
+  const params = [filters.botOwnerIds, filters.blacklist];
+  const add = (value) => `$${params.push(value)}`;
+  const where = [visibleTransactionsSql("$2")];
+  if (filters.walletInterval) {
+    where.push(transactionsForAccountSql(`${add(filters.walletInterval.account)}::bigint`));
+    where.push(`h.captured_at >= ${add(filters.walletInterval.from)}::timestamptz and h.captured_at < ${add(filters.walletInterval.to)}::timestamptz`);
+  } else if (filters.hours > 0) {
+    const hours = add(filters.hours);
+    where.push(period === PREVIOUS_PERIOD
+      ? `h.captured_at >= current_timestamp - make_interval(hours => ${hours} * 2) and h.captured_at < current_timestamp - make_interval(hours => ${hours})`
+      : `h.captured_at >= current_timestamp - make_interval(hours => ${hours})`);
+  }
+  if (filters.since) where.push(`h.captured_at >= ${add(filters.since)}::timestamptz`);
+  if (filters.until) where.push(`h.captured_at < ${add(filters.until)}::timestamptz`);
+  if (filters.party !== "all") where.push(`${partySql("h", BOT_PARAM)} = ${add(filters.party)}`);
+  if (filters.exchangeId) where.push(`h.exchange_id = ${add(filters.exchangeId)}::bigint`);
+  if (filters.templateId) where.push(`h.template_id = ${add(filters.templateId)}`);
+  if (filters.ownerId) where.push(`h.owner_id = ${add(filters.ownerId)}::bigint`);
+  if (filters.quality !== null) where.push(`coalesce(h.quality_level, 0) = ${add(filters.quality)}`);
+  if (filters.term) {
+    const like = add(`%${filters.term}%`);
+    where.push(`(h.template_id ilike ${like} or coalesce(ps.character_name, a.class, '') ilike ${like} or h.template_id = any(${add(filters.catalogMatches)}::text[]))`);
+  }
+  // $1 is only referenced by the party expression. Naming it here keeps its
+  // type known to PostgreSQL in queries that do not classify parties.
+  where.push(`${BOT_PARAM}::bigint[] is not null`);
+  return { params, add, from: filters.term ? NAMED_HISTORY_SQL : HISTORY_SQL, whereSql: `where ${where.join(" and ")}` };
+}
+
 export async function listExchangeTransactions(db, {
   q = "",
   page = 0,
@@ -244,12 +337,17 @@ export async function listExchangeTransactions(db, {
   hours = 168,
   party = "all",
   exchangeId = "",
+  templateId = "",
+  ownerId = "",
+  quality = "",
+  since = "",
+  until = "",
   botOwnerIds = [],
   blacklist = [],
   repoRoot = "",
   interval = null
 } = {}) {
-  const walletInterval = interval && validateInterval(interval);
+  if (interval) validateInterval(interval);
   const capability = await ensureExchangeHistory(db);
   if (!capability.supported) {
     return {
@@ -263,57 +361,10 @@ export async function listExchangeTransactions(db, {
 
   const safePage = intParam(page, "page", 0);
   const safePageSize = intParam(pageSize, "pageSize", 1, 200);
-  const requestedHours = intParam(hours, "hours", 0, 2160);
-  const safeHours = TIME_RANGES.has(requestedHours) ? requestedHours : 168;
-  const safeParty = PARTY_TYPES.has(String(party)) ? String(party) : "all";
-  const safeExchangeId = String(exchangeId || "").trim();
-  if (safeExchangeId && !/^\d{1,19}$/.test(safeExchangeId)) {
-    throw Object.assign(new Error("Invalid exchange id."), { statusCode: 400 });
-  }
-  const term = String(q || "").trim().slice(0, 120);
+  const filters = parseHistoryFilters({ q, hours, party, exchangeId, templateId, ownerId, quality, since, until, botOwnerIds, blacklist, interval });
   const metadata = adminItemMetadata();
-  const catalogMatches = term
-    ? [...metadata.entries()]
-      .filter(([templateId, item]) => `${templateId} ${item?.name || ""} ${item?.category || ""}`.toLowerCase().includes(term.toLowerCase()))
-      .map(([templateId]) => templateId)
-      .slice(0, 2000)
-    : [];
-
-  const params = [botOwnerIds.map(String), blacklist.map(String)];
-  const botParam = "$1";
-  const blockedParam = "$2";
-  const where = [visibleTransactionsSql(blockedParam)];
-  if (walletInterval) {
-    params.push(walletInterval.account, walletInterval.from, walletInterval.to);
-    where.push(transactionsForAccountSql(`$${params.length - 2}::bigint`));
-    where.push(`h.captured_at >= $${params.length - 1}::timestamptz and h.captured_at < $${params.length}::timestamptz`);
-  } else if (safeHours > 0) {
-    params.push(safeHours);
-    where.push(`h.captured_at >= current_timestamp - make_interval(hours => $${params.length})`);
-  }
-  if (safeParty !== "all") {
-    params.push(safeParty);
-    where.push(`${partySql("h", botParam)} = $${params.length}`);
-  }
-  if (safeExchangeId) {
-    params.push(safeExchangeId);
-    where.push(`h.exchange_id = $${params.length}::bigint`);
-  }
-  if (term) {
-    params.push(`%${term}%`);
-    const likeParam = `$${params.length}`;
-    params.push(catalogMatches);
-    const catalogParam = `$${params.length}`;
-    where.push(`(h.template_id ilike ${likeParam} or coalesce(ps.character_name, a.class, '') ilike ${likeParam} or h.template_id = any(${catalogParam}::text[]))`);
-  }
-  const from = `
-    from ${HISTORY_SCHEMA}.${HISTORY_TABLE} h
-    left join dune.actors a on a.id = h.owner_id
-    left join lateral (
-      select min(nullif(p.character_name, '')) as character_name
-      from dune.player_state p where p.account_id = a.owner_account_id
-    ) ps on true`;
-  const whereSql = `where ${where.join(" and ")}`;
+  const { params, from, whereSql } = historyWhere(filters);
+  const botParam = BOT_PARAM;
 
   const summaryResult = await db.query(`
     select count(*)::int as events,
@@ -336,7 +387,7 @@ export async function listExchangeTransactions(db, {
            coalesce(ps.character_name, a.class, '') as owner_name,
            ${partySql("h", botParam)} as party_type,
            h.exchange_id::text
-    ${from}
+    ${NAMED_HISTORY_SQL}
     ${whereSql}
     order by h.captured_at desc, h.id desc
     limit $${rowParams.length - 1} offset $${rowParams.length}`, rowParams);
@@ -383,6 +434,143 @@ export async function listExchangeTransactions(db, {
       firstCapturedAt: summary.first_captured_at || null
     },
     retentionDays: capability.retentionDays || 0
+  };
+}
+
+const OVERVIEW_UNITS = { 24: "hour", 168: "day", 720: "day", 2160: "week" };
+const DAY_MS = 24 * 60 * 60_000;
+
+function overviewUnit(hours, firstCapturedAt) {
+  if (hours > 0) return OVERVIEW_UNITS[hours];
+  const days = (Date.now() - +new Date(firstCapturedAt || Date.now())) / DAY_MS;
+  return days <= 60 ? "day" : days <= 366 ? "week" : "month";
+}
+
+function safeTimeZone(value) {
+  const zone = String(value || "").trim();
+  if (!/^[A-Za-z0-9_+\-/]{1,64}$/.test(zone)) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return zone;
+  } catch {
+    return "UTC";
+  }
+}
+
+async function historyBuckets(db, filters, unit, zone, firstCapturedAt) {
+  const { params, add, from, whereSql } = historyWhere(filters);
+  // Hours are cut in UTC: a local hour can occur twice when the clocks change.
+  const tz = add(unit === "hour" ? "UTC" : zone);
+  const unitParam = add(unit);
+  const start = filters.hours > 0
+    ? `current_timestamp - make_interval(hours => ${add(filters.hours)})`
+    : `${add(new Date(firstCapturedAt || Date.now()).toISOString())}::timestamptz`;
+  const result = await db.query(`
+    with sales as (
+      select date_trunc(${unitParam}::text, h.captured_at at time zone ${tz}::text) as bucket,
+             ${partySql("h", BOT_PARAM)} as party,
+             count(*)::int as events,
+             sum(h.stack_size::numeric * coalesce(h.unit_price, 0)::numeric) as solari
+      ${from}
+      ${whereSql}
+      group by 1, 2
+    ), series as (
+      select generate_series(
+        date_trunc(${unitParam}::text, (${start}) at time zone ${tz}::text),
+        current_timestamp at time zone ${tz}::text,
+        ('1 ' || ${unitParam}::text)::interval) as bucket
+    )
+    select series.bucket at time zone ${tz}::text as from_at,
+           (series.bucket + ('1 ' || ${unitParam}::text)::interval) at time zone ${tz}::text as to_at,
+           sales.party, coalesce(sales.events, 0) as events, coalesce(sales.solari, 0)::text as solari
+    from series left join sales on sales.bucket = series.bucket
+    order by series.bucket`, params);
+  const buckets = new Map();
+  for (const row of result.rows) {
+    const from = new Date(row.from_at).toISOString();
+    if (!buckets.has(from)) {
+      const empty = () => ({ events: 0, solari: "0" });
+      buckets.set(from, { from, to: new Date(row.to_at).toISOString(), player: empty(), bot: empty(), npc: empty() });
+    }
+    if (row.party) buckets.get(from)[row.party] = { events: Number(row.events), solari: bigintText(row.solari) };
+  }
+  return [...buckets.values()];
+}
+
+// Everything the Transactions tab shows above its table: sales over time, the
+// period before, the best-selling items, and the choices for its filters.
+// `since`/`until` narrow only the item ranking, because they select one bar of
+// the chart that this response draws.
+export async function exchangeTransactionOverview(db, {
+  q = "", hours = 168, party = "all", exchangeId = "", templateId = "", ownerId = "", since = "", until = "",
+  timeZone = "UTC", botOwnerIds = [], blacklist = [], repoRoot = ""
+} = {}) {
+  const capability = await ensureExchangeHistory(db);
+  if (!capability.supported) {
+    return {
+      capabilities: { exchangeHistory: false }, reason: capability.reason,
+      unit: "day", buckets: [], previous: null, topItems: [], parties: { all: 0, player: 0, bot: 0, npc: 0 }, exchangeIds: []
+    };
+  }
+  const selected = parseHistoryFilters({ q, hours, party, exchangeId, templateId, ownerId, since, until, botOwnerIds, blacklist });
+  const filters = { ...selected, since: "", until: "" };
+
+  const recorded = (await db.query(`
+    select min(h.captured_at) as first_captured_at,
+           array(select distinct e.exchange_id::text from ${HISTORY_SCHEMA}.${HISTORY_TABLE} e where e.exchange_id is not null order by 1 limit 50) as exchange_ids
+    from ${HISTORY_SCHEMA}.${HISTORY_TABLE} h`)).rows[0] || {};
+  const unit = overviewUnit(filters.hours, recorded.first_captured_at);
+
+  const everyParty = historyWhere({ ...filters, party: "all" });
+  const before = historyWhere(filters, { period: PREVIOUS_PERIOD });
+  const ranking = historyWhere(selected);
+  // A comparison needs a fully recorded period before this one.
+  const comparable = filters.hours > 0 && recorded.first_captured_at
+    && Date.now() - +new Date(recorded.first_captured_at) >= filters.hours * 2 * 60 * 60_000;
+  const [partyRows, beforeRows, topRows, buckets] = await Promise.all([
+    db.query(`
+      select ${partySql("h", BOT_PARAM)} as party, count(*)::int as events
+      ${everyParty.from} ${everyParty.whereSql} group by 1`, everyParty.params),
+    comparable ? db.query(`
+      select count(*)::int as events,
+             coalesce(sum(h.stack_size), 0)::text as units,
+             coalesce(sum(h.stack_size::numeric * coalesce(h.unit_price, 0)::numeric), 0)::text as solari
+      ${before.from} ${before.whereSql}`, before.params) : null,
+    db.query(`
+      select h.template_id, count(*)::int as events,
+             sum(h.stack_size::numeric * coalesce(h.unit_price, 0)::numeric)::text as solari
+      ${ranking.from} ${ranking.whereSql} and h.template_id is not null
+      group by h.template_id
+      order by sum(h.stack_size::numeric * coalesce(h.unit_price, 0)::numeric) desc, h.template_id
+      limit 5`, ranking.params),
+    historyBuckets(db, filters, unit, safeTimeZone(timeZone), recorded.first_captured_at).catch((error) => {
+      // Node can know a newer zone name than this PostgreSQL does.
+      if (error.code !== "22023") throw error;
+      return historyBuckets(db, filters, unit, "UTC", recorded.first_captured_at);
+    })
+  ]);
+  const previousRow = beforeRows?.rows[0];
+
+  const metadata = adminItemMetadata();
+  const counts = Object.fromEntries(partyRows.rows.map((row) => [row.party, Number(row.events)]));
+  return {
+    capabilities: { exchangeHistory: true },
+    unit,
+    buckets,
+    previous: previousRow ? { events: Number(previousRow.events || 0), units: bigintText(previousRow.units), solari: bigintText(previousRow.solari) } : null,
+    topItems: topRows.rows.map((row) => ({
+      templateId: String(row.template_id),
+      displayName: metadata.get(row.template_id)?.name || String(row.template_id),
+      category: metadata.get(row.template_id)?.category || "",
+      icon: itemImagePath(repoRoot, row.template_id),
+      events: Number(row.events),
+      solari: bigintText(row.solari)
+    })),
+    parties: {
+      all: (counts.player || 0) + (counts.bot || 0) + (counts.npc || 0),
+      player: counts.player || 0, bot: counts.bot || 0, npc: counts.npc || 0
+    },
+    exchangeIds: (recorded.exchange_ids || []).map(String)
   };
 }
 

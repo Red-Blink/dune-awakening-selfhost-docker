@@ -1,73 +1,132 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { exchangeApi } from "../../api/exchange";
+import { exchangeApi, type ExchangeTransaction, type ExchangeTransactionOverview } from "../../api/exchange";
 import { ExchangeTransactionsTab } from "./ExchangeTransactionsTab";
+import { csvCell } from "./format";
 
-vi.mock("../../api/exchange", () => ({
-  exchangeApi: { transactions: vi.fn() }
-}));
+vi.mock("../../api/exchange", () => ({ exchangeApi: { transactions: vi.fn(), transactionOverview: vi.fn() } }));
 
-const response = {
-  capabilities: { exchangeHistory: true },
-  rows: [{
-    id: "9007199254740999",
-    capturedAt: "2026-08-21T01:12:00.000Z",
-    eventKind: "update" as const,
-    orderId: "9223372036854775000",
-    sourceOrderId: "10",
-    originalOrderId: "10",
-    completionType: 4,
-    units: "5",
-    cumulativeUnits: "8",
-    templateId: "SpiceResidue",
-    displayName: "spice residue",
-    category: "resources",
-    icon: null,
-    unitPrice: "100",
-    qualityLevel: 2,
-    durabilityCurrent: 0.75,
-    durabilityMaximum: 1,
-    ownerId: "100",
-    ownerName: "Seller One",
-    partyType: "player" as const,
-    exchangeId: "77"
-  }],
-  totalCount: 1,
-  summary: { events: 1, units: "5", solari: "500", firstCapturedAt: "2026-08-21T01:12:00.000Z" },
-  retentionDays: 0
+const sale: ExchangeTransaction = {
+  id: "9007199254740999", capturedAt: "2026-08-21T01:12:00.000Z", eventKind: "update", orderId: "9223372036854775000", sourceOrderId: "10", originalOrderId: "11",
+  completionType: 4, units: "5", cumulativeUnits: "8", templateId: "SpiceResidue", displayName: "spice residue", category: "resources", icon: null, unitPrice: "100", qualityLevel: 2,
+  durabilityCurrent: 0.75, durabilityMaximum: 1, ownerId: "100", ownerName: "Seller One", partyType: "player", exchangeId: "77"
 };
+const bucket = (from: string, to: string, solari: string) => ({ from, to, player: { events: 1, solari }, bot: { events: 0, solari: "0" }, npc: { events: 0, solari: "0" } });
+const overview: ExchangeTransactionOverview = {
+  capabilities: { exchangeHistory: true }, unit: "day",
+  buckets: [bucket("2026-08-20T00:00:00.000Z", "2026-08-21T00:00:00.000Z", "9007199254740993"), bucket("2026-08-21T00:00:00.000Z", "2026-08-22T00:00:00.000Z", "500")],
+  previous: { events: 2, units: "10", solari: "1000" },
+  topItems: [{ templateId: "AluminiumBar", displayName: "Aluminum Ingot", category: "resources", icon: null, events: 1, solari: "500" }],
+  parties: { all: 3, player: 1, bot: 2, npc: 0 }, exchangeIds: ["77", "88"]
+};
+const lastList = () => vi.mocked(exchangeApi.transactions).mock.lastCall?.[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(exchangeApi.transactions).mockResolvedValue(response);
+  vi.mocked(exchangeApi.transactions).mockResolvedValue({ capabilities: { exchangeHistory: true }, rows: [sale], totalCount: 1, summary: { events: 1, units: "5", solari: "500", firstCapturedAt: sale.capturedAt }, retentionDays: 0 });
+  vi.mocked(exchangeApi.transactionOverview).mockResolvedValue(overview);
 });
 
 describe("ExchangeTransactionsTab", () => {
-  it("renders a readable summary and transaction without rounding bigint ids", async () => {
+  it("compares the summary with the period before and opens order details without rounding ids", async () => {
     render(<ExchangeTransactionsTab onError={vi.fn()} />);
-
-    expect(await screen.findByText("Spice Residue")).toBeInTheDocument();
-    expect(screen.getByText("Seller One")).toBeInTheDocument();
-    expect(screen.getAllByText("500").length).toBeGreaterThan(0);
-    expect(screen.getByText("77")).toBeInTheDocument();
-    expect(screen.getByTitle(/Order 9223372036854775000/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Spice Residue" }));
+    expect(screen.getByText("9223372036854775000")).toBeInTheDocument();
+    expect(screen.getByText("Additional Units")).toBeInTheDocument();
+    const summary = screen.getByRole("group", { name: "Transaction Summary" });
+    await waitFor(() => expect(within(summary).getAllByText("−50% vs. the period before").length).toBe(3));
+    expect(within(summary).getByText("0% vs. the period before")).toBeInTheDocument();
   });
 
-  it("applies period, party, item, and exchange filters", async () => {
+  it("never compares a new period with the previous one of the old period", async () => {
+    render(<ExchangeTransactionsTab onError={vi.fn()} />);
+    expect((await screen.findAllByText(/vs\. the period before/)).length).toBeGreaterThan(0);
+    vi.mocked(exchangeApi.transactionOverview).mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(screen.getByRole("radio", { name: "Last 90 Days" }));
+    await waitFor(() => expect(lastList()).toMatchObject({ hours: 2160 }));
+    await waitFor(() => expect(screen.queryByText(/vs\. the period before/)).not.toBeInTheDocument());
+  });
+
+  it("applies period, party, search and exchange filters to the list and the overview", async () => {
     render(<ExchangeTransactionsTab onError={vi.fn()} />);
     await screen.findByText("Spice Residue");
+    fireEvent.click(screen.getByRole("radio", { name: "Last 30 Days" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Market Bots/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Exchange" }), { target: { value: "88" } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spice" } });
+    const expected = expect.objectContaining({ q: "spice", hours: 720, party: "bot", exchangeId: "88" });
+    await waitFor(() => expect(exchangeApi.transactions).toHaveBeenLastCalledWith(expected));
+    expect(exchangeApi.transactionOverview).toHaveBeenLastCalledWith(expected);
+  });
 
-    fireEvent.change(screen.getByLabelText("Search Transactions"), { target: { value: "spice" } });
-    fireEvent.change(screen.getByLabelText("Transaction Period"), { target: { value: "720" } });
-    fireEvent.change(screen.getByLabelText("Transaction Party"), { target: { value: "player" } });
-    fireEvent.change(screen.getByLabelText("Exchange ID"), { target: { value: "77" } });
-    fireEvent.click(screen.getByText("Apply"));
+  it("filters by one chart column and reads exact amounts from it", async () => {
+    render(<ExchangeTransactionsTab onError={vi.fn()} />);
+    const column = await screen.findByRole("button", { name: /9,007,199,254,740,993 Solari/ });
+    fireEvent.click(column);
+    await waitFor(() => expect(lastList()).toMatchObject({ since: overview.buckets[0].from, until: overview.buckets[0].to }));
+    expect(screen.queryByText(/vs\. the period before/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Remove Filter/ }));
+    await waitFor(() => expect(lastList()?.since).toBeUndefined());
+  });
 
-    await waitFor(() => expect(exchangeApi.transactions).toHaveBeenLastCalledWith(expect.objectContaining({
-      q: "spice",
-      hours: 720,
-      party: "player",
-      exchangeId: "77"
-    })));
+  it("follows the exact item and party instead of a name search", async () => {
+    const onOpenItem = vi.fn();
+    render(<ExchangeTransactionsTab onError={vi.fn()} onOpenItem={onOpenItem} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show Only Aluminum Ingot" }));
+    await waitFor(() => expect(lastList()).toMatchObject({ templateId: "AluminiumBar", q: "" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Spice Residue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Only This Party" }));
+    await waitFor(() => expect(lastList()).toMatchObject({ templateId: "AluminiumBar", ownerId: "100" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Exchange" }));
+    expect(onOpenItem).toHaveBeenCalledWith({ id: "SpiceResidue", label: "Spice Residue" });
+  });
+
+  it("keeps the table usable when the overview fails", async () => {
+    vi.mocked(exchangeApi.transactionOverview).mockRejectedValue(new Error("offline"));
+    const onError = vi.fn();
+    render(<ExchangeTransactionsTab onError={onError} />);
+    expect(await screen.findByText("Spice Residue")).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalledWith("offline");
+  });
+
+  it("shows only the recorded orders for a wallet interval", async () => {
+    const interval = { account: "5", from: "a", to: "b" };
+    render(<ExchangeTransactionsTab onError={vi.fn()} interval={interval} />);
+    await screen.findByText("Spice Residue");
+    expect(lastList()).toMatchObject({ interval });
+    expect(exchangeApi.transactionOverview).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spice" } });
+    fireEvent.click(screen.getByRole("button", { name: "Players" }));
+    await waitFor(() => expect(lastList()).toMatchObject({ interval, q: "spice", party: "player" }));
+  });
+
+  it("exports every page once, pinned to one end time, with safe cells", async () => {
+    const page = (start: number, size: number) => Array.from({ length: size }, (_, index) => ({ ...sale, id: String(start + index), ownerName: "=HYPERLINK(1)" }));
+    const { container } = render(<ExchangeTransactionsTab onError={vi.fn()} />);
+    await within(container).findByText("Spice Residue");
+    vi.mocked(exchangeApi.transactions).mockImplementation(async (params) => ({ capabilities: {}, rows: params?.page ? page(199, 5) : page(0, 200), totalCount: 204, summary: { events: 204, units: "0", solari: "0", firstCapturedAt: null }, retentionDays: 0 }));
+    let blob: Blob | undefined;
+    URL.createObjectURL = vi.fn((value: Blob | MediaSource) => { blob = value as Blob; return "blob:test"; });
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    const calls = vi.mocked(exchangeApi.transactions).mock.calls.slice(-2).map(([params]) => params?.until);
+    expect(calls[0]).toBeTruthy();
+    expect(calls[0]).toBe(calls[1]);
+    const text = await new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blob!); });
+    const lines = text.split("\r\n");
+    expect(lines).toHaveLength(205);
+    expect(lines[1]).toContain(",'=HYPERLINK(1),player,");
+    click.mockRestore();
+  });
+});
+
+describe("csvCell", () => {
+  it("neutralizes formulas and quotes separators", () => {
+    expect(["=1", "+1", "-1", "@a", "\tx"].map(csvCell)).toEqual(["'=1", "'+1", "'-1", "'@a", "'\tx"]);
+    expect(csvCell('a "b", c')).toBe('"a ""b"", c"');
+    expect(csvCell("Aster Vale")).toBe("Aster Vale");
   });
 });

@@ -11,20 +11,27 @@ See [API-REFERENCE.md](API-REFERENCE.md#market-board) for the endpoint contract.
 
 The panel has three tabs: **Exchange** (the read-only board below), **Bot
 Items** (the Market Bot's editable catalog — see [Bot items](#bot-items-catalog-overrides)),
-and **Transactions** (completed-order activity recorded from this release forward).
-The filter gear and Market Bot icons are unrelated to the tabs and work the
-same from every tab.
+and **Transactions** (completed-order activity). Switching tabs keeps filters and
+unsaved Bot Items. Above the tabs, accounts with Market Bot access see the next
+reseed, the next buyback, and whether safety backups are on, and can start both
+runs. **Seller Filters** and **Market Bot Settings** work the same from every tab.
 
 ## What it shows
 
-The board is **aggregated by item**: one row per `(template_id, quality_level)`,
-with the **lowest price**, **total stock**, and **listing count** across all matching
-sell orders. Item name, category, and icon come from the local
+The board shows **one row per item** with its grades, **best price**, **stock**, and
+**listing count**. Item name, category, tier, and icon come from the local
 `runtime/data/admin-items.json` catalog (`template_id` falls through as the name when
-the catalog has no entry); tier is parsed from a `T<n>_` template prefix when present.
+the catalog has no entry). **Player vs. Bot** compares the cheapest player listing with
+the bot price of the **same grade** and names that grade.
 
-Clicking a row drills down to the **individual sell orders** for that item, each with
-its resolved seller, price, quantity, and grade.
+Four tiles filter the board: all items, items sold by players, items sold by bots, and
+items that players offer below the bot price. Search applies while typing; category,
+tier, and grade narrow the list further.
+
+Selecting an item opens its details beside the list: the individual sell orders per
+grade with their resolved seller, the recorded sale prices of the last 30 days, and
+links to the item's bot price and its transactions. **Hide Seller** adds the seller to
+the blacklist described under [filter configuration](#filter-configuration-seller-filters).
 
 ### Seller resolution
 
@@ -61,13 +68,13 @@ effective rule is:
 - **player** = not a bot (not `is_npc_order` and not in `botOwnerIds`)
 - **all** = no owner filter
 
-The board defaults to **All listings**; switch to **Player listings** to focus on
-real player activity (most servers are dominated by NPC/broker stock) or **Bot
-listings** to see only bot/broker stock.
+The board defaults to **All Items**; switch to **Sold by Players** to focus on
+real player activity (most servers are dominated by NPC/broker stock) or **Sold by
+Bots** to see only bot/broker stock.
 
-## Filter configuration (gear icon)
+## Filter configuration (Seller Filters)
 
-The gear beside the owner selector opens a small overlay with two editable lists:
+**Seller Filters** opens a small overlay with two editable lists:
 
 - **Bot user ids** — owner ids to treat as bot listings, unioned with `is_npc_order`
   as described above. Use this to capture bots that post through player accounts, or
@@ -87,12 +94,14 @@ what the market shows — which is why every change is audited.
 
 ## Transaction history
 
-The **Transactions** tab records completed-order activity as it happens and
-shows the newest events in a filterable, paginated table. Summary cards report
-the number of recorded events, units, and per-unit-price × quantity value for
-the selected period. Filters cover item or owner, period, party type, and
-exchange id. PostgreSQL `bigint` ids and amounts stay decimal strings through
-the API and are formatted in the browser without JavaScript number rounding.
+The **Transactions** tab shows completed orders as they were recorded, newest first.
+Tiles report the number of sales, units, per-unit-price × quantity value, and the
+average sale, each compared with the period before when recording covers it. A chart
+shows the sales over time by party; selecting a column or one of the top items filters
+the table. Filters cover item or owner, period, party type, and exchange. Opening a row
+shows its order references. **Export CSV** saves up to 10,000 filtered rows. PostgreSQL
+`bigint` ids and amounts stay decimal strings through the API and are formatted in the
+browser without JavaScript number rounding.
 
 Recording is installed automatically when the Console starts. The history
 lives in the Console-owned `console_market_history.transactions` table, outside
@@ -124,7 +133,7 @@ and configured bot owner ids are classified as **Market Bot** while native
 
 ## Market Bot
 
-The Bot button beside the filter gear opens the console-managed **Market Bot**
+**Market Bot Settings** opens the console-managed **Market Bot**
 (ported from [jeffstokes72/eda-exchange-bot](https://github.com/jeffstokes72/eda-exchange-bot),
 which itself ports Easy Dune Admin's exchange seeder — the same engine the EDA
 Exchange Bot addon drives through the scheduler bridge, now first-class):
@@ -368,9 +377,21 @@ configured buyback basis.
 
 ### Bot items (catalog overrides)
 
-The **Bot items** tab, alongside the read-only **Exchange** tab, lets an admin
+The **Bot Items** tab, alongside the read-only **Exchange** tab, lets an admin
 edit the Market Bot's sellable catalog per item, beyond the reseed schedule's
-category-wide multipliers and its ~30-item commodity stack allowlist:
+category-wide multipliers and its ~30-item commodity stack allowlist.
+
+An item's grades share one row that opens to the price of each grade. **Plan
+Price** is the editable value. **In-Game Price** is what the next reseed asks for
+it: the plan price scaled by the reseed schedule's multipliers, with discounted
+augments priced from their schematic. **Best Player Price** is the cheapest live
+player listing of that grade.
+
+Selected rows can be switched on or off, repriced by percent or to a fixed price,
+or reset to the plan. Bulk actions only reach rows that match the current filters.
+**Review Changes** lists every edit with its old and new value before saving.
+Saved edits reach the market with the next reseed.
+
 
 - **Overrides** — enable, disable, reprice, or change the listing count of a
   seed-plan row. A disabled grade is excluded from both reseed and buyback.
@@ -382,6 +403,8 @@ category-wide multipliers and its ~30-item commodity stack allowlist:
   story-unique items, etc., flagged by the upstream generator) is hard-blocked
   from both the picker and from being edited if it already exists as an
   override.
+- A row set back to its plan values stores no override, so it follows later plan
+  updates again.
 - Overrides are stored console-side in `runtime/generated/market-bot/items.json`
   (`{ overrides: { <template_id>: { enabled, price, listings } }, newItems: {
   <template_id>: { name, category, price, listings, ... } } }`) and are never

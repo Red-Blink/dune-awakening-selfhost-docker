@@ -18,6 +18,9 @@ import {
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { invalidSeedPlanCsvMessage } from "./seedPlanCsvGuard";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
+import { downloadBlob } from "./downloadBlob";
+import { errorText } from "./format";
+import { confirmBuybackRun, confirmSeedRun, executeBuybackRun, executeSeedRun, skippedSuffix } from "./marketBotRuns";
 // Console-managed NPC market bot (EDA Exchange Bot engine, first-class):
 // seed the CHOAM exchange with NPC sell listings from the active named seed
 // plan, and buy back player listings priced at or below a percentage of a
@@ -29,10 +32,6 @@ type MarketBotOverlayProps = {
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean }) => Promise<boolean>;
 };
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function SectionTitle({ title, id, help }: { title: string; id: string; help: string }) {
   return <div className="market-bot-section-title">
@@ -173,17 +172,6 @@ function runSummary(schedule: { lastRunAt: string; lastRunStatus: string; lastRu
 function planOptionLabel(plan: MarketSeedPlanInfo) {
   const count = plan.rows ? ` · ${plan.rows.toLocaleString()} rows` : "";
   return `${plan.name}${plan.active ? " (active)" : ""}${count}`;
-}
-
-function downloadBlob(filename: string, blob: Blob) {
-  const href = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(href);
 }
 
 function buybackOverrides(exchangeId: string, priceMultiplier: number, category: MarketCategoryMultipliers, buybackPercent: number, buybackPriceBasis: MarketPriceBasis, maxBuys: number) {
@@ -461,7 +449,6 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
 
   // Missing settings (older API) mean backups are on, matching the server default.
   const safetyBackups = status?.settings?.safetyBackups !== false;
-  const skippedSuffix = (result: { backupSkipped?: boolean }) => (result.backupSkipped ? " No safety backup was taken." : "");
 
   async function setSafetyBackups(enabled: boolean) {
     if (!enabled) {
@@ -512,18 +499,8 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
   }
 
   async function runBuybackNow() {
-    const confirmed = await confirmAction(
-      `Run a buyback sweep now with the saved schedule settings? The console probes eligibility first${safetyBackups ? " and takes a database backup only when there is something to buy." : ". Safety backups are off, so no backup is taken."}`,
-      { title: "Run Buyback Sweep", confirmLabel: "Run Sweep", danger: true }
-    );
-    if (!confirmed) return;
-    await run("run-buyback", async () => {
-      const result = await marketBotApi.runBuyback();
-      if (result.status === "swept") {
-        return `Sweep finished: bought ${result.purchased ?? 0} listing(s), ${result.totalUnits ?? "0"} units for ${result.totalSolari ?? "0"} Solari.${skippedSuffix(result)}`;
-      }
-      return result.detail || "Nothing eligible; no backup was taken.";
-    });
+    if (!await confirmBuybackRun(confirmAction, safetyBackups)) return;
+    await run("run-buyback", executeBuybackRun);
   }
 
   function refreshLogDryRun() {
@@ -543,15 +520,8 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
   }
 
   async function runSeedNow() {
-    const confirmed = await confirmAction(
-      `Reseed the NPC sell market now with the saved schedule settings? The console ${safetyBackups ? "takes a database backup, clears" : "clears (safety backups are off, so no backup is taken)"} the bot's own listings on that exchange, then seeds fresh from the active seed plan. Player listings are never touched.`,
-      { title: "Run Market Reseed", confirmLabel: "Run Reseed", danger: true }
-    );
-    if (!confirmed) return;
-    await run("run-seed", async () => {
-      const result = await marketBotApi.runSeed();
-      return `Reseed finished: ${result.listingCount ?? "0"} listings on exchange ${result.exchangeId ?? "?"}.${skippedSuffix(result)}`;
-    });
+    if (!await confirmSeedRun(confirmAction, safetyBackups)) return;
+    await run("run-seed", executeSeedRun);
   }
 
   async function runUnseedNow() {

@@ -58,7 +58,7 @@ describe('public Console preview isolation',()=>{
   expect(await previewApiResponse(url).json()).toEqual(before);
  });
  it('blocks management controls while preserving navigation and viewing',()=>{
-  for(const label of ['Restart','Delete Backup','Save Settings','Install','Give Items','Teleport','Update'])expect(isManagementAction(label)).toBe(true);
+  for(const label of ['Run Buyback','Reseed Now','Hide Seller Aster Vale','Restart','Delete Backup','Save Settings','Install','Give Items','Teleport','Update'])expect(isManagementAction(label)).toBe(true);
   for(const label of ['Players','Server Control','Hagga Basin','Refresh','Inventory','German','Open navigation'])expect(isManagementAction(label)).toBe(false);
  });
  it('serves fictional player data with working search',async()=>{
@@ -69,7 +69,7 @@ describe('public Console preview isolation',()=>{
   const data=sampleResponse(new URL('https://try.example/api/players/101/'+view)) as {rows:unknown[]};
   expect(data.rows.length).toBeGreaterThan(0);
  });
- it.each(['/api/players','/api/guilds','/api/bases','/api/vehicles','/api/base-backups','/api/blueprints/community','/api/care-package/history','/api/care-package/eligible','/api/exchange/items','/api/exchange/market/items','/api/exchange/transactions','/api/maps/spicefields'])('populates %s',path=>{
+ it.each(['/api/players','/api/guilds','/api/bases','/api/vehicles','/api/base-backups','/api/blueprints/community','/api/care-package/history','/api/care-package/eligible','/api/exchange/items','/api/exchange/board','/api/exchange/market/items','/api/exchange/transactions','/api/maps/spicefields'])('populates %s',path=>{
   const data=sampleResponse(new URL('https://try.example'+path)) as {rows:unknown[]};
   expect(data.rows.length).toBeGreaterThan(0);
  });

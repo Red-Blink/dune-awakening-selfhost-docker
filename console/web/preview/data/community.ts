@@ -11,6 +11,23 @@ export const addons=[
 ].map(row=>({...row,lifecycle:'active',manifestUrl:'',lifecycleMessage:'',lifecycleUrl:'',provenance:{}}));
 const marketItems=itemRows.slice(0,4).map((row,index)=>({template_id:row.template_id,quality_level:row.quality_level,display_name:row.item_name,category:index===3?'weapons':'resources',tier:row.quality_level,lowest_price:[25,180,350,1250][index],total_stock:240-index*45,npc_stock:80,listing_count:[8,6,5,5][index],icon:null}));
 const schedule={enabled:true,intervalMinutes:60,exchangeId:'hagga-exchange',priceMultiplier:1,augmentMultiplier:1,rankedArmorMultiplier:1.2,rankedWeaponMultiplier:1.15,buybackPercent:60,buybackPriceBasis:'seeded',maxBuys:100,augmentPricing:'discounted',commodityStacks:{PlantFiber:100,SteelBar:50},source:'console',lastRunAt:ago(0.5),lastRunStatus:'Succeeded',lastRunDetail:'Market orders refreshed successfully.',nextRunAt:later(0.5)};
+function exchangeBoard(url:URL){
+ const view=(url.searchParams.get('view')||'all') as 'all'|'player'|'bot'|'below';const q=(url.searchParams.get('q')||'').toLowerCase();
+ const rows=marketItems.map((row,index)=>{
+  const bot=Math.round(row.lowest_price*[1.25,1.1,0.95,1.3][index]);const price=view==='bot'?bot:view==='player'?row.lowest_price:Math.min(bot,row.lowest_price);const delta=row.lowest_price/bot-1;
+  return {template_id:row.template_id,display_name:row.display_name,category:row.category,tier:row.tier,icon:row.icon,lowest_price:price,total_stock:row.total_stock,listing_count:row.listing_count,delta,delta_quality:row.quality_level,
+   grades:[{quality:row.quality_level,lowest_price:price,player_price:row.lowest_price,bot_price:bot,total_stock:row.total_stock,listing_count:row.listing_count}]};
+ });
+ const matching=rows.filter(row=>(!q||JSON.stringify(row).toLowerCase().includes(q))&&(!url.searchParams.get('category')||row.category===url.searchParams.get('category'))&&(!url.searchParams.get('templateId')||row.template_id===url.searchParams.get('templateId')));
+ const below=matching.filter(row=>row.delta<0);const shown=view==='below'?below:matching;
+ const facet=<T,>(values:T[])=>[...new Set(values)].map(value=>({value,count:values.filter(item=>item===value).length}));
+ return {capabilities,rows:shown,totalCount:shown.length,counts:{all:matching.length,player:matching.length,bot:matching.length,below:below.length},categories:facet(rows.map(row=>row.category)),tiers:facet(rows.map(row=>row.tier||0)),qualities:facet(rows.map(row=>row.grades[0].quality))};
+}
+function exchangeOverview(){
+ const day=86400000;const start=new Date();start.setHours(0,0,0,0);
+ const buckets=Array.from({length:7},(_,index)=>({from:new Date(+start-(6-index)*day).toISOString(),to:new Date(+start-(5-index)*day).toISOString(),player:{events:4+index%3,solari:String(5200+index*900)},bot:{events:2,solari:String(2600+(index%4)*700)},npc:{events:1,solari:'1200'}}));
+ return {capabilities,unit:'day',buckets,previous:{events:3,units:'64',solari:'12100'},topItems:marketItems.map((row,index)=>({templateId:row.template_id,displayName:row.display_name,category:row.category,icon:row.icon,events:8-index,solari:String(6400-index*1300)})),parties:{all:4,player:4,bot:0,npc:0},exchangeIds:['hagga-exchange']};
+}
 export function communityData(url:URL):unknown|undefined {
  const path=url.pathname;
  if(path==='/api/admin/items/catalog'){
@@ -36,13 +53,15 @@ export function communityData(url:URL):unknown|undefined {
  if(path==='/api/addons/community')return {schemaVersion:1,sourceUrl:'https://github.com/Red-Blink/dune-docker-addons',updatedAt:ago(24),addons};
  if(path==='/api/addons/installed')return {addons:addons.slice(0,2).map(row=>({...row,type:'ui',status:'Enabled',enabled:true,entryPath:'web/index.html',approvedPermissions:row.permissions}))};
  if(path==='/api/exchange/items')return collection(marketItems,url,{categories:['resources','weapons']});
+ if(path==='/api/exchange/board')return exchangeBoard(url);
+ if(path==='/api/exchange/transactions/overview')return exchangeOverview();
  if(path==='/api/exchange/config')return {includeNpcBroker:true,botOwnerIds:['sample-market-bot'],blacklistedOwnerIds:[]};
  if(path==='/api/exchange/listings')return {capabilities,rows:people.slice(0,4).map((person,index)=>({order_id:'order-'+index,template_id:url.searchParams.get('templateId')||'SteelBar',owner_type:index===0?'bot':'player',owner_name:index===0?'Community Market':person.character_name,price:180+index*10,stock:64-index*10,quality:3}))};
  if(path==='/api/exchange/stats')return {totalListings:24,botListings:8,playerListings:16,uniqueItems:4,capabilities};
  if(path==='/api/exchange/transactions')return {capabilities,rows:people.slice(0,4).map((person,index)=>({id:'transaction-'+index,capturedAt:ago(index+1),eventKind:'update',orderId:'order-'+index,sourceOrderId:null,originalOrderId:null,completionType:1,units:'20',cumulativeUnits:'40',templateId:'SteelBar',displayName:'Steel Ingot',category:'resources',icon:null,unitPrice:'180',qualityLevel:3,durabilityCurrent:null,durabilityMaximum:null,ownerId:person.actor_id,ownerName:person.character_name,partyType:'player',exchangeId:'hagga-exchange'})),totalCount:4,summary:{events:4,units:'80',solari:'14400',playerEvents:4,botEvents:0,npcEvents:0,firstCapturedAt:ago(4)},retentionDays:30};
  if(path==='/api/exchange/market')return {capabilities,plan:{available:true,source:'bundled',rows:catalog.length,panelVersion:'1.4.59',generatedAt:ago(48),id:'community-plan',name:'Community Market'},plans:{activePlanId:'community-plan',items:[{id:'community-plan',name:'Community Market',source:'bundled',readOnly:true,rows:catalog.length,panelVersion:'1.4.59',generatedAt:ago(48),active:true},{id:'expedition-plan',name:'Expedition Supplies',source:'custom',readOnly:false,rows:64,panelVersion:'1.4.59',generatedAt:ago(24),active:false}]},buyback:schedule,seed:schedule,settings:{safetyBackups:true},commodityStackCatalog:marketItems.map(row=>({templateId:row.template_id,label:row.display_name,group:'resources',stackSize:100})),commodityStackGroups:[{id:'resources',label:'Resources'}]};
  if(path==='/api/exchange/market/exchanges')return {capabilities,rows:[{exchangeId:'hagga-exchange',isGlobal:true,accessPoints:3,orderCount:24,botOrders:8,playerOrders:16}]};
- if(path==='/api/exchange/market/items')return {capabilities,total:marketItems.length,overridden:1,rows:marketItems.map((row,index)=>({templateId:row.template_id,displayName:row.display_name,category:row.category,qualityLevel:row.quality_level,price:row.lowest_price,listings:row.listing_count,enabled:true,overridden:index===1,isNew:false,unsafe:false}))};
+ if(path==='/api/exchange/market/items')return {capabilities,total:marketItems.length,overridden:1,rows:marketItems.map((row,index)=>({templateId:row.template_id,displayName:row.display_name,category:row.category,qualityLevel:row.quality_level,price:row.lowest_price,listings:row.listing_count,enabled:true,planPrice:index===1?row.lowest_price+20:row.lowest_price,planListings:row.listing_count,planEnabled:true,stackSize:100,inGamePrice:row.lowest_price,priceFactor:1,playerPrice:index%2?Math.round(row.lowest_price*0.9):null,overridden:index===1,isNew:false,unsafe:false}))};
  if(path==='/api/exchange/market/items/catalog')return {rows:catalog.slice(0,50).map(row=>({templateId:row.id,displayName:row.name,category:row.category,qualityLevel:3}))};
  if(path==='/api/exchange/market/buyback/log')return {exchangeId:'hagga-exchange',removed:3,batches:[{source:'Scheduled Buyback',exchangeId:'hagga-exchange',at:ago(0.5),note:'Scheduled market refresh completed.',summary:'3 Orders Purchased',buybackPercent:60,buybackPriceBasis:'seeded',maxBuys:100,entries:marketItems.slice(0,3).map((row,index)=>({orderId:'order-'+index,templateId:row.template_id,displayName:row.display_name,qualityLevel:String(row.quality_level),itemPrice:String(row.lowest_price),stackSize:'20',maxUnitPrice:String(row.lowest_price),resultCode:0,resultHex:'0x0',resultLabel:'Purchased',detail:'Completed Successfully'}))}]};
 }

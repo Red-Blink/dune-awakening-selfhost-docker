@@ -17,6 +17,17 @@ export type MarketBotItemRow = {
   unsafe: boolean;
   content?: string;
   vendorOnly?: boolean;
+  icon?: string | null;
+  stackSize?: number;
+  // The active plan's own values; absent for items an admin added.
+  planPrice?: number;
+  planListings?: number;
+  planEnabled?: boolean;
+  // What the next reseed would ask for the saved price.
+  inGamePrice?: number;
+  // In-game price per unit of `price`; null when the price follows the schematic.
+  priceFactor?: number | null;
+  playerPrice?: number | null;
 };
 
 export type MarketBotItemsResponse = {

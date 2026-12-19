@@ -2,15 +2,12 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { exchangeApi, type ExchangeConfig } from "../../api/exchange";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
+import { errorText } from "./format";
 type ExchangeConfigOverlayProps = {
   onClose: () => void;
   onSaved: (config: ExchangeConfig) => void;
   onError: (text: string) => void;
 };
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 type BuiltInEntry = { present: boolean; label: string; onToggle: (present: boolean) => void };
 

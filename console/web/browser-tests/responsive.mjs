@@ -158,6 +158,10 @@ try {
         body={supported:true,tradeCenters:[{key:'the-anvil',name:'The Anvil',transform,defaultTransform:transform,custom:false}],sietches:[{partitionId:1,name:'Desert Sietch',map:'Survival_1'}],placements:[],positionLimits:{radiusUu:5000,verticalUu:2000}};
       }
       if (url.pathname === '/api/care-package/config') body = {enabled:false,version:'starter',activeKitId:'starter',autoGrantKitId:'starter',kits:[{id:'starter',name:'Starter Package',items:[{itemName:'Plant Fiber',itemId:'PlantFiber',quantity:100}],xp:100}],items:[],xp:100,allowRepeatGrants:false,autoGrantEnabled:false,autoGrantIntervalSeconds:60,grantWhen:'first_online',autoGrantRules:[]};
+      if (url.pathname === '/api/exchange/board') {
+        const grade = quality => ({quality,lowest_price:123456789,player_price:123456789,bot_price:234567890,total_stock:12000,listing_count:24});
+        body = {capabilities:{exchange:true},rows:[{template_id:'FixtureWeapon',display_name:'Advanced Desert Infantry Weapon',category:'ranked_weapons',tier:6,icon:null,grades:[0,1,2,3,4,5].map(grade),lowest_price:123456789,total_stock:72000,listing_count:144,delta:-.47,delta_quality:3}],totalCount:1,counts:{all:1,player:1,bot:1,below:1},categories:[{value:'ranked_weapons',count:1}],tiers:[{value:6,count:1}],qualities:[{value:0,count:1}]};
+      }
       if (url.pathname === '/api/exchange/market/items') body = {capabilities:{exchangeMarket:true},rows:[{templateId:'FixtureWeapon',displayName:'Advanced Desert Infantry Weapon',category:'ranked_weapons',qualityLevel:3,price:123456789,listings:2,enabled:true,overridden:false,isNew:false,unsafe:false}]};
       if (url.pathname === '/api/bases') body = { rows: [{base_id:'6001',name:'Southern Basin Crafting Outpost',owner_name:'Desert Explorer With A Long Name',base_type:'Advanced Sub-Fief',shared_with:[],map:'HaggaBasin',partition_id:1,piece_count:10000,placeable_count:1200,generatorCount:3,generatorRuntimeSeconds:360000,generators:[]}], totalCount:1, totalBases:1, capabilities:{bases:true,baseDelete:true,baseDeleteQueue:true,generatorRefillQueue:true,waterRefillQueue:true,baseChildAccessQueue:true} };
       if (url.pathname === '/api/bases/6001/water') body = {
@@ -248,7 +252,7 @@ try {
     if(tab==='Bases') await page.getByRole('button',{name:'Discard Queued Permission Changes',exact:true}).waitFor();
     if(tab==='Exchange'){
       await page.getByRole('tab',{name:'Bot Items',exact:true}).click();
-      await page.getByLabel('Advanced Desert Infantry Weapon Price',{exact:true}).waitFor();
+      await page.getByLabel('Advanced Desert Infantry Weapon Grade 3 Price',{exact:true}).waitFor();
     }
     if(tab==='Care Package')await page.getByRole('button',{name:'Edit',exact:true}).click();
     if(tab==='Admin Tools') await page.getByRole('tab',{name:'Restart Schedule',exact:true}).click();
@@ -314,7 +318,7 @@ try {
         }
       }
       if(['Exchange','Care Package'].includes(tab)){
-        const table=page.locator(tab==='Exchange'?'.bot-items-table':'.package-items-table table');
+        const table=page.locator(tab==='Exchange'?'.market-bot-items':'.package-items-table table');
         if(width>=1280)assert.ok(await table.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1),`${tab} table fits the panel`);
         for(const control of await table.locator('button,input,select').all()){
           assert.ok(await control.evaluate(e=>{const b=e.getBoundingClientRect(),c=e.closest('th,td').getBoundingClientRect();return b.left>=c.left&&b.right<=c.right+1}),`${tab} table controls stay inside their columns`);

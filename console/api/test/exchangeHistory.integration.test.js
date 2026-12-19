@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ensureExchangeHistory, exchangeHistoryInternals, listExchangeTransactions } from "../src/services/exchangeHistory.js";
+import { ensureExchangeHistory, exchangeHistoryInternals, exchangeTransactionOverview, listExchangeTransactions } from "../src/services/exchangeHistory.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
 const SCHEMA = `
@@ -140,4 +140,74 @@ test("market history retention is opt-in and bounded", () => {
   assert.equal(exchangeHistoryInternals.retentionDays({ ADMIN_MARKET_HISTORY_RETENTION_DAYS: "6" }), 0);
   assert.equal(exchangeHistoryInternals.retentionDays({ ADMIN_MARKET_HISTORY_RETENTION_DAYS: "-1" }), 0);
   assert.equal(exchangeHistoryInternals.retentionDays({ ADMIN_MARKET_HISTORY_RETENTION_DAYS: "99999" }), 0);
+});
+
+test("the transaction overview matches the list for every period and filter", async (t) => {
+  await withIsolatedDatabase(t, {
+    namePrefix: "dune_exchange_history_overview",
+    unavailableLabel: "the Exchange transaction-overview test"
+  }, async (pool) => {
+    await pool.query(SCHEMA);
+    const db = pgTransactionalDb(pool);
+    exchangeHistoryInternals.resetMigrationState(db);
+    await ensureExchangeHistory(db, { force: true, env: {} });
+    const add = (ago, order, template, owner, npc, units, price, exchange = 77, quality = 0) => pool.query(`
+      insert into console_market_history.transactions
+        (captured_at, event_kind, order_id, completion_type, stack_size, cumulative_stack_size, template_id, unit_price, quality_level, owner_id, owner_is_npc, exchange_id)
+      values (current_timestamp - $1::interval, 'insert', $2, 1, $3, $3, $4, $5, $6, $7, $8, $9)`, [ago, order, units, template, price, quality, owner, npc, exchange]);
+    await add("5 minutes", 1, "SpiceResidue", 100, false, 2, 100);
+    await add("23 hours 55 minutes", 2, "WaterBottle", 200, false, 1, 50, 88, 2);
+    await add("30 hours", 3, "SpiceResidue", 200, false, 4, 100);
+    await add("6 days", 4, "SpiceResidue", 100, true, 1, 10);
+    await add("10 days", 5, "WaterBottle", 100, false, 3, 50);
+    await add("70 days", 6, "WaterBottle", 100, false, 9, 50);
+    // Larger than a JavaScript safe integer: totals must stay exact text.
+    await add("400 days", 7, "WaterBottle", 100, false, 3000000000, 4000000001);
+
+    for (const timeZone of ["UTC", "Europe/Berlin", "Asia/Kolkata"]) {
+      for (const hours of [24, 168, 720, 2160, 0]) {
+        const list = await listExchangeTransactions(db, { hours });
+        const overview = await exchangeTransactionOverview(db, { hours, timeZone });
+        const events = overview.buckets.reduce((sum, bucket) => sum + bucket.player.events + bucket.bot.events + bucket.npc.events, 0);
+        assert.equal(events, list.totalCount, `${hours} hours in ${timeZone}: every sale is in the chart`);
+        assert.equal(overview.parties.all, list.totalCount);
+        let selected = 0;
+        for (const bucket of overview.buckets.filter((entry) => entry.player.events + entry.npc.events > 0)) {
+          selected += (await listExchangeTransactions(db, { hours, since: bucket.from, until: bucket.to })).totalCount;
+        }
+        assert.equal(selected, list.totalCount, `${hours} hours in ${timeZone}: selecting bars covers every sale once`);
+      }
+    }
+
+    const day = await exchangeTransactionOverview(db, { hours: 24 });
+    assert.equal(day.unit, "hour");
+    assert.deepEqual(day.previous, { events: 1, units: "4", solari: "400" });
+    assert.deepEqual(day.exchangeIds, ["77", "88"]);
+    const week = await exchangeTransactionOverview(db, { hours: 168, party: "player", botOwnerIds: ["200"] });
+    assert.deepEqual(week.parties, { all: 4, player: 1, bot: 2, npc: 1 });
+    assert.deepEqual(week.topItems.map((item) => [item.templateId, item.solari]), [["SpiceResidue", "200"]]);
+    const all = await exchangeTransactionOverview(db, { hours: 0 });
+    assert.equal(all.unit, "month");
+    assert.equal(all.previous, null);
+    assert.equal(all.topItems[0].solari, "12000000003000000650");
+
+    const item = await listExchangeTransactions(db, { hours: 0, templateId: "SpiceResidue", ownerId: "200" });
+    assert.deepEqual(item.rows.map((row) => row.orderId), ["3"]);
+    assert.equal((await listExchangeTransactions(db, { hours: 0, templateId: "WaterBottle", quality: "2" })).totalCount, 1);
+    assert.equal((await exchangeTransactionOverview(db, { hours: 0, blacklist: ["100"] })).parties.all, 2);
+    await assert.rejects(listExchangeTransactions(db, { ownerId: "1; drop" }), /Invalid owner id/);
+    await assert.rejects(exchangeTransactionOverview(db, { since: "yesterday" }), /Invalid since time/);
+    assert.equal((await exchangeTransactionOverview(db, { hours: 24, timeZone: "Not/AZone" })).parties.all, 2);
+
+    await pool.query("update console_market_history.transactions set quality_level = null where order_id = 3");
+    assert.equal((await listExchangeTransactions(db, { hours: 0, templateId: "SpiceResidue", quality: "0" })).totalCount, 3);
+    assert.equal((await listExchangeTransactions(db, { hours: 0, q: "seller one" })).totalCount, 5, "search still resolves names");
+    assert.equal((await exchangeTransactionOverview(db, { hours: 0, q: "seller one" })).parties.all, 5);
+
+    // A zone that Node knows and this PostgreSQL does not.
+    const picky = { ...db, query: (text, values = []) => values.includes("Europe/Kyiv")
+      ? Promise.reject(Object.assign(new Error("time zone not recognized"), { code: "22023" })) : db.query(text, values) };
+    const fallback = await exchangeTransactionOverview(picky, { hours: 168, timeZone: "Europe/Kyiv" });
+    assert.deepEqual(fallback.buckets, (await exchangeTransactionOverview(db, { hours: 168, timeZone: "UTC" })).buckets);
+  });
 });

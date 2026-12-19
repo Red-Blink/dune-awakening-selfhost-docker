@@ -7,13 +7,20 @@ function minimumTableWidth(table: HTMLTableElement, count: number) {
   if (table.matches(".vehicles-table")) return count >= 8 ? 51 : 44;
   if (table.matches(".player-inventory-table, .playerAdmin_journeyTable, .playerAdmin_previewTable, .community-blueprint-table")) return 56;
   if (table.matches(".maps-overview-table, .playerAdmin_specializationTable, .choam-terminals-table")) return 51;
-  if (table.matches(".bot-items-table, .playerAdmin_schematicTable, .blueprints-table")) return 47;
+  if (table.matches(".playerAdmin_schematicTable, .blueprints-table")) return 47;
+  if (table.matches(".market-listings")) return 17;
+  if (table.matches(".market-bot-items")) return 45;
+  if (table.matches(".market-table")) {
+    // The open item details hide the optional columns.
+    const shown = Array.from(table.tHead?.rows[0]?.cells || []).filter(cell => getComputedStyle(cell).display !== "none").length;
+    return shown * 6.5;
+  }
   return Math.max(25, count * 7.25);
 }
 
 function columnTitle(cell: HTMLTableCellElement) {
   const copy = cell.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll("svg, .sort-indicator, .bot-items-sort-indicator, .sr-only, [aria-hidden=true]").forEach(node => node.remove());
+  copy.querySelectorAll("svg, .sort-indicator, .sr-only, [aria-hidden=true]").forEach(node => node.remove());
   return (copy.textContent?.trim() || cell.getAttribute("aria-label") || "").replace(/\s*[]$/, "");
 }
 
