@@ -227,7 +227,7 @@ test("an Admin or Owner can look up another player by name or id, unlinked, and 
   }
   const rows = auditRows().filter((row) => row.detail.result === "allowed");
   assert.equal(rows.length, 2 * ownRoutes.length * 3);
-  const sample = rows.find((row) => row.detail.route === "/api/integrations/discord/players/inventory");
+  const sample = rows.find((row) => row.detail.detail.route === "/api/integrations/discord/players/inventory");
   assert.equal(sample.detail.discordUserId, "admin-1");
   assert.equal(sample.detail.targetType, "player");
   assert.equal(sample.detail.targetId, "43");
