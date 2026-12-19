@@ -536,7 +536,7 @@ Needs: an install with Discord OAuth already fully configured and active (T26 do
 1. Settings → Discord → Discord Sign-In (active) → **Disable Discord Sign-In**, enter the admin password, confirm.
 
 **Expected**
-- The console restarts (own progress state shown: "Disabling…" then "Restarting the console…"). After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false, discordOAuthDisabled: true`.
+- The console restarts (own progress state shown: "Disabling…" then "Restarting the console…"). After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false` signed out, and `discordOAuthDisabled: true` to a signed-in session.
 2. Sign in with the admin password. Settings → Discord → Discord Sign-In.
 
 **Expected**
@@ -544,7 +544,7 @@ Needs: an install with Discord OAuth already fully configured and active (T26 do
 3. Click **Re-enable Discord Sign-In**.
 
 **Expected**
-- The console restarts again; after it reconnects, the sign-in page shows **Sign in with Discord** again, with **Use the admin password instead** underneath. `/api/auth/state` reports `discordOAuthConfigured: true, discordOAuthDisabled: false`. Signing in with Discord as the owner still works, unchanged.
+- The console restarts again; after it reconnects, the sign-in page shows **Sign in with Discord** again, with **Use the admin password instead** underneath. `/api/auth/state` reports `discordOAuthConfigured: true` signed out, and `discordOAuthDisabled: false` to a signed-in session. Signing in with Discord as the owner still works, unchanged.
 
 ### T38 · Zero-2FA guard: both branches
 Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for this test.
