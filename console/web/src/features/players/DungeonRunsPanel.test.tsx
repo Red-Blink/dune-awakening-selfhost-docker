@@ -47,13 +47,25 @@ describe("DungeonRunsPanel", () => {
     expect(within(screen.getByRole("combobox", { name: "Difficulty" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["All Difficulties", "2", "3"]);
   });
 
-  it("opens a party member's details and leaves deleted members as plain text", async () => {
+  it("opens known members and shows a diagnostic ID for unresolved members", async () => {
     const { onOpenPlayer } = renderPanel();
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Aster" }).length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole("button", { name: "Brin" }));
     expect(onOpenPlayer).toHaveBeenCalledWith({ actorId: 38, characterName: "Brin" });
-    expect(screen.getByText(/Controller 52/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Controller 52" })).not.toBeInTheDocument();
+    expect(screen.getByText("Unknown Character")).toHaveAttribute("title", "Controller ID: 52");
+    expect(screen.queryByRole("button", { name: "Unknown Character" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a Halloween leaderboard result when its character name is unavailable", async () => {
+    vi.mocked(dungeonsApi.leaderboard).mockResolvedValue({
+      capabilities: { dungeons: true },
+      entries: [{ runCount: 2, best: run(1, "DA_Dng_HalloweenEvent_2026", 1, 179000, [gone]) }]
+    });
+    renderPanel();
+    const row = (await screen.findByText("Halloween Event", { selector: "td span" })).closest("tr") as HTMLElement;
+    expect(within(row).getByText("2:59")).toBeInTheDocument();
+    expect(within(row).getByText("Unknown Character")).toHaveAttribute("title", "Controller ID: 52");
+    expect(row.querySelector('td[data-column="runs"]')).toHaveTextContent("2");
   });
 
   it("pages all runs from the server with the current filters", async () => {

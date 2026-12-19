@@ -3,11 +3,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# Maps the autoscaler starts or stops are journaled as "Autoscaler" for
+# webhooks (map-instance-history.sh), even when the Console launched it.
+export DUNE_MAP_EVENT_SOURCE=Autoscaler
+
 # shellcheck source=runtime/scripts/lib/igw-socket-health.sh
 source runtime/scripts/lib/igw-socket-health.sh
 
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
+
+# shellcheck source=runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/polar-worlds.sh
 
 # shellcheck source=runtime/scripts/lib/game-presence.sh
 source runtime/scripts/lib/game-presence.sh
@@ -31,6 +38,8 @@ IDLE_SECONDS="${DUNE_AUTOSCALER_IDLE_SECONDS:-300}"
 DESPAWN_GRACE_SECONDS="${DUNE_AUTOSCALER_DESPAWN_GRACE_SECONDS:-$IDLE_SECONDS}"
 TRAVEL_GRACE_SECONDS="${DUNE_AUTOSCALER_TRAVEL_GRACE_SECONDS:-120}"
 STATE_FILE="${DUNE_AUTOSCALER_STATE_FILE:-runtime/generated/autoscaler-idle.tsv}"
+MAP_MODES_FILE="${DUNE_MAP_MODES_FILE:-runtime/generated/map-runtime-modes.json}"
+declare -A MAP_IDLE_OVERRIDES=()
 SERVER_ID_MAP_FILE="${DUNE_AUTOSCALER_SERVER_ID_MAP_FILE:-runtime/generated/autoscaler-server-ids.tsv}"
 DEMAND_FILE="${DUNE_AUTOSCALER_DEMAND_FILE:-runtime/generated/autoscaler-demand.tsv}"
 DEMAND_EVENT_FILE="${DUNE_AUTOSCALER_DEMAND_EVENT_FILE:-runtime/generated/autoscaler-demand-events.tsv}"
@@ -381,19 +390,19 @@ print("0")
 PY
 }
 
-director_map_max_parties() {
-  local map="$1"
+director_map_integer_setting() {
+  local map="$1" setting="$2"
   local config_path="${DUNE_DIRECTOR_CONFIG_FILE:-runtime/director/config/director_config.ini}"
 
   [ -r "$config_path" ] || return 1
-  awk -v target="$map" '
+  awk -v target="$map" -v setting="$setting" '
     /^[[:space:]]*\[[^]]+\][[:space:]]*$/ {
       section = $0
       sub(/^[[:space:]]*\[/, "", section)
       sub(/\][[:space:]]*$/, "", section)
       next
     }
-    section == target && /^[[:space:]]*MaxParties[[:space:]]*=/ {
+    section == target && $0 ~ "^[[:space:]]*" setting "[[:space:]]*=" {
       value = $0
       sub(/^[^=]*=[[:space:]]*/, "", value)
       sub(/[[:space:]]*[;#].*$/, "", value)
@@ -408,7 +417,7 @@ director_map_max_parties() {
 
 map_requires_isolated_party_dimension() {
   local max_parties
-  max_parties="$(director_map_max_parties "$1" 2>/dev/null)" || return 1
+  max_parties="$(director_map_integer_setting "$1" MaxParties 2>/dev/null)" || return 1
   [ "$max_parties" = "1" ]
 }
 
@@ -550,25 +559,29 @@ get_idle_since() {
   awk -F '\t' -v key="$key" '$1 == key { print $2; found=1; exit } END { if (!found) exit 1 }' "$STATE_FILE"
 }
 
-set_idle_since() {
+set_idle_since() (
   local key="$1"
   local ts="$2"
+  local partition="$3" deadline="$4" observed="$5"
   local tmp
-  tmp="$(mktemp)"
+  flock -w 5 8 || exit 1
+  tmp="$(mktemp "${STATE_FILE}.tmp.XXXXXX")"
 
   awk -F '\t' -v key="$key" '$1 != key { print }' "$STATE_FILE" > "$tmp"
-  printf '%s\t%s\n' "$key" "$ts" >> "$tmp"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$key" "$ts" "$partition" "$deadline" "$observed" >> "$tmp"
   mv "$tmp" "$STATE_FILE"
-}
+) 8>"${STATE_FILE}.lock"
 
-clear_idle_since() {
+clear_idle_since() (
   local key="$1"
   local tmp
-  tmp="$(mktemp)"
+  get_idle_since "$key" >/dev/null || exit 0
+  flock -w 5 8 || exit 1
+  tmp="$(mktemp "${STATE_FILE}.tmp.XXXXXX")"
 
   awk -F '\t' -v key="$key" '$1 != key { print }' "$STATE_FILE" > "$tmp"
   mv "$tmp" "$STATE_FILE"
-}
+) 8>"${STATE_FILE}.lock"
 
 director_heal_get() {
   local key="$1"
@@ -1693,15 +1706,42 @@ map_requires_fresh_process() {
 }
 
 idle_seconds_for_map() {
-  local map="$1"
+  local map="$1" allow_override="${2:-1}"
   if map_requires_fresh_process "$map"; then
     # Hyper-V scales this activity down once it has no players.  Keep inbound
     # travel/reconnect protection in handle_idle_row, but add no idle timer
     # after those state checks say the process is genuinely empty.
     printf '0\n'
+  elif [ "$allow_override" = "1" ]; then
+    printf '%s\n' "${MAP_IDLE_OVERRIDES[$map]:-$IDLE_SECONDS}"
   else
     printf '%s\n' "$IDLE_SECONDS"
   fi
+}
+
+load_map_idle_overrides() {
+  local map seconds
+  MAP_IDLE_OVERRIDES=()
+  while IFS=$'\t' read -r map seconds; do
+    [[ "$map" =~ ^[[:alnum:]_:-]{1,80}$ ]] || continue
+    MAP_IDLE_OVERRIDES["$map"]="$seconds"
+  done < <(python3 - "$MAP_MODES_FILE" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+try:
+    maps = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")).get("maps", {})
+except (OSError, ValueError, AttributeError):
+    maps = {}
+if isinstance(maps, dict):
+    for name, policy in maps.items():
+        seconds = policy.get("idle_seconds") if isinstance(policy, dict) else None
+        if re.fullmatch(r"[A-Za-z0-9_:-]{1,80}", name) and type(seconds) is int and 30 <= seconds <= 3600:
+            print(f"{name}\t{seconds}")
+PY
+  )
 }
 
 overmap_active_maps() {
@@ -1818,6 +1858,47 @@ survival_fallback_target_info() {
   "
 }
 
+handle_polar_world_demand() {
+  local assigned="$1" running="$2" maximum cap partition_id
+
+  # While a server is warming or being repaired, wait for a new Director
+  # request rather than assuming the running worlds are at capacity.
+  [ "$assigned" = "$running" ] || return 0
+  maximum="$(polar_world_count max_dimensions)"
+  [ "$running" -lt "$maximum" ] || return 0
+
+  cap="$(director_map_integer_setting PolarCap_1 PlayerHardCap || director_map_integer_setting Server PlayerHardCap || true)"
+  [[ "$cap" =~ ^[1-9][0-9]*$ ]] || return 0
+  partition_id="$(psql_value "
+    with worlds as (
+      select partition_id, dimension_index, server_id
+      from dune.world_partition
+      where map = 'PolarCap_1' and not coalesce(blocked, false)
+      order by dimension_index, partition_id
+      limit $maximum
+    )
+    select candidate.partition_id
+    from worlds candidate
+    where coalesce(candidate.server_id, '') = ''
+      and not exists (
+        select 1 from dune.world_partition wp
+        left join dune.farm_state fs on fs.server_id = wp.server_id and fs.map = wp.map
+        where wp.map = 'PolarCap_1' and coalesce(wp.server_id, '') <> ''
+          and (fs.ready is not true or fs.alive is not true or coalesce(fs.connected_players, 0) < $cap)
+      )
+    order by candidate.dimension_index, candidate.partition_id
+    limit 1;
+  ")"
+  [[ "$partition_id" =~ ^[1-9][0-9]*$ ]] || return 0
+  # Preserve the normal demand behavior for the first world. Reserve host RAM
+  # before starting any additional world.
+  if [ "$running" -gt 0 ]; then
+    runtime/scripts/host-memory-safety.sh check-map-throttled PolarCap_1 "$partition_id" || return 0
+  fi
+  echo "SPAWN demand map=PolarCap_1 partition=$partition_id assigned=$assigned"
+  runtime/scripts/spawn-server.sh "$partition_id" || echo "ERROR failed to spawn PolarCap_1 partition=$partition_id"
+}
+
 handle_demand() {
   local map="$1"
   local num="$2"
@@ -1839,7 +1920,7 @@ handle_demand() {
       ;;
   esac
 
-  if map_is_always_on "$map"; then
+  if [ "$map" != "PolarCap_1" ] && map_is_always_on "$map"; then
     return 0
   fi
 
@@ -1870,6 +1951,13 @@ handle_demand() {
 
   if [ -n "$event_id" ]; then
     remember_demand_event "$event_id" "$map" "$now"
+  fi
+
+  # Polar Sink is a shared world even though Funcom's Director routes it
+  # through ClassicalInstancing. Older generated catalogs still say dedicated.
+  if [ "$map" = "PolarCap_1" ]; then
+    handle_polar_world_demand "$assigned" "$running"
+    return 0
   fi
 
   dedicated_scaling="$(map_uses_dedicated_scaling "$map")"
@@ -1976,17 +2064,21 @@ handle_idle_row() {
       ;;
   esac
 
-  local key idle_seconds
+  local key idle_seconds allow_override=1
   key="$(state_key "$map" "$server_id")"
-  idle_seconds="$(idle_seconds_for_map "$map")"
 
   # Always On maps are owned by the reconciler, not the idle lifecycle.  The
   # old path allowed the idle scanner to tear down empty Always On dimensions
   # after the grace period while the reconciler tried to put them back.
-  if ! map_is_dynamic "$map" && ! map_is_overmap_active "$map"; then
-    clear_idle_since "$key"
-    return 0
+  if ! map_is_dynamic "$map"; then
+    if map_is_overmap_active "$map"; then
+      allow_override=0
+    elif [ "$map" != "PolarCap_1" ] || ! map_is_always_on "$map" || polar_world_is_pinned "$partition_id"; then
+      clear_idle_since "$key"
+      return 0
+    fi
   fi
+  idle_seconds="$(idle_seconds_for_map "$map" "$allow_override")"
 
   if [ "$connected_players" != "0" ] || [ "$effective_players" != "0" ] || ! [[ "${ready,,}" =~ ^(t|true|1|yes|y)$ ]] || ! [[ "${alive,,}" =~ ^(t|true|1|yes|y)$ ]]; then
     # Once the destination has observed its player, the inbound allocation
@@ -2020,42 +2112,47 @@ handle_idle_row() {
     fi
   fi
 
-  local now since age
-  now="$(date +%s)"
-
-  if ! map_requires_fresh_process "$map"; then
-    local remaining mode_elapsed
-    remaining="$(map_dynamic_grace_remaining "$map" | tr -d '[:space:]')"
-    if [ "${remaining:-0}" -gt 0 ] 2>/dev/null; then
-      # Count an already-empty map's idle time from the mode change.  Clearing
-      # this state here made an Always On -> Dynamic transition wait the mode
-      # grace and then a second full idle grace before it could despawn.
-      if ! get_idle_since "$key" >/dev/null 2>&1; then
-        mode_elapsed=$((DESPAWN_GRACE_SECONDS - remaining))
-        set_idle_since "$key" $((now - mode_elapsed))
-      fi
-      return 0
-    fi
-  fi
-
   if map_is_overmap_active "$map" && map_has_active_presence "Overmap"; then
     clear_idle_since "$key"
     return 0
   fi
 
-  if since="$(get_idle_since "$key" 2>/dev/null)"; then
-    age=$((now - since))
-  else
+  local now since age deadline
+  now="$(date +%s)"
+  since="$(get_idle_since "$key" 2>/dev/null || true)"
+  [[ "$since" =~ ^[1-9][0-9]*$ ]] || since=""
+
+  if ! map_requires_fresh_process "$map"; then
+    local remaining mode_elapsed mode_deadline
+    remaining="$(map_dynamic_grace_remaining "$map" | tr -d '[:space:]')"
+    if [ "${remaining:-0}" -gt 0 ] 2>/dev/null; then
+      # Count an already-empty map's idle time from the mode change.  Clearing
+      # this state here made an Always On -> Dynamic transition wait the mode
+      # grace and then a second full idle grace before it could despawn.
+      if [ -z "$since" ]; then
+        mode_elapsed=$((DESPAWN_GRACE_SECONDS - remaining))
+        since=$((now - mode_elapsed))
+      fi
+      deadline=$((since + idle_seconds))
+      mode_deadline=$((now + remaining))
+      [ "$deadline" -ge "$mode_deadline" ] || deadline="$mode_deadline"
+      set_idle_since "$key" "$since" "$partition_id" "$deadline" "$now"
+      return 0
+    fi
+  fi
+
+  if [ -z "$since" ]; then
     since="$now"
-    age=0
-    set_idle_since "$key" "$since"
     echo "IDLE map=$map server=$server_id players=0 effective=0 grace=${idle_seconds}s"
   fi
+  age=$((now - since))
 
   if [ "$age" -ge "$idle_seconds" ]; then
     echo "DESPAWN idle map=$map server=$server_id idle=${age}s"
     runtime/scripts/despawn-server.sh "$partition_id" --idle-confirmed || true
     clear_idle_since "$key"
+  else
+    set_idle_since "$key" "$since" "$partition_id" "$((since + idle_seconds))" "$now"
   fi
 }
 
@@ -2396,7 +2493,7 @@ PY
       )
      and coalesce(target_wp.dimension_index, 0) = case
        when op.player_id is not null then 0
-       else coalesce(ps.return_dimension_index, 0)
+       else coalesce((to_jsonb(tri)->>'dimension')::integer, ps.return_dimension_index, 0)
      end
      and coalesce(target_wp.server_id, '') <> ''
     join dune.farm_state target_fs
@@ -2532,6 +2629,7 @@ PY
             (
               tri.player_controller_id is not null
               and dune.upgrade_map_name(tri.map) = dune.upgrade_map_name(target_wp.map)
+              and coalesce((to_jsonb(tri)->>'dimension')::integer, ps.return_dimension_index, 0) = $target_dimension
             )
           )
           and dune.is_player_offline('$funcom_id')
@@ -2583,12 +2681,12 @@ PY
   done <<< "$rejected_rows"
 }
 
-# A player who logs out inside a Deep Desert dimension and returns after that dimension's idle
+# A player who logs out inside a shared world and returns after that dimension's idle
 # server despawned is refused by the Director and queued for a partition that has no server. The
 # Deep Desert travel-response handler only runs for Overmap travel flows, never for a login, and
 # bare DeepDesert_1 demand deliberately never spawns, so nothing would ever start that partition
 # and the client would wait forever (#1271). Print "<partition id> <player FLS id> <epoch>" for
-# each DeepDesert_1 partition a Director login refusal says the player must return to, once per
+# each partition a Director login refusal says the player must return to, once per
 # partition, using the newest refusal. The ServerId is not matched here: whether that server is
 # really alive is decided against the database, which also covers a partition still bound to a
 # crashed server.
@@ -2598,9 +2696,9 @@ PY
 # two WorldPartition blocks is bounded (a real PartitionDefinition is a few hundred characters),
 # so a long or crafted line cannot stall the fast follower that runs this. A line without a
 # readable timestamp counts as "now".
-declare -A DEEPDESERT_LOGIN_SPAWNED_AT=()
-declare -A DEEPDESERT_LOGIN_ATTEMPTED_AT=()
-deepdesert_login_resume_partitions() {
+declare -A WORLD_LOGIN_SPAWNED_AT=()
+declare -A WORLD_LOGIN_ATTEMPTED_AT=()
+world_login_resume_partitions() {
   python3 -c '
 import calendar
 import re
@@ -2611,7 +2709,7 @@ refusal = re.compile(
     r"^(?:(\S+) )?\[[0-9:]+ [0-9]+ [A-Z]+ Director\] "
     r"Player ([A-F0-9]+) requested WorldPartition \{.{0,8000}?\}\. "
     r"Teleport not allowed, returning to WorldPartition \{ "
-    r"PartitionId = ([0-9]+), ServerId = [A-Za-z0-9_+/-]*, Map = DeepDesert_1,"
+    r"PartitionId = ([0-9]+), ServerId = [A-Za-z0-9_+/-]*, Map = " + re.escape(sys.argv[1]) + ","
 )
 seen = {}
 for line in sys.stdin:
@@ -2627,7 +2725,7 @@ for line in sys.stdin:
         seen[partition_id] = (match.group(2), epoch)
 for partition_id, (player_id, epoch) in seen.items():
     print(partition_id, player_id, epoch)
-'
+' "${1:-DeepDesert_1}"
 }
 
 # Spawn exactly the partition the player must return to. Never the bare-map form, which picks the
@@ -2647,43 +2745,44 @@ for partition_id, (player_id, epoch) in seen.items():
 # allocation demand. There is deliberately no kill: terminating spawn-server.sh after docker run
 # but before it finishes would release the port reservation of a running container. The existing
 # travel-response spawn has no timeout either.
-scan_deepdesert_login_resumes() {
-  local logs partitions partition_id player_id refused_at partition_state started
+scan_world_login_resumes() {
+  local logs partitions partition_id _player_id refused_at partition_state started map="${1:-DeepDesert_1}"
 
-  director_heal_due deepdesert_login_resume 5 || return 0
+  case "$map" in DeepDesert_1|PolarCap_1) ;; *) return 0 ;; esac
+  director_heal_due "${map}_login_resume" 5 || return 0
 
   if ! logs="$(director_logs --timestamps --since 150s 2>/dev/null)"; then
-    director_heal_due deepdesert_login_resume_reader 60 \
-      && echo "WARN Deep Desert login resume scan could not read the Director log"
+    director_heal_due "${map}_login_resume_reader" 60 \
+      && echo "WARN $map login resume scan could not read the Director log"
     return 0
   fi
-  # Almost every pass has nothing to do: skip the parser unless a Deep Desert refusal is present.
+  # Almost every pass has nothing to do: skip parsing unless this map has a refusal.
   case "$logs" in
-    *"returning to WorldPartition { PartitionId = "*"Map = DeepDesert_1,"*) ;;
+    *"returning to WorldPartition { PartitionId = "*"Map = $map,"*) ;;
     *) return 0 ;;
   esac
   # The window is a little over two cooldowns so one failed spawn is retried while the refusal is
   # still readable. A refusal missed for longer than that is recovered by the next login attempt.
-  partitions="$(printf '%s\n' "$logs" | deepdesert_login_resume_partitions || true)"
+  partitions="$(printf '%s\n' "$logs" | world_login_resume_partitions "$map" || true)"
   [ -n "$partitions" ] || return 0
 
-  if map_is_disabled "DeepDesert_1"; then
-    director_heal_due deepdesert_login_resume_disabled 60 \
-      && echo "SKIP deepdesert-login-resume reason=map-disabled"
+  if map_is_disabled "$map"; then
+    director_heal_due "${map}_login_resume_disabled" 60 \
+      && echo "SKIP login-resume map=$map reason=map-disabled"
     return 0
   fi
 
-  while read -r partition_id player_id refused_at; do
+  while read -r partition_id _player_id refused_at; do
     [[ "$partition_id" =~ ^[0-9]+$ ]] || continue
     [[ "$refused_at" =~ ^[0-9]+$ ]] || refused_at="$(date +%s)"
     # Already served by a spawn of ours that happened after this refusal.
-    if [ -n "${DEEPDESERT_LOGIN_SPAWNED_AT[$partition_id]:-}" ] \
-        && [ "$refused_at" -le "${DEEPDESERT_LOGIN_SPAWNED_AT[$partition_id]}" ]; then
+    if [ -n "${WORLD_LOGIN_SPAWNED_AT[$partition_id]:-}" ] \
+        && [ "$refused_at" -le "${WORLD_LOGIN_SPAWNED_AT[$partition_id]}" ]; then
       continue
     fi
     # A spawn that is still running (binding takes about a minute) is not stuck and not to be
     # repeated; spawn-server.sh holds this lock for its whole run.
-    deepdesert_partition_spawn_in_progress "$partition_id" && continue
+    world_partition_spawn_in_progress "$partition_id" && continue
     # Re-checked against the database, not the log: the log line can be minutes old. Free means
     # no server is bound, or the bound server has no live farm_state row (a crashed server).
     partition_state="$(psql_value "
@@ -2697,7 +2796,7 @@ scan_deepdesert_login_resumes() {
       end
       from dune.world_partition wp
       where wp.partition_id = ${partition_id}
-        and wp.map = 'DeepDesert_1'
+        and wp.map = '$map'
         and wp.blocked = false
       limit 1;
     " 2>/dev/null || true)"
@@ -2705,8 +2804,8 @@ scan_deepdesert_login_resumes() {
       # A successful command alone does not prove a server bound (the spawn
       # command also returns zero when another spawn owns the lock). Only
       # consume the refusal after the database confirms a live assignment.
-      if [ -n "${DEEPDESERT_LOGIN_ATTEMPTED_AT[$partition_id]:-}" ]; then
-        DEEPDESERT_LOGIN_SPAWNED_AT[$partition_id]="${DEEPDESERT_LOGIN_ATTEMPTED_AT[$partition_id]}"
+      if [ -n "${WORLD_LOGIN_ATTEMPTED_AT[$partition_id]:-}" ]; then
+        WORLD_LOGIN_SPAWNED_AT[$partition_id]="${WORLD_LOGIN_ATTEMPTED_AT[$partition_id]}"
       fi
       continue
     fi
@@ -2715,25 +2814,28 @@ scan_deepdesert_login_resumes() {
     # that did not finish binding. Do not stack another one on top; say so, because nothing else
     # will.
     if [ -n "$(dynamic_container_name_for_partition "$partition_id" 2>/dev/null || true)" ]; then
-      director_heal_due "deepdesert_login_skip_${partition_id}" 60 \
-        && echo "SKIP deepdesert-login-resume partition=$partition_id reason=container-present-unbound player=$player_id"
+      director_heal_due "world_login_skip_${partition_id}" 60 \
+        && echo "SKIP login-resume map=$map partition=$partition_id reason=container-present-unbound"
       continue
     fi
     # One spawn attempt per partition per cooldown, even if the spawn fails.
-    director_heal_due "deepdesert_login_spawn_${partition_id}" 60 || continue
+    director_heal_due "world_login_spawn_${partition_id}" 60 || continue
+    if [ "$map" = "PolarCap_1" ] && [ "$(container_count_for_map "$map")" -gt 0 ]; then
+      runtime/scripts/host-memory-safety.sh check-map-throttled "$map" "$partition_id" || continue
+    fi
 
-    echo "SPAWN deepdesert-login-resume partition=$partition_id player=$player_id"
+    echo "SPAWN login-resume map=$map partition=$partition_id"
     started="$(date +%s)"
-    DEEPDESERT_LOGIN_ATTEMPTED_AT[$partition_id]="$started"
+    WORLD_LOGIN_ATTEMPTED_AT[$partition_id]="$started"
     (
       # spawn-server.sh exits 0 for "Spawn already in progress" as well, so the exit code says
       # whether it ran to completion, not whether this call started the server.
       rc=0
       runtime/scripts/spawn-server.sh "$partition_id" || rc=$?
       if [ "$rc" -eq 0 ]; then
-        echo "DONE deepdesert-login-resume partition=$partition_id rc=0 elapsed=$(( $(date +%s) - started ))s"
+        echo "DONE login-resume map=$map partition=$partition_id rc=0 elapsed=$(( $(date +%s) - started ))s"
       else
-        echo "ERROR failed to spawn DeepDesert_1 partition=$partition_id for login resume rc=$rc elapsed=$(( $(date +%s) - started ))s"
+        echo "ERROR failed to spawn $map partition=$partition_id for login resume rc=$rc elapsed=$(( $(date +%s) - started ))s"
       fi
     ) &
   done <<< "$partitions"
@@ -2741,7 +2843,7 @@ scan_deepdesert_login_resumes() {
 
 # True when spawn-server.sh currently holds this partition's spawn lock. A missing lock file, or
 # any failure to open it, means "not in progress" so a broken lock path can never block a spawn.
-deepdesert_partition_spawn_in_progress() {
+world_partition_spawn_in_progress() {
   local lock_file="runtime/generated/spawn-partition-${1}.lock" rc=0
 
   [ -e "$lock_file" ] || return 1
@@ -2758,6 +2860,7 @@ scan_idle_servers() {
     standard) map_filter="and fs.map not in ('CB_Overland_S_06', 'CB_Story_DestroyedZanovar', 'CB_Story_OrbitalMonitor')" ;;
     *) echo "WARN invalid idle scan scope: $scope" >&2; return 1 ;;
   esac
+  if [ "$scope" = "standard" ]; then load_map_idle_overrides; fi
 
   dune_psql -At -F '|' -c "
     select
@@ -3031,7 +3134,8 @@ follow_director_travel_demand() {
     # Recover exact credits-return refusals before considering the generic
     # map demand emitted by the Director for the same login attempt.
     scan_rejected_story_returns || echo "WARN story return scan failed; retrying"
-    scan_deepdesert_login_resumes || echo "WARN Deep Desert login resume scan failed; retrying"
+    scan_world_login_resumes DeepDesert_1 || echo "WARN Deep Desert login resume scan failed; retrying"
+    scan_world_login_resumes PolarCap_1 || echo "WARN Polar Sink login resume scan failed; retrying"
     scan_travel_demand || echo "WARN travel demand scan failed; retrying"
     sleep "$DEMAND_INTERVAL"
   done

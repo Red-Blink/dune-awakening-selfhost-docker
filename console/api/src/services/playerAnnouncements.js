@@ -60,7 +60,9 @@ const FRIENDLY_MAP_NAMES = {
   CB_Story_OrbitalMonitor: "Sardaukar Orbital Monitor",
   CB_Arrakis_Story_Paranoid_PrayerRoom: "Place of Contemplation",
   CB_Arrakis_Story_Glutton_DiningRoom: "The Glutton's Dining Room",
-  CB_Arrakis_Generic_Sietch_Room: "Sietch Talab"
+  CB_Arrakis_Generic_Sietch_Room: "Sietch Talab",
+  SietchTabr: "Sietch Tabr",
+  Standalone_Story_SietchTabr: "Sietch Tabr"
 };
 
 export function readPlayerAnnouncements(config) {
@@ -98,9 +100,16 @@ export async function runPlayerAnnouncementScan(config, players, context = {}) {
 
   const events = [];
   const deferredJoinKeys = new Set();
+  const travelledKeys = new Set();
   for (const [key, player] of Object.entries(currentOnline)) {
     const previous = previousOnline[key];
     if (!previous || !sameSession(previous, player)) {
+      // Travelling between maps can start a new login session without the
+      // player ever being seen offline, so announce leaving the old map here.
+      if (previous?.map && player.map && !sameMapAndDimension(previous, player)) {
+        travelledKeys.add(key);
+        if (settings.leaveEnabled) events.push({ type: "leave", player: previous, message: renderPlayerMessage(settings.leaveMessage, previous) });
+      }
       if (settings.joinEnabled) {
         if (isSessionMature(player, now)) events.push({ type: "join", player, message: renderPlayerMessage(settings.joinMessage, player) });
         else deferredJoinKeys.add(key);
@@ -152,8 +161,14 @@ export async function runPlayerAnnouncementScan(config, players, context = {}) {
 
   const nextOnline = { ...currentOnline };
   for (const key of deferredJoinKeys) {
-    if (previousOnline[key]) nextOnline[key] = previousOnline[key];
-    else delete nextOnline[key];
+    const previous = previousOnline[key];
+    if (!previous) delete nextOnline[key];
+    // Keep the old session so the join still fires once mature, but record the
+    // new map so the leave announced above is not repeated on the next scan.
+    else if (travelledKeys.has(key)) {
+      const { map, mapName, chatMapName, dimension } = currentOnline[key];
+      nextOnline[key] = { ...previous, map, mapName, chatMapName, dimension };
+    } else nextOnline[key] = previous;
   }
   writeJson(statePath(config), { online: nextOnline }, 0o600);
   return {
@@ -281,7 +296,7 @@ function normalizeDimension(value) {
 function friendlyMapName(map) {
   const raw = String(map || "").trim();
   if (!raw) return "Arrakis";
-  if (FRIENDLY_MAP_NAMES[raw]) return FRIENDLY_MAP_NAMES[raw];
+  if (Object.hasOwn(FRIENDLY_MAP_NAMES, raw)) return FRIENDLY_MAP_NAMES[raw];
   return raw
     .replace(/^SH_/, "")
     .replace(/^CB_Story_/, "")
@@ -299,7 +314,7 @@ function friendlyMapName(map) {
 function chatMapName(map) {
   const raw = String(map || "").trim();
   if (!raw) return DEFAULT_CHAT_MAP;
-  return MAP_CHAT_REGIONS[raw] || raw.replace(/^SH_/, "");
+  return (Object.hasOwn(MAP_CHAT_REGIONS, raw) ? MAP_CHAT_REGIONS[raw] : "") || raw.replace(/^SH_/, "");
 }
 
 function normalizeTemplate(value, label, oldDefault, newDefault) {

@@ -8,13 +8,18 @@ usage() {
 Usage:
   dune config title
   dune config title "New Server Name" [--yes] [--no-restart]
-  dune config server-settings [--title "New Server Name"] [--mode public|local] [--yes] [--no-restart]
+  dune config local-ips
+  dune config server-settings [--title "New Server Name"] [--mode public|local] [--local-ip auto|IPv4] [--yes] [--no-restart]
 EOF
 }
 
 . runtime/scripts/runtime-env.sh
 
 config_value() {
+  if [[ $2 == SERVER_TITLE && -r $1 ]]; then
+    ( . runtime/scripts/read-settings.sh "$1" SERVER_TITLE )
+    return
+  fi
   local file="$1"
   local key="$2"
 
@@ -180,6 +185,10 @@ restart_running_network_services() {
 cmd="${1:-help}"
 
 case "$cmd" in
+  local-ips)
+    printf 'selected\t%s\n' "$(selected_local_ip)"
+    local_ip_candidates
+    ;;
   title)
     shift || true
     assume_yes=0
@@ -259,6 +268,7 @@ EOF
     restart_services=1
     new_title=""
     new_mode=""
+    local_ip=""
 
     while [ "$#" -gt 0 ]; do
       case "$1" in
@@ -269,6 +279,14 @@ EOF
         --mode)
           shift || true
           new_mode="$(normalize_server_mode "${1:-}")"
+          ;;
+        --local-ip)
+          shift || true
+          local_ip="${1:-}"
+          if [ -z "$local_ip" ]; then
+            echo "Select Automatic or an assigned local IPv4 address." >&2
+            exit 1
+          fi
           ;;
         --yes|-y)
           assume_yes=1
@@ -303,7 +321,17 @@ EOF
     fi
 
     detected_ip=""
-    if [ -n "$new_mode" ]; then
+    if [ -n "$local_ip" ] && [ "$new_mode" != local ]; then
+      echo "Local IP requires Local mode." >&2
+      exit 1
+    fi
+    if [ -n "$local_ip" ] && [ "$local_ip" != auto ]; then
+      if ! local_ip_available "$local_ip"; then
+        echo "Selected Local IP is unavailable. Refresh the list and choose an active address." >&2
+        exit 1
+      fi
+      detected_ip="$local_ip"
+    elif [ -n "$new_mode" ]; then
       detected_ip="$(detect_server_ip_for_mode "$new_mode")"
     fi
 
@@ -357,6 +385,10 @@ EOF
       export DUNE_RUNTIME_PERMISSIONS_REPAIRED=1
     fi
 
+    if [ -n "$local_ip" ] && [ "$local_ip" != auto ] && ! local_ip_available "$local_ip"; then
+      echo "Selected Local IP is no longer available. No settings were changed." >&2
+      exit 1
+    fi
     if [ -n "$new_title" ]; then
       set_env_value SERVER_TITLE "$new_title"
       set_generated_env_value SERVER_TITLE "$new_title"
@@ -364,6 +396,12 @@ EOF
     fi
     if [ -n "$new_mode" ]; then
       save_server_mode "$new_mode" "$detected_ip"
+      # Keep operator-managed SERVER_BIND_IP intact when switching back.
+      if [ -n "$local_ip" ] && [ "$local_ip" != auto ]; then
+        set_env_value DUNE_LOCAL_IP_MODE manual
+      elif [ -n "$(config_value .env DUNE_LOCAL_IP_MODE || true)" ]; then
+        set_env_value DUNE_LOCAL_IP_MODE auto
+      fi
       runtime/scripts/network-addresses.sh reconcile || true
       runtime/scripts/local-loopback-optimize.sh || true
     fi

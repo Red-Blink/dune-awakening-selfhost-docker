@@ -1,0 +1,785 @@
+{
+  "version": 1,
+  "source": "Dune: Awakening installed client build 1.6.0, textures read from the game paks with PakRead and written out unchanged at their native size",
+  "hash_definition": "pixel_sha256 = sha256(width as 4 bytes big-endian, height as 4 bytes big-endian, raw 8-bit RGBA); file_sha256 = sha256 of the file bytes",
+  "skill_textures": {
+    "T_TechTree_Icon_Power_D": {
+      "file": "images/skills/T_TechTree_Icon_Power_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/TechTree/Equipment/T_TechTree_Icon_Power_D.uasset",
+      "width": 128,
+      "height": 128,
+      "pixel_sha256": "94db7ba485c824456908a75e0d4e428a5e9eb55b6ce5d4d3d46097ee98581e87",
+      "file_sha256": "8d05ecf842b4d63fa6aa85e876ff1b846c38a2a33837a6e2f10a49d8ade39851"
+    },
+    "T_UI_IconAbilityAssaultSeeker_D": {
+      "file": "images/skills/T_UI_IconAbilityAssaultSeeker_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityAssaultSeeker_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "61674e142b04eed4f4589dccdaac8363e255087a3d67bae692d537dd32911ec1",
+      "file_sha256": "0b1818c3977a55816c7d4b469b690cd1bda6751897728280f907bab49312f8bc"
+    },
+    "T_UI_IconAbilityBattleCry_D": {
+      "file": "images/skills/T_UI_IconAbilityBattleCry_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityBattleCry_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "1acb1f97302a47e7a2865c040b3d6e9c5ef515ad213883593d1bf5f28101d096",
+      "file_sha256": "c51fe3b9d112097c5ba60828070ece0ff0c4443da4034b5d1cd3624cc5a9c971"
+    },
+    "T_UI_IconAbilityBinduNerveStrike_D": {
+      "file": "images/skills/T_UI_IconAbilityBinduNerveStrike_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityBinduNerveStrike_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "f1c18ad6fbcfaccefbfe9ed1f49af02f58617c4b50f91fbf904fb9891b55a2aa",
+      "file_sha256": "f4d984de9d41b204a3e4ed8dc18ab07e4b445c51d06528951f123860903c5f39"
+    },
+    "T_UI_IconAbilityBlindSpot_D": {
+      "file": "images/skills/T_UI_IconAbilityBlindSpot_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityBlindSpot_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "d65eae0b638ce2a2c4cc1f9d1a6c61c9fda88a247ceff5b190089cfc769d9855",
+      "file_sha256": "e762afe67941d781f882711ac99d1ff0d48e4dcecae09393defa7aad034ada94"
+    },
+    "T_UI_IconAbilityBreakingReposte_D": {
+      "file": "images/skills/T_UI_IconAbilityBreakingReposte_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityBreakingReposte_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "f60a76c5c1d10336c6062a44a2245ce7a50549652de21f5126757bbd6859fbd9",
+      "file_sha256": "500b07247b7034d2ca8d81db8dc93562aba149091b37e5ae7f5a3c3ba62c757c"
+    },
+    "T_UI_IconAbilityCollapseGrenade_D": {
+      "file": "images/skills/T_UI_IconAbilityCollapseGrenade_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityCollapseGrenade_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "06a30c92452b89aae7044c8193a57e5c9458c463cf1e92e608e6b343972f0731",
+      "file_sha256": "d7d9dc78d5d2839bd0c113e1341fd5b62ab8df51cf590457579dbaa3893737a7"
+    },
+    "T_UI_IconAbilityCripplingStrike_D": {
+      "file": "images/skills/T_UI_IconAbilityCripplingStrike_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityCripplingStrike_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "06e778c36c60e6988939cf1b494daf6bc64f2962e9fa5f6378d2dfd2ae7ac363",
+      "file_sha256": "245ebf25a2ddc63d5055f21202b25e583e505eb084d6ba1bc201db1d1809dda1"
+    },
+    "T_UI_IconAbilityDash_D": {
+      "file": "images/skills/T_UI_IconAbilityDash_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityDash_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e23c100a8b016e64c80e727b64a26229e9cf81c4ba007b821aa3a5352631eb93",
+      "file_sha256": "b9cb905f2ecc93cf1632f9d6e6e7fd18831bf7d9c21b4e1dab5c130edd3ecd2c"
+    },
+    "T_UI_IconAbilityDeflection_D": {
+      "file": "images/skills/T_UI_IconAbilityDeflection_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityDeflection_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "7551f573104adda925708550de6c6ac75adecf28ae6db88b63f47a8514e0fbee",
+      "file_sha256": "2acf4303bd279d9f7de51d2f911045f21ac1958c25484d8816283c112b3a3dd1"
+    },
+    "T_UI_IconAbilityEnergyCapsule_D": {
+      "file": "images/skills/T_UI_IconAbilityEnergyCapsule_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityEnergyCapsule_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "c7e65a900f2968076fecc88d912d4957eb6f7b58886885cb075961dd10bcfdf2",
+      "file_sha256": "1c2d66094a7ded9e4a3650f9c175b105cae8a3f0dd498ed25f47408e879c73b5"
+    },
+    "T_UI_IconAbilityInjuringReposte_D": {
+      "file": "images/skills/T_UI_IconAbilityInjuringReposte_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityInjuringReposte_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "92d69913f21c1dd35939ac01aee515612f37f59ab9466baae15807f2bd23b555",
+      "file_sha256": "1f0ce5ca962e5e2529f8ca1666c321e5cf4f8edbf807f9da2efa3aaa82c96554"
+    },
+    "T_UI_IconAbilityKneeCharge_D": {
+      "file": "images/skills/T_UI_IconAbilityKneeCharge_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityKneeCharge_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "fcf65bb5e4809f31a02602a4b41a89fbe3e685450c59aec0c8f5fb0584fd3051",
+      "file_sha256": "0c5e27bada80333ab403e3f7cbae83303dba55792cdb29e36a2da6790e102c5c"
+    },
+    "T_UI_IconAbilityLitanyAgainstFear_D": {
+      "file": "images/skills/T_UI_IconAbilityLitanyAgainstFear_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityLitanyAgainstFear_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "d05916294a3fedb461a99825a6483c505edbf34bd858644559e41838d85500dc",
+      "file_sha256": "161c0db78453269eeccab584ee23dee5262d23495b9b842c1c4c5564a1c41e64"
+    },
+    "T_UI_IconAbilityPoisonMine_D": {
+      "file": "images/skills/T_UI_IconAbilityPoisonMine_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityPoisonMine_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "ea6f83302d8b26fe988a87ee394de933bbbba164b3e85557ef1534df41149e82",
+      "file_sha256": "66111272c004dd554f7c90a5ef4d23e7ee89d7919ef9f51a4acfd9fc291a2805"
+    },
+    "T_UI_IconAbilityPortableGenerator_D": {
+      "file": "images/skills/T_UI_IconAbilityPortableGenerator_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityPortableGenerator_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "20cf5f1989d6d0700cb1e24e68bf346253f8109dc12c5d5a92a6495c08f0a9c8",
+      "file_sha256": "65bdb979fe23b53860a473259cb1013edbe3eb53c612f88550a3122d92e2de50"
+    },
+    "T_UI_IconAbilitySolidoDecoy_D": {
+      "file": "images/skills/T_UI_IconAbilitySolidoDecoy_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilitySolidoDecoy_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "a1707660037dd149b879d8a292075e0755673ec50ce5689b664e15b226a15459",
+      "file_sha256": "aa3636273b05c804c61945fd2461b6493e66ff7232ec25c7325edf862f00fe79"
+    },
+    "T_UI_IconAbilityStunnerDart_D": {
+      "file": "images/skills/T_UI_IconAbilityStunnerDart_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityStunnerDart_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "faa79e45e187206ad04fc6c997c69fe7d2cee041495375ae79ca6b2ebd06a3fe",
+      "file_sha256": "7f10dc405fc7e1be2ff528bbeba8506d2a7e29bfb8b17408c3fb3e9f5278c998"
+    },
+    "T_UI_IconAbilitySuspensorBlast_D": {
+      "file": "images/skills/T_UI_IconAbilitySuspensorBlast_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilitySuspensorBlast_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8ff7dc8e6c5fde2e9ae96d08d7b20f76f05df0d68d5eacb1bedaec0ce881f2f1",
+      "file_sha256": "825810b4e60a6036f291b3ff3e7ad11624ee75fcc5627e570dfdf26d6c3841c2"
+    },
+    "T_UI_IconAbilitySuspensorPad_D": {
+      "file": "images/skills/T_UI_IconAbilitySuspensorPad_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilitySuspensorPad_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "43bd14056ee9cb73fbb9575aa56fbd2fc59e3b0a781e79c17220a918605adc90",
+      "file_sha256": "c74b75613864f84c3c69f9a89e9e896b942060b4123d4550ec0d25b7fda07eee"
+    },
+    "T_UI_IconAbilitySuspensorWall_D": {
+      "file": "images/skills/T_UI_IconAbilitySuspensorWall_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilitySuspensorWall_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "55e9c394903e39467ce36d4f6a43cced9d54df2b888b5121ded801402e383aa4",
+      "file_sha256": "175c56dc7d3b5c81c377115ccf5063626c8516f08536af5d2076242e2aca990c"
+    },
+    "T_UI_IconAbilityTheVoiceCompel_D": {
+      "file": "images/skills/T_UI_IconAbilityTheVoiceCompel_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityTheVoiceCompel_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "ad1adff698bfddef336fb110982c2370b9a1d375297b337492a688cd58609bd4",
+      "file_sha256": "ab71e42bb46d087d8acca6746b3c4248332e126a2aaa53720310fd672672274f"
+    },
+    "T_UI_IconAbilityTurretSeeker_D": {
+      "file": "images/skills/T_UI_IconAbilityTurretSeeker_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityTurretSeeker_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "1cb5a124b950c6e7e821de8bb83fa6b44a6e79356a8b651a7fa8333449e0a808",
+      "file_sha256": "ded84219a00fd99cae2e58f72416be855877973021eed8974b509505f080baf5"
+    },
+    "T_UI_IconAbilityVoiceStop_D": {
+      "file": "images/skills/T_UI_IconAbilityVoiceStop_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityVoiceStop_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e71c836544f03de3c9d9d12d32d2fa3545994e6148fce1417e02751b6412d07e",
+      "file_sha256": "141cb3547c2ced5ee32b5a0e06c6b28785a80cb3be7092185bb9a4d54fc6b064"
+    },
+    "T_UI_IconAbilityWeirdingStep_D": {
+      "file": "images/skills/T_UI_IconAbilityWeirdingStep_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityWeirdingStep_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "543e61e92d437a2e760bbec40194546d455f181a34bf65980b820ac9d4d9f21d",
+      "file_sha256": "1d5b83642a41a999cce16155272227d2ebe6a714fe6a60c71efb8d6d1b1dcaff"
+    },
+    "T_UI_IconAbilityWhirlwind_D": {
+      "file": "images/skills/T_UI_IconAbilityWhirlwind_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Abilities/T_UI_IconAbilityWhirlwind_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "46dbba65d89d96f86e00949f524d3cdffe9c4fd555d842434e392c970f9bb9cc",
+      "file_sha256": "9c270e0e372afd11bb76be73b3c1a4820e3bb78f2853d6a865f020ad9b9c3937"
+    },
+    "T_UI_IconGadgetAmplificationGrenade_D": {
+      "file": "images/skills/T_UI_IconGadgetAmplificationGrenade_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetAmplificationGrenade_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "282575b4c72daf6a297171d87184e2c17ef343336e886a79b8f1880bcfe0d934",
+      "file_sha256": "a2794c1166963a2688073f6df3035a91b97bba3495fcaf291d03a8fcfb7e6b5d"
+    },
+    "T_UI_IconGadgetAmplificationRemoteMine_D": {
+      "file": "images/skills/T_UI_IconGadgetAmplificationRemoteMine_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetAmplificationRemoteMine_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "a123863fec8316df4f5c4b2d08b5f1469dee3d6627847729236e4d5e3046a6e4",
+      "file_sha256": "b11a19fbe29617076634ce3ef02dc4bef05dff582bf679a3fe90871623dcbbfc"
+    },
+    "T_UI_IconGadgetFragGrenadeS_D": {
+      "file": "images/skills/T_UI_IconGadgetFragGrenadeS_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetFragGrenadeS_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "0698e1b6d927dc064b67dbba09bebd9b7d8c750d9fa3a4d8fd377fd360453fee",
+      "file_sha256": "a789e1e5af273eea9ce9b4c3fad66dd4df64c92306025a64d48e4af3dfb0c2a7"
+    },
+    "T_UI_IconGadgetHunterSeeker_D": {
+      "file": "images/skills/T_UI_IconGadgetHunterSeeker_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetHunterSeeker_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "4f2c0a5be3b3164e07beb8de59f1bf5812669964893ad7025562cb74e191d572",
+      "file_sha256": "eb4cbcdfdad3c5d0300308e795e29342b3bbb92aad123e455528c6d6d82d38f2"
+    },
+    "T_UI_IconGadgetPoisonCapsuleLauncher_D": {
+      "file": "images/skills/T_UI_IconGadgetPoisonCapsuleLauncher_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetPoisonCapsuleLauncher_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "ded8cec5fc4147deda0433487c87ae1265c971bdea364ff389978ca9be5f4103",
+      "file_sha256": "2b4f91baed2f3228e21c5b0c80126af46c5e85c9a3463f803e4401611bbc92e5"
+    },
+    "T_UI_IconGadgetReductionRemoteMine_D": {
+      "file": "images/skills/T_UI_IconGadgetReductionRemoteMine_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetReductionRemoteMine_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "b35d2e66cf486bb268a12230718937dbe11e4634b17ade81e6dff84feedc0121",
+      "file_sha256": "122668cd6c5c1389a1a04999f56b994e147209c80140860ada55fa497de8c387"
+    },
+    "T_UI_IconGadgetReductionSuspensorGrenade_D": {
+      "file": "images/skills/T_UI_IconGadgetReductionSuspensorGrenade_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetReductionSuspensorGrenade_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8f1cc68ed7928958fd1eeacd604b82ea28975252171d67f76e47268fb81f3be7",
+      "file_sha256": "1c4e340faade2d7829ce86930ef1911739e1defe99e776e3c54281049663e000"
+    },
+    "T_UI_IconGadgetShigMultiToolMagneticAttractor_D": {
+      "file": "images/skills/T_UI_IconGadgetShigMultiToolMagneticAttractor_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetShigMultiToolMagneticAttractor_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8f4dc09f271b8593e53b9160cf6b7247e3bba598f5a5e5a8dd4d75c3e73761c3",
+      "file_sha256": "c4c0d7061a2c50c3f234722d41ad5c79eb2f390109e2d006a11a4c9e6e867311"
+    },
+    "T_UI_IconGadgetShigMultiToolSardaukarPull_D": {
+      "file": "images/skills/T_UI_IconGadgetShigMultiToolSardaukarPull_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/GadgetsAndAbilities/Gadgets/T_UI_IconGadgetShigMultiToolSardaukarPull_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "17b7c3a30d8d2eccf9e3fb4b8f0ccf8c5bab03fe8d0012955ead565ded34dfc9",
+      "file_sha256": "219f8f4d20272dc439c4299010a6581a96e635ffaf4e42b497f278af96ecdb29"
+    },
+    "T_UI_IconSkilltreeAttributeDamageBonusGun_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamageBonusGun_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamageBonusGun_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "3f0c73f318dd8b0ba7c06817ff2be169c9d2e6736b0bada784ef9352d3b5b6c1",
+      "file_sha256": "2a180e35e20e9082bec5af1b22e0812256345d2d2a5ebad17448b89b860d8685"
+    },
+    "T_UI_IconSkilltreeAttributeDamageBonusHeavyWeapon_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamageBonusHeavyWeapon_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamageBonusHeavyWeapon_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "9bcbfac51d52fc8125441393a55c46f4c09f376a9c390fa25c4c18b6ff7ff81f",
+      "file_sha256": "e8c2553a92c8df1fe9b61c3b3f510a2e381bd6261a0cee0473e1ada7d615cedb"
+    },
+    "T_UI_IconSkilltreeAttributeDamageBonusRifle_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamageBonusRifle_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamageBonusRifle_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "9d830c0b7226b1898d516886ca98d01167fd8b63a2af667684496f24b5debd90",
+      "file_sha256": "118b182b7a8c86bcfaecfef279a711f47bc108279e4d3fdc6c40b3093fc88029"
+    },
+    "T_UI_IconSkilltreeAttributeDamageBonusSMG_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamageBonusSMG_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamageBonusSMG_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "2c312f28f53af652947c68aced79dba934c064b322b61da251b8ad4f8f8c8492",
+      "file_sha256": "8b4d0eab258159fe3958add9b34624fa454d778a52e5f1b3bc40e58777aa9a96"
+    },
+    "T_UI_IconSkilltreeAttributeDamageBonusScattergun_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamageBonusScattergun_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamageBonusScattergun_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "997213fb8d9328a0fb0bd3c6138cb8340c474f2f9961a273bb4864ab55d589c4",
+      "file_sha256": "fc6ba750d69ad3f3edfd6c21943fc7afe31ed67c821795205f4ef85421eaa727"
+    },
+    "T_UI_IconSkilltreeAttributeDamageMitigation_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamageMitigation_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamageMitigation_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "4dc5a7460fef3d53f37d6891a7ef47b2905361ddb43f7cbb478b7915883981b6",
+      "file_sha256": "cba9480fc1655b6829ffb8accc8700613317ebf0016d0461d6865792192a5b5b"
+    },
+    "T_UI_IconSkilltreeAttributeDamage_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeDamage_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeDamage_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "dbb10b0aed1b8343be6d45b0bc058f8d742dc60ba06caa872fd49893b7234543",
+      "file_sha256": "ebfcc56a8f86f9ff619cfe1372d2d6236e5dd61051c9c2585328fc9db6682931"
+    },
+    "T_UI_IconSkilltreeAttributeHeadshotBonus_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeHeadshotBonus_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeHeadshotBonus_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e7b89227b3379971c5085d7c95acc784a82ce7a1834d630f80ab6895f43b4a1f",
+      "file_sha256": "95db72ae1f46380c336de1a6e12064b5beb624f6744e94b8c492628e7573dd28"
+    },
+    "T_UI_IconSkilltreeAttributeMaxHPBonus_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeMaxHPBonus_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeMaxHPBonus_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "f7f76fed35d11f70969e8fcd17b337e3ab63f03a8a229c04b7817c08bcbe03a8",
+      "file_sha256": "29281f16f36a1e7e70f42a4c58be76ab66a07825a6d163f0f76f2ce448f0777a"
+    },
+    "T_UI_IconSkilltreeAttributeMineralYield_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeMineralYield_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeMineralYield_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "14aaf544fb9bd7631a8b01920f4d17db4d8984aecb2ac3a6485685b6a41c30e3",
+      "file_sha256": "4d8e913ebd9182d84f709540ddc88528b72f8d06d93be4434122108500f67631"
+    },
+    "T_UI_IconSkilltreeAttributePoiseDefense_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributePoiseDefense_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributePoiseDefense_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "c25b848c134af7e092a217234cdbf6cfdb2d14a646c0ff18c3d36dbbcade16b0",
+      "file_sha256": "eeaf1fca4fba8d2edcc3f749945773762db6f4ebee1b4bec47dd624336b4c9fe"
+    },
+    "T_UI_IconSkilltreeAttributePoisonDefense_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributePoisonDefense_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributePoisonDefense_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "b0e6c5bbc0876296895da7e3e7f9dda1f39a8afce2f4548f08859364abfd560b",
+      "file_sha256": "3f6f265a1c27c89af69194bae1021ec8fab428f5729fb3e1654f9cb775695796"
+    },
+    "T_UI_IconSkilltreeAttributeRepairEfficiency_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeRepairEfficiency_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeRepairEfficiency_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "64569784be76b4ea86d6d5a9ea337f39329f427b259d3b225091b5f2575d4b3e",
+      "file_sha256": "7be789107ac2e6e848c1a6215c7457e95a6d36a91f0729de901d9a3a1293a27b"
+    },
+    "T_UI_IconSkilltreeAttributeRepair_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeRepair_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeRepair_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e1af59dd5aa5b0c0cdd734e2b19d96d3c12e1e019437fcac52b6a1155b537c88",
+      "file_sha256": "c2effe22d6d68c7e23b4e5f025884b9aaaff9392264932adef434bf1520a9398"
+    },
+    "T_UI_IconSkilltreeAttributeScanningBonus_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeScanningBonus_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeScanningBonus_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "cece962f62bec67b3b401feefcedc965442db561ee61e0e0e7b5f046103e1112",
+      "file_sha256": "2d16a2dde6b65908019c64da8a2ebf66a4f8b37d1e3b58bb3068040f00a97120"
+    },
+    "T_UI_IconSkilltreeAttributeSpiceYield_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeSpiceYield_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeSpiceYield_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "77676c43bac520539c37ae397b449f9a6f2c8c89f092e50929e305c4ef2ac3bb",
+      "file_sha256": "90a19566ba1b5b5477f5fd36a4181c5bb984da4d5a658213cdcfb20fb4100387"
+    },
+    "T_UI_IconSkilltreeAttributeSpice_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeSpice_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeSpice_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "2d3cc2b5400945a84115d64570786b3db08a4d5ba62942d5d25c7bc1859da211",
+      "file_sha256": "381e8e427693d0a82d71652fd2adcf7f475a97556a1e889d8548baf5fc9241fd"
+    },
+    "T_UI_IconSkilltreeAttributeStamina_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeStamina_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeStamina_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "729aa0713ed8997a3cd3c4720deca2e9486d88f18ea849536c8718050b07ae6e",
+      "file_sha256": "5a6d7c637fef30288b84b27a54d9aa4ea075965158d2cce37178f2292d119a5b"
+    },
+    "T_UI_IconSkilltreeAttributeSunDefense_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeSunDefense_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeSunDefense_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "bf9ddacade39ed99deee9d77cc0c6cc82966df9fb79175fb3672e72422803c79",
+      "file_sha256": "bce8ccb2aa46ea230e56cc5312c7e43678ddcfbce2d83a6aa646ea6dbfb4507e"
+    },
+    "T_UI_IconSkilltreeAttributeVehicle_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeVehicle_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeVehicle_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "b6aeacdd942164b48ad83b720ce0eb4b214d6e59ceeaa5c10d9435b2d6a89980",
+      "file_sha256": "e21cbcf82cf94847d31e1d050fe47cda085119d5b85c3ab2fc8c042770e5f2a8"
+    },
+    "T_UI_IconSkilltreeAttributeWatherBonus_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeWatherBonus_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeWatherBonus_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "71b3326a999d9a4d3d338ed5b41d0ef285e0a15bc0d5f7f95a84a7d5ba78cde2",
+      "file_sha256": "62b9586385678c01e75d8723fb0daf61d0d4382d72c06c9159148c84ccd08d8e"
+    },
+    "T_UI_IconSkilltreeAttributeWatherDefense_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeWatherDefense_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeWatherDefense_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e38dac18a65cdc907b74fb899543642ff8f81650d55fd4ac0da3e8df8fa7a94f",
+      "file_sha256": "c36a331ef0e08ca95fbfbd58c20bf7f6ad472fced9d5bb42ef1d10fddea3e63f"
+    },
+    "T_UI_IconSkilltreeAttributeWatherYield_D": {
+      "file": "images/skills/T_UI_IconSkilltreeAttributeWatherYield_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeAttributeWatherYield_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "a12e9bc1fa6a5ef661e9e9251214f5af2d6f72607b0dcd8a48e56912b1e096c0",
+      "file_sha256": "f8f9c756f6e59c935131fc32fc126890b3fbe9391c9681cd36d607b039b084a4"
+    },
+    "T_UI_IconSkilltreeBeneGesseritCooldown_D": {
+      "file": "images/skills/T_UI_IconSkilltreeBeneGesseritCooldown_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeBeneGesseritCooldown_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "b16308b11a0cead2d1bd2d5188b8dab9bf8428d39ca210a266f86c54417f5e47",
+      "file_sha256": "2ad550bc5666b794595f38ebe1be423e8e96fc5c52328614191b09d1ff9227e1"
+    },
+    "T_UI_IconSkilltreeBinduDodge_D": {
+      "file": "images/skills/T_UI_IconSkilltreeBinduDodge_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeBinduDodge_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "24f559f83123743855bc3fc502fad2f2ef4014925ddbb2a4cac178506f0850b2",
+      "file_sha256": "1577d1fab278eb357dc6eee1f68fee5c63e9d6cdb4e2bceb819a77924fe30fa0"
+    },
+    "T_UI_IconSkilltreeBinduStability_D": {
+      "file": "images/skills/T_UI_IconSkilltreeBinduStability_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeBinduStability_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "a5414e1edb7b1a5992b991409811390641f5dc79fd7582c108fc2a316faeaa36",
+      "file_sha256": "729f43efa5f84dc9869d5471af5ce85959a94636d183313a32bea0e4a496ff7a"
+    },
+    "T_UI_IconSkilltreeHeatManagement_D": {
+      "file": "images/skills/T_UI_IconSkilltreeHeatManagement_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeHeatManagement_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "bf0287804844c5a6657d2ecdddb8876f30e14e9081519322f7f5b198facdba49",
+      "file_sha256": "6e4ec3f52120fca0fbdff4a6262fa81952eaacd439ba5984e0dc295ff3bc4087"
+    },
+    "T_UI_IconSkilltreeIronWill_D": {
+      "file": "images/skills/T_UI_IconSkilltreeIronWill_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeIronWill_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "531850174eda12b4999bfc6e6a0b19236c9f84b939141694db38397fa993f02f",
+      "file_sha256": "7aa9eaa80a74c45345bf5136fb2554b5fef17ab04cb02225c10e5c2f7bf4469c"
+    },
+    "T_UI_IconSkilltreeMetabolizePosion_D": {
+      "file": "images/skills/T_UI_IconSkilltreeMetabolizePosion_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeMetabolizePosion_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "dc1790d7ac0ba61617fceef5fc736a83afe6e44c5bbdaa1102d652f63dbe11ab",
+      "file_sha256": "b7318be718d36306fe5ff734dbc7615fc32d1a23b88860aa330f8426afe1d046"
+    },
+    "T_UI_IconSkilltreePerkBackstabber_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkBackstabber_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkBackstabber_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "0b9c11220d95c0554d8b45eb283a31fbce55048dd1b3e9cd7d777a92489aa627",
+      "file_sha256": "6c503f6cb2de275163be07d61896b71b9e76c99558a9171d486d0f298118fa51"
+    },
+    "T_UI_IconSkilltreePerkBatteryExpert_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkBatteryExpert_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkBatteryExpert_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "773e61bb35c4e6c40150dde9caf82053b682d59f2c08d1773a01945a23dcd07f",
+      "file_sha256": "67bdb8672be566c19cc093cff9b4f687483af90d207fd4388fa58316e4faa2ad"
+    },
+    "T_UI_IconSkilltreePerkBladeChaining_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkBladeChaining_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkBladeChaining_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "0b12d58fce451d38154f2568974ca29ec74cbabb6055b4ecd18e89d4ec522a18",
+      "file_sha256": "b0485db187a4d2f42ce15547f628163d2b38fb417123c3d317cefff73e0e8f18"
+    },
+    "T_UI_IconSkilltreePerkCentralAim_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkCentralAim_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkCentralAim_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "f7a1240023cf62760f1ceec5467278bead18999a118ed3540307e08613276526",
+      "file_sha256": "ee2cc9ca6e8a299a805b7e8bb1f1d69a09b29c27f6293faa0c7a5ac0be6801e4"
+    },
+    "T_UI_IconSkilltreePerkDeathFromAbove_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkDeathFromAbove_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkDeathFromAbove_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "98e1de7b00fe3dc68fe2ae7b4bb2e72a99c332b17291bfed4fdab07f13e81e32",
+      "file_sha256": "f24985602fb2ca540893c0bd570c344d4a1b2eedb69ee09139aa5bb005037e47"
+    },
+    "T_UI_IconSkilltreePerkHealingFactor_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkHealingFactor_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkHealingFactor_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "9a3528aee841aee1a1595eb8ebd40cae404e85893fc747aa70bc0e9522707bd7",
+      "file_sha256": "c5c3a1fa0d0ae5f40f4cbaa04227259792aa79af072fd06f4d88dd307af43c04"
+    },
+    "T_UI_IconSkilltreePerkHeavyWeaponNaib_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkHeavyWeaponNaib_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkHeavyWeaponNaib_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8dbb28ca70aa2466f1da74b7c16036f9f5e35f19283383ca1eb501eb0df5fa9e",
+      "file_sha256": "86795e193b9a12f421262a7a66512b33f6c3d2b45c15239cb604af932dc7aeca"
+    },
+    "T_UI_IconSkilltreePerkMarksman_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkMarksman_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkMarksman_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "86f833c6fd39b5567de962a67ae6b1c17f1e2bb678ee1e0fd9d65c8c43aa39ec",
+      "file_sha256": "6c14f0493962ac13039a203f663681f0c986cc01c43054bbe4f8e54d7008ff10"
+    },
+    "T_UI_IconSkilltreePerkRunner_D": {
+      "file": "images/skills/T_UI_IconSkilltreePerkRunner_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePerkRunner_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "05dce69c3a28d848b6d604948ac324c2a0dea93e6276929742015b01074d2727",
+      "file_sha256": "db0347290318367379197542bfffad15e99346899cdd7ba9fc7546cfaec45337"
+    },
+    "T_UI_IconSkilltreePoisonTooth_D": {
+      "file": "images/skills/T_UI_IconSkilltreePoisonTooth_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePoisonTooth_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "752044cc14ef49f788b3dbdb47ac0f22a8b3d4cf58a9a726604a759446471b7e",
+      "file_sha256": "4e5cba07bdabac62689264c910018dd899bee8eaa1ace0fa902232cea10c5b1c"
+    },
+    "T_UI_IconSkilltreePreciseParry_D": {
+      "file": "images/skills/T_UI_IconSkilltreePreciseParry_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePreciseParry_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "57c5f6e464892305517c539e423631eb45d15a0a65d30ff9aa024f98889e25df",
+      "file_sha256": "12a015e9ca41f1cdcfae99784bf8e08d1d3a70c4112e5d799060cf8d5e511abd"
+    },
+    "T_UI_IconSkilltreePrescientStrike_D": {
+      "file": "images/skills/T_UI_IconSkilltreePrescientStrike_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreePrescientStrike_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e057ffe99f64a5b2fd1a7f31daec173e67a72ceb104f5a4aa383f644cfb14773",
+      "file_sha256": "7ae19da3566e68fef31c769a495c9f5152984dc8e90e0f1c54f6cbaeaa8f2b2f"
+    },
+    "T_UI_IconSkilltreeReflexiveReload_D": {
+      "file": "images/skills/T_UI_IconSkilltreeReflexiveReload_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeReflexiveReload_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "077b08824f3138e7344de1a5aabdd5267c2e182b268026b96f30a0a4ecfa5f14",
+      "file_sha256": "574d74c11da7bebb26c3a7ae9f1eb0e1cff38b6853fdf2546cb77bfa55c61d28"
+    },
+    "T_UI_IconSkilltreeScreech_D": {
+      "file": "images/skills/T_UI_IconSkilltreeScreech_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeScreech_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "eed5531924e8450747f5ff063949184628a706d142cdcd62321c3cdb440cde72",
+      "file_sha256": "319a643c63f3f3cf36d8d2833ab3f903164bca0616084f3661d9bd92b9fbd0b1"
+    },
+    "T_UI_IconSkilltreeShieldOvercharge_D": {
+      "file": "images/skills/T_UI_IconSkilltreeShieldOvercharge_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeShieldOvercharge_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "23eef816aaf3c9368064992bc02f8b8940561e7ce293487b44004fdd31ed05bb",
+      "file_sha256": "e7873239a0c8e8a36de7f140d3d740b211c5334ea17181a94fee781832850d73"
+    },
+    "T_UI_IconSkilltreeSkillBrawler_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillBrawler_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillBrawler_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "fdc27d10a6ba603a212e062c25c698cffc789436f64c95d9b9cfd2861c110c21",
+      "file_sha256": "30f2783d07125b1943bcbf12681f1ea30780e13b9ef972a33b64418e6f011f5e"
+    },
+    "T_UI_IconSkilltreeSkillClimber_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillClimber_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillClimber_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "bb78cedc29d1175d3ba1208446d376928aa12de64cecfcd9cd548bb165153f93",
+      "file_sha256": "242669f0000527b72ac493c98ca341c4d49aa86e31c7751439f61c57a57d0643"
+    },
+    "T_UI_IconSkilltreeSkillHealingMultiplier_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillHealingMultiplier_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillHealingMultiplier_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "799a3ae0fcc263c3797a7e082048486193e88f1bce9f734c92a52fb868f4ed31",
+      "file_sha256": "3f0a41e705b4f207c9149b3125aba4bd152e50451cff7b33c29ecfc0a6dff598"
+    },
+    "T_UI_IconSkilltreeSkillHydration_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillHydration_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillHydration_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "1c340ad696d778a2bdcaa8222301d91a5156e4352f77d323787fdf0054866b4c",
+      "file_sha256": "9103b84ef596760eede0349dd330b431c9528f334940fba669996477353b13dd"
+    },
+    "T_UI_IconSkilltreeSkillMaxHealth_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillMaxHealth_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillMaxHealth_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e030077a1cfe0d74bf69f3b1017b1b246af2b75184592c71c710d0e149482e09",
+      "file_sha256": "ba34127af52578d2a16c2f03cfc237b27598b4eb13fac91f02743fc0a7974e5a"
+    },
+    "T_UI_IconSkilltreeSkillObservation_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillObservation_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillObservation_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "c0a4ad490e86183f5111d3e2d1f757328876d9e2ce78db704b130322a1072472",
+      "file_sha256": "ea355afa9a3a059d2b3ef47622ba54462f35169f789bc0edddff2b5f93d11bbd"
+    },
+    "T_UI_IconSkilltreeSkillPowerEfficiency_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSkillPowerEfficiency_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSkillPowerEfficiency_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "b30e1a255fd498a2ea0a652ec3b0e11618fd6b5a2dd2c7329d466ea2d5ae401e",
+      "file_sha256": "1bf8036d5536d8d584b939264b2b90bb28c430876e7a7d60ff346db6a5bdfc6c"
+    },
+    "T_UI_IconSkilltreeSpiceEffectExploitWeakness_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSpiceEffectExploitWeakness_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSpiceEffectExploitWeakness_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "e800f3c4ce58472bcac8bb65f4e55e3034ba161d326891edb33518679fd16246",
+      "file_sha256": "c8fc6251bceaea760062018ff6be26e711baa3c63efa7f2e150351d0f30d44d1"
+    },
+    "T_UI_IconSkilltreeSuspensorDash_D": {
+      "file": "images/skills/T_UI_IconSkilltreeSuspensorDash_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeSuspensorDash_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "bd662f3fe6aac65f6f333ceaaa15e148f151b7cc8d4c32f98810cf9b765b4368",
+      "file_sha256": "0a6196a23e38e48cb53597547dd3e0df7a73052b236fe55312fc5cca2d4dd30c"
+    },
+    "T_UI_IconSkilltreeThriveOnDanger_D": {
+      "file": "images/skills/T_UI_IconSkilltreeThriveOnDanger_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeThriveOnDanger_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8edc2f1391bf97d95b9fdbe8f1370194403112eeed9c9969a75e293b15be7685",
+      "file_sha256": "57390519ead0f8c940cedb0b1891ad880b5e35ea373247c51ce2836299f45127"
+    },
+    "T_UI_IconSkilltreeToughLunge_D": {
+      "file": "images/skills/T_UI_IconSkilltreeToughLunge_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeToughLunge_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "90b35c6246104c26fe23c0d927a20f030d1ac06c8dd959ce19382988ba17b0ae",
+      "file_sha256": "2acd042b7b0f59992177c4730f8fd7f540299fbc2b75790b9aac62230afa5b05"
+    },
+    "T_UI_IconSkilltreeTrooperCooldown_D": {
+      "file": "images/skills/T_UI_IconSkilltreeTrooperCooldown_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeTrooperCooldown_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "baa25161f01a07015e2778e2b000034713a6ce2285b02c99e1a0d16ad39e414b",
+      "file_sha256": "7c32b95aaf0d132f3638a181fdbf16f0928348615e3cc772191acae6583472db"
+    },
+    "T_UI_IconSkilltreeVoiceAnalysis_D": {
+      "file": "images/skills/T_UI_IconSkilltreeVoiceAnalysis_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Icons/Gameplay/SkillsAndPerks/T_UI_IconSkilltreeVoiceAnalysis_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8ca27056a7df432b3aaa31b8ba0e704c4f37be2a7d2d522bdef13678fe913709",
+      "file_sha256": "768b4dbf0327d9eee09b5c2dfa08564d195c0fa031b08119bb7a8b954dd07ad4"
+    }
+  },
+  "school_textures": {
+    "T_UI_SkilltreeNavBeneGesserit_D": {
+      "file": "images/skills/schools/T_UI_SkilltreeNavBeneGesserit_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Menus/Gameplay/Skills/Nav/T_UI_SkilltreeNavBeneGesserit_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "3ee764b5936ed16ab698c793f9045ab38062b97694f154049e5a6a9cac516ade",
+      "file_sha256": "940835b41917d8d79cffbcf456426bc2b9101b3cb190dbfb290e1fbd1851368d"
+    },
+    "T_UI_SkilltreeNavMentat_D": {
+      "file": "images/skills/schools/T_UI_SkilltreeNavMentat_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Menus/Gameplay/Skills/Nav/T_UI_SkilltreeNavMentat_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "d58d78e13a215a6dc9016896ab9f44f7baa185f9b436d0761044d49ccee08e2b",
+      "file_sha256": "6cbb1ff9f39c210f3398323b35bb389114bf34fd9fc4ba97346e8b7aac0c4485"
+    },
+    "T_UI_SkilltreeNavPlanetologist_D": {
+      "file": "images/skills/schools/T_UI_SkilltreeNavPlanetologist_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Menus/Gameplay/Skills/Nav/T_UI_SkilltreeNavPlanetologist_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "eda6989eba7154561c7992fe08d3ad23089f90c753742682619477617a568f71",
+      "file_sha256": "56eec5704415495d56360e6aadfc606c091fe6703f92886d0a8e6ebe4f8ce91b"
+    },
+    "T_UI_SkilltreeNavSwordmaster_D": {
+      "file": "images/skills/schools/T_UI_SkilltreeNavSwordmaster_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Menus/Gameplay/Skills/Nav/T_UI_SkilltreeNavSwordmaster_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "f2adadaed672dbf3ab5eb61948c439468169474fe3060b2b351a33b24d518a85",
+      "file_sha256": "495a8f91c83d86c17b9443d5eb7e9659804d10c73bcf0c814369a3ac8541e722"
+    },
+    "T_UI_SkilltreeNavTrooper_D": {
+      "file": "images/skills/schools/T_UI_SkilltreeNavTrooper_D.png",
+      "pak_path": "DuneSandbox/Content/Dune/GUI/Textures/Menus/Gameplay/Skills/Nav/T_UI_SkilltreeNavTrooper_D.uasset",
+      "width": 80,
+      "height": 80,
+      "pixel_sha256": "8945ac0b53a7fa02578e7947eec3a13e964879eab1c44198c60e57d24e9a6851",
+      "file_sha256": "a14e5b75ea1d9432184e548272c9bb892e4add6f2344f6e35f633602cf370ca2"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { Component, Suspense, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 const CHUNK_RELOAD_KEY = "dune-console:lazy-chunk-reload-at";
 const CHUNK_RELOAD_COOLDOWN_MS = 60_000;
@@ -96,6 +97,17 @@ export function LazyTabBoundary({ children, label = "Loading Section", onDismiss
       {children}
     </Suspense>
   </LazyTabErrorBoundary>;
+}
+
+// A themed header can be a containing block for fixed elements. Keep the
+// pending and recovery UI at the viewport edge without moving page content.
+export function LazyDialogBoundary({ "data-no-translate": noTranslate, ...props }: LazyTabBoundaryProps & { "data-no-translate"?: boolean }) {
+  return createPortal(
+    <div className="theme-launcher-status" data-no-translate={noTranslate || undefined}>
+      <LazyTabBoundary {...props} />
+    </div>,
+    document.body
+  );
 }
 
 export const lazyTabBoundaryInternals = Object.freeze({ CHUNK_RELOAD_KEY, CHUNK_RELOAD_COOLDOWN_MS });

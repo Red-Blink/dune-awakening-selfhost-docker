@@ -17,7 +17,7 @@ function fixture(t, intervalHours, retentionDays) {
   const generated = join(root, "runtime/generated");
   mkdirSync(scripts, { recursive: true });
   mkdirSync(generated, { recursive: true });
-  for (const file of ["db.sh", "env-file.sh", "host-file-ownership.sh"]) {
+  for (const file of ["db.sh", "read-settings.sh", "env-file.sh", "host-file-ownership.sh"]) {
     cpSync(join(repoRoot, "runtime/scripts", file), join(scripts, file));
   }
   writeFileSync(join(generated, "db-backup.env"), [

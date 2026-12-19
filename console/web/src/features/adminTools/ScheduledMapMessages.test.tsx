@@ -72,4 +72,41 @@ describe("ScheduledMapMessages", () => {
     expect(screen.getByText("Send On")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("locks a schedule while saving and keeps the draft after a failed save", async () => {
+    let failSave!: (error: Error) => void;
+    vi.mocked(adminApi.saveMapChatSchedule).mockImplementationOnce(() =>
+      new Promise((_resolve, reject) => { failSave = reject; }));
+    render(<ScheduledMapMessages mapOptions={mapOptions} confirmAction={vi.fn().mockResolvedValue(true)} onDelivery={vi.fn()} />);
+    await screen.findByText("No scheduled messages yet");
+    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
+    const name = screen.getByLabelText("Schedule Name");
+    const message = screen.getByLabelText(/^Message/);
+    fireEvent.change(name, { target: { value: "Pending schedule" } });
+    fireEvent.change(message, { target: { value: "Pending draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Schedule" }));
+    expect(name).toBeDisabled();
+    expect(message).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    failSave(new Error("Write failed"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save Schedule" })).toBeEnabled());
+    expect(name).toHaveValue("Pending schedule");
+    expect(message).toHaveValue("Pending draft");
+  });
+
+  it("does not replace a saved schedule with an older list response", async () => {
+    let finishList!: (response: { version: 1; schedules: ScheduledMapMessage[] }) => void;
+    vi.mocked(adminApi.mapChatSchedules).mockImplementationOnce(() =>
+      new Promise((resolve) => { finishList = resolve; }));
+    const schedule = savedSchedule();
+    vi.mocked(adminApi.saveMapChatSchedule).mockResolvedValue({ ok: true, schedule, schedules: [schedule] });
+    render(<ScheduledMapMessages mapOptions={mapOptions} confirmAction={vi.fn().mockResolvedValue(true)} onDelivery={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
+    fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: schedule.message } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Schedule" }));
+    expect(await screen.findByText("Scheduled message saved.")).toBeInTheDocument();
+    finishList({ version: 1, schedules: [] });
+    expect(await screen.findByText(schedule.name)).toBeInTheDocument();
+  });
 });

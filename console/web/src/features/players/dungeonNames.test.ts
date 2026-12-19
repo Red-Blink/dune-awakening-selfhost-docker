@@ -3,6 +3,11 @@ import { dungeonDisplayName, formatDungeonDuration } from "./dungeonNames";
 import { friendlyMapName } from "../maps/mapNames";
 
 describe("dungeonDisplayName", () => {
+  it("recognizes the Halloween event asset and either dungeon prefix", () => {
+    expect(dungeonDisplayName("DA_Dng_HalloweenEvent_2026")).toBe("Halloween Event");
+    expect(dungeonDisplayName("DA_Dng_999_SandStorm")).toBe("Sand Storm");
+  });
+
   it("resolves the friendly map name through the dungeon number", () => {
     expect(dungeonDisplayName("DA_Dgn_089_Radiation")).toBe(friendlyMapName("CB_Ecolab_Bronze_Green_089"));
   });

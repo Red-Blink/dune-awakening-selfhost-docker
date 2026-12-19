@@ -1,5 +1,16 @@
 # Base Inventory
 
+### Storage and water
+
+Storage Give and Fill require a built Storage container linked to its base or a vehicle. A player backpack, generator, refinery, unclaimed chest or hologram cannot receive items through those routes.
+
+The Water tab skips holograms and stilltents. An Ice Refinery holds 5 L and is read-only. Other built devices with a water component and no known capacity show their stored liters without a percentage or refill action. Towers and cisterns retain their normal refill controls.
+
+### Updating durability data
+
+After updating the item catalog, run `python3 scripts/gen-item-durability.py --tables /path/to/tables --build BUILD` from the repository root. The input directory must contain the exported `DT_BaseItems_*.json` files. Check the generated `runtime/data/item-durability.json` against the catalog and run the item durability and Give parity tests. Keep the private input tables out of Git.
+
+
 **Status:** Current | **Last Updated:** November 2026
 
 The **Inventory** tab on an expanded base row (Bases panel → expand a base → Power / Water / Inventory / Land Claim Editor / Sub-Fief Permissions / Base Permissions) lists everything stored at that base. Reads are a snapshot; a container's contents can be opened per slot and individual items deleted.
@@ -21,6 +32,16 @@ Classification is an explicit `building_type` allowlist in `BASE_INVENTORY_TYPES
 
 All suffixed `_placeable`. † marks a type not present in any database seen so far — it is in the allowlist because the game ships it, not because it has been observed in use.
 
+**Game update 1.6.0 (Polar Cap)** adds nine more types, all † and all taken from the public test client. Each is listed twice, because its asset is `DA_BLD_C4<Name>_Placeable` while its placement-data row drops the `C4`; one spelling will be inert.
+
+| Group | `building_type` (lowercased, with and without `c4`) → label |
+|---|---|
+| Storage | `ammocontainer` → Ammunition Chest · `componentscontainer` → Salvage Locker · `medicalcontainer` → Medical Storage Bin · `orecontainer` → Mineral Vault · `sandcontainer` → Sand Silo · `schematiccontainer` → Schematic Archive |
+| Refining | `icerefinery` → Ice Refinery · `fastrefinery` → Rapid Refinery |
+| Crafting | `polarfabricator` → Polar Fabricator |
+
+The Isotope Generator and Water Tower are on the Power and Water tabs instead, like the other generators and cisterns (see [generator-refill-caps.md](generator-refill-caps.md)). The Industrial Cooling System (`SuperCooler_Placeable`) burns Processed Ice from a 5-slot inventory, so it is on the Power tab too, though it uses power rather than making it.
+
 `totem_small_placeable` and `totem_placeable` are the base's own claim structure — the totem, not a building placed inside the base. It carries a real 5-slot `dune.inventories` row like everything else here, reached through the same `placeables.owner_entity_id` join with no special-casing. Confirmed directly against a live restore of `kovalt_test.backup` rather than the paks grep below (the paks extraction is known-lossy, see below): 17 `totem_placeable` and 2 `totem_small_placeable` rows, each backed by a 5-slot inventory; base 3438's `totem_placeable` held 1 item (qty 83) and came back through the production `baseInventory` query unmodified. Display names are the catalog patent's, matching every other label in this table: `Totem_Small_Patent` is "Sub-Fief Console", `Totem_Patent` is "Advanced Sub-Fief".
 
 Every string was verified against the shipped server paks, where each building carries a `DA_BLD_<building_type>.uasset`:
@@ -31,7 +52,9 @@ docker exec dune-server-survival-1 bash -c 'cat /home/dune/server/DuneSandbox/Co
 
 That is what established the plural `VehiclesFabricator_Placeable`. The pak asset names for the Advanced Survival and Vehicles fabricators do not match the instantiated `building_type` (real placements carry `Advanced_SurvivalFabricator_Placeable` and `Advanced_VehiclesFabricator_Placeable`), so pak presence proves an asset exists, not the exact instantiated string. The reverse does not hold: the extraction is lossy — `SpiceSilo_Placeable`, `SmallOreRefinery_Placeable` and `Fabricator_Placeable` all fail to appear despite being live on the same server, and a handful of results come back truncated at compression boundaries (`MediumorageContainer_Placeable`, `RepairSta_Placeable`). Presence is proof; absence is not.
 
-`Developer_StorageContainer_Placeable` was verified from a live server database (9 placements). It is included explicitly in the Storage page, Live Map storage markers, and this base inventory allowlist; it is not inferred from `inventory_type`.
+`Developer_StorageContainer_Placeable` was verified from a live server database (9 placements). It is included explicitly in this allowlist; it is not inferred from `inventory_type`.
+
+The Storage page and the Live Map storage markers use this same Storage group as their list: both queries match `lower(p.building_type)` against its keys (passed as one bound text array), so a container added here appears in all three places. Before 1.6.0 those two queries kept their own list and compared the exact spelling of each type; matching now ignores letter case, as the base-inventory queries already do. A container nobody has named is shown with the label from this table (for example "Mineral Vault") instead of its raw `building_type`.
 
 `SpiceSilo_Placeable` and `SmallStorageContainer_Placeable` are both listed and both labelled "Small Storage Container": the former is the legacy name every live placement still carries (48 on production against 0 of the latter), the latter is the asset name shipped in the paks. Anything not listed is omitted rather than bucketed, matching the allowlist reasoning in `portalGeneratorFuel`'s `generator_spec` CTE — an unrecognised placeable must not acquire a group and report an invented fill level.
 
@@ -119,8 +142,8 @@ and the whole UI treat grade as 0–5.
 that already holds 500 leaves two rows, not one of 800. Add deliberately creates one new stack and clamps
 it to the catalogued per-item stack limit instead of choosing an existing row to grow.
 
-**The slot is not chooseable.** In a slot-capped inventory the row lands in the lowest free in-range slot;
-an uncapped inventory falls back to `max(position_index) + 1`. Clicking an empty grid cell is a shortcut to
+**The Console chooses the slot.** In a fixed grid the row lands in the highest free in-range slot.
+An uncapped inventory falls back to `max(position_index) + 1`. Clicking an empty grid cell is a shortcut to
 the form, not a placement target, and nothing in the UI may promise a specific slot: the empty cell's
 accessible name is "Add an item to this container", and the confirm dialog's Slot line reads "Next free
 slot". The response reports where it actually landed, which is a statement of fact rather than a promise.
@@ -131,6 +154,14 @@ uncapped, matching `giveItemToStorage` and `giveItemToPlayer`; no shipped storag
 path deliberately places exactly one row in one slot, an item with catalogued stack data (issue yacketrj/dune-awakening-selfhost-docker#430) has an
 oversized quantity **clamped to one full stack** (reported via `requested`/`clamped` and named in the
 response message) rather than split across rows the way Give/Fill splits.
+
+**Volume is enforced like Give (issue #439).** When the container has a `max_item_volume` above 0, a quantity that
+does not fit the remaining volume is **clamped to what fits** (reported via
+`requested`/`clamped`, `clampReason: "volume"` and the response message), and a container with no room for even
+one unit refuses the add. `volume_override` is per unit, so every resident row counts its volume times its stack,
+and the add is refused if the incoming item or an existing stack has unknown volume. A `max_item_volume` of 0 or
+a schema without the column means the container has no volume cap. When both
+limits apply the volume clamp wins the reported `clampReason`; a stack-limit clamp alone reports `"stack-limit"`.
 
 **Durability is left alone.** The insert calls `buildItemStats` without a durability argument, so clothing
 and weapons get the usual 100/100 fallback while ore, spice and salvage get an empty stat block — which is
@@ -176,12 +207,9 @@ None of the delete routes (`DELETE …/items/{itemId}`, Delete Selected, Delete 
 stopped. An earlier version of delete refused all three until it could verify a safely-stopped map, on the
 theory that a running map's own in-memory/autosave state could resurrect or conflict with a row deleted
 out from under it. Extensive live testing (the same investigation that produced
-`docs/incidents/INC-2026-08-19-VOLUME-OVERRIDE-DOUBLE-MULTIPLIED.md`) found two things that together make
+`docs/incidents/INC-2026-08-19-VOLUME-OVERRIDE-DOUBLE-MULTIPLIED.md`) found what makes
 that theory wrong:
 
-- The standalone Storage tab's own delete route (`storageRemoveItemsRoute` → `duneDb.removeItemsFromStorage`)
-  has **never** gated on map state at all, and has been tested for hours and shipped without incident. This
-  is the established precedent this feature now matches.
 - The live game engine only reads/claims a container's item rows from Postgres **at server startup** — proven
   directly by incident `INC-2026-07-31-001`'s audit-trigger
   evidence, never mid-session. A database-side delete while the map stays running is therefore exactly as
@@ -230,12 +258,14 @@ row — unacceptable for a destructive operation.
 ```
 { supported, baseId,
   groups:     [{ key, name, containerCount, itemCount }],
-  containers: [{ placeableId, name, typeName, group, usedSlots, maxSlots, currentVolume, maxVolume, itemCount,
-                 items: [{ templateId, name, quantity }] }],
+  containers: [{ placeableId, name, typeName, buildingType, group, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete,
+                 itemCount, items: [{ templateId, name, quantity }] }],
   items:      [{ templateId, name, image, category, quantity, containerCount,
                  containers: [{ placeableId, name, typeName, group, quantity }] }],
-  totals:     { items, distinct, containers, usedSlots, maxSlots, currentVolume, maxVolume } }
+  totals:     { items, distinct, containers, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete } }
 ```
+
+`buildingType` is the lowercase `dune.placeables.building_type` (for example `spicesilo_placeable`); the Containers view picks each card's game picture by it (see [game-pictures.md](game-pictures.md)).
 
 One response backs both views, so switching between Items and Containers never refetches. Item `name`/`category` come from `adminItemMetadata()` over `runtime/data/admin-items.json`, falling back to the raw `template_id`; `image` resolves through `itemImagePath()` and falls back to `image-unavailable.png`.
 
@@ -245,21 +275,16 @@ One response backs both views, so switching between Items and Containers never r
 in "Per-container slots" below** — a schema without `dune.inventories.max_item_volume` or
 `dune.items.volume_override` degrades both to `0` rather than failing the tab, and the UI shows "—" instead
 of a percentage, or withholds the row entirely on a per-container card, whenever `maxVolume` is `0`.
-`currentVolume` sums `volume_override × stack_size` per inventory, since `volume_override` itself stores
-each item's **PER-UNIT** volume, not a per-stack total (see "`volume_override` is per-unit, not per-stack"
-below for why) — the same convention `giveItemToStorage`/`fillItemToStorage` use for their own volume-cap
+`currentVolume` sums unit volume × `stack_size` per inventory, where the unit volume is `volume_override`
+(which stores each item's **PER-UNIT** volume, not a per-stack total — see "`volume_override` is per-unit,
+not per-stack" below) or, when that is `NULL`, the item catalog's volume for the template
+(`resolvedItemUnitVolume`). A row with neither is skipped from the sum and sets `volumeComplete: false` on
+its container and on `totals`; the UI then labels the figure "Known volume" and prefixes the percentage with
+`≥` (for example "Known volume ≥42%"), since the real usage is at least that. Per-container cards show
+"Known Volume" with the same `≥` prefix, and `GET /api/bases/{baseId}/containers/{placeableId}` returns
+`volumeComplete` on the container and on each inventory. This is the same convention `giveItemToStorage`/`fillItemToStorage` use for their own volume-cap
 checks (see "Both Give and Fill enforce the same slot and volume caps" below), so a displayed volume total
 always agrees with what the next give/fill against that container will actually enforce.
-
-**Why this exists instead of a backfill:** an item given via the storage give-item route before it started
-recording `volume_override` (or given directly by the game engine) has a permanent `NULL` there, which
-every `sum(coalesce(volume_override, 0))` query already treats as `0` — so a pre-existing container's real
-volume usage was silently invisible rather than wrong. A one-time backfill script was considered and
-rejected: it would mean running an `UPDATE` against every operator's live `dune.items` table on their next
-pull, which is exactly the update-path risk Strict Requirement 0/26 exist to catch for a LOW-MEDIUM
-accuracy gap in a capacity message, not a data-integrity or security issue. Surfacing the real, current
-total directly — rather than trying to reconstruct history that was never recorded — was judged the lower-risk
-fix.
 
 **A container's `items[]` is not its stacks.** Rows sharing a template are merged into one entry, so `items.length` is the number of distinct templates and is **≤ `usedSlots`**. On the reference base, Chem Storage fills 8 slots with 3 templates, and 5 of 17 containers disagree the same way. The UI therefore says "3 distinct", never "3 stacks" — the stack count is `usedSlots`, already shown as Slots Used. The type is named `BaseInventoryEntry` rather than `…Stack` for the same reason.
 
@@ -270,8 +295,8 @@ filter, both of which genuinely mean distinct templates. The per-slot truth live
 
 ```
 GET /api/bases/{baseId}/containers/{placeableId}
-{ supported, found, baseId, placeableId, typeName, group, maxSlots, usedSlots, maxVolume, currentVolume,
-  inventories: [{ inventoryId, maxSlots, usedSlots, maxVolume, currentVolume,
+{ supported, found, baseId, placeableId, typeName, group, maxSlots, usedSlots, maxVolume, currentVolume, volumeComplete,
+  inventories: [{ inventoryId, maxSlots, usedSlots, maxVolume, currentVolume, volumeComplete,
                   slots: [{ itemId, templateId, name, positionIndex, quantity,
                             qualityLevel, currentDurability, maxDurability,
                             augments: [{ templateId, name, qualityLevel }] }] }],
@@ -349,7 +374,7 @@ closes the other, and the strip is keyed to an existing occupied slot so it coul
 anyway. Both are cleared when the overlay is closed or a different container is opened.
 
 The panel itself: a header (title, live "N / M slots used" count), a permanent note stating the two
-contracts the backend enforces ("appends to the next free slot… never topped up"), the catalog picker, then
+contracts the backend enforces ("uses the highest free slot in a fixed grid… never topped up"), the catalog picker, then
 a controls row of Quantity, Grade, and — only for an item category that can carry them — Augments plus its
 own Aug. Grade, all sized to match (the shared `AugmentDropdown` component ships its own slightly different
 padding/border/background by default, overridden here to line up; a native `<select>` also renders a couple
@@ -381,6 +406,11 @@ A stack of exactly 1 shows no quantity badge in the grid — the badge is gated 
 single item renders as a bare icon.
 
 ## Adding items: Give, Give Multiple, and Fill
+
+Give, Give Multiple, Fill and Add match item IDs without regard to case and store the
+catalog spelling. For example, `scrapmetal` is stored as `ScrapMetal`. If an item is
+missing from the catalog, the existing container rules still apply. Where the rules
+allow it, the Console keeps the supplied spelling. Existing inventory rows stay unchanged.
 
 Storage containers only — the same allowlist restriction as deletion, one section down. The overlay's
 Give/Fill panel is offered whenever `group === "storage"`; it does not additionally require
@@ -423,56 +453,22 @@ Clicking an item already in the container (see "Clicking an item already in the 
 the panel through this same confirm-and-warn path if it is currently hidden, with that item already
 pre-filled — the click is not a silent bypass of the toggle's own confirmation.
 
-**Give and Fill share one item picker and one quantity field, switched by a `Give`/`Fill` mode toggle —
-not two separate panels.** An earlier version rendered a full combobox+quantity+button row for Give and a
-second, visually identical one for Fill, stacked vertically. Once Give and Fill were restricted to the
-same three item groups (below), the two rows showed identical candidate items with nothing explaining
-when to use which — reported directly by a real operator as confusing. The current layout is one shared
-`ItemCatalogCombobox` + quantity `input`, with a `Give`/`Fill` segmented toggle (the same visual pattern as
-the contents overlay's own List/Grid toggle) selecting which action the shared row submits to and which
-action-specific affordance renders beneath it:
-- **Give mode** shows "Add to Batch" and the queued-items list — Give's batch capability (below) is fed by
-  the shared fields instead of its own dedicated ones.
-- **Fill mode** shows "Fill Amount" and "Fill to Capacity" — Fill's capacity sentinel (below) is unchanged.
+**Give and Fill share one item picker and one quantity field.** Search by display name or item ID,
+then select the matching result. Check the ID when several items share a name. Typing a custom ID
+does not create a new option.
 
-**Switching modes resets the quantity field to that mode's own default (`1` for Give, `100` for Fill), but
-persists the selected item.** Any item valid in one mode is valid in the other (both filter to the same
-`FILLABLE_GROUPS`), so there is nothing to gain by clearing the selection on a mode switch — it previously
-forced an operator who glanced at Fill and switched back to Give to re-search the same item. The quantity
-field still resets on every switch (a half-typed Give quantity must never be silently submitted as a Fill
-quantity, or vice versa), and a queued Give batch is **not** cleared by switching to Fill and back — an
-operator should be able to check Fill without losing in-progress batch work.
-
-**Below the toggle sits one lightly-bordered mode-hint group and, below that, one bordered warning
-banner** — never more than two notice elements at once, in either mode. The mode-hint group
-(`.bases-inventory-mode-group`) pairs a single muted caption line ("Give inserts one or more new stacks…Fill tops up
-one item toward capacity…") with the toggle itself, using the neutral `--border` token and the
-`--panel-muted` background rather than the warning's amber `--warning` token, so it reads as low-weight
-context rather than a second alert. The warning banner (`.bases-inventory-restart-warning`) always states
-the restart requirement (see "Why Give/Fill do not require a stopped map" below); while Fill mode is
-selected it appends a trailing sentence covering the Fill-specific position_index risk (see "Give fills
-from the high end…" below) to that *same* element rather than opening a second box. This shape is the
-result of two rounds of real operator feedback after the initial consolidation — the first shipped with
-three separately-stacked notice elements (a paragraph, the restart warning, and Fill's collision warning
-as its own second bordered box), the second fixed the *content* but left a visual mismatch between the
-unboxed mode-hint caption and the two bordered controls around it. Both are folded into the description
-above rather than kept as a history; see the git log for `BaseInventoryTab.tsx` if the blow-by-blow is
-ever needed.
+- **Give** starts at one unit. Use **Add to Batch** to queue several items for a single confirmation.
+- **Fill** starts at 100 for stackable items and one for gear or other items with a missing or single-unit
+  stack limit. Choose **Fill Amount** for a specific quantity or **Fill to Capacity** to use the available space.
+- Switching modes keeps the selected item and queued batch. It resets the quantity to the new mode's
+  default. Selecting another item also resets the quantity.
+- The warning below the mode selector explains the restart requirement. In Fill mode it also describes
+  the risk of a slot collision when players add items while the map is running.
 
 **Clicking an item already in the container also populates the Give/Fill combobox with that same item.**
-Giving more of something already sitting in the container previously required re-typing/re-searching its
-exact name in the combobox from scratch, even with the operator looking right at it in the Grid or List
-view. Clicking a Grid cell or a List row's item name now populates `selectedItem` with that slot's item
-**in addition to** the existing "select this slot for the delete strip" behavior the same click already
-performs — it is not a second, separate click target, and it does not change `addFillMode` or
-`quantityText`; the item lands in whichever mode (Give or Fill) is currently active, and the quantity
-field is left exactly as the operator last set it. Resolved against the real, already-loaded catalog (the
-same `loadFullCatalog()` cache `ItemCatalogCombobox` itself uses, exported specifically for this) rather
-than fabricated from the slot's own name/`templateId` alone, so the populated selection carries the item's
-real `group`/`image` fields. Silently a no-op — the click still performs its existing delete-selection
-behavior regardless — for an item that is not in `FILLABLE_GROUPS` (e.g. a weapon or schematic sitting in
-a container some other way) or is not present in the loaded catalog at all; the combobox could never have
-accepted that item either. **Corrected 2026-08-19** to also account for the visibility toggle above: if
+Choose an occupied grid cell or the item name in List view to select it for the current mode.
+The slot is still selected for deletion even if its item is absent from the catalog or excluded by
+the destination's rules. In those cases the Give/Fill picker stays unchanged. **Corrected 2026-08-19** to also account for the visibility toggle above: if
 Give/Fill is currently hidden, a click on an otherwise-eligible item reveals it through the same
 confirm-and-warn dialog the toggle itself uses, with that item already pre-filled once the operator
 confirms — the click is not a silent bypass of the toggle's own confirmation, and a decline leaves both the
@@ -482,7 +478,7 @@ panel hidden and the item unselected.
 |---|---|---|---|
 | Give one item | `POST …/containers/{placeableId}/give-item` | `duneDb.giveItemToBaseContainer()` | `GIVE ITEM TO STORAGE` |
 | Give several items in one call | `POST …/containers/{placeableId}/give-items` | `duneDb.giveMultipleItemsToBaseContainer()` | `GIVE ITEMS TO STORAGE` |
-| Fill with a raw/refined resource or component | `POST …/containers/{placeableId}/fill-item` | `duneDb.fillItemToBaseContainer()` | `FILL ITEM TO STORAGE` |
+| Fill with one eligible catalog item | `POST …/containers/{placeableId}/fill-item` | `duneDb.fillItemToBaseContainer()` | `FILL ITEM TO STORAGE` |
 
 **Corrected 2026-08-19** (code-review follow-up, issue #347): these three
 functions used to be `giveItemToStorage()`/`giveMultipleItemsToStorage()`/
@@ -518,23 +514,24 @@ a Fill action. Any operator or future contributor reading the previous
 wording would reasonably believe the Storage tab supports Fill; it
 does not.
 
-**Both Give and Fill are restricted to raw resources, refined resources, and components only.**
-`baseContainerGiveItemRoute`/`baseContainerGiveItemsRoute`/`baseContainerFillItemRoute` all resolve items
-through `resolveFillableCatalogItem()`, requiring the item's `group` to be `raw_resource`,
-`refined_resource`, or `component` (`FILLABLE_GROUPS` in `adminCatalog.js`). The Give and Fill comboboxes'
-client-side filter (`ItemCatalogCombobox`'s `filterGroups` prop) matches this exactly, so the picker never
-even offers an item the server would reject; the server independently re-enforces it rather than trusting
-the client to have filtered correctly. An earlier version let Give accept any catalog item at all via the
-unrestricted `resolveCatalogItem()` — found via a real catalog item, "Robe of the Sisterhood" (clothing),
-appearing in the Give combobox — and was narrowed to match Fill's existing restriction, since container
-Give/Give Multiple was never meant to hand out weapons, clothing, or schematics. **This restriction applies
-only to this Base Inventory tab's Give/Give Multiple actions** — the older, separate, standalone Storage
-tab's own "Give Item" action (`storageGiveItemRoute`) is unaffected and still accepts any catalog item,
-unchanged.
+**Give, Give Multiple and Fill use the rules of the destination.** Ordinary storage accepts any
+grantable inventory item in the Console catalog, including clothing and schematics. The same change
+applies to scripts using these endpoints. Existing permissions and ownership checks still apply.
+Progression unlocks, direct customization IDs, ended-event items and invented IDs remain unavailable.
+Specialized containers keep their own lists. The server checks the locked destination before writing.
+An invalid entry cancels the entire batch.
 
-**Give Multiple is one transaction, capped at 50 distinct items.** Every check `giveItemToBaseContainer`
-performs (slot cap, volume cap, high-end position selection) is repeated fresh for each item in the batch,
-so item 3 correctly sees the slots/volume/positions items 1 and 2 already consumed within the same call.
+A volume limit requires a known unit volume. A catalogued zero is valid. If volume is missing,
+only containers without a volume limit can take the item. **Fill to Capacity** needs a known stack
+size or positive unit volume, plus a slot limit or usable volume limit on the destination. When
+capacity is unknown, the picker explains when you can still use **Fill Amount**.
+
+The rules list one medical ID absent from the catalog. Only its matching container
+without a volume cap can take it, one unit per request entry. Its spelling comes from the rules file.
+
+The standalone Storage tab retains its existing behavior. Its specialized containers enforce the same allowed IDs.
+
+**Give Multiple** accepts up to 50 entries. The Console locks the inventory and checks the whole list against its item restrictions, free slots, available volume and the 1,000-row limit. A split stack uses one slot per row.
 
 **Corrected 2026-08-19** (code-review follow-up, issue #347): this used to say each check was re-queried
 against the database after every single item's insert. `giveMultipleItemsToBaseContainer` now fetches the
@@ -558,8 +555,8 @@ map keeps running** at any time. If a console insert and a live in-game action l
 in-game, though not deleted or corrupted. This was directly reproduced and traced end-to-end through
 `dune.item_audit_log`, not inferred.
 
-**Give and Give Multiple mitigate this** (per explicit operator direction): `nextHighPositionIndex()` in
-`duneDb.js` picks the **highest unused slot below `max_item_count`** instead of the lowest-next-free slot
+**Give and Give Multiple mitigate this** (per explicit operator direction): `createStackPositionClaimer(..., "high")` (Give) and the
+matching inline `claimPositionIndex()` (Give Multiple) in `duneDb.js` pick the **highest unused slot below `max_item_count`** instead of the lowest-next-free slot
 the old convention used. In-game additions/moves typically fill a container low-to-high starting from slot
 0, so inserting from the high end reduces — does not eliminate — the chance of colliding with a slot the
 engine is about to claim. A genuinely full or nearly-full container can still collide; this is a
@@ -581,11 +578,8 @@ and retry. Both functions now **clamp the requested quantity down to whatever ac
 that instead — asking for 500 of an item that only has room for 375 gives 375, not 0. The response always
 reports `requested`, `given`, and `clamped` (`clamped: true` whenever `given < requested`), and the UI
 surfaces exactly that outcome (`"Only 375 of the requested 500 x X fit and was given to the container."`)
-rather than silently implying the full request succeeded. **Slot count** works differently depending on
-whether the item has catalogued stack data (issue yacketrj/dune-awakening-selfhost-docker#430): for an item with **no** `stackSize` in
-`admin-items.json`, a single give/fill still consumes exactly one slot regardless of quantity, so "no slots
-left" genuinely cannot be partially satisfied and remains a hard rejection (`"Storage is full by item slot
-count"`). For an item **with** catalogued stack data (e.g. `MelangeSpice` at 500/stack), an oversized
+rather than silently implying the full request succeeded. **Slot count** also limits the result. An item with no known stack size uses one slot per unit.
+For a stackable item such as `MelangeSpice` (500 per stack), an oversized
 quantity is **split across multiple rows of at most one full stack each** — the game engine itself enforces
 per-item stack limits (the generator-refill path always respected them; give/fill now does too), so each
 stack row consumes its own slot, and the split completes in **one action** bounded by the container's real
@@ -602,14 +596,9 @@ which the standalone Storage tab renders directly. Fill-to-capacity reports `cla
 container is still the same hard rejection as before. Volume itself is still a hard rejection in the one
 case clamping cannot help: truly zero room left, where even 1 unit does not fit.
 
-**Slot placement (post-review fix):** Give keeps claiming the highest free in-range slots per row (the
-2026-08-19 collision mitigation). Fill, player Give, and the single-row Add Item action — which previously
-used `max(position_index) + 1` — now claim the **lowest free in-range** slots for a slot-capped inventory
-from a one-time occupied-set read (the same pigeonhole-guarded pattern Give Multiple's
-`claimPositionIndex` uses), because after any high-end Give, `max + 1` starts **at** `max_item_count` and
-would write outside the engine's slot grid. Give also claims from the same one-time occupied-set read now
-(replacing its per-row `generate_series` re-query — one round trip per operation instead of two per stack
-row under the inventory lock). Uncapped inventories keep `max + 1`, which cannot go out of range.
+**Slot placement.** Give and Add take the highest free slot in a fixed grid. Fill and player Give take free slots from the low end. These operations skip occupied positions and stay within the grid. An uncapped inventory uses `max(position_index) + 1`. Add still requires a safely stopped map. Choosing a high slot reduces the chance of a collision with a game deposit but cannot prevent one.
+
+**Grade.** A grant accepts integer grades 0–5. The Grade control stays at 0 for resources and other items that do not take a grade. The API ignores a valid nonzero grade for these items and reports the ignored value. Previously stored items are unchanged.
 
 **Curating `stackSize` values:** every value added to `admin-items.json` must have a **stated, verified
 source**, preferably an independent, external reference (see below) rather than another in-repo system's
@@ -627,20 +616,33 @@ already-live, already-tested system is its own separately-verified decision, not
 Current provenance of the five seeded items, all confirmed against dune.gaming.tools's `maxStackSize` field
 as of 2026-08-20: `MelangeSpice` 500, `Oil` 500, `SpicedFuelCell` 500, both lubricants 100.
 
+**Stackable items without a `stackSize`:** every item whose game limit is above 1 carries one. The source
+is the game's own item data, the `DT_BaseItems_*` tables (`StackAndDurability.MaxStackSize` of each row), so a
+value is checked by comparing it with its row. When this rule was applied to the catalog, 61 items that had no
+`stackSize` gained one and `T2MuaddibComponent` changed from 1 to 500; of the 134 values the catalog already
+carried, 133 were identical to the table and that one was the only difference. Examples: `SolarisCoin` 50000,
+`WeldingMaterial` and its two variants 500, `HeavyAmmo` and `Ammo` 1000, the `SpiceAddictionConsumable`
+foods and drinks 200, the healkits and heat packs 20, and the Landsraad contract items 3 to 6.
+`T4ShieldWallComponent` and `ExperimentalWindTurbineComponent`, which could not be checked against the earlier
+external source, are 500. **Items whose game limit is 1** (about 2,000 weapons, clothing, vehicles and
+schematics) are deliberately left without a `stackSize`: giving several of them still makes one row with the
+whole quantity, and giving each its own row would change what a give of several does, so that is a separate
+decision.
+
 **Stack size correlates strongly with resource type, not per-item uniqueness** — an operator hypothesis
 tested 2026-08-20 by externally resolving all 96 (of 99) `raw_resource`/`refined_resource`/`component`
 catalog items against the same source. **500 is the default for 82/96 (85%)**, spanning raw ore, refined
 ingots, and components uniformly — no per-category split. The outliers, all semantically coherent: 1 for
 non-stackable corpse/bulky-canister items (`Mouse_Corpse`, `Corpse`, all 3 `FuelCanister` sizes, and
-`T2MuaddibComponent` — "Muad'Dib Corpse", Muad'Dib being Fremen for kangaroo mouse, operator-stated
-2026-08-20 after the item 404'd against the external source), 5 for all 4 `WindTrapFilter` tiers, 100 for
+`T2MuaddibComponent` — "Muad'Dib Corpse", Muad'Dib being Fremen for kangaroo mouse — which was 1 until the game's
+own table, which says 500, became the source), 5 for all 4 `WindTrapFilter` tiers, 100 for
 the two lubricants, and 1000–2500 for bulk sand/residue raw materials (`FlourSand`, `SpiceResidue`,
-`SpiceSand`). Three items (`T4ShieldWallComponent`, `ExperimentalWindTurbineComponent`, and originally
-`T2MuaddibComponent` before the operator statement above) 404 against the external source and were never
-individually verified further (issue yacketrj/dune-awakening-selfhost-docker#441, closed 2026-08-20 per explicit operator direction — not pursued).
+`SpiceSand`). Three items (`T4ShieldWallComponent`, `ExperimentalWindTurbineComponent` and `T2MuaddibComponent`) 404 against
+the external source and were not verified further at the time (issue yacketrj/dune-awakening-selfhost-docker#441,
+closed 2026-08-20); the game's own item tables, described above, settle all three at 500.
 This made bulk curation cheap: all 91 remaining externally-resolved items were curated 2026-08-20 (issue
-yacketrj/dune-awakening-selfhost-docker#431), so **every `raw_resource`/`refined_resource`/`component` item now has a `stackSize` except those two**
-— 97 of 99 items resolved.
+yacketrj/dune-awakening-selfhost-docker#431), so **every `raw_resource`/`refined_resource`/`component` item now has a `stackSize`**
+— 99 of 99 items resolved.
 
 **The same external check found `volume`, not just `stackSize`, was systematically wrong for most
 `refined_resource`/`component` items** (issue yacketrj/dune-awakening-selfhost-docker#440, fixed 2026-08-20): every one of 70 items whose in-repo
@@ -649,22 +651,18 @@ measurement — except `T6RefinedResourceA` (genuinely 1.0). `raw_resource` item
 mismatched; all were individually measured from the start). Corroboration for trusting the external source
 on volume, not just stack size: those 19 raw-resource values, several with non-round fractional volumes
 (0.08, 0.4, …), matched the external source exactly. All 70 were bulk-corrected; real values range from 0.1
-(most components, a 10x understatement at the old 1.0) up to 5 (large fuel canisters).
+(most components, a 10x understatement at the old 1.0) up to 5 (large fuel canisters). The three items that 404ed against the external source
+(`T2MuaddibComponent`, `T4ShieldWallComponent`, `ExperimentalWindTurbineComponent`) still carried the 1.0
+placeholder for that reason; the game's own item table (`StaticData.ItemSize`) gives each of them 0.1, like
+the other components, and the catalog now carries 0.1 for all three.
 
-**Give Multiple's batch-clamping design is deliberately left-to-right, not best-effort.** Once one item in
-the batch does not fully fit (clamped, or reduced all the way to zero), the batch **stops there** —
-`giveMultipleItemsToBaseContainer` does not skip ahead to try whether a later, smaller item in the same batch
-might have had room. This is a design choice for predictability, not a limitation: an operator reading a
-per-item breakdown top-to-bottom should be able to reason about "gave everything up to X, then stopped,"
-rather than "gave some subset of the batch in an order that does not match what was typed." Like the
-single-item functions, **the batch never throws just because it hit a capacity limit** — it returns
-`ok: true` with `results: [...]`, one entry per requested item, each carrying `requested`/`given`/`clamped`/
-`attempted`/`reason`. An item never reached because an earlier one already stopped the batch is still
-present in `results`, with `attempted: false`, so the response always accounts for every requested item,
-not just the ones that got a row inserted. This is a real backend contract change from an earlier version,
-which threw on hitting a cap and relied on the transaction rolling back to prove no partial inserts
-happened — the current version has no rollback to reason about, because a capacity limit is no longer an
-error condition, and the response's `results` array is the accounting instead.
+**Existing stacks keep the volume they were given.** A give or fill stores the catalog's per-unit volume in the
+row's `volume_override` when it inserts. Stacks of those three items inserted by the console before the
+correction hold 1 per unit, ten times the game's 0.1, so they still count ten times too much in the game and in
+the console's capacity numbers until the row is corrected; only new gives and fills use 0.1. Correct them once
+with the repair script below.
+
+**If a batch does not fit**, the server returns HTTP 400 and writes nothing. The message identifies the first entry that does not fit and explains why. The Console keeps the queue so you can remove that item, change the quantity or free space and retry. If an insert fails after the checks, the transaction rolls back. On success every entry has `given === requested` and `clamped: false`. Older servers can return partial results. Review their delivered quantities before retrying.
 
 **Fill offers two distinct actions, not one quantity field with a hidden meaning.** "Fill Amount" sends the
 operator's typed quantity (clamped as above if it does not fully fit). "Fill to Capacity" sends the
@@ -681,6 +679,12 @@ remaining volume, and because that give never recorded a `volume_override`, ever
 volume check against the same container silently undercounted real usage. Fixed to match `fillItemToStorage`'s
 volume accounting exactly (`volume_override` on an inserted row is the item's declared **per-unit** volume —
 see "`volume_override` is per-unit, not per-stack" immediately below for why it is not the stack's total).
+
+Give, Give Multiple and Fill resolve every existing stack's unit volume the same way the read path does
+(`volume_override`, else the catalog volume) and, when the container has a volume cap (and, for Give and Fill, the item has a volume), refuse to add anything when a stack's volume cannot be
+determined (`requireCompleteInventoryVolume`). The error starts "Storage volume cannot be calculated safely
+because …" and names up to three templates (plus "and N more") that have no known item volume; it asks the
+operator to remove the unknown item or update the item catalog before adding more.
 
 ### `volume_override` is per-unit, not per-stack
 
@@ -707,18 +711,46 @@ console-side convention, and that the engine's own real convention for it is per
 
 **Existing data repair:** `console/api/scripts/repair-volume-override.mjs` recomputes every already-affected
 row's `volume_override` from the current `runtime/data/admin-items.json` catalog (dry-run by default,
-`--apply` to write). An operator who used Give/Fill before this fix should run it once after updating.
+`--apply` to write). On an installed server run it inside the console container:
 
-**Give and Fill use a compact type-to-search item picker (`ItemCatalogCombobox`), not a raw "item name or
-ID" text field.** Found during manual UI review of #347: the original plain text input required already
-knowing the exact template id or exact in-game name, offered no way to discover what is actually in the
-catalog, and did not filter anything as the operator typed — typing was just raw text sent straight to the
-server on submit. Search and the results list are name-only: the catalog id (e.g. `"Oil"` for the in-game
-"Fuel Cell") is a backend concept the operator never needs to see or type, and Give/Fill both submit the
-selected item's real `itemId` under the hood regardless. Give and Fill share one combobox instance (see
-"Give and Fill share one item picker..." above), filtered to `FILLABLE_GROUPS` client-side in both modes,
-matching the server's own `resolveFillableCatalogItem()` check, so the picker never even offers an item the
-server would reject.
+```
+docker exec redblink-dune-docker-console node /repo/console/api/scripts/repair-volume-override.mjs
+docker exec redblink-dune-docker-console node /repo/console/api/scripts/repair-volume-override.mjs --apply
+```
+
+The checkout is bind-mounted at `/repo` without `node_modules`, so the script loads the console's own copy of
+`src/db.js` from `/app` when `../src/db.js` cannot be loaded. Run the first command and read the list before the
+second: it also corrects any other row whose stored volume differs from the catalog, and it writes straight to the
+database, so take a backup first (`dune db backup`). An operator who used
+Give/Fill before a volume or convention fix (the three components above are the latest) should run it once after updating.
+
+## Type-restricted containers (game 1.6.0)
+
+Six 1.6.0 storage containers accept only some items in-game: Schematic, Ore, Sand, Components, Medical,
+and Ammo (`<Name>Container_Placeable`; the game's `C4` spelling of the building type is treated as the same
+container). Give, Give Multiple, Fill, and **Add Item to Container** check the item against
+`runtime/data/typed-container-rules.json` before writing, and write nothing for a refused item. The
+standalone Storage tab's Give and Fill run the same check, looking the container's building type up by its
+actor id; a vehicle has no building type and is never restricted.
+
+- **Mineral Vault (Ore):** accepts 15 listed ids and the 14 items with the game tag `Items.RawResources.Metal`. It requires a verified match and refuses uncatalogued ids.
+- **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
+  items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
+  case-insensitively. The file is read once and cached for the life of the Console process.
+- **Missing data.** An unreadable rules file disables writes to the six specialized types. An
+  unresolved tag adds no items. Listed IDs and verified members of other tags continue to work.
+- **Picker.** Add Item, Give and Fill use the same `acceptedItemIds` for specialized containers.
+  Only catalogued members can be selected. A missing list for a recognized specialized type
+  leaves the picker empty. Add Item still requires a stopped map. The Give and Fill search occupies a full row above the quantity and actions.
+- **Response.** For a single Give, Fill or Add, the server lists a disallowed item in `skippedNotAccepted`. For a batch, it refuses the entire request and names the item. No item is skipped silently.
+- Whether the game keeps or removes an item the database already holds in a restricted container is
+  unverified.
+- **After a game patch**, regenerate `runtime/data/admin-items.json` and `runtime/data/typed-container-rules.json`
+  together. A typed container refuses an item that the patch added to the game's list but that the rules file does
+  not name yet, because the Console cannot tell it from a mistyped id.
+
+Code: `console/api/src/duneDb/typedContainerRules.js` (`containerAcceptsItem`), `notAcceptedEntry()` in
+`console/api/src/duneDb.js`.
 
 ## Why Give/Fill do not require a stopped map
 
@@ -737,9 +769,8 @@ restarts** — the game engine only claims newly-inserted `dune.items` rows at p
 deleted item shares a version of the same limitation in the other direction: the database row is gone
 immediately, but if the engine had already claimed and loaded that row into its own live state, the live
 map keeps showing it until the next restart. The console UI states the Give/Fill restart requirement
-directly above the panel every time it is shown, matching the standalone Storage tab's own "Apply Fills
-(Restart Survival)" note — this page deliberately does not offer an inline restart button of its own;
-Server Control and Bases already own that action, and duplicating a player-disconnecting restart trigger in
+directly above the panel every time it is shown — this page deliberately does not offer an inline restart
+button of its own; Server Control and Bases already own that action, and duplicating a player-disconnecting restart trigger in
 a third place was judged riskier than one extra tab switch.
 
 ## Removing items in bulk: Delete Selected and Delete All
@@ -811,10 +842,11 @@ and the container is only locked for that shorter window.
 refuse to guess and throw, rather than silently picking one and leaving items behind in the other.** This
 page's own "Slots hang off an inventory, not the container" section above documents that a placeable can
 back more than one surviving inventory as a general schema fact — the read path (`baseContainerSlots`)
-already sums across every qualifying inventory a placeable has for exactly this reason. Give/Fill resolve
-their target inventory with `order by id limit 1`, deterministically picking the lowest id if more than one
-ever exists (single-item delete has no such ambiguity — it resolves by the specific `itemId` it was given,
-whose `inventory_id` is already known). The two bulk functions instead throw
+already sums across every qualifying inventory a placeable has for exactly this reason. Give, Give Multiple,
+Fill and both bulk deletes resolve their target inventory through `resolveOwnedStorageContainer`, which locks
+the matching inventory rows and throws when more than one qualifies (single-item delete has no such
+ambiguity — it resolves by the specific `itemId` it was given, whose `inventory_id` is already known). The
+error is
 `"This container backs N separate inventories, which this action does not support yet. Please report this
 so it can be fixed."` — found during this feature's own Layer 3 review that an earlier version had no
 `ORDER BY`/`LIMIT` at all and took whichever row Postgres's planner returned first, which could have

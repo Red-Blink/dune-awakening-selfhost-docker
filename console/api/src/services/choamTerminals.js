@@ -10,11 +10,19 @@ const TERMINAL_PROPERTIES = {
   }
 };
 
+// actorMap is the value dune.actors.map holds for actors on that map;
+// partitionMap is dune.world_partition.map. They differ for Hagga Basin.
+const HAGGA_BASIN = Object.freeze({ mapName: "Hagga Basin", actorMap: "HaggaBasin", partitionMap: "Survival_1" });
+const POLAR_CAP = Object.freeze({ mapName: "Polar Cap", actorMap: "PolarCap_1", partitionMap: "PolarCap_1" });
+
 export const CHOAM_TRADE_CENTERS = Object.freeze([
-  { key: "griffins-reach", name: "Griffin's Reach", transform: { x: 22362.17092, y: 227322.55653, z: 8569.15, qx: 0, qy: 0, qz: 0.587675093782694, qw: -0.809097017759615 } },
-  { key: "the-crossroads", name: "The Crossroads", transform: { x: -219168.952922, y: -163864.859739, z: 7406.37, qx: 0, qy: 0, qz: 0.645243922876868, qw: 0.763976622672756 } },
-  { key: "pinnacle-station", name: "Pinnacle Station", transform: { x: -32508.744912, y: -312507.566723, z: 12072.19, qx: 0, qy: 0, qz: 0.998342907415711, qw: 0.057545105897411 } },
-  { key: "the-anvil", name: "The Anvil", transform: { x: 192623.204276, y: 2451.055987, z: 13551.53, qx: 0, qy: 0, qz: 0.578820294915985, qw: -0.815455128252543 } }
+  { key: "griffins-reach", name: "Griffin's Reach", ...HAGGA_BASIN, transform: { x: 22362.17092, y: 227322.55653, z: 8569.15, qx: 0, qy: 0, qz: 0.587675093782694, qw: -0.809097017759615 } },
+  { key: "the-crossroads", name: "The Crossroads", ...HAGGA_BASIN, transform: { x: -219168.952922, y: -163864.859739, z: 7406.37, qx: 0, qy: 0, qz: 0.645243922876868, qw: 0.763976622672756 } },
+  { key: "pinnacle-station", name: "Pinnacle Station", ...HAGGA_BASIN, transform: { x: -32508.744912, y: -312507.566723, z: 12072.19, qx: 0, qy: 0, qz: 0.998342907415711, qw: 0.057545105897411 } },
+  { key: "the-anvil", name: "The Anvil", ...HAGGA_BASIN, transform: { x: 192623.204276, y: 2451.055987, z: 13551.53, qx: 0, qy: 0, qz: 0.578820294915985, qw: -0.815455128252543 } },
+  // Captured on dune2 2026-12-01 from a stationary character; facing re-captured
+  // in game (pose yaw 116.45) after the first heading pointed the wrong way.
+  { key: "polar-cap-trade-post", name: "Polar Cap Trade Post", ...POLAR_CAP, transform: { x: -89034.639087, y: -38629.508983, z: 10539.03, qx: 0, qy: 0, qz: 0.228775172675941, qw: 0.97347928604932 } }
 ]);
 
 const DUPLICATE_RADIUS = 250;
@@ -48,7 +56,7 @@ function serviceError(message, statusCode = 400) {
 function defaultCenterForKey(value) {
   const key = String(value || "").trim().toLowerCase();
   const center = CHOAM_TRADE_CENTERS.find((entry) => entry.key === key);
-  if (!center) throw serviceError("Choose a valid Hagga Basin trade post.");
+  if (!center) throw serviceError("Choose a valid trade post.");
   return center;
 }
 
@@ -226,28 +234,65 @@ async function ensureTrackingTable(tx) {
     )`);
 }
 
-async function activeSietches(db) {
+async function activeSietches(db, partitionMap = HAGGA_BASIN.partitionMap) {
   const result = await db.query(`
     select partition_id::text,
            dimension_index::int,
            coalesce(nullif(label, ''), 'Sietch ' || (dimension_index + 1)::text) as label
     from dune.world_partition
-    where map = 'Survival_1'
+    where map = $1
       and coalesce(blocked, false) = false
-    order by dimension_index, partition_id`);
+    order by dimension_index, partition_id`, [partitionMap]);
   return result.rows;
+}
+
+// One query for every map a trade post sits on, grouped by partition map.
+async function activeInstancesByMap(db) {
+  const maps = [...new Set(CHOAM_TRADE_CENTERS.map((center) => center.partitionMap))];
+  const result = await db.query(`
+    select map as partition_map,
+           partition_id::text,
+           dimension_index::int,
+           coalesce(nullif(label, ''), 'Sietch ' || (dimension_index + 1)::text) as label
+    from dune.world_partition
+    where map = any($1::text[])
+      and coalesce(blocked, false) = false
+    order by map, dimension_index, partition_id`, [maps]);
+  const byMap = new Map();
+  for (const row of result.rows) {
+    const { partition_map: partitionMap, ...instance } = row;
+    if (!byMap.has(partitionMap)) byMap.set(partitionMap, []);
+    byMap.get(partitionMap).push(instance);
+  }
+  return byMap;
+}
+
+// Optional single-partition scope for install/remove. Absent means every
+// active partition of the trade post's map.
+function optionalDimension(value) {
+  if (value === undefined || value === null) return null;
+  const parsed = typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value))
+    ? Number(value) : NaN;
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 2147483647) {
+    throw serviceError("Partition must be a non-negative dimension index.");
+  }
+  return parsed;
 }
 
 export async function choamTerminalOverview(db) {
   if (!(await requiredTablesAvailable(db))) {
     return { supported: false, reason: "CHOAM terminal placement is unavailable for this database schema.", tradeCenters: CHOAM_TRADE_CENTERS, sietches: [], placements: [] };
   }
-  const [sietches, hasTracking, overrides] = await Promise.all([
+  const [sietches, instancesByMap, hasTracking, overrides] = await Promise.all([
     activeSietches(db),
+    activeInstancesByMap(db),
     trackingTableAvailable(db),
     loadPositionOverrides(db)
   ]);
-  const tradeCenters = CHOAM_TRADE_CENTERS.map((center) => applyPositionOverride(center, overrides.get(center.key)));
+  const tradeCenters = CHOAM_TRADE_CENTERS.map((center) => {
+    const instances = instancesByMap.get(center.partitionMap) || [];
+    return { ...applyPositionOverride(center, overrides.get(center.key)), instances, instanceCount: instances.length };
+  });
   let placements = [];
   if (hasTracking) {
     const result = await db.query(`
@@ -273,28 +318,29 @@ export async function choamTerminalOverview(db) {
   };
 }
 
-async function nearbyTerminal(tx, partitionId, dimensionIndex, transform) {
+async function nearbyTerminal(tx, actorMap, partitionId, dimensionIndex, transform) {
   const result = await tx.query(`
     select id::text
     from dune.actors
     where class = $1
-      and map = 'HaggaBasin'
+      and map = $8
       and partition_id = $2::bigint
       and dimension_index = $3::integer
       and transform is not null
       and power(((transform).location).x - $4::float8, 2)
         + power(((transform).location).y - $5::float8, 2)
         + power(((transform).location).z - $6::float8, 2) <= $7::float8
-    limit 1`, [TERMINAL_CLASS, partitionId, dimensionIndex, transform.x, transform.y, transform.z, DUPLICATE_RADIUS * DUPLICATE_RADIUS]);
+    limit 1`, [TERMINAL_CLASS, partitionId, dimensionIndex, transform.x, transform.y, transform.z, DUPLICATE_RADIUS * DUPLICATE_RADIUS, actorMap]);
   return result.rows[0]?.id || "";
 }
 
-export async function installChoamTerminals(db, { tradeCenterKey } = {}) {
+export async function installChoamTerminals(db, { tradeCenterKey, dimensionIndex } = {}) {
   const baseCenter = defaultCenterForKey(tradeCenterKey);
+  const dimension = optionalDimension(dimensionIndex);
   if (!(await requiredTablesAvailable(db))) throw serviceError("CHOAM terminal placement is unavailable for this database schema.", 409);
   return db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('dune-docker-choam-terminals'))");
-    return installWithin(tx, baseCenter);
+    return installWithin(tx, baseCenter, dimension === null ? null : new Set([dimension]));
   });
 }
 
@@ -302,7 +348,9 @@ export async function installChoamTerminals(db, { tradeCenterKey } = {}) {
 // remove and reinstall inside ONE transaction. If the install half throws, the
 // remove half rolls back with it and the trade post keeps its old terminal
 // rather than ending up with none.
-async function installWithin(tx, baseCenter) {
+//
+// onlyDimensions (a Set) limits the install to those partitions; null means all.
+async function installWithin(tx, baseCenter, onlyDimensions = null) {
   {
     await ensureTrackingTable(tx);
     await ensurePositionTable(tx);
@@ -316,13 +364,19 @@ async function installWithin(tx, baseCenter) {
       order by t.dimension_index`, [center.key]);
     const installedDimensions = new Set(existingResult.rows.map((row) => Number(row.dimension_index)));
     const transform = center.transform;
-    const sietches = await activeSietches(tx);
-    if (!sietches.length) throw serviceError("No active Hagga Basin sietches were found.", 409);
+    const activeOnMap = await activeSietches(tx, center.partitionMap);
+    if (!activeOnMap.length) throw serviceError(`No active ${center.mapName} sietches were found.`, 409);
+    const sietches = onlyDimensions
+      ? activeOnMap.filter((sietch) => onlyDimensions.has(Number(sietch.dimension_index)))
+      : activeOnMap;
+    if (onlyDimensions && sietches.length !== onlyDimensions.size) {
+      throw serviceError(`One or more selected ${center.mapName} partitions are inactive. Activate them before moving or installing the terminal.`, 409);
+    }
     const created = [];
     for (const sietch of sietches) {
       const dimensionIndex = Number(sietch.dimension_index);
       if (installedDimensions.has(dimensionIndex)) continue;
-      const nearbyActorId = await nearbyTerminal(tx, sietch.partition_id, dimensionIndex, transform);
+      const nearbyActorId = await nearbyTerminal(tx, center.actorMap, sietch.partition_id, dimensionIndex, transform);
       if (nearbyActorId) {
         throw serviceError(`A CHOAM terminal already exists near this position in ${sietch.label}. Remove or move it before installing another.`, 409);
       }
@@ -330,14 +384,14 @@ async function installWithin(tx, baseCenter) {
         insert into dune.actors
           (class, map, transform, partition_id, dimension_index, properties, serial)
         values
-          ($1, 'HaggaBasin',
+          ($1, $12,
            ROW(ROW($2::float8,$3::float8,$4::float8)::dune.vector, ROW($5::float8,$6::float8,$7::float8,$8::float8)::dune.quaternion)::dune.transform,
            $9::bigint, $10::integer, $11::jsonb, 1)
         returning id::text`, [
         TERMINAL_CLASS,
         transform.x, transform.y, transform.z,
         transform.qx, transform.qy, transform.qz, transform.qw,
-        sietch.partition_id, dimensionIndex, JSON.stringify(TERMINAL_PROPERTIES)
+        sietch.partition_id, dimensionIndex, JSON.stringify(TERMINAL_PROPERTIES), center.actorMap
       ]);
       const terminalActorId = actorResult.rows[0]?.id;
       if (!terminalActorId) throw serviceError("The game database did not return the new terminal actor ID.", 500);
@@ -363,26 +417,33 @@ async function installWithin(tx, baseCenter) {
   }
 }
 
-export async function removeChoamTerminals(db, { tradeCenterKey } = {}) {
+export async function removeChoamTerminals(db, { tradeCenterKey, dimensionIndex } = {}) {
   const center = defaultCenterForKey(tradeCenterKey);
+  const dimension = optionalDimension(dimensionIndex);
   if (!(await trackingTableAvailable(db))) return { ok: true, tradeCenter: center, removed: 0, restartRequired: false };
   return db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('dune-docker-choam-terminals'))");
-    return removeWithin(tx, center);
+    return removeWithin(tx, center, dimension);
   });
 }
 
-async function removeWithin(tx, center) {
+// dimension null removes the trade post from every partition.
+async function removeWithin(tx, center, dimension = null) {
   {
     const result = await tx.query(`
-      select actor_id::text
+      select actor_id::text, dimension_index::int
       from dune.admin_choam_terminals
       where trade_center_key = $1
-      for update`, [center.key]);
+        and ($2::integer is null or dimension_index = $2::integer)
+      for update`, [center.key, dimension]);
     const ids = result.rows.map((row) => row.actor_id).filter(Boolean);
+    const dimensions = [...new Set(result.rows.map((row) => Number(row.dimension_index)))];
     if (ids.length) await tx.query("delete from dune.actors where id = any($1::bigint[])", [ids]);
-    await tx.query("delete from dune.admin_choam_terminals where trade_center_key = $1", [center.key]);
-    return { ok: true, tradeCenter: center, removed: ids.length, restartRequired: ids.length > 0 };
+    await tx.query(`
+      delete from dune.admin_choam_terminals
+      where trade_center_key = $1
+        and ($2::integer is null or dimension_index = $2::integer)`, [center.key, dimension]);
+    return { ok: true, tradeCenter: center, removed: ids.length, dimensions, restartRequired: ids.length > 0 };
   }
 }
 
@@ -426,8 +487,10 @@ export async function setChoamTerminalPosition(db, { tradeCenterKey, x, y, z, ya
     // a failure cannot leave the trade post with no terminal at all.
     let moved = null;
     if (applyNow && installed > 0) {
+      // Reinstall only where a terminal was, so a move never adds the post to
+      // partitions it had been removed from.
       const removal = await removeWithin(tx, base);
-      const install = await installWithin(tx, base);
+      const install = await installWithin(tx, base, new Set(removal.dimensions));
       moved = { removed: removal.removed, created: install.created.length };
     }
     return {

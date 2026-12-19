@@ -1,6 +1,6 @@
 # Discord Adapter — Setup and Configuration
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 > **Which Discord docs do I want?** This folder (`discord-integration/`) is the
 > **operator-facing** set — start here if you are setting up Discord on your server.
@@ -26,6 +26,21 @@ authenticated client) can call to get server status and data. It is:
 - **Bearer-token protected** — every request requires a shared secret token
 - **Role-gated** — you can restrict which Discord roles can access which data
 
+## Who can act through the adapter?
+
+The adapter token authenticates the calling service. On routes that require a Discord
+user, the Console trusts the user and role IDs the service sends. It checks those
+roles against your configured IDs without asking Discord to confirm membership.
+Anyone with the token can supply those IDs and claim a matching role.
+
+- Keep the token on the Console and trusted bot backend. Use a separate secret for
+  each installation. Keep it out of browser code, chat, logs and support bundles.
+- Map only the Discord roles you intend to authorize. Use distinct role IDs for each tier.
+  The highest matching tier wins. A read-only monitoring setup can leave the
+  Admin and Owner mappings empty.
+- If the token leaks, replace it on both ends and reload the services that read it.
+  Changing the Console password does not rotate this token.
+
 ## Quick Enable (3 Steps)
 
 ### 1. Set Environment Variables
@@ -37,21 +52,31 @@ make Compose reject the file):
 ```bash
 DUNE_DISCORD_ADAPTER_ENABLED=true
 DUNE_BOT_API_TOKEN_FILE=/repo/runtime/secrets/bot-api-token.txt
-DISCORD_OBSERVER_ROLE_IDS=role-id-1,role-id-2
-DISCORD_ADMIN_ROLE_IDS=role-id-1
+DISCORD_OBSERVER_ROLE_IDS=observer-role-id
+DISCORD_MODERATOR_ROLE_IDS=
+DISCORD_ADMIN_ROLE_IDS=
+DISCORD_OWNER_ROLE_IDS=
 ```
 
-Instead of the token file you can set `DUNE_DISCORD_ADAPTER_TOKEN`; it takes
-precedence over the file. The stock compose file forwards only these two token
-variables.
+This example gives the monitoring role Observer access. Replace `observer-role-id`
+with your server's role ID. If you already use the adapter, review your existing
+role mappings before changing them.
+
+The stock Compose file forwards both `DUNE_BOT_API_TOKEN_FILE` and
+`DUNE_DISCORD_ADAPTER_TOKEN`. A nonempty direct token takes precedence over the file.
 
 ### 2. Create the Token File
 
+For a new installation, run this from the project root with OpenSSL installed.
+The command creates a private file and refuses to overwrite an existing token.
+
 ```bash
 mkdir -p runtime/secrets
-echo -n "your-random-token-here" > runtime/secrets/bot-api-token.txt
-chmod 600 runtime/secrets/bot-api-token.txt
+(umask 077 && set -C && openssl rand -hex 32 > runtime/secrets/bot-api-token.txt)
 ```
+
+Provide the same token to the bot through its secret configuration. Keep it
+separate from the bot's Discord login token.
 
 ### 3. Rebuild the Console
 
@@ -61,9 +86,10 @@ docker compose -f docker-compose.web.yml up -d --build redblink-dune-docker-cons
 
 ## Verify It's Working
 
+For the file-based setup above, check the adapter on the Console host.
+
 ```bash
-TOKEN=$(cat runtime/secrets/bot-api-token.txt)
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8088/api/integrations/discord/health
+printf 'Authorization: Bearer %s\n' "$(cat runtime/secrets/bot-api-token.txt)" | curl -fsS -H @- http://localhost:8088/api/integrations/discord/health
 ```
 
 Expected response:
@@ -106,7 +132,7 @@ the body.
 | `/api/integrations/discord/db` | POST | Database health | Observer |
 | `/api/integrations/discord/population` | POST | Player count (aggregate only) | Moderator |
 | `/api/integrations/discord/map-state` | POST | Map state | Moderator |
-| `/api/integrations/discord/announcements` | POST | Recent in-game announcements | Moderator |
+| `/api/integrations/discord/announcements` | POST | Player announcement settings and defaults | Moderator |
 | `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code) | Moderator |
 | `/api/integrations/discord/players/me`, `/players/inventory`, `/players/find`, `/players/inventory-search` | POST | Linked player's identity, inventory and item search | Moderator |
 | `/api/integrations/discord/players/storage`, `/guilds/storage`, `/guilds/find` | POST | Owned or guild storage and search for the linked player | Moderator |
@@ -145,7 +171,7 @@ stays disabled (403 `writes_disabled`) even if `.env` sets the flag.
 
 - **Adapter is disabled by default** — no routes exposed until enabled
 - **Bearer token required** — every request must include `Authorization: Bearer <token>`
-- **Constant-time token comparison** — prevents timing attacks
+- **Token comparison** — uses a timing-safe comparison for equal-length tokens
 - **Output sanitization** — removes internal IPs, credentials, connection strings
 - **No game-data writes** — the only writes are player-link bookkeeping and the opt-in `/broadcast`
 
@@ -169,7 +195,7 @@ read only by the bot, never by the console.
 |---------|-----|
 | Adapter returns 404 | `DUNE_DISCORD_ADAPTER_ENABLED` not set to `true` |
 | Adapter returns 401 | Token mismatch between console and bot |
-| Adapter returns 503 | No token configured, or the token file is missing or empty |
+| Adapter returns 503 | No token configured, or the token file is missing or empty. `players/*` and `guilds/*` routes also return 503 `database_unavailable` when the console has no database |
 | Status returns empty | Console can't reach Docker (check socket mount) |
 | "not authorized" | Role IDs don't match between console and bot config |
 

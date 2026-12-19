@@ -154,7 +154,7 @@ export async function opsDashboardProvider(config, db) {
   const data = {};
   results.forEach((r, i) => {
     const keys = ["activity","combat","resources","economy","inventory","location","soc","prometheus"];
-    data[keys[i]] = r.status === "fulfilled" ? r.value : { error: r.reason?.message || "failed" };
+    data[keys[i]] = r.status === "fulfilled" ? r.value : { error: "Unavailable" };
   });
   return { ok: true, dashboard: data };
 }

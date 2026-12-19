@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { memoryForDisplayedMap, parseMapRows, sortMapRows, statusWithLiveMemory } from "./MapsPanel";
+import { memoryForDisplayedMap, parseMapRows, parsePolarWorldCounts, sortMapRows, statusWithLiveMemory } from "./MapsPanel";
+
+describe("Polar Sink world settings", () => {
+  it("reads the saved limits independently of the number of registered worlds", () => {
+    expect(parsePolarWorldCounts("DeepDesert_1 4 2 16Gi Dedicated Scaling\nPolarCap_1 3 1 14Gi Shared Worlds"))
+      .toEqual({ maximum: 3, alwaysOn: 1 });
+    expect(parsePolarWorldCounts("DeepDesert_1 4 2 16Gi Dedicated Scaling")).toBeNull();
+  });
+});
 
 describe("queued always-on map diagnostics", () => {
   it("shows the exact physical-memory safety reason from map status", () => {

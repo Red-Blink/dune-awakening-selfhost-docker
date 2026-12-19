@@ -76,15 +76,21 @@ export const ROUTE_ACTIONS = {
   "POST /api/setup/save-token":                "setup:write",
   "POST /api/setup/init":                      "setup:write",
   "GET /api/public-directory/status":          "setup:read",
+  "GET /api/setup/community-stats":            "setup:read",
 
   // --- Server ---
   "GET /api/server/status":                    "server:read",
   "GET /api/server/performance":               "server:read",
   "GET /api/server/restart-history":           "server:read",
+  "DELETE /api/server/restart-history":        "admin:restart-history:clear",
   "GET /api/server/readiness":                 "server:read",
   "GET /api/server/ports":                     "server:read",
+  "GET /api/server/local-ips":                 "server:write-config",
+  "GET /api/server/private-network":           "server:write-config",
+  "POST /api/server/private-network":          "server:write-config",
   "GET /api/server/services":                  "server:read",
   "GET /api/server/doctor":                    "server:read",
+  "GET /api/server/storage/cleanup-schedule":  "server:read",
   "GET /api/server/funcom-token/check":        "server:read",
   "GET /api/server/restart-schedule":          "server:read",
   "GET /api/server/ip-change-restart":         "server:read",
@@ -99,6 +105,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/server/network-bind/fix":         "server:network-fix",
   "POST /api/server/storage/cleanup-images":   "server:storage-cleanup",
   "POST /api/server/storage/cleanup-build-cache":"server:storage-cleanup",
+  "POST /api/server/storage/cleanup-schedule": "server:storage-cleanup",
   "POST /api/server/funcom-token":             "server:write-config",
   "POST /api/server/title":                    "server:write-config",
   "POST /api/server/config":                   "server:write-config",
@@ -125,6 +132,12 @@ export const ROUTE_ACTIONS = {
   // one takes .env, every secret and the Funcom token, to be applied by a later
   // restore. An operator should be able to grant one without the other.
   "POST /api/backups/system/import":           "backups:import-system",
+  // Server Transfer Import reads another server's database (host, port and
+  // credentials chosen in the request) and writes characters and bases here.
+  // Owner-only (denied to admin in policy.js), never covered by a key level.
+  "GET /api/backups/transfer/defaults":        "backups:read",
+  "POST /api/backups/transfer/analyze":        "backups:import-transfer",
+  "POST /api/backups/transfer/apply":          "backups:import-transfer",
   "GET /api/backups/system":                   "backups:read",
   // Runs pg_dump and writes an encrypted archive holding .env and every file in
   // runtime/secrets. Write-shaped, so a key scoped `backups: read` cannot reach it.
@@ -265,6 +278,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/exchange/market/plans/csv":       "exchange:market-write",
   "POST /api/exchange/market/plans/active":    "exchange:market-write",
   "POST /api/exchange/market/plans/name":      "exchange:market-write",
+  "POST /api/exchange/market/plans/save-as":   "exchange:market-write",
   "GET /api/exchange/market/items":            "exchange:market",
   "GET /api/exchange/market/items/catalog":    "exchange:market",
   "POST /api/exchange/market/items":           "exchange:market-write",
@@ -327,6 +341,7 @@ export const ROUTE_ACTIONS = {
 
   // --- Admin Tools ---
   "GET /api/admin/items/catalog":              "admin:items:read",
+  "GET /api/admin/items/refining":             "admin:items:read",
   "GET /api/admin/items/search":               "admin:items:read",
   "GET /api/admin/items":                      "admin:items:read",
   "GET /api/admin/vehicles/structured":        "admin:vehicles:read",
@@ -335,11 +350,15 @@ export const ROUTE_ACTIONS = {
   "GET /api/admin/history":                    "admin:history:read",
   "GET /api/admin/character-transfer-settings": "admin:transfer-settings:read",
   "GET /api/admin/message-of-the-day":         "admin:motd:read",
+  "GET /api/admin/player-login-messages":     "admin:player-login-messages:read",
   "GET /api/admin/player-announcements":       "admin:announcements:read",
+  "GET /api/server-activity":                   "admin:activity:read",
+  "POST /api/server-activity/alerts":            "admin:activity:configure",
   "GET /api/admin/map-chat-schedules":         "admin:map-chat",
   "POST /api/admin/history/clear":             "admin:history:clear",
   "POST /api/admin/character-transfer-settings":"admin:transfer-settings:write",
   "POST /api/admin/message-of-the-day":        "admin:motd:write",
+  "POST /api/admin/player-login-messages":    "admin:player-login-messages:write",
   "POST /api/admin/player-announcements":      "admin:announcements:write",
   "POST /api/admin/broadcast":                 "admin:broadcast",
   "POST /api/admin/map-chat":                  "admin:map-chat",
@@ -348,6 +367,8 @@ export const ROUTE_ACTIONS = {
 
   // --- Landsraad ---
   "GET /api/admin/landsraad":                  "landsraad:read",
+  "GET /api/admin/landsraad/terms":            "landsraad:read",
+  "GET /api/admin/landsraad/decrees":          "landsraad:read",
   "POST /api/admin/landsraad":                 "landsraad:write",
   "POST /api/admin/landsraad/task-goal":       "landsraad:write",
   "POST /api/admin/landsraad/term-task-goals": "landsraad:write",
@@ -361,6 +382,13 @@ export const ROUTE_ACTIONS = {
   "GET /api/addons/installed":                 "addons:read",
   "POST /api/addons/community/install":        "addons:install",
   "POST /api/addons/community/update":         "addons:update",
+  "GET /api/addons/testing":                   "addons:testing",
+  "POST /api/addons/testing":                  "addons:testing",
+  "POST /api/addons/testing/build":            "addons:testing",
+  "DELETE /api/addons/testing/build":          "addons:testing",
+  "POST /api/addons/testing/approve":          "addons:testing",
+  "POST /api/addons/testing/rollback":         "addons:testing",
+  "POST /api/addons/testing/preview":          "addons:testing",
 
   // --- Care Package ---
   "GET /api/care-package/capabilities":        "carepackage:read",
@@ -393,6 +421,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/maps":                             "maps:read",
   "GET /api/maps/mode":                        "maps:read",
   "GET /api/maps/runtime-settings":            "maps:read",
+  "GET /api/maps/idle":                        "maps:read",
   "GET /api/maps/autoscaler":                  "maps:read",
   "GET /api/maps/memory":                      "maps:read",
   "GET /api/maps/memory/live":                 "maps:read",
@@ -587,6 +616,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // delete — all cancellations) still falls through to the
   // "DELETE /api/bases/" prefix rule above, unaffected.
   { method: "DELETE", pattern: /^\/api\/bases\/[^/]+$/, action: "bases:delete" },
+  { method: "GET", pattern: /^\/api\/backups\/[^/]+\/download$/, action: "backups:download-database" },
   // GET /api/backups/system/{name}/download -- hands over an archive containing
   // every credential on the host, gated only by the operator's passphrase. Its
   // own write-shaped action, NOT the "/api/backups/" prefix bucket's
@@ -650,12 +680,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // shipped read-only, so bases:mutate (refills, permission edits) was never
   // agreed to cover item creation either. Kept separate from each other
   // (give-item vs fill-item) rather than one combined "bases:add-item" so a
-  // policy author can grant/revoke them independently, even though, as of
-  // 2026-08-19, Give and Fill are both restricted to the same
-  // raw_resource/refined_resource/component groups (FILLABLE_GROUPS) --
-  // Give previously accepted any catalog item, corrected after a real
-  // catalog item ("Robe of the Sisterhood", clothing) showed up in the Give
-  // combobox despite being out of scope for this feature.
+  // policy author can grant/revoke them independently, even though
+  // Give and Fill share the same destination-specific item rules.
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/give-item$/, action: "bases:give-item" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/give-items$/, action: "bases:give-item" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/fill-item$/, action: "bases:fill-item" },
@@ -689,6 +715,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // without this line it would resolve via the method-agnostic
   // "/api/vehicles/" -> vehicles:read fallback instead.
   { method: "DELETE", pattern: /^\/api\/vehicles\/[^/]+\/queued-delete$/, action: "vehicles:mutate" },
+  { method: "POST", pattern: /^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/, action: "vehicles:mutate" },
+  { method: "PUT", pattern: /^\/api\/vehicles\/[^/]+\/modules\/[^/]+\/augments$/, action: "vehicles:augment" },
   // Vehicle cargo deletion. Carved out of vehicles:mutate for the same reason
   // the base container deletes are carved out of bases:mutate: the vehicle
   // panel shipped without any way to destroy items, so an operator whose
@@ -770,7 +798,9 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/building-unlocks\/grant$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/customizations\/grant$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/unlock$/, action: "players:grant" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock$/, action: "players:grant" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock-group$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/add-xp$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/grant-max$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/keystones\/grant-all$/, action: "players:grant" },
@@ -787,8 +817,10 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "DELETE", pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:delete-item" },
   { method: "PATCH",  pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:edit-item" },
 
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-items$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-gear$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-faction-reputation$/, action: "players:repair" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-third-ability-slot$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-landsraad-quests$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-login-queue$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-vehicle-decay$/, action: "players:repair" },
@@ -844,6 +876,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // API keys cannot reach any of these regardless: `addons` is in
   // KEY_WRITE_DENIED_NAMESPACES, and the bridge additionally refuses key
   // principals outright.
+  { method: "POST",   pattern: /^\/api\/addons\/testing\/[a-f0-9-]{36}\/bridge$/, action: "addons:testing" },
   { method: "DELETE", pattern: /^\/api\/addons\/installed\/[^/]+$/, action: "addons:remove" },
   { method: "POST",   pattern: /^\/api\/addons\/installed\/[^/]+\/bridge$/, action: "addons:bridge" },
   { method: "POST",   pattern: /^\/api\/addons\/installed\/[^/]+\/enable$/, action: "addons:toggle" },

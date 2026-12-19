@@ -42,6 +42,8 @@ repo's code changes.
      next person can re-run it rather than re-derive it. Prefer this over
      `Current` whenever a claim would survive our review unchanged while
      quietly becoming false — that has already happened here.
+     CI checks that the status records an exact build and date. Update those
+     details when you re-verify the observations on a newer build.
    - A frozen snapshot of a PR, branch, or issue — a test report, a change
      summary, implementation notes — goes in `docs/archive/` with:
      `**Status:** Historical record — describes the state at <PR/branch/issue>. Not maintained.`
@@ -68,6 +70,8 @@ by nature, so it gets its own.
 
 ## Console (`console/api`, `console/web`)
 
+- [interface-design.md](console/interface-design.md) — Current. Layout, shared controls, accessibility and browser verification for the Console.
+
 - [API-REFERENCE.md](console/API-REFERENCE.md) — Current. Full HTTP API reference for every console endpoint.
 - [api-keys.md](console/api-keys.md) — Current. Named, revocable API keys for external callers: scopes that default to no access, given per namespace as Read/Read+write or as an explicit list of actions, the `settings`/`database`/`setup` namespaces no key can ever reach and the write-denied `updates` and `addons`, hash-only storage with a one-time reveal, and per-key expiry, disable and rate limits.
 - [themes.md](console/themes.md) — Current. The per-browser Console Theme picker: what is offered (23 palettes in Console and Dune faction sections, plus 42 House and outfit swatch palettes, filterable), what the swatch palettes derive from, why light themes are hidden, how themes map onto the console's CSS variables, the contrast guard, and how to add a palette.
@@ -84,15 +88,21 @@ by nature, so it gets its own.
 - [vehicle-deletion.md](console/vehicle-deletion.md) — Current. Permanently deleting a vehicle: the FK cascade closure verified against a real schema dump, its own parallel pending-delete queue, the vehicle-specific `dune.actors.state` guard bases have no equivalent of, where a stored vehicle's owner is recorded, and the separately-permissioned delete for a vehicle that is Stored for Recovery.
 - [base-backups.md](console/base-backups.md) — Current. What the game's own "pick up base" tool actually does in the database, why the Bases panel excludes a picked-up base, the Coriolis compatibility patch that preserves saved Deep Desert base actors, and how to export and import base backups between servers and players.
 - [database-backups.md](console/database-backups.md) — Current. Safe database restore behavior when the backup and current deployment use different Battlegroup IDs, and encrypted system backups that carry configuration and secrets to a new host, including scheduled system backups with a saved, write-only passphrase and automatic-only pruning.
+- [server-transfer.md](console/server-transfer.md) — Current. Server Transfer System: importing players and bases from a CubeCoders AMP Dune: Awakening server (FLS-id conflicts, item and progression merge, base overlap check and placement, dry run).
+- [players.md](console/players.md) — Current. The Players page and the per-character view: the Active Players, Deleted Characters, PvP and Dungeon Runs sub-views, the Player Summary, and each of the thirteen tabs with its actions, whether each needs the player online or offline, and the permission and route behind it, plus what is API-only (Landsraad standing, Frostbite stacks, keystone names).
 - [deleted-characters.md](console/deleted-characters.md) — Current. Find characters deleted from the server that still hold bases or vehicles.
+- [docker-storage-cleanup.md](console/docker-storage-cleanup.md) — Current. Removing unused Docker images and build cache from Server Control → Doctor Diagnostics: the manual Clean Images and Clean Build Cache actions, the opt-in weekly schedule, what stays protected, and the routes and permissions.
 - [restart-queue.md](console/restart-queue.md) — Current. The Restart Queue toggle: player-aware countdowns with in-game warnings, the two broadcast variants, concurrency rules, crash recovery, the "Restart later" deferred-restart option, and the join-lock limitation.
 - [exchange.md](console/exchange.md) — Current. The read-only Market Board: aggregated-by-item CHOAM exchange listings, seller resolution, how bot listings are identified, the bot/blacklist filter config, the Market Bot seed/buyback engine, and the Bot items tab's per-item catalog overrides.
+- [player-portal.md](console/player-portal.md) — Current. The Player Portal upload to DuneDocker.app: the per-snapshot and per-request limits the hosted portal advertises (and the legacy limits without them), what happens to a snapshot that cannot fit, the `player_portal.*` log lines with what to do about each, and the retry schedule.
 - [encrypted-api.md](console/encrypted-api.md) — Optional. The encrypted front door for the Console API: HTTPS with its own long-lived key that clients pin, the API-only door (`GET /api/*` with an API key, no web UI, no cookies), the fingerprint shown by the installer, Settings and `dune encrypted-api`, and how to compare it.
 - [console-iam.md](console-iam.md) — Current. The Console's IAM layer: how every authenticated route maps to one action, the tiers and policy overrides, and the split namespaces.
 - [realtime.md](console/realtime.md) — Optional. Live sandworm, NPC, storm and vehicle positions from the optional MapViewer3D `mvagent`, including the `/api/realtime/*` routes and their limits.
-- [server-custom-settings.md](console/server-custom-settings.md) — Current. `ServerCustomSettings.ini`: where it lives and how the Console's Custom Settings tab manages it.
+- [server-custom-settings.md](console/server-custom-settings.md) — Current. `ServerCustomSettings.ini`: where it lives and how the Maps Gameplay Modifiers list manages it.
 - [spice-fields-custom-settings-uat.md](console/spice-fields-custom-settings-uat.md) — Historical record. Manual test plan for PR #228's spice field Custom Settings.
-- [live-map.md](console/live-map.md) — Current. The Live Map panel: partition display-name resolution, the actor/spice/POI marker data model (static archive + live decode + self-learning pool, the registry-driven POI framework), the Layers legend's hide-if-empty and default-settings mechanism, Coriolis seed/layout/countdown resolution, and the WebGL terrain renderer that draws the Deep Desert's own cartography meshes: rock textures and elevation lines; tilt and rotation with a compass, markers projected and hidden behind rock, the sector grid drawn over rock and cliffs, and the shield walls and sand past the map's edge; the shipped assets; and the conditions under which it degrades or falls back to the flat map image.
+- [game-pictures.md](console/game-pictures.md) — Current. The small game textures beside rows on the Vehicles page, Bases inventory, Landsraad page and player Specialization, Research, Crafting and Skills tabs: the per-view JSON mappings, which game asset each picture comes from, the shared placeholder, and how the files are regenerated.
+- [customization-unlocks.md](console/customization-unlocks.md) — Current. How the Customizations list marks a cosmetic `Unlocked` from the character's customization library, what that does and does not mean, the shipped item-to-customization-id mapping and where it came from, and the grant route's skip of an already-unlocked cosmetic.
+- [live-map.md](console/live-map.md) — Current. The Live Map panel: partition display-name resolution, the actor/spice/POI marker data model (static archive + live decode + self-learning pool, the registry-driven POI framework), the Layers legend's hide-if-empty and default-settings mechanism, Coriolis seed/layout/countdown resolution, and the Hagga Basin picture (8448 px with detail tiles, region outlines and hazard areas), what a point of interest yields, the WebGL terrain renderer that draws the Deep Desert's own cartography meshes: rock textures and elevation lines; tilt and rotation with a compass, markers projected and hidden behind rock, the sector grid drawn over rock and cliffs, and the shield walls and sand past the map's edge; the shipped assets; and the conditions under which it degrades or falls back to the flat map image.
 
 ## Runtime (`runtime/`)
 
@@ -101,6 +111,9 @@ by nature, so it gets its own.
 - [PERFORMANCE-TROUBLESHOOTING.md](runtime/PERFORMANCE-TROUBLESHOOTING.md) — Current. Request and memory-limit timing, native log locations, GC investigation, and evidence for cross-map stalls or story ejections.
 - [VOICE-RELAY.md](runtime/VOICE-RELAY.md) — Current. The optional proximity voice relay for players running the gme-voice-shim client file: `dune voice-relay`, the Console section, port forwarding, signed voice tokens, logs, troubleshooting, files, and security.
 - [MULTI-SERVER-SINGLE-PUBLIC-IP.md](runtime/MULTI-SERVER-SINGLE-PUBLIC-IP.md) — Current. Executive overview and detailed SOP for running multiple isolated battlegroups behind one public IPv4, including full per-instance port profiles, NAT/hairpin requirements, UserEngine configuration, validation, rollback, and the `multi-server-config.py` automation helper.
+
+- [KNOWN-GAME-LIMITATIONS.md](runtime/KNOWN-GAME-LIMITATIONS.md) — Observed. Stock game behavior the Console cannot fix, starting with Deep Desert buried treasure inventories that refuse loot operations (issue #241).
+- [CHAT-HISTORY-RESEARCH.md](runtime/CHAT-HISTORY-RESEARCH.md) — Current. The Console's opt-in Map, Guild and Proximity chat history (issue #295): using the viewer, privacy and bounded storage, permissions, and remaining native-client validation; private whispers are never collected.
 
 ## Addons
 
@@ -171,4 +184,4 @@ current doc for anything still accurate today.
 
 - [Release Notes](../RELEASE_NOTES.md) — Current. Notes for the latest release.
 - README editions — Current. [English](../README.md), [简体中文](readme/README_zh.md), [繁體中文](readme/README_zh-TW.md), [日本語](readme/README_ja.md), [한국어](readme/README_ko.md), [Türkçe](readme/README_tr.md), [Русский](readme/README_ru.md), [Tiếng Việt](readme/README_vi.md), [ไทย](readme/README_th.md), [Deutsch](readme/README_de.md), [Español](readme/README_es.md), [Français](readme/README_fr.md), [Українська](readme/README_uk.md), [Polski](readme/README_pl.md), [Português (Brasil)](readme/README_pt-BR.md), [العربية](readme/README_ar.md), [فارسی](readme/README_fa.md), [Bahasa Indonesia](readme/README_id.md), [Italiano](readme/README_it.md), [Ελληνικά](readme/README_el.md), [മലയാളം](readme/README_ml.md), [Roman Urdu](readme/README_ur-Latn.md), [Română](readme/README_ro.md): project overview, features, requirements, and installation.
-- [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: Web UI feature tour, readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.
+- [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: the first-run setup wizard, Web UI feature tour (including Chat, Webhooks and the Maps Overview and Modifiers tabs), readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.

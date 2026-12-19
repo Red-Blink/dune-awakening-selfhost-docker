@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allKnownActions } from "../src/policy.js";
+import { actionForRoute } from "../src/actions.js";
 import {
   EXTRA_READ_ACTIONS,
   KEY_DENIED_NAMESPACES,
@@ -50,6 +51,17 @@ test("actions ending in :read are reads, at any depth", () => {
   assert.equal(isReadAction("admin:motd:write"), false);
   assert.equal(isReadAction(""), false);
   assert.equal(isReadAction(null), false);
+});
+
+test("Landsraad history and rotation require the Landsraad read scope", () => {
+  for (const resource of ["terms", "decrees"]) {
+    const path = `/api/admin/landsraad/${resource}`;
+    const action = actionForRoute(path, "GET");
+    assert.equal(action, "landsraad:read");
+    assert.equal(keyAllows({ scopes: { landsraad: "read" } }, action), true);
+    assert.equal(keyAllows({ scopes: { players: "read" } }, action), false);
+    assert.notEqual(actionForRoute(path, "POST"), action);
+  }
 });
 
 test("the two POST-shaped read exceptions are reachable by a read grant", () => {
@@ -177,6 +189,11 @@ test("the key tier is not operator-controlled", () => {
 // `bases:refill-generators` were all written into it while existing only in an
 // actions.js header comment. Nothing about a hand-maintained table stops that,
 // so this asserts the shipped doc against scopeCatalog() directly.
+test("editing vehicle augments requires an explicit key grant", () => {
+  assert.equal(scopeAllowsAction("vehicles", "write", "vehicles:augment"), false);
+  assert.equal(scopeAllowsAction("vehicles", ["vehicles:augment"], "vehicles:augment"), true);
+});
+
 test("the documented scope table matches the actual catalog", () => {
   const docPath = join(dirname(fileURLToPath(import.meta.url)), "../../../docs/console/api-keys.md");
   const doc = readFileSync(docPath, "utf8");
@@ -500,7 +517,7 @@ test("a stored players write level does not reach voice blocks", () => {
 test("the excluded actions can still be granted by naming them", () => {
   // The point is that the operator has to choose them, not that they are
   // unreachable -- an explicit action list is a deliberate act.
-  for (const action of ["backups:download-system", "backups:import-system", "backups:restore-system", "backups:set-system-passphrase"]) {
+  for (const action of ["backups:download-database", "backups:download-system", "backups:set-system-passphrase"]) {
     assert.equal(scopeAllowsAction("backups", [action], action), true, `an explicit grant of ${action} must work`);
   }
 });

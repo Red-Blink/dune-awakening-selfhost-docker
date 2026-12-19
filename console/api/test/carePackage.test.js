@@ -1069,6 +1069,166 @@ test("care package auto scan uses enabled rules even when legacy global flag is 
   }
 });
 
+// Saved packages can hold an item by name only. After the game renames an item the
+// old name no longer resolves (names are not aliased); the grant must say so, and
+// say what the item is called now.
+function writeRenameData(config) {
+  mkdirSync(resolve(config.repoRoot, "runtime/data"), { recursive: true });
+  writeFileSync(resolve(config.repoRoot, "runtime/data/admin-items.json"), JSON.stringify([
+    { id: "PlantFiber_1", name: "Plant Fiber", category: "materials" },
+    { id: "T6_Augment_Ch5_Spitdart1", name: "JABAL Spitdart Focuser", category: "augments", source: "Items" },
+    { id: "UniqueThumper_02", name: "Wormsong Echo", category: "placeables", source: "Items" },
+    { id: "UniqueThumper_02_Schematic", name: "Clapper Mk2", category: "schematics", source: "Schematics" },
+    { id: "ExplorationSuit_Choam_06_Unique_Mask", name: "Hannivar’s Insulated Stillsuit Mask", category: "armor", source: "Items" }
+  ]));
+  writeFileSync(resolve(config.repoRoot, "runtime/data/item-renames.json"), JSON.stringify({
+    renames: [
+      { id: "T6_Augment_Ch5_Spitdart1", oldName: "JABAL Spitdart Ranger", newName: "JABAL Spitdart Focuser" },
+      { id: "UniqueThumper_02", oldName: "Clapper Mk2", newName: "Wormsong Echo" }
+    ]
+  }));
+}
+
+test("care package grant says which item an old name belonged to and what it is called now", async () => {
+  const config = tempConfig();
+  try {
+    writeRenameData(config);
+    saveCarePackageConfig(config, {
+      enabled: true,
+      version: "care-package-v1",
+      xp: 0,
+      items: [
+        { itemName: "Plant Fiber", quantity: 5 },
+        { itemName: "JABAL Spitdart Ranger", quantity: 1 },
+        { itemName: "Not A Real Item", quantity: 1 }
+      ]
+    });
+    const result = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    // The items that still resolve are granted; each stale one fails by itself.
+    assert.equal(result.status, "partial_failed");
+    assert.equal(result.results.filter((entry) => entry.ok).length, 1);
+    const renamed = result.results.find((entry) => entry.item?.itemName === "JABAL Spitdart Ranger");
+    assert.equal(renamed.ok, false);
+    assert.match(renamed.error, /"JABAL Spitdart Ranger" was renamed by the game and no longer resolves\. It is now "JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1\)/);
+    // A name the game never had says only that nothing was found, not a rename.
+    const unknown = result.results.find((entry) => entry.item?.itemName === "Not A Real Item");
+    assert.equal(unknown.error, "No item found for: Not A Real Item");
+    assert.match(result.summary, /JABAL Spitdart Ranger x1 failed: "JABAL Spitdart Ranger" was renamed/);
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("care package with only stale items fails with the new names and sends no welcome message", async () => {
+  const config = tempConfig();
+  try {
+    writeRenameData(config);
+    saveCarePackageConfig(config, {
+      enabled: true,
+      activeKitId: "starter",
+      autoGrantKitId: "starter",
+      kits: [{ id: "starter", name: "Starter", xp: 0, sendMessage: "Welcome", items: [{ itemName: "JABAL Spitdart Ranger", quantity: 1 }] }],
+      autoGrantRules: [{ id: "first-online-rule", enabled: true, kitId: "starter", grantWhen: "first_online" }]
+    });
+    const body = { confirmation: "GRANT CARE PACKAGE", source: "auto", kitId: "starter", actorId: 1, accountId: "account-1", funcomId: "Player#1", flsId: "Player#1", characterName: "Player", onlineStatus: "Online" };
+    const failed = await grantCarePackage(config, "Player#1", body, { db: fakePersonaDb() });
+    assert.equal(failed.status, "failed");
+    assert.equal(failed.ok, false);
+    assert.equal(failed.results.some((entry) => entry.operation === "carePackageWelcomeWhisper"), false, "no welcome message when nothing can be delivered");
+    assert.match(failed.summary, /0 succeeded, 1 failed; JABAL Spitdart Ranger x1 failed: .*It is now "JABAL Spitdart Focuser"/);
+
+    // The player was not marked as served, so fixing the package grants it.
+    saveCarePackageConfig(config, {
+      enabled: true,
+      activeKitId: "starter",
+      autoGrantKitId: "starter",
+      kits: [{ id: "starter", name: "Starter", xp: 0, sendMessage: "Welcome", items: [{ itemName: "JABAL Spitdart Focuser", quantity: 1 }] }],
+      autoGrantRules: [{ id: "first-online-rule", enabled: true, kitId: "starter", grantWhen: "first_online" }]
+    });
+    const fixed = await grantCarePackage(config, "Player#1", body, { db: fakePersonaDb() });
+    assert.equal(fixed.status, "granted");
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("care package item whose old name now belongs to another item is granted with a warning", async () => {
+  const config = tempConfig();
+  try {
+    writeRenameData(config);
+    saveCarePackageConfig(config, { enabled: true, version: "care-package-v1", xp: 0, items: [{ itemName: "Clapper Mk2", quantity: 1 }] });
+    const result = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    // The name still resolves (to the schematic), so it is granted, but the row says it is a different item now.
+    assert.equal(result.status, "granted");
+    assert.equal(result.results[0].item.itemId, "UniqueThumper_02_Schematic");
+    assert.match(result.results[0].warning, /"Clapper Mk2" was the old name of "Wormsong Echo" \(UniqueThumper_02\) before the game renamed it; the name now resolves to Clapper Mk2 \(UniqueThumper_02_Schematic\)/);
+    assert.match(result.summary, /Clapper Mk2 x1: "Clapper Mk2" was the old name of/);
+
+    // The same item picked by id carries no warning.
+    saveCarePackageConfig(config, { enabled: true, version: "care-package-v1", xp: 0, items: [{ itemName: "Wormsong Echo", itemId: "UniqueThumper_02", quantity: 1 }] });
+    const byId = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    assert.equal(byId.status, "granted");
+    assert.equal(byId.results[0].warning, undefined);
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("care package item named with a straight apostrophe finds the game's typographic one", async () => {
+  const config = tempConfig();
+  try {
+    writeRenameData(config);
+    saveCarePackageConfig(config, { enabled: true, version: "care-package-v1", xp: 0, items: [{ itemName: "Hannivar's Insulated Stillsuit Mask", quantity: 1 }] });
+    const result = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    assert.equal(result.status, "granted");
+    assert.equal(result.results[0].item.itemId, "ExplorationSuit_Choam_06_Unique_Mask");
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("care package item saved with an id is not checked by name", async () => {
+  const config = tempConfig();
+  try {
+    writeRenameData(config);
+    // An id that the catalog does not list still goes out as a manual id, as before.
+    saveCarePackageConfig(config, { enabled: true, version: "care-package-v1", xp: 0, items: [{ itemName: "JABAL Spitdart Ranger", itemId: "T6_Augment_Ch5_Spitdart1", quantity: 1 }] });
+    const result = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    assert.equal(result.status, "granted");
+    assert.equal(result.results[0].item.itemId, "T6_Augment_Ch5_Spitdart1");
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
+// The catalog row for Desert Mechanic Set 02 keeps the game's unlock-data key as its id
+// and carries the item table's spelling as grantId. Packages saved with either id, or
+// with the name, must all hand the game the id that is an item.
+test("care package items saved with the old Desert Mechanic Set 02 id, the item id or the name are all given by the item id", async () => {
+  const config = tempConfig();
+  try {
+    mkdirSync(resolve(config.repoRoot, "runtime/data"), { recursive: true });
+    writeFileSync(resolve(config.repoRoot, "runtime/data/admin-items.json"), JSON.stringify([
+      { id: "MTX_Neut_DesertMechanicSet02_Patent", name: "Desert Mechanic Set 02", category: "buildings", source: "BuildingSets", grantId: "MTX_Neut_DesertMechanicSet_02_Patent" }
+    ]));
+    saveCarePackageConfig(config, {
+      enabled: true,
+      version: "care-package-v1",
+      xp: 0,
+      items: [
+        { itemId: "MTX_Neut_DesertMechanicSet02_Patent", itemName: "Desert Mechanic Set 02", quantity: 1 },
+        { itemId: "MTX_Neut_DesertMechanicSet_02_Patent", quantity: 1 },
+        { itemName: "Desert Mechanic Set 02", quantity: 1 }
+      ]
+    });
+    const result = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    assert.equal(result.status, "granted");
+    assert.deepEqual(result.results.map((entry) => entry.item.itemId), Array(3).fill("MTX_Neut_DesertMechanicSet_02_Patent"));
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
 function tempConfig() {
   const repoRoot = mkdtempSync(join(tmpdir(), "care-package-test-"));
   return {

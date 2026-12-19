@@ -1,0 +1,18 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Take a quick look at [existing ideas](https://github.com/Red-Blink/dune-awakening-selfhost-docker/discussions/categories/ideas). If someone has suggested this already, add your example there or give it an upvote.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to change?
+      description: Walk us through a real example. What are you doing today, and what would make it easier?
+      placeholder: When a new admin joins our team, I have to walk them through our server settings one screen at a time. I'd like a read-only summary we can share.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: How would it work?
+      description: If you have a suggestion, sketch or workaround, share it here. Remove private server and player details from screenshots.

@@ -1,6 +1,8 @@
 # Generated Command Auth Token
 
-**Status:** Historical record — describes the state at branch `security/generated-command-auth-token-fix`. Not maintained. The control it documents is still in force.
+**Status:** Historical record — describes the state at branch `security/generated-command-auth-token-fix`. Not maintained. **Superseded:** this control was reverted in commit `52008a72` ("Restore built-in command auth token fallback", 2026-07-07).
+
+**Current behavior:** the game server expects the upstream built-in command-auth token, so `console/api/src/rmq.js` and `runtime/scripts/command-auth-token.sh` both fall back to that built-in constant when `DUNE_COMMAND_AUTH_TOKEN` is unset. `DUNE_COMMAND_AUTH_TOKEN` is the only override. `runtime/secrets/command-auth-token.txt` is neither read nor created. The "Architecture After" and "Minimal Impact" sections below describe the reverted design, not the current code.
 
 Branch: `security/generated-command-auth-token-fix`
 

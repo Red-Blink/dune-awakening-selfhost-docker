@@ -1,4 +1,5 @@
 import { api, post } from "./client";
+import type { MarketContentPack } from "./marketBot";
 
 // Per-item Market Bot catalog overrides — an admin-editable layer on top of
 // the bundled, read-only market seed plan. See console/api/src/services/marketItemOverrides.js.
@@ -14,11 +15,14 @@ export type MarketBotItemRow = {
   overridden: boolean;
   isNew: boolean;
   unsafe: boolean;
+  content?: string;
+  vendorOnly?: boolean;
 };
 
 export type MarketBotItemsResponse = {
   capabilities: { exchangeMarket?: boolean } & Record<string, unknown>;
   rows: MarketBotItemRow[];
+  contentPacks?: MarketContentPack[];
   reason?: string;
 };
 

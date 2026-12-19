@@ -1,5 +1,7 @@
 # Addon Hardware Status Bridge
 
+**Status:** Current | **Last Updated:** December 2026
+
 `server.hardware.status` exposes a bounded, read-only hardware snapshot to an enabled addon with approved `server:status` permission.
 
 Addon request:

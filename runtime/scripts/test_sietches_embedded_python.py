@@ -36,6 +36,7 @@ from __future__ import annotations
 import unittest
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SIETCHES_SH = Path(__file__).resolve().parent / "sietches.sh"
@@ -151,6 +152,52 @@ class EmbeddedPythonSyntaxTests(unittest.TestCase):
         self.assertEqual(function_body.count("dune_psql"), 1)
         self.assertIn("begin;", function_body)
         self.assertIn("commit;", function_body)
+
+    def test_partition_changes_do_not_relabel_unrelated_worlds(self):
+        text = SIETCHES_SH.read_text(encoding="utf-8")
+        create = text.split("ensure_map_partitions() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn("update_partition_labels", text)
+        self.assertIn("and wp.dimension_index = $next_dim", create)
+        self.assertIn("and wp.label is null", create)
+        self.assertIn('normalize_deepdesert_labels', create)
+        reset = text.split("reset_partition_label_if_possible() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("determine_partition_label(wp.map, wp.dimension_index, null, true, wp.partition_id)", reset)
+        self.assertIn("where wp.partition_id = ${partition_id}", reset)
+
+    def test_polar_maximum_registers_worlds_before_saving_and_retries(self):
+        text = SIETCHES_SH.read_text(encoding="utf-8")
+        function = "set_polar_maximum_worlds() {" + text.split("set_polar_maximum_worlds() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        fixture = r'''
+docker_postgres_running() { return 0; }
+polar_world_count() { echo "$fixture_previous"; }
+ensure_map_partitions() { echo "partitions:$2" >> trace; ENSURE_MAP_PARTITIONS_CHANGED="$fixture_changed"; }
+set_map_value() { echo "save:$3" >> trace; }
+docker() {
+  if [ "$1" = ps ]; then
+    printf '%s\n' "$fixture_running"
+  else
+    echo true
+  fi
+}
+set_polar_maximum_worlds "$count"
+'''
+        for previous, count, changed, running, failed, expected in (
+            (1, 2, 1, "dune-director", False, ["partitions:2", "restart", "save:2"]),
+            (1, 2, 0, "dune-director", False, ["partitions:2", "restart", "save:2"]),
+            (1, 2, 1, "dune-director", True, ["partitions:2", "restart"]),
+            (2, 1, 0, "dune-director", False, ["partitions:1", "save:1"]),
+            (1, 2, 1, "", False, ["partitions:2", "save:2"]),
+        ):
+            with self.subTest(previous=previous, count=count, changed=changed, running=running, failed=failed), tempfile.TemporaryDirectory() as root:
+                scripts = Path(root) / "runtime/scripts"
+                scripts.mkdir(parents=True)
+                restart = scripts / "restart-director.sh"
+                restart.write_text(f"#!/bin/bash\necho restart >> trace\nexit {int(failed)}\n")
+                restart.chmod(0o755)
+                settings = f"fixture_previous={previous}; count={count}; fixture_changed={changed}; fixture_running='{running}'\n"
+                result = subprocess.run(["bash", "-euc", settings + function + fixture], cwd=root, text=True, capture_output=True)
+                self.assertEqual(result.returncode, int(failed), result.stderr)
+                self.assertEqual((Path(root) / "trace").read_text().splitlines(), expected)
 
 
 if __name__ == "__main__":

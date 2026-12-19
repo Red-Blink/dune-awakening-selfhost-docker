@@ -53,7 +53,7 @@ import type {
   WidgetSpan,
 } from "./skinTypes";
 import { useSkinConfig } from "./useSkinConfig";
-
+import { dismissModal, modalFocus, moveOptionFocus } from "../components/common/accessibility";
 type StudioTab = "presets" | "colors" | "design" | "shell" | "navigation" | "widgets";
 
 const STUDIO_TABS: { id: StudioTab; text: string; icon: React.ReactNode }[] = [
@@ -247,7 +247,7 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div
-      className="modal-overlay skin-studio-overlay"
+      onKeyDown={(event) => dismissModal(event, themeFilter ? () => setThemeFilter("") : onClose)} ref={modalFocus} className="modal-overlay skin-studio-overlay"
       data-no-translate
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -356,7 +356,7 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
               <button
                 key={item.id}
                 type="button"
-                className={tab === item.id ? "active" : ""}
+                aria-pressed={tab === item.id} className={tab === item.id ? "active" : ""}
                 onClick={() => setTab(item.id)}
               >
                 {item.icon}
@@ -390,11 +390,12 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                         className={`skin-preset-card ${isSelected ? "selected" : ""}`}
                       >
                         <div className="skin-preset-card-top">
-                          <div>
+                          <div className="skin-preset-card-heading">
                             <strong>{preset.name}</strong>
-                            <small>
-                              by {preset.author} · Shell: <code>{preset.shell.position}</code> · Density:{" "}
-                              <code>{preset.shell.density}</code>
+                            <small className="skin-preset-card-meta">
+                              <span>by {preset.author}</span>
+                              <span>Shell: <code>{preset.shell.position}</code></span>
+                              <span>Density: <code>{preset.shell.density}</code></span>
                             </small>
                           </div>
                           <span className="theme-swatches" aria-hidden="true">
@@ -428,7 +429,7 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                   })}
                 </div>
 
-                <div className="skin-console-themes-section">
+                <div className="skin-console-themes-section" onKeyDown={moveOptionFocus}>
                   <div className="skin-row-between">
                     <div>
                       <h3>
@@ -475,7 +476,7 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                                 key={option.id}
                                 type="button"
                                 role="radio"
-                                aria-checked={isThemeSelected}
+                                aria-checked={isThemeSelected} tabIndex={isThemeSelected || (!selectedConsoleThemeId && option === consoleThemeGroups[0]?.items[0]) ? 0 : -1}
                                 className={`theme-card${isThemeSelected ? " selected" : ""}`}
                                 title={option.description}
                                 onClick={() => {

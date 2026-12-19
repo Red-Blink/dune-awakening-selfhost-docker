@@ -1,5 +1,7 @@
 # Deleted Characters
 
+**Status:** Current | **Last Updated:** December 2026
+
 Players → **Deleted Characters**.
 
 Finds characters that no longer exist on the server but still hold bases or vehicles, and
@@ -23,11 +25,11 @@ returns zero rows on a healthy server, always. Two independent mechanisms guaran
 2. `dune.ownership_handle_actor_delete()` — called by **both** `dune.delete_account` (the
    ordinary soft-delete path) and `delete_account_permanently` — collects every
    `permission_actor_id` on which the player holds rank 1, then deletes *every* rank row on
-   those actors, not only the owner's.
+   those actors, not only the owner's (and the map markers keyed to them).
 
-Measured against a live server: 44 `permission_actor_rank` rows, none of them dangling.
-`dune.actors.owner_account_id` is also NULL on every base claim actor and every vehicle, so
-that column resolves nothing either.
+Measured against a live server (re-checked December 2026): 47 `permission_actor_rank` rows,
+none of them dangling. `dune.actors.owner_account_id` is also NULL on every claimed actor
+(445) and every vehicle (21), so that column resolves nothing either.
 
 In other words, the game deliberately severs the link between a character and its property
 at the moment of deletion. The base and the vehicle survive; the ownership record does not.
@@ -129,12 +131,12 @@ being dropped.
   deleted characters hold none — the latter are not listed, but they are counted.
 - Each character row expands to its bases and vehicles, with account id, character-state id,
   FLS id and last-seen time.
-- **Open** on a base jumps to that base on the Bases tab, with the ID already in the search
+- **Open Base** on a base jumps to that base on the Bases tab, with the ID already in the search
   box.
 - The trash icon on a vehicle asks for confirmation, then deletes it in place or reports
   that deletion was safely queued until its running map next restarts or stops.
 
-Results are capped at 500 characters and 2000 assets. If a cap is hit the page says so
+Results are capped at 500 characters, 2000 bases and 2000 vehicles. If a cap is hit the page says so
 rather than quietly truncating.
 
 ## Limitations

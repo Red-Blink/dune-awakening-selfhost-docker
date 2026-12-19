@@ -74,7 +74,7 @@ try {
     assert.ok(bounds.left <= bounds.mainLeft + 1 && bounds.right >= bounds.mainRight - 1, `${lang} at ${width}px: background does not cover main content: ${JSON.stringify(bounds)}`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: horizontal overflow at ${width}px`);
     if (!firstRun) {
-      const shortcut = page.locator('.topbar-links .language-shortcut');
+      const shortcut = page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible');
       assert.ok(await shortcut.isVisible(), `${lang}: language icon hidden at ${width}px`);
       assert.equal(await shortcut.innerText(), '', 'Language shortcut should be icon-only');
       const icon = await shortcut.boundingBox();
@@ -91,14 +91,14 @@ try {
     await selectLanguage(lang);
     await page.setViewportSize({ width: 390, height: 1000 });
     assert.equal(await page.locator('.sidebar-nav button').filter({ hasText: /^Language$/ }).count(), 0);
-    await page.locator('.language-shortcut').click();
+    await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').click();
     await page.locator('.language-panel').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: Language page overflows on mobile`);
-    assert.equal(await page.locator('.language-shortcut').getAttribute('aria-expanded'), 'true');
+    assert.equal(await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').getAttribute('aria-expanded'), 'true');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('dune-console:active-tab')), 'Home');
     await page.locator('.language-picker-heading > button').click();
     await page.locator('.home-backdrop').waitFor({ state: 'attached' });
-    assert.equal(await page.locator('.language-shortcut').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').getAttribute('aria-expanded'), 'false');
   }
   for (const lang of ['EN', 'DE', 'ES', 'AR', 'HE', 'FA', 'UR']) {
     await selectLanguage(lang);
@@ -113,7 +113,7 @@ try {
   }
   await selectLanguage('EN');
   await page.setViewportSize({width:390,height:1000});
-  await page.locator('.language-shortcut').click();
+  await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').click();
   if(process.env.TRANSLATION_SCREENSHOTS)await page.screenshot({path:resolve(process.env.TRANSLATION_SCREENSHOTS,'console-language-picker.png')});
   await page.getByRole('button',{name:'Suggest a Translation Fix'}).click();
   await page.getByLabel('Language',{exact:true}).selectOption('DE');

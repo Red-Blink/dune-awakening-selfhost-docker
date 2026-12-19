@@ -10,10 +10,18 @@ import { safeStaticTarget } from "../httpSafety.js";
 const mime = new Map([
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
+  [".mjs", "text/javascript; charset=utf-8"],
   [".css", "text/css; charset=utf-8"],
   [".json", "application/json; charset=utf-8"],
   [".svg", "image/svg+xml"],
-  [".png", "image/png"]
+  [".png", "image/png"],
+  [".jpg", "image/jpeg"],
+  [".jpeg", "image/jpeg"],
+  [".gif", "image/gif"],
+  [".woff", "font/woff"],
+  [".woff2", "font/woff2"],
+  [".webp", "image/webp"],
+  [".avif", "image/avif"]
 ]);
 
 const COMPRESSIBLE_EXTENSIONS = new Set([".html", ".js", ".css", ".json", ".svg"]);

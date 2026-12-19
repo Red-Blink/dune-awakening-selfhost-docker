@@ -186,13 +186,15 @@ export function DungeonRunsPanel({ onOpenPlayer, onError }: {
   }
 
   function renderParty(count: unknown, members: PartyMember[]) {
-    return <span className="dungeon-party" data-no-translate>
-      {`${count} · `}
+    return <span className="dungeon-party">
+      <span data-no-translate>{`${count} · `}</span>
       {members.map((member, index) => <span key={member.controllerId}>
         {index > 0 && ", "}
-        {member.actorId !== null
-          ? <button type="button" className="dungeon-party-link" onClick={() => onOpenPlayer({ actorId: member.actorId as number, characterName: member.characterName })}>{member.characterName || `Controller ${member.controllerId}`}</button>
-          : `Controller ${member.controllerId}`}
+        {!member.characterName?.trim()
+          ? <span title={`Controller ID: ${member.controllerId}`}>Unknown Character</span>
+          : member.actorId !== null
+            ? <button type="button" className="dungeon-party-link" data-no-translate onClick={() => onOpenPlayer({ actorId: member.actorId as number, characterName: member.characterName })}>{member.characterName}</button>
+            : <span data-no-translate>{member.characterName}</span>}
       </span>)}
     </span>;
   }

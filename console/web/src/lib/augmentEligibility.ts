@@ -15,9 +15,10 @@ export type AugmentableItem = {
 import augmentCompatibility from "../../../../runtime/data/augment-compatibility.json";
 
 type AugmentCompatibilityCatalog = {
-  augments: Record<string, { name: string; tags: string[]; gradeEffects?: Record<string, string[]>; effectSummary?: string }>;
+  augments: Record<string, { name: string; tags: string[]; gradeEffects?: Record<string, string[]>; effectSummary?: string; minQuality?: number }>;
   methodItems: Record<string, string[]>;
   itemAliases?: Record<string, string[]>;
+  equipmentSlots: Record<string, { kind: "shield" | "powerPack" | "vehiclePsu"; slots: number; tag: string }>;
 };
 
 const catalog = augmentCompatibility as AugmentCompatibilityCatalog;
@@ -42,11 +43,18 @@ function itemDisplayName(item: AugmentableItem) {
   return String(item.name || "").trim();
 }
 
-export function augmentItemKind(item: AugmentableItem): "schematic" | "clothing" | "weapon" | "other" {
+function equipmentAugmentProfile(item: AugmentableItem) {
+  const template = item.templateId || item.template_id || item.itemId || item.id || "";
+  return Object.hasOwn(catalog.equipmentSlots, template) ? catalog.equipmentSlots[template] : undefined;
+}
+
+export function augmentItemKind(item: AugmentableItem): "schematic" | "clothing" | "weapon" | "other" | "shield" | "powerPack" | "vehiclePsu" {
   const text = itemText(item);
   const category = String(item.category || "").toLowerCase();
   const source = String(item.source || "").toLowerCase();
   if (category === "schematics" || source === "schematics" || /_schematic$/i.test(text) || /schematic$/i.test(text)) return "schematic";
+  const equipment = equipmentAugmentProfile(item);
+  if (equipment) return equipment.kind;
   if (
     category === "clothing" ||
     source === "clothing" ||
@@ -61,6 +69,8 @@ export function augmentItemKind(item: AugmentableItem): "schematic" | "clothing"
 }
 
 function inferItemTags(item: AugmentableItem) {
+  const equipment = equipmentAugmentProfile(item);
+  if (equipment) return [equipment.tag];
   const nameTags = namedItemTags.get(normalizeName(itemDisplayName(item)));
   if (nameTags?.length) return nameTags;
   for (const value of [item.templateId, item.template_id, item.itemId, item.id]) {
@@ -71,13 +81,23 @@ function inferItemTags(item: AugmentableItem) {
 }
 
 export function augmentLimitForItem(item: AugmentableItem) {
-  return augmentItemKind(item) === "clothing" ? 2 : 3;
+  return equipmentAugmentProfile(item)?.slots ?? (augmentItemKind(item) === "clothing" ? 2 : 3);
 }
 
 export function itemCanUseAugments(item: AugmentableItem) {
   const kind = augmentItemKind(item);
-  if (kind !== "clothing" && kind !== "weapon") return false;
+  if (kind === "schematic" || kind === "other") return false;
   return inferItemTags(item).length > 0;
+}
+
+// Why the picker offers no augments for a garment or weapon of the item catalog: it is not in the augment compatibility
+// data. Empty for every other item (an augment, a building, a resource, a schematic ...), whose names can look like
+// gear but which was never meant to have an augment picker, and empty when augments are offered.
+export function augmentUnavailableReason(item: AugmentableItem) {
+  if (!["weapons", "clothing"].includes(String(item.source || "").toLowerCase())) return "";
+  const kind = augmentItemKind(item);
+  if (kind === "schematic" || kind === "other" || itemCanUseAugments(item)) return "";
+  return "No augments are offered: this item is not in the augment compatibility data.";
 }
 
 function tagsMatch(itemTags: string[], augmentTags: string[]) {
@@ -101,12 +121,23 @@ function normalizeAugmentGrade(value: unknown) {
   return Math.max(1, Math.min(5, Math.trunc(parsed)));
 }
 
-export function augmentEffectSummary(augmentId: string, grade: unknown = 5) {
+// Augments added with Blood and Ice carry the game's MinQualityLevel and key their effects by quality (grade),
+// so a grade below the minimum cannot exist and is shown (and written) as the minimum. Older entries have no
+// minQuality and keep their Method grade index.
+export function augmentMinQuality(augmentId: string) {
+  const minimum = Number(catalog.augments[augmentId]?.minQuality);
+  return Number.isFinite(minimum) && minimum > 1 ? Math.min(5, Math.trunc(minimum)) : 1;
+}
+
+function augmentGradeEffects(augmentId: string, grade: unknown) {
   const entry = catalog.augments[augmentId];
-  if (!entry) return "";
-  const normalizedGrade = String(normalizeAugmentGrade(grade));
-  const gradeEffects = entry.gradeEffects?.[normalizedGrade] || entry.gradeEffects?.["5"] || entry.effectSummary?.split("; ") || [];
-  return formatPerfectEffects(gradeEffects).map((effect) => effect.text).join("; ");
+  if (!entry) return [];
+  const normalizedGrade = String(Math.max(normalizeAugmentGrade(grade), augmentMinQuality(augmentId)));
+  return entry.gradeEffects?.[normalizedGrade] || entry.gradeEffects?.["5"] || entry.effectSummary?.split("; ") || [];
+}
+
+export function augmentEffectSummary(augmentId: string, grade: unknown = 5) {
+  return formatPerfectEffects(augmentGradeEffects(augmentId, grade)).map((effect) => effect.text).join("; ");
 }
 
 function numericValue(value: string) {
@@ -131,7 +162,9 @@ function effectTone(label: string, value: string): "positive" | "negative" | "ne
   const number = numericValue(value);
   if (!Number.isFinite(number) || number === 0) return "neutral";
   const normalized = label.toLowerCase();
-  const lowerIsBetter = /consumption|cost|recoil|spread|weight|volume|cooldown|delay|heat|overheat|durability loss|threat|detection/.test(normalized);
+  // A bigger vehicle cargo volume or heat buffer is the good direction, unlike weapon volume or heat gain.
+  if (/inventory (volume|slots)|max heat|heat loss/.test(normalized)) return number > 0 ? "positive" : "negative";
+  const lowerIsBetter = /consumption|cost|recoil|spread|weight|volume|cooldown|delay|heat gain|overheat|durability loss|deterioration|drain|refresh time|threat|detection/.test(normalized);
   const higherIsBetter = /damage|armor|resist|resistance|mitigation|health|clip|magazine|capacity|range|speed|rate|reload|stamina|max|yield|healing|regen|regeneration|shield/.test(normalized);
   if (lowerIsBetter) return number < 0 ? "positive" : "negative";
   if (higherIsBetter) return number > 0 ? "positive" : "negative";
@@ -150,11 +183,7 @@ function formatPerfectEffects(effects: string[]): AugmentEffect[] {
 }
 
 export function augmentOptionEffects(augmentId: string, grade: unknown = 5) {
-  const entry = catalog.augments[augmentId];
-  if (!entry) return [];
-  const normalizedGrade = String(normalizeAugmentGrade(grade));
-  const gradeEffects = entry.gradeEffects?.[normalizedGrade] || entry.gradeEffects?.["5"] || entry.effectSummary?.split("; ") || [];
-  return formatPerfectEffects(gradeEffects);
+  return formatPerfectEffects(augmentGradeEffects(augmentId, grade));
 }
 
 export function formatAugmentOptions(options: AugmentOption[], grade: unknown = 5) {
@@ -163,4 +192,9 @@ export function formatAugmentOptions(options: AugmentOption[], grade: unknown = 
     const summary = effects.map((effect) => effect.text).join("; ");
     return { ...option, displayName: summary ? `${option.name} (${summary})` : option.name, effects };
   });
+}
+
+export function vehiclePsuAugmentOptions(item: AugmentableItem, grade: number) {
+  const options = Object.entries(catalog.augments).map(([id, augment]) => ({ id, name: augment.name }));
+  return formatAugmentOptions(filterAugmentsForItem(item, options), grade);
 }

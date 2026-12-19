@@ -95,6 +95,71 @@ describe("BotItemsTab", () => {
     expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
   });
 
+  it("filters by content pack and flags items whose pack is off", async () => {
+    const row = { category: "weapons", qualityLevel: 0, price: 100, listings: 2, enabled: true, overridden: false, isNew: false, unsafe: false };
+    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
+      capabilities: { exchangeMarket: true },
+      contentPacks: [{ id: "1.6.0", label: "Polar Cap (1.6.0)", items: 1, enabled: false }],
+      rows: [
+        { ...row, templateId: "Old", displayName: "Old Gun", content: "" },
+        { ...row, templateId: "Polar", displayName: "Polar Gun", content: "1.6.0" }
+      ]
+    });
+    render(<BotItemsTab onError={vi.fn()} />);
+
+    const polar = (await screen.findByText("Polar Gun")).closest("tr")!;
+    expect(within(polar).getByText("Polar Cap (1.6.0) — Off")).toBeInTheDocument();
+    expect(within(screen.getByText("Old Gun").closest("tr")!).queryByText(/Polar Cap/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Content" }), { target: { value: "1.6.0" } });
+    expect(screen.queryByText("Old Gun")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Disable Matches" }));
+    expect(screen.getByLabelText("Polar Gun On")).not.toBeChecked();
+    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Content" }), { target: { value: "base" } });
+    expect(screen.getByLabelText("Old Gun On")).toBeChecked();
+    expect(screen.queryByText("Polar Gun")).not.toBeInTheDocument();
+  });
+
+  it("tags vendor-only schematics and lets them be switched on", async () => {
+    const row = { category: "schematics", qualityLevel: 1, price: 100, listings: 2, overridden: false, isNew: false, unsafe: false };
+    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
+      capabilities: { exchangeMarket: true },
+      rows: [
+        { ...row, templateId: "Vendor", displayName: "Vendor Schematic", enabled: false, vendorOnly: true },
+        { ...row, templateId: "Plain", displayName: "Plain Schematic", enabled: true }
+      ]
+    });
+    render(<BotItemsTab onError={vi.fn()} />);
+
+    const vendor = (await screen.findByText("Vendor Schematic")).closest("tr")!;
+    expect(within(vendor).getByText("Vendor-Only")).toBeInTheDocument();
+    expect(within(screen.getByText("Plain Schematic").closest("tr")!).queryByText("Vendor-Only")).not.toBeInTheDocument();
+    const toggle = screen.getByLabelText("Vendor Schematic On");
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
+  });
+
+  it("reloads when refreshKey changes and keeps unsaved edits", async () => {
+    const { rerender } = render(<BotItemsTab onError={vi.fn()} refreshKey={0} />);
+    fireEvent.click(await screen.findByLabelText("Test Weapon On"));
+    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
+
+    rerender(<BotItemsTab onError={vi.fn()} refreshKey={1} />);
+    expect(await screen.findByLabelText("Test Weapon On")).not.toBeChecked();
+    expect(marketBotItemsApi.list).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
+  });
+
+  it("hides the Content filter when the plan has no content packs", async () => {
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Test Weapon");
+    expect(screen.queryByRole("combobox", { name: "Content" })).not.toBeInTheDocument();
+  });
+
   it("sorts every Bot Items page by the selected column and direction", async () => {
     vi.mocked(marketBotItemsApi.list).mockResolvedValue({
       capabilities: { exchangeMarket: true },

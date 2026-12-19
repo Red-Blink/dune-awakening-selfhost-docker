@@ -1,8 +1,13 @@
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { readJournalRows, readJournalRowsSince } from "./jsonlJournal.js";
 
-const MAX_ROWS = 500;
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_ROWS = 5000; // Shared with runtime/scripts/restart-history.sh.
+const DEFAULT_REPO = fileURLToPath(new URL("../../../../", import.meta.url));
+const execFileAsync = promisify(execFile);
 
 export function restartDescriptor(operation, payload = {}) {
   if (operation === "restartAll" || payload.restartMode === "stack") {
@@ -10,6 +15,9 @@ export function restartDescriptor(operation, payload = {}) {
   }
   if (operation === "sietchesRestart") {
     return { scope: "map", target: payload.restartLabel || payload.mapLabel || `Sietch Partition ${payload.partitionId}`, map: "Survival_1", partitionId: String(payload.partitionId || ""), reason: "Sietch restart" };
+  }
+  if (operation === "mapsRespawn" && String(payload.target || "").trim().toLowerCase() === "polarcap_1") {
+    return { scope: "map", target: "All Polar Sink Worlds", map: "PolarCap_1", partitionId: "", reason: restartReason(operation) };
   }
   if (operation === "mapsRespawn" || payload.restartMode === "respawn") {
     return { scope: "map", target: payload.restartLabel || payload.map || `Partition ${payload.target}`, map: String(payload.map || ""), partitionId: String(payload.partitionId || payload.target || ""), reason: restartReason(operation) };
@@ -35,26 +43,43 @@ export function recordTaskRestart(config, task, payload = {}) {
     source: "Console",
     result: task.status === "succeeded" ? "Succeeded" : "Failed"
   };
-  appendRestartHistory(config.restartHistoryFile, row);
+  appendRestartHistory(config.restartHistoryFile, row, config.repoRoot);
   return row;
 }
 
-export function appendRestartHistory(file, row) {
-  mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(normalizeRow(row))}\n`, { mode: 0o600 });
-  try { chmodSync(file, 0o600); } catch {}
-  if (statSync(file).size <= MAX_FILE_BYTES) return;
-  const rows = readRows(file).slice(-MAX_ROWS);
-  const temp = `${file}.tmp-${process.pid}`;
-  writeFileSync(temp, rows.map((entry) => JSON.stringify(entry)).join("\n") + (rows.length ? "\n" : ""), { mode: 0o600 });
-  renameSync(temp, file);
+function historyCommand(file, repoRoot, args) {
+  const script = resolve(repoRoot || DEFAULT_REPO, "runtime/scripts/restart-history.sh");
+  return ["bash", [existsSync(script) ? script : resolve(DEFAULT_REPO, "runtime/scripts/restart-history.sh"), ...args], {
+    env: { ...process.env, DUNE_RESTART_HISTORY_FILE: resolve(file) }, timeout: 7000
+  }];
 }
 
-export function readRestartHistory(config, { limit = 100 } = {}) {
+export function appendRestartHistory(file, row, repoRoot) {
+  try {
+    execFileSync(...historyCommand(file, repoRoot, ["append", JSON.stringify(normalizeRow(row))]));
+  } catch (error) {
+    throw new Error(error.stderr?.toString().trim() || "Could not update the restart history file.");
+  }
+}
+
+export async function clearRestartHistory(config) {
+  try {
+    await execFileAsync(...historyCommand(config.restartHistoryFile, config.repoRoot, ["clear"]));
+  } catch (error) {
+    throw new Error(error.stderr?.toString().trim() || "Could not clear the restart history file.");
+  }
+}
+
+export function readRestartHistory(config, { limit = 100, page = 1, scope = "all" } = {}) {
   const allRows = readRows(config.restartHistoryFile).slice(-MAX_ROWS).reverse();
-  const rows = allRows.slice(0, Math.max(1, Math.min(MAX_ROWS, Number(limit) || 100)));
+  const filtered = scope === "all" ? allRows : allRows.filter((row) => row.scope === scope);
+  const pageSize = Math.max(1, Math.min(MAX_ROWS, Math.trunc(Number(limit)) || 100));
+  const currentPage = Math.min(Math.max(1, Math.trunc(Number(page)) || 1), Math.max(1, Math.ceil(filtered.length / pageSize)));
   return {
-    rows,
+    rows: filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    total: filtered.length,
+    page: currentPage,
+    pageSize,
     lastBattlegroupRestart: allRows.find((row) => row.scope === "battlegroup" && row.result === "Succeeded") || null
   };
 }
@@ -63,37 +88,13 @@ function restartRowKey(row) {
   return `${row.id}|${row.finishedAt}`;
 }
 
-// Incremental reader for consumers that follow the journal (webhooks). The
-// shell scripts append from outside this process, so following the file is
-// the one mechanism that sees every restart. The cursor holds the last row's
-// key plus the file's size and mtime: an unchanged file is not re-read, and a
-// trim (appendRestartHistory rewrites the newest MAX_ROWS in place) is handled
-// by locating the last key rather than a byte offset. A first call returns no
-// rows, so a new consumer never replays history.
+// Incremental reader for webhooks; see readJournalRowsSince (jsonlJournal.js).
 export function readRestartRowsSince(file, cursor = {}, { maxRows = 20 } = {}) {
-  let size = 0;
-  let mtimeMs = 0;
-  try { ({ size, mtimeMs } = statSync(file)); } catch {}
-  if (typeof cursor.lastKey === "string" && cursor.size === size && cursor.mtimeMs === mtimeMs) return { rows: [], cursor };
-  const all = readRows(file);
-  const next = { lastKey: all.length ? restartRowKey(all[all.length - 1]) : "", size, mtimeMs };
-  if (typeof cursor.lastKey !== "string") return { rows: [], cursor: next };
-  let rows = all;
-  if (cursor.lastKey) {
-    const index = all.findLastIndex((row) => restartRowKey(row) === cursor.lastKey);
-    // A long outage may outlast journal retention. Recover the newest
-    // retained rows; avoid replaying older entries from a restored journal.
-    const cutoff = Date.parse(cursor.lastKey.slice(cursor.lastKey.lastIndexOf("|") + 1));
-    rows = index >= 0 ? all.slice(index + 1) : all.filter(row => Date.parse(row.finishedAt) >= cutoff);
-  }
-  return { rows: rows.slice(-maxRows), cursor: next };
+  return readJournalRowsSince(file, cursor, { normalize: normalizeRow, keyOf: restartRowKey, timeOf: (row) => row.finishedAt, maxRows });
 }
 
 function readRows(file) {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).flatMap((line) => {
-    try { return [normalizeRow(JSON.parse(line))]; } catch { return []; }
-  });
+  return readJournalRows(file, normalizeRow);
 }
 
 function normalizeRow(row = {}) {

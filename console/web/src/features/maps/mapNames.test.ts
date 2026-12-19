@@ -20,10 +20,17 @@ describe("map friendly names", () => {
     ["CB_Dungeon_OldCarthag", "Ruins of Old Carthag"],
     ["CB_Halloween_Event_Shipwreck_01", "Wreck of the Hieronymus"],
     ["Halloween2026Shipwreck", "Wreck of the Hieronymus"],
-    ["Story_Faction_Outpost_Hark", "Arsunt Garrison (Harkonnen)"]
+    ["Story_Faction_Outpost_Hark", "Arsunt Garrison (Harkonnen)"],
+    ["SietchTabr", "Sietch Tabr"],
+    ["Standalone_Story_SietchTabr", "Sietch Tabr"]
   ])("maps %s to %s", (mapId, displayName) => {
     expect(friendlyMapName(mapId)).toBe(displayName);
     expect(hasFriendlyMapName(mapId)).toBe(true);
+  });
+
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])("does not resolve the inherited property %s", (mapId) => {
+    expect(friendlyMapName(mapId)).toBe(mapId);
+    expect(hasFriendlyMapName(mapId)).toBe(false);
   });
 
   it("matches IDs case-insensitively and preserves unknown IDs", () => {

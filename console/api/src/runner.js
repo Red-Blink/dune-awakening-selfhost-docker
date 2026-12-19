@@ -1,4 +1,6 @@
+import { readOutputLines } from "./redact.js";
 import { spawn } from "node:child_process";
+import { isIPv4 } from "node:net";
 import { existsSync } from "node:fs";
 import { redact } from "./redact.js";
 
@@ -32,6 +34,7 @@ const simpleOperations = {
   networkBindFix: ["network", "fix"],
   storageCleanupImages: ["storage", "cleanup", "--unused-images"],
   storageCleanupBuildCache: ["storage", "cleanup", "--build-cache"],
+  storageCleanupAutomatic: ["storage", "cleanup-automatic"],
   start: ["start"],
   stop: ["stop"],
   updateCheck: ["update", "check"],
@@ -118,6 +121,13 @@ export function buildDuneArgs(operation, payload = {}) {
         const args = ["config", "server-settings"];
         if (payload.title !== undefined) args.push("--title", validateServerTitle(payload.title));
         if (payload.mode !== undefined) args.push("--mode", validateServerMode(payload.mode));
+        if (payload.localIp !== undefined) {
+          if (validateServerMode(payload.mode) !== "local" ||
+              (payload.localIp !== "auto" && (typeof payload.localIp !== "string" || !isIPv4(payload.localIp)))) {
+            throw new Error("Select Automatic or a local IPv4 address in Local mode.");
+          }
+          args.push("--local-ip", payload.localIp);
+        }
         if (args.length === 2) throw new Error("No server configuration changes were provided");
         args.push("--yes");
         return args;
@@ -134,7 +144,8 @@ export function buildDuneArgs(operation, payload = {}) {
       return ["logs", validateServiceName(payload.service)];
     case "backupRestore":
       {
-        const args = ["db", "restore", validateBackupName(payload.backup), "--no-safety-backup"];
+        // Keep the CLI's pre-restore safety backup for populated worlds.
+        const args = ["db", "restore", validateBackupName(payload.backup)];
         if (payload.identityMode !== undefined) {
           if (payload.identityMode === "adopt-backup") args.push("--adopt-backup-battlegroup");
           else if (payload.identityMode === "keep-current") args.push("--keep-current-battlegroup");
@@ -172,22 +183,23 @@ export function buildDuneArgs(operation, payload = {}) {
         return args;
       }
     case "backupSystemAutoEnable":
-    case "backupSystemAutoDisable":
+    case "backupSystemAutoDisable": {
+      const diagnosticArgs = payload.includeDiagnosticLogs === undefined ? [] : [payload.includeDiagnosticLogs === true ? "1" : "0"];
       // A bare disable ({ enabled: false } from an API client) keeps the saved
       // policy rather than resetting it to the defaults below.
       if (operation === "backupSystemAutoDisable" && payload.time == null && payload.intervalHours == null && payload.keep == null) {
-        return ["db", "auto-system", "disable"];
+        return ["db", "auto-system", "disable", ...(diagnosticArgs.length ? ["", "", "", ...diagnosticArgs] : [])];
       }
-      // Otherwise all three explicit: omitted CLI arguments keep the saved
-      // policy, which would drop edits saved while the schedule is off.
       return [
         "db",
         "auto-system",
         operation === "backupSystemAutoEnable" ? "enable" : "disable",
         validateUpdateTime(payload.time || "04:30"),
         String(validateInteger(payload.intervalHours ?? 24, 1, 168)),
-        String(validateInteger(payload.keep ?? 7, 1, 365))
+        String(validateInteger(payload.keep ?? 7, 1, 365)),
+        ...diagnosticArgs
       ];
+    }
     case "backupAutoRetention":
       return ["db", "auto", "retention", String(validateInteger(payload.retentionDays, 0, 3650))];
     case "updateAutoEnable":
@@ -262,16 +274,24 @@ export function buildDuneArgs(operation, payload = {}) {
       return payload.map ? ["maps", "mode", validateMapName(payload.map)] : ["maps", "mode"];
     case "mapsSetMode":
       return ["maps", "set", validateMapName(payload.map), validateMapMode(payload.mode)];
+    case "mapsSetIdleDelay":
+      return ["maps", "set-idle-delay", validateMapName(payload.map), payload.idleSeconds === null ? "default" : String(payload.idleSeconds)];
     case "mapsApplySettings":
       return ["true"];
     case "mapsReconcile":
       return ["maps", "reconcile"];
     case "mapsRespawn":
-      // Composite: taskOperations expands this into mapsDespawn + mapsSpawn, so
+      // Composite: taskOperations expands this into the restart steps, so
       // these argv never run. The validate call is the point -- it lets the route
       // reject a bad target before a task is created.
       validateMapOrPartition(payload.target);
       return ["true"];
+    case "mapsRunningPolarWorlds":
+      return ["maps", "running-polar-worlds"];
+    case "mapsSpawnPolarWorld":
+      return ["maps", "spawn-polar-world", validatePartitionId(payload.target)];
+    case "mapsWaitPolarWorld":
+      return ["maps", "wait-polar-world", validatePartitionId(payload.target)];
     case "mapsSpawn":
       return ["spawn", validateMapOrPartition(payload.target)];
     case "mapsDespawn":
@@ -306,8 +326,24 @@ export function buildDuneArgs(operation, payload = {}) {
       return ["sietches", "dimensions", validateMapName(payload.map), "--active-only"];
     case "sietchesDimensionIds":
       return ["sietches", "dimensions", validateMapName(payload.map), "--active-only", "--ids"];
-    case "sietchesSetMax":
-      return ["sietches", "set-max", validateMapName(payload.map), String(validateInteger(payload.count, 1, 64))];
+    case "sietchesSetMax": {
+      const map = validateMapName(payload.map);
+      const count = validateInteger(payload.count, 1, 64);
+      const args = ["sietches", "set-max", map, String(count)];
+      if (payload.combatModes === undefined) return args;
+      if (map !== "PolarCap_1" || !Array.isArray(payload.combatModes) || payload.combatModes.length > count) {
+        throw new Error("Invalid Polar Sink combat modes.");
+      }
+      const worlds = new Set();
+      for (const { world, mode } of payload.combatModes) {
+        if (!Number.isInteger(world) || world < 1 || world > count || worlds.has(world) || !["pve", "pvp"].includes(mode)) {
+          throw new Error("Select one combat mode per Polar Sink world.");
+        }
+        worlds.add(world);
+        args.push(`${world}:${mode}`);
+      }
+      return args;
+    }
     case "sietchesSetActive":
       return ["sietches", "set-active", validateMapName(payload.map), String(validateInteger(payload.count, 1, 64))];
     case "sietchesSetDisplay":
@@ -331,6 +367,12 @@ export function buildDuneArgs(operation, payload = {}) {
     case "deepdesertAction":
       if (payload.instances !== undefined) {
         const instances = validateInteger(payload.instances, 1, 3);
+        if (payload.singleRole !== undefined) {
+          const role = String(payload.singleRole).toLowerCase();
+          if (instances !== 1 || !["pve", "pvp"].includes(role)) throw new Error("Single Deep Desert role requires one instance and pve or pvp");
+          const from = validateInteger(payload.fromInstances, 1, 3);
+          return ["deepdesert", "layout", "set", "1", "--single-role", role, "--from-count", String(from), "--yes", "--force"];
+        }
         const thirdRole = String(payload.thirdRole || "pve").toLowerCase();
         if (!["pve", "pvp"].includes(thirdRole)) throw new Error("Third Deep Desert role must be pve or pvp");
         return ["deepdesert", "layout", "set", String(instances), "--third-role", thirdRole, "--yes", "--force"];
@@ -454,28 +496,28 @@ export function runDune(config, args, options = {}) {
       cwd: config.repoRoot,
       shell: false,
       detached: true,
-      env: { ...process.env, ...(options.env || {}), DUNE_ADMIN_ASSUME_YES: "1", DUNE_DB_ASSUME_YES: "1", DUNE_MEMORY_ASSUME_YES: "1" }
+      // DUNE_MAP_EVENT_SOURCE: map starts/stops caused by a Console action are
+      // journaled as "Console" for webhooks (runtime/scripts/map-instance-history.sh).
+      env: { ...process.env, DUNE_MAP_EVENT_SOURCE: "Console", ...(options.env || {}), DUNE_ADMIN_ASSUME_YES: "1", DUNE_DB_ASSUME_YES: "1", DUNE_MEMORY_ASSUME_YES: "1" }
     });
     const timeout = setTimeout(() => killProcessTree(child), options.timeoutMs || config.commandTimeoutMs);
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      const text = options.redactOutput === false ? chunk.toString() : redact(chunk.toString());
+    readOutputLines(child.stdout, text => {
       stdout = appendBoundedOutput(stdout, text);
       options.onLine?.(text, "stdout");
-    });
-    child.stderr.on("data", (chunk) => {
-      const text = options.redactOutput === false ? chunk.toString() : redact(chunk.toString());
+    }, options.redactOutput === false ? text => text : redact);
+    readOutputLines(child.stderr, text => {
       stderr = appendBoundedOutput(stderr, text);
       options.onLine?.(text, "stderr");
-    });
+    }, options.redactOutput === false ? text => text : redact);
     child.on("error", reject);
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
       const result = { code, signal, stdout, stderr, args: commandArgs };
       const allowedExitCodes = options.allowedExitCodes || [0];
       if (allowedExitCodes.includes(code)) resolve(result);
-      else reject(Object.assign(new Error(`dune ${args.join(" ")} failed with exit ${code}`), result));
+      else reject(Object.assign(new Error(`dune ${args[0]} failed with exit ${code}`), result));
     });
   });
 }
@@ -516,13 +558,11 @@ export function runDockerLogs(service, options = {}) {
     const captureOutput = options.captureOutput !== false;
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      const text = redact(chunk.toString());
+    readOutputLines(child.stdout, text => {
       if (captureOutput) stdout = appendBoundedOutput(stdout, text);
       options.onLine?.(text, "stdout");
     });
-    child.stderr.on("data", (chunk) => {
-      const text = redact(chunk.toString());
+    readOutputLines(child.stderr, text => {
       if (captureOutput) stderr = appendBoundedOutput(stderr, text);
       options.onLine?.(text, "stderr");
     });
@@ -582,8 +622,8 @@ export function runDockerCurrentGameLog(service, options = {}) {
     const timeout = setTimeout(stop, options.timeoutMs || 5000);
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => { stdout = appendBoundedOutput(stdout, redact(chunk.toString())); });
-    child.stderr.on("data", (chunk) => { stderr = appendBoundedOutput(stderr, redact(chunk.toString())); });
+    readOutputLines(child.stdout, text => { stdout = appendBoundedOutput(stdout, text); });
+    readOutputLines(child.stderr, text => { stderr = appendBoundedOutput(stderr, text); });
     child.on("error", reject);
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
@@ -657,7 +697,7 @@ function validateServerTitle(value) {
   const raw = String(value || "").trim();
   if (!raw) throw new Error("Server title cannot be empty");
   if (raw.length > 80) throw new Error("Server title must be 80 characters or fewer");
-  if (/[\r\n]/.test(raw)) throw new Error("Server title cannot contain line breaks");
+  if (/[\x00-\x1f\x7f]/.test(raw)) throw new Error("Server title cannot contain line breaks");
   return raw;
 }
 
@@ -667,9 +707,9 @@ function validateServerMode(value) {
   throw new Error("Server mode must be public or local");
 }
 
-function validatePlayerId(value) {
+export function validatePlayerId(value, { allowWildcard = true } = {}) {
   const raw = String(value || "");
-  if (raw === "*" || /^[A-Za-z0-9_:#.-]{1,128}$/.test(raw)) return raw;
+  if ((allowWildcard && raw === "*") || /^[A-Za-z0-9_:#][A-Za-z0-9_:#.-]{0,127}$/.test(raw)) return raw;
   throw new Error("Invalid player id");
 }
 
@@ -709,7 +749,7 @@ function validateItemName(value) {
 
 function validateItemId(value) {
   const raw = String(value || "").trim();
-  if (/^[A-Za-z0-9_./:-]{1,240}$/.test(raw)) return raw;
+  if (/^[A-Za-z0-9_./:&-]{1,240}$/.test(raw)) return raw;
   throw new Error("Invalid item id");
 }
 
@@ -743,7 +783,8 @@ function validateVehicleId(value) {
   throw new Error("Invalid vehicle id");
 }
 
-function validateVehicleTemplate(value) {
+// Exported so the vehicle catalog test checks every template against this rule itself.
+export function validateVehicleTemplate(value) {
   const raw = String(value || "").trim();
   if (/^[A-Za-z0-9_./:-]{1,160}$/.test(raw)) return raw;
   throw new Error("Invalid vehicle template");
@@ -808,7 +849,7 @@ function validateDisplayName(value) {
 
 function validateSietchPassword(value) {
   const raw = String(value || "");
-  if (raw.length <= 80 && !/[\r\n\t]/.test(raw)) return raw;
+  if (raw.length <= 80 && !/[\x00-\x1f\x7f\x85\u2028\u2029]/.test(raw) && raw !== "<redacted>") return raw;
   throw new Error("Invalid sietch password");
 }
 

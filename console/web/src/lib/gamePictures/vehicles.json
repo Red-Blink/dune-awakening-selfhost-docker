@@ -1,0 +1,52 @@
+{
+  "Scout Ornithopter": {
+    "texture": "T_UI_IconVehCHOrniLightR_D",
+    "file": "vehicles/T_UI_IconVehCHOrniLightR_D.png",
+    "source": "DA_GRP_LightOrniPack"
+  },
+  "Assault Ornithopter": {
+    "texture": "T_UI_IconVehCHOrniMediumR_D",
+    "file": "vehicles/T_UI_IconVehCHOrniMediumR_D.png",
+    "source": "DA_GRP_T6MediumOrnithopter"
+  },
+  "Carrier Ornithopter": {
+    "texture": "T_UI_IconVehCHOrniTransportR_D",
+    "file": "vehicles/T_UI_IconVehCHOrniTransportR_D.png",
+    "source": "DA_GRP_TransportOrnithopter"
+  },
+  "Sandcrawler": {
+    "texture": "T_UI_IconVehCHSandCrawlerR_D",
+    "file": "vehicles/T_UI_IconVehCHSandCrawlerR_D.png",
+    "source": "DA_GRP_Sandcrawler"
+  },
+  "Sandbike": {
+    "texture": "T_UI_IconVehCHSandBikeR_D",
+    "file": "vehicles/T_UI_IconVehCHSandBikeR_D.png",
+    "source": "DA_GRP_Sandbike2"
+  },
+  "Buggy": {
+    "texture": "T_UI_IconVehCHBuggyR_D",
+    "file": "vehicles/T_UI_IconVehCHBuggyR_D.png",
+    "source": "DA_GRP_Buggy4"
+  },
+  "Battle Tank": {
+    "texture": "T_UI_IconVehCHTankR_D",
+    "file": "vehicles/T_UI_IconVehCHTankR_D.png",
+    "source": "DA_GRP_Tank"
+  },
+  "BP_TreadWheel": {
+    "texture": "T_UI_IconVehOETreadwheelR_D",
+    "file": "vehicles/T_UI_IconVehOETreadwheelR_D.png",
+    "source": "DA_GRP_Treadwheel4"
+  },
+  "BP_ContainerVehicle": {
+    "texture": "item picture",
+    "file": "items/ContainerVehicle.png",
+    "source": "item ContainerVehicle"
+  },
+  "BP_WaterContainerVehicle": {
+    "texture": "item picture",
+    "file": "items/WaterContainerVehicle.png",
+    "source": "item WaterContainerVehicle"
+  }
+}

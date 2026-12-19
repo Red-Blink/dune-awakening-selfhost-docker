@@ -1,0 +1,27 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New to Dune Docker? Check the [Linux](https://docs.dunedocker.app/getting-started/installation) or [Windows](https://docs.dunedocker.app/getting-started/install-dune-docker-on-windows) guide, or try these [troubleshooting tips](https://docs.dunedocker.app/operations/troubleshooting).
+        If a reply solves your problem, mark it as the answer so other admins can find it.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with?
+      description: Tell us what you're trying to do, what happened and what you've tried so far.
+      placeholder: I can join my server from home, but my friends time out. Where should I look first?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Server setup
+      description: Include your host OS and Console version if you know them.
+      placeholder: Ubuntu 24.04 with Docker Engine, or Windows 11 with WSL2
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: This is public. Remove passwords, tokens, IP addresses and player details from logs and screenshots. Never upload your .env file or a database backup.
+      placeholder: Paste just the lines around the error.
+      render: text

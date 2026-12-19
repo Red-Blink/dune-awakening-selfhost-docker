@@ -4,7 +4,7 @@
 
 The console API runs Market Bot reseed and buyback schedules in the background.
 No browser page or addon needs to remain open. Market Bot is managed from
-**Exchange > Bot** and uses the **active** seed plan (the bundled
+the robot-icon button on the Exchange page, which opens the **Market Bot** dialog, and uses the **active** seed plan (the bundled
 `runtime/data/market-seed-plan.json` by default, or an operator-named custom
 plan under `runtime/generated/market-bot/plans/`).
 
@@ -52,7 +52,7 @@ The console stores owner-only, atomically written schedules at:
   5 days, 20 most recent). The scheduler prunes expired batches at most hourly,
   even when buyback is disabled. Appends also drop expired batches.
 - `runtime/generated/market-bot/plans.json` (active plan id and named-plan index)
-- `runtime/generated/market-bot/settings.json` (bot-wide settings; currently `safetyBackups`, default on)
+- `runtime/generated/market-bot/settings.json` (bot-wide settings: `safetyBackups`, default on, `contentPacks`, default none, and `vendorOnlyBuyback`, default off)
 - `runtime/generated/market-bot/plans/<id>.json` (custom CSV-backed seed lists)
 
 The schedules are `source: "console"`. If the console was down when a run came due, it

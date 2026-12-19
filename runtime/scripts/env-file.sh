@@ -59,6 +59,7 @@ set_env_file_value() {
   local file="$1"
   local key="$2"
   local value="$3"
+  [[ $key =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ && $value != *[[:cntrl:]]* ]] || return 1
   local mode="${4:-644}"
   local style="${5:-plain}"
   local dir base lock tmp lock_fd existing_owner
@@ -94,23 +95,22 @@ set_env_file_value() {
     : > "$file"
   fi
   tmp="$(mktemp "$dir/.${base}.XXXXXX")"
-  if ! awk -F= -v key="$key" -v value="$value" -v style="$style" '
-    function rendered(v) {
-      if (style == "quoted") {
-        gsub(/"/, "\\\"", v)
-        return "\"" v "\""
-      }
-      return v
-    }
-    BEGIN { found = 0 }
+  if [[ $style == quoted ]]; then
+    value=${value//\\/\\\\}
+    value=${value//\"/\\\"}
+    value=${value//\$/\\\$}
+    value="\"$value\""
+  fi
+  if ! DUNE_LITERAL_VALUE="$value" awk -F= -v key="$key" '
+    BEGIN { found = 0; value = ENVIRON["DUNE_LITERAL_VALUE"] }
     $1 == key {
-      print key "=" rendered(value)
+      print key "=" value
       found = 1
       next
     }
     { print }
     END {
-      if (!found) print key "=" rendered(value)
+      if (!found) print key "=" value
     }
   ' "$file" > "$tmp"; then
     rm -f "$tmp"

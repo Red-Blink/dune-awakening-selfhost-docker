@@ -1,6 +1,6 @@
 # Addon Runtime API
 
-**Status:** Current | **Last Updated:** September 2026
+**Status:** Current | **Last Updated:** December 2026
 
 The runtime API gives UI addons typed player data, addon-owned storage, durable
 reward delivery, and private player messages without granting direct access to
@@ -16,11 +16,18 @@ const result = await window.DuneAddon.request("players.summary.list");
 
 | Permission | Capability |
 | --- | --- |
-| `players:read` | Player summaries, identities, and supported progression data |
+| `players:read` | Player summaries, identities, and supported progression data (`players.summary.list`, `players.identity.list`, `players.progression.get`, `leadership.players.list`; also needed for player objects in `realtime.objects`) |
+| `ops:read` | Read-only operations data: `ops.health.summary`, `ops.health.summary.v2`, `ops.health.players`, `ops.health.farms`, `ops.health.containers`, `ops.activity.summary`, `ops.resources.summary`, `ops.combat.deaths`, `ops.economy.summary` |
+| `server:status` | Host hardware snapshot (`server.hardware.status`); see [Hardware Status](hardware-status.md) |
 | `files:addon-data` | Private persistent JSON storage scoped to the addon ID |
 | `rewards:grant` | Item, game XP, Intel, currency, and Building Sets rewards |
 | `players:message` | Queue a private in-game message for one player |
 | `realtime:read` | Read Realtime Data snapshots (sandworms, NPCs, vehicles, storms) from the optional position agent |
+
+Other manifest permissions (`database:read`, `database:write`,
+`admin:grant-items`, `server:restart`, `broadcast:send`, `scheduler:server`)
+are outside this typed API; see [Addon Item Grants](addon-item-grants.md) for
+`admin:grant-items`.
 
 Installing or updating an addon never approves a new permission automatically.
 The server owner must approve every requested permission.
@@ -31,7 +38,7 @@ Requires `realtime:read` (manifest: `"permissions": { "realtime": ["read"] }`). 
 MapViewer3D position agent must run on the host; see
 [Realtime Data](../console/realtime.md). Both actions are read-only snapshots; the
 bridge has no streaming channel, so poll at a modest rate (the bridge allows 60
-calls per minute per addon).
+calls per minute per addon and client IP, and 300 per minute across all addons).
 
 ### `realtime.health`
 
@@ -81,8 +88,9 @@ Journey interpretation; addons should not reproduce game-schema SQL.
 
 ## Addon-owned storage
 
-Requires `files:addon-data`. Keys may contain letters, numbers, dots, colons,
-underscores, and hyphens. Each value can contain up to 256 KiB of JSON; one
+Requires `files:addon-data`. Keys are 1-128 characters, start with a letter or
+number, and may contain letters, numbers, dots, colons, underscores, and
+hyphens. Each value can contain up to 256 KiB of JSON; one
 addon can store up to 2,000 keys or 8 MiB total.
 
 ```js
@@ -187,6 +195,50 @@ submitted a reward or message, the core owns its queue and continues processing
 it after the iframe closes or the Console restarts. Eligibility scans and
 season-rule evaluation remain the addon's responsibility; third-party
 JavaScript is not executed as an unrestricted server process.
+
+## Testing a local build
+
+Owners and administrators can preview an unpublished addon ZIP from
+**Addons → Enable Addon Testing**. It needs a signed-in browser session with the
+`addons:testing` permission: API keys are rejected, and the panel is unavailable
+when Console authentication is disabled. **Disable Testing** withdraws approval
+of the stored builds. Use only packages you trust.
+
+Upload a ZIP with `addon.json` at the root and the manifest's HTML entry file
+inside it. Review the build's preview permissions, then select **Approve & Open
+Preview**. The preview uses the Console's real typed read actions and private
+test storage:
+
+- Preview permissions are `players:read`, `ops:read`, `server:status`,
+  `realtime:read`, and `files:addon-data`, where the manifest requests them.
+  Other requested permissions are listed as **Unavailable in Preview**.
+- Only the read actions of those permissions and `addon.storage.*` are
+  available. Every other bridge action, including SQL, item grants, rewards,
+  player messages, and scheduler actions, returns HTTP 403. Test bridge calls
+  count against the bridge rate limits (60 per minute per browser session) and
+  are audited as `addons.testing.bridge`.
+- Test storage is kept per build under
+  `runtime/addons/testing/builds/<build id>/data/`, separate from any installed
+  addon's data, with the same limits as addon-owned storage.
+- The frame is sandboxed (`allow-scripts`, opaque origin). Scripts, styles,
+  images, fonts, and media load only from the build's own files, inline, or as
+  `data:`/`blob:` URLs where allowed. Network requests such as `fetch` and
+  WebSockets are blocked; data must come through the bridge.
+- A preview link expires after 15 minutes. Open the preview again to reload it.
+
+A ZIP may be up to 20 MB (less if `ADMIN_MAX_UPLOAD_BYTES` is lower), 80 MB
+expanded, and 2,000 entries; each HTML file up to 2 MB and `addon.json` up to
+64 KB. Unpacking must finish within 15 seconds. Entries need unique, safe
+relative paths; links and special files are rejected.
+
+**Replace Build** accepts another ZIP, including one with the same version
+number, and needs approval again. The Console
+keeps one current build and one previous build. **Restore Previous Build** swaps
+the two, so pressing it again goes back; each build keeps its own approval and
+its own test storage. **Remove Test Builds** deletes both test
+copies and their data. The Community Addons catalog and installed addons are
+independent of this panel. **Preview Diagnostics** shows recent frontend errors
+and rejected bridge calls from the open test build.
 
 ## Addon Removal
 

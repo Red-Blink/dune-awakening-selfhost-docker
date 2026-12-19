@@ -844,7 +844,7 @@ function normalizeAddonId(value) {
   return id;
 }
 
-function safeAddonRelativePath(value, name) {
+export function safeAddonRelativePath(value, name) {
   const text = stringField(value, name);
   const normalized = text.replaceAll("\\", "/");
   if (normalized.startsWith("/") || normalized.includes("\0")) throw new Error(`Addon ${name} is unsafe.`);

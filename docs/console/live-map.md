@@ -1,8 +1,8 @@
 # Live Map
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
-The Live Map panel renders Hagga Basin and The Deep Desert as pannable,
+The Live Map panel renders Hagga Basin, The Deep Desert and Polar Sink as pannable,
 zoomable square maps with real-time markers read directly from Postgres --
 players, vehicles, bases, storage, spice, resources, and points of interest.
 Nothing on this page polls the game server itself except the Coriolis seed
@@ -13,17 +13,93 @@ and is retained between live polls.
 
 The Deep Desert is not drawn from a picture: it is rendered from the game's own
 map meshes for the layout the current cycle selected, and can be tilted and
-turned. See [Rendered terrain](#rendered-terrain-deep-desert).
+turned. See [Rendered terrain](#rendered-terrain-deep-desert). Hagga Basin is a
+picture. See [The Hagga Basin picture](#the-hagga-basin-picture).
 
 See [API-REFERENCE.md](API-REFERENCE.md#live-map) for the endpoint contract.
 
 ## Map and partition selection
 
-The two **Choose Map** buttons switch between Hagga Basin and The Deep
-Desert. Each map's config (world bounds, image, default partition) lives in
-`LIVE_MAP_CONFIGS` in `duneDb.js`.
+The **Choose Map** buttons switch between Hagga Basin, The Deep Desert and,
+once the server runs it, Polar Sink. Each map's config (world bounds, image,
+default partition) lives in `LIVE_MAP_CONFIGS` in `duneDb.js`. A config with
+`requiresPartition: true` only gets a button once `world_partition` has a
+partition for it, so a map can be configured before a game update ships it.
 
-The **Partition** dropdown lists every Hagga Basin and Deep Desert partition
+### Polar Sink (game update 1.6.0)
+
+Polar Sink's entry was built from the 1.6.0 test client, ahead of the server
+release:
+
+- **Image:** `polar-sink.webp` (4096 px, shrunk from an 8192 px master) is
+  the ground with the level's own rocks, buildings, camps, gates and wreck
+  drawn on it from above. The ground is stitched from the level's
+  landscape HLOD colour bakes, `T_LANDSCAPE_heightmap_x*_y*_LOD1_Packed_D`
+  (512 px per tile). The tiles form a 10x10 grid over +/-254,000 uu; tile
+  (x, y) sits at column x, row 9 - y, and the inner 8x8 is the map square.
+  Holes in the landscape (cave mouths, transparent and black in the bakes)
+  are filled from the surrounding ground and darkened. Relief is hill shading
+  from the landscape heightmaps (`heightmap_x*_y*` sublevels; the first
+  512x512 BGRA8 block of each `.ubulk`, height in R/G), lit from the
+  north-west. Each tile is 4x4 subsections of 128 texels that repeat their
+  shared edge, so the repeats are dropped (509 vertices) or they show as a grid.
+- **Structures:** the static meshes placed in the PolarCap_1 levels, with the
+  132 terrain blocks (`BP_TerrainBlockActor`) expanded, drawn at 16 samples
+  per master pixel with the game's base colour textures and tints. Interiors,
+  pieces under 120 uu, loose rocks, scree, foliage and decals are left out, and
+  so is anything that runs under the ground. Colours are scaled per material
+  to the game's baked far copies (`SM_PROXY_*`, `T_PROXY_*`); wear,
+  dirt and frost layers are not reproduced, because the cooked shaders are not
+  readable. The wreck's hull takes one shared colour from those copies, with
+  the wear painted on its vertices and some of their staining.
+- **Ice shelf:** `polar-sink-ice-shelf.webp` (`iceShelfImage`) is a transparent
+  layer of the same extent, switched by **Ice Shelf** in the legend (on by
+  default). It is the level's own `SM_Env_Mineral_Polar_{Cliffs,Kitbash}_*`
+  placements seen from above, where they are higher than the terrain and the
+  structures, with the ice material's own normal maps for surface detail.
+  Pieces using a tundra rock material and the out-of-bounds `Vista`
+  scenery are left out. Pieces in the `heightmap_x*_y*` levels are tile-local,
+  so each tile's offset is added. Switch it off to see what is under the ice.
+- **Regions:** Ice Cap, Polar Tundra and Shakkad's Concession
+  (`polarSinkRegions.js`), outlined and named, switched by **Regions** in the
+  legend (on by default). From the test client's region splines and shape
+  meshes; region ids match the area ids the map's markers are expected to
+  carry, so `hagga-regions.json` also labels vehicles by them.
+- **Markers:** `DT_PolarCap_FullscreenMapMarkers` adds `PolarCave` and
+  `Dungeon` (POI's) and `GlacialIce`, `SalvagedPlastic` and `IrradiatedParts`
+  (Ores & Metals, matched by exact name since they have no Ore/Pickup/Rock
+  suffix). Their icons are the game's glyphs composed in the existing cave and
+  ore styles.
+- **Locations and heat sources:** `polarSinkMarkers.js` holds 121 locations
+  and 141 heat sources from the test client. Locations are every
+  `DuneStaticMarkerActor` in the PolarCap_1 levels, each with its own display
+  name and the marker type its configuration asset sets, plus the 52 enemy camps
+  in the terrain blocks (`BP_TerrainBlockActor`) those levels insert. Heat sources are the
+  fire actors that carry the `HeatSource` map marker (campfires, antifreeze
+  burners, big heaters, fire volumes), not the `HeatSourceVolume` boxes that
+  make interiors warm. Antifreeze burners start unlit. Blocks come in variations
+  the server picks from, so a block's fire is listed only when every variation
+  has it; a mini camp's may be up to 460 uu from where it is drawn. `EnemyCamp`,
+  `EnemyOutpost` and `EnemyLaborOutpost` go under Enemy Camp/Outpost, the rest under POI's. Where
+  `dune.markers` reports the same type at the same place, the server's row is
+  kept and takes the location's name. Icons are the glyphs the game's marker
+  tables assign (`T_Ui_Debuff_Burning_Icon_D` for heat sources, 24 px in the
+  game), in the cave icon's style.
+- **Bounds:** `DA_PolarCap_1_FullscreenMapData`: centre (0, 0), extents
+  +/-203,200 uu, with world Y increasing down the image as on Hagga Basin.
+  Checked against the level data: the location markers land on their
+  structures (gates on the gate meshes), and resource spawn points sit a
+  median of 5 uu from the height map. A real player position on a 1.6.0
+  server is still the final check.
+- **Map name:** `DT_MapsInfo` lists the map as `PolarCap_1` with no separate
+  friendly name, so both `world_partition.map` and `actors.map` are expected
+  to be `PolarCap_1`. This is unconfirmed until a 1.6.0 server is running;
+  if actors turn out to use another name, change `actorMap` and the
+  `polarcap_1` case in `liveMapPartitions`.
+- The Deep Desert spice archive is never applied to it (field ids are only
+  unique per map).
+
+The **Partition** dropdown lists every Hagga Basin, Deep Desert and Polar Sink partition
 known to `world_partition`, including a stopped dynamic partition whose active
 `server_id` has been released. Story and dungeon instances remain excluded by
 map type. A stopped partition is marked **Offline**, and the map explains that
@@ -130,6 +206,39 @@ substring, because a substring match on `%ore%` false-positived on
 
 Fortress, House Representative and Trainer are top-level categories rather
 than sub-groups of `poi`, so each has its own legend row.
+
+`poi` also matches the exact marker types `ExplorationPointOfInterest` and
+`HeatSource`, labelled **Exploration Point of Interest** and **Heat Source**
+(`POI_DISPLAY_NAMES` in `liveMapPoi.js`), on any map that reports them. On
+Polar Sink a server `HeatSource` row at a shipped heat source's place replaces
+that static entry rather than doubling it.
+
+#### What a point of interest yields (game update 1.6.0)
+
+The marker overlay (hover, or Enter on a marker) lists "Found here" for the
+kinds the game's own fullscreen map tooltips cover. `runtime/data/map-poi-yields.json`
+holds the extract: item ids and names only (every id is in the item catalog,
+checked by `console/api/test/poiYields.test.js`), a game tag per group, and
+which markers belong to which group. The API adds `yieldGroup` to a POI row
+and `poiYields` (the lists, with catalog names and a picture where the Console
+has one) to the markers response; `LiveMapPanel.tsx` shows them.
+
+- **By kind, every map except the Polar Sink:** `Cave`, `EcoLab`, `Shipwreck`
+  and `TradingPost` markers carry the game's default tag for their kind
+  (`Exploration.Cave`, `.Ecolab`, `.Shipwreck`, `.POI.TradePost`), so every
+  marker of the kind gets the same list.
+- **By exact place, Polar Sink:** one kind covers different places there, so
+  `polarSink` keys are `type|x,y` of a location in `polarSinkMarkers.js`
+  (ice quarries and the four factories on an ice-quarry actor, The Facility,
+  The Pit, Bewt Mansion, the four mansions, the wreck, ten scrap yards).
+- **Left out because the Console cannot tell them apart:** enemy base kinds on
+  Hagga Basin and the Deep Desert (they share one marker type), faction rules,
+  rules that need a loot-zone tag (Polar Sink caves and bases), Sheol wrecks'
+  extra Irradiated Slag, and the polar trade post. A tooltip is missing there,
+  never guessed.
+- The lists come from the 1.6.0 tooltip rule asset and its entry assets; the
+  game's rules add up where a place matches more than one, which is read from
+  the rule list and not yet confirmed in game.
 
 ## The Layers legend
 
@@ -258,8 +367,9 @@ LogWorldLayout: Display: BP_DuneGameState_C_...: 'DA_DeepDesert_1_Layout_03'
                 layout selected with 678 content blocks.
 ```
 
-`/api/map/markers` reports that number as `coriolisLayout` (`0`-`11`), or
-`null` when it cannot be read. It is parsed from the log line rather than
+`/api/map/markers` reports that number as `coriolisLayout` (accepted
+range `0`-`63`; 12 layouts, `0`-`11`, ship today), or `null` when it cannot be
+read. It is parsed from the log line rather than
 derived from the seed: the two have matched every time they have been observed
 together, but this is the game stating its own choice, so it needs no mapping
 assumption and stays correct if they ever diverge.
@@ -278,9 +388,9 @@ Two details worth knowing when reading `coriolisSeed.js`:
   no "All Partitions" entry -- but other API callers need not supply one.
 
 `coriolisLayout` is `null` whenever the layout cannot be determined -- the
-container is down, the line is not in the log, or the game reports a layout
-this console has no terrain for. Consumers must treat `null` as
-"fall back", never as an error.
+container is down, the line is not in the log, or the layout is above `63`.
+A layout of `12`-`63` is reported as-is, and the client falls back on it. Consumers must
+treat `null` as "fall back", never as an error.
 
 **It is also null once the cycle boundary has passed**, for exactly the reason
 the seed is (above): the layout line is printed only at container startup, so
@@ -289,6 +399,69 @@ cycle's layout. Drawing that would put the previous rotation's terrain on the
 map -- silently, since nothing about a stale layout looks broken. The same
 expiry check that suppresses the stale seed nulls the layout, so the Live Map
 falls back to the flat image until the map server restarts.
+
+## Zoom
+
+Each map zooms from the whole map in view up to its own limit: 6x on Hagga
+Basin, where one pixel of the picture covers three on screen, and 8x on every
+other map (`liveMapMaximumZoom`). The slider is logarithmic, so equal travel
+magnifies by an equal factor.
+
+## The Hagga Basin picture
+
+Hagga Basin is one 8448 x 8448 picture, shipped at two levels of detail:
+
+| part | size |
+|---|---|
+| base, 4096 px, WebP: `public/images/maps/hagga-basin.webp` | 1.7 MB |
+| 16 tiles of 2112 px, AVIF: `features/liveMap/tiles/hagga-basin/<column>-<row>.avif` | 4.1 MB |
+
+- **The base is always drawn.** Tiles go over it only once it would be magnified
+  (`zoom x devicePixelRatio > 1`), and only those within 256 px of the view. All
+  16 decode to 285 MB; a 1,100 px frame needs at most nine.
+- **A tile that cannot load is dropped** and the base shows there. A browser
+  without AVIF keeps the base everywhere.
+- **The tiles are imported through Vite**, which earns their URLs the immutable
+  cache. `/images/` is served `no-cache`, so a tile there would be downloaded
+  again on every visit. The base stays there because `image` in the API response
+  must be a fixed address.
+- **The map rect is the game's own map frame widened by 1.5% on every side**,
+  -469,392 to 367,792 on both axes (the frame is -457,200 to 355,600), so the rock
+  that runs past the frame's edge is not cut off. Picture and rect belong
+  together: changing one alone moves every marker and every picked teleport
+  location.
+- **Teleports stop at the game's frame** (`teleportBounds`), not at the
+  picture's edge. See [Player teleport](#player-teleport).
+- **The Player Portal snapshot keeps the previous Hagga Basin image path and
+  rect** (`PLAYER_PORTAL_HAGGA_MAP` in `publicDirectory.js`), because the portal
+  site is not in this repo and may draw its own copy of that picture. The region
+  outlines are left out of it too, since that picture has them painted in.
+
+The picture carries no overlays; two layers draw them over it:
+
+- **Regions:** the game's twelve areas (`haggaBasinRegions.js`), outlined and
+  named, switched by **Regions** in the legend (on by default). From the
+  `Survival_1_AreaDefinedSplines` actors; area ids and names match
+  `hagga-regions.json`, which labels vehicles.
+- **Hazard Zones:** the areas the game's own map draws
+  (`features/liveMap/hazards/hagga-basin.json`, from
+  `DA_WorldMap_AreasData_Survival_1`): 113 quicksand, 34 drumsand and 3
+  radiation areas, each the union of circles and rotated boxes. Quicksand is
+  striped, drumsand filled with a dotted edge, radiation tinted yellow with a
+  dashed edge. They replace the Hazard Zones markers on this map and follow the
+  same legend row and sub-types (`Hazard_Quicksand`, `Hazard_Drumsand`,
+  `Hazard_Radiation`), off by default. On this map the legend shows each
+  sub-type's area style and counts areas, not markers. The row only shows when
+  the database holds hazard markers.
+
+**How it was made.** The game ships no such picture. It is rendered from the
+map's own mesh diorama, with the sand from the landscape's heights, each
+region's sand colour matched to the game's own capture of the map, and the rock
+painted with its baked diffuse. About 2% of the rock has no baked colour and is
+filled with the surrounding rock's. The landscape's heights stop at the frame,
+so in the 12,192 uu past it the strip just inside is carried outward, fading
+into the frame's edge; rock there is the map's own. The renderer is
+developer-only and not in the repo; it needs the game's paks.
 
 ## Rendered terrain (Deep Desert)
 
@@ -319,7 +492,7 @@ lazy-loaded so a Hagga Basin user never downloads it.
   `worldToLiveMapPoint` allows 16 px of tolerance, and such markers are drawn at
   their true position, never clamped.
 - **The canvas covers the viewport, not the scaled map**, and is translated to
-  follow the scroll. At maximum zoom the map is 16,384 px across, beyond
+  follow the scroll. At maximum zoom (8x) the 4096 px map is 32,768 px across, beyond
   `MAX_TEXTURE_SIZE` on many GPUs.
 - **That translation is clamped to the map's extent, and the clamp must stay.** A
   transform counts toward the frame's scrollable width, so an unclamped one
@@ -634,6 +807,14 @@ under the cursor rather than from the flat map, and nothing past the map's edge
 can be picked. What is sent is unchanged. See
 [Tilt and rotation](#tilt-and-rotation).
 
+**Nothing past a map's teleport bounds can be picked or dragged to.** They are
+the map config's `teleportBounds`, else its rect. Hagga Basin's picture reaches
+12,192 uu past the game's frame, and its bounds are the frame itself: a
+double-click in that margin picks nothing, and a player dropped there goes back
+where it was. `POST /api/map/teleport-player` refuses a position outside the
+bounds of the destination's map with a 400, so a request that skips the panel
+is refused too.
+
 ## Related
 
 - [API-REFERENCE.md](API-REFERENCE.md#live-map) -- full HTTP API reference.
@@ -646,6 +827,8 @@ Feature-level changes to the Live Map, newest first.
 
 | Release | Date | Change |
 |---|---|---|
+| v1.4.74 | 2026-12 | The marker overlay lists what a cave, ecolab, shipwreck, trading post or Polar Sink location yields ("Found here"). `ExplorationPointOfInterest` and `HeatSource` markers from the database show under POI's. |
+| v1.4.74 | 2026-12 | **Hagga Basin redrawn at 8448 px** (the old picture held 1152 px of detail), with detail tiles loaded as the map is magnified and the map rect corrected to the game's own frame plus 1.5% each side, so markers sit on their landmarks and the edge's rock is not cut off. Zoom limit per map (Hagga Basin 6x); the zoom slider is logarithmic. Region outlines and hazard areas (quicksand, drumsand, radiation) are drawn from the game's data instead of being painted into the picture. `hagga-basin.png` is removed. |
 | v1.4.47 | 2026-10 | Instances under 8 pixels across draw with a reduced triangle list built at load: 15-45% less frame time on the views that were slowest. |
 | v1.4.47 | 2026-10 | Sand height fields are stored as one shared base plus each layout's differences: terrain assets drop from 16.0 MB to 11.5 MB, and a Coriolis reset re-fetches about 0.24 MB instead of 0.65 MB. |
 | v1.4.47 | 2026-10 | **Sector grid corrected** to the game's measured grid (about 269,650 x 269,217 uu cells). It was 250,000 uu cells, which mislabelled anything more than a fraction of a cell from the centre. **Map rect widened** to that grid, about 90,000 uu further each way, so the whole of every edge sector shows, row A in the south included. The Vehicles page now uses the same grid. |

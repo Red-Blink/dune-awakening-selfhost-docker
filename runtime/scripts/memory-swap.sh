@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 # shellcheck disable=SC1091
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 
 HOST_SWAP_FILE="/var/lib/dune-awakening/swapfile"
 

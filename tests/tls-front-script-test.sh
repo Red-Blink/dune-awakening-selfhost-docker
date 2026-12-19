@@ -13,6 +13,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/runtime/scripts" "$work/runtime/tls-front" "$work/bin"
 cp "$repo_root/runtime/scripts/tls-front.sh" "$work/runtime/scripts/"
+cp "$repo_root/runtime/scripts/read-settings.sh" "$work/runtime/scripts/"
 cp "$repo_root/runtime/scripts/tls-front-config.py" "$work/runtime/scripts/"
 cp "$repo_root/docker-compose.tls-front.yml" "$work/"
 cp "$repo_root/runtime/tls-front/Dockerfile" "$repo_root/runtime/tls-front/go.mod" "$repo_root/runtime/tls-front/main.go" "$work/runtime/tls-front/"

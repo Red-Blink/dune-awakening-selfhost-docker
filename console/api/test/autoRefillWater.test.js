@@ -9,6 +9,7 @@ import {
   isAutoRefillWaterEnabled,
   readAutoRefillWaterState,
   setBaseAutoRefillWater,
+  setCargoAutoRefillWater,
   clampAutoRefillWaterNextRun,
   writeAutoRefillWaterState
 } from "../src/services/autoRefillWater.js";
@@ -46,6 +47,29 @@ function makeClock(start = START) {
 }
 
 const TEST_ENV = {};
+
+test("water cargo has its own enrollment and queues only the selected vehicle", () => withTempRepoRoot(async (repoRoot) => {
+  const clock = makeClock();
+  const entries = [
+    { vehicleId: 608, capacity: 3000000, stored: 75150, partitionId: 3 },
+    { vehicleId: 609, capacity: 3000000, stored: 50000, partitionId: 3 }
+  ];
+  const duneDb = {
+    ...fakeDuneDb(),
+    baseWaterCargo: async () => entries,
+    vehicleWriteTarget: async () => ({ map: "HaggaBasin", partitionId: 3, queueSupported: true, writeSafeNow: false })
+  };
+  const { scheduler } = makeScheduler(repoRoot, duneDb, clock);
+  setCargoAutoRefillWater(repoRoot, 482, 608, true, { now: clock.now });
+  await scheduler.scanNow(482, { vehicleId: 608 });
+  assert.deepEqual(listQueuedWaterRefills(repoRoot).map(({ baseId, vehicleId }) => [baseId, vehicleId]), [[482, 608]]);
+  assert.equal(isAutoRefillWaterEnabled(repoRoot, 482), false);
+  assert.equal(readAutoRefillWaterState(repoRoot).cargo[608].consecutiveQueues, 1);
+  setCargoAutoRefillWater(repoRoot, 482, 608, false, { now: clock.now });
+  drainQueue(repoRoot);
+  assert.equal((await scheduler.scanNow(482, { vehicleId: 608 })).status, "disabled");
+  assert.deepEqual(listQueuedWaterRefills(repoRoot), []);
+}));
 
 function fakeDuneDb({
   levels = {},

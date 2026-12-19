@@ -7,7 +7,7 @@
 // re-saving every key — which only holds while isReadAction() stays correct,
 // hence the catalog sweep in apiKeyScopes.test.js.
 
-import { allKnownActions } from "./policy.js";
+import { allKnownActions, OWNER_BACKUP_ACTIONS } from "./policy.js";
 
 // Never reachable, at any level. keyAllows() checks this BEFORE the scope
 // lookup, so a hand-edited api-keys.json cannot grant them: `settings` would
@@ -15,6 +15,11 @@ import { allKnownActions } from "./policy.js";
 // entirely.
 // Community submissions are interactive Console actions, not automation scopes.
 export const KEY_DENIED_NAMESPACES = new Set(["settings", "database", "setup", "community"]);
+
+const INTERACTIVE_ONLY_ACTIONS = new Set([
+  ...OWNER_BACKUP_ACTIONS,
+  "admin:activity:read", "admin:activity:configure", "admin:restart-history:clear"
+]);
 
 // Offered at None/Read only. `updates` because apply/fix/repair/write-config
 // self-update the console. `addons` because POST /api/addons/installed/{id}/bridge
@@ -50,17 +55,23 @@ export const KEY_WRITE_DENIED_NAMESPACES = new Set(["updates", "addons"]);
 // not gain any of these on upgrade.
 //
 // vehicles:stored-delete deletes a vehicle a player can still recover; a key
-// stored as { "vehicles": "write" } predates it.
+// stored as { "vehicles": "write" } predates it. The player login queue
+// exposes private messages and can send them under the server identity, so
+// it also needs named grants.
 export const LEVEL_EXCLUDED_ACTIONS = new Set([
+  "backups:download-database",
   "backups:download-system",
-  "backups:import-system",
-  "backups:restore-system",
   "backups:set-system-passphrase",
+  "backups:import-transfer",
   "bases:import-backup",
   "bases:edit-backup",
   "bases:export-backup",
   "bases:delete-backup",
   "vehicles:stored-delete",
+  // Editing a PSU can stop a live game map and disconnect other players.
+  "vehicles:augment",
+  "admin:player-login-messages:read",
+  "admin:player-login-messages:write",
   "players:voice-block"
 ]);
 
@@ -113,7 +124,7 @@ export function actionsByNamespace() {
   const grouped = new Map();
   for (const action of allKnownActions()) {
     const namespace = namespaceOf(action);
-    if (!namespace || KEY_DENIED_NAMESPACES.has(namespace)) continue;
+    if (!namespace || KEY_DENIED_NAMESPACES.has(namespace) || INTERACTIVE_ONLY_ACTIONS.has(action)) continue;
     const bucket = isReadAction(action) ? "read" : "write";
     // A write-denied namespace's write actions are not part of what a key can
     // be granted, so they are absent from the catalog rather than listed and
@@ -156,6 +167,7 @@ export function scopeCatalog() {
       namespace,
       readActions: entry.read,
       writeActions: entry.write,
+      explicitActions: entry.write.filter((action) => LEVEL_EXCLUDED_ACTIONS.has(action)),
       supportsWrite: entry.write.length > 0
     };
   });
@@ -214,6 +226,7 @@ export function normalizeScopes(input) {
 // Does this stored scope value reach this action? The single place the two
 // scope forms are interpreted, so keyAllows() and any UI preview cannot drift.
 export function scopeAllowsAction(namespace, value, action) {
+  if (INTERACTIVE_ONLY_ACTIONS.has(action)) return false;
   if (Array.isArray(value)) {
     if (!value.includes(action)) return false;
     // Defensive, for a hand-edited api-keys.json that lists a write action in

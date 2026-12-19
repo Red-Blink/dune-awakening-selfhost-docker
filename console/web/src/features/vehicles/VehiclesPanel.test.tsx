@@ -235,6 +235,16 @@ describe("VehiclesPanel", () => {
     expect(await screen.findByText("Durability not reported")).toBeInTheDocument();
   });
 
+  it("shows the saved augments on their vehicle component", async () => {
+    const response = listResponse();
+    response.rows[0].modules[0].augments = [{ id: "T6_Augment_Vehicle_Armor1", name: "Vehicle Armor Augment" }];
+    vi.mocked(vehiclesApi.list).mockResolvedValue(response);
+    renderPanel();
+
+    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
+    expect(await screen.findByText("Vehicle Armor Augment")).toBeInTheDocument();
+  });
+
   it("shows raw current fuel when capacity is unknown", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
       rows: [{
@@ -779,5 +789,42 @@ describe("VehiclesPanel vehicle deletion", () => {
     ));
     await waitFor(() => expect(vehiclesApi.cancelQueuedDelete).toHaveBeenCalledWith("5105"));
     expect(await screen.findByText('Queued delete for "Sandcrawler Cancel Delete" was canceled.')).toBeInTheDocument();
+  });
+});
+
+describe("VehiclesPanel pictures", () => {
+  it("shows the game picture of the vehicle's type beside its name", async () => {
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
+    renderPanel();
+
+    const name = await screen.findByText("Sihaya");
+    const row = name.closest("tr") as HTMLElement;
+    const picture = row.querySelector(".game-picture img") as HTMLImageElement;
+    expect(picture).not.toBeNull();
+    expect(picture.getAttribute("src")).toBe("/images/vehicles/T_UI_IconVehCHSandBikeR_D.png");
+    // Decorative: the name is printed next to it.
+    expect(picture.getAttribute("alt")).toBe("");
+    expect(picture.getAttribute("loading")).toBe("lazy");
+  });
+
+  it("shows the shared placeholder for a vehicle type the game has no texture for", async () => {
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
+      rows: [{ ...listResponse().rows[0], id: "5002", name: "Mystery", type: "BP_SomethingNew" }]
+    }));
+    renderPanel();
+
+    const row = (await screen.findByText("Mystery")).closest("tr") as HTMLElement;
+    const picture = row.querySelector(".game-picture img") as HTMLImageElement;
+    expect(picture.getAttribute("src")).toBe("/images/items/image-unavailable.png");
+  });
+
+  it("falls back to the placeholder when the picture file fails to load", async () => {
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
+    renderPanel();
+
+    const row = (await screen.findByText("Sihaya")).closest("tr") as HTMLElement;
+    const picture = row.querySelector(".game-picture img") as HTMLImageElement;
+    fireEvent.error(picture);
+    await waitFor(() => expect(row.querySelector(".game-picture img")?.getAttribute("src")).toBe("/images/items/image-unavailable.png"));
   });
 });

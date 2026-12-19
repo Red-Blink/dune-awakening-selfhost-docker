@@ -1,0 +1,104 @@
+{
+  "_about": "Title rows copied from the Dune: Awakening 1.6.0 server paks (m_Settings.Title of each ContractDataAsset): id, SourceString and the text id only.",
+  "titled": [
+    {
+      "id": "DA_CT_PolarCap_CairnHouse_1",
+      "sourceString": "My Missing Mentor",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/POLARCAP_CAIRNHOUSE_CONTRACT1_TITLE"
+    },
+    {
+      "id": "DA_CT_PolarCap_Chingo1_BareShelves",
+      "sourceString": "Bare Shelves",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_CHINGO1_TITLE"
+    },
+    {
+      "id": "DA_CT_PolarCap_Esope_1_PriceOfFreedom",
+      "sourceString": "Off With Their Helms",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_ESOPE_PRICEOFFREEDOM_2_TITLE"
+    },
+    {
+      "id": "DA_CT_Arrakeen_Banquet_01",
+      "sourceString": "Inventory Check",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_SOCIALHUB_BANQUET_1_TITLE"
+    },
+    {
+      "id": "DA_CT_Chapter3_DeliverSpiceToElara",
+      "sourceString": "Cross My Palm With Spice",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_DELIVERSPICETOELARA_NAME"
+    },
+    {
+      "id": "DA_CT_Fac_Atre_Rank04_05_Skorda",
+      "sourceString": "Skorda’s Last Stand",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_FACTIONSTORY_GETTING_ANSWERS_TITLE"
+    },
+    {
+      "id": "DA_CT_Fac_Hark_Rank04_05_Skorda",
+      "sourceString": "Skorda’s Last Stand",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_FACTIONSTORY_GETTING_ANSWERS_TITLE"
+    },
+    {
+      "id": "DA_CT_Fac_Hark_Rank20",
+      "sourceString": "Rabban’s Revenge",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_FACTION_HARKONNEN_RANK20_TITLE"
+    },
+    {
+      "id": "DA_CT_Survival1_DynEnc_StrandedOre_01",
+      "sourceString": "Erythrite Delivery",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_DYNENC_STRANDEDORE_02_TITLE"
+    },
+    {
+      "id": "DA_CT_Survival1_DynEnc_StrandedOre_02",
+      "sourceString": "Erythrite Delivery",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_DYNENC_STRANDEDORE_02_TITLE"
+    },
+    {
+      "id": "DA_CT_Trainer_Trooper1_01",
+      "sourceString": "Proving Grounds",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_TITLE_TRAINER_TROOPER"
+    },
+    {
+      "id": "DA_CT_Trainer_Trooper1_01A",
+      "sourceString": "Proving Grounds",
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_TITLE_TRAINER_TROOPER"
+    }
+  ],
+  "placeholder": [
+    {
+      "id": "DA_CT_MTX_Ch1_Journey1_CommsRepair3",
+      "sourceString": "XX_Lost Signal 3",
+      "textId": "17C5D13241BB744C0EBF89B38743BA9C"
+    },
+    {
+      "id": "DA_CT_Halloween_Day04",
+      "sourceString": "LOC_DEPRECATED: Day4 Infected Sandflies",
+      "textId": "10A9FE88472FD59ABB6CC59BE8223938"
+    },
+    {
+      "id": "DA_CT_Harko_Intrigue_03",
+      "sourceString": "PH_Frame Job",
+      "textId": "31CFCFFD4E97DA17B5D24BB914D5ED10"
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "DA_CT_PolarCap_RamiAtonement",
+      "sourceString": null,
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_RAMI1_TITLE"
+    },
+    {
+      "id": "DA_CT_PolarCap_Tekna_2_ProperBurial",
+      "sourceString": null,
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/Contracts_Tekna_2_ProperBurial_Title"
+    },
+    {
+      "id": "DA_CT_Halloween_Week1_03",
+      "sourceString": null,
+      "textId": "LORE_PICKUPS_AND_CONTRACTS/CONTRACT_HALLOWEEN26_PHASE1_03_NAME"
+    },
+    {
+      "id": "DA_CT_PolarCap_GlasshouseAnnex_1",
+      "sourceString": null,
+      "textId": null
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Dune Console Discord API Adapter Contract
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 ## Purpose
 
@@ -59,7 +59,14 @@ Every route, including `health` and `catalog`, requires the token. The console r
 
 ## Required Actor Context
 
-Every bot request to an actor-taking route (see Design Requirements) must include a Discord actor context object.
+The Console authorizes requests using the identity and role IDs supplied by the
+authenticated bot. It does not independently verify membership with Discord.
+The bot must verify the interaction, check that the guild is authorized for this
+Console and derive `actor.userId` and `actor.roleIds` from Discord's member data.
+Never accept these fields from command arguments or pass through a client-supplied
+actor object. Reject requests if the bot cannot establish the required identity.
+
+Include an `actor` object on each route that requires one.
 
 ```json
 {
@@ -216,11 +223,16 @@ Requirements:
 2. No raw filesystem paths in responses.
 3. Output capped.
 
-## Audit Event Requirements
+## Audit Events
 
-Every adapter request should be auditable. Read-only requests may use lower-risk audit records, but logs and detailed diagnostics should always be audited.
+Only some adapter routes write an audit event:
 
-Required fields:
+| Route | Audit action |
+|---|---|
+| `status` (including `diagnostic: true`), `readiness`, `services`, `population` | `discord.status`, `discord.readiness`, `discord.services`, `discord.population` |
+| `ops/*` | `discord.ops` (route, user ID, tier and whether the result was ok) |
+
+The status, readiness, services and population events use this shape. For those four routes a failing provider writes a `blocked` event (`risk: "medium"`, `targetType: "none"`) with the reason in `detail`; an `ops/*` provider failure writes nothing. Authorization denials are rejected before auditing and write no event.
 
 ```json
 {
@@ -229,15 +241,20 @@ Required fields:
   "discordChannelId": "...",
   "discordUserId": "...",
   "discordUsername": "...",
-  "command": "/dune logs",
-  "action": "logs.read",
-  "capability": "logs:read",
+  "command": "/dune status",
+  "action": "discord.status",
+  "capability": "status:read",
   "risk": "low|medium",
-  "targetType": "service|server|map|backup|population",
+  "targetType": "server|services|population|none",
   "targetId": "...",
-  "result": "success|failed|blocked"
+  "confirmationRequired": false,
+  "confirmationPassed": false,
+  "result": "success|blocked",
+  "detail": {}
 }
 ```
+
+Every other adapter route is not audited today, including `logs`, `map-state`, `maintenance`, `announcements`, `backups/list`, `servers`, `ports`, `db`, the `players/*` and `guilds/*` lookups, player link/verify/unlink, `broadcast`, `health`, `catalog` and `version`. Auditing these (logs and detailed diagnostics first) and recording authorization denials is a requirement that is not yet implemented.
 
 ## Error Contract
 

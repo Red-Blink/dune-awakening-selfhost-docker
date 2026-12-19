@@ -2,11 +2,12 @@ import { appendFileSync, chmodSync, closeSync, createReadStream, existsSync, fst
 import { createInterface } from "node:readline";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { buildDuneArgs, runDune } from "./runner.js";
-import { itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
+import { buildDuneArgs, runDune, validatePlayerId } from "./runner.js";
+import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
-import { giveItemToPlayer } from "./duneDb.js";
-import { liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
+import { createCarePackageCapacityCheck, giveItemToPlayer } from "./duneDb.js";
+import { checkLiveGrantCapacity } from "./liveGrantCapacity.js";
+import { liveItemGrantAwaitingVerification, liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
 import { CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 
 export { MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
@@ -368,12 +369,19 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
 export async function grantCarePackage(config, playerId, body = {}, context = {}) {
   const phrase = "GRANT CARE PACKAGE";
   if (body.confirmation !== phrase) throw new Error(`Confirmation phrase required: ${phrase}`);
+  validatePlayerId(playerId, { allowWildcard: false });
   await maintainCarePackageHistory(config);
   const kitConfig = readConfig(config);
   const source = body.source || "manual";
   const kit = selectedKit(kitConfig, body.kitId || (source === "manual" ? kitConfig.activeKitId : kitConfig.autoGrantKitId));
-  validatePlayerTarget(playerId);
   if (!kit.items.length && !kit.xp) throw new Error("Care Package has no configured items or XP");
+  // Every name-only item is checked against the catalog before anything is
+  // delivered. An item that no longer resolves fails by itself with a message that
+  // names the new name where a rename is known; the rest of the package still goes
+  // out. When nothing in the package can be delivered, the welcome message is not
+  // sent either.
+  const itemCheck = checkCarePackageItems(config, kit);
+  const nothingDeliverable = itemCheck.errors.length > 0 && itemCheck.errors.length === kit.items.length && !kit.xp;
   const grantIdentity = {
     action_player_id: playerId,
     actor_id: body.actorId || body.actor_id || "",
@@ -415,7 +423,15 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   const grantId = randomUUID();
   const startedAt = new Date().toISOString();
   const results = [];
-  if (kit.sendMessage) {
+  // The welcome whisper goes out before the first delivery attempt, as before. It is held back only while every item so far was
+  // refused for lack of backpack room (nothing was sent), so that a package which could not give anything does not whisper: an
+  // automatic scan runs such a package again at every interval until there is room, and a whisper each time would message the
+  // player over and over. It is sent before anything else is attempted (a database item, a game command, XP, an item that
+  // fails for another reason), and it stays the first entry of the results.
+  let whisperPending = Boolean(kit.sendMessage) && !nothingDeliverable;
+  const sendWelcomeWhisper = async () => {
+    if (!whisperPending) return;
+    whisperPending = false;
     try {
       const recipient = resolveWelcomeWhisperRecipient(playerId, body);
       const persona = context.db ? await ensureCarePackageServerPersona(context.db) : CARE_PACKAGE_SERVER_PERSONA;
@@ -428,7 +444,7 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
             senderHexFlsId: persona.hexFlsId,
             message: kit.sendMessage
           });
-      results.push({
+      results.unshift({
         ok: true,
         operation: "carePackageWelcomeWhisper",
         recipientFuncomId: recipient.funcomId,
@@ -439,11 +455,18 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         exitCode: result.code
       });
     } catch (error) {
-      results.push({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
+      results.unshift({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
     }
-  }
-  for (const item of kit.items) {
+  };
+  // A successful game command can become visible in the database at any time.
+  // Reconcile earlier commands against the backpack before the next delivery.
+  const liveDemand = [];
+  const capacityCheck = context.checkPlayerCapacity || (context.db ? createCarePackageCapacityCheck() : null);
+  for (const [itemIndex, item] of kit.items.entries()) {
     try {
+      const itemNote = itemCheck.warnings.get(itemIndex);
+      const unresolved = itemCheck.errors.find((entry) => entry.index === itemIndex);
+      if (unresolved) throw new Error(unresolved.error);
       const resolved = resolveCatalogItem(config.repoRoot, item.itemId ? { itemId: item.itemId } : { itemName: item.itemName });
       const operation = item.itemId ? "adminGiveItemId" : "adminGiveItem";
       const payload = {
@@ -462,7 +485,18 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         throw new Error("Physical schematic grants require the player to be online so delivery can be verified by the game server.");
       }
       const needsDatabaseGrant = itemRequiresDatabaseGrant(resolved) && !schematic;
-      if (needsDatabaseGrant && context.db && body.actorId) {
+      const databaseGrant = needsDatabaseGrant && context.db && body.actorId;
+      const demand = { templateId: resolved.itemId, quantity: item.quantity };
+      // A database grant has its own locked check. Preflight it too when there
+      // are pending game commands or a welcome message that could be repeated.
+      if (capacityCheck && body.actorId && (!databaseGrant || liveDemand.length || whisperPending)) {
+        await checkLiveGrantCapacity({
+          check: capacityCheck, db: context.db, mockMode: config.mockMode,
+          target: { actorId: body.actorId }, items: [...liveDemand, demand]
+        });
+      }
+      if (databaseGrant) {
+        await sendWelcomeWhisper();
         const result = config.mockMode
           ? { ok: true, inserted: { template_id: resolved.itemId, stack_size: item.quantity, quality_level: item.quality } }
           : await (context.dbGiveItemToPlayer || ((actorId, itemPayload) => giveItemToPlayer(context.db, actorId, itemPayload)))(body.actorId, {
@@ -481,16 +515,23 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
           : "the player's free inventory slots";
         const clampWarning = result?.clamped ? `Only ${result.given} of the requested ${item.quantity} could be granted (limited by ${clampCause}).` : "";
         const relogWarning = result?.requiresRelog ? "Relog required before the item appears correctly." : "";
-        const combinedWarning = [clampWarning, relogWarning].filter(Boolean).join(" ");
+        const combinedWarning = [clampWarning, relogWarning, itemNote].filter(Boolean).join(" ");
         results.push({ ok: true, operation: "dbGiveItemToPlayer", item: payload, result, warning: combinedWarning || undefined });
       } else {
         const command = buildDuneArgs(operation, payload);
+        await sendWelcomeWhisper();
         const result = config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : await runDune(config, command);
         const warnings = [
-          liveItemGrantWarning(result)
+          liveItemGrantWarning(result),
+          itemNote
         ].filter(Boolean);
+        // Keep reservations and first-online claim protection for a command that may have arrived.
+        const awaitingVerification = liveItemGrantAwaitingVerification(result);
+        const accepted = liveItemGrantOk(result) || awaitingVerification;
+        if (accepted) liveDemand.push(demand);
         results.push({
-          ok: liveItemGrantOk(result),
+          ok: accepted,
+          ...(awaitingVerification ? { inventoryVerified: false } : {}),
           operation,
           item: payload,
           stdout: result.stdout,
@@ -500,10 +541,13 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         });
       }
     } catch (error) {
+      // A refusal for lack of room attempted nothing, so the whisper keeps waiting; any other failure counts as an attempt.
+      if (error?.capacity !== true) await sendWelcomeWhisper();
       results.push({ ok: false, item, error: error?.message || "Unexpected error." });
     }
   }
   if (kit.xp > 0) {
+    await sendWelcomeWhisper();
     try {
       const payload = { playerId, amount: kit.xp };
       const command = buildDuneArgs("adminAddXp", payload);
@@ -809,6 +853,25 @@ function normalizePlayer(player = {}) {
   };
 }
 
+// A saved package may hold an item by name only (no id). Names are not aliased, so
+// after a game rename such an item no longer resolves, or resolves to a different
+// item. This checks every name-only item against the catalog before anything is
+// granted. errors are items that do not resolve (each fails on its own, with the
+// new name where a rename is known); warnings are names that still resolve, but to
+// a different item than they named before a rename, and are attached to that
+// item's result.
+export function checkCarePackageItems(config, kit) {
+  const errors = [];
+  const warnings = new Map();
+  for (const [index, item] of (kit.items || []).entries()) {
+    if (item.itemId || !item.itemName) continue;
+    const check = checkCatalogItemName(config.repoRoot, item.itemName);
+    if (!check.ok) errors.push({ index, itemName: item.itemName, error: check.error });
+    else if (check.warning) warnings.set(index, check.warning);
+  }
+  return { errors, warnings };
+}
+
 function hasSuccessfulGrant(config, playerId, kitId, actorId = "", identity = {}) {
   return eligibilityHistory(config).some((row) => isSuccessfulGrant(row) && (row.kitId || row.version) === kitId && grantMatchesPlayer(row, {
     action_player_id: playerId,
@@ -971,7 +1034,7 @@ function validateCarePackageItem(item = {}) {
   const itemId = String(item.itemId || "").trim();
   if (!itemName && !itemId) throw new Error("Care Package item requires itemName or itemId");
   if (itemName && (itemName.length > 240 || /[\r\n]/.test(itemName))) throw new Error("Invalid Care Package item name");
-  if (itemId && !/^[A-Za-z0-9_./:-]{1,240}$/.test(itemId)) throw new Error("Invalid Care Package item id");
+  if (itemId && !/^[A-Za-z0-9_./:&-]{1,240}$/.test(itemId)) throw new Error("Invalid Care Package item id");
   const normalized = {
     itemName,
     itemId,
@@ -989,12 +1052,6 @@ function validateSendMessage(value) {
   if (!raw) return "";
   if (raw.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)) throw new Error("Send message must be 1-500 printable characters");
   return raw;
-}
-
-function validatePlayerTarget(value) {
-  const raw = String(value || "").trim();
-  if (/^[A-Za-z0-9_#./:-]{1,160}$/.test(raw)) return raw;
-  throw new Error("Invalid player id");
 }
 
 function resolveWelcomeWhisperRecipient(playerId, body = {}) {

@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync, openSync, closeSync, readSync, fstatSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync, openSync, closeSync, readSync, fstatSync, constants } from "node:fs";
 import { join } from "node:path";
 import { downloadFailureMessage } from "./downloadFailure.js";
 
@@ -57,12 +57,35 @@ export function readSelfUpdateStatus(repoRoot, runId, options = {}) {
   };
   const now = Number.isFinite(options.now) ? options.now : Date.now();
   if (result.state === "failed") {
-    const failure = failureFromRunLog(repoRoot, cleanRunId, now);
-    if (failure) result.message = failure;
+    const log = readRunLog(repoRoot, cleanRunId);
+    const limit = downloadFailureMessage(log, now);
+    if (limit) result.message = limit;
+    else if (!result.message || /^Console update failed\.?(?: Review runtime\/generated\/web-self-update\.log for details\.)?$/i.test(result.message)) {
+      result.message = explainFailure(log);
+    }
+    // Share only known milestones. Raw helper output may contain private
+    // paths, remote URLs, credentials, or arbitrary build output.
+    const events = [];
+    if (/^Fetching release tag: /m.test(log)) events.push("Started fetching the release tag.");
+    if (/^Downloading stack release: /m.test(log)) events.push("Started downloading the release archive.");
+    if (/^Backing up current stack files to:/m.test(log)) events.push("Started backing up the current files.");
+    if (/^Removing project-managed files from the current release/m.test(log)) events.push("Started replacing the previous release files.");
+    if (/^Resetting stack checkout to release tag:/m.test(log)) events.push("Started switching the Git checkout to the release tag.");
+    if (/^Installed stack version: /m.test(log)) events.push("Verified the installed version.");
+    if (events.length) result.events = events;
   }
   const updatedAt = Date.parse(result.updatedAt || result.startedAt || "");
   const consoleStartedAt = Number(options.consoleStartedAt);
   const helperStartedAt = Date.parse(result.startedAt || "");
+  if (result.state === "running" && result.stage !== "launching" && options.helperActive === false) {
+    return {
+      ...result,
+      state: "failed",
+      stage: "interrupted",
+      message: "The update stopped before it finished. Use Reinstall Console Files to try again. The update log is in runtime/generated/web-self-update.log.",
+      finishedAt: new Date(now).toISOString()
+    };
+  }
   if (result.state === "running" && result.stage === "launching" && Number.isFinite(consoleStartedAt) && Number.isFinite(helperStartedAt) && consoleStartedAt > helperStartedAt + 1000) {
     return {
       ...result,
@@ -87,19 +110,52 @@ export function readSelfUpdateStatus(repoRoot, runId, options = {}) {
   return result;
 }
 
-function failureFromRunLog(repoRoot, runId, now) {
+function explainFailure(log) {
+  if (/No space left on device|ENOSPC|disk quota exceeded/i.test(log)) {
+    return "The server ran out of storage space or reached a disk quota. Check free space on the installation and Docker drives before retrying.";
+  }
+  if (/read-only file system|EROFS/i.test(log)) {
+    return "The filesystem is read-only. Check the affected drive and its mount before retrying.";
+  }
+  if (/install folder is not writable|Blocked project file:|cannot preserve local state file .*permission denied/i.test(log)) {
+    return "The updater cannot write to the installation folder. Check file ownership and write access for the installation user before retrying.";
+  }
+  if (/^Downloaded release tag .+, but installed VERSION is /m.test(log)) {
+    return "The installed version does not match the release tag. Check for a corrected release before retrying.";
+  }
+  if (/could not resolve host|temporary failure in name resolution|ENOTFOUND|EAI_AGAIN/i.test(log)) {
+    return "The server could not resolve a download address. Check its DNS and network connection before retrying.";
+  }
+  if (/Dune Docker Console build timed out/i.test(log)) {
+    return "The Console build timed out. Check the server load and network connection before retrying.";
+  }
+  if (/cannot connect to the docker daemon|permission denied .*docker\.sock/i.test(log)) {
+    return "The updater could not access Docker. Check that Docker is running and the installation user has access.";
+  }
+  if (/permission denied|EACCES|operation not permitted/i.test(log)) {
+    return "The updater was denied access. Check the server log for the affected resource and verify its permissions.";
+  }
+  return "The updater did not report a specific cause. Check the server log in Update Details before retrying.";
+}
+
+function readRunLog(repoRoot, runId) {
   let fd;
   try {
-    fd = openSync(join(repoRoot, "runtime", "generated", "web-self-update.log"), "r");
-    const size = fstatSync(fd).size;
+    fd = openSync(join(repoRoot, "runtime", "generated", "web-self-update.log"), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const file = fstatSync(fd);
+    if (!file.isFile()) return "";
+    const { size } = file;
     const head = Buffer.alloc(Math.min(size, 4096));
     readSync(fd, head, 0, head.length, 0);
     // The shared log can belong to a newer attempt. Never relabel an old task
     // using another run's errors, and bound reads even for huge build logs.
-    if (!head.toString().split(/\r?\n/).includes(`Console update run: ${runId}`)) return "";
+    if (head.toString().split(/\r?\n/).find(line => line.startsWith("Console update run: ")) !== `Console update run: ${runId}`) return "";
     const tail = Buffer.alloc(Math.min(size, 64 * 1024));
     readSync(fd, tail, 0, tail.length, size - tail.length);
-    return downloadFailureMessage(tail.toString(), now);
+    // A retry truncates the same file. Avoid mixing runs during a read.
+    const after = fstatSync(fd);
+    if (after.size !== size || after.mtimeMs !== file.mtimeMs) return "";
+    return tail.toString().replace(/\x1b\[[0-9;]*m/g, "");
   } catch {
     return "";
   } finally {

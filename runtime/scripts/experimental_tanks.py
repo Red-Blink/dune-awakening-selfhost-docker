@@ -20,6 +20,25 @@ BINARY = '/home/dune/server/DuneSandbox/Binaries/Linux/DuneSandboxServer-Linux-S
 PRESETS = ['T0', 'T6_CombatDart', 'T6_CombatFire', 'T6_DartInventory', 'T6_RocketInventory', 'T6_FireInventory']
 
 
+def build_number(tag):
+    """The game server build of an image tag such as 2194562-0-shipping, or 0 when the tag does not say (same rule as installedGameBuild.js)."""
+    match = re.fullmatch(r'([0-9]+)-[0-9]+-shipping', str(tag or '').strip())
+    return int(match.group(1)) if match else 0
+
+
+def templates_for_build(rows, tag):
+    """The vehicle catalog as this build has it: a template listed in a row's template_min_build is offered only from that build on.
+    A tag that does not name a build offers none of those templates."""
+    build = build_number(tag)
+    offered = []
+    for row in rows:
+        floors = row.get('template_min_build') or {}
+        templates = [name for name in row['templates'] if int(floors.get(name, 0)) <= build]
+        if templates or not row['templates']:
+            offered.append({**row, 'templates': templates})
+    return offered
+
+
 def read_state():
     if not STATE.exists():
         return {'enabled': False}
@@ -438,7 +457,7 @@ def main():
             raise ValueError('Hagga image settings are being applied. Wait for this operation to finish.')
     elif a.command == 'catalog':
         available = status(tag)
-        rows = json.loads(Path(a.args[0]).read_text())
+        rows = templates_for_build(json.loads(Path(a.args[0]).read_text()), tag)
         for row in rows:
             if row['id'] == 'Tank':
                 row['templates'] = PRESETS

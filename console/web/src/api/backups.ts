@@ -42,6 +42,7 @@ export type SystemAutoStatus = {
   reason?: string;
   passphraseSaved?: boolean;
   passphraseSavedAt?: string;
+  includeDiagnosticLogs?: boolean;
   automaticCount?: number;
   automaticBytes?: number;
 };
@@ -84,18 +85,18 @@ export function defaultBackupIdentityMode(currentBattlegroupId: unknown, backupB
 export const backupsApi = {
   list: () => api<{ stdout: string; currentBattlegroupId?: string; rows?: Record<string, unknown>[] }>("/api/backups"),
   create: () => post<{ task: Task }>("/api/backups/create"),
-  restore: (backup: string, identityMode: BackupIdentityMode) => post<{ task: Task }>("/api/backups/restore", { backup, identityMode }),
+  restore: (backup: string, identityMode: BackupIdentityMode) => post<{ task: Task }>("/api/backups/restore", { backup, identityMode, confirmRestore: true }),
   delete: (backup: string) => api<{ task: Task }>(`/api/backups/${encodeURIComponent(backup)}`, { method: "DELETE" }),
   deleteAll: () => post<{ task: Task }>("/api/backups/delete-all"),
   deleteSelected: (backups: string[]) => post<{ task: Task }>("/api/backups/delete-selected", { backups }),
   downloadUrl: (backup: string) => `/api/backups/${encodeURIComponent(backup)}/download`,
   listSystem: () => api<{ rows: SystemBackupRow[] }>("/api/backups/system"),
   // Body, never a query string: a passphrase in a URL lands in proxy and access logs.
-  createSystem: (passphrase: string) => post<{ task: Task }>("/api/backups/system/create", { passphrase }),
-  createSystemWithSavedPassphrase: () => post<{ task: Task }>("/api/backups/system/create", { useSavedPassphrase: true }),
+  createSystem: (passphrase: string, includeDiagnosticLogs: boolean) => post<{ task: Task }>("/api/backups/system/create", { passphrase, includeDiagnosticLogs }),
+  createSystemWithSavedPassphrase: (includeDiagnosticLogs: boolean) => post<{ task: Task }>("/api/backups/system/create", { useSavedPassphrase: true, includeDiagnosticLogs }),
   systemAutoStatus: () => api<{ stdout?: string; stderr?: string; exitCode?: number; status?: SystemAutoStatus }>("/api/backups/system/auto"),
   // { enabled: false } alone turns the schedule off and keeps the saved policy.
-  saveSystemAuto: (body: { enabled: boolean; time?: string; intervalHours?: number; keep?: number }) => post<{ task: Task }>("/api/backups/system/auto", body),
+  saveSystemAuto: (body: { enabled: boolean; time?: string; intervalHours?: number; keep?: number; includeDiagnosticLogs?: boolean }) => post<{ task: Task }>("/api/backups/system/auto", body),
   // Write-only: there is no route that reads it back.
   saveSystemPassphrase: (passphrase: string, passphraseConfirm: string) =>
     api<{ ok: boolean; savedAt: string; replaced: boolean }>("/api/backups/system/passphrase", { method: "PUT", body: JSON.stringify({ passphrase, passphraseConfirm }) }),

@@ -20,6 +20,9 @@ export type ApiKey = {
   expiresAt: string | null;
   lastUsedAt: string | null;
   lastUsedIp: string | null;
+  // The most recent scope refusal, until dismissed or the scopes change.
+  lastDeniedAt: string | null;
+  lastDeniedAction: string | null;
   rateLimitPerMinute: number;
   // Computed by the server. Do not re-derive it here: a second copy of the
   // expiry formula is exactly how the UI came to show a key as Active that
@@ -34,6 +37,7 @@ export type ScopeCatalogEntry = {
   // False for `logs`, which has no write action at all, and for `updates`,
   // whose write actions are denied to keys -- the UI renders a two-segment
   // None/Read control for such a namespace.
+  explicitActions?: string[];
   supportsWrite: boolean;
 };
 
@@ -64,6 +68,7 @@ export type UpdateApiKeyInput = Partial<{
   enabled: boolean;
   expiresAt: string | null;
   rateLimitPerMinute: number;
+  clearLastDenied: true;
 }>;
 
 // `secret` is the full key and is returned exactly once, by create. Only its
@@ -125,7 +130,7 @@ export function scopeValueOf(scopes: ApiKeyScopes, namespace: string): ScopeValu
 export function selectedActions(scopes: ApiKeyScopes, entry: ScopeCatalogEntry): string[] {
   const value = scopeValueOf(scopes, entry.namespace);
   if (Array.isArray(value)) return value;
-  if (value === "write") return grantableActions(entry);
+  if (value === "write") return grantableActions(entry).filter(action => !entry.explicitActions?.includes(action));
   if (value === "read") return [...entry.readActions];
   return [];
 }

@@ -140,15 +140,14 @@ describe("system backups", () => {
       toHourMinuteTime={(value) => String(value ?? "")} sanitizeTimeInput={(value) => value} isValidHourMinuteTime={() => true}
       commandStatusSummary={() => ({ status: "ok" })} taskTechnicalDetails={() => ""} isTerminalTask={() => true}
     />);
-    const funcom = await screen.findByRole("radio", { name: "Funcom Backups" }) as HTMLInputElement;
-    expect(funcom.checked).toBe(true);
+    expect(await screen.findByRole("tab", { name: "Funcom Backups" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("System Backups (Encrypted)").closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(true);
     expect(screen.getByText("Funcom Backups", { selector: "h4" }).closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(false);
   });
 
   it("switches tabs and remembers the choice", async () => {
     renderPanel({}, "funcom");
-    fireEvent.click(await screen.findByRole("radio", { name: "System Backups" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "System Backups" }));
     await waitFor(() => expect(screen.getByText("System Backups (Encrypted)").closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(false));
     expect(screen.getByText("Funcom Backups", { selector: "h4" }).closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(true);
     expect(localStorage.getItem("dune-console.backups.view")).toBe("system");
@@ -159,8 +158,8 @@ describe("system backups", () => {
     await openCreate();
     const field = await screen.findByLabelText(/^Passphrase$/) as HTMLInputElement;
     fireEvent.change(field, { target: { value: PASSPHRASE } });
-    fireEvent.click(screen.getByRole("radio", { name: "Funcom Backups" }));
-    fireEvent.click(screen.getByRole("radio", { name: "System Backups" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Funcom Backups" }));
+    fireEvent.click(screen.getByRole("tab", { name: "System Backups" }));
     expect((screen.getByLabelText(/^Passphrase$/) as HTMLInputElement).value).toBe(PASSPHRASE);
   });
 
@@ -172,12 +171,16 @@ describe("system backups", () => {
     const useSaved = await screen.findByLabelText("Use Saved Passphrase") as HTMLInputElement;
     expect(useSaved.checked).toBe(true);
     expect(screen.queryByLabelText(/^Passphrase$/)).toBeNull();
+    const diagnostics = (await systemSection()).getByLabelText("Include Diagnostic Logs");
+    expect(diagnostics).not.toBeChecked();
+    fireEvent.click(diagnostics);
     fireEvent.click(screen.getByLabelText("Create the system backup"));
-    await waitFor(() => expect(backupsApi.createSystemWithSavedPassphrase).toHaveBeenCalled());
+    await waitFor(() => expect(backupsApi.createSystemWithSavedPassphrase).toHaveBeenCalledWith(true));
     expect(backupsApi.createSystem).not.toHaveBeenCalled();
 
     // Unticking it brings back the typed fields.
     await openCreate();
+    expect((await systemSection()).getByLabelText("Include Diagnostic Logs")).not.toBeChecked();
     fireEvent.click(await screen.findByLabelText("Use Saved Passphrase"));
     expect(await screen.findByLabelText(/^Passphrase$/)).toBeTruthy();
   });
@@ -229,7 +232,7 @@ describe("system backups", () => {
     renderPanel();
     const { passphrase, confirm } = await fillPassphrases(PASSPHRASE, PASSPHRASE);
     fireEvent.click(await screen.findByLabelText("Create the system backup"));
-    await waitFor(() => expect(backupsApi.createSystem).toHaveBeenCalledWith(PASSPHRASE));
+    await waitFor(() => expect(backupsApi.createSystem).toHaveBeenCalledWith(PASSPHRASE, false));
     // Never leave a passphrase sitting in the DOM.
     await waitFor(() => expect((passphrase as HTMLInputElement).value).toBe(""));
     expect((confirm as HTMLInputElement).value).toBe("");

@@ -1,6 +1,6 @@
 # Vehicle deletion
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 The Vehicles panel can permanently delete a vehicle and everything fitted or
 stored on it. The action lives as a **Delete Vehicle** row action (trash icon)
@@ -96,7 +96,11 @@ so stored vehicles stop counting toward the vehicle limit) and clears
 `dune.recovered_vehicles.character_id` instead, a `player_state.id`;
 `dune.backup_vehicles` records its owner the same way. `listVehicles` falls
 back to both, so a stored vehicle shows the player it is held for rather than
-reading as unowned. `Normal` recoveries can only be restored in-game within the
+reading as unowned. The player-scoped list (a player's Vehicles tab,
+`GET /api/players/{playerId}/vehicles`) also matches both tables against the
+character's `player_state.id`, so the character's own stored vehicles are listed
+there with the relationship Owner (also under the `owner` filter); the match is
+skipped when a table or `player_state.id` is missing. `Normal` recoveries can only be restored in-game within the
 server's restore time limit; `Migrated` and `RecoveredFromLostState` ones (see
 `dune.move_vehicles_in_lost_state_to_recovery`) do not expire. That limit is a
 game-server setting and is not in the database, so the Console reports how long
@@ -141,15 +145,17 @@ hard delete — there is no recovery step.
 | `DELETE` | `/api/vehicles/:vehicleId/queued-delete` | Cancel a pending queued delete. No confirmation phrase — cancelling is reversible. |
 | `GET` | `/api/vehicles/pending-deletes` | Pending queue, grouped by `(map, partitionId)`, the same shape `/api/bases/pending-deletes` returns. |
 
-Deletes are audited as `vehicles.delete`; queued flushes as
-`vehicles.flush-queued-delete`. Both go through the phrase-gated
-`directDbMutation` helper (`"DELETE VEHICLE"`, matching `"DELETE BASE"`'s
-precedent) and are rate limited.
+Deletes go through the phrase-gated, rate-limited `directDbMutation` helper
+(`"DELETE VEHICLE"`, matching `"DELETE BASE"`'s precedent) and are audited as
+`vehicles.delete`. Queued flushes are background passes, audited as
+`vehicles.flush-queued-delete`.
 
 `DELETE /api/vehicles/:vehicleId` requires its own IAM action,
 `vehicles:delete` (`console/api/src/actions.js`) — deliberately separate from
-`vehicles:mutate`, the shared bucket every other vehicle mutation (roster
-save, custodian transfer, refuel, repair) falls into. Those are all
+`vehicles:mutate`, the shared bucket the other vehicle mutations (roster
+save via `PUT .../permissions`, custodian transfer via
+`POST .../system-custodian`, cancelling a queued delete) fall into. Refuel and
+decay repair are player routes under `players:repair`. Those are all
 reversible; this one isn't, so a custom policy can grant routine vehicle
 management without also granting the ability to permanently delete one.
 Unlike bases, vehicles have no `"DELETE /api/vehicles/"` prefix rule in
@@ -219,6 +225,11 @@ pass already in flight observed the map as live, and a blocked entry is inside
 its retry window most of the time. The 5s poll reuses an in-flight result and
 keeps backing off.
 
+The restart hook also runs with `allowBlockedStates`, so an already-queued
+delete is applied to a `Travel`, `VehicleBackup`, or `VehicleRecovery` vehicle
+once its map has positively stopped. The 5s poll leaves such entries queued and
+takes no backup for them.
+
 **Same divergence as the base queue:** at flush time, finding that the
 vehicle no longer exists counts as **success**, not a failure to retry.
 
@@ -235,7 +246,7 @@ pass, not one per vehicle.
 ## Transaction atomicity
 
 The delete itself — the `FOR UPDATE` lock on the vehicle's `actors` row, the
-`actor_state` guard, `permission_actor_destroy`, and `delete_actors` — runs
+lifecycle-state guard (`actors.state`, or legacy `actor_state`), `permission_actor_destroy`, and `delete_actors` — runs
 inside one Postgres transaction. Any failure rolls back the whole thing; there
 is no code path where the permission layer is torn down but the structural
 rows survive, or vice versa.
@@ -244,7 +255,9 @@ rows survive, or vice versa.
 
 <a id="irreversibility"></a>
 A vehicle with a delete queued rejects every other mutation — permission edits,
-the system-custodian transfer, refueling — with `409`. Repairing vehicle
+the system-custodian transfer, cargo deletes — with `409`. Refueling is
+refused too, but with `400`: its vehicle id is in the request body, so it
+cannot be pre-checked before the phrase and rate-limit gate. Repairing vehicle
 decay (a bulk, per-player action with no single vehicle id) is deliberately
 **not** blocked, mirroring the choice to leave blueprint export enabled
 during a pending base delete: it is a lower-blast-radius, reversible action,
@@ -271,11 +284,14 @@ deliberately wired through there too.
 ```
 DELETE /api/vehicles/{vehicleId}
 { supported, backupCreated,
-  result: { ok, queued?, vehicleId, map?, partitionId?, actorId?,
+  result: { ok, queued?, backupCreated?, vehicleId, map?, partitionId?, actorId?,
             deletedModuleCount? } }
 ```
 
 `result.queued: true` means the delete was recorded and will apply once the
 vehicle's map is confirmed down; otherwise the delete already ran and
 `deletedModuleCount` describes how many `vehicle_modules` rows were removed
-along with it.
+along with it, and `result.backupCreated: true` (mirrored to the top-level
+`backupCreated`) records that the safety backup ran. The separate
+`DELETE /api/vehicles/{vehicleId}/stored` route returns the same shape (never
+`queued`) plus `storedOwner`, `storedAt` and `storedReason`.

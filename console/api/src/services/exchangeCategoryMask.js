@@ -27,10 +27,9 @@
 //   - every other gun is invisible when browsing Ranged Weapons (depth-2
 //     code 1 is empty);
 //   - heavy pistols at depth-2 code 3 leak into Unique Schematics.
-// The bundled static seed plan needs these category corrections before use.
-//
-// Nested ranged weapons reuse those unique-schematic type codes as depth-3
-// indexes under Ranged Weapons (for example, 0x01010700).
+// The legacy type codes are also not the client's folder order, so each one
+// maps to its real depth-3 index under Ranged Weapons (RANGED_FOLDER_BY_LEGACY_TYPE,
+// read from the client's DA_ExchangeCategory assets).
 // Ammunition guessed at code 14 moves to folder 2.
 //
 // Vehicles tab depth-2 folders:
@@ -58,7 +57,20 @@ export const WEAPONS_AMMUNITION = 2;
 export const WEAPONS_UNIQUE_SCHEMATICS = 3;
 
 export const RANGED_TYPE_PISTOL = 2;
-export const RANGED_TYPE_LAST = 13;
+const RANGED_FOLDER_BY_LEGACY_TYPE = new Map([
+  [2, 0], // Maula pistol
+  [3, 5], // heavy pistol
+  [4, 7], // LMG
+  [5, 3], // Disruptor
+  [6, 4], // Spitdart
+  [7, 2], // GRDA
+  [8, 1], // Karpov
+  [9, 6], // Drillshot
+  [10, 8], // missile launcher
+  [11, 9], // flamethrower
+  [12, 10], // Fireballer
+  [13, 11] // Lasgun
+]);
 export const GUESSED_AMMUNITION_CODE = 14;
 
 export const WEAPONS_RANGED_FOLDER_MASK = (WEAPONS_TOP_LEVEL << 24) | (WEAPONS_RANGED << 16);
@@ -160,11 +172,10 @@ export function normalizeExchangeCategory({ categoryMask, categoryDepth, kind, t
     itemKind === "equippable"
     && depth === 2
     && decoded.depth3 === 0
-    && decoded.depth2 >= RANGED_TYPE_PISTOL
-    && decoded.depth2 <= RANGED_TYPE_LAST
+    && RANGED_FOLDER_BY_LEGACY_TYPE.has(decoded.depth2)
   ) {
     return {
-      categoryMask: packExchangeCategoryMask(WEAPONS_TOP_LEVEL, WEAPONS_RANGED, decoded.depth2),
+      categoryMask: packExchangeCategoryMask(WEAPONS_TOP_LEVEL, WEAPONS_RANGED, RANGED_FOLDER_BY_LEGACY_TYPE.get(decoded.depth2)),
       categoryDepth: 3
     };
   }

@@ -69,6 +69,28 @@ describe("SpecializationTab", () => {
       });
     });
 
+    it("shows the game's track icon beside each known track and keeps the trophy for an unknown one", async () => {
+      vi.mocked(playersApi.specs).mockResolvedValue({
+        ...mockSpecsResponse,
+        rows: [
+          { track_type: "Combat", xp_amount: 1, level: 1 },
+          { track_type: "Sabotage", xp_amount: 2, level: 2 },
+          { track_type: "Trooper", xp_amount: 3, level: 3 }
+        ]
+      });
+      render(<SpecializationTab {...defaultProps} />);
+      const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr") as HTMLElement;
+
+      const combat = (await rowOf("Combat")).querySelector(".game-picture img") as HTMLImageElement;
+      expect(combat.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Combat_D.png");
+      expect(combat.getAttribute("alt")).toBe("");
+      expect((await rowOf("Sabotage")).querySelector(".game-picture img")?.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Sabotage_D.png");
+      // A track the game has no icon for keeps the trophy glyph and shows no image.
+      const trooper = await rowOf("Trooper");
+      expect(trooper.querySelector("img")).toBeNull();
+      expect(trooper.querySelector("svg.spec-track-icon")).not.toBeNull();
+    });
+
     it("displays XP values formatted with locale", async () => {
       vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
       render(<SpecializationTab {...defaultProps} />);
@@ -281,6 +303,26 @@ describe("SpecializationTab", () => {
   });
 
   describe("Add XP", () => {
+    it("keeps the amount after failure and resets just the submitted track after success", async () => {
+      vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
+      vi.mocked(playersApi.addSpecializationXp)
+        .mockRejectedValueOnce(new Error("Unable to add XP"))
+        .mockResolvedValueOnce({ supported: true });
+      render(<SpecializationTab {...defaultProps} />);
+
+      const amount = await screen.findByRole("spinbutton", { name: "XP amount for Trooper" });
+      const other = screen.getByRole("spinbutton", { name: "XP amount for Mentat" });
+      const add = screen.getByRole("button", { name: "Add XP to Trooper" });
+      fireEvent.change(amount, { target: { value: "2500" } });
+      fireEvent.change(other, { target: { value: "800" } });
+      fireEvent.click(add);
+      expect(await screen.findByText("Unable to add XP.")).toBeInTheDocument();
+      expect(amount).toHaveValue(2500);
+      fireEvent.click(add);
+      await waitFor(() => expect(amount).toHaveValue(1000));
+      expect(other).toHaveValue(800);
+    });
+
     it("calls addSpecializationXp with correct parameters", async () => {
       vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
       vi.mocked(playersApi.addSpecializationXp).mockResolvedValue({ supported: true });

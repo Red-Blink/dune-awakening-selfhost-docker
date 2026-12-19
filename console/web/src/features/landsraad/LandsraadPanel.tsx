@@ -6,10 +6,13 @@ import { serverApi } from "../../api/server";
 import { runGatedRestart, type RestartGate } from "../server/restartQueueGuard";
 import { setupApi, type Task } from "../../api/setup";
 import { DataTable } from "../../components/common/DataTable";
+import { GamePicture } from "../../components/common/GamePicture";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
+import { decreePicture, housePicture } from "../../lib/gamePictures";
+import { resetSubmittedDraft, useFormSubmission } from "../../lib/formSubmission";
 import { conciseTaskError } from "../../lib/taskDisplay";
 import { friendlyInlineError } from "../players/playerAdminUtils";
-
+import { friendlyColumnName } from "../../lib/display";
 type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>;
 
 type LandsraadAdminSectionProps = {
@@ -32,9 +35,9 @@ type PersistentField = {
 
 const PERSISTENT_FIELDS: PersistentField[] = [
   { id: "landsraad_enabled", label: "Landsraad System", group: "Cycle", type: "boolean" },
-  { id: "landsraad_cycle_duration_seconds", label: "Cycle Duration", group: "Cycle", scale: 86400, suffix: "Days", min: 1, max: 365, step: 0.25 },
-  { id: "landsraad_voting_period_seconds", label: "Voting Period", group: "Cycle", scale: 3600, suffix: "Hours", min: 1 / 60, max: 1680, step: 0.25 },
-  { id: "landsraad_voting_start_before_coriolis_seconds", label: "Voting Starts Before Coriolis", group: "Cycle", scale: 3600, suffix: "Hours (default 33)", min: 0, max: 1680, step: 0.25 },
+  { id: "landsraad_follow_coriolis", label: "Follow Coriolis Schedule", group: "Cycle", type: "boolean" },
+  { id: "landsraad_cycle_duration_seconds", label: "Cycle Duration", group: "Cycle", scale: 86400, suffix: "Days", min: 2, max: 365, step: 0.25 },
+  { id: "landsraad_voting_period_seconds", label: "Voting Period", group: "Cycle", scale: 60, suffix: "Minutes", min: 1, max: 100800, step: 1 },
   { id: "landsraad_suspended_period_seconds", label: "Suspended Period", group: "Cycle", scale: 60, suffix: "Minutes", min: 0, max: 10080, step: 1 },
   { id: "landsraad_term_retention_weeks", label: "Term History Retention", group: "Cycle", suffix: "Weeks", min: 1, max: 52, step: 1 },
   { id: "landsraad_contracts_per_voting_block", label: "Contracts Per Voting Block", group: "Contracts", min: 1, max: 100, step: 1 },
@@ -64,25 +67,38 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
   const [rewardDrafts, setRewardDrafts] = useState<Record<string, { threshold: string; templateId: string; amount: string }>>({});
   const [bulkGoal, setBulkGoal] = useState("");
   const [milestonePreset, setMilestonePreset] = useState<LandsraadMilestonePreset | null>(null);
-  const [milestoneDraft, setMilestoneDraft] = useState({ enabled: false, goalAmount: "", thresholds: [] as string[] });
-  const [contributionPlayer, setContributionPlayer] = useState("");
-  const [contributionTask, setContributionTask] = useState("");
-  const [contributionAmount, setContributionAmount] = useState("");
+  const [milestoneEdits, setMilestoneEdits] = useState<{ enabled: boolean; goalAmount: string; thresholds: string[] } | null>(null);
+  const [contribution, setContribution] = useState({ player: "", task: "", amount: "" });
   const [persistentRules, setPersistentRules] = useState<Record<string, string>>({});
   const [persistentDraft, setPersistentDraft] = useState<Record<string, string>>({});
   const [persistentLoading, setPersistentLoading] = useState(false);
   const [persistentRestartPending, setPersistentRestartPending] = useState(false);
   const [result, setResult] = useState<InlineActionResultState | null>(null);
   const resultTimer = useRef<number | null>(null);
+  const loadRequest = useRef(0);
+  const loadedTerm = useRef<string | undefined>(undefined);
+  const { pending: saving, run: submit } = useFormSubmission();
 
   const taskOptions = overview?.tasks || [];
   const taskNameById = useMemo(() => new Map(taskOptions.map((task) => [task.task_id, task.display_name || task.house_name || `Task ${task.task_id}`])), [taskOptions]);
+  const houseNameByTaskId = useMemo(() => new Map(taskOptions.map((task) => [task.task_id, task.house_name])), [taskOptions]);
   const rewardRows = useMemo(() => (overview?.rewards || []).map((reward) => ({
     ...reward,
     task: taskNameById.get(reward.task_id) || `Task ${reward.task_id}`
   })), [overview, taskNameById]);
   const currentTermThresholds = useMemo(() => overview ? detectedMilestoneThresholds(overview) : [], [overview]);
+  const savedThresholds = milestonePreset?.thresholds || [];
+  const savedMilestone = {
+    enabled: milestonePreset?.enabled ?? false,
+    goalAmount: String(savedThresholds.length ? milestonePreset?.goalAmount ?? 0 : overview?.tasks?.[0]?.goal_amount ?? ""),
+    thresholds: (savedThresholds.length ? savedThresholds : currentTermThresholds).map(String)
+  };
+  const milestoneDraft = milestoneEdits ?? savedMilestone;
   const milestoneTierMismatch = currentTermThresholds.length > 0 && currentTermThresholds.length !== milestoneDraft.thresholds.length;
+
+  function setMilestoneDraft(update: (draft: typeof savedMilestone) => typeof savedMilestone) {
+    setMilestoneEdits((current) => update(current ?? savedMilestone));
+  }
 
   useEffect(() => {
     void load();
@@ -96,8 +112,8 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
   }, []);
 
   async function load() {
+    const request = ++loadRequest.current;
     setLoading(true);
-    setResult(null);
     onError("");
     try {
       const [nextOverview, nextPlayers, presetResponse] = await Promise.all([
@@ -105,28 +121,30 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         playersApi.listAll().catch(() => ({ rows: [] })),
         adminApi.landsraadMilestonePreset()
       ]);
+      if (request !== loadRequest.current) return;
+      const nextTerm = String(nextOverview.term?.term_id ?? "");
+      const changedTerm = loadedTerm.current !== nextTerm;
+      loadedTerm.current = nextTerm;
       setOverview(nextOverview);
       setPlayers(nextPlayers.rows || []);
-      setGoalDrafts(Object.fromEntries((nextOverview.tasks || []).map((task) => [task.task_id, String(task.goal_amount ?? 0)])));
-      setRewardDrafts(Object.fromEntries((nextOverview.rewards || []).map((reward) => [rewardKey(reward), {
-        threshold: String(reward.threshold ?? 0),
-        templateId: String(reward.template_id || ""),
-        amount: String(reward.amount ?? 0)
-      }])));
-      const preset = presetResponse.preset;
-      const detectedThresholds = detectedMilestoneThresholds(nextOverview);
-      setMilestonePreset(preset);
-      setMilestoneDraft({
-        enabled: preset.enabled,
-        goalAmount: String(preset.thresholds.length ? preset.goalAmount : nextOverview.tasks?.[0]?.goal_amount ?? 0),
-        thresholds: (preset.thresholds.length ? preset.thresholds : detectedThresholds).map(String)
+      const tasks = nextOverview.tasks || [];
+      setGoalDrafts((current) => changedTerm ? {} : Object.fromEntries(
+        tasks.filter((task) => Object.hasOwn(current, task.task_id)).map((task) => [task.task_id, current[task.task_id]])
+      ));
+      setRewardDrafts((current) => changedTerm ? {} : Object.fromEntries(
+        (nextOverview.rewards || []).map(rewardKey).filter((key) => Object.hasOwn(current, key)).map((key) => [key, current[key]])
+      ));
+      setMilestonePreset(presetResponse.preset);
+      setContribution((current) => {
+        const player = nextPlayers.rows?.some((row) => playerActorId(row) === current.player)
+          ? current.player : nextPlayers.rows?.[0] ? playerActorId(nextPlayers.rows[0]) : "";
+        const task = !changedTerm && tasks.some((entry) => entry.task_id === current.task) ? current.task : tasks[0]?.task_id ?? "";
+        return !changedTerm && player === current.player && task === current.task ? current : { player, task, amount: "" };
       });
-      if (!contributionTask && nextOverview.tasks?.[0]) setContributionTask(nextOverview.tasks[0].task_id);
-      if (!contributionPlayer && nextPlayers.rows?.[0]) setContributionPlayer(playerActorId(nextPlayers.rows[0]));
     } catch (error) {
-      onError(friendlyInlineError(error));
+      if (request === loadRequest.current) onError(friendlyInlineError(error));
     } finally {
-      setLoading(false);
+      if (request === loadRequest.current) setLoading(false);
     }
   }
 
@@ -150,99 +168,112 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
 
   async function savePersistentRules() {
     const displayRules = persistentDisplayValues(persistentRules);
-    const changedFields = PERSISTENT_FIELDS.filter((field) => persistentDraft[field.id] !== displayRules[field.id]);
+    const changedFields = changedPersistentFields(displayRules, persistentDraft);
     if (!changedFields.length) return;
     const validationError = validatePersistentDraft(persistentDraft, changedFields);
     if (validationError) {
       setResult({ key: "persistent-rules", text: validationError, tone: "danger" });
       return;
     }
-    if (!(await confirmAction("Save these global Landsraad modifiers? A battlegroup restart is required before they take effect.", { title: "Save Landsraad Modifiers", confirmLabel: "Save Changes" }))) return;
-    if (resultTimer.current) window.clearTimeout(resultTimer.current);
-    setResult({ key: "persistent-rules", text: "Saving Landsraad Modifiers", tone: "neutral", pending: true });
-    resultTimer.current = window.setTimeout(() => setResult(null), 6500);
-    onError("");
-    try {
-      const values = Object.fromEntries(changedFields.map((field) => [field.id, persistentStoredValue(field, persistentDraft[field.id])]));
-      // restart: false is never captured by the restart queue, so a task is
-      // always returned; guard only to satisfy the widened response type.
-      const response = await mapsApi.saveUserSettings({ scope: "global", values, restart: false });
-      if (!response.task) throw new Error("Saving the modifiers did not start a task.");
-      const final = await waitForTask(response.task);
-      if (final.status !== "succeeded") throw new Error(conciseTaskError(final));
-      await loadPersistentRules();
-      setPersistentRestartPending(true);
-      setResult({ key: "persistent-rules", text: "Saved - Pending Restart", tone: "success" });
-    } catch (error) {
+    await submit(async () => {
+      if (!(await confirmAction("Save these global Landsraad modifiers? A battlegroup restart is required before they take effect.", { title: "Save Landsraad Modifiers", confirmLabel: "Save Changes" }))) return;
       if (resultTimer.current) window.clearTimeout(resultTimer.current);
-      setResult({ key: "persistent-rules", text: friendlyInlineError(error), tone: "danger" });
-      resultTimer.current = window.setTimeout(() => setResult(null), 6500);
-    }
-  }
-
-  async function restartForPersistentRules() {
-    if (resultTimer.current) window.clearTimeout(resultTimer.current);
-    setResult({ key: "persistent-rules", text: "Restarting Battlegroup", tone: "neutral", pending: true });
-    try {
-      const gated = await runGatedRestart({ restartGate, label: "battlegroup", dispatch: (opts) => serverApi.restart(opts) });
-      if (gated.outcome === "cancelled") { setResult(null); return; }
-      if (gated.outcome === "queued") {
-        setResult({ key: "persistent-rules", text: "Restart Queued", tone: "success" });
-        resultTimer.current = window.setTimeout(() => setResult(null), 4500);
-        return;
+      setResult({ key: "persistent-rules", text: "Saving Landsraad Modifiers", tone: "neutral", pending: true });
+      onError("");
+      try {
+        const values = Object.fromEntries(changedFields.map((field) => [field.id, persistentStoredValue(field, persistentDraft[field.id])]));
+        const response = await mapsApi.saveUserSettings({ scope: "global", values, restart: false });
+        if (!response.task) throw new Error("Saving the modifiers did not start a task.");
+        const final = await waitForTask(response.task);
+        if (final.status !== "succeeded") throw new Error(conciseTaskError(final));
+        await loadPersistentRules();
+        setPersistentRestartPending(true);
+        setResult({ key: "persistent-rules", text: "Saved - Pending Restart", tone: "success" });
+      } catch (error) {
+        setResult({ key: "persistent-rules", text: friendlyInlineError(error), tone: "danger" });
       }
-      if (!gated.task) { setResult(null); return; }
-      const final = await waitForTask(gated.task);
-      if (final.status !== "succeeded") throw new Error(conciseTaskError(final));
-      setPersistentRestartPending(false);
-      setResult({ key: "persistent-rules", text: "Modifiers Applied", tone: "success" });
-      resultTimer.current = window.setTimeout(() => setResult(null), 4500);
-    } catch (error) {
-      setResult({ key: "persistent-rules", text: friendlyInlineError(error), tone: "danger" });
       resultTimer.current = window.setTimeout(() => setResult(null), 6500);
-    }
+    });
   }
 
-  async function run(key: string, pendingText: string, action: () => Promise<unknown>, successText: string) {
-    if (resultTimer.current) window.clearTimeout(resultTimer.current);
-    resultTimer.current = null;
-    setResult({ key, text: pendingText, tone: "neutral", pending: true });
-    onError("");
-    try {
-      await action();
-      await load();
-      setResult({ key, text: successText, tone: "success" });
-      resultTimer.current = window.setTimeout(() => setResult(null), 4500);
-    } catch (error) {
-      setResult({ key, text: friendlyInlineError(error), tone: "danger" });
-      resultTimer.current = window.setTimeout(() => setResult(null), 6500);
-    }
+  function restartForPersistentRules() {
+    return submit(async () => {
+      if (resultTimer.current) window.clearTimeout(resultTimer.current);
+      setResult({ key: "persistent-rules", text: "Restarting Battlegroup", tone: "neutral", pending: true });
+      try {
+        const gated = await runGatedRestart({ restartGate, label: "battlegroup", dispatch: (opts) => serverApi.restart(opts) });
+        if (gated.outcome === "cancelled") { setResult(null); return; }
+        if (gated.outcome === "queued") {
+          setResult({ key: "persistent-rules", text: "Restart Queued", tone: "success" });
+          resultTimer.current = window.setTimeout(() => setResult(null), 4500);
+          return;
+        }
+        if (!gated.task) { setResult(null); return; }
+        const final = await waitForTask(gated.task);
+        if (final.status !== "succeeded") throw new Error(conciseTaskError(final));
+        setPersistentRestartPending(false);
+        setResult({ key: "persistent-rules", text: "Modifiers Applied", tone: "success" });
+        resultTimer.current = window.setTimeout(() => setResult(null), 4500);
+      } catch (error) {
+        setResult({ key: "persistent-rules", text: friendlyInlineError(error), tone: "danger" });
+        resultTimer.current = window.setTimeout(() => setResult(null), 6500);
+      }
+    });
+  }
+
+  function run(key: string, pendingText: string, action: () => Promise<unknown>, successText: string, onSaved?: () => void, confirm?: () => Promise<boolean>) {
+    return submit(async () => {
+      if (confirm && !(await confirm())) return;
+      if (resultTimer.current) window.clearTimeout(resultTimer.current);
+      resultTimer.current = null;
+      setResult({ key, text: pendingText, tone: "neutral", pending: true });
+      onError("");
+      try {
+        await action();
+        onSaved?.();
+        await load();
+        setResult({ key, text: successText, tone: "success" });
+        resultTimer.current = window.setTimeout(() => setResult(null), 4500);
+      } catch (error) {
+        setResult({ key, text: friendlyInlineError(error), tone: "danger" });
+        resultTimer.current = window.setTimeout(() => setResult(null), 6500);
+      }
+    });
   }
 
   async function saveGoal(task: LandsraadTask) {
-    const value = Number(goalDrafts[task.task_id] ?? task.goal_amount);
-    if (!Number.isInteger(value) || value < 0) {
+    const submitted = goalDrafts[task.task_id] ?? String(task.goal_amount);
+    const value = Number(submitted);
+    if (!submitted.trim() || !Number.isInteger(value) || value < 0) {
       setResult({ key: `goal:${task.task_id}`, text: "Goal must be a whole number at or above zero.", tone: "danger" });
       return;
     }
-    await run(`goal:${task.task_id}`, "Saving goal", () => adminApi.setLandsraadTaskGoal(task.task_id, value), "Goal Saved");
+    await run(`goal:${task.task_id}`, "Saving goal", () => adminApi.setLandsraadTaskGoal(task.task_id, value), "Goal Saved", () => {
+      setGoalDrafts((current) => {
+        if (current[task.task_id] !== submitted) return current;
+        const next = { ...current };
+        delete next[task.task_id];
+        return next;
+      });
+    });
   }
 
   async function saveAllGoals() {
     const termId = overview?.term?.term_id;
     const value = Number(bulkGoal);
-    if (!termId || !Number.isInteger(value) || value < 0) {
+    if (!termId || !bulkGoal.trim() || !Number.isInteger(value) || value < 0) {
       setResult({ key: "bulk-goal", text: "Enter a whole current-term goal at or above zero.", tone: "danger" });
       return;
     }
-    if (!(await confirmAction(`Set every current Landsraad task goal to ${value}?`, { title: "Update Landsraad Goals", confirmLabel: "Update Goals" }))) return;
-    await run("bulk-goal", "Saving all goals", () => adminApi.setLandsraadTermTaskGoals(termId, value), "All Current-Term Task Goals Saved");
+    await run("bulk-goal", "Saving all goals", () => adminApi.setLandsraadTermTaskGoals(termId, value), "All Current-Term Task Goals Saved",
+      () => setBulkGoal((current) => resetSubmittedDraft(current, bulkGoal, "")),
+      () => confirmAction(`Set every current Landsraad task goal to ${value}?`, { title: "Update Landsraad Goals", confirmLabel: "Update Goals" }));
   }
 
   async function saveMilestonePreset() {
     const goalAmount = Number(milestoneDraft.goalAmount);
     const thresholds = milestoneDraft.thresholds.map(Number);
-    if (!Number.isInteger(goalAmount) || goalAmount < 0 || !thresholds.length || thresholds.some((value) => !Number.isInteger(value) || value < 1)) {
+    if (!milestoneDraft.goalAmount.trim() || !Number.isInteger(goalAmount) || goalAmount < 0 || !thresholds.length || thresholds.some((value) => !Number.isInteger(value) || value < 1)) {
       setResult({ key: "milestone-preset", text: "Enter a whole goal at or above zero and reward thresholds greater than zero.", tone: "danger" });
       return;
     }
@@ -250,17 +281,17 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
       setResult({ key: "milestone-preset", text: "Reward thresholds must increase from one level to the next.", tone: "danger" });
       return;
     }
-    if (!(await confirmAction(
-      `Apply the ${thresholds.length}-level milestone preset to every house in the current Landsraad term?`,
-      { title: "Apply Landsraad Milestones", confirmLabel: "Save And Apply" }
-    ))) return;
-
     const responseRef: { current: Awaited<ReturnType<typeof adminApi.saveLandsraadMilestonePreset>> | null } = { current: null };
     await run(
       "milestone-preset",
       "Applying milestones",
       async () => { responseRef.current = await adminApi.saveLandsraadMilestonePreset({ enabled: milestoneDraft.enabled, goalAmount, thresholds }); },
-      "Milestone Preset Saved"
+      "Milestone Preset Saved",
+      () => setMilestoneEdits((current) => resetSubmittedDraft(current, milestoneEdits, null)),
+      () => confirmAction(
+        `Apply the ${thresholds.length}-level milestone preset to every house in the current Landsraad term?`,
+        { title: "Apply Landsraad Milestones", confirmLabel: "Save And Apply" }
+      )
     );
     if (responseRef.current && !responseRef.current.result.applied) {
       setResult({ key: "milestone-preset", text: responseRef.current.result.reason || "Preset saved and waiting for the current term.", tone: "neutral" });
@@ -273,7 +304,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
     const threshold = Number(draft?.threshold ?? reward.threshold);
     const amount = Number(draft?.amount ?? reward.amount);
     const templateId = String(draft?.templateId ?? reward.template_id).trim();
-    if (!Number.isInteger(threshold) || threshold < 0 || !Number.isInteger(amount) || amount < 0 || !templateId) {
+    if (draft && (!draft.threshold.trim() || !draft.amount.trim()) || !Number.isInteger(threshold) || threshold < 0 || !Number.isInteger(amount) || amount < 0 || !templateId) {
       setResult({ key: `reward:${rewardKey(reward)}`, text: "Reward threshold, template, and amount are required.", tone: "danger" });
       return;
     }
@@ -281,33 +312,42 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
       `reward:${rewardKey(reward)}`,
       "Saving reward",
       () => adminApi.setLandsraadRewardTier({ rowLocator: reward.row_locator, taskId: reward.task_id, threshold: reward.threshold, newThreshold: threshold, templateId, amount }),
-      "Reward Saved"
+      "Reward Saved",
+      () => setRewardDrafts((current) => {
+        const key = rewardKey(reward);
+        if (current[key] !== draft) return current;
+        const next = { ...current };
+        delete next[key];
+        return next;
+      })
     );
   }
 
   async function saveContribution() {
-    const amount = Number(contributionAmount);
-    if (!contributionPlayer || !contributionTask || !Number.isFinite(amount) || amount < 0) {
+    const amount = Number(contribution.amount);
+    if (!contribution.player || !contribution.task || !contribution.amount.trim() || !Number.isFinite(amount) || amount < 0) {
       setResult({ key: "contribution", text: "Choose a player, choose a task, and enter a contribution at or above zero.", tone: "danger" });
       return;
     }
     await run(
       "contribution",
       "Saving contribution",
-      () => adminApi.setLandsraadPlayerContribution({ playerId: contributionPlayer, taskId: contributionTask, amount }),
-      "Contribution Saved And Totals Recalculated"
+      () => adminApi.setLandsraadPlayerContribution({ playerId: contribution.player, taskId: contribution.task, amount }),
+      "Contribution Saved And Totals Recalculated",
+      () => setContribution((current) => resetSubmittedDraft(current, contribution, { ...contribution, amount: "" }))
     );
   }
 
   function renderTaskCell(row: Record<string, unknown>, column: string) {
     const task = row as unknown as LandsraadTask;
     if (column === "goal_amount") {
-      return <input className="landsraad-number-input" type="number" min="0" step="1" value={goalDrafts[task.task_id] ?? ""} onChange={(event) => setGoalDrafts((current) => ({ ...current, [task.task_id]: event.target.value }))} />;
+      return <input aria-label={friendlyColumnName(column)} className="landsraad-number-input" type="number" min="0" step="1" value={goalDrafts[task.task_id] ?? String(task.goal_amount ?? "")} onChange={(event) => setGoalDrafts((current) => ({ ...current, [task.task_id]: event.target.value }))} />;
     }
     if (column === "progress") return `${Math.floor(Number(task.faction_progress || 0))} / ${task.goal_amount}`;
     if (column === "completed") return task.completed ? "Yes" : "No";
     if (column === "sysselraad") return task.sysselraad ? "Yes" : "No";
     if (column === "winning_faction") return task.winning_faction || "None";
+    if (column === "display_name") return <span className="landsraad-house-cell"><GamePicture glyph src={housePicture(task.house_name)} /><span>{String(row[column] ?? "")}</span></span>;
     return String(row[column] ?? "");
   }
 
@@ -315,9 +355,10 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
     const reward = row as unknown as LandsraadReward;
     const key = rewardKey(reward);
     const draft = rewardDrafts[key] || { threshold: String(reward.threshold), templateId: reward.template_id, amount: String(reward.amount) };
-    if (column === "threshold") return <input className="landsraad-number-input" type="number" min="0" step="1" value={draft.threshold} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, threshold: event.target.value } }))} />;
-    if (column === "template_id") return <input className="landsraad-template-input" value={draft.templateId} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, templateId: event.target.value } }))} />;
-    if (column === "amount") return <input className="landsraad-number-input" type="number" min="0" step="1" value={draft.amount} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, amount: event.target.value } }))} />;
+    if (column === "threshold") return <input aria-label={friendlyColumnName(column)} className="landsraad-number-input" type="number" min="0" step="1" value={draft.threshold} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, threshold: event.target.value } }))} />;
+    if (column === "template_id") return <input aria-label={friendlyColumnName(column)} className="landsraad-template-input" value={draft.templateId} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, templateId: event.target.value } }))} />;
+    if (column === "amount") return <input aria-label={friendlyColumnName(column)} className="landsraad-number-input" type="number" min="0" step="1" value={draft.amount} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, amount: event.target.value } }))} />;
+    if (column === "task") return <span className="landsraad-house-cell"><GamePicture glyph src={housePicture(houseNameByTaskId.get(reward.task_id))} /><span>{String(row[column] ?? "")}</span></span>;
     return String(row[column] ?? "");
   }
 
@@ -328,15 +369,17 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
     <div className="landsraad-admin-body">
       <div className="panel-title schedule-panel-title">
         <h4>Current Term</h4>
-        <button disabled={loading} onClick={() => void load()}>{loading ? "Loading..." : "Reload"}</button>
+        <button disabled={loading || saving} onClick={() => void load()}>{loading ? "Loading..." : "Reload"}</button>
       </div>
+      {(Object.keys(goalDrafts).length > 0 || Object.keys(rewardDrafts).length > 0 || milestoneEdits ||
+        persistentDraftChanged(persistentRules, persistentDraft)) && <p className="muted" role="status">You have unsaved Landsraad changes.</p>}
       {!overview && <p className="muted">{loading ? "Loading Landsraad data..." : "Open this section to load Landsraad data."}</p>}
       {overview?.term && <div className="landsraad-summary-grid">
         <span><strong>Term</strong>{String(overview.term.term_id)}</span>
         <span><strong>Starts</strong>{formatLandsraadTime(overview.term.start_time)}</span>
         <span><strong>Ends</strong>{formatLandsraadTime(overview.term.end_time)}</span>
-        <span><strong>Active Decree</strong>{overview.term.active_decree || "None"}</span>
-        <span><strong>Elected Decree</strong>{overview.term.elected_decree || "None"}</span>
+        <span><strong>Active Decree</strong><DecreeValue name={overview.term.active_decree} /></span>
+        <span><strong>Elected Decree</strong><DecreeValue name={overview.term.elected_decree} /></span>
         <span><strong>Winning Faction</strong>{overview.term.winning_faction || "None"}</span>
       </div>}
       {overview && !overview.term && <p className="empty">No Landsraad term found in the database.</p>}
@@ -345,7 +388,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         <div className="landsraad-persistent-heading">
           <div className="landsraad-persistent-copy">
             <h4>Landsraad Modifiers</h4>
-            <p className="muted">Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.</p>
+            <p className="muted">Global rules apply after a battlegroup restart. Changing the cycle preserves the current term’s end date.</p>
           </div>
           <div className="landsraad-persistent-status">
             {persistentRestartPending && <span className="badge badge-warn">Pending Restart</span>}
@@ -355,20 +398,21 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         <div className="landsraad-modifier-groups">
           {(["Cycle", "Contracts", "Tasks And Control", "Voting"] as const).map((group) => <fieldset key={group} className="landsraad-modifier-group">
             <legend>{group}</legend>
-            <div className="landsraad-modifier-grid">{PERSISTENT_FIELDS.filter((field) => field.group === group).map((field) => <PersistentSettingControl
+            <div className="landsraad-modifier-grid">{PERSISTENT_FIELDS.filter((field) => field.group === group && showPersistentField(field, persistentDraft)).map((field) => <PersistentSettingControl
               key={field.id}
               field={field}
-              disabled={persistentLoading}
+              disabled={persistentLoading || saving}
               value={persistentDraft[field.id] ?? ""}
               onChange={(value) => setPersistentDraft((current) => ({ ...current, [field.id]: value }))}
             />)}</div>
+            {group === "Cycle" && !persistentLoading && <CycleTiming draft={persistentDraft} />}
           </fieldset>)}
         </div>
         <div className="landsraad-persistent-actions">
-          <span className="muted">Changes apply to every map after a battlegroup restart.</span>
+          <span className="muted">The tables below edit the live term immediately.</span>
           <div>
-            {persistentRestartPending && <button className="secondary" disabled={Boolean(result?.pending)} onClick={() => void restartForPersistentRules()}>Restart Battlegroup</button>}
-            <button disabled={persistentLoading || !persistentDraftChanged(persistentRules, persistentDraft) || (result?.key === "persistent-rules" && Boolean(result.pending))} onClick={() => void savePersistentRules()}>{persistentLoading ? "Loading..." : "Save Changes"}</button>
+            {persistentRestartPending && <button className="secondary" disabled={saving} onClick={() => void restartForPersistentRules()}>Restart Battlegroup</button>}
+            <button disabled={persistentLoading || saving || !persistentDraftChanged(persistentRules, persistentDraft)} onClick={() => void savePersistentRules()}>{persistentLoading ? "Loading..." : "Save Changes"}</button>
           </div>
         </div>
       </section>
@@ -394,7 +438,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
           <div className="landsraad-milestone-actions">
             <label className={`switch-checkbox landsraad-cycle-toggle ${milestoneDraft.enabled ? "enabled" : "disabled"}`}><input type="checkbox" checked={milestoneDraft.enabled} onChange={(event) => setMilestoneDraft((current) => ({ ...current, enabled: event.target.checked }))} /><span className="switch-label">Apply Automatically Each Cycle</span><strong className="switch-state">{milestoneDraft.enabled ? "ON" : "OFF"}</strong></label>
             <div className="landsraad-milestone-result"><InlineActionResult result={result} resultKey="milestone-preset" format={false} /></div>
-            <button onClick={() => void saveMilestonePreset()}>Save And Apply</button>
+            <button disabled={saving} onClick={() => void saveMilestonePreset()}>Save And Apply</button>
           </div>
         </> : <p className="empty">Reward levels will appear after the current Landsraad term generates its milestones.</p>}
       </section>
@@ -403,7 +447,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
 
       {overview?.term && <div className="landsraad-bulk-row">
         <label className="compact-select">Set All Current Goals<input type="number" min="0" step="1" value={bulkGoal} onChange={(event) => setBulkGoal(event.target.value)} /></label>
-        <button onClick={() => void saveAllGoals()}>Apply To Term</button>
+        <button disabled={saving} onClick={() => void saveAllGoals()}>Apply To Term</button>
         <InlineActionResult result={result} resultKey="bulk-goal" format={false} />
       </div>}
 
@@ -415,7 +459,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         actionClassName="landsraad-actions-cell"
         action={(row) => {
           const task = row as unknown as LandsraadTask;
-          return <div className="landsraad-row-actions"><button onClick={() => void saveGoal(task)}>Save</button><InlineActionResult result={result} resultKey={`goal:${task.task_id}`} format={false} /></div>;
+          return <div className="landsraad-row-actions"><button disabled={saving} onClick={() => void saveGoal(task)}>Save</button><InlineActionResult result={result} resultKey={`goal:${task.task_id}`} format={false} /></div>;
         }}
       /> : overview && <div className="empty">No current Landsraad tasks found.</div>}
 
@@ -430,7 +474,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
           actionClassName="landsraad-actions-cell"
           action={(row) => {
             const reward = row as unknown as LandsraadReward;
-            return <div className="landsraad-row-actions"><button onClick={() => void saveReward(reward)}>Save</button><InlineActionResult result={result} resultKey={`reward:${rewardKey(reward)}`} format={false} /></div>;
+            return <div className="landsraad-row-actions"><button disabled={saving} onClick={() => void saveReward(reward)}>Save</button><InlineActionResult result={result} resultKey={`reward:${rewardKey(reward)}`} format={false} /></div>;
           }}
         /> : <div className="empty">No current reward milestones found.</div>}
       </div>}
@@ -439,19 +483,25 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
       {overview?.capabilities?.playerContributions && <div className="landsraad-contribution-card">
         <h4>Player Contribution</h4>
         <div className="landsraad-contribution-row">
-          <label className="landsraad-contribution-player">Player<select value={contributionPlayer} onChange={(event) => setContributionPlayer(event.target.value)}>
+          <label className="landsraad-contribution-player">Player<select value={contribution.player} onChange={(event) => setContribution((current) => ({ ...current, player: event.target.value, amount: "" }))}>
             {players.map((player) => <option key={playerActorId(player)} value={playerActorId(player)}>{playerLabel(player)}</option>)}
           </select></label>
-          <label className="landsraad-contribution-task">Task<select value={contributionTask} onChange={(event) => setContributionTask(event.target.value)}>
+          <label className="landsraad-contribution-task">Task<select value={contribution.task} onChange={(event) => setContribution((current) => ({ ...current, task: event.target.value, amount: "" }))}>
             {taskOptions.map((task) => <option key={task.task_id} value={task.task_id}>{task.display_name || task.house_name || `Task ${task.task_id}`}</option>)}
           </select></label>
-          <label className="landsraad-contribution-amount">Contribution<input type="number" min="0" step="1" value={contributionAmount} onChange={(event) => setContributionAmount(event.target.value)} /></label>
-          <button onClick={() => void saveContribution()}>Save</button>
+          <label className="landsraad-contribution-amount">Contribution<input type="number" min="0" step="1" value={contribution.amount} onChange={(event) => setContribution((current) => ({ ...current, amount: event.target.value }))} /></label>
+          <button disabled={saving || !contribution.amount.trim()} onClick={() => void saveContribution()}>Save</button>
           <InlineActionResult result={result} resultKey="contribution" format={false} />
         </div>
       </div>}
     </div>
   </section>;
+}
+
+// A decree's id with its game picture beside it; "None" (no decree set) has no picture.
+function DecreeValue({ name }: { name?: string | null }) {
+  if (!name) return <>None</>;
+  return <span className="landsraad-decree-value"><GamePicture wide src={decreePicture(name)} /><span>{name}</span></span>;
 }
 
 function PersistentSettingControl({ field, value, disabled, onChange }: { field: PersistentField; value: string; disabled: boolean; onChange: (value: string) => void }) {
@@ -465,6 +515,31 @@ function PersistentSettingControl({ field, value, disabled, onChange }: { field:
         </select>
       : <input id={inputId} disabled={disabled} type="number" min={field.min} max={field.max} step={field.step || 1} value={value} onChange={(event) => onChange(event.target.value)} />}
   </label>;
+}
+
+function showPersistentField(field: PersistentField, draft: Record<string, string>) {
+  return field.id !== "landsraad_cycle_duration_seconds" || draft.landsraad_follow_coriolis === "False";
+}
+
+function changedPersistentFields(original: Record<string, string>, draft: Record<string, string>) {
+  return PERSISTENT_FIELDS.filter((field) => showPersistentField(field, draft) && draft[field.id] !== original[field.id]);
+}
+
+function CycleTiming({ draft }: { draft: Record<string, string> }) {
+  const linked = draft.landsraad_follow_coriolis !== "False";
+  const voting = Number(draft.landsraad_voting_period_seconds);
+  const pause = Number(draft.landsraad_suspended_period_seconds);
+  const minutes = voting + (linked ? pause : 0);
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  const offset = [hours && `${hours}h`, remainder && `${remainder}m`].filter(Boolean).join(" ");
+  return <div className="landsraad-cycle-timing muted">
+    {linked
+      ? <span>Disable Follow Coriolis Schedule to set an independent cycle length.</span>
+      : <span>The independent cycle uses the Landsraad reference date. The first term can vary in length.</span>}
+    {draft.landsraad_player_voting_enabled !== "False" && Number.isInteger(minutes) && voting >= 1 && pause >= 0 &&
+      <span>Voting opens <strong>{offset}</strong> {linked ? "before the next Coriolis cycle." : "before the term ends."}</span>}
+  </div>;
 }
 
 function persistentDisplayValues(values: Record<string, string>) {
@@ -487,17 +562,23 @@ function persistentStoredValue(field: PersistentField, value: string) {
 
 function persistentDraftChanged(rules: Record<string, string>, draft: Record<string, string>) {
   const displayRules = persistentDisplayValues(rules);
-  return PERSISTENT_FIELDS.some((field) => draft[field.id] !== displayRules[field.id]);
+  return changedPersistentFields(displayRules, draft).length > 0;
 }
 
 function validatePersistentDraft(draft: Record<string, string>, fields: PersistentField[]) {
   for (const field of fields) {
     if (field.type === "boolean") continue;
     const value = Number(draft[field.id]);
-    if (!Number.isFinite(value)) return `${field.label} must be a valid number.`;
+    if (!draft[field.id]?.trim() || !Number.isFinite(value)) return `${field.label} must be a valid number.`;
     if (field.min !== undefined && value < field.min) return `${field.label} must be at least ${formatEditableNumber(field.min)}.`;
     if (field.max !== undefined && value > field.max) return `${field.label} must be at most ${formatEditableNumber(field.max)}.`;
+    if (field.id === "landsraad_cycle_duration_seconds" && !Number.isInteger(value * 24)) return "Set the cycle length in whole hours, for example 7.5 days.";
     if ((field.step || 1) === 1 && !Number.isInteger(value)) return `${field.label} must be a whole number.`;
+  }
+  if (draft.landsraad_follow_coriolis === "False" &&
+      fields.some(({ group }) => group === "Cycle") &&
+      Number(draft.landsraad_voting_period_seconds) + Number(draft.landsraad_suspended_period_seconds) >= Number(draft.landsraad_cycle_duration_seconds) * 1440) {
+    return "Leave time for competition. Voting and suspension together must be shorter than the cycle.";
   }
   return "";
 }

@@ -26,8 +26,8 @@
 // the HTTP/route layer at all.
 
 import test from "node:test";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
@@ -36,8 +36,6 @@ import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgInte
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = resolve(API_ROOT, "../..");
-const PORT = 21000 + ((process.pid + 2) % 20000);
-const BASE = `http://127.0.0.1:${PORT}`;
 
 const CLAIM_ACTOR = 40001;
 const BUILDING_ACTOR = 40002;
@@ -152,43 +150,12 @@ function makeRepoRoot() {
 }
 
 function startServer(repoRoot, database) {
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: API_ROOT,
-    env: {
-      ...process.env,
-      DUNE_DOCKER_DIR: repoRoot,
-      ADMIN_AUTH_DISABLED: "1",
-      ADMIN_BIND_HOST: "127.0.0.1",
-      ADMIN_BIND_PORT: String(PORT),
-      ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
-      ...pgEnv(database)
-    },
-    stdio: ["ignore", "pipe", "pipe"]
+  return startTestConsole({
+    DUNE_DOCKER_DIR: repoRoot,
+    ADMIN_AUTH_DISABLED: "1",
+    ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
+    ...pgEnv(database)
   });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
-  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
-  const ready = new Promise((resolveReady, rejectReady) => {
-    const timeout = setTimeout(() => rejectReady(new Error(`API did not start listening.\n${output}`)), 20000);
-    const poll = setInterval(async () => {
-      try {
-        const response = await fetch(`${BASE}/api/health`);
-        if (response.ok) {
-          clearTimeout(timeout);
-          clearInterval(poll);
-          resolveReady();
-        }
-      } catch {
-        // Not listening yet.
-      }
-    }, 150);
-    child.on("exit", (code) => {
-      clearTimeout(timeout);
-      clearInterval(poll);
-      rejectReady(new Error(`API exited with code ${code} before listening.\n${output}`));
-    });
-  });
-  return { child, ready, getOutput: () => output };
 }
 
 // pgConnectionConfig() already resolves ADMIN_DATABASE_URL / DUNE_DB_* /
@@ -222,26 +189,19 @@ async function withServer(t, fn) {
     await pool.query(SEED);
 
     const repoRoot = makeRepoRoot();
-    const { child, ready, getOutput } = startServer(repoRoot, database);
+    const { ready, stop, getOutput } = startServer(repoRoot, database);
     try {
-      await ready;
-      await fn({ pool, getOutput });
+      const base = await ready;
+      await fn({ pool, getOutput, call: call.bind(null, base) });
     } finally {
-      child.kill("SIGTERM");
-      await new Promise((resolveExit) => {
-        child.on("exit", resolveExit);
-        setTimeout(() => {
-          child.kill("SIGKILL");
-          resolveExit();
-        }, 3000).unref?.();
-      });
+      await stop();
       rmSync(repoRoot, { recursive: true, force: true });
     }
   });
 }
 
-async function call(method, path, body) {
-  const response = await fetch(`${BASE}${path}`, {
+async function call(base, method, path, body) {
+  const response = await fetch(`${base}${path}`, {
     method,
     headers: { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)
@@ -262,8 +222,27 @@ async function itemsIn(pool, inventoryId) {
   return result.rows;
 }
 
+test("real HTTP: case variants reach fillable catalog checks and persist the canonical item ID", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const prefix = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}`;
+    for (const [route, confirmation, quantity] of [
+      ["give-item", "GIVE ITEM TO STORAGE", 11],
+      ["give-items", "GIVE ITEMS TO STORAGE", 12],
+      ["fill-item", "FILL ITEM TO STORAGE", 13]
+    ]) {
+      const item = { itemId: "sCrApMeTaL", quantity };
+      const { status, body } = await call("POST", `${prefix}/${route}`, {
+        confirmation, ...(route === "give-items" ? { items: [item] } : item)
+      });
+      assert.equal(status, 200, JSON.stringify(body));
+      const rows = await itemsIn(pool, CHEST * 10);
+      assert.ok(rows.some(row => row.template_id === "ScrapMetal" && Number(row.stack_size) === quantity));
+    }
+  });
+});
+
 test("real HTTP: give-item inserts a real row through the full dispatch chain", async (t) => {
-  await withServer(t, async ({ pool, getOutput }) => {
+  await withServer(t, async ({ pool, getOutput, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -287,7 +266,7 @@ test("real HTTP: give-item inserts a real row through the full dispatch chain", 
 // 44 (the highest unused slot below 45), not 2 (the old lowest-next-free
 // behavior).
 test("real HTTP: give-item lands the new row at the highest unused slot, not the lowest-next-free one", async (t) => {
-  await withServer(t, async ({ pool, getOutput }) => {
+  await withServer(t, async ({ pool, getOutput, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -303,44 +282,71 @@ test("real HTTP: give-item lands the new row at the highest unused slot, not the
   });
 });
 
-// CORRECTED 2026-08-19 (issue #347 follow-up): give-item used to accept any
-// catalog item at all -- a real catalog item, "Robe of the Sisterhood"
-// (clothing, no group), showed up in the Give combobox despite this
-// feature being intended for raw/refined resources and components only.
-// give-item and give-items now resolve through resolveFillableCatalogItem(),
-// the same function fill-item already used, and must reject a non-fillable
-// item exactly the way fill-item's own rejection test below proves.
-test("real HTTP: give-item rejects a non-fillable (clothing/weapon) item", async (t) => {
-  await withServer(t, async ({ pool }) => {
-    const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+// Give-item takes any catalog item (the old restriction to raw/refined resources and
+// components is gone; a typed container's own list is the only product restriction). An id no catalog row
+// carries is still refused before anything is written.
+test("real HTTP: ordinary give-item accepts clothing and rejects unknown IDs", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const clothing = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "Combat_Light_Unique_BeneGeserit_Top",
       quantity: 1
     });
+    assert.equal(clothing.status, 200, JSON.stringify(clothing.body));
+    assert.equal(clothing.body.result.given, 1);
+    assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), true);
+    const before = (await itemsIn(pool, CHEST * 10)).length;
+    const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+      confirmation: "GIVE ITEM TO STORAGE",
+      itemId: "NotInTheCatalog_Invented",
+      quantity: 1
+    });
     assert.equal(status, 400);
-    assert.match(body?.error || "", /not allowed for fill operation/);
-    assert.equal((await itemsIn(pool, CHEST * 10)).length, 2, "nothing must be inserted for a rejected item");
+    assert.match(body?.error || "", /No item found for: NotInTheCatalog_Invented/);
+    assert.equal((await itemsIn(pool, CHEST * 10)).length, before, "nothing must be inserted for a rejected id");
   });
 });
 
-test("real HTTP: give-items rejects a batch containing a non-fillable item, inserting nothing", async (t) => {
-  await withServer(t, async ({ pool }) => {
+test("real HTTP: ordinary storage grants gear alongside materials and respects the remaining slots on capacity fill", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const path = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}`;
+    const id = "Combat_Light_Unique_BeneGeserit_Top";
+    await pool.query("update dune.inventories set max_item_count=6 where id=$1", [CHEST * 10]);
+    const batch = await call("POST", path + "/give-items", {
+      confirmation: "GIVE ITEMS TO STORAGE",
+      items: [{ itemId: "SteelBar", quantity: 3 }, { itemId: id.toLowerCase(), quantity: 2 }]
+    });
+    assert.equal(batch.status, 200, JSON.stringify(batch.body));
+    const fill = await call("POST", path + "/fill-item", {
+      confirmation: "FILL ITEM TO STORAGE", itemId: id, quantity: 0
+    });
+    assert.equal(fill.status, 200, JSON.stringify(fill.body));
+    assert.equal(fill.body.result.given, 1);
+    const rows = await itemsIn(pool, CHEST * 10);
+    assert.equal(rows.length, 6);
+    assert.ok(rows.some(row => row.template_id === "SteelBar" && Number(row.stack_size) === 3));
+    assert.deepEqual(rows.filter(row => row.template_id === id).map(row => Number(row.stack_size)), [1, 1, 1]);
+  });
+});
+
+test("real HTTP: give-items rejects a batch containing an id the catalog does not carry, inserting nothing", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
       items: [
         { itemId: "AzuriteOre", quantity: 10 },
-        { itemId: "Combat_Light_Unique_BeneGeserit_Top", quantity: 1 }
+        { itemId: "NotInTheCatalog_Invented", quantity: 1 }
       ]
     });
     assert.equal(status, 400);
-    assert.match(body?.error || "", /not allowed for fill operation/);
+    assert.match(body?.error || "", /No item found for: NotInTheCatalog_Invented/);
     assert.equal((await itemsIn(pool, CHEST * 10)).length, 2,
       "the whole batch must insert nothing when any item in it is rejected -- items are resolved before any insert runs");
   });
 });
 
 test("real HTTP: give-item requires the exact confirmation phrase", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "wrong phrase",
       itemId: "AzuriteOre",
@@ -353,7 +359,7 @@ test("real HTTP: give-item requires the exact confirmation phrase", async (t) =>
 });
 
 test("real HTTP: give-item refuses to reach a refining-group container", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${REFINERY}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -372,7 +378,7 @@ test("real HTTP: give-item refuses to reach a refining-group container", async (
 });
 
 test("real HTTP: give-items batches several real inserts in one call", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
       items: [{ itemId: "AzuriteOre", quantity: 10 }, { itemId: "PlantFiber", quantity: 5 }]
@@ -386,54 +392,27 @@ test("real HTTP: give-items batches several real inserts in one call", async (t)
   });
 });
 
-// DBA hat finding (Layer 2 audit, 2026-08-19): the round-trip fix in
-// giveMultipleItemsToBaseContainer computes count/volume/position ONCE per
-// batch and tracks them in memory afterward -- correct by inspection, but
-// the give-items test above never proves it against a real Postgres
-// instance because both its items fit easily inside CHEST's real
-// max_item_volume (500) with no clamping at all. This test uses three
-// distinct fillable items chosen for real-catalog per-unit volumes clean
-// enough to keep the arithmetic exact (SteelBar 0.5, FremenComponent1 0.1,
-// T6RefinedResourceA 1.0 -- externally re-verified 2026-08-20, issue #440;
-// this test originally relied on all three being 1.0/unit, which the #440
-// fix corrected SteelBar and FremenComponent1 away from -- quantities below
-// were recomputed against the real values, not the old placeholder). The
-// seeded 500 ScrapMetal and 200 MagnetiteOre are normal game-created rows
-// with NULL overrides, so their catalog volumes now correctly consume 135
-// of the chest's 500 capacity before this batch starts (500*0.15 +
-// 200*0.3). The requested quantities below make the final clamp reachable
-// ONLY if both that initial volume and the earlier batch items are
-// genuinely carried forward in memory. Every requested quantity stays at or
-// under each item's curated 500 stack size, so no row splits into multiple
-// stacks here -- that behavior has its own dedicated coverage elsewhere.
-test("real HTTP: give-items correctly clamps a later item based on earlier items' real, carried-forward volume consumption", async (t) => {
-  await withServer(t, async ({ pool, getOutput }) => {
-    const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+test("real HTTP: batch volume includes existing stacks and all preceding items", async t => {
+  await withServer(t, async ({ pool, call }) => {
+    const before = await itemsIn(pool, CHEST * 10);
+    // 500 capacity - 135 seeded - 50 steel - 30 components = 285 remaining.
+    const give = quantity => call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
-      items: [
-        { itemId: "SteelBar", quantity: 100 },
-        { itemId: "FremenComponent1", quantity: 300 },
-        { itemId: "T6RefinedResourceA", quantity: 400 }
-      ]
+      items: [{ itemId: "SteelBar", quantity: 100 }, { itemId: "FremenComponent1", quantity: 300 },
+        { itemId: "T6RefinedResourceA", quantity }]
     });
-    assert.equal(status, 200, `unexpected status ${status}. Server output:\n${getOutput()}`);
-    assert.equal(body?.result?.ok, true);
-    const results = body.result.results;
-    // 500 remaining after the 135-volume seed; item 1 consumes 100*0.5=50.
-    assert.equal(results[0].given, 100, "item 1 fits fully after the seeded stacks' real 135 volume");
-    assert.equal(results[0].clamped, false);
-    // 365-50=315 remaining; item 2 consumes 300*0.1=30, well inside it.
-    assert.equal(results[1].given, 300, "item 2 sees item 1's just-inserted 50 volume and still fits fully");
-    assert.equal(results[1].clamped, false);
-    // 315-30=285 remaining; item 3 (1.0/unit) requests 400, clamps to 285.
-    assert.equal(results[2].given, 285, "item 3 sees the seeded 135 plus items 1+2's 80 volume and clamps to the real remaining 285");
-    assert.equal(results[2].clamped, true);
-    assert.equal(results[2].clampReason, "volume");
-
-    const rows = await itemsIn(pool, CHEST * 10);
-    assert.ok(rows.some((row) => row.template_id === "SteelBar" && Number(row.stack_size) === 100));
-    assert.ok(rows.some((row) => row.template_id === "FremenComponent1" && Number(row.stack_size) === 300));
-    assert.ok(rows.some((row) => row.template_id === "T6RefinedResourceA" && Number(row.stack_size) === 285));
+    const refusal = await give(400);
+    assert.equal(refusal.status, 400);
+    assert.match(refusal.body.error, /Nothing was given.*Item 3.*volume.*285 of 400/i);
+    assert.deepEqual(await itemsIn(pool, CHEST * 10), before);
+    const success = await give(285);
+    assert.equal(success.status, 200);
+    assert.deepEqual(success.body.result.results.map(r => [r.given, r.clamped]), [[100, false], [300, false], [285, false]]);
+    const after = await itemsIn(pool, CHEST * 10);
+    assert.equal(after.length, before.length + 3);
+    for (const [id, qty] of [["SteelBar", 100], ["FremenComponent1", 300], ["T6RefinedResourceA", 285]]) {
+      assert.ok(after.some(r => r.template_id === id && Number(r.stack_size) === qty));
+    }
   });
 });
 
@@ -444,7 +423,7 @@ test("real HTTP: give-items correctly clamps a later item based on earlier items
 // nothing, rather than the structural test's proof that a check merely
 // exists somewhere in the function body.
 test("real HTTP: give-items rejects a batch above the real 50-item cap without inserting anything", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const items = Array.from({ length: 51 }, () => ({ itemId: "AzuriteOre", quantity: 1 }));
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
@@ -456,8 +435,8 @@ test("real HTTP: give-items rejects a batch above the real 50-item cap without i
   });
 });
 
-test("real HTTP: fill-item accepts a fillable resource and rejects a non-fillable one", async (t) => {
-  await withServer(t, async ({ pool }) => {
+test("real HTTP: ordinary fill-item accepts resources and clothing and rejects unknown IDs", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
     const fillable = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -466,24 +445,30 @@ test("real HTTP: fill-item accepts a fillable resource and rejects a non-fillabl
     assert.equal(fillable.status, 200, JSON.stringify(fillable.body));
     assert.equal(fillable.body?.result?.ok, true);
 
-    // A weapon (non-fillable group) must be refused by the real
-    // resolveFillableCatalogItem() call, not silently accepted.
-    const nonFillable = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
+    const clothing = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
-      itemId: "SilverSword_Ranger",
+      itemId: "Combat_Light_Unique_BeneGeserit_Top",
       quantity: 1
     });
-    assert.equal(nonFillable.status, 400);
-    assert.match(nonFillable.body?.error || "", /not allowed for fill operation/);
+    assert.equal(clothing.status, 200, JSON.stringify(clothing.body));
+    assert.equal(clothing.body.result.given, 1);
+    const unknown = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
+      confirmation: "FILL ITEM TO STORAGE",
+      itemId: "NotInTheCatalog_Invented",
+      quantity: 1
+    });
+    assert.equal(unknown.status, 400);
+    assert.match(unknown.body?.error || "", /No item found for: NotInTheCatalog_Invented/);
 
     const rows = await itemsIn(pool, CHEST * 10);
     assert.ok(rows.some((row) => row.template_id === "AzuriteOre"));
-    assert.equal(rows.some((row) => row.template_id === "SilverSword_Ranger"), false);
+    assert.equal(rows.some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), true);
+    assert.equal(rows.some((row) => row.template_id === "NotInTheCatalog_Invented"), false);
   });
 });
 
 test("real HTTP: bulk-delete-items removes only the requested rows that actually exist", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const before = await itemsIn(pool, CHEST * 10);
     const scrapId = before.find((row) => row.template_id === "ScrapMetal").id;
 
@@ -502,7 +487,7 @@ test("real HTTP: bulk-delete-items removes only the requested rows that actually
 });
 
 test("real HTTP: delete-all-items clears every real row in the container", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("DELETE", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/all-items`, {
       confirmation: "DELETE ALL ITEMS"
     });
@@ -517,7 +502,7 @@ test("real HTTP: delete-all-items clears every real row in the container", async
 });
 
 test("real HTTP: bulk-delete-items and delete-all-items refuse a refining-group container", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const items = await call("DELETE", `/api/bases/${BUILDING_ACTOR}/containers/${REFINERY}/items`, {
       confirmation: "DELETE ITEMS",
       itemIds: [(await itemsIn(pool, REFINERY * 10))[0].id]
@@ -536,7 +521,7 @@ test("real HTTP: bulk-delete-items and delete-all-items refuse a refining-group 
 });
 
 test("real HTTP: an invalid base or container id 400s before any route-specific logic runs", async (t) => {
-  await withServer(t, async () => {
+  await withServer(t, async ({ call }) => {
     const { status, body } = await call("POST", "/api/bases/not-a-number/containers/1/give-item", {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -544,5 +529,69 @@ test("real HTTP: an invalid base or container id 400s before any route-specific 
     });
     assert.equal(status, 400);
     assert.match(body?.error || "", /Invalid base or container ID/);
+  });
+});
+
+test("resource grades are ignored in storage, base, fill, batch and Add, with no writes for invalid grades", async t => {
+  await withServer(t, async ({ pool, call }) => {
+    const prefix = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/`;
+    for (const [route, confirmation] of [
+      ["storage", "GIVE ITEM TO STORAGE"], ["give-item", "GIVE ITEM TO STORAGE"],
+      ["give-items", "GIVE ITEMS TO STORAGE"], ["fill-item", "FILL ITEM TO STORAGE"],
+      ["items", "ADD ITEM TO CONTAINER"]
+    ]) {
+      const path = route === "storage" ? `/api/storage/${CHEST}/give-item` : prefix + route;
+      const grant = quality => {
+        const item = { itemId: "ScrapMetal", quantity: 1, quality };
+        return call("POST", path, { confirmation, ...(route === "give-items" ? { items: [item] } : item) });
+      };
+      await pool.query("delete from dune.items where inventory_id=$1", [CHEST * 10]);
+      for (const grade of [6, -1]) assert.equal((await grant(grade)).status, 400, route);
+      assert.deepEqual(await itemsIn(pool, CHEST * 10), []);
+      const { status, body } = await grant(5);
+      assert.equal(status, 200, route);
+      assert.equal((route === "give-items" ? body.result.results[0] : body.result).gradeIgnored, 5, route);
+      const rows = await pool.query("select quality_level::int as grade from dune.items where inventory_id=$1", [CHEST * 10]);
+      assert.deepEqual(rows.rows, [{ grade: 0 }], route);
+    }
+  });
+});
+
+test("batch refusal #490 keeps existing rows, then a corrected retry delivers exactly once", async t => {
+  await withServer(t, async ({pool, call}) => {
+    const inv = CHEST * 10;
+    await pool.query("update dune.inventories set max_item_count=4, max_item_volume=0 where id=$1", [inv]);
+    const before = await itemsIn(pool, inv);
+    const grant = quantity => call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+      confirmation: "GIVE ITEMS TO STORAGE", items: [
+        { itemId: "PlantFiber", quantity: 5 }, { itemId: "sCrApMeTaL", quantity }
+      ]
+    });
+    const refusal = await grant(501);
+    const unchanged = await itemsIn(pool, inv);
+    assert.deepEqual(unchanged, before, "a rejected split stack cannot leave the first item or part of the second");
+    assert.equal(refusal.status, 400);
+    assert.match(refusal.body.error, /Nothing was given.*Salvaged Metal.*slot/i);
+    const success = await grant(500);
+    assert.equal(success.status, 200);
+    assert.deepEqual(success.body.result.results.map(r => [r.templateId, r.requested, r.given, r.clamped, r.attempted]),
+      [["PlantFiber", 5, 5, false, true], ["ScrapMetal", 500, 500, false, true]]);
+    assert.equal("skippedNotAccepted" in success.body.result, false);
+    assert.deepEqual((await itemsIn(pool, inv)).map(r => [r.template_id, Number(r.stack_size)]),
+      [...before.map(r => [r.template_id, Number(r.stack_size)]), ["ScrapMetal", 500], ["PlantFiber", 5]]);
+  });
+});
+
+test("batch refusal #490 checks the whole set before the first insert even if a later item is disallowed", async t => {
+  await withServer(t, async ({pool, call}) => {
+    await pool.query("update dune.placeables set building_type='C4OreContainer_Placeable' where id=$1", [CHEST]);
+    const before = await itemsIn(pool, CHEST * 10);
+    const {status, body} = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+      confirmation: "GIVE ITEMS TO STORAGE",
+      items: [{itemId: "ScrapMetal", quantity: 2}, {itemId: "PlantFiber", quantity: 1}]
+    });
+    assert.deepEqual(await itemsIn(pool, CHEST * 10), before);
+    assert.equal(status, 400);
+    assert.match(body.error, /Nothing was given.*(Plant Fiber|PlantFiber).*allowed/i);
   });
 });

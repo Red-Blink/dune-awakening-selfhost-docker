@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createUpdateCheckCache } from "../src/services/updateCheckCache.js";
@@ -220,6 +220,41 @@ test("completed update checks survive a Console restart and invalidation removes
   restartedProcess.invalidate();
   assert.equal(existsSync(cacheFile), false);
   assert.equal(restartedProcess.peek(), null);
+});
+
+test("a scheduled game update clears both the task fast path and background check", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dune-auto-update-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cacheFile = join(dir, "game-update-check.json");
+  let installed = false;
+  const cache = createUpdateCheckCache({}, {
+    cacheFile, collect: async () => ({ code: installed ? 0 : 100, stdout: installed ? "No update available." : "Update available.", stderr: "" })
+  });
+  assert.equal((await cache.read()).code, 100);
+  assert.equal(cache.peek().code, 100);
+  installed = true;
+  rmSync(cacheFile); // update.sh runs outside the Console process.
+  assert.equal(cache.peek(), null);
+  assert.equal((await cache.read()).code, 0);
+  assert.equal(cache.peek().code, 0);
+  rmSync(cacheFile);
+  assert.equal((await cache.read()).fromCache, false);
+});
+
+test("a stale in-flight check cannot recreate the pre-update file after a CLI update", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dune-update-overlap-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cacheFile = join(dir, "game-update-check.json");
+  let calls = 0;
+  const cache = createUpdateCheckCache({}, { cacheFile, collect: async () => {
+    calls += 1;
+    if (calls === 2) rmSync(cacheFile);
+    return { code: calls < 3 ? 100 : 0, stdout: "", stderr: "" };
+  } });
+  await cache.read();
+  assert.equal((await cache.read({ fresh: true })).code, 0);
+  assert.equal(cache.peek().code, 0);
+  assert.equal(calls, 3);
 });
 
 test("a malformed durable update-check cache fails closed and recollects", async () => {

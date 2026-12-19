@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { useState } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { logsApi } from "../../api/logs";
 import { LogsPanel } from "./LogsPanel";
@@ -21,12 +21,24 @@ function Viewer() {
 
 it("reads and filters Console diagnostics through the existing Logs controls", async () => {
   render(<Viewer />);
-  await screen.findByRole("option", { name: "Console" });
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "console" } });
+  const services = screen.getByRole("navigation", { name: "Services" });
+  fireEvent.click(await within(services).findByRole("button", { name: "Console" }));
   await waitFor(() => expect(logsApi.get).toHaveBeenCalledWith("console"));
   expect(await screen.findByText(/console.request/)).toHaveTextContent("memory.limit");
   expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/logs/console/download");
   fireEvent.change(screen.getByPlaceholderText("Search Logs"), { target: { value: "memory.limit" } });
   await waitFor(() => expect(screen.queryByText(/console.request/)).not.toBeInTheDocument());
   expect(screen.getByText(/memory.limit/)).toBeInTheDocument();
+});
+
+it("lists the services on the left, marks the selected one and filters the list", async () => {
+  render(<Viewer />);
+  const services = screen.getByRole("navigation", { name: "Services" });
+  expect(await within(services).findByRole("button", { name: "Dune Director" })).toHaveAttribute("aria-current", "true");
+  expect(within(services).getByRole("button", { name: "Console" })).not.toHaveAttribute("aria-current");
+  expect(screen.getByText("Dune Director", { selector: ".logs-main-title strong" })).toBeVisible();
+  fireEvent.change(within(services).getByRole("textbox", { name: "Filter services" }), { target: { value: "cons" } });
+  expect(within(services).queryByRole("button", { name: "Dune Director" })).toBeNull();
+  fireEvent.change(within(services).getByRole("textbox", { name: "Filter services" }), { target: { value: "nothing" } });
+  expect(within(services).getByText("No service matches.")).toBeVisible();
 });

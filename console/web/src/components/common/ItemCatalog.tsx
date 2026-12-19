@@ -12,8 +12,15 @@ export type CatalogItem = {
   source?: string;
   image?: string;
   group?: string;
+  // The game has not given this item a final name (see hasPlaceholderName in the API).
+  placeholderName?: boolean;
   requiredDlc?: string;
   requiredSteamDlc?: string;
+  // From the item table, when it has them (see resolveItemStackSize in the API).
+  // The give forms ask before sending a quantity above the stack size.
+  stackSize?: number;
+  takesGrade?: boolean;
+  volume?: number;
 };
 
 // Shared module-level cache: the full catalog (~2,600 items) is identical
@@ -35,9 +42,9 @@ export async function loadFullCatalog(): Promise<CatalogItem[]> {
   return cachedCatalogPromise;
 }
 
-export function ItemCatalogSelector({ label = "Select Item", selected, onSelect, placeholder = "Filter loaded item catalog" }: { label?: string; selected: CatalogItem | null; onSelect: (item: CatalogItem | null) => void; placeholder?: string }) {
+export function ItemCatalogSelector({ label = "Select Item", selected, onSelect, allowedIds, placeholder = "Filter loaded item catalog" }: { label?: string; allowedIds?: ReadonlySet<string>; selected: CatalogItem | null; onSelect: (item: CatalogItem | null) => void; placeholder?: string }) {
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [catalog, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -56,6 +63,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
     void load();
   }, []);
 
+  const items = useMemo(() => allowedIds ? catalog.filter(item => allowedIds.has(item.id.toLowerCase())) : catalog, [allowedIds, catalog]);
   const categoryCounts = items.reduce<Record<string, number>>((counts, item) => {
     const key = item.category || "uncategorized";
     counts[key] = (counts[key] || 0) + 1;
@@ -66,7 +74,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
     const matchesCategory = category === "all" || item.category === category;
     const haystack = `${item.name} ${item.id} ${item.category || ""} ${item.source || ""}`.toLowerCase();
     return matchesCategory && (!query.trim() || haystack.includes(query.trim().toLowerCase()));
-  }).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id, undefined, { sensitivity: "base" }));
+  }).sort((a, b) => Number(Boolean(a.placeholderName)) - Number(Boolean(b.placeholderName)) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id, undefined, { sensitivity: "base" }));
 
   return <div className="catalog-selector">
     <div className="catalog-filter-row">
@@ -91,7 +99,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
           const fullName = catalogItemName(item);
           return <tr className={active ? "active" : ""} key={`${item.id}-${item.name}-${item.source}`} title={fullName} onClick={() => onSelect(active ? null : item)}>
             <td><CatalogItemThumb item={item} small /></td>
-            <td className="catalog-item-name-cell">{fullName}</td>
+            <td className="catalog-item-name-cell">{fullName}{item.placeholderName && <UnfinishedNameFlag />}</td>
             <td>{item.id}</td>
             <td>{item.category ? titleCase(item.category) : ""}</td>
             <td>{item.source || ""}</td>
@@ -105,6 +113,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
           <span>
             <strong>{fullName}</strong>
             <small>{item.id}{item.category ? ` - ${titleCase(item.category)}` : ""}</small>
+            {item.placeholderName && <UnfinishedNameFlag />}
             {item.requiredDlc && <small>Requires {item.requiredDlc}</small>}
           </span>
         </button>;
@@ -116,6 +125,13 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
       <KeyValueGrid items={[["Item Name", selected.name], ["Item ID", selected.id], ["Category", selected.category ? titleCase(selected.category) : ""], ["Source", selected.source || ""], ["Requires", selected.requiredDlc || ""]]} />
     </div>}
   </div>;
+}
+
+// Marks a catalog row whose name the game has not finished (PH_/XX_ text, an
+// untranslated key or an id used as the name). Such rows are listed after the
+// named ones and stay grantable by id.
+function UnfinishedNameFlag() {
+  return <span className="catalog-name-flag" title="The game has not given this item a final name. It is listed after the named items and can still be selected.">Unfinished Name</span>;
 }
 
 // Compact type-to-search dropdown, distinct from ItemCatalogSelector above:
@@ -130,31 +146,26 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
 // exact template id or exact in-game name, and offered no way to discover
 // what's actually in the catalog.
 //
-// Search and the results list are both name-only -- the catalog id
-// (template id, e.g. "Oil") is a database/backend concept a player never
-// sees in-game and is never typed here, so it is neither searched nor
-// displayed. Give/Fill still submit `itemId` under the hood (the exact
-// catalog id of whichever item was chosen), just never as something the
-// player types or reads.
+// Matching an ID helps distinguish catalog variants with identical names.
+// Only an option from the filtered catalog can become a selection.
 //
-// `filterGroups`, when set, restricts results to catalog items whose
-// `group` field is in the set -- used by the Fill panel to show only
-// raw/refined resources and components, mirroring FILLABLE_GROUPS
-// (adminCatalog.js) so a player never sees an option the server would
-// reject anyway.
+// `allowedIds`, when set, restricts results to the catalog items whose id is in
+// the set (lower-case ids) -- used for a type-restricted storage container, which
+// takes only the items on its own list, so the operator is never offered an item
+// the server would refuse. Unset, every catalog item is offered.
 const MAX_COMBOBOX_RESULTS = 40;
 
 export function ItemCatalogCombobox({
   value,
   onChange,
-  filterGroups,
+  allowedIds,
   ariaLabel,
   placeholder = "Type to search items…",
   disabled = false
 }: {
   value: CatalogItem | null;
   onChange: (item: CatalogItem | null) => void;
-  filterGroups?: Set<string>;
+  allowedIds?: ReadonlySet<string>;
   ariaLabel: string;
   placeholder?: string;
   disabled?: boolean;
@@ -164,6 +175,7 @@ export function ItemCatalogCombobox({
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const editingSelection = useRef(false);
   const listId = useMemo(() => `item-combobox-list-${Math.random().toString(36).slice(2)}`, []);
 
   useEffect(() => {
@@ -177,7 +189,8 @@ export function ItemCatalogCombobox({
   // user's own typing the rest of the time -- only reacts to value becoming
   // null/changing identity from outside, not to local query edits.
   useEffect(() => {
-    setQuery(value?.name || "");
+    if (!editingSelection.current) setQuery(value?.name || "");
+    editingSelection.current = false;
   }, [value]);
 
   useEffect(() => {
@@ -188,12 +201,17 @@ export function ItemCatalogCombobox({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const pool = filterGroups ? items.filter((item) => item.group && filterGroups.has(item.group)) : items;
+  const pool = allowedIds ? items.filter((item) => allowedIds.has((item.itemId || item.id).toLowerCase())) : items;
   const term = query.trim().toLowerCase();
   const results = (term
-    ? pool.filter((item) => item.name.toLowerCase().includes(term))
+    ? pool.filter((item) => item.name.toLowerCase().includes(term) || (item.itemId || item.id).toLowerCase().includes(term))
     : pool
   ).slice(0, MAX_COMBOBOX_RESULTS);
+
+  function highlight(index: number) {
+    setHighlighted(index);
+    document.getElementById(listId + "-" + index)?.scrollIntoView?.({ block: "nearest" });
+  }
 
   function choose(item: CatalogItem) {
     onChange(item);
@@ -209,10 +227,10 @@ export function ItemCatalogCombobox({
     if (!open) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setHighlighted((current) => Math.min(current + 1, results.length - 1));
+      if (results.length) highlight(Math.min(highlighted + 1, results.length - 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setHighlighted((current) => Math.max(current - 1, 0));
+      highlight(Math.max(highlighted - 1, 0));
     } else if (event.key === "Enter") {
       if (results[highlighted]) {
         event.preventDefault();
@@ -229,6 +247,7 @@ export function ItemCatalogCombobox({
       role="combobox"
       aria-expanded={open}
       aria-controls={listId}
+      aria-activedescendant={open && results[highlighted] ? listId + "-" + highlighted : undefined}
       aria-autocomplete="list"
       aria-label={ariaLabel}
       className="item-combobox-input"
@@ -242,7 +261,10 @@ export function ItemCatalogCombobox({
         // Typing after a selection un-commits it -- the previously chosen
         // item's id must never be submitted alongside now-different text,
         // which would silently give/fill the wrong item.
-        if (value) onChange(null);
+        if (value) {
+          editingSelection.current = true;
+          onChange(null);
+        }
       }}
       onFocus={() => setOpen(true)}
       onKeyDown={handleKeyDown}
@@ -251,6 +273,7 @@ export function ItemCatalogCombobox({
       {results.map((item, index) => (
         <li
           key={item.id}
+          id={listId + "-" + index}
           role="option"
           aria-selected={index === highlighted}
           className={index === highlighted ? "highlighted" : ""}
@@ -260,7 +283,7 @@ export function ItemCatalogCombobox({
           <CatalogItemThumb item={item} small />
           <span>
             <strong>{item.name}</strong>
-            {item.category && <small>{titleCase(item.category)}</small>}
+            <small>{[item.category && titleCase(item.category), item.itemId || item.id].filter(part => part && part !== item.name).join(" · ")}</small>
           </span>
         </li>
       ))}
@@ -297,7 +320,8 @@ export function grantItemDurability() {
   return 1;
 }
 
-export function catalogItemMinimumGrade(item?: { itemId?: string; id?: string; source?: string; category?: string } | null) {
+export function catalogItemMinimumGrade(item?: { itemId?: string; id?: string; source?: string; category?: string; takesGrade?: boolean } | null) {
+  if (item?.takesGrade === false || catalogItemIsSchematic(item)) return 0;
   const id = String(item?.itemId || item?.id || "");
   const source = String(item?.source || "").toLowerCase();
   const category = String(item?.category || "").toLowerCase();

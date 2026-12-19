@@ -1,0 +1,19 @@
+{
+  "previousSupportedBuild": "2196818-0-shipping",
+  "newBuild": "2201293-0-shipping",
+  "steamBuild": "27262760",
+  "cleanSha256": "53dcd43e39ab6a4aaaed0f9181a824c83bac1ba5b51aaeabbb0bf59397497993",
+  "moduleIdSites": ["0xfa060e0", "0xfeafc3e", "0xfeb57b4"],
+  "initializationBranches": [
+    {"address": "0xfa180d0", "target": "0xfa181e8", "vehicleField": "0xef8"},
+    {"address": "0xfeaf5ef", "target": "0xfeaf794"}
+  ],
+  "overlayLoaderRegistration": "0xdc06466",
+  "overlayLoaderCallback": "0xdbd7f10",
+  "fnameDecoder": "0x10199ce4",
+  "fnamePool": "0x172da940",
+  "fnamePoolReady": "0x172da911",
+  "executablePadding": {"address": "0x14a25819", "size": 231, "precededByReturn": true},
+  "instructionGeneratorUnchanged": true,
+  "vendorStartupSha256": "a15e40134601470ca0ad8be424fadaa46deb4e6c7a3e9e7fdea671f7128e562d"
+}

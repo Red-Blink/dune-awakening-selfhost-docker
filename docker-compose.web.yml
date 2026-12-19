@@ -68,6 +68,13 @@ services:
       ADMIN_MAX_JSON_BYTES: "${ADMIN_MAX_JSON_BYTES:-2097152}"
       # Per-statement limit for base backup export/import (docs/console/base-backups.md).
       ADMIN_BASE_BACKUP_STATEMENT_TIMEOUT_MS: "${ADMIN_BASE_BACKUP_STATEMENT_TIMEOUT_MS:-120000}"
+      # Server Transfer Import (docs/console/server-transfer.md): the source form's
+      # defaults (blank = the AMP defaults) and the transfer transaction's limit.
+      ADMIN_TRANSFER_SOURCE_HOST: "${ADMIN_TRANSFER_SOURCE_HOST:-}"
+      ADMIN_TRANSFER_SOURCE_PORT: "${ADMIN_TRANSFER_SOURCE_PORT:-}"
+      ADMIN_TRANSFER_SOURCE_DATABASE: "${ADMIN_TRANSFER_SOURCE_DATABASE:-}"
+      ADMIN_TRANSFER_SOURCE_USER: "${ADMIN_TRANSFER_SOURCE_USER:-}"
+      ADMIN_SERVER_TRANSFER_TIMEOUT_MS: "${ADMIN_SERVER_TRANSFER_TIMEOUT_MS:-300000}"
       ALLOW_HOST_BOOTSTRAP: "${ALLOW_HOST_BOOTSTRAP:-false}"
       ADMIN_MOCK_MODE: "${ADMIN_MOCK_MODE:-0}"
       ADMIN_STATIC_DIR: /app/web-dist

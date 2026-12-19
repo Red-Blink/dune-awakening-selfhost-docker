@@ -199,3 +199,16 @@ test("the shared api key ceiling stays above the per-key maximum", async () => {
   assert.equal(limiter.record("noisy", MAX_RATE_LIMIT_PER_MINUTE).allowed, false, "the noisy key should hit its own limit");
   assert.equal(limiter.record("victim", 60).allowed, true, "another key was starved by the noisy one");
 });
+
+test("a refusal says which ceiling tripped", () => {
+  // The rate-limited audit row reports it, so an operator can tell a key at
+  // its own limit from many keys exhausting the shared one.
+  const limiter = createApiKeyRateLimiter({ globalMaxRequests: 3, now: () => 1000 });
+  limiter.record("a", 1);
+  assert.equal(limiter.record("a", 1).ceiling, "key");
+  limiter.record("b", 10);
+  limiter.record("c", 10);
+  assert.equal(limiter.record("d", 10).ceiling, "global");
+  const fresh = createApiKeyRateLimiter({ now: () => 1000 });
+  assert.equal("ceiling" in fresh.record("a", 5), false, "an allowed request names no ceiling");
+});

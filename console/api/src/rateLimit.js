@@ -70,7 +70,23 @@ export function createLoginRateLimiter(options = {}) {
     attempts.set(key, next);
   }
 
-  return { check, recordFailure, recordSuccess };
+  // Reserve verification capacity before awaiting the password hash. A busy
+  // global bucket slows new clients down but never locks every address out.
+  const verifying = new Set();
+  let nextSlot = 0;
+  function reserve(key) {
+    const timestamp = now();
+    const client = activeAttempt(key, timestamp);
+    if (client?.blockedUntil > timestamp) return check(key);
+    const busy = activeAttempt(globalKey, timestamp)?.blockedUntil > timestamp;
+    if (verifying.has(key) || verifying.size >= 8 || (busy && timestamp < nextSlot)) {
+      return { allowed: false, retryAfterSeconds: 1 };
+    }
+    if (busy) nextSlot = timestamp + 1000;
+    verifying.add(key);
+    return { allowed: true, release: () => verifying.delete(key) };
+  }
+  return { check, reserve, recordFailure, recordSuccess };
 }
 
 export function createMutationRateLimiter(options = {}) {
@@ -166,12 +182,13 @@ export function createApiKeyRateLimiter(options = {}) {
     const limit = resolveLimit(maxRequests);
     const retryAfterSeconds = Math.ceil(windowMs / 1000);
     const current = activeRequest(key, timestamp);
+    // `ceiling` says which bucket refused, for the rate-limited audit row.
     if (current && current.count >= limit) {
-      return { allowed: false, retryAfterSeconds: retryAfter(current, timestamp, retryAfterSeconds) };
+      return { allowed: false, ceiling: "key", retryAfterSeconds: retryAfter(current, timestamp, retryAfterSeconds) };
     }
     const global = activeRequest(globalKey, timestamp);
     if (global && global.count >= globalMaxRequests) {
-      return { allowed: false, retryAfterSeconds: retryAfter(global, timestamp, retryAfterSeconds) };
+      return { allowed: false, ceiling: "global", retryAfterSeconds: retryAfter(global, timestamp, retryAfterSeconds) };
     }
     return { allowed: true, retryAfterSeconds: 0 };
   }

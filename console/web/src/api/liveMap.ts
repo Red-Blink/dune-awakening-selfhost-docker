@@ -22,11 +22,33 @@ export type LiveMapMarker = {
   [key: string]: unknown;
 };
 
+/** One thing a point of interest yields: an item (with its id and, when the Console has one, a picture) or a service. */
+export type LiveMapPoiYield = {
+  id?: string;
+  name: string;
+  image?: string;
+};
+
+export type LiveMapRegion = {
+  areaId: number;
+  name: string;
+  /** World position of the region's label. */
+  label: [number, number];
+  /** Outline in world coordinates. */
+  points: [number, number][];
+};
+
 export type LiveMapConfig = {
   key: string;
   label: string;
   actorMap: string;
   image: string;
+  /** Transparent layer the legend can switch on and off, same extent as `image`. */
+  iceShelfImage?: string;
+  /** Named regions the legend can outline. */
+  regions?: LiveMapRegion[];
+  /** Where a teleport may land, when narrower than the picture's rect. */
+  teleportBounds?: { minX: number; maxX: number; minY: number; maxY: number };
   width: number;
   height: number;
   minX: number;
@@ -35,6 +57,8 @@ export type LiveMapConfig = {
   maxY: number;
   flipY: boolean;
   defaultPartitionId: number | string;
+  /** Hide the map's tab until a partition for it exists (maps a server may not run yet). */
+  requiresPartition?: boolean;
 };
 
 export type LiveMapPartition = {
@@ -54,7 +78,7 @@ export const liveMapApi = {
     if (partitionId) params.set("partitionId", partitionId);
     if (!includeStatic) params.set("static", "0");
     const query = params.toString();
-    return api<{ rows: LiveMapMarker[]; overlays: Record<string, string>; capabilities: Record<string, unknown>; knownSubtypes?: Record<string, string[]>; subtypeLabels?: Record<string, Record<string, string>>; map: LiveMapConfig; maps: Record<string, LiveMapConfig>; defaultMap: string; partitions: LiveMapPartition[]; coriolisSeed?: string; coriolisNextCycleAt?: string; coriolisSeedStaleSince?: string; coriolisLayout?: number | null }>(`/api/map/markers${query ? `?${query}` : ""}`);
+    return api<{ rows: LiveMapMarker[]; overlays: Record<string, string>; capabilities: Record<string, unknown>; knownSubtypes?: Record<string, string[]>; subtypeLabels?: Record<string, Record<string, string>>; poiYields?: Record<string, LiveMapPoiYield[]>; map: LiveMapConfig; maps: Record<string, LiveMapConfig>; defaultMap: string; partitions: LiveMapPartition[]; coriolisSeed?: string; coriolisNextCycleAt?: string; coriolisSeedStaleSince?: string; coriolisLayout?: number | null }>(`/api/map/markers${query ? `?${query}` : ""}`);
   },
   teleportPlayer: (body: { playerId: string; x: number; y: number; z: number; yaw?: number; partitionId?: number; online?: boolean }) => post<{ ok?: boolean; task?: Task; message?: string; path?: "live" | "offline"; supported?: boolean; reason?: string }>("/api/map/teleport-player", body),
   partitions: () => api<{ rows: LiveMapPartition[] }>("/api/map/partitions"),

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { KeyRound, RotateCcw, Trophy, Zap } from "lucide-react";
 import { playersApi } from "../../api/players";
+import { GamePicture } from "../../components/common/GamePicture";
 import { InlineActionResult } from "../../components/common/InlineActionResult";
+import { specializationPicture } from "../../lib/gamePictures";
+import { resetSubmittedDraft } from "../../lib/formSubmission";
 
 type SpecializationTrackRow = {
   trackType: string;
@@ -72,6 +75,7 @@ export function SpecializationTab({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [xpAmounts, setXpAmounts] = useState<Record<string, string>>({});
+  const addingXp = useRef(new Set<string>());
   const [actionResults, setActionResults] = useState<Record<string, ActionResult>>({});
   const resultTimers = useRef<Record<string, number>>({});
   const loadRequest = useRef(0);
@@ -157,7 +161,8 @@ export function SpecializationTab({
 
   async function addXp(trackType: string) {
     const playerId = dbPlayerId;
-    const amount = Number(xpAmounts[trackType] ?? DEFAULT_XP_AMOUNT) || 0;
+    const submitted = xpAmounts[trackType] ?? DEFAULT_XP_AMOUNT;
+    const amount = Number(submitted) || 0;
     if (!amount) {
       showResult(trackResultKey(trackType), "Enter an XP amount first.", "danger");
       return;
@@ -166,18 +171,27 @@ export function SpecializationTab({
       showResult(trackResultKey(trackType), "The player must be offline for specialization changes.", "danger");
       return;
     }
+    const key = JSON.stringify([playerId, trackType]);
+    if (addingXp.current.has(key)) return;
+    addingXp.current.add(key);
     onError("");
     showResult(trackResultKey(trackType), "Updating XP", "neutral", true);
     try {
       await playersApi.addSpecializationXp(playerId, { trackType, amount, confirmation: "ADD SPECIALIZATION XP" });
       onActionLog?.("Add Specialization XP", trackType, String(amount), "Succeeded");
       if (!isActivePlayer(playerId)) return;
+      setXpAmounts((current) => ({
+        ...current,
+        [trackType]: resetSubmittedDraft(current[trackType] ?? DEFAULT_XP_AMOUNT, submitted, DEFAULT_XP_AMOUNT)
+      }));
       showResult(trackResultKey(trackType), "XP updated. Relog required.", "success");
       await load(playerId);
     } catch (err) {
       const message = friendlyInlineError(err);
       onActionLog?.("Add Specialization XP", trackType, String(amount), `Failed: ${message}`);
       if (isActivePlayer(playerId)) showResult(trackResultKey(trackType), message, "danger");
+    } finally {
+      addingXp.current.delete(key);
     }
   }
 
@@ -371,7 +385,10 @@ export function SpecializationTab({
               <tr key={row.trackType}>
                 <td>
                   <div className="spec-track-name">
-                    <Trophy size={14} className="spec-track-icon" />
+                    {/* The game's track icon; a track the game has no icon for keeps the trophy. */}
+                    {specializationPicture(row.trackType)
+                      ? <GamePicture glyph src={specializationPicture(row.trackType)} />
+                      : <Trophy size={14} className="spec-track-icon" />}
                     {row.trackType}
                   </div>
                   <InlineActionResult result={actionResults[resultKey] ?? null} resultKey={resultKey} />

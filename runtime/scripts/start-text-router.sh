@@ -3,10 +3,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 
-[ -r runtime/generated/image-tags.env ] && . runtime/generated/image-tags.env
+[ -r runtime/generated/image-tags.env ] && . runtime/scripts/read-settings.sh runtime/generated/image-tags.env
 source runtime/scripts/host-paths.sh
 source runtime/scripts/runtime-env.sh
 source runtime/scripts/image-tags.sh
@@ -75,6 +75,7 @@ docker run -d \
   -e "BATTLEGROUP_DISPLAY_NAME=$SERVER_TITLE" \
   -e "BATTLEGROUP_REGION_NAME=$SERVER_REGION" \
   -e "FuncomLiveServices__ServiceAuthToken=$FUNCOM_TOKEN" \
+  -e "FuncomLiveServices__BattlegroupAuthorizationPreset=BattlegroupInternal" \
   -e "FuncomLiveServices__RmqTlsEnabled=true" \
   -e "RMQ_HTTP_TOKEN_AUTH_SECRET=$RMQ_HTTP_TOKEN_AUTH_SECRET" \
   -e "BATTLEGROUP_LANGUAGE=en-US" \

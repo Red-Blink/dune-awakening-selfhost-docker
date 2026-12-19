@@ -310,34 +310,27 @@ test("archive cleanup batches only preflighted files and preserves runtime state
 test("archive self-update replaces project files and preserves local state", async () => {
   const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-install-"));
   const stagingDir = join(root, "staging");
+  const candidate = join(stagingDir, "candidate");
   const installDir = join(root, "install");
   const fakeBin = join(root, "bin");
   const archive = join(root, "candidate.tar.gz");
   const version = readFileSync(join(repoRoot, "VERSION"), "utf8").trim();
 
-  mkdirSync(stagingDir, { recursive: true });
+  mkdirSync(candidate, { recursive: true });
   mkdirSync(fakeBin, { recursive: true });
-  const archiveResult = spawnSync("git", ["archive", "--format=tar.gz", "--prefix=candidate/", "-o", archive, "HEAD"], { cwd: repoRoot });
-  assert.equal(archiveResult.status, 0, archiveResult.stderr?.toString());
-  const extractResult = spawnSync("tar", ["-xzf", archive, "-C", stagingDir]);
-  assert.equal(extractResult.status, 0, extractResult.stderr?.toString());
-  copyFileSync(
-    join(repoRoot, "runtime", "scripts", "self-update.sh"),
-    join(stagingDir, "candidate", "runtime", "scripts", "self-update.sh")
-  );
-  copyFileSync(
-    join(repoRoot, "runtime", "scripts", "compose-project.sh"),
-    join(stagingDir, "candidate", "runtime", "scripts", "compose-project.sh")
-  );
-  copyFileSync(join(repoRoot, "VERSION"), join(stagingDir, "candidate", "VERSION"));
-  copyFileSync(join(repoRoot, "runtime/scripts/http-rate-limit.py"), join(stagingDir, "candidate/runtime/scripts/http-rate-limit.py"));
+  // Stage only the project files exercised by this test. The source may be an
+  // exported release or an installed tree with private state and backups.
+  for (const file of [
+    "README.md", "VERSION", "docker-compose.yml",
+    "runtime/scripts/self-update.sh", "runtime/scripts/compose-project.sh", "runtime/scripts/http-rate-limit.py"
+  ]) {
+    const target = join(candidate, file);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(repoRoot, file), target);
+  }
   const repackResult = spawnSync("tar", ["-czf", archive, "-C", stagingDir, "candidate"]);
   assert.equal(repackResult.status, 0, repackResult.stderr?.toString());
-  cpSync(join(stagingDir, "candidate"), installDir, { recursive: true });
-  copyFileSync(
-    join(repoRoot, "runtime", "scripts", "self-update.sh"),
-    join(installDir, "runtime", "scripts", "self-update.sh")
-  );
+  cpSync(candidate, installDir, { recursive: true });
   chmodSync(join(installDir, "runtime", "scripts", "self-update.sh"), 0o700);
 
   writeFileSync(join(installDir, "VERSION"), "v0.0.1\n");
@@ -350,9 +343,18 @@ test("archive self-update replaces project files and preserves local state", asy
   mkdirSync(pythonCacheDir, { recursive: true });
   writeFileSync(join(pythonCacheDir, "usersettings.cpython-test.pyc"), "disposable cache\n");
   chmodSync(pythonCacheDir, 0o555);
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(installDir, "runtime/scripts/read-settings.sh"));
   writeFileSync(join(installDir, ".env"), "SERVER_TITLE=Preserved Server\nADMIN_BIND_PORT=9090\n");
   mkdirSync(join(installDir, "runtime", "generated"), { recursive: true });
   mkdirSync(join(installDir, "runtime", "secrets"), { recursive: true });
+  const passphraseDir = join(installDir, "runtime/system-backup");
+  const passphraseFile = join(passphraseDir, "passphrase");
+  const passphraseMeta = join(passphraseDir, "passphrase.json");
+  const passphrase = "fixture passphrase for system backups";
+  const passphraseMetadata = '{"savedAt":"2026-11-09T10:00:00.000Z"}\n';
+  mkdirSync(passphraseDir, { mode: 0o700 });
+  writeFileSync(passphraseFile, passphrase, { mode: 0o600 });
+  writeFileSync(passphraseMeta, passphraseMetadata, { mode: 0o600 });
   writeFileSync(join(installDir, "runtime", "generated", "map-runtime-modes.json"), "{\"DeepDesert_1\":\"always-on\"}\n");
   writeFileSync(join(installDir, "runtime", "generated", "landsraad-milestones.json"), "{\"enabled\":true,\"goalAmount\":70000,\"thresholds\":[700,3500]}\n");
   writeFileSync(join(installDir, "runtime", "generated", "director-deepdesert-dual.ini"), "[DeepDesert_1]\nNumExtraServers=1\nMinServers=0\n");
@@ -460,8 +462,21 @@ exit 0
     assert.equal(readFileSync(join(installDir, "runtime", "secrets", "funcom-token.txt"), "utf8"), "test-token\n");
     assert.equal(readFileSync(join(installDir, "runtime", "secrets", "public-directory.json"), "utf8"), "{\"serverId\":\"11111111-1111-4111-8111-111111111111\",\"secret\":\"abcdefghijklmnopqrstuvwxyz123456\"}\n");
     assert.equal(readFileSync(join(installDir, "runtime", "addons", "installed", "example", "state.txt"), "utf8"), "preserved addon\n");
-    assert(existsSync(join(installDir, "runtime", "backups", "self-update")));
-    assert(readdirSync(join(installDir, "runtime", "backups", "self-update")).length > 0);
+    assert.equal(readFileSync(passphraseFile, "utf8"), passphrase);
+    assert.equal(readFileSync(passphraseMeta, "utf8"), passphraseMetadata);
+    assert.equal(statSync(passphraseDir).mode & 0o777, 0o700);
+    assert.equal(statSync(passphraseFile).mode & 0o777, 0o600);
+    assert.equal(statSync(passphraseMeta).mode & 0o777, 0o600);
+    const backupRoot = join(installDir, "runtime/backups/self-update");
+    const updateBackups = readdirSync(backupRoot);
+    assert.ok(updateBackups.length > 0);
+    for (const backup of updateBackups) {
+      for (const file of ["project-files.tgz", "local-state.tgz"]) {
+        const listing = spawnSync("tar", ["-tzf", join(backupRoot, backup, file)], { encoding: "utf8" });
+        assert.equal(listing.status, 0, listing.stderr);
+        assert.doesNotMatch(listing.stdout, /(?:^|\/)runtime\/system-backup(?:\/|$)/m);
+      }
+    }
     assert.ok(result.stdout.includes(`Installed stack version: ${version}`));
     const updateStatus = readFileSync(join(installDir, "runtime", "generated", "self-update-status", "123e4567-e89b-42d3-a456-426614174000.env"), "utf8");
     assert.match(updateStatus, /^state=succeeded$/m);
@@ -521,6 +536,7 @@ test("archive self-update times out a stalled download before changing installed
   mkdirSync(join(root, "runtime", "scripts"), { recursive: true });
   mkdirSync(fakeBin);
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(root, "runtime/scripts/read-settings.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
   chmodSync(join(root, "runtime", "scripts", "self-update.sh"), 0o700);
@@ -584,6 +600,7 @@ test("self-update refuses a concurrent install and records a durable busy result
   mkdirSync(join(root, "runtime", "scripts"), { recursive: true });
   mkdirSync(join(root, "runtime", "generated"), { recursive: true });
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(root, "runtime/scripts/read-settings.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
   writeFileSync(join(root, "VERSION"), "v0.0.1\n");
@@ -615,6 +632,7 @@ test("web console rebuild stops at the configured build timeout", async () => {
   mkdirSync(join(root, "runtime", "generated"), { recursive: true });
   mkdirSync(fakeBin);
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
+  copyFileSync(join(repoRoot, "runtime/scripts/read-settings.sh"), join(root, "runtime/scripts/read-settings.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
   writeFileSync(join(root, "VERSION"), "v0.0.1\n");

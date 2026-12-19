@@ -1,0 +1,127 @@
+{
+  "DA_HouseAlexin": {
+    "texture": "T_UI_IconsLandsraadFactionHouseAlexin_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseAlexin_D.png",
+    "source": "DA_HouseAlexin"
+  },
+  "DA_HouseArgosaz": {
+    "texture": "T_UI_IconsLandsraadFactionHouseArgosaz_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseArgosaz_D.png",
+    "source": "DA_HouseArgosaz"
+  },
+  "DA_HouseDyvetz": {
+    "texture": "T_UI_IconsLandsraadFactionHouseDyvetz_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseDyvetz_D.png",
+    "source": "DA_HouseDyvetz"
+  },
+  "DA_HouseEcaz": {
+    "texture": "T_UI_IconsLandsraadFactionHouseEcaz_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseEcaz_D.png",
+    "source": "DA_HouseEcaz"
+  },
+  "DA_HouseHagal": {
+    "texture": "T_UI_IconsLandsraadFactionHouseHagal_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseHagal_D.png",
+    "source": "DA_HouseHagal"
+  },
+  "DA_HouseHurata": {
+    "texture": "T_UI_IconsLandsraadFactionHouseHurata_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseHurata_D.png",
+    "source": "DA_HouseHurata"
+  },
+  "DA_HouseImota": {
+    "texture": "T_UI_IconsLandsraadFactionHouseImota_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseImota_D.png",
+    "source": "DA_HouseImota"
+  },
+  "DA_HouseKenola": {
+    "texture": "T_UI_IconsLandsraadFactionHouseKenola_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseKenola_D.png",
+    "source": "DA_HouseKenola"
+  },
+  "DA_HouseLindaren": {
+    "texture": "T_UI_IconsLandsraadFactionHouseLindaren_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseLindaren_D.png",
+    "source": "DA_HouseLindaren"
+  },
+  "DA_HouseMaros": {
+    "texture": "T_UI_IconsLandsraadFactionHouseMaros_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseMaros_D.png",
+    "source": "DA_HouseMaros"
+  },
+  "DA_HouseMikkarol": {
+    "texture": "T_UI_IconsLandsraadFactionHouseMikarrol_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseMikarrol_D.png",
+    "source": "DA_HouseMikkarol"
+  },
+  "DA_HouseMoritani": {
+    "texture": "T_UI_IconsLandsraadFactionHouseMoritani_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseMoritani_D.png",
+    "source": "DA_HouseMoritani"
+  },
+  "DA_HouseMutelli": {
+    "texture": "T_UI_IconsLandsraadFactionHouseMutelli_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseMutelli_D.png",
+    "source": "DA_HouseMutelli"
+  },
+  "DA_HouseNovebruns": {
+    "texture": "T_UI_IconsLandsraadFactionHouseNovebruns_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseNovebruns_D.png",
+    "source": "DA_HouseNovebruns"
+  },
+  "DA_HouseRichese": {
+    "texture": "T_UI_IconsLandsraadFactionHouseRichese_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseRichese_D.png",
+    "source": "DA_HouseRichese"
+  },
+  "DA_HouseSor": {
+    "texture": "T_UI_IconsLandsraadFactionHouseSor_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseSor_D.png",
+    "source": "DA_HouseSor"
+  },
+  "DA_HouseSpinette": {
+    "texture": "T_UI_IconsLandsraadFactionHouseSpinette_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseSpinette_D.png",
+    "source": "DA_HouseSpinette"
+  },
+  "DA_HouseTaligari": {
+    "texture": "T_UI_IconsLandsraadFactionHouseTaligari_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseTaligari_D.png",
+    "source": "DA_HouseTaligari"
+  },
+  "DA_HouseThorvald": {
+    "texture": "T_UI_IconsLandsraadFactionHouseThorvald_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseThorvald_D.png",
+    "source": "DA_HouseThorvald"
+  },
+  "DA_HouseTseida": {
+    "texture": "T_UI_IconsLandsraadFactionHouseTseida_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseTseida_D.png",
+    "source": "DA_HouseTseida"
+  },
+  "DA_HouseVarota": {
+    "texture": "T_UI_IconsLandsraadFactionHouseVarota_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseVarota_D.png",
+    "source": "DA_HouseVarota"
+  },
+  "DA_HouseVernius": {
+    "texture": "T_UI_IconsLandsraadFactionHouseVernius_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseVernius_D.png",
+    "source": "DA_HouseVernius"
+  },
+  "DA_HouseWallach": {
+    "texture": "T_UI_IconsLandsraadFactionHouseWallach_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseWallach_D.png",
+    "source": "DA_HouseWallach"
+  },
+  "DA_HouseWayku": {
+    "texture": "T_UI_IconsLandsraadFactionHouseWayku_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseWayku_D.png",
+    "source": "DA_HouseWayku"
+  },
+  "DA_HouseWydras": {
+    "texture": "T_UI_IconsLandsraadFactionHouseWydras_D",
+    "file": "landsraad/houses/T_UI_IconsLandsraadFactionHouseWydras_D.png",
+    "source": "DA_HouseWydras"
+  }
+}

@@ -4,8 +4,8 @@
 
 The Bases panel can permanently delete a base and everything built or stored
 on it. The action lives as a **Delete Base** row action (trash icon) in the
-Bases panel, alongside Refill Generators, Refill Water, and Download as
-Blueprint.
+Bases panel, alongside Refill Generators, Refill Water, and Download Base
+(which opens a dialog offering a Blueprint or a Base Backup).
 
 This is the most destructive single action in the console. Unlike a refill
 (additive, re-runnable) a delete cannot be undone once it lands — the only
@@ -32,7 +32,6 @@ Deleting that full set of `dune.actors` rows is what cascades away
 from `actors` is the base's map marker (`dune.markers`/`dune.player_markers`,
 keyed on the claim actor id but only FK-cascaded from `map_names`), which is
 why the delete also calls the shipped `dune.permission_actor_destroy(bigint)`
-— the same proc permission removal already uses to clear a player's marker —
 before deleting the actor rows themselves.
 
 No new stored procedure was added for this: the repo has no migrations
@@ -54,10 +53,12 @@ database routine of its own. See [DATABASE.md](../architecture/DATABASE.md) §9.
 | `DELETE` | `/api/bases/:baseId/queued-delete` | Cancel a pending queued delete. No confirmation phrase — cancelling is reversible. |
 | `GET` | `/api/bases/pending-deletes` | Pending queue, grouped by `(map, partitionId)` the same way `/api/bases/pending-refills` is. |
 
-Deletes are audited as `bases.delete`; queued flushes as
-`bases.flush-queued-delete`. Both go through the phrase-gated
-`directDbMutation` helper (`"DELETE BASE"`, matching `"DISBAND GUILD"`'s
-precedent) and are rate limited.
+Deletes are audited as `bases.delete`. Only the `DELETE` route goes through
+the phrase-gated, rate-limited `directDbMutation` helper (`"DELETE BASE"`,
+matching `"DISBAND GUILD"`'s precedent). Queued flushes run as background
+passes, not requests, and are audited as `bases.flush-queued-delete` (plus
+`bases.flush-queued-delete-backup-failed` when the pre-delete database backup
+fails).
 
 `DELETE /api/bases/:baseId` requires its own IAM action, `bases:delete`
 (`console/api/src/actions.js`) — deliberately separate from `bases:mutate`,
@@ -72,7 +73,9 @@ possible. `DELETE /api/bases/:baseId/queued-delete` (cancelling) stays under
 `bases:mutate`, same as cancelling a queued refill.
 
 `bases:delete-item` is the other carve-out from that bucket — deleting one
-stored item out of a container. Its reasoning is different: not blast radius,
+stored item out of a container. Further item actions are carved out the same
+way: `bases:add-item`, `bases:bulk-delete-items` (Delete Selected and Delete
+All), `bases:give-item` and `bases:fill-item`. The delete-item reasoning is different: not blast radius,
 but consent, since base inventory shipped read-only and no existing
 `bases:mutate` grant could have anticipated item destruction. See
 [base-inventory.md](base-inventory.md#deleting-a-stored-item).

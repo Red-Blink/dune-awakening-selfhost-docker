@@ -7,9 +7,24 @@ import { requestRmqGameHttp } from "../rmq.js";
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 5000;
 const CHANNELS = ["Map", "Guild", "Proximity"];
+const NAMES_TTL_MS = 30000;
+const NAMES_TIMEOUT_MS = 3000;
 const DEFAULTS = Object.freeze({ enabled: false, retentionDays: 7 });
 const fail = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const clean = (value, limit) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, limit) : "";
+const squash = (value) => value.replace(/[^\p{L}\p{N}]/gu, "");
+
+// "Hagga Basin Abbir" must find HaggaBasin.0 labelled Abbir, so the filter also
+// compares with spacing and punctuation removed.
+function contextMatches(row, filter) {
+  if (!filter) return true;
+  const context = row.context.toLocaleLowerCase(), name = row.contextName.toLocaleLowerCase();
+  if (context.includes(filter) || name.includes(filter)) return true;
+  const squashed = squash(filter);
+  if (!squashed) return false;
+  if (row.channel === "Guild" && squashed === `guild${squash(context)}`) return true;
+  return [context, name, context.replace(/\.[0-9]+$/, "") + name].some(value => squash(value).includes(squashed));
+}
 
 export function chatSettings(value) {
   if (!value || typeof value.enabled !== "boolean" ||
@@ -47,11 +62,12 @@ export function parseChatMessage(message, now = Date.now()) {
     const context = channel === "Map" && /^[A-Za-z0-9_-]+\.[0-9]+$/.test(routing) ? routing :
       channel === "Guild" ? exchange.slice(11) : "";
     const id = createHash("sha256").update(JSON.stringify([sender, nativeId, channel, context])).digest("hex");
-    return { id, capturedAt: new Date(now).toISOString(), channel, sender, senderName, context, text };
+    return { id, capturedAt: new Date(now).toISOString(), channel, sender, senderName, context, contextName: context ? null : "", text };
   } catch { return null; }
 }
 
-export function createChatHistory(config, { request = (method, path, body) => requestRmqGameHttp(config, method, path, body), now = Date.now } = {}) {
+export function createChatHistory(config, { request = (method, path, body) => requestRmqGameHttp(config, method, path, body), now = Date.now,
+  loadNames = null, namesTimeoutMs = NAMES_TIMEOUT_MS } = {}) {
   const file = resolve(config.generatedDir, "chat-history.json");
   const queue = `dune-console-chat-${randomUUID()}`;
   const queuePath = `/api/queues/%2F/${queue}`;
@@ -62,6 +78,45 @@ export function createChatHistory(config, { request = (method, path, body) => re
   let mutations = Promise.resolve();
   let bindingSignature = "";
   let lastCheckedAt = null;
+  let names = null, namesLoadedAt = 0, namesLoading = null, namesExpireAt = 0;
+
+  // Names are decoration: a slow or failing database must never delay or lose
+  // messages, so this is bounded and never rejects. A failure discards the cache:
+  // names read before a database restore must not be applied after it.
+  async function refreshNames({ force = false } = {}) {
+    if (!loadNames || config.mockMode) return;
+    if (!namesLoading) {
+      if (!force && now() < namesExpireAt) return;
+      namesExpireAt = now() + NAMES_TTL_MS;
+      namesLoading = Promise.resolve().then(loadNames).then(value => { names = value; namesLoadedAt = now(); settleAndPersist(); })
+        .catch(() => { names = null; })
+        .finally(() => { namesLoading = null; });
+    }
+    let timer;
+    await Promise.race([namesLoading, new Promise(done => { timer = setTimeout(done, namesTimeoutMs); })]);
+    clearTimeout(timer);
+  }
+  function nameFor(row) {
+    if (!names || now() - namesLoadedAt >= NAMES_TTL_MS) return null;
+    const source = row.channel === "Guild" ? names.guilds : names.maps;
+    return source ? clean(source.get(row.context), 180) : null;
+  }
+  // null means unresolved; any string, including "", is final. Ids are reused
+  // after a database wipe or restore, so a settled row is never looked up again.
+  function settle(list) {
+    let changed = false;
+    for (const row of list) {
+      if (row.contextName !== null) continue;
+      row.contextName = nameFor(row);
+      if (row.contextName !== null) changed = true;
+    }
+    return changed;
+  }
+  function settleAndPersist() {
+    load();
+    if (broken || !settle(rows)) return;
+    try { persist(); } catch { /* persist() already recorded the storage error. */ }
+  }
 
   function load() {
     if (loaded) return;
@@ -77,7 +132,7 @@ export function createChatHistory(config, { request = (method, path, body) => re
       rows = saved.rows.filter(row => CHANNELS.includes(row?.channel) && /^[a-f0-9]{64}$/.test(row.id) && Number.isFinite(Date.parse(row.capturedAt)))
         .map(row => ({ id: row.id, capturedAt: row.capturedAt, channel: row.channel,
           sender: clean(row.sender, 180), senderName: clean(row.senderName, 180),
-          context: clean(row.context, 180), text: clean(row.text, 2000) }));
+          context: clean(row.context, 180), contextName: typeof row.contextName === "string" ? clean(row.contextName, 180) : null, text: clean(row.text, 2000) }));
       chmodSync(file, 0o600);
       state = settings.enabled ? "starting" : "disabled";
       // Local previews may have stored whispers. Remove them and their setting
@@ -150,6 +205,7 @@ export function createChatHistory(config, { request = (method, path, body) => re
     load();
     if (broken) return;
     if (prune()) persist();
+    if (rows.some(row => row.contextName === null)) void refreshNames();
     if (!settings.enabled || config.mockMode) { state = config.mockMode && settings.enabled ? "unavailable" : "disabled"; return; }
     const version = generation;
     try {
@@ -180,13 +236,21 @@ export function createChatHistory(config, { request = (method, path, body) => re
       if (!Array.isArray(messages)) throw new Error();
       if (version !== generation) return;
       const ids = new Set(rows.map(row => row.id));
-      let added = false;
+      const added = [];
       for (const message of messages.slice(0, 50)) {
         const row = parseChatMessage(message, now());
         if (!row || ids.has(row.id)) continue;
-        rows.push(row); ids.add(row.id); added = true;
+        added.push(row); ids.add(row.id);
       }
-      if (added) persist();
+      if (added.length) {
+        await refreshNames();
+        // A guild created since the last refresh is worth one immediate retry.
+        if (added.some(row => row.channel === "Guild" && !nameFor(row))) await refreshNames({ force: true });
+        if (version !== generation) return;
+        settle(added);
+        rows.push(...added);
+        persist();
+      }
       state = "recording";
     } catch { ready = false; state = "unavailable"; }
     finally { lastCheckedAt = new Date(now()).toISOString(); }
@@ -205,9 +269,9 @@ export function createChatHistory(config, { request = (method, path, body) => re
     const page = Number(query.page || 0), limit = Number(query.limit || 50);
     if (!Number.isInteger(page) || page < 0 || page > 10000 || ![25, 50, 100, 200].includes(limit) ||
         (channel && !CHANNELS.includes(channel))) throw fail("Choose valid chat filters and pagination.");
-    const selected = rows.filter(row => (!channel || row.channel === channel) && (!context || row.context.toLocaleLowerCase().includes(context)) &&
+    const selected = rows.map(row => ({ ...row, contextName: row.contextName ?? "" })).filter(row => (!channel || row.channel === channel) && contextMatches(row, context) &&
         (!q || [row.text, row.sender, row.senderName].some(value => value.toLocaleLowerCase().includes(q)))).reverse();
     return { ...status(), rows: selected.slice(page * limit, (page + 1) * limit), total: selected.length, page, limit };
   }
-  return { tick, read, save, clear, status, close: async () => { generation++; if (pending) await pending; await removeQueue(); } };
+  return { tick, read, refreshNames, save, clear, status, close: async () => { generation++; if (pending) await pending; await removeQueue(); } };
 }

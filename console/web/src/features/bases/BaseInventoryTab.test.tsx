@@ -1,18 +1,25 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { basesApi, type BaseContainerSlots, type BaseInventory } from "../../api/bases";
+import { loadFullCatalog, type CatalogItem } from "../../components/common/ItemCatalog";
 import { BaseInventoryTab } from "./BaseInventoryTab";
-// Only this file needs the real cascade: jsdom applies no CSS at all unless a
-// stylesheet is actually imported, so the column-hiding, header/body-split
-// and control-sizing assertions below would otherwise silently check nothing
-// against real rules. jsdom has no layout engine, so this only reaches
-// declared computed-style facts (display, position, explicit height/padding/
-// colour) -- not actual pixel geometry (rendered widths, "does the header
-// visually stay put while scrolling"), which stays a live-browser check.
-import "../../styles.css";
 import stylesheet from "../../styles.css?raw";
+
+// Load the real cascade only for computed-style assertions. Keeping it in
+// jsdom for every form test makes its accessibility queries run the whole
+// stylesheet repeatedly.
+function installTestStyles() {
+  const style = document.createElement("style");
+  style.dataset.baseInventoryTest = "";
+  style.textContent = stylesheet;
+  document.head.append(style);
+}
+
+afterEach(() => {
+  document.head.querySelector("style[data-base-inventory-test]")?.remove();
+});
 
 vi.mock("../../api/bases", () => ({
   basesApi: {
@@ -43,27 +50,19 @@ vi.mock("../../api/admin", () => ({
 
 const IMAGE = "/images/items/image-unavailable.png";
 
-// Small, realistic catalog fixture -- real fillable groups on AzuriteOre/
-// PlantFiber/SteelBar/Stone (matching FILLABLE_GROUPS in adminCatalog.js),
-// and a non-fillable weapon so the Fill combobox's group filtering has
-// something real to exclude. Stone/MagnetiteOre are the templates SLOTS'
-// own default fixture uses -- Stone is included here so
-// "click a slot to populate Give/Fill" tests have a real, resolvable
-// catalog match; MagnetiteOre is deliberately left OUT of the catalog so
-// a slot-click test can also prove the "not in the loaded catalog" no-op
-// path (distinct from the "not in a fillable group" no-op path
-// SilverSword_Ranger already covers).
-const CATALOG_ITEMS = [
-  { id: "AzuriteOre", itemId: "AzuriteOre", name: "AzuriteOre", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "PlantFiber", itemId: "PlantFiber", name: "PlantFiber", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "SteelBar", itemId: "SteelBar", name: "SteelBar", category: "resources", source: "Resources", group: "refined_resource", image: IMAGE },
-  { id: "Stone", itemId: "Stone", name: "Granite Stone", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "SilverSword_Ranger", itemId: "SilverSword_Ranger", name: "SilverSword_Ranger", category: "weapons", source: "Weapons", group: "weapon", image: IMAGE },
+// Stone is in the picker. MagnetiteOre is absent to test an unresolved slot.
+const CATALOG_ITEMS: CatalogItem[] = [
+  { id: "AzuriteOre", itemId: "AzuriteOre", volume: 1, stackSize: 500, name: "AzuriteOre", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "PlantFiber", itemId: "PlantFiber", volume: 1, name: "PlantFiber", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "SteelBar", itemId: "SteelBar", volume: 1, stackSize: 500, name: "SteelBar", category: "resources", source: "Resources", group: "refined_resource", image: IMAGE },
+  { id: "Stone", itemId: "Stone", volume: 1, stackSize: 500, name: "Granite Stone", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "SilverSword_Ranger", itemId: "SilverSword_Ranger", volume: 1, stackSize: 1, name: "SilverSword_Ranger", category: "weapons", source: "Weapons", group: "weapon", image: IMAGE },
+  { id: "UnknownSize", itemId: "UnknownSize", name: "Test Schematic", category: "schematics", source: "Schematics", group: "schematic", image: IMAGE },
   // Used by the Add-panel-specific tests below (ItemCatalogSelector, not the
   // Give/Fill combobox) -- kept in the shared catalog so mockCatalog()'s
   // default covers both this fork's Give/Fill tests and upstream's Add tests.
-  { id: "ScrapMetal", itemId: "ScrapMetal", name: "Scrap Metal", category: "resource", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "UniqueSword_05", itemId: "UniqueSword_05", name: "Karpov 38", category: "weapon", source: "Weapons", group: "weapon", image: IMAGE }
+  { id: "ScrapMetal", itemId: "ScrapMetal", volume: 1, name: "Scrap Metal", takesGrade: false, category: "resource", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "UniqueSword_05", itemId: "UniqueSword_05", volume: 1, stackSize: 1, name: "Karpov 38", category: "weapon", source: "Weapons", group: "weapon", image: IMAGE }
 ];
 
 // One base holding the same template in two groups, so the group chips have
@@ -84,7 +83,7 @@ const PAYLOAD: BaseInventory = {
       // in this fixture with volume tracking on, so tests can assert the
       // Volume Used row renders with real numbers as well as being withheld
       // elsewhere (issue #356).
-      placeableId: "40001", name: "Vault", typeName: "Storage Container", group: "storage",
+      placeableId: "40001", name: "Vault", typeName: "Storage Container", buildingType: "storagecontainer_placeable", group: "storage",
       usedSlots: 2, maxSlots: 45, currentVolume: 120, maxVolume: 500, itemCount: 1200,
       items: [
         { templateId: "Stone", name: "Granite Stone", quantity: 1000 },
@@ -95,7 +94,7 @@ const PAYLOAD: BaseInventory = {
       // 0/0 -- a schema without volume tracking (issue #356), or a container
       // whose inventory just has no cap. Row must be withheld, not shown as
       // a misleading 0/0.
-      placeableId: "40002", name: "", typeName: "Small Storage Container", group: "storage",
+      placeableId: "40002", name: "", typeName: "Small Storage Container", buildingType: "spicesilo_placeable", group: "storage",
       usedSlots: 1, maxSlots: 10, currentVolume: 0, maxVolume: 0, itemCount: 40,
       items: [{ templateId: "SpiceSand", name: "Spice Sand", quantity: 40 }]
     },
@@ -413,6 +412,23 @@ describe("BaseInventoryTab", () => {
     expect(silo?.textContent).toContain("#40002");
   });
 
+  it("shows the game picture of each container's building type, and the placeholder without one", async () => {
+    mockInventory();
+    renderTab();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Containers" }));
+
+    const pictureOf = (text: string) => {
+      const card = cards().find((candidate) => candidate.textContent?.includes(text));
+      return card?.querySelector(".game-picture img") as HTMLImageElement | null;
+    };
+    expect(pictureOf("Vault")?.getAttribute("src")).toBe("/images/placeables/T_UI_IconPlacEnvPropChoamStorageContainerMedium02_D.png");
+    expect(pictureOf("Small Storage Container")?.getAttribute("src")).toBe("/images/placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png");
+    // The refinery in the fixture carries no buildingType, as from an API without the field.
+    expect(pictureOf("Small Ore Refinery")?.getAttribute("src")).toBe("/images/items/image-unavailable.png");
+    expect(pictureOf("Vault")?.getAttribute("alt")).toBe("");
+  });
+
   it("filters both views by group, restating quantities to the group's share", async () => {
     mockInventory();
     renderTab();
@@ -699,7 +715,7 @@ describe("BaseInventoryTab", () => {
     await waitFor(() => expect((screen.getByRole("combobox", { name: "Item to fill" }) as HTMLInputElement).value).toBe("Granite Stone"));
   });
 
-  it("does not populate Give/Fill for an item not in a fillable group (e.g. a weapon), and does not reveal the panel", async () => {
+  it("selects ordinary gear from an occupied slot and starts Fill at one unit", async () => {
     mockInventory();
     mockSlots({
       ...SLOTS,
@@ -713,7 +729,97 @@ describe("BaseInventoryTab", () => {
     await openVaultContents();
 
     fireEvent.click(screen.getAllByRole("button", { name: "SilverSword_Ranger" })[0]);
+    const input = await screen.findByRole("combobox", { name: "Item to give" });
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe("SilverSword_Ranger"));
+    switchToFillMode();
+    expect((screen.getByLabelText("Quantity to fill") as HTMLInputElement).value).toBe("1");
+    expect((screen.getByRole("button", { name: "Fill to Capacity" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  // A type-restricted container sends the ids it takes (acceptedItemIds): the picker offers only those and a
+  // slot click on any other item does not populate it.
+  it("on a type-restricted container the picker offers only its own items and a slot click on another item does nothing", async () => {
+    mockInventory({
+      ...PAYLOAD,
+      containers: PAYLOAD.containers.map((container) => container.placeableId === "40001"
+        ? { ...container, acceptedItemIds: ["SteelBar", "stone"] }
+        : container)
+    } as BaseInventory);
+    mockSlots({
+      ...SLOTS,
+      inventories: [{
+        ...SLOTS.inventories[0],
+        slots: [{ itemId: "901", templateId: "SilverSword_Ranger", name: "SilverSword_Ranger", positionIndex: 0, quantity: 1, qualityLevel: 0, currentDurability: null, maxDurability: null, augments: [] }]
+      }]
+    });
+    renderTab();
+    await loaded();
+    await openVaultContents();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "SilverSword_Ranger" })[0]);
     expect(screen.queryByRole("combobox", { name: "Item to give" })).toBeNull();
+
+    await showGiveFill();
+    const giveInput = screen.getByRole("combobox", { name: "Item to give" });
+    expect(giveInput.getAttribute("placeholder")).toBe("Filter items…");
+    fireEvent.change(giveInput, { target: { value: "" } });
+    fireEvent.focus(giveInput);
+    await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
+    expect(screen.getByRole("option", { name: /Granite Stone/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /AzuriteOre/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
+  });
+
+  it("filters Add Item by the same container list, including the category counts", async () => {
+    mockInventory({
+      ...PAYLOAD,
+      containers: PAYLOAD.containers.map(c => ({ ...c, acceptedItemIds: ["stone"] }))
+    });
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    fireEvent.click(screen.getByRole("button", { name: /Add Item/ }));
+    const picker = await screen.findByLabelText("Select item to add");
+    await waitFor(() => expect(within(picker).getByText("Granite Stone")).toBeTruthy());
+    expect(within(picker).queryAllByRole("button")).toHaveLength(1);
+    expect(screen.getByText("All Categories (1)")).toBeTruthy();
+  });
+
+  it("keeps specialized grants unavailable when an older API omits the rules", async () => {
+    mockInventory({
+      ...PAYLOAD,
+      containers: PAYLOAD.containers.map(c => ({ ...c, buildingType: "C4MedicalContainer_Placeable" }))
+    });
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+    fireEvent.focus(screen.getByRole("combobox", { name: "Item to give" }));
+    expect(screen.getByText(/No item rules are available/)).toBeTruthy();
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
+  it("a refusal on a type-restricted container names what the container accepts", async () => {
+    mockInventory({
+      ...PAYLOAD,
+      containers: PAYLOAD.containers.map((container) => container.placeableId === "40001"
+        ? { ...container, acceptedItemIds: ["SteelBar", "Stone"] }
+        : container)
+    } as BaseInventory);
+    vi.mocked(basesApi.giveContainerItem).mockResolvedValue({
+      supported: true,
+      result: { ok: true, requested: 20, given: 0, clamped: false, skippedNotAccepted: [{ templateId: "AzuriteOre", name: "Azurite Ore" }] }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+
+    await pickItem("Item to give", "SteelBar");
+    fireEvent.change(screen.getByLabelText("Quantity to give"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give Item" }));
+
+    await waitFor(() => expect(screen.getByText(/This container accepts only: SteelBar, Granite Stone\./)).toBeTruthy());
   });
 
   it("does not populate Give/Fill for an item not present in the loaded catalog at all, and does not reveal the panel", async () => {
@@ -1204,7 +1310,7 @@ describe("BaseInventoryTab", () => {
     await openVaultContents();
     await openAddPanel();
     // Regression guard on both contracts the backend keeps.
-    expect(addPanel()!.textContent).toMatch(/next free slot/i);
+    expect(addPanel()!.textContent).toMatch(/highest free slot/i);
     expect(addPanel()!.textContent).toMatch(/never topped up/i);
   });
 
@@ -1375,6 +1481,9 @@ describe("BaseInventoryTab", () => {
     // than present and empty.
     await pickCatalogItem("ScrapMetal");
     expect(addPanel()!.textContent).not.toMatch(/Aug\. Grade/);
+    const grade = addPanel()!.querySelector("select.package-item-durability-input") as HTMLSelectElement;
+    expect(grade).toBeDisabled();
+    expect(grade.value).toBe("0");
   });
 
   // This repo has repeatedly shipped CSS-cascade regressions in exactly this
@@ -1398,6 +1507,7 @@ describe("BaseInventoryTab", () => {
     const toggle = panel.querySelector(".catalog-view-toggle")!;
     fireEvent.click(within(toggle as HTMLElement).getByRole("button", { name: /List view/i }));
     await waitFor(() => expect(panel.querySelector(".catalog-item-table")).toBeTruthy());
+    installTestStyles();
 
     // Item ID and Source dropped to fit this panel's ~500px width; Item Name
     // and Category stay. Regresses to crushed, character-wrapped columns if
@@ -1450,6 +1560,7 @@ describe("BaseInventoryTab", () => {
     const unscoped = document.createElement("div");
     unscoped.innerHTML = '<div class="augment-dropdown-control"></div>';
     document.body.appendChild(unscoped);
+    installTestStyles();
 
     try {
       const inPanel = getComputedStyle(scoped.querySelector(".augment-dropdown-control")!);
@@ -1623,6 +1734,51 @@ describe("BaseInventoryTab", () => {
 
     await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText(/Only 25 of the requested 50 x AzuriteOre fit/)).toBeTruthy());
+  });
+
+  // Type-restricted 1.6.0 containers (issue 1418): the server writes nothing for
+  // a refused item and names it in skippedNotAccepted; the tab must say so
+  // instead of claiming the item was given.
+  it("names an item a restricted container refused instead of claiming it was given", async () => {
+    mockInventory();
+    vi.mocked(basesApi.giveContainerItem).mockResolvedValue({
+      supported: true,
+      result: { ok: true, requested: 20, given: 0, clamped: false, skippedNotAccepted: [{ templateId: "AzuriteOre", name: "Azurite Ore" }] }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+
+    await pickItem("Item to give", "AzuriteOre");
+    fireEvent.change(screen.getByLabelText("Quantity to give"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give Item" }));
+
+    await waitFor(() => expect(screen.getByText(/does not accept this item, so it was skipped: Azurite Ore\. Nothing was added/)).toBeTruthy());
+    expect(screen.queryByText(/was given to the container/)).toBeNull();
+  });
+
+  it("keeps the add form open and names the item when a restricted container refuses it", async () => {
+    mockInventory();
+    vi.mocked(basesApi.addContainerItem).mockResolvedValue({
+      supported: true,
+      result: {
+        ok: true, inventoryId: "9001", typeName: "Mineral Vault", group: "storage", requested: 25, clamped: false,
+        skippedNotAccepted: [{ templateId: "ScrapMetal", name: "Scrap Metal" }],
+        message: "Scrap Metal was not added.",
+        addSafety: { safe: true, known: true, map: "HaggaBasin", partitionId: 1, reason: "" }
+      }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await openAddPanel();
+    await pickCatalogItem();
+    fireEvent.change(screen.getByLabelText(/Quantity to add/i), { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add to container/i }));
+
+    await waitFor(() => expect(screen.getByText(/does not accept this item, so it was skipped: Scrap Metal\. Nothing was added/)).toBeTruthy());
+    expect(addPanel()).toBeTruthy();
   });
 
   it("does not give an item when the confirmation is declined", async () => {
@@ -1915,41 +2071,63 @@ describe("BaseInventoryTab", () => {
     expect(notice).toMatch(/Fill again|repeat/i);
   });
 
-  // FILLABLE_GROUPS filtering (adminCatalog.js) is enforced client-side too:
-  // the Fill combobox must never even offer a non-fillable item like a
-  // weapon, matching the server's own group check.
-  it("only offers fillable items (raw/refined resources, components) in the Fill combobox", async () => {
+  it("finds ordinary gear by ID, queues it with materials and submits catalog IDs", async () => {
     mockInventory();
+    vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true } } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+    const input = screen.getByRole("combobox", { name: "Item to give" });
+    fireEvent.change(input, { target: { value: "uniquesword_05" } });
+    await screen.findByRole("option", { name: /Karpov 38/ });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Add to Batch" }));
+    await pickItem("Item to give", "SteelBar");
+    fireEvent.click(screen.getByRole("button", { name: "Give 2 Items" }));
+    await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledWith("1006", "40001", [
+      { itemName: "Karpov 38", itemId: "UniqueSword_05", quantity: 1 },
+      { itemName: "SteelBar", itemId: "SteelBar", quantity: 1 }
+    ], "GIVE ITEMS TO STORAGE"));
+  });
+
+  it("allows a gear fill without the old materials-only warning", async () => {
+    mockInventory();
+    vi.mocked(basesApi.fillContainerItem).mockResolvedValue({ supported: true, result: { ok: true, given: 1 } } as never);
     renderTab();
     await loaded();
     await openVaultContents();
     await showGiveFill();
     switchToFillMode();
-
-    const fillInput = screen.getByRole("combobox", { name: "Item to fill" });
-    fireEvent.change(fillInput, { target: { value: "" } });
-    fireEvent.focus(fillInput);
-    await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
-    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
+    await pickItem("Item to fill", "SilverSword_Ranger");
+    fireEvent.click(screen.getByRole("button", { name: "Fill Amount" }));
+    await waitFor(() => expect(basesApi.fillContainerItem).toHaveBeenCalledWith("1006", "40001",
+      { itemId: "SilverSword_Ranger", quantity: 1, confirmation: "FILL ITEM TO STORAGE" }));
+    expect(confirmAction.mock.calls.at(-1)?.[0]).toBe("Fill container with 1 x SilverSword_Ranger?");
   });
 
-  // CORRECTED 2026-08-19 (issue #347 follow-up): Give used to accept any
-  // catalog item -- a real catalog item, "Robe of the Sisterhood"
-  // (clothing), showed up in the Give combobox despite this feature being
-  // intended for raw/refined resources and components only. The Give
-  // combobox now applies the same FILLABLE_GROUPS filter Fill already did.
-  it("only offers fillable items (raw/refined resources, components) in the Give combobox", async () => {
-    mockInventory();
+  it.each([0, 500])("explains missing volume and limits capacity fills when maxVolume is %i", async (maxVolume) => {
+    mockInventory({ ...PAYLOAD, containers: PAYLOAD.containers.map(c => ({ ...c, maxVolume })) });
     renderTab();
     await loaded();
     await openVaultContents();
     await showGiveFill();
-
-    const giveInput = screen.getByRole("combobox", { name: "Item to give" });
-    fireEvent.change(giveInput, { target: { value: "" } });
-    fireEvent.focus(giveInput);
-    await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
-    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
+    await pickItem("Item to give", "Test Schematic");
+    const disabled = (name: string) => (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+    expect(disabled("Give Item")).toBe(maxVolume > 0);
+    expect(disabled("Add to Batch")).toBe(maxVolume > 0);
+    switchToFillMode();
+    expect(disabled("Fill Amount")).toBe(maxVolume > 0);
+    expect(disabled("Fill to Capacity")).toBe(true);
+    expect(screen.getByText(maxVolume ? /Choose an item with a known volume/ : /Enter a quantity and use Fill Amount/)).toBeTruthy();
+    const input = screen.getByRole("combobox", { name: "Item to fill" });
+    fireEvent.change(input, { target: { value: "Steel" } });
+    expect((input as HTMLInputElement).value).toBe("Steel");
+    const option = screen.getByRole("option", { name: /SteelBar/ });
+    expect(input.getAttribute("aria-activedescendant")).toBe(option.id);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(disabled("Fill to Capacity")).toBe(false);
+    expect(screen.queryByText(/Choose an item with a known volume|Capacity is unknown/)).toBeNull();
   });
 
   it("does not offer Give/Fill for crafting or refining containers", async () => {
@@ -2117,7 +2295,7 @@ describe("BaseInventoryTab", () => {
   // CORRECTED 2026-08-19 (real operator report): the selected item used to
   // clear on every mode switch, forcing an operator who glanced at Fill
   // and switched back to Give to re-search the same item. Give and Fill
-  // both filter to the exact same FILLABLE_GROUPS, so there is no reason
+  // both offer the same items, so there is no reason
   // an item valid in one mode would ever be invalid in the other -- the
   // selection now persists across a mode switch. Only the quantity field
   // resets to that mode's own default, since a half-typed Give quantity
@@ -2408,5 +2586,483 @@ describe("BaseInventoryTab", () => {
     fireEvent.click(checkboxes[0]);
     fireEvent.click(screen.getByRole("button", { name: /Delete Selected \(1\)/ }));
     await waitFor(() => expect(onError).toHaveBeenCalledWith("database is unreachable"));
+  });
+
+  // ---- Give/Add form reset and large-amount confirmation (issue #435) ----
+
+  describe("give and add forms (issue #435)", () => {
+    // Stack sizes the way the item table carries them: AzuriteOre stacks to 50, a sword does not
+    // stack, and PlantFiber has no stack data at all (so the 1000 fallback applies).
+    const STACKED_CATALOG = CATALOG_ITEMS.map((item) => {
+      if (item.id === "AzuriteOre") return { ...item, stackSize: 50 };
+      if (item.id === "ScrapMetal") return { ...item, stackSize: 100 };
+      if (item.id === "UniqueSword_05") return { ...item, stackSize: 1 };
+      return item;
+    });
+
+    // clearAllMocks (above) keeps implementations, so a give that was made to fail here must not leak into the next test.
+    // The Give/Fill combobox reads the module-cached catalog (loaded once per file), so the stack sizes are set on that
+    // cached list here and removed again afterwards; the Add panel loads its own copy through mockCatalog().
+    beforeEach(async () => {
+      for (const fn of [basesApi.giveContainerItem, basesApi.giveContainerItems, basesApi.fillContainerItem, basesApi.addContainerItem]) vi.mocked(fn).mockReset();
+      mockCatalog(STACKED_CATALOG);
+      const cached = await loadFullCatalog();
+      for (const item of cached) {
+        const stacked = STACKED_CATALOG.find((row) => row.id === item.id) as { stackSize?: number } | undefined;
+        if (stacked?.stackSize) item.stackSize = stacked.stackSize; else delete item.stackSize;
+      }
+    });
+    afterEach(async () => {
+      for (const item of await loadFullCatalog()) delete item.stackSize;
+    });
+
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((res) => { resolve = res; });
+      return { promise, resolve };
+    }
+
+    const largeAsks = () => confirmAction.mock.calls.filter((call) => call[1]?.title === "Confirm Large Quantity");
+    const giveQuantity = () => screen.getByLabelText("Quantity to give") as HTMLInputElement;
+    const fillQuantity = () => screen.getByLabelText("Quantity to fill") as HTMLInputElement;
+    const giveItemBox = () => screen.getByRole("combobox", { name: "Item to give" }) as HTMLInputElement;
+    const fillItemBox = () => screen.getByRole("combobox", { name: "Item to fill" }) as HTMLInputElement;
+    const giveButton = () => screen.getByRole("button", { name: /^(Give Item|Giving…)$/ }) as HTMLButtonElement;
+    const batchButton = () => screen.getByRole("button", { name: "Add to Batch" }) as HTMLButtonElement;
+    const addQuantity = () => screen.getByLabelText(/Quantity to add/i) as HTMLInputElement;
+    const addGrade = () => screen.getByLabelText("Grade") as HTMLSelectElement;
+    const addSubmit = () => screen.getByRole("button", { name: /Add to container|Adding…/i }) as HTMLButtonElement;
+
+    async function openGive() {
+      mockInventory();
+      mockCatalog(STACKED_CATALOG);
+      renderTab();
+      await loaded();
+      await openVaultContents();
+      await showGiveFill();
+    }
+
+    function mockGiveOk() {
+      vi.mocked(basesApi.giveContainerItem).mockResolvedValue({ supported: true, result: { ok: true, requested: 20, given: 20, clamped: false } } as never);
+    }
+
+    function mockFillOk() {
+      vi.mocked(basesApi.fillContainerItem).mockResolvedValue({ supported: true, result: { ok: true, requested: 20, given: 20, clamped: false } } as never);
+    }
+
+    it("Give: picking another item puts the quantity back to 1", async () => {
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "40" } });
+      await pickItem("Item to give", "PlantFiber");
+      expect(giveItemBox().value).toBe("PlantFiber");
+      expect(giveQuantity().value).toBe("1");
+    });
+
+    it("Fill: picking another item puts the quantity back to the Fill default of 100", async () => {
+      await openGive();
+      switchToFillMode();
+      await pickItem("Item to fill", "PlantFiber");
+      fireEvent.change(fillQuantity(), { target: { value: "7" } });
+      await pickItem("Item to fill", "AzuriteOre");
+      expect(fillItemBox().value).toBe("AzuriteOre");
+      expect(fillQuantity().value).toBe("100");
+    });
+
+    it("Give: the form is back to its defaults after a successful give", async () => {
+      mockGiveOk();
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(giveItemBox().value).toBe(""));
+      expect(giveQuantity().value).toBe("1");
+    });
+
+    it("Give: keeps the next item and quantity prepared while the first give was still running", async () => {
+      const gate = deferred<unknown>();
+      vi.mocked(basesApi.giveContainerItem).mockReturnValue(gate.promise as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "3" } });
+      gate.resolve({ supported: true, result: { ok: true, requested: 20, given: 20, clamped: false } });
+      await waitFor(() => expect(giveButton().disabled).toBe(false));
+      expect(giveItemBox().value).toBe("PlantFiber");
+      expect(giveQuantity().value).toBe("3");
+    });
+
+    it("Give: the values stay after a failed give so it can be retried", async () => {
+      vi.mocked(basesApi.giveContainerItem).mockRejectedValue(new Error("database is unreachable"));
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(onError).toHaveBeenCalledWith("database is unreachable"));
+      await waitFor(() => expect(giveButton().disabled).toBe(false));
+      expect(giveItemBox().value).toBe("AzuriteOre");
+      expect(giveQuantity().value).toBe("20");
+    });
+
+    it("Fill: back to the defaults after a successful fill, unchanged after a failed one", async () => {
+      vi.mocked(basesApi.fillContainerItem).mockRejectedValueOnce(new Error("database is unreachable"));
+      await openGive();
+      switchToFillMode();
+      await pickItem("Item to fill", "AzuriteOre");
+      fireEvent.change(fillQuantity(), { target: { value: "30" } });
+      fireEvent.click(screen.getByRole("button", { name: "Fill Amount" }));
+      await waitFor(() => expect(onError).toHaveBeenCalledWith("database is unreachable"));
+      await waitFor(() => expect((screen.getByRole("button", { name: "Fill Amount" }) as HTMLButtonElement).disabled).toBe(false));
+      expect(fillItemBox().value).toBe("AzuriteOre");
+      expect(fillQuantity().value).toBe("30");
+
+      mockFillOk();
+      fireEvent.click(screen.getByRole("button", { name: "Fill Amount" }));
+      await waitFor(() => expect(basesApi.fillContainerItem).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(fillItemBox().value).toBe(""));
+      expect(fillQuantity().value).toBe("100");
+    });
+
+    it("Give and Fill: the values stay when nothing was written (the container refused the item)", async () => {
+      const refused = { supported: true, result: { ok: true, requested: 20, given: 0, clamped: false, skippedNotAccepted: [{ templateId: "AzuriteOre" }] } } as never;
+      vi.mocked(basesApi.giveContainerItem).mockResolvedValue(refused);
+      vi.mocked(basesApi.fillContainerItem).mockResolvedValue(refused);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(giveButton().disabled).toBe(false));
+      expect(giveItemBox().value).toBe("AzuriteOre");
+      expect(giveQuantity().value).toBe("20");
+
+      // The selected item stays across the mode switch (see the test above), so Fill starts with it chosen.
+      switchToFillMode();
+      expect(fillItemBox().value).toBe("AzuriteOre");
+      fireEvent.change(fillQuantity(), { target: { value: "30" } });
+      fireEvent.click(screen.getByRole("button", { name: "Fill Amount" }));
+      await waitFor(() => expect(basesApi.fillContainerItem).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect((screen.getByRole("button", { name: "Fill Amount" }) as HTMLButtonElement).disabled).toBe(false));
+      expect(fillItemBox().value).toBe("AzuriteOre");
+      expect(fillQuantity().value).toBe("30");
+    });
+
+    it("Give: a successful batch empties the queued list and the form", async () => {
+      vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true, results: [
+        { templateId: "AzuriteOre", requested: 40, given: 40, attempted: true, clamped: false },
+        { templateId: "PlantFiber", requested: 5, given: 5, attempted: true, clamped: false }
+      ] } } as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "40" } });
+      fireEvent.click(batchButton());
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "5" } });
+      fireEvent.click(screen.getByRole("button", { name: /Give 2 Items/ }));
+      await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(giveItemBox().value).toBe(""));
+      expect(giveQuantity().value).toBe("1");
+      expect(screen.queryByRole("button", { name: /Give 2 Items/ })).toBeNull();
+    });
+
+    it("Give: a refused batch keeps the queue and draft for a corrected retry", async () => {
+      const error = "Nothing was given. Plant Fiber exceeds the container volume limit.";
+      vi.mocked(basesApi.giveContainerItems).mockRejectedValueOnce(new Error(error)).mockResolvedValueOnce({
+        supported: true, result: { ok: true, results: [
+          { templateId: "AzuriteOre", requested: 20, given: 20, attempted: true, clamped: false },
+          { templateId: "PlantFiber", requested: 2, given: 2, attempted: true, clamped: false }
+        ] }
+      } as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(batchButton());
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "5" } });
+      const give = () => screen.getByRole("button", { name: /Give 2 Items/ });
+      fireEvent.click(give());
+      await waitFor(() => expect(onError).toHaveBeenCalledWith(error));
+      expect(give()).toBeEnabled();
+      expect(giveItemBox().value).toBe("PlantFiber");
+      expect(giveQuantity().value).toBe("5");
+      fireEvent.change(giveQuantity(), { target: { value: "2" } });
+      fireEvent.click(give());
+      await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledTimes(2));
+      const sent = vi.mocked(basesApi.giveContainerItems).mock.calls[1][2];
+      expect(sent.map(row => [row.itemId, row.quantity])).toEqual([["AzuriteOre", 20], ["PlantFiber", 2]]);
+      await waitFor(() => expect(giveItemBox().value).toBe(""));
+      expect(screen.queryByRole("button", { name: /Give 2 Items/ })).toBeNull();
+    });
+
+    it("Give: a queued batch stays when the batch gave nothing", async () => {
+      vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true, results: [
+        { templateId: "AzuriteOre", requested: 60, given: 0, attempted: true, clamped: true },
+        { templateId: "PlantFiber", requested: 5, given: 0, attempted: false, clamped: false }
+      ] } } as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "40" } });
+      fireEvent.click(batchButton());
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "5" } });
+      fireEvent.click(screen.getByRole("button", { name: /Give 2 Items/ }));
+      await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByRole("button", { name: /Give 2 Items/ }).hasAttribute("disabled")).toBe(false));
+      expect(giveItemBox().value).toBe("PlantFiber");
+      expect(giveQuantity().value).toBe("5");
+      expect(screen.getByRole("button", { name: /Give 2 Items/ })).toBeTruthy();
+    });
+
+    it("Give: asks first above the stack size, names the item and the count, and sends nothing until confirmed", async () => {
+      mockGiveOk();
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "51" } });
+      const answer = deferred<boolean>();
+      confirmAction.mockImplementationOnce(() => answer.promise);
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(largeAsks()).toHaveLength(1));
+      const [message, options] = largeAsks()[0];
+      expect(message).toContain("AzuriteOre");
+      expect(message).toContain("51");
+      expect(options?.details?.[0]).toMatchObject({ label: "AzuriteOre" });
+      expect(options?.details?.[0].value).toContain("51");
+      expect(basesApi.giveContainerItem).not.toHaveBeenCalled();
+      answer.resolve(true);
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(basesApi.giveContainerItem).mock.calls[0][2]).toMatchObject({ itemId: "AzuriteOre", quantity: 51 });
+    });
+
+    it("Give: sends nothing and keeps the form when the large amount is declined", async () => {
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "51" } });
+      confirmAction.mockImplementationOnce(async () => false);
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(largeAsks()).toHaveLength(1));
+      await waitFor(() => expect(giveButton().disabled).toBe(false));
+      // Declined at the large-amount question: the usual Give Item question was never reached either.
+      expect(confirmAction.mock.calls.map((call) => call[1]?.title)).not.toContain("Give Item");
+      expect(basesApi.giveContainerItem).not.toHaveBeenCalled();
+      expect(giveQuantity().value).toBe("51");
+      expect(giveItemBox().value).toBe("AzuriteOre");
+    });
+
+    it("Give: an amount at the stack size, and up to 1000 without stack data, needs no extra question", async () => {
+      mockGiveOk();
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "50" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      // Only the "Give Item" summary dialog every give already has, never the large-amount one.
+      expect(confirmAction.mock.calls.filter((call) => call[1]?.title === "Confirm Large Quantity")).toHaveLength(0);
+      await waitFor(() => expect(giveItemBox().value).toBe(""));
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "1000" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(2));
+      expect(confirmAction.mock.calls.filter((call) => call[1]?.title === "Confirm Large Quantity")).toHaveLength(0);
+    });
+
+    it("Give: a queued batch is checked too, and the request carries no stack size", async () => {
+      vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true, results: [] } } as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "60" } });
+      fireEvent.click(batchButton());
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "5" } });
+      fireEvent.click(screen.getByRole("button", { name: /Give 2 Items/ }));
+      await waitFor(() => expect(largeAsks()).toHaveLength(1));
+      const large = largeAsks()[0];
+      expect(large?.[1]?.details?.map((detail) => detail.label)).toEqual(["AzuriteOre"]);
+      await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(basesApi.giveContainerItems).mock.calls[0][2]).toEqual([
+        { itemName: "AzuriteOre", itemId: "AzuriteOre", quantity: 60 },
+        { itemName: "PlantFiber", itemId: "PlantFiber", quantity: 5 }
+      ]);
+    });
+
+    it("Fill: asks first above the stack size", async () => {
+      mockFillOk();
+      await openGive();
+      switchToFillMode();
+      await pickItem("Item to fill", "AzuriteOre");
+      fireEvent.change(fillQuantity(), { target: { value: "500" } });
+      confirmAction.mockImplementationOnce(async () => false);
+      fireEvent.click(screen.getByRole("button", { name: "Fill Amount" }));
+      await waitFor(() => expect(largeAsks()).toHaveLength(1));
+      expect(largeAsks()[0][0]).toContain("AzuriteOre");
+      expect(largeAsks()[0][0]).toContain("500");
+      expect(basesApi.fillContainerItem).not.toHaveBeenCalled();
+    });
+
+    it.each(["0", "-1", "1.5", ""])("Give and Fill: quantity %j is not sent, not queued and not rounded", async (value) => {
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value } });
+      expect(giveButton().disabled).toBe(true);
+      expect(batchButton().disabled).toBe(true);
+      expect(screen.getByRole("alert").textContent).toMatch(/between 1 and 1,000,000/);
+      expect(giveQuantity().value).toBe(value);
+      // Switching mode puts the quantity back to Fill's own default; the same bad value is typed again there.
+      switchToFillMode();
+      expect(fillQuantity().value).toBe("100");
+      fireEvent.change(fillQuantity(), { target: { value } });
+      expect((screen.getByRole("button", { name: "Fill Amount" }) as HTMLButtonElement).disabled).toBe(true);
+      // Fill to Capacity does not use the quantity at all.
+      expect((screen.getByRole("button", { name: "Fill to Capacity" }) as HTMLButtonElement).disabled).toBe(false);
+      expect(basesApi.giveContainerItem).not.toHaveBeenCalled();
+      expect(basesApi.fillContainerItem).not.toHaveBeenCalled();
+    });
+
+    it("Give: a second click while the give is running does not give twice", async () => {
+      const gate = deferred<unknown>();
+      vi.mocked(basesApi.giveContainerItem).mockReturnValue(gate.promise as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(giveButton());
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      expect(giveButton().disabled).toBe(true);
+      gate.resolve({ supported: true, result: { ok: true, requested: 20, given: 20, clamped: false } });
+      await waitFor(() => expect(giveItemBox().value).toBe(""));
+      expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1);
+    });
+
+    it("Give: closing the contents and opening the container again starts from the defaults", async () => {
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "30" } });
+      fireEvent.click(batchButton());
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "9" } });
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const vault = [...document.querySelectorAll(".bases-inventory-cards .bases-card")].find((card) => card.textContent?.includes("Vault")) as HTMLElement;
+      fireEvent.click(within(vault).getByRole("button", { name: /View Contents/ }));
+      await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+      await showGiveFill();
+      expect(giveItemBox().value).toBe("");
+      expect(giveQuantity().value).toBe("1");
+      expect(document.querySelectorAll(".bases-inventory-add-batch li")).toHaveLength(0);
+    });
+
+    it("Add: picking another item puts quantity and grade back to that item's defaults", async () => {
+      mockInventory();
+      mockCatalog(STACKED_CATALOG);
+      renderTab();
+      await loaded();
+      await openVaultContents();
+      await openAddPanel();
+      await pickCatalogItem("UniqueSword_05");
+      expect(addGrade()).toBeEnabled();
+      fireEvent.change(addQuantity(), { target: { value: "90" } });
+      fireEvent.change(addGrade(), { target: { value: "2" } });
+      expect(addQuantity().value).toBe("90");
+      expect(addGrade().value).toBe("2");
+      await pickCatalogItem("ScrapMetal");
+      expect(addGrade()).toBeDisabled();
+      expect(addQuantity().value).toBe("1");
+      expect(addGrade().value).toBe("0");
+    });
+
+    it("Add: the form starts over after a successful add, and keeps its values after a failed one", async () => {
+      mockInventory();
+      mockCatalog(STACKED_CATALOG);
+      vi.mocked(basesApi.addContainerItem).mockResolvedValueOnce({ supported: true, error: "database is unreachable" } as never);
+      renderTab();
+      await loaded();
+      await openVaultContents();
+      await openAddPanel();
+      await pickCatalogItem("UniqueSword_05");
+      expect(addGrade()).toBeEnabled();
+      fireEvent.change(addQuantity(), { target: { value: "25" } });
+      fireEvent.change(addGrade(), { target: { value: "3" } });
+      fireEvent.click(addSubmit());
+      await waitFor(() => expect(basesApi.addContainerItem).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(onError).toHaveBeenCalledWith("database is unreachable"));
+      await waitFor(() => expect(addSubmit().disabled).toBe(false));
+      expect(addQuantity().value).toBe("25");
+      expect(addGrade().value).toBe("3");
+      expect(vi.mocked(basesApi.addContainerItem).mock.calls[0][2]).toMatchObject({ itemId: "UniqueSword_05", quantity: 25, quality: 3 });
+
+      vi.mocked(basesApi.addContainerItem).mockResolvedValue({
+        supported: true,
+        result: { ok: true, message: "UniqueSword_05 was added.", capacity: { usedSlots: 4, maxSlots: 45 } }
+      } as never);
+      fireEvent.click(addSubmit());
+      await waitFor(() => expect(basesApi.addContainerItem).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(addPanel()).toBeNull());
+      await openAddPanel();
+      expect(addQuantity().value).toBe("1");
+      expect(addGrade().value).toBe("0");
+      expect(document.querySelector(".catalog-selected-item")).toBeNull();
+    });
+
+    it("Add: asks first above the stack size, names the item and the count, and sends nothing until confirmed", async () => {
+      mockInventory();
+      mockCatalog(STACKED_CATALOG);
+      vi.mocked(basesApi.addContainerItem).mockResolvedValue({ supported: true, result: { ok: true, message: "Added.", capacity: { usedSlots: 4, maxSlots: 45 } } } as never);
+      renderTab();
+      await loaded();
+      await openVaultContents();
+      await openAddPanel();
+      await pickCatalogItem("UniqueSword_05");
+      fireEvent.change(addQuantity(), { target: { value: "3" } });
+      const answer = deferred<boolean>();
+      confirmAction.mockImplementationOnce(() => answer.promise);
+      fireEvent.click(addSubmit());
+      await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+      const [message, options] = confirmAction.mock.calls[0];
+      expect(message).toContain("Karpov 38");
+      expect(message).toContain("3");
+      expect(options?.title).toBe("Confirm Large Quantity");
+      expect(options?.details?.[0].label).toBe("Karpov 38");
+      expect(basesApi.addContainerItem).not.toHaveBeenCalled();
+      answer.resolve(true);
+      await waitFor(() => expect(basesApi.addContainerItem).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(basesApi.addContainerItem).mock.calls[0][2]).toMatchObject({ itemId: "UniqueSword_05", quantity: 3 });
+    });
+
+    it.each(["0", "-3", "1.5", ""])("Add: quantity %j is not sent and is shown as an error", async (value) => {
+      mockInventory();
+      mockCatalog(STACKED_CATALOG);
+      renderTab();
+      await loaded();
+      await openVaultContents();
+      await openAddPanel();
+      await pickCatalogItem("ScrapMetal");
+      fireEvent.change(addQuantity(), { target: { value } });
+      expect(addSubmit().disabled).toBe(true);
+      expect(screen.getByRole("alert").textContent).toMatch(/between 1 and 1,000,000/);
+      expect(addQuantity().value).toBe(value);
+      expect(basesApi.addContainerItem).not.toHaveBeenCalled();
+    });
+
+    it("Add: a second click while the add is running does not add twice", async () => {
+      mockInventory();
+      mockCatalog(STACKED_CATALOG);
+      const gate = deferred<unknown>();
+      vi.mocked(basesApi.addContainerItem).mockReturnValue(gate.promise as never);
+      renderTab();
+      await loaded();
+      await openVaultContents();
+      await openAddPanel();
+      await pickCatalogItem("ScrapMetal");
+      fireEvent.click(addSubmit());
+      fireEvent.click(addSubmit());
+      await waitFor(() => expect(basesApi.addContainerItem).toHaveBeenCalledTimes(1));
+      expect(addSubmit().disabled).toBe(true);
+      gate.resolve({ supported: true, result: { ok: true, message: "Added.", capacity: { usedSlots: 4, maxSlots: 45 } } });
+      await waitFor(() => expect(addPanel()).toBeNull());
+      expect(basesApi.addContainerItem).toHaveBeenCalledTimes(1);
+    });
   });
 });

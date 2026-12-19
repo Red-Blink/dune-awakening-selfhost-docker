@@ -84,7 +84,16 @@ function stubMapsApi() {
   return api;
 }
 
+// The Maps page remembers its tab and open groups per viewer; every test
+// starts on the Overview tab with all map groups open.
+function resetMapsPageStorage() {
+  localStorage.removeItem("arrakis.mapsTab");
+  sessionStorage.removeItem("arrakis.mapsModeDrafts");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
+}
+
 function renderMapsPanel() {
+  resetMapsPageStorage();
   const props = {
     onError: vi.fn(),
     confirmAction: vi.fn().mockResolvedValue(true),

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import { addonsApi, type AddonLifecycle, type CommunityAddonSummary, type InstalledAddon } from "../../api/addons";
+import { addonTestingApi, addonsApi, type AddonLifecycle, type AddonTestingState, type CommunityAddonSummary, type InstalledAddon } from "../../api/addons";
+import { AddonTestingPanel } from "./AddonTestingPanel";
+import { formatAddonError, formatPermissionLabel, formatPermissionPart, normalizeAddonBridgeRequest } from "./addonUi";
 import { addonUpdateAvailable, hasAddonUpdates } from "./addonVersions";
 const PreviewAddon = import.meta.env.VITE_CONSOLE_PREVIEW === "true" ? lazy(() => import("../../../preview/AddonSample")) : null;
 import type { PinnedAddon } from "./pinnedAddons";
@@ -25,6 +27,9 @@ export function AddonsPanel({ pinnedAddons, setPinnedAddons, selectedAddonId, cl
   const [openAddonId, setOpenAddonId] = useState("");
   const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<{ title: string; message: string; tone: "ok" | "fail" } | null>(null);
+  const [testing, setTesting] = useState<AddonTestingState | null>(null);
+  const [testingOpen, setTestingOpen] = useState(false);
+  const [testingEnabling, setTestingEnabling] = useState(false);
   const addonFrameRef = useRef<HTMLIFrameElement | null>(null);
 
   async function load(refresh = false) {
@@ -151,6 +156,32 @@ export function AddonsPanel({ pinnedAddons, setPinnedAddons, selectedAddonId, cl
   }, []);
 
   useEffect(() => {
+    if (PreviewAddon || selectedAddonId) return;
+    let active = true;
+    void addonTestingApi.status().then((state) => {
+      if (active) setTesting(state);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedAddonId]);
+
+  async function openAddonTesting() {
+    if (testing?.enabled) {
+      setTestingOpen((open) => !open);
+      return;
+    }
+    if (!(await confirmAction("Enable Addon Testing for Console administrators? Only preview ZIPs you trust.", { confirmLabel: "Enable Addon Testing" }))) return;
+    setTestingEnabling(true);
+    try {
+      setTesting(await addonTestingApi.setEnabled(true));
+      setTestingOpen(true);
+    } catch (error) {
+      setNotice({ title: "Addon Testing Unavailable", message: formatAddonError(error), tone: "fail" });
+    } finally {
+      setTestingEnabling(false);
+    }
+  }
+
+  useEffect(() => {
     if (selectedAddonId) setOpenAddonId(selectedAddonId);
   }, [selectedAddonId]);
 
@@ -237,7 +268,15 @@ export function AddonsPanel({ pinnedAddons, setPinnedAddons, selectedAddonId, cl
   }
 
   return <section className="panel">
-    <div className="panel-title addons-page-header"><h2>Addons <span className="addons-title-status">Experimental: Permissioned</span></h2><div className="addons-title-actions"><a className="button-link" href="https://github.com/Red-Blink/dune-docker-addon-template" target="_blank" rel="noreferrer">For Developers</a><button disabled={loading} onClick={() => void load(true)}>{loading ? "Refreshing..." : "Refresh Addons"}</button></div></div>
+    <div className="panel-title addons-page-header"><h2>Addons <span className="addons-title-status">Experimental: Permissioned</span></h2><div className="addons-title-actions">
+      <a className="button-link" href="https://github.com/Red-Blink/dune-docker-addon-template" target="_blank" rel="noreferrer">For Developers</a>
+      {testing && <button type="button" disabled={testingEnabling} aria-expanded={testingOpen && testing.enabled} onClick={() => void openAddonTesting()}>{testing.enabled ? "Addon Testing" : "Enable Addon Testing"}</button>}
+      <button disabled={loading} onClick={() => void load(true)}>{loading ? "Refreshing..." : "Refresh Addons"}</button>
+    </div></div>
+    {testingOpen && testing?.enabled && <AddonTestingPanel state={testing} onState={(state) => {
+      setTesting(state);
+      if (!state.enabled) setTestingOpen(false);
+    }} confirmAction={confirmAction} />}
     <section className="action-section info-panel addons-intro-panel">
       <h4>Community Addons</h4>
       <div className="addons-owner-copy">
@@ -374,16 +413,6 @@ function groupPermissions(permissions: string[]) {
   }));
 }
 
-function formatPermissionPart(value: string) {
-  return value.replaceAll("-", " ").replace(/\b\w/g, (character) => character.toUpperCase());
-}
-
-function formatPermissionLabel(permission: string) {
-  const [scope, action] = String(permission || "").split(":");
-  if (!scope || !action) return permission;
-  return `${formatPermissionPart(scope)} ${formatPermissionPart(action)}`;
-}
-
 function StatusPill({ value }: { value: unknown }) {
   const text = String(value ?? "");
   const normalized = text.toLowerCase();
@@ -391,18 +420,6 @@ function StatusPill({ value }: { value: unknown }) {
     : normalized.includes("fail") || normalized.includes("missing") || normalized.includes("stopped") || normalized.includes("disabled") || normalized.includes("error") ? "bad"
       : "warn";
   return <span className={`badge ${kind}`}>{text || "Unknown"}</span>;
-}
-
-function normalizeAddonBridgeRequest(value: unknown) {
-  if (!value || typeof value !== "object") return null;
-  const record = value as Record<string, unknown>;
-  if (record.type !== "dune-addon-request") return null;
-  const addonId = typeof record.addonId === "string" ? record.addonId : "";
-  const requestId = typeof record.requestId === "string" ? record.requestId : "";
-  const action = typeof record.action === "string" ? record.action : "";
-  if (!addonId || !requestId || !action) return null;
-  const payload = record.payload && typeof record.payload === "object" && !Array.isArray(record.payload) ? record.payload as Record<string, unknown> : {};
-  return { addonId, requestId, action, payload };
 }
 
 function AddonDescriptionCell({ addon, expanded, onToggle }: { addon: Pick<AddonTableRow, "description" | "lifecycle" | "lifecycleMessage" | "lifecycleUrl" | "installedOnly">; expanded: boolean; onToggle: () => void }) {
@@ -481,14 +498,4 @@ function formatLifecycleLabel(lifecycle: AddonLifecycle) {
 
 function addonContentUrl(addon: InstalledAddon) {
   return `/api/addons/installed/${encodeURIComponent(addon.id)}/content/${addon.entryPath.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-function formatAddonError(value: unknown) {
-  if (value instanceof Error) return value.message;
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return "Action failed.";
-  }
 }

@@ -20,7 +20,10 @@ cat > "$TEST_ROOT/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 if [ "${1:-}" = "ps" ]; then
-  printf '%s\n' dune-postgres dune-director dune-server-overmap
+  # Model a listing that is still being written after the first match.
+  printf '%s\n' dune-postgres
+  sleep 0.05
+  printf '%s\n' dune-director dune-server-overmap
   exit 0
 fi
 if [ "${1:-}" != "exec" ]; then exit 2; fi
@@ -236,5 +239,38 @@ EOF
   runtime/scripts/deepdesert.sh layout set 3 --third-role pvp --yes --force
 ) >/dev/null
 grep -Fxq 'despawn-server.sh 69 --force' "$calls"
+
+# A role-only save must work for an occupied single instance without calling
+# any lifecycle scripts. Use the actual profile compiler in this fixture.
+printf '[DeepDesert_1]\nNumExtraServers=0\n' > "$TEST_ROOT/runtime/generated/director-deepdesert-dual.ini"
+cp "$REPO_ROOT/runtime/scripts/usersettings.py" "$TEST_ROOT/runtime/scripts/usersettings.py"
+: > "$calls"
+(
+  cd "$TEST_ROOT"
+  export PATH="$TEST_ROOT/bin:$PATH" MOCK_CALLS="$calls" MOCK_CURRENT_COUNT=1 MOCK_CONNECTED_PLAYERS=2
+  settings=runtime/scripts/usersettings.py
+  python3 "$settings" map-set Global global_pvp_enabled_partition_add 77 >/dev/null
+  python3 "$settings" map-set Global global_pvp_enabled_partition_add 8 >/dev/null
+  python3 "$settings" map-set Global force_pvp_all_partitions True >/dev/null
+  custom_ini=runtime/game/deepdesert-1-8/Saved/Config/LinuxServer/ServerCustomSettings.ini
+  mkdir -p "$(dirname "$custom_ini")"
+  printf '%s\n' '[/Script/DuneSandbox.UserServerCustomSettings]' 'PVPMode=FullPVP' 'ServerNote=keep' > "$custom_ini"
+  before=$(python3 "$settings" partition-values PolarCap_1 77)
+  for role in pve pvp pve; do
+    runtime/scripts/deepdesert.sh layout set 1 --from-count 1 --single-role "$role" --yes
+    state=$(python3 "$settings" partition-combat-state DeepDesert_1 8)
+    python3 -c 'import json,sys; x=json.loads(sys.argv[1]); assert x["configuredState"] == x["materializedState"] == sys.argv[2].upper(), x' "$state" "$role"
+    test "$(python3 "$settings" partition-values PolarCap_1 77)" = "$before"
+    grep -Fxq 'ServerNote=keep' "$custom_ini"
+    if [ "$role" = pvp ]; then grep -Fxq 'PVPMode=Limited' "$custom_ini"; fi
+  done
+  test ! -s "$calls"
+  sha256sum runtime/generated/gameplay-profile.ini > profile.before
+  if MOCK_CURRENT_COUNT=2 runtime/scripts/deepdesert.sh layout set 1 --single-role pvp --from-count 1 --yes --force; then
+    echo "A stale single-role save was accepted" >&2; exit 1
+  fi
+  sha256sum -c profile.before
+  test ! -s "$calls"
+)
 
 echo "PASS: Deep Desert layout changes only the new partition, leaves Hagga online, and blocks connected-player disruption"

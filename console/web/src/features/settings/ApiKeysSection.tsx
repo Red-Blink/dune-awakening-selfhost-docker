@@ -203,6 +203,36 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
     }
   }
 
+  async function dismissDenial(key: ApiKey) {
+    setBusyId(key.id);
+    setResult(null);
+    try {
+      const updated = await apiKeysApi.update(key.id, { clearLastDenied: true });
+      setKeys((current) => current?.map((entry) => entry.id === key.id ? updated.key : entry) ?? current);
+    } catch (error) {
+      setResult({ key: "list", tone: "danger", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  // Full-width, under the key's row, so the permission name and time fit
+  // without widening the table. Settings cannot edit an existing key's
+  // scopes, so Dismiss is how an operator clears it after acting on it.
+  function denialNotice(key: ApiKey) {
+    return <div className="api-key-denial" role="status">
+      <AlertTriangle size={16} aria-hidden="true" />
+      <p className="api-key-denial-text">
+        <strong>Last refused request</strong>{" "}
+        <code data-no-translate>{key.lastDeniedAction}</code>{" "}
+        <span className="api-key-denial-time" data-no-translate>{new Date(key.lastDeniedAt!).toLocaleString()}</span>
+        <span className="api-key-denial-hint">The key did not have this permission when the request arrived.</span>
+      </p>
+      <button type="button" disabled={Boolean(busyId)} aria-label={`Dismiss the refusal for ${key.name}`}
+        onClick={(event) => { event.stopPropagation(); void dismissDenial(key); }}>Dismiss</button>
+    </div>;
+  }
+
   async function revokeKey(key: ApiKey) {
     // "revoke" is not in ConfirmDialog's danger auto-detect regex, so this is
     // passed explicitly rather than inferred from the message.
@@ -248,6 +278,9 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
     prefix: key.prefix,
     // Keep a full-text tooltip as well as the wrapped permission summary.
     scopes: describeScopes(key.scopes),
+    backupAccess: key.scopes.backups
+      ? Array.isArray(key.scopes.backups) && key.scopes.backups.includes("backups:download-database")
+      : null,
     lastUsed: key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleString() : "Never",
     expires: key.expiresAt ? new Date(key.expiresAt).toLocaleDateString() : "Never"
   })), [keys]);
@@ -319,11 +352,20 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
         columnLabels={COLUMN_LABELS}
         renderCell={(row: Record<string, unknown>, col: string) =>
           col === "scopes"
-            ? <span className="api-key-scope-summary" title={String(row.scopes)}>{String(row.scopes)}</span>
+            ? <span className="api-key-scope-summary" title={String(row.scopes)}>
+              {String(row.scopes)}
+              {row.backupAccess === true && <small>Database downloads enabled</small>}
+              {row.backupAccess === false && <small className="muted">Database downloads excluded</small>}
+            </span>
             : col === "name" && keyById.has(String(row.id)) ? keyControl(keyById.get(String(row.id))!)
             : col === "prefix" ? <code>{String(row.prefix)}</code>
             : String(row[col] ?? "")}
         rowKey={(row: Record<string, unknown>) => String(row.id)}
+        isRowExpanded={(row: Record<string, unknown>) => Boolean(keyById.get(String(row.id))?.lastDeniedAt)}
+        renderExpandedRow={(row: Record<string, unknown>) => {
+          const key = keyById.get(String(row.id));
+          return key ? denialNotice(key) : null;
+        }}
         emptyMessage="No API keys yet. Create one to call this console from outside the browser."
         // Without this the <td> has no class and `.actions-column
         // .icon-toggle-group` never matches, leaving the two row icons flush
@@ -407,19 +449,21 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
               onChange={(next) => setLevel(entry.namespace, next)}
               groupClassName="segmented-control api-key-scope-segments"
             />
+            {entry.explicitActions?.includes("backups:download-database") &&
+              <p className="muted backup-scope-note">Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.</p>}
             {level === "custom" && <fieldset className="api-key-scope-actions">
               <legend className="muted">
                 {chosen.length} of {actions.length} actions selected
                 {!chosen.length && " — tick at least one, or switch back to None"}
               </legend>
               {actions.map((action) => <label key={action} className="api-key-scope-action">
-                <input aria-label={action}
+                <input aria-label={action === "backups:download-database" ? "Download Database Backup" : action}
                   type="checkbox"
                   checked={chosen.includes(action)}
                   disabled={creating}
                   onChange={(event) => toggleAction(entry.namespace, action, event.target.checked)}
                 />
-                <code>{action}</code>
+                {action === "backups:download-database" ? <span>Download Database Backup</span> : <code>{action}</code>}
               </label>)}
             </fieldset>}
           </div>;

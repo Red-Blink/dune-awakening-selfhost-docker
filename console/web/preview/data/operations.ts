@@ -2,6 +2,7 @@ import settingsSchema from './settingsSchema.json';
 import mapCatalog from './mapCatalog.json';
 import landsraadDefaults from './landsraadDefaults.json';
 import { ago, later, baseRows, capabilities, itemRows, people, vehicleRows } from './shared';
+import { sampleTransferDefaults } from './serverTransfer';
 
 export const mapNames=mapCatalog.map(row=>row.map);
 export const partitionRows=mapNames.map((map,index)=>{
@@ -38,6 +39,7 @@ export function operationsData(url:URL):unknown|undefined {
  if(path==='/api/server/ip-change-restart')return out('Public IP Change Restart Enabled: true\nCheck Interval: 10 minutes\nIn Game Notice: 5 minutes\nLast Known Public IP: 198.51.100.42\nLast Check: '+ago(0.1)+'\nLast Restart: '+ago(48)+'\nSystemd Timer: active');
  if(path==='/api/server/shutdown-protection')return out('Shutdown Protection Enabled: true\nSystemd Service: active\nSystemd Enabled: enabled\nGrace Period: 15 minutes\nLast Check: '+ago(0.1));
  if(path==='/api/server/restart-schedule')return out('Scheduled Restart Enabled: true\nRestart Time: 04:00\nNotify Players Before: 15 minutes\nTimezone: UTC\nSystemd Timer: active\nLast Restart: '+ago(24));
+ if(path==='/api/server/storage/cleanup-schedule')return {enabled:false,running:false,canConfigure:false,nextRunAt:null,lastRunAt:null,lastStatus:null};
  if(path==='/api/server/restart-queue')return {state:{entries:[]},settings:{enabled:true,defaultCountdownMinutes:15,broadcastCheckpoints:[15,10,5,1],broadcastDurationSec:10,recoveryGraceMinutes:5,messages:{battlegroup:{title:'Scheduled Restart',body:'Server maintenance starts soon.'},map:{title:'Map Restart',body:'This map will restart soon.'}}},defaults:{defaultCountdownMinutes:15,messages:{}},playersOnline:4,battlegroupPlayersOnline:4,playersOnlineSupported:true};
  if(path==='/api/map/status')return {schemaVersion:1,ok:true,maps:out(mapsText),services:out(serviceText),readiness:out('READY: all checks passed'),autoscaler:out('Autoscaler: running'),data:{maps:mapNames.map((map,index)=>({map,mode:'always-on',partitions:1,assigned:1})),partitions:partitionRows,readiness:{status:'ready',message:'All maps are ready',checks:partitionRows.map(row=>({section:'Game Servers',status:'OK',label:row.label}))},autoscaler:{state:'running',container:'dune-autoscaler',status:'Healthy'}}};
  if(path==='/api/maps')return out(mapsText);
@@ -71,10 +73,11 @@ export function operationsData(url:URL):unknown|undefined {
   });
   return {currentBattlegroupId:'Dawnspire',rows,stdout:rows.map(row=>`${row.created}\t${row.name}\t${row.size}`).join('\n')};
  }
+ if(path==='/api/backups/transfer/defaults')return sampleTransferDefaults;
  if(path==='/api/backups/system')return {rows:[1.79,1.72].map((size,index)=>({name:'dune-system-dawnspire-'+ago(index*24+6).slice(0,10)+'.tar.gz.enc',createdAt:ago(index*24+6),origin:'Dawnspire',type:'System Backup',source:index?'Manual':'Scheduled',encryption:'OpenPGP',serverTitle:'Docker Community',battlegroupId:'Dawnspire',hasSidecar:true,includesAuditLog:true,sizeBytes:Math.round(size*2**20),size:size.toFixed(2)+' MB'}))};
  if(path==='/api/backups/system/auto')return {status:{ok:true,enabled:true,backupTime:'04:30',intervalHours:'24',keep:'7',execution:'image',timer:'enabled',nextRun:later(14),lastRunAt:ago(10),lastResult:'success',lastMessage:'',lastArchive:'',passphraseSaved:true,passphraseSavedAt:ago(240),automaticCount:9,automaticBytes:Math.round(9*1.75*2**20)}};
  if(path==='/api/backups/auto')return {enabled:true,intervalHours:6,keep:12,settings:{enabled:true,intervalHours:6,retentionDays:7,keep:12},defaults:{enabled:false,intervalHours:24,keep:7},nextRunAt:later(2),lastRunAt:ago(4),lastStatus:'Succeeded',stdout:'Enabled: true\nInterval: 6 hours\nKeep: 12\nLast backup: Succeeded'};
- if(path==='/api/database/status')return {host:'postgres',port:5432,database:'dune',user:'dune',connected:true,status:'Connected',version:'PostgreSQL 17',size:'128 MB',tables:7,connections:12,stdout:'PostgreSQL 17 — Connected\nDatabase: dune\nSize: 128 MB\nActive connections: 12'};
+ if(path==='/api/database/status')return {connected:true,config:{host:'127.0.0.1',port:15432,database:'dune',user:'dune'},server:{current_database:'dune',current_user:'dune',version:'PostgreSQL 17'},duneTableCount:7,usesDefaultPassword:false,sshTunnelAccess:{available:true,loopbackOnly:true,host:'127.0.0.1',port:15432,database:'dune',user:'dune'}};
  if(path==='/api/database/schemas')return ['dune','public'];
  if(path==='/api/database/tables')return ['players','guilds','bases','vehicles','items','world_partitions','exchange_orders'].map((name,index)=>({schema:'dune',name,row_count:String([people.length,2,baseRows.length,vehicleRows.length,people.length*itemRows.length,partitionRows.length,24][index])}));
  if(path==='/api/database/routines')return [{oid:'8101',schema:'dune',name:'get_player_summary',kind:'function',arguments:'player_id bigint',result_type:'jsonb',language:'sql',owner:'dune',description:'Read a player summary.'}];

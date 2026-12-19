@@ -15,7 +15,20 @@ export type Task = {
   errorMessage: string | null;
 };
 
+export type CommunityStats = {
+  available: boolean;
+  total?: number;
+  counted?: number;
+  online?: number;
+  playersOnline?: number;
+  regions?: Record<string, number>;
+  featured?: { name: string; region: string; playersOnline: number; capacity: number }[];
+  updatedAt?: string;
+  directoryUrl?: string;
+};
+
 export const setupApi = {
+  communityStats: () => api<CommunityStats>("/api/setup/community-stats"),
   state: () => api<{ files: Record<string, boolean>; config: Record<string, unknown>; serverConfig?: Record<string, unknown> }>("/api/setup/state"),
   preflight: () => post<{ checks: Check[]; summary: Record<string, number> }>("/api/setup/preflight"),
   writeConfig: (body: Record<string, string>) => post<{ ok: boolean }>("/api/setup/write-config", body),

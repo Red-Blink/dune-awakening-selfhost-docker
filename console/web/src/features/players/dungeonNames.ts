@@ -3,8 +3,8 @@ import { friendlyMapName, hasFriendlyMapName } from "../maps/mapNames";
 // dungeon_completion stores the dungeon asset. A numbered one (DA_Dgn_089_Radiation)
 // shares its number with the map (CB_Ecolab_Bronze_Green_089); a named one
 // (DA_Dgn_Pit) matches CB_Dungeon_<Name>, sometimes with "The" (CB_Dungeon_ThePit).
-const NUMBERED_DUNGEON_ID = /^DA_Dgn_(\d{3})_(.+)$/i;
-const NAMED_DUNGEON_ID = /^DA_Dgn_(.+)$/i;
+const NUMBERED_DUNGEON_ID = /^DA_D(?:gn|ng)_(\d{3})_(.+)$/i;
+const NAMED_DUNGEON_ID = /^DA_D(?:gn|ng)_(.+)$/i;
 
 function formatDungeonSuffix(suffix: string) {
   return suffix
@@ -15,6 +15,7 @@ function formatDungeonSuffix(suffix: string) {
 
 export function dungeonDisplayName(dungeonId: string) {
   const id = dungeonId.trim();
+  if (/^DA_D(?:gn|ng)_HalloweenEvent_2026$/i.test(id)) return "Halloween Event";
   const numbered = NUMBERED_DUNGEON_ID.exec(id);
   if (numbered) {
     const map = `CB_Ecolab_Bronze_Green_${numbered[1]}`;

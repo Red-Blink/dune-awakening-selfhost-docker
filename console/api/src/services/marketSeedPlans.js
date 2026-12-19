@@ -15,7 +15,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { writeJsonAtomic } from "../jsonStore.js";
 import { applyExchangeCategoryToSeedRow } from "./exchangeCategoryMask.js";
-import { readUnsafeTemplateIds } from "./marketItemOverrides.js";
+import { exchangeIdSet, getOverrideRow, readMarketItemOverrides, readUnsafeTemplateIds, readPlanUnsafeTemplateIds, readExchangeExclusionIds, CONSOLE_EXCHANGE_ADDITION_IDS } from "./marketItemOverrides.js";
 
 export const BUNDLED_SEED_PLAN_ID = "bundled";
 export const MAX_CUSTOM_SEED_PLANS = 25;
@@ -43,7 +43,8 @@ export const SEED_PLAN_CSV_COLUMNS = [
   "special_boost",
   "listings",
   "durability_cur",
-  "durability_max"
+  "durability_max",
+  "enabled"
 ];
 
 const CSV_HEADER_ALIASES = {
@@ -76,7 +77,9 @@ const CSV_HEADER_ALIASES = {
   durabilitycur: "durability_cur",
   durability: "durability_cur",
   durability_max: "durability_max",
-  durabilitymax: "durability_max"
+  durabilitymax: "durability_max",
+  enabled: "enabled",
+  active: "enabled"
 };
 
 export const SEED_PLAN_ALLOWED_KINDS = Object.freeze([
@@ -270,10 +273,88 @@ export function exportMarketSeedPlanCsv(config, planId) {
     : customPlanFilePath(config, id);
   if (!path || !existsSync(path)) throw new Error("That seed plan file is missing.");
   const plan = readPlanJsonCached(path);
-  const rows = Array.isArray(plan.rows) ? plan.rows : [];
+  const rows = effectiveSeedPlanRows(config, Array.isArray(plan.rows) ? plan.rows : []);
   const csv = stringifySeedPlanCsv(rows);
   const filename = `market-seed-${slugifyPlanName(match.name || id)}.csv`;
   return { id, name: match.name, filename, csv, rows: rows.length };
+}
+
+// Snapshot a plan plus the Items editor's edits as a new named custom plan.
+// Not activated: the bot already seeds this exact content via the overrides.
+export function saveMarketSeedPlanAs(config, { planId, name } = {}) {
+  const planName = normalizePlanName(name);
+  const names = readPlanIndex(config).plans.map(plan => plan.name);
+  const shippedPath = resolveShippedMarketSeedPlanPath(config);
+  if (shippedPath) names.push(summarizeShippedPlan(shippedPath).name);
+  if (names.some(existing => existing.toLowerCase() === planName.toLowerCase())) {
+    throw new Error("A seed plan with that name already exists. Choose another name.");
+  }
+  const source = exportMarketSeedPlanCsv(config, planId);
+  return importMarketSeedPlanFromCsv(config, {
+    csvText: source.csv,
+    name: planName,
+    fileName: source.filename,
+    activate: false
+  });
+}
+
+// Items editor edits live in items.json and are applied on top of whichever
+// plan is active at seed time, so export them too: a CSV moved to another
+// server must carry what the bot actually lists.
+function effectiveSeedPlanRows(config, planRows) {
+  const { overrides, newItems } = readMarketItemOverrides(config.repoRoot);
+  const unsafe = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
+  const out = [];
+  const seen = new Set();
+  for (const row of planRows) {
+    const templateId = String(row?.template_id ?? "").trim();
+    if (!templateId || unsafe.has(templateId)) continue;
+    const qualityLevel = bundledInt(row.quality_level, 0, 0, 5);
+    const override = getOverrideRow(overrides, templateId, qualityLevel);
+    seen.add(rowKey(templateId, qualityLevel));
+    out.push({
+      ...row,
+      price: override?.price ?? row.price,
+      listings: override?.listings ?? row.listings,
+      enabled: (override?.enabled ?? row.enabled) !== false
+    });
+  }
+  for (const [templateId, item] of Object.entries(newItems || {})) {
+    const qualityLevel = bundledInt(item?.qualityLevel, 0, 0, 5);
+    if (unsafe.has(templateId) || seen.has(rowKey(templateId, qualityLevel))) continue;
+    out.push({
+      template_id: templateId,
+      display_name: csvSafeDisplayName(item?.name, templateId),
+      kind: ALLOWED_KIND_SET.has(item?.kind) ? item.kind : "equippable",
+      stack_size: bundledInt(item?.stackSize, 1, 1, 100000),
+      price: item?.price,
+      category_mask: item?.categoryMask,
+      category_depth: item?.categoryDepth,
+      quality_level: qualityLevel,
+      special_boost: false,
+      listings: item?.listings,
+      durability_cur: item?.durabilityCur,
+      durability_max: item?.durabilityMax,
+      enabled: item?.enabled !== false
+    });
+  }
+  return out;
+}
+
+// Catalog names can hold characters the import rejects ("Mural: ...").
+function csvSafeDisplayName(name, templateId) {
+  for (const candidate of [name, String(templateId).replace(/_/g, " ")]) {
+    const cleaned = String(candidate || "")
+      .replace(/[^\p{L}\p{N} .\-'’]/gu, " ")
+      .replace(/-{2,}/g, "-")
+      .replace(/'{2,}/g, "'")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_DISPLAY_NAME_LENGTH)
+      .trim();
+    if (DISPLAY_NAME_PATTERN.test(cleaned) && !SQL_KEYWORD_PATTERN.test(cleaned)) return cleaned;
+  }
+  return "Item";
 }
 
 export function decodeSeedPlanCsvUpload(content, fileName) {
@@ -297,16 +378,23 @@ export function decodeSeedPlanCsvUpload(content, fileName) {
   return text;
 }
 
-export function importMarketSeedPlanFromCsv(config, { csvText, name, planId, fileName } = {}) {
+export function importMarketSeedPlanFromCsv(config, { csvText, name, planId, fileName, activate = true } = {}) {
   const text = String(csvText || "");
   assertSeedPlanCsvText(text);
   if (Buffer.byteLength(text, "utf8") > MAX_SEED_PLAN_BYTES) throw new Error("Seed plan CSV is too large.");
 
   const shippedPath = resolveShippedMarketSeedPlanPath(config);
   const shipped = shippedPath ? readPlanJsonCached(shippedPath) : { rows: [] };
-  const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-  const rows = csvToPlanRows(text, shipped, unsafeIds);
+  // Rows for an item the Exchange never carries (the game's list, Processed Ice, Solari) are left out with a warning,
+  // so a CSV exported on an earlier release still imports. Only the plan's own unsafe list refuses the whole file.
+  const dropped = [];
+  const rows = csvToPlanRows(text, shipped, readPlanUnsafeTemplateIds(config.repoRoot), { excludedIds: readExchangeExclusionIds(config.repoRoot), dropped });
+  if (!rows.length && dropped.length) throw new Error("The uploaded CSV contains only excluded items: " + [...new Set(dropped)].slice(0, 10).join(", "));
   if (!rows.length) throw new Error("The uploaded CSV has no seed rows.");
+  const droppedIds = [...new Set(dropped)];
+  const warnings = droppedIds.length
+    ? [`Left out ${droppedIds.length} item(s) the Exchange never carries: ${droppedIds.slice(0, 10).join(", ")}${droppedIds.length > 10 ? `, and ${droppedIds.length - 10} more` : ""}.`]
+    : [];
 
   const index = readPlanIndex(config);
   const requestedId = String(planId || "").trim();
@@ -355,14 +443,15 @@ export function importMarketSeedPlanFromCsv(config, { csvText, name, planId, fil
   const plans = existing
     ? index.plans.map((planEntry) => (planEntry.id === targetId ? entry : planEntry))
     : [...index.plans, entry];
-  writePlanIndex(config, { activePlanId: targetId, plans });
+  writePlanIndex(config, { activePlanId: activate ? targetId : index.activePlanId, plans });
   planSummaryCache = null;
   return {
     id: targetId,
     name: planName,
     rows: rows.length,
-    active: true,
-    plans: listMarketSeedPlans(config)
+    active: activate || index.activePlanId === targetId,
+    plans: listMarketSeedPlans(config),
+    ...(warnings.length ? { warnings } : {})
   };
 }
 
@@ -439,7 +528,9 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = []) {
+// unsafeIds refuse the whole file. options.excludedIds (and the built-in Console additions) are left out instead, and
+// each left-out id is pushed to options.dropped.
+export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = [], { excludedIds = [], dropped = [] } = {}) {
   assertSeedPlanCsvText(csvText);
   const table = parseCsv(csvText);
   if (table.length < 2) throw new Error("CSV must include a header row and at least one seed row.");
@@ -455,7 +546,8 @@ export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = [
     if (!bundledByTemplate.has(templateId)) bundledByTemplate.set(templateId, []);
     bundledByTemplate.get(templateId).push(row);
   }
-  const unsafeSet = new Set((unsafeIds || []).map(String));
+  const excludedSet = exchangeIdSet([...(excludedIds || []), ...CONSOLE_EXCHANGE_ADDITION_IDS]);
+  const unsafeSet = exchangeIdSet(unsafeIds || []);
   const out = [];
   const seen = new Set();
   const unsafeHits = [];
@@ -473,6 +565,10 @@ export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = [
       continue;
     }
     assertValidTemplateId(templateId, index + 1);
+    if (excludedSet.has(templateId)) {
+      dropped.push(templateId);
+      continue;
+    }
     if (unsafeSet.has(templateId)) {
       unsafeHits.push(templateId);
       continue;
@@ -601,10 +697,12 @@ function mergeImportedRow(record, base, rowNumber) {
     category_mask: categorized.category_mask,
     category_depth: categorized.category_depth,
     quality_level: qualityLevel,
-    special_boost: parseSpecialBoost(firstDefined(record.special_boost, base?.special_boost), rowNumber, templateId),
+    special_boost: parseBooleanCell(firstDefined(record.special_boost, base?.special_boost), "special_boost", false, rowNumber, templateId),
     listings,
     durability_cur: durabilityCur,
-    durability_max: durabilityMax
+    durability_max: durabilityMax,
+    // Disabled rows stay in the plan so they can be re-enabled in the Items editor.
+    ...(parseBooleanCell(record.enabled, "enabled", true, rowNumber, templateId) ? {} : { enabled: false })
   };
 }
 
@@ -770,6 +868,7 @@ function csvCellValue(row, column) {
   if (column === "listings") return row.listings ?? 1;
   if (column === "durability_cur") return row.durability_cur ?? row.durabilityCur ?? "";
   if (column === "durability_max") return row.durability_max ?? row.durabilityMax ?? "";
+  if (column === "enabled") return row.enabled === false ? "false" : "true";
   return "";
 }
 
@@ -906,13 +1005,13 @@ function parseKind(value, rowNumber, templateId) {
   return kind;
 }
 
-function parseSpecialBoost(value, rowNumber, templateId) {
-  if (value === undefined || value === null || String(value).trim() === "") return false;
+function parseBooleanCell(value, field, fallback, rowNumber, templateId) {
+  if (value === undefined || value === null || String(value).trim() === "") return fallback;
   if (value === true || value === false) return value;
   const text = String(value).trim().toLowerCase();
   if (text === "true" || text === "1" || text === "yes") return true;
   if (text === "false" || text === "0" || text === "no") return false;
-  throw new Error(`CSV row ${rowNumber} (${templateId}) special_boost must be true or false.`);
+  throw new Error(`CSV row ${rowNumber} (${templateId}) ${field} must be true or false.`);
 }
 
 function parseOptionalInt(value, { min, max, field, rowNumber, templateId, fallback }) {

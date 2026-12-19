@@ -122,3 +122,32 @@ test("real PostgreSQL: vehicle durability repair uses current durability and inf
     assert.deepEqual(currentOnly.rows[1].stats.FVehicleModuleDurabilityStats[1], { DecayedMaxDurability: 10 });
   });
 });
+
+test("real PostgreSQL: vehicle durability repair uses samples of the same module grade", async (t) => {
+  await withDatabase(t, async (pool) => {
+    await pool.query("alter table dune.vehicle_modules add column quality_level integer not null default 0");
+    const rows = [
+      [1, 200, "Motor", 0, durability(20, 30)],
+      [2, 201, "Motor", 0, durability(100, 100)],
+      [3, 200, "Motor", 2, durability(80, 90)],
+      [4, 300, "Motor", 2, durability(200, 200)],
+      [5, 200, "Motor", 3, durability(40, 50)],
+      [6, 200, "OrnithopterMediumEngine_6", 2, durability(500, 800, 2600)]
+    ];
+    for (const row of rows) {
+      await pool.query("insert into dune.vehicle_modules values ($1, $2, $3, $5::jsonb, $4)", row);
+    }
+
+    const result = await repairVehicleDecay(pgTransactionalDb(pool), 100);
+    assert.equal(result.repaired, 3);
+    assert.equal(result.missingMaximum, 1);
+
+    const repaired = await pool.query(`
+      select id::integer, quality_level, (stats->'FVehicleModuleDurabilityStats'->1->>'CurrentDurability')::integer as current
+      from dune.vehicle_modules order by id
+    `);
+    assert.deepEqual(repaired.rows.map(({ id, quality_level, current }) => [id, quality_level, current]), [
+      [1, 0, 100], [2, 0, 100], [3, 2, 200], [4, 2, 200], [5, 3, 40], [6, 2, 2600]
+    ]);
+  });
+});

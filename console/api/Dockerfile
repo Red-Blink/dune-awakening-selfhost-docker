@@ -88,7 +88,12 @@ COPY console/api/data/i18n-translations-db.json ./data/i18n-translations-db.json
 COPY console/api/data/i18n-reviewed ./data/i18n-reviewed
 COPY --from=web-build /app/web/dist /app/web-dist
 COPY console/api/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh \
+# Builds can inherit private file modes from the checkout. The Console can run
+# as any host UID/GID, so make the packaged application accessible to that user.
+RUN chmod 0755 /usr/local/bin/entrypoint.sh \
+    && find /app -type d ! -perm -0555 -exec chmod a+rx {} + \
+    && find /app -type f ! -perm -0444 -exec chmod a+r {} + \
+    && find /app -type f -perm /111 ! -perm -0111 -exec chmod a+x {} + \
     && useradd -m -s /bin/bash dune \
     && mkdir -p /repo /app \
     && chmod 755 /app /repo

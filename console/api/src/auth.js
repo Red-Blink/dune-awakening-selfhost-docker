@@ -1,8 +1,8 @@
-import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { writeJsonAtomic } from "./jsonStore.js";
-import { verifyPassword } from "./passwordHash.js";
+import { verifyLiteralPassword, verifyPassword } from "./passwordHash.js";
 import { preferredContentEncoding } from "./http/contentEncoding.js";
 
 const MIN_JSON_COMPRESSION_BYTES = 1024;
@@ -42,7 +42,7 @@ export function createAuth(config) {
     return createHmac("sha256", config.sessionSecret).update(value).digest("base64url");
   }
 
-  function sessionMac(entry) {
+  function sessionPersistenceKey() {
     // Password-dependent persistence uses a slow KDF once per credential change.
     // The password never enters the fast cookie-signing data path. Version 1
     // sessions are intentionally expired on upgrade; credentials remain valid.
@@ -51,7 +51,46 @@ export function createAuth(config) {
       persistenceCredential = config.adminPassword;
       persistenceSecret = config.sessionSecret;
     }
-    return createHmac("sha256", persistenceKey).update(JSON.stringify([entry.id, entry.csrf, entry.expiresAt, entry.tier || "owner", entry.userId || "", entry.username || "", entry.guildId || "", Boolean(config.adminPasswordEnvManaged)])).digest("base64url");
+    return persistenceKey;
+  }
+
+  function sessionMac(entry) {
+    return createHmac("sha256", sessionPersistenceKey()).update(JSON.stringify([entry.id, entry.csrf, entry.expiresAt, entry.tier || "owner", entry.userId || "", entry.username || "", entry.guildId || "", Boolean(config.adminPasswordEnvManaged)])).digest("base64url");
+  }
+
+  function qaGrantKey() {
+    // The broker credential needs confidentiality as well as integrity.
+    return createHmac("sha256", sessionPersistenceKey()).update("dune-console-qa-grant-v1").digest();
+  }
+
+  function readQaGrant(id) {
+    const session = sessions.get(id);
+    if (!session?.qaGrant || session.expiresAt < now()) return null;
+    try {
+      const sealed = Buffer.from(session.qaGrant, "base64url");
+      const decipher = createDecipheriv("aes-256-gcm", qaGrantKey(), sealed.subarray(0, 12));
+      decipher.setAAD(Buffer.from(id));
+      decipher.setAuthTag(sealed.subarray(12, 28));
+      return JSON.parse(Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString("utf8"));
+    } catch {
+      return null;
+    }
+  }
+
+  function writeQaGrant(id, grant) {
+    const session = sessions.get(id);
+    if (!sessionStoreFile || !session || session.expiresAt < now()) return;
+    if (grant) {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", qaGrantKey(), iv);
+      cipher.setAAD(Buffer.from(id));
+      const encrypted = Buffer.concat([cipher.update(JSON.stringify(grant), "utf8"), cipher.final()]);
+      session.qaGrant = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");
+    } else {
+      if (!session.qaGrant) return;
+      delete session.qaGrant;
+    }
+    persistSessions(true);
   }
 
   function constantTimeStringEqual(left, right) {
@@ -79,7 +118,8 @@ export function createAuth(config) {
           tier: entry.tier || "owner",
           userId: entry.userId || "",
           username: entry.username || "",
-          guildId: entry.guildId || ""
+          guildId: entry.guildId || "",
+          qaGrant: typeof entry.qaGrant === "string" && entry.qaGrant.length <= 512 ? entry.qaGrant : undefined
         });
       }
     } catch {
@@ -107,6 +147,7 @@ export function createAuth(config) {
           userId: session.userId || "",
           username: session.username || "",
           guildId: session.guildId || "",
+          qaGrant: session.qaGrant,
           mac: sessionMac(session)
         });
       }
@@ -154,12 +195,21 @@ export function createAuth(config) {
 
   // Like readSession, but for long-lived checks (open streams): it never
   // renews the idle expiry and never deletes anything.
+  function endBrowserSessions() {
+    sessions.clear();
+    persistSessions(true);
+  }
+
   function peekSession(req) {
     if (config.authDisabled) return { id: "dev", csrf: "dev", expiresAt: Number.MAX_SAFE_INTEGER, tier: "owner" };
     const raw = parseCookies(req.headers.cookie || "").get("asc_session");
     if (!raw) return null;
     const [id, sig] = raw.split(".");
     if (!id || !sig || !constantTimeStringEqual(sign(id), sig)) return null;
+    return peekSessionById(id);
+  }
+
+  function peekSessionById(id) {
     const session = sessions.get(id);
     return session && session.expiresAt >= now() ? session : null;
   }
@@ -168,8 +218,10 @@ export function createAuth(config) {
     // ADMIN_PASSWORD is an operator-supplied literal. Password files may be
     // either the legacy plaintext format or the scrypt format written by a
     // newer Console build, so file-backed credentials must understand both.
-    if (config.adminPasswordEnvManaged) return constantTimeStringEqual(value, config.adminPassword);
-    return verifyPassword(value, config.adminPassword);
+    if (config.adminPasswordEnvManaged) return verifyLiteralPassword(value, config.adminPassword);
+    const credential = config.adminPassword;
+    const valid = await verifyPassword(value, credential);
+    return valid && credential === config.adminPassword;
   }
 
   function requireAuth(req, res) {
@@ -188,7 +240,7 @@ export function createAuth(config) {
     return session;
   }
 
-  return { makeSession, readSession, revokeSession, peekSession, passwordMatches, requireAuth };
+  return { endBrowserSessions, makeSession, readSession, revokeSession, peekSession, peekSessionById, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
 }
 
 export function setSessionCookie(res, session, config = {}) {
@@ -202,6 +254,9 @@ export function clearSessionCookie(res, config = {}) {
 }
 
 export function json(res, status, body, headers = {}) {
+  if (status >= 500 && res?.req?.authApiKey) {
+    body = { error: "The Console could not complete this request." };
+  }
   const payload = serializeJsonResponse(body);
   const acceptEncoding = String(res?.req?.headers?.["accept-encoding"] || "").toLowerCase();
   const rawBuffer = acceptEncoding ? Buffer.from(payload, "utf8") : null;

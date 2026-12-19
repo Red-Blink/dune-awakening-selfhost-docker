@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HomeHighlights } from "./HomeHighlights";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
+import { useSkinConfig } from "../../skins/useSkinConfig";
 import type { Dispatch, SetStateAction } from "react";
 import type { Tab } from "../../App";
-import { ChevronDown, History, Play, Trash2 } from "lucide-react";
-import { serverApi, type PerformanceSnapshot, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
+import { Activity, History, Network, Play, Settings2, Stethoscope, Trash2 } from "lucide-react";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+import { serverApi, type DockerCleanupSchedule, type PerformanceSnapshot, type RestartHistoryPage, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
 import { ServerHostnameSetting, useServerHostname } from "./ServerHostnameSetting";
+import { LocalIpSetting, useLocalIp } from "./LocalIpSetting";
+import { PrivateNetwork } from "./PrivateNetwork";
 import { getServerPorts } from "../../api/serverPorts";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "./restartQueueGuard";
 import { setupApi, type Task } from "../../api/setup";
@@ -18,7 +22,7 @@ import { friendlyServiceName } from "../../lib/serviceDisplay";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { QueueBadges, queueCountsSummary, queueCountsTotal, type QueueCounts } from "../../components/common/QueueBadges";
 import { childAccessPieceCount, usePendingQueues } from "../../lib/usePendingRefills";
-
+import { returnFocusAfterCancel } from "../../components/common/accessibility";
 export type HomeLoadResult = { statusLoaded: boolean; readinessLoaded: boolean; statusError: string; readinessError: string; statusText: string; readinessText: string; sampledAtMs: number };
 export type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 export type StorageCleanupOperation = "" | "images" | "build-cache";
@@ -313,7 +317,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
     }
   }
 
-  async function runServerAction(action: "start" | "stop" | "restart") {
+  async function runServerAction(action: "start" | "stop" | "restart", trigger?: HTMLButtonElement) {
     if (action === "stop" && !(await confirmAction("Stop the battlegroup?"))) return;
     const actionRunId = ++homeActionRunId.current;
     homeActionStartedAt.current = Date.now();
@@ -344,7 +348,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
       if (commandAction === "restart") {
         const gated = await runGatedRestart({ restartGate, label: "battlegroup", dispatch: (opts) => serverApi.restart(opts) });
         if (homeActionRunId.current !== actionRunId) return;
-        if (gated.outcome === "cancelled") { setTaskResult(null); return; }
+        if (gated.outcome === "cancelled") { setTaskResult(null); returnFocusAfterCancel(trigger); return; }
         if (gated.outcome === "queued") { setTaskResult({ status: "succeeded", title: "Restart queued" }); return; }
         if (!gated.task) { setTaskResult(null); return; }
         final = await waitForTaskSilently(gated.task);
@@ -638,11 +642,11 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
               <dd>{restartHistory?.lastBattlegroupRestart ? formatRestartTime(restartHistory.lastBattlegroupRestart.finishedAt) : "Not Recorded Yet"}</dd>
             </div>
           </dl>
-          <div className="action-row">
+          <div className="action-row battlegroup-actions">
             <button className={loading ? "refresh-status-button refreshing" : "refresh-status-button"} disabled={refreshDisabled} onClick={() => refresh(undefined, { fresh: true })}>{loading ? <span className="loading-dots">Refreshing</span> : "Refresh Status"}</button>
             <button disabled={startDisabled} title={controlsState.running ? "Battlegroup is already running." : ""} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
             <button className="danger-button" disabled={stopDisabled} onClick={() => runServerAction("stop")}>Stop</button>
-            <button disabled={restartDisabled} onClick={() => runServerAction("restart")}>Restart Battlegroup</button>
+            <button disabled={restartDisabled} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button>
           </div>
           <StatusFreshness sampledAtMs={sampledAtMs} />
           <PendingRefillNote />
@@ -742,7 +746,7 @@ function homePopulationSegment(value: unknown) {
   // A count that cannot be read is simply not shown; the reason belongs to the
   // row that owns it.
   if (/^unavailable$/i.test(text)) return "";
-  return `${text} online`;
+  return `${text} Online`;
 }
 
 // Owns its 1s tick so the per-second re-render stays here instead of redrawing
@@ -900,6 +904,15 @@ function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
   </div>;
 }
 
+// Server Control sections as page tabs (components/common/PageTabs.tsx).
+const SERVER_CONTROL_TABS: PageTab[] = [
+  { id: "manage", label: "Manage", icon: Settings2, widgets: ["server.lifecycle", "server.config", "server.token"] },
+  { id: "private-network", label: "Private Network", icon: Network, widgets: ["server.privateNetwork"] },
+  { id: "health", label: "Health", icon: Activity, widgets: ["server.readiness", "server.ports"] },
+  { id: "doctor", label: "Doctor Diagnostics", icon: Stethoscope, widgets: ["server.doctor"] },
+  { id: "history", label: "Restart History", icon: History, widgets: ["server.history"] }
+];
+
 export function ServerPanel(props: {
   setTask: (task: Task) => void;
   setStatus: (text: string) => void;
@@ -947,6 +960,24 @@ export function ServerPanel(props: {
   const { storageCleanupResult, setStorageCleanupResult, storageCleanupOperation, setStorageCleanupOperation } = props;
   const [doctorLoading, setDoctorLoading] = useState(!props.doctor);
   const [doctorError, setDoctorError] = useState("");
+  const [cleanupSchedule, setCleanupSchedule] = useState<DockerCleanupSchedule | null>(null);
+  const [cleanupScheduleSaving, setCleanupScheduleSaving] = useState(false);
+  const [cleanupScheduleError, setCleanupScheduleError] = useState("");
+  const [cleanupScheduleLoadError, setCleanupScheduleLoadError] = useState("");
+  const serverTabs = usePageTabs("arrakis.serverControlTab", SERVER_CONTROL_TABS);
+  const [skin] = useSkinConfig();
+  // Keep the token widget available independently in custom layouts and the editor.
+  const combineServerSettings = skin.id === "default" && !serverTabs.layoutEditMode;
+  const shows = serverTabs.shows;
+  const localIp = useLocalIp(serverMode === "local" && shows("server.config"));
+  const needsLocalIp = serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);
+  const doctorVisible = shows("server.doctor");
+  const cleanupScheduleFacts: [string, string][] = [];
+  if (cleanupSchedule?.nextRunAt) cleanupScheduleFacts.push(["Next Cleanup", new Date(cleanupSchedule.nextRunAt).toLocaleString()]);
+  if (cleanupSchedule?.lastRunAt) {
+    cleanupScheduleFacts.push(["Last Cleanup", new Date(cleanupSchedule.lastRunAt).toLocaleString()]);
+    cleanupScheduleFacts.push(["Result", cleanupSchedule.lastStatus === "succeeded" ? "Completed" : "Failed"]);
+  }
   const controlActionRunId = useRef(0);
   const controlActionStartedAt = useRef(0);
   const controlRestartLifecycle = useRef<RestartLifecycleState>(createRestartLifecycleState());
@@ -1030,36 +1061,42 @@ export function ServerPanel(props: {
     if (!result.statusLoaded && result.statusError) props.onError(friendlyHomeStatusError(result.statusError));
     return result;
   }
-  async function saveServerConfig() {
+  async function saveServerConfig(privateAddress?: string) {
+    const targetMode = privateAddress ? "local" : serverMode;
+    const targetIp = privateAddress ?? localIp.value;
+    const includeIp = !!privateAddress || needsLocalIp;
     const title = serverTitle.trim();
-    if (!title) {
+    if (!privateAddress && !title) {
       setTitleResult({ status: "failed", title: "Settings Save Failed", message: "Server title cannot be empty." });
       return;
     }
-    const titleChanged = title !== savedServerTitle.trim();
-    const modeChanged = serverMode !== savedServerMode;
-    const hostnameChanged = hostname.changed;
-    if (!hostname.ready || !hostname.valid) return;
-    if (!titleChanged && !modeChanged && !hostnameChanged) {
+    const titleChanged = !privateAddress && title !== savedServerTitle.trim();
+    const modeChanged = targetMode !== savedServerMode;
+    const hostnameChanged = !privateAddress && hostname.changed;
+    const networkChanged = !!privateAddress || modeChanged || localIp.changed;
+    if (!privateAddress && (!hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready))) return;
+    if (!titleChanged && !networkChanged && !hostnameChanged) {
       setTitleResult({ status: "succeeded", title: "No Changes to Save" });
       return;
     }
     const changeList = [
       titleChanged ? `title to "${title}"` : "",
-      modeChanged ? `mode to ${titleCase(serverMode)}` : ""
+      modeChanged ? `mode to ${titleCase(targetMode)}` : "",
+      includeIp ? `Local IP to ${targetIp === "auto" ? "Automatic" : targetIp}` : ""
     ].filter(Boolean).join(" and ");
-    if ((titleChanged || modeChanged) && !(await confirmAction(`Change server ${changeList}? ${serverSettingsRestartNotice(modeChanged)}${hostnameChanged ? " The hostname will be saved afterward and requires your next Battlegroup restart." : ""}`))) return;
+    if ((titleChanged || networkChanged) && !(await confirmAction(`Change server ${changeList}? ${serverSettingsRestartNotice(networkChanged)}${hostnameChanged ? " The hostname will be saved afterward and requires your next Battlegroup restart." : ""}`))) return;
     setTitleResult({ status: "running", title: "Saving Settings" });
     props.onError("");
     try {
-      if (!titleChanged && !modeChanged) {
+      if (!titleChanged && !networkChanged) {
         await hostname.save();
         setTitleResult({ status: "succeeded", title: "Settings Saved — Battlegroup Restart Required" });
         return;
       }
       const final = await waitForTaskWithUpdates((await serverApi.saveConfig({
         ...(titleChanged ? { title } : {}),
-        ...(modeChanged ? { mode: serverMode } : {})
+        ...(networkChanged ? { mode: targetMode } : {}),
+        ...(includeIp ? { localIp: targetIp } : {})
       })).task, task => {
         if (isTerminalTask(task.status)) return;
         const title = serverSettingsProgressTitle(task.logLines);
@@ -1070,7 +1107,9 @@ export function ServerPanel(props: {
       await loadControlStatus(false).catch(() => null);
       if (final.status === "succeeded") {
         if (titleChanged) setSavedServerTitle(title);
-        if (modeChanged) setSavedServerMode(serverMode);
+        if (modeChanged) setSavedServerMode(targetMode);
+        if (privateAddress) setServerMode("local");
+        if (networkChanged) localIp.saved(targetMode === "local" ? targetIp : "auto");
         if (hostnameChanged) await hostname.save();
       }
       setTitleResult(final.status === "succeeded"
@@ -1172,12 +1211,27 @@ export function ServerPanel(props: {
       setStorageCleanupOperation("");
     }
   }
+  async function saveDockerCleanupSchedule(enabled: boolean) {
+    if (enabled && !(await confirmAction(
+      "Enable weekly cleanup of unused images and build cache across this Docker host? Docker keeps images used by running or stopped containers and configured startup images. Future builds may need to download or rebuild removed images.",
+      { title: "Enable Automatic Docker Cleanup?", confirmLabel: "Enable Cleanup" }
+    ))) return;
+    setCleanupScheduleSaving(true);
+    setCleanupScheduleError("");
+    try {
+      setCleanupSchedule(await serverApi.saveDockerCleanupSchedule(enabled));
+    } catch (error) {
+      setCleanupScheduleError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCleanupScheduleSaving(false);
+    }
+  }
   async function loadControlVisibleSections() {
     const [statusResult, portsResult] = await Promise.allSettled([loadControlStatus(false), serverApi.ports()]);
     if (portsResult.status === "fulfilled") props.setPorts(portsResult.value.stdout);
     if (statusResult.status === "rejected") throw statusResult.reason;
   }
-  async function runServerAction(action: "start" | "stop" | "restart") {
+  async function runServerAction(action: "start" | "stop" | "restart", trigger?: HTMLButtonElement) {
     if (action === "stop" && !(await confirmAction("Stop the battlegroup?"))) return;
     serviceRestartRunId.current += 1;
     setServiceRestartingService("");
@@ -1197,7 +1251,7 @@ export function ServerPanel(props: {
       if (action === "restart") {
         const gated = await runGatedRestart({ restartGate, label: "battlegroup", dispatch: (opts) => serverApi.restart(opts) });
         if (controlActionRunId.current !== actionRunId) return;
-        if (gated.outcome === "cancelled") { setTaskResult(null); return; }
+        if (gated.outcome === "cancelled") { setTaskResult(null); returnFocusAfterCancel(trigger); return; }
         if (gated.outcome === "queued") { setTaskResult({ status: "succeeded", title: "Restart queued" }); return; }
         if (!gated.task) { setTaskResult(null); return; }
         final = await waitForTaskSilently(gated.task);
@@ -1245,7 +1299,7 @@ export function ServerPanel(props: {
       if (controlActionRunId.current === actionRunId && !keepPolling) setControlAction("");
     }
   }
-  async function restartSelectedService() {
+  async function restartSelectedService({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
     const selectedService = service;
     const runId = ++serviceRestartRunId.current;
     setServiceRestartingService(selectedService);
@@ -1254,7 +1308,7 @@ export function ServerPanel(props: {
     try {
       const gated = await runGatedRestart({ restartGate, label: friendlyServiceName(selectedService), target: serviceRestartTarget(selectedService), dispatch: (opts) => serverApi.restartService(selectedService, opts) });
       if (serviceRestartRunId.current !== runId) return;
-      if (gated.outcome === "cancelled") { setServiceRestartingService(""); setServiceRestartResult(null); return; }
+      if (gated.outcome === "cancelled") { setServiceRestartingService(""); setServiceRestartResult(null); returnFocusAfterCancel(currentTarget); return; }
       if (gated.outcome === "queued") { setServiceRestartingService(""); setServiceRestartResult({ status: "succeeded", title: "Restart queued" }); return; }
       if (!gated.task) { setServiceRestartingService(""); setServiceRestartResult(null); return; }
       const final = await waitForTaskSilently(gated.task);
@@ -1375,6 +1429,27 @@ export function ServerPanel(props: {
     };
   }, [taskResult?.status, taskResult?.title, props.status, props.readiness]);
   useEffect(() => {
+    if (!doctorVisible || cleanupScheduleSaving) return;
+    let active = true;
+    async function refreshCleanupSchedule() {
+      try {
+        const next = await serverApi.dockerCleanupSchedule();
+        if (active) {
+          setCleanupSchedule(next);
+          setCleanupScheduleLoadError("");
+        }
+      } catch (error) {
+        if (active) setCleanupScheduleLoadError(error instanceof Error ? error.message : String(error));
+      }
+    }
+    void refreshCleanupSchedule();
+    const id = window.setInterval(() => { void refreshCleanupSchedule(); }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [doctorVisible, cleanupScheduleSaving]);
+  useEffect(() => {
     let active = true;
     const id = window.setInterval(async () => {
       if (!active) return;
@@ -1446,68 +1521,89 @@ export function ServerPanel(props: {
     const id = window.setTimeout(() => setStorageCleanupResult(null), 10400);
     return () => window.clearTimeout(id);
   }, [storageCleanupResult?.status, storageCleanupResult?.title]);
+  const settingsResult = titleResult && (
+    <span role="status" className={`inline-task-result result-${titleSaving ? "running" : titleResult.status === "failed" ? "fail" : "ok"}`}>
+      <strong className={titleSaving ? "loading-dots" : ""}>{formatResultTitle(titleResult.title, titleSaving)}</strong>
+      {titleResult.message && <span className="inline-task-message">{formatResultMessage(titleResult.message)}</span>}
+    </span>
+  );
+  const funcomTokenForm = (
+    <div className="action-line funcom-token-action-line">
+      <label className="funcom-token-field"><SecretInput aria-label="Funcom token" value={funcomToken} onChange={(event) => setFuncomToken(event.target.value)} placeholder="Paste new token" /></label>
+      <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={saveFuncomToken}>Save Token</button>
+      {funcomTokenResult && <span className={`inline-task-result result-${funcomTokenResult.status === "succeeded" ? "ok" : funcomTokenResult.status === "failed" ? "fail" : "running"}`}>
+        <strong className={funcomTokenResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(funcomTokenResult.title, funcomTokenResult.status === "running")}</strong>
+        {funcomTokenResult.message && <span className="inline-task-message">{formatResultMessage(funcomTokenResult.message)}</span>}
+      </span>}
+    </div>
+  );
   return (
     <LayoutZone page="Server Control" className="panel server-control-panel">
-      <h2 className="wide">Server Controls</h2>
-      <LayoutWidget id="server.config" widgetTitle="Server Configurations">
+      <h2 className="wide">Server Control</h2>
+      {!serverTabs.layoutEditMode && <PageTabBar tabs={SERVER_CONTROL_TABS} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
+      {shows("server.privateNetwork") && <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network">
+        {serverTabs.layoutEditMode ? <h4>Private Network</h4> : <PrivateNetwork
+          confirm={confirmAction} apply={saveServerConfig} result={settingsResult} serverTitle={savedServerTitle}
+          disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving} />}
+      </LayoutWidget>}
+      {shows("server.lifecycle") && <LayoutWidget id="server.lifecycle" widgetTitle="Battlegroup & Service Controls">
+        <section className="action-section">
+          <h4>Battlegroup &amp; Service Controls</h4>
+          <div className="action-row battlegroup-actions">
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.running || serverState.starting} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
+            <button disabled={titleSaving || funcomTokenSaving || scheduleSaving || serviceRestartRunning || runningAction === "stop" || (!actionRunning && serverState.stopped)} onClick={() => runServerAction("stop")}>Stop</button>
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.stopped} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button>
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={props.onRedeploy}>Redeploy</button>
+          </div>
+          <PendingRefillNote />
+          {taskResult && <HomeTaskResultCard result={taskResult} />}
+          <div className="action-line restart-service-line">
+            <label className="compact-select">Restart Service<select value={service} onChange={(event) => setService(event.target.value)}>
+              {RESTARTABLE_SERVICES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select></label>
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={restartSelectedService}>Restart Service</button>
+            {serviceRestartResult && <span className={`inline-task-result result-${serviceRestartResult.status === "succeeded" ? "ok" : serviceRestartResult.status === "failed" ? "fail" : "running"}`}>
+              <strong className={serviceRestartResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(serviceRestartResult.title, serviceRestartResult.status === "running")}</strong>
+            </span>}
+          </div>
+        </section>
+      </LayoutWidget>}
+      {shows("server.config") && <LayoutWidget id="server.config" widgetTitle="Server Settings">
         <section className="action-section server-title-section">
-          <h4>Server Configurations</h4>
-          <div className="action-line title-action-line">
+          <h4>Server Settings</h4>
+          <div className={`action-line title-action-line${serverMode === "local" ? " with-local-ip" : ""}`}>
             <label>Current Server Title<input disabled={titleSaving} value={serverTitle} onChange={(event) => setServerTitle(event.target.value)} /></label>
             <label className="compact-select">Mode<select disabled={titleSaving} value={serverMode} onChange={(event) => setServerMode(event.target.value as ServerMode)}>
               <option value="public">Public</option>
               <option value="local">Local</option>
             </select></label>
+            {serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || serviceRestartRunning || titleSaving} onSetup={() => serverTabs.select("private-network")} />}
             <ServerHostnameSetting hostname={hostname} disabled={actionRunning || serviceRestartRunning || titleSaving} />
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid} onClick={saveServerConfig}>Save Settings</button>
-            {titleResult && <span role="status" className={`inline-task-result result-${titleResult.status === "succeeded" ? "ok" : titleResult.status === "failed" ? "fail" : "running"}`}>
-              <strong className={titleResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(titleResult.title, titleResult.status === "running")}</strong>
-            </span>}
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)} onClick={() => saveServerConfig()}>Save Settings</button>
+            {settingsResult}
           </div>
+          {combineServerSettings && <div className="server-settings-token">
+            <h5>Change Funcom Token</h5>
+            {funcomTokenForm}
+          </div>}
         </section>
-      </LayoutWidget>
-      <LayoutWidget id="server.lifecycle" widgetTitle="Battlegroup & Service Controls">
-        <div className="action-row">
-          <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.running || serverState.starting} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
-          <button disabled={titleSaving || funcomTokenSaving || scheduleSaving || serviceRestartRunning || runningAction === "stop" || (!actionRunning && serverState.stopped)} onClick={() => runServerAction("stop")}>Stop</button>
-          <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.stopped} onClick={() => runServerAction("restart")}>Restart Battlegroup</button>
-          <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={props.onRedeploy}>Redeploy</button>
-        </div>
-        <PendingRefillNote />
-        {taskResult && <HomeTaskResultCard result={taskResult} />}
-        <div className="action-line restart-service-line">
-          <label className="compact-select">Restart Service<select value={service} onChange={(event) => setService(event.target.value)}>
-            {RESTARTABLE_SERVICES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select></label>
-          <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={restartSelectedService}>Restart Service</button>
-          {serviceRestartResult && <span className={`inline-task-result result-${serviceRestartResult.status === "succeeded" ? "ok" : serviceRestartResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={serviceRestartResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(serviceRestartResult.title, serviceRestartResult.status === "running")}</strong>
-          </span>}
-        </div>
-      </LayoutWidget>
-      <LayoutWidget id="server.history" widgetTitle="Restart History">
-        <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} />
-      </LayoutWidget>
-      <LayoutWidget id="server.readiness" widgetTitle="Readiness Timeline">
-        <ReadinessTimeline text={props.readiness} statusText={props.status} />
-      </LayoutWidget>
-      <LayoutWidget id="server.ports" widgetTitle="Port Checklist">
-        <PortChecklist text={props.ports} statusText={props.status} />
-      </LayoutWidget>
-      <LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
+      </LayoutWidget>}
+      {!combineServerSettings && shows("server.token") && <LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
         <section className="action-section">
-          <div className="panel-title"><h4>Change Funcom Token</h4></div>
-          <div className="action-line funcom-token-action-line">
-            <label className="funcom-token-field"><SecretInput aria-label="Funcom token" value={funcomToken} onChange={(event) => setFuncomToken(event.target.value)} placeholder="Paste new token" /></label>
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={saveFuncomToken}>Save Token</button>
-            {funcomTokenResult && <span className={`inline-task-result result-${funcomTokenResult.status === "succeeded" ? "ok" : funcomTokenResult.status === "failed" ? "fail" : "running"}`}>
-              <strong className={funcomTokenResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(funcomTokenResult.title, funcomTokenResult.status === "running")}</strong>
-              {funcomTokenResult.message && <span className="inline-task-message">{formatResultMessage(funcomTokenResult.message)}</span>}
-            </span>}
-          </div>
+          <h4>Change Funcom Token</h4>
+          {funcomTokenForm}
         </section>
-      </LayoutWidget>
-      <LayoutWidget id="server.doctor" widgetTitle="Doctor Diagnostics & Storage Cleanup">
+      </LayoutWidget>}
+      {shows("server.history") && <LayoutWidget id="server.history" widgetTitle="Restart History">
+        <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} confirmAction={confirmAction} />
+      </LayoutWidget>}
+      {shows("server.readiness") && <LayoutWidget id="server.readiness" widgetTitle="Readiness Timeline">
+        <ReadinessTimeline text={props.readiness} statusText={props.status} />
+      </LayoutWidget>}
+      {shows("server.ports") && <LayoutWidget id="server.ports" widgetTitle="Port Checklist">
+        <PortChecklist text={props.ports} statusText={props.status} />
+      </LayoutWidget>}
+      {doctorVisible && <LayoutWidget id="server.doctor" widgetTitle="Doctor Diagnostics & Storage Cleanup">
         <DoctorSummary
           text={props.doctor}
           readiness={props.readiness}
@@ -1519,49 +1615,103 @@ export function ServerPanel(props: {
           fixingBinding={networkBindResult?.status === "running"}
           cleanupOperation={storageCleanupOperation}
           fixDisabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || storageCleanupRunning}
+          cleanupDisabled={Boolean(cleanupSchedule?.running || cleanupSchedule?.canConfigure === false)}
         />
         {networkBindResult && <HomeTaskResultCard result={networkBindResult} />}
         {storageCleanupResult && <HomeTaskResultCard result={storageCleanupResult} />}
-      </LayoutWidget>
+        <section className="action-section">
+          <div className="panel-title">
+            <h4>Docker Cleanup</h4>
+            <label className={`switch-checkbox ${cleanupSchedule?.enabled ? "enabled" : "disabled"}`}>
+              <input type="checkbox" aria-label="Automatic Docker Cleanup" checked={cleanupSchedule?.enabled ?? false}
+                disabled={!cleanupSchedule?.canConfigure || cleanupScheduleSaving}
+                onChange={(event) => { void saveDockerCleanupSchedule(event.target.checked); }} />
+              <span className="switch-label">Automatic Cleanup</span>
+              <strong className="switch-state">{cleanupScheduleSaving ? "Saving" : cleanupSchedule?.enabled ? "ON" : "OFF"}</strong>
+            </label>
+          </div>
+          <p className="muted">Removes unused Docker images and build cache across this host every seven days while the Console is running.</p>
+          {(cleanupScheduleError || cleanupScheduleLoadError) && <p role="alert" className="error">{cleanupScheduleError || cleanupScheduleLoadError}</p>}
+          {cleanupSchedule?.running && <p className="loading-dots" role="status">Cleaning Docker Storage</p>}
+          {cleanupScheduleFacts.length > 0 && <KeyValueGrid items={cleanupScheduleFacts} />}
+        </section>
+      </LayoutWidget>}
     </LayoutZone>
   );
 }
 
-export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
-  const [history, setHistory] = useState<RestartHistoryResponse | null>(null);
+export function RestartHistoryPanel({ refreshKey, confirmAction }: { refreshKey: string; confirmAction: ConfirmAction }) {
+  const [history, setHistory] = useState<RestartHistoryPage | null>(null);
   const [filter, setFilter] = useState<"all" | RestartHistoryRow["scope"]>("all");
-  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  async function load() {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError("");
-    try { setHistory(await serverApi.restartHistory()); }
-    catch (loadError) { setError(loadError instanceof Error ? loadError.message : String(loadError)); }
-    finally { setLoading(false); }
+    serverApi.restartHistoryPage(filter, page, pageSize, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setHistory(result); })
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [filter, page, pageSize, refresh, refreshKey]);
+
+  async function clearHistory() {
+    const accepted = await confirmAction("Permanently delete all restart records and their history file?", {
+      title: "Clear Restart History?", confirmLabel: "Clear Restart History", danger: true
+    });
+    if (!accepted) return;
+    setClearing(true);
+    setError("");
+    setNotice("");
+    try {
+      await serverApi.clearRestartHistory();
+      setHistory(null);
+      setPage(1);
+      setNotice("Restart History Cleared");
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setClearing(false);
+    }
   }
 
-  useEffect(() => { void load(); }, [refreshKey]);
-  const rows = (history?.rows || []).filter((row) => filter === "all" || row.scope === filter);
+  const rows = history?.rows ?? [];
+  const currentPage = history?.page ?? 1;
+  const totalPages = Math.max(1, Math.ceil((history?.total ?? 0) / (history?.pageSize ?? pageSize)));
+  const busy = loading || clearing;
 
-  return <details className="restart-history-panel">
-    <summary>
-      <History size={18} aria-hidden="true" />
-      <span><strong>Restart History</strong><small>{history?.lastBattlegroupRestart ? <><span>Last Battlegroup Restart</span> {formatRestartTime(history.lastBattlegroupRestart.finishedAt)}</> : "Tracking begins after this update"}</small></span>
-      <ChevronDown className="restart-history-chevron" size={18} aria-hidden="true" />
-    </summary>
+  return <section className="restart-history-panel" aria-label="Restart History">
+    <header className="restart-history-heading">
+      <h3>Restart History</h3>
+      {history?.lastBattlegroupRestart && <small><span>Last Battlegroup Restart</span> {formatRestartTime(history.lastBattlegroupRestart.finishedAt)}</small>}
+    </header>
     <div className="restart-history-content">
       <div className="restart-history-toolbar">
-        <label>Show<select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+        <label>Show<select disabled={clearing} value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); setNotice(""); }}>
           <option value="all">All Restarts</option>
           <option value="battlegroup">Battlegroup</option>
           <option value="map">Maps</option>
           <option value="service">Services</option>
         </select></label>
-        <button className="secondary" disabled={loading} onClick={() => void load()}>{loading ? "Refreshing" : "Refresh"}</button>
+        <div className="restart-history-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => { setNotice(""); setRefresh((value) => value + 1); }}>Refresh</button>
+          {history?.canClear && <button type="button" className="danger" disabled={busy} onClick={() => void clearHistory()}>
+            <Trash2 size={15} aria-hidden="true" /> <span>Clear History</span>
+          </button>}
+        </div>
       </div>
-      {error && <p className="restart-history-message restart-history-error">{error}</p>}
-      {!error && !rows.length && <div className="restart-history-empty"><strong>No Matching Restarts</strong><span>No matching restarts have been recorded yet.</span></div>}
+      {error && <p role="alert" className="restart-history-message restart-history-error">{error}</p>}
+      {notice && <p role="status" className="restart-history-message">{notice}</p>}
+      {loading && <p role="status" className="restart-history-message">Loading Restart History…</p>}
+      {!loading && !error && !rows.length && <div className="restart-history-empty"><strong>No Matching Restarts</strong><span>No matching restarts have been recorded yet.</span></div>}
       {rows.length > 0 && <div className="restart-history-table-wrap"><table className="restart-history-table">
         <thead><tr><th>Completed</th><th>Type</th><th>Target</th><th>Source</th><th>Reason</th><th>Duration</th><th>Result</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}>
@@ -1574,8 +1724,19 @@ export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
           <td data-label="Result"><StatusPill value={row.result} /></td>
         </tr>)}</tbody>
       </table></div>}
+      {history && <div className="restart-history-footer">
+        <p className="muted">Showing {rows.length ? (currentPage - 1) * history.pageSize + 1 : 0}–{(currentPage - 1) * history.pageSize + rows.length} of {history.total.toLocaleString()}</p>
+        <div className="database-pagination-controls">
+          <label className="compact-select">Rows<select disabled={busy} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+            {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select></label>
+          <button type="button" disabled={busy || currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+          <span className="muted database-page-indicator">Page {currentPage} of {totalPages}</span>
+          <button type="button" disabled={busy || currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
+        </div>
+      </div>}
     </div>
-  </details>;
+  </section>;
 }
 
 function formatRestartTime(value: string) {
@@ -1625,7 +1786,7 @@ async function waitForTaskWithUpdates(task: Task, onUpdate: (task: Task) => void
 
 export function serverSettingsRestartNotice(modeChanged: boolean) {
   return modeChanged
-    ? "Changing network mode restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes."
+    ? "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes."
     : "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.";
 }
 
@@ -1778,7 +1939,7 @@ function isValidHourMinuteTime(value: string) {
 
 
 
-function DoctorSummary({ text, readiness, loading, error, onFixBinding, onCleanupImages, onCleanupBuildCache, fixingBinding, cleanupOperation, fixDisabled }: {
+function DoctorSummary({ text, readiness, loading, error, onFixBinding, onCleanupImages, onCleanupBuildCache, fixingBinding, cleanupOperation, fixDisabled, cleanupDisabled }: {
   text: string;
   readiness: string;
   loading: boolean;
@@ -1789,6 +1950,7 @@ function DoctorSummary({ text, readiness, loading, error, onFixBinding, onCleanu
   fixingBinding: boolean;
   cleanupOperation: "" | "images" | "build-cache";
   fixDisabled: boolean;
+  cleanupDisabled: boolean;
 }) {
   const readinessHealthy = /^READY:/m.test(readiness);
   const issues = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^WARN\s+/i.test(line)).filter((line) => {
@@ -1813,10 +1975,10 @@ function DoctorSummary({ text, readiness, loading, error, onFixBinding, onCleanu
             <button disabled={fixingBinding || fixDisabled} onClick={onFixBinding}>{fixingBinding ? "Fixing..." : "Fix Binding"}</button>
           </div>}
           {canCleanupImages && <div className="action-row compact-action-row">
-            <button disabled={Boolean(cleanupOperation) || fixDisabled} onClick={onCleanupImages}><Trash2 size={15} /> {cleanupOperation === "images" ? "Cleaning..." : "Clean Images"}</button>
+            <button disabled={Boolean(cleanupOperation) || fixDisabled || cleanupDisabled} onClick={onCleanupImages}><Trash2 size={15} /> {cleanupOperation === "images" ? "Cleaning..." : "Clean Images"}</button>
           </div>}
           {canCleanupBuildCache && <div className="action-row compact-action-row">
-            <button disabled={Boolean(cleanupOperation) || fixDisabled} onClick={onCleanupBuildCache}><Trash2 size={15} /> {cleanupOperation === "build-cache" ? "Cleaning..." : "Clean Build Cache"}</button>
+            <button disabled={Boolean(cleanupOperation) || fixDisabled || cleanupDisabled} onClick={onCleanupBuildCache}><Trash2 size={15} /> {cleanupOperation === "build-cache" ? "Cleaning..." : "Clean Build Cache"}</button>
           </div>}
         </div>
         <StatusPill value="WARN" />

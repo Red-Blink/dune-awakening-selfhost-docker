@@ -1,3 +1,4 @@
+import { updateEnvFileValue } from "../src/services/envFile.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { liveMapConfigPayload } from "../src/duneDb.js";
 import {
   buildHeartbeatPayload,
   collectPlayerPortalContext,
@@ -116,6 +118,36 @@ test("player portal map snapshots contain world layers but no private actors", a
   assert.equal(result.subtypeLabels.ore.TitaniumOre, "Titanium");
 });
 
+test("player portal map snapshots keep the Hagga Basin picture and rect the portal was built against", async () => {
+  const result = await playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async () => ({ capabilities: {}, rows: [] }),
+    fetchSpice: async () => ({ capabilities: {}, rows: [] }),
+    fetchPartitions: async () => ({ rows: [] })
+  });
+
+  assert.deepEqual(result.maps.HaggaBasin, {
+    key: "HaggaBasin",
+    label: "Hagga Basin",
+    actorMap: "HaggaBasin",
+    image: "/images/maps/hagga-basin.png",
+    width: 4096,
+    height: 4096,
+    minX: -456752.21,
+    maxX: 354547.46,
+    minY: -450630.14,
+    maxY: 353821.95,
+    flipY: false,
+    defaultPartitionId: 1
+  });
+  // The Console's own config is the new one, and is not altered by the above.
+  const config = liveMapConfigPayload("HaggaBasin").map;
+  assert.equal(config.image, "/images/maps/hagga-basin.webp");
+  assert.deepEqual([config.minX, config.maxX, config.minY, config.maxY], [-469392, 367792, -469392, 367792]);
+  // The region outlines too: the portal's old picture has them painted in.
+  assert.equal(config.regions.length, 12);
+  assert.deepEqual(result.maps.DeepDesert, liveMapConfigPayload("DeepDesert").map);
+});
+
 test("player portal map snapshots exclude owner-disabled world layers before upload", async () => {
   const result = await playerPortalMapSnapshot({}, {}, {
     allowedTypes: ["poi"],
@@ -136,6 +168,52 @@ test("player portal map snapshots exclude owner-disabled world layers before upl
   assert.deepEqual(result.capabilities, { poi: true });
   assert.deepEqual(result.knownSubtypes, { poi: ["Ecolab"] });
   assert.equal(JSON.stringify(result).includes("Titanium"), false);
+});
+
+test("player portal leaves out a map that needs a partition until one exists", async () => {
+  const snapshot = (partitions) => playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async (_db, map) => ({ capabilities: { poi: true }, rows: [{ id: map, type: "poi", name: "Cave", map, x: 1, y: 2 }] }),
+    fetchSpice: async () => ({ capabilities: {}, rows: [] }),
+    fetchPartitions: async () => ({ rows: partitions })
+  });
+  const without = await snapshot([{ map: "DeepDesert", partition_id: 31, name: "Deep Desert 1" }]);
+  assert.deepEqual(Object.keys(without.maps).sort(), ["DeepDesert", "HaggaBasin"]);
+  assert.equal(JSON.stringify(without).includes("PolarCap"), false);
+
+  const present = await snapshot([{ map: "PolarCap_1", partition_id: 70, name: "Polar Sink" }]);
+  assert.ok(present.maps.PolarCap);
+  assert.ok(present.rows.some((row) => row.map === "PolarCap_1"));
+});
+
+test("player portal reports configured combat modes and keeps worlds with an unknown mode", async () => {
+  const calls = new Map();
+  const result = await playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async () => ({ rows: [] }),
+    fetchSpice: async () => ({ rows: [] }),
+    fetchPartitions: async () => ({ rows: [
+      { map: "HaggaBasin", partition_id: 1, name: "Abbir" },
+      { map: "PolarCap_1", partition_id: 70, name: "Polar Sink World 1" },
+      { map: "PolarCap_1", partition_id: 71, name: "Polar Sink World 2" },
+      { map: "PolarCap_1", partition_id: 72, name: "Polar Sink World 3" }
+    ] }),
+    resolveCombatStates: async (map, ids) => {
+      calls.set(map, ids);
+      if (map === "Survival_1") throw new Error("Settings unavailable");
+      return new Map([
+        ["70", { configuredState: "PVE", source: "private" }],
+        ["71", { configuredState: "PVP" }],
+        ["72", { configuredState: "CONFLICT" }]
+      ]);
+    }
+  });
+  assert.deepEqual(calls.get("Survival_1"), [1]);
+  assert.deepEqual(calls.get("PolarCap_1"), [70, 71, 72]);
+  assert.deepEqual(result.partitions, [
+    { map: "HaggaBasin", partitionId: 1, name: "Abbir" },
+    { map: "PolarCap_1", partitionId: 70, name: "Polar Sink World 1", combatMode: "PVE" },
+    { map: "PolarCap_1", partitionId: 71, name: "Polar Sink World 2", combatMode: "PVP" },
+    { map: "PolarCap_1", partitionId: 72, name: "Polar Sink World 3" }
+  ]);
 });
 
 test("player portal map partitions use configured Sietch display names", async () => {
@@ -170,11 +248,40 @@ test("all supported native Custom Settings are public, bounded by the explicit a
     writeFileSync(path, [header, ...fields.map(([, key, value]) => `${key}=${value === "True" ? "False" : value === "False" ? "True" : enums[value] || Number(value) + 1}`), "DifficultyLevel=Custom", "Bgd.ServerLoginPassword=private", "UnknownSecret=private"].join("\n"));
     const metadata = readPublicModifierMetadata(path);
     assert.equal(Object.keys(metadata.modifiers).length, fields.length);
-    assert.equal(fields.length, 45);
+    assert.equal(fields.length, 47);
     assert.equal(metadata.modifierGroups[0].label, "Global");
     assert.equal(JSON.stringify(metadata).includes("private"), false);
   } finally {
     rmSync(files.repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("Coriolis listings prefer native values over legacy keys per game scope, including resets", () => {
+  const files = fixture();
+  const path = join(files.generatedDir, "gameplay-profile.ini");
+  try {
+    writeFileSync(path, [
+      "[Global:/Script/DuneSandbox.SandStormConfig]",
+      "m_bCoriolisTriggerShiftingSands=True", "m_bCoriolisDoesDamage=True", "m_bAutoSpawnEnabled=False",
+      "[Global:/Script/DuneSandbox.CoriolisStormConfigMultiplayer]", "m_bCoriolisDoesDamage=False",
+      "[Map:DeepDesert_1:/Script/DuneSandbox.CoriolisStormConfig]",
+      "m_bCoriolisAutoSpawnEnabled=False", "m_bCoriolisTriggerShiftingSands=False",
+      "[Map:DeepDesert_1:/Script/DuneSandbox.SandStormConfig]", "m_bCoriolisTriggerShiftingSands=True",
+      "[Partition:DeepDesert_1:8:/Script/DuneSandbox.CoriolisStormConfigMultiplayer]", "m_bCoriolisDoesDamage=True",
+      "[Partition:DeepDesert_1:9:/Script/DuneSandbox.SandStormConfig]", "m_bCoriolisDoesDamage=True",
+      "[Global:/Script/DuneSandbox.CoriolisStormConfigSingleplayer]", "m_bCoriolisDoesDamage=True",
+      "[Engine:/Script/DuneSandbox.SandStormConfig]", "m_bCoriolisDoesDamage=True"
+    ].join("\n"));
+    const { modifierGroups } = readPublicModifierMetadata(path);
+    assert.equal(modifierGroups.length, 4);
+    assert.deepEqual(modifierGroups.find(g => g.scope === "global").modifiers,
+      { "Automatic Sandstorms": "Disabled", "Coriolis Shifting Sands": "Enabled" });
+    assert.deepEqual(modifierGroups.find(g => g.scope === "map").modifiers, { "Automatic Coriolis Storms": "Disabled" });
+    for (const id of [8, 9]) {
+      assert.deepEqual(modifierGroups.find(g => g.partitionId === id).modifiers, { "Coriolis Storm Damage": "Enabled" });
+    }
+  } finally {
+    files.cleanup();
   }
 });
 
@@ -459,6 +566,17 @@ function response(body = {}, status = 200) {
     text: async () => JSON.stringify(body)
   };
 }
+
+test("directory titles read back literal punctuation from Console settings", () => {
+  const files = fixture();
+  try {
+    const title = 'West "Gate" $5 \\ Basin';
+    updateEnvFileValue(files.repoRoot, "SERVER_TITLE", title);
+    assert.equal(readDirectorySettings(files.repoRoot, {}).title, title);
+  } finally {
+    files.cleanup();
+  }
+});
 
 test("directory settings default public servers on and normalize test regions", () => {
   const files = fixture();

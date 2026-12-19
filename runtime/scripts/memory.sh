@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-[ -f .env ] && . ./.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
 # shellcheck disable=SC1091
 source runtime/scripts/memory-swap-common.sh
 
@@ -342,6 +342,23 @@ apply_live_memory_to_container() {
   docker update --memory "$memory" --memory-swap "$(memory_swap_total_for_limit "$memory")" --memory-reservation "$memory" "$container" >/dev/null
 }
 
+apply_polar_default_to_running_worlds() {
+  local memory="$1" containers container failed=0
+  containers="$(docker ps --format '{{.Names}}')" || return 1
+  while IFS= read -r container; do
+    [[ "$container" =~ ^dune-server-polarcap-1-[0-9]+$ ]] || continue
+    apply_live_memory_to_container "$container" "$memory" || failed=1
+  done <<< "$containers"
+  return "$failed"
+}
+
+polar_default_memory_without_override() (
+  unset DUNE_MEMORY_POLARCAP_1
+  # shellcheck source=runtime/scripts/runtime-env.sh
+  source runtime/scripts/runtime-env.sh
+  effective_memory_for_map PolarCap_1
+)
+
 apply_live_memory_to_map_if_running() {
   local map="$1"
   local memory="$2"
@@ -465,7 +482,7 @@ for name, display in rows:
 for row in sorted(partition_rows, key=lambda item: (str(item.get("map", "")), int(item.get("dimension") or 0), int(item.get("id") or 0))):
     name = str(row.get("map", ""))
     partition_id = str(row.get("id") or "").strip()
-    if not name or not partition_id:
+    if not name or not partition_id or name == "PolarCap_1":
         continue
     override = env.get(f"DUNE_MEMORY_PARTITION_{partition_id}", "")
     if name != "Survival_1" and not override:
@@ -504,6 +521,10 @@ Set default memory to $memory?
 This affects future spawned/restarted maps that do not have a map-specific override.
 Running maps will not be restarted automatically for default memory changes.
 EOF
+  elif [ "$map" = "PolarCap_1" ]; then
+    printf 'Set memory per Polar Sink world to %s? All running Polar Sink worlds will be updated live.\n' "$memory"
+  elif [ "${DUNE_MEMORY_SKIP_RESTART:-0}" = "1" ]; then
+    printf 'Set memory for %s to %s? The limit will be updated live.\n' "$map" "$memory"
   else
     cat <<EOF
 Set memory for $map to $memory?
@@ -526,6 +547,7 @@ EOF
 
 confirm_unset() {
   local map="$1"
+  local apply_live="${2:-0}"
 
   if [ "$map" = "default" ]; then
     cat <<'EOF'
@@ -534,6 +556,8 @@ Remove default memory setting?
 Removing the default memory setting affects future spawned/restarted maps.
 Running maps will not be restarted automatically for default memory removal.
 EOF
+  elif [ "$apply_live" = "1" ] || [ "$map" = "PolarCap_1" ]; then
+    printf 'Remove memory override for %s? Affected running worlds will use the inherited limit immediately.\n' "$map"
   else
     cat <<EOF
 Remove memory override for $map?
@@ -577,6 +601,10 @@ set_memory() {
 
   partition="$(partition_id_for_target "$target" || true)"
   if [ -n "$partition" ]; then
+    if is_polar_memory_partition "$partition"; then
+      echo "Polar Sink worlds share one memory limit. Set the limit for PolarCap_1." >&2
+      return 1
+    fi
     confirm_set "partition $partition" "$memory" || exit 1
     key="$(env_key_for "$target")"
     set_env_raw "$key" "$memory"
@@ -603,18 +631,36 @@ set_memory() {
     unset_env_raw DUNE_MEMORY_PARTITION_1
   fi
   echo "Set $key=$memory"
-  if [ "${DUNE_MEMORY_SKIP_RESTART:-0}" = "1" ]; then
+  if [ "$map" = "PolarCap_1" ]; then
+    apply_polar_default_to_running_worlds "$memory"
+  elif [ "${DUNE_MEMORY_SKIP_RESTART:-0}" = "1" ]; then
     apply_live_memory_to_map_if_running "$map" "$memory"
   else
     restart_map_if_running "$map"
   fi
 }
 
+is_polar_memory_partition() {
+  local partition="$1"
+  if [[ "$(running_info_for_partition "$partition")" == "dynamic|dune-server-polarcap-1-$partition|$partition" ]]; then
+    return 0
+  fi
+  [ -s "$CATALOG" ] || return 1
+  python3 - "$CATALOG" "$partition" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+rows = json.loads(Path(sys.argv[1]).read_text())
+raise SystemExit(0 if any(str(row.get("id")) == sys.argv[2] and row.get("map") == "PolarCap_1" for row in rows) else 1)
+PY
+}
+
 unset_memory() {
   local target="$1"
   local map
   local key
-  local partition
+  local partition info container default_memory apply_live=0
 
   if [ "${target,,}" = "default" ]; then
     confirm_unset default || exit 1
@@ -626,11 +672,21 @@ unset_memory() {
 
   partition="$(partition_id_for_target "$target" || true)"
   if [ -n "$partition" ]; then
-    confirm_unset "partition $partition" || exit 1
+    info="$(running_info_for_partition "$partition" || true)"
+    IFS='|' read -r _ container _ <<< "$info"
+    if [ "$container" = "dune-server-polarcap-1-$partition" ]; then
+      apply_live=1
+    fi
+    confirm_unset "partition $partition" "$apply_live" || exit 1
     key="$(env_key_for "$target")"
     unset_env_raw "$key"
     echo "Removed $key"
-    restart_partition_if_running "$partition"
+    if [ "$apply_live" = "1" ]; then
+      default_memory="$(source runtime/scripts/runtime-env.sh; effective_memory_for_map PolarCap_1)" || return 1
+      apply_live_memory_to_container "$container" "$default_memory"
+    else
+      restart_partition_if_running "$partition"
+    fi
     return
   fi
 
@@ -645,7 +701,12 @@ unset_memory() {
   key="$(env_key_for "$map")"
   unset_env_raw "$key"
   echo "Removed $key"
-  restart_map_if_running "$map"
+  if [ "$map" = "PolarCap_1" ]; then
+    default_memory="$(polar_default_memory_without_override)" || return 1
+    apply_polar_default_to_running_worlds "$default_memory"
+  else
+    restart_map_if_running "$map"
+  fi
 }
 
 cmd="${1:-status}"

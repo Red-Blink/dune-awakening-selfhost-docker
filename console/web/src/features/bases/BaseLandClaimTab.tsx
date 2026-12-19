@@ -101,8 +101,10 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
     ...(claim?.segments || []).map((segment) => keyOf(segment.x, segment.y))
   ]), [claim]);
   const occupied = useMemo(() => new Set([...existing, ...selected]), [existing, selected]);
+  const atSegmentLimit = claim?.maxSegments != null && claim.segmentCount + selected.size >= claim.maxSegments;
   const frontier = useMemo(() => {
     const result = new Set<string>();
+    if (atSegmentLimit) return result;
     for (const key of occupied) {
       for (const neighbor of neighbors(parseKey(key))) {
         const neighborKey = keyOf(neighbor.x, neighbor.y);
@@ -110,7 +112,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
       }
     }
     return result;
-  }, [occupied]);
+  }, [occupied, atSegmentLimit]);
   const plotted = useMemo(() => [...new Set([...occupied, ...frontier])].map(parseKey), [occupied, frontier]);
   const bounds = useMemo(() => {
     const worldCells = plotted.map((cell) => rotateToWorld(cell, claim?.yaw || 0));
@@ -182,20 +184,25 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
   if (!claim) return <div className="bases-tab-body land-claim-editor"><p role="alert" className="error-text">{status || "Land Claim Editor is unavailable."}</p><button className="secondary-action" onClick={() => void load()}><RefreshCw size={15} />Retry</button></div>;
 
   const maxVertical = Math.max(claim.verticalLevel, claim.maxVerticalLevel);
+  const horizontalExpansionUnavailable = claim.maxSegments === 0;
+  const horizontalSegments = claim.maxSegments ? `${claim.segmentCount} / ${claim.maxSegments}` : claim.segmentCount;
+  const aboveMapLimit = claim.verticalLevel > claim.maxVerticalLevel
+    || (claim.maxSegments != null && claim.segmentCount > claim.maxSegments);
   return (
     <div className="bases-tab-body land-claim-editor" aria-busy={loading}>
       <div className="land-claim-summary">
         <div><span>Totem ID</span><strong>{claim.totemId}</strong></div>
         <div><span>Original Yaw</span><strong>{formatYaw(claim.yaw)}</strong></div>
-        <div><span>Horizontal Segments</span><strong>{claim.segmentCount}</strong></div>
+        <div><span>Horizontal Segments</span><strong>{horizontalSegments}</strong></div>
         <div><span>Vertical Level</span><strong>{claim.verticalLevel} / {claim.maxVerticalLevel}</strong></div>
       </div>
 
       {claim.duplicateCoordinates > 0 && <p className="land-claim-warning" role="alert"><AlertTriangle size={17} />This claim contains {claim.duplicateCoordinates} duplicated coordinate{claim.duplicateCoordinates === 1 ? "" : "s"}. Repair the duplicate rows before editing.</p>}
+      {aboveMapLimit && <p className="land-claim-warning" role="note"><AlertTriangle size={17} />This claim already exceeds a limit for this map.</p>}
 
       <div className="land-claim-workspace">
         <section className="land-claim-grid-card" aria-label="Horizontal land claim grid">
-          <div className="land-claim-section-heading"><div><h3>Horizontal Claim</h3><p>Click a dotted cell to add it. New cells must remain connected edge-to-edge.</p></div><button className="secondary-action" onClick={() => void load()} disabled={saving || loading} aria-label={loading ? "Reloading land claim" : "Reload"}><RefreshCw size={15} className={loading ? "land-claim-reload-icon" : undefined} />Reload</button></div>
+          <div className="land-claim-section-heading"><div><h3>Horizontal Claim</h3><p>{horizontalExpansionUnavailable ? "Horizontal expansion is unavailable on this map." : "Click a dotted cell to add it. New cells must remain connected edge-to-edge."}</p></div><button className="secondary-action" onClick={() => void load()} disabled={saving || loading} aria-label={loading ? "Reloading land claim" : "Reload"}><RefreshCw size={15} className={loading ? "land-claim-reload-icon" : undefined} />Reload</button></div>
           <div className="land-claim-grid-wrap">
             <div className="land-claim-north-indicator" role="img" aria-label="World North, fixed at the top">
               <span className="land-claim-north-arrow" aria-hidden="true"><ArrowUp size={22} strokeWidth={2.5} /></span>
@@ -238,7 +245,8 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
           <label><span>Vertical Level</span><select value={verticalLevel} disabled={saving || loading} onChange={(event) => setVerticalLevel(Number(event.target.value))}>
             {Array.from({ length: maxVertical - claim.verticalLevel + 1 }, (_, index) => claim.verticalLevel + index).map((level) => <option key={level} value={level}>{level}</option>)}
           </select></label>
-          <p className="muted">Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.</p>
+          <p className="muted">Vertical expansion grows equally upward and downward.</p>
+          <p className="muted"><span>Maximum Vertical Level</span>{" "}<strong>{claim.maxVerticalLevel}</strong></p>
           <dl><dt>Pending Horizontal</dt><dd>{selected.size}</dd><dt>Pending Vertical</dt><dd>{verticalLevel === claim.verticalLevel ? "No Change" : `${claim.verticalLevel} → ${verticalLevel}`}</dd></dl>
           <button className="primary-action" disabled={!canSave} onClick={() => void save()}>{saving ? "Applying…" : "Apply Changes"}</button>
           {selected.size > 0 && <button className="secondary-action" disabled={saving || loading} onClick={() => setSelected(new Set())}>Clear Selection</button>}

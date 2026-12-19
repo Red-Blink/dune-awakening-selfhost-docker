@@ -77,6 +77,7 @@ export function createSchemaCache({ ttlMs = DEFAULT_SCHEMA_CACHE_TTL_MS, negativ
   let wasPaused = false;
   const cache = {
     enabled: ttlMs > 0,
+    get generation() { return generation; },
     // Samples the restore flag on lookup, from createDb's watcher, and when
     // db.query refuses a statement. A cache hit must honor a restore immediately,
     // without waiting for the watcher to observe the maintenance flag.
@@ -192,7 +193,13 @@ export function createDb(config) {
     const client = await pool.connect();
     let ranDdl = false;
     try {
-      await client.query("begin");
+      await client.query(options.reader ? "begin read only" : "begin");
+      if (options.reader) {
+        // Do not lend the installation role's administrative rights to a reader.
+        // Preserve narrower grants on non-superuser external databases.
+        const identity = await client.query("select current_setting('is_superuser') as elevated");
+        if (identity.rows[0]?.elevated === "on") await client.query("set local role pg_read_all_data");
+      }
       const runQuery = Number.isFinite(queryTimeoutMs) && queryTimeoutMs > 0
         ? (text, values = []) => client.query({ text, values, query_timeout: queryTimeoutMs })
         : (text, values = []) => client.query(text, values);
@@ -200,19 +207,23 @@ export function createDb(config) {
         config: publicDbConfig(dbConfig),
         query: (text, values = []) => {
           if (isDdlStatement(text)) ranDdl = true;
+          if (options.reader) return client.query({ text, values, queryMode: "extended" });
           return runQuery(text, values);
         }
       };
       const result = await fn(tx);
-      await client.query("commit");
+      await client.query(options.reader ? "rollback" : "commit");
       if (ranDdl) schemaCache.invalidate();
       return result;
     } catch (error) {
       try { await client.query("rollback"); } catch {}
       if (ranDdl) schemaCache.invalidate();
-      throw new Error(redactDbError(error));
+      const safeError = new Error(redactDbError(error));
+      if (error?.severity === undefined && error?.statusCode === 400) safeError.statusCode = 400;
+      throw safeError;
     } finally {
-      client.release();
+      // Do not pool caller-controlled session state or advisory locks.
+      client.release(Boolean(options.reader));
     }
   }
 

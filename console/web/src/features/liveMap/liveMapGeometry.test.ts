@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveMapConfig } from "../../api/liveMap";
-import { clampLiveMapZoom, liveMapCamera, liveMapMinimumZoom, liveMapPixelsToWorld, MAX_LIVE_MAP_ZOOM, panScrollDelta, terrainViewport, visibleWorldRect, worldToLiveMapPoint, zoomCentreFor } from "./liveMapGeometry";
+import { clampLiveMapZoom, liveMapCamera, liveMapMaximumZoom, liveMapMinimumZoom, liveMapPixelsToWorld, liveMapTeleportAllowed, MAX_LIVE_MAP_ZOOM, panScrollDelta, sliderToZoom, terrainViewport, visibleWorldRect, worldToLiveMapPoint, zoomCentreFor, zoomToSlider } from "./liveMapGeometry";
 import { eyeDistance, projectToScreen, screenToWorldAtZ } from "./terrain/terrainCamera";
 
 // LIVE_MAP_CONFIGS.DeepDesert, verbatim from console/api/src/duneDb.js.
@@ -102,6 +102,47 @@ describe("zoom helpers", () => {
     expect(clampLiveMapZoom(99, 0.1)).toBe(MAX_LIVE_MAP_ZOOM);
     expect(clampLiveMapZoom(0.001, 0.1)).toBe(0.1);
     expect(clampLiveMapZoom(Number.NaN, 0.1)).toBe(0.1);
+  });
+
+  it("allows teleports inside the map's teleport bounds, else inside its rect", () => {
+    const rect = { minX: -469392, maxX: 367792, minY: -469392, maxY: 367792 };
+    const hagga = { ...rect, teleportBounds: { minX: -457200, maxX: 355600, minY: -457200, maxY: 355600 } } as LiveMapConfig;
+    expect(liveMapTeleportAllowed({ x: 0, y: 0 }, hagga)).toBe(true);
+    expect(liveMapTeleportAllowed({ x: -457200, y: 355600 }, hagga)).toBe(true);
+    // In the picture's margin, past the game's frame.
+    expect(liveMapTeleportAllowed({ x: -460000, y: 0 }, hagga)).toBe(false);
+    expect(liveMapTeleportAllowed({ x: 0, y: 360000 }, hagga)).toBe(false);
+    expect(liveMapTeleportAllowed(null, hagga)).toBe(false);
+    const plain = { ...rect } as LiveMapConfig;
+    expect(liveMapTeleportAllowed({ x: -460000, y: 0 }, plain)).toBe(true);
+    expect(liveMapTeleportAllowed({ x: -470000, y: 0 }, plain)).toBe(false);
+  });
+
+  it("stops Hagga Basin sooner than the map drawn from geometry", () => {
+    expect(liveMapMaximumZoom("HaggaBasin")).toBe(6);
+    expect(liveMapMaximumZoom("DeepDesert")).toBe(MAX_LIVE_MAP_ZOOM);
+    expect(liveMapMaximumZoom(undefined)).toBe(MAX_LIVE_MAP_ZOOM);
+    expect(clampLiveMapZoom(99, 0.1, liveMapMaximumZoom("HaggaBasin"))).toBe(6);
+  });
+
+  it("maps the slider's ends to the zoom limits, and magnifies evenly between", () => {
+    expect(zoomToSlider(0.25, 0.25, 8)).toBe(0);
+    expect(zoomToSlider(8, 0.25, 8)).toBe(100);
+    expect(sliderToZoom(0, 0.25, 8)).toBe(0.25);
+    expect(sliderToZoom(100, 0.25, 8)).toBe(8);
+    for (const zoom of [0.3, 1, 2.5, 7.9]) expect(sliderToZoom(zoomToSlider(zoom, 0.25, 8), 0.25, 8)).toBeCloseTo(zoom, 9);
+    // 0.25 -> 8 is five doublings, so a doubling is a fifth of the travel anywhere.
+    expect(zoomToSlider(0.5, 0.25, 8)).toBeCloseTo(20, 9);
+    expect(zoomToSlider(4, 0.25, 8) - zoomToSlider(2, 0.25, 8)).toBeCloseTo(20, 9);
+  });
+
+  it("keeps the slider in range for a zoom or limits that are not", () => {
+    expect(zoomToSlider(0.1, 0.25, 8)).toBe(0);
+    expect(zoomToSlider(20, 0.25, 8)).toBe(100);
+    // A frame so large that the fit is past the limit.
+    expect(zoomToSlider(9, 9, 8)).toBe(0);
+    expect(sliderToZoom(50, 9, 8)).toBe(9);
+    expect(sliderToZoom(150, 0.25, 8)).toBe(8);
   });
 });
 

@@ -29,6 +29,12 @@
     "^0123456789abcdef$",
     "^SECRETAPPKEY1234$",
   ]
+  # Generated map of game research keys to item ids (console/web/scripts/build-research-row-pictures.mjs). Ids such as
+  # RCP_UniqueRapier_02_recipe and T6_Augment_Ch5_Maulapistol1 contain "api", which the generic-api-key rule reads as a
+  # key name next to a high-entropy value. The file holds game identifiers only, no credentials. Anchored to this one path.
+  paths = [
+    '''(^|/)console/web/src/features/players/researchRowPictures\.json$''',
+  ]
 
 # NOTE: tests/db-system-backup-test.sh's synthetic secret fixtures
 # (admin-pw-8f2a-real, etc.) do NOT need an allowlist entry here --
@@ -41,3 +47,13 @@
 # added defensively in an earlier revision without verifying this -- an
 # unverified assumption, not a fact, per this account's own review
 # discipline. Removed rather than kept "just in case."
+
+# The generic key detector mistakes "api" inside two public Rapier item IDs
+# for a credential label. Match the known lines in this generated file only.
+[[rules]]
+id = "generic-api-key"
+  [[rules.allowlists]]
+  condition = "AND"
+  paths = ['(^|/)runtime/data/item-durability\.json$']
+  regexTarget = "line"
+  regexes = ['(?m)^"(B1C4_Unique_Rapier1|UniqueRapier)",\r?$']

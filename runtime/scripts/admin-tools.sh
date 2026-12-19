@@ -185,48 +185,39 @@ resolve_player_id() {
   printf '%s' "$resolved"
 }
 
-account_id_for_player_id() {
+grant_backpack_id() {
   local player_id="$1"
-
-  [ "$player_id" != "*" ] || return 0
-  if printf '%s' "$player_id" | grep -Eq '^[0-9]+$'; then
-    docker exec "$POSTGRES_CONTAINER" psql -U dune -d dune -At -c "
-      select id
-      from dune.accounts
-      where id = ${player_id}
-      limit 1;
-    " 2>/dev/null | tr -d '[:space:]' || true
-    return 0
-  fi
-  docker exec "$POSTGRES_CONTAINER" psql -U dune -d dune -At -c "
-    select id from (
-      select id
-      from dune.accounts
-      where \"user\" = '${player_id//\'/\'\'}'
-         or funcom_id = '${player_id//\'/\'\'}'
+  [ -n "$player_id" ] && [ "$player_id" != "*" ] || return 0
+  docker exec -i "$POSTGRES_CONTAINER" psql -X -U dune -d dune -Atq -v ON_ERROR_STOP=1 -v player_id="$player_id" 2>/dev/null <<'SQL' || return 0
+    with accounts as (
+      select id from dune.accounts
+      where lower("user") = lower(:'player_id') or lower(funcom_id) = lower(:'player_id')
       union
-      select id
-      from dune.encrypted_accounts
-      where convert_from(encrypted_funcom_id, 'UTF8') = '${player_id//\'/\'\'}'
-         or coalesce(\"user\"::text, '') = '${player_id//\'/\'\'}'
-    ) matches
-    limit 1;
-  " 2>/dev/null | tr -d '[:space:]' || true
+      select id from dune.encrypted_accounts
+      where lower(convert_from(encrypted_funcom_id, 'UTF8')) = lower(:'player_id')
+         or lower("user"::text) = lower(:'player_id')
+    )
+    select min(inv.id)
+    from dune.inventories inv
+    join dune.player_state ps on ps.player_pawn_id = inv.actor_id
+    where inv.inventory_type = 0 and lower(ps.online_status::text) = 'online'
+      and ps.account_id in (select id from accounts)
+    having count(distinct inv.id) = 1;
+SQL
 }
 
-player_item_stack_count() {
-  local account_id="$1"
-  local item_id="$2"
-
-  [ -n "$account_id" ] || return 0
-  docker exec "$POSTGRES_CONTAINER" psql -U dune -d dune -At -c "
+# Pin both samples to the same backpack. Storage or equipment changes on the
+# account must not confirm a delivery to the character.
+backpack_item_stack_count() {
+  local backpack_id="$1" item_id="$2"
+  [[ "$backpack_id" =~ ^[0-9]+$ ]] || return 0
+  docker exec -i "$POSTGRES_CONTAINER" psql -X -U dune -d dune -Atq -v ON_ERROR_STOP=1 -v backpack_id="$backpack_id" -v item_id="$item_id" 2>/dev/null <<'SQL' || return 0
     select coalesce(sum(it.stack_size), 0)
-    from dune.items it
-    join dune.inventories inv on inv.id = it.inventory_id
-    join dune.actors a on a.id = inv.actor_id
-    where a.owner_account_id = ${account_id}
-      and it.template_id = '${item_id//\'/\'\'}';
-  " 2>/dev/null | tr -d '[:space:]' || true
+    from dune.inventories inv
+    left join dune.items it on it.inventory_id = inv.id and it.template_id = :'item_id'
+    where inv.id = :'backpack_id'::bigint and inv.inventory_type = 0
+    group by inv.id;
+SQL
 }
 
 validate_quantity() {
@@ -357,36 +348,76 @@ items_path, mode, value = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(items_path, encoding="utf-8") as f:
     items = json.load(f)
 
+# A row may carry "grantId": the id the game's item table uses, when it differs from
+# the catalog id (the catalog id is the key of the game's building-unlock data). The
+# item is given by its grantId, and either spelling finds the row. The console API
+# (normalizeItem in adminCatalog.js) does the same.
+def by_id(wanted):
+    for item in items:
+        if str(item.get("id") or "") == wanted:
+            return item
+    for item in items:
+        if str(item.get("grantId") or "") == wanted:
+            return item
+    return None
+
+# Names are compared ignoring case and ignoring which apostrophe is used: the game
+# writes many names with a typographic apostrophe, a keyboard types a straight one.
+# The console API (foldItemName in adminCatalog.js) folds the same five characters.
+APOSTROPHES = {0x2018: "'", 0x2019: "'", 0x201B: "'", 0x02BC: "'", 0x2032: "'"}
+
+def fold(text):
+    return str(text or "").translate(APOSTROPHES).casefold()
+
 def emit(item):
     print(json.dumps({
-        "id": item.get("id") or value,
+        "id": item.get("grantId") or item.get("id") or value,
         "name": item.get("name") or item.get("id") or value,
         "category": item.get("category") or "manual",
         "source": item.get("source") or "manual",
     }, ensure_ascii=False))
 
 if mode == "id":
-    for item in items:
-        if str(item.get("id") or "") == value:
-            emit(item)
-            raise SystemExit(0)
+    found = by_id(value)
+    if found is not None:
+        emit(found)
+        raise SystemExit(0)
     emit({"id": value, "name": value, "category": "manual", "source": "manual"})
     raise SystemExit(0)
 
-folded = value.casefold()
-name_matches = [item for item in items if str(item.get("name") or "").casefold() == folded]
+# A display name can match several rows. The same four steps run in the console
+# API (resolveCatalogItem in console/api/src/adminCatalog.js); keep them in sync:
+#   1. rows with the same id are one item (first row wins)
+#   2. of several ids, the one that is exactly the text typed wins
+#   3. otherwise the only row that is not a schematic wins
+#   4. otherwise the name is ambiguous and must be given as an id
+folded = fold(value)
+name_matches = []
+seen_ids = set()
+for item in items:
+    if fold(item.get("name")) != folded:
+        continue
+    item_id = str(item.get("id") or "")
+    if item_id in seen_ids:
+        continue
+    seen_ids.add(item_id)
+    name_matches.append(item)
 if len(name_matches) > 1:
-    non_schematics = [item for item in name_matches if str(item.get("category") or "").casefold() != "schematics"]
-    if len(non_schematics) == 1:
-        emit(non_schematics[0])
-        raise SystemExit(0)
+    same_id = [item for item in name_matches if str(item.get("id") or "") == value]
+    if len(same_id) == 1:
+        name_matches = same_id
+    else:
+        non_schematics = [item for item in name_matches if str(item.get("category") or "").casefold() != "schematics"]
+        if len(non_schematics) == 1:
+            name_matches = non_schematics
 if len(name_matches) == 1:
     emit(name_matches[0])
     raise SystemExit(0)
 if len(name_matches) > 1:
-    print(f"Ambiguous item name: {value}", file=sys.stderr)
+    print(f"Ambiguous item name: {value}. Use grant-item-id with one of these ids.", file=sys.stderr)
     for index, item in enumerate(name_matches[:25], 1):
         print(f"{index}) {item.get('name', '')}", file=sys.stderr)
+        print(f"   id: {item.get('id', '')}", file=sys.stderr)
         print(f"   category: {item.get('category', '')}", file=sys.stderr)
         print(f"   source: {item.get('source', '')}", file=sys.stderr)
     raise SystemExit(2)
@@ -395,13 +426,18 @@ id_matches = [item for item in items if str(item.get("id") or "") == value]
 if len(id_matches) == 1:
     emit(id_matches[0])
     raise SystemExit(0)
+if not id_matches:
+    grant_id_match = by_id(value)
+    if grant_id_match is not None:
+        emit(grant_id_match)
+        raise SystemExit(0)
 
 partial = [
     item for item in items
-    if folded in str(item.get("name") or "").casefold()
-    or folded in str(item.get("category") or "").casefold()
-    or folded in str(item.get("source") or "").casefold()
-    or folded in str(item.get("id") or "").casefold()
+    if folded in fold(item.get("name"))
+    or folded in fold(item.get("category"))
+    or folded in fold(item.get("source"))
+    or folded in fold(item.get("id"))
 ]
 if partial:
     print(f"No exact item name or id found for: {value}", file=sys.stderr)
@@ -1334,6 +1370,7 @@ player_status_for_fls() {
     left join dune.player_state ps on ps.account_id = m.id
     left join dune.farm_state fs on fs.server_id = ps.server_id
     left join dune.world_partition wp on wp.partition_id = ps.previous_server_partition_id
+    order by (lower(ps.online_status::text) = 'online') desc nulls last
     limit 1;
   " 2>/dev/null | tr -d '\r' || true
 }
@@ -1598,7 +1635,7 @@ grant_item() {
   local durability="${5:-1.0}"
   local quality="${6:-0}"
   local original_player_id item_json item_id item_name item_category item_source inner_json
-  local verify_account_id before_count after_count expected_count verified_quantity
+  local verify_backpack_id before_count after_count expected_count verified_quantity
   local status_row status_rc online_status online_map error_text
 
   if [ -z "$player_id" ] || [ -z "$item_value" ]; then
@@ -1673,20 +1710,20 @@ grant_item() {
   fi
 
   require_token_file
-  verify_account_id="$(account_id_for_player_id "$player_id")"
-  before_count="$(player_item_stack_count "$verify_account_id" "$item_id")"
+  verify_backpack_id="$(grant_backpack_id "$player_id")"
+  before_count="$(backpack_item_stack_count "$verify_backpack_id" "$item_id")"
   if ! publish_inner_json "$inner_json" "grant-item"; then
     audit_admin_action "AddItemToInventory" "$(redact_fls "$player_id")" "$item_name x$quantity" "$inner_json" "$ADMIN_COMMAND_PATH" "failed" "RabbitMQ publish failed"
     exit 1
   fi
   audit_admin_action "AddItemToInventory" "$(redact_fls "$player_id")" "$item_name x$quantity" "$inner_json" "$ADMIN_COMMAND_PATH" "published"
-  after_count="$(player_item_stack_count "$verify_account_id" "$item_id")"
+  after_count="$(backpack_item_stack_count "$verify_backpack_id" "$item_id")"
   if [ -n "${before_count:-}" ] && [ -n "${after_count:-}" ]; then
     expected_count="$((before_count + quantity))"
     for _ in 1 2 3 4 5 6 7 8 9 10; do
       [ "$after_count" -ge "$expected_count" ] && break
       sleep 1
-      after_count="$(player_item_stack_count "$verify_account_id" "$item_id")"
+      after_count="$(backpack_item_stack_count "$verify_backpack_id" "$item_id")"
       [ -n "${after_count:-}" ] || break
     done
   fi
@@ -1703,6 +1740,8 @@ grant_item() {
       echo "WARNING: publish succeeded, but the player's inventory stack did not increase for $item_name." >&2
       echo "The game server may reject this template for AddItemToInventory, or the player may need to relog/refresh inventory." >&2
     fi
+  else
+    echo "Backpack delivery could not be verified. Check the character's inventory before retrying." >&2
   fi
 }
 
@@ -1724,10 +1763,10 @@ EOF
 grant_template() {
   local player_id="${1:-}"
   local template_name="${2:-}"
-  local original_player_id verify_account_id
+  local original_player_id verify_backpack_id
   local item_id quantity item_json item_name item_category item_source inner_json
   local before_count after_count expected_count
-  local failures=0
+  local failures=0 unverified=0
   local work_file
 
   if [ -z "$player_id" ] || [ -z "$template_name" ]; then
@@ -1781,15 +1820,15 @@ grant_template() {
 
   echo
   require_token_file
-  verify_account_id="$(account_id_for_player_id "$player_id")"
+  verify_backpack_id="$(grant_backpack_id "$player_id")"
   work_file="$(mktemp)"
   trap 'rm -f "$work_file"' RETURN
 
   while IFS=$'\t' read -r item_id quantity; do
     item_json="$(resolve_item "id" "$item_id")"
     item_name="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["name"])' "$item_json")"
-    before_count="$(player_item_stack_count "$verify_account_id" "$item_id")"
-    printf '%s\t%s\t%s\t%s\n' "$item_id" "$quantity" "${before_count:-}" "$item_name" >> "$work_file"
+    before_count="$(backpack_item_stack_count "$verify_backpack_id" "$item_id")"
+    printf '%s\t%s\t%s\t%s\n' "$item_id" "$quantity" "${before_count:-unknown}" "$item_name" >> "$work_file"
   done < <(template_scout_ornithopter_mk6_components)
 
   echo "Publishing template component grants..."
@@ -1800,20 +1839,28 @@ grant_template() {
   echo "Published all Scout Ornithopter Mk6 component grants."
   audit_admin_action "GrantTemplate" "$(redact_fls "$player_id")" "Scout Ornithopter Mk6" '{"Template":"scout-ornithopter-mk6"}' "$ADMIN_COMMAND_PATH" "published"
 
+  if [ "$player_id" = "*" ]; then
+    echo "Broadcast template published. Individual backpack delivery cannot be verified for a broadcast."
+    return 0
+  fi
+
   echo "Verifying inventory changes..."
   sleep 1
   while IFS=$'\t' read -r item_id quantity before_count item_name; do
-    [ -n "${before_count:-}" ] || continue
-    after_count="$(player_item_stack_count "$verify_account_id" "$item_id")"
-    [ -n "${after_count:-}" ] || continue
-    expected_count=$((before_count + quantity))
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-      [ "$after_count" -ge "$expected_count" ] && break
-      sleep 1
-      after_count="$(player_item_stack_count "$verify_account_id" "$item_id")"
-      [ -n "${after_count:-}" ] || break
-    done
-    if [ "$after_count" -ge "$expected_count" ]; then
+    after_count="$(backpack_item_stack_count "$verify_backpack_id" "$item_id")"
+    if [ "$before_count" != unknown ] && [ -n "$after_count" ]; then
+      expected_count=$((before_count + quantity))
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        [ "$after_count" -ge "$expected_count" ] && break
+        sleep 1
+        after_count="$(backpack_item_stack_count "$verify_backpack_id" "$item_id")"
+        [ -n "$after_count" ] || break
+      done
+    fi
+    if [ "$before_count" = unknown ] || [ -z "$after_count" ]; then
+      unverified=$((unverified + 1))
+      echo "Backpack delivery could not be verified for $item_name." >&2
+    elif [ "$after_count" -ge "$expected_count" ]; then
       echo "Verified: $item_name ($before_count -> $after_count)."
     else
       failures=$((failures + 1))
@@ -1821,8 +1868,8 @@ grant_template() {
     fi
   done < "$work_file"
 
-  if [ "$failures" -ne 0 ]; then
-    echo "Template grant completed with $failures verification warning(s)." >&2
+  if [ "$failures" -ne 0 ] || [ "$unverified" -ne 0 ]; then
+    echo "Template published. Components below the expected count: $failures. Components with unavailable backpack counts: $unverified. Check inventory before retrying." >&2
     exit 1
   fi
   echo "Template grant completed: Scout Ornithopter Mk6."

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronDown, ChevronUp, LogIn, LogOut, RotateCcw, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Copy, LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { copyText } from "../../lib/clipboard";
 import { fetchConsoleAuthState } from "../../api/client";
 import { setupApi, type Task } from "../../api/setup";
 import { updatesApi, type QaBuild, type QaStatus, type StackUpdateProgress as StackUpdateRunProgress } from "../../api/updates";
@@ -26,6 +27,7 @@ import {
 
 type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 const STACK_UPDATE_REFRESH_SECONDS = 5;
+type ConsoleUpdateTask = Task & { failureProgress?: Pick<StackUpdateRunProgress, "percent" | "events"> };
 const STACK_UPDATE_EXPECTED_VERSION_KEY = "arrakis.stackUpdateExpectedVersion";
 
 type UpdatesPanelProps = {
@@ -61,7 +63,7 @@ export function UpdatesPanel({
   formatResultMessage
 }: UpdatesPanelProps) {
   const [gameUpdateTask, setGameUpdateTask] = useState<Task | null>(() => loadPersistedUpdateTask(GAME_UPDATE_TASK_KEY));
-  const [stackUpdateTask, setStackUpdateTask] = useState<Task | null>(() => loadPersistedUpdateTask(STACK_UPDATE_TASK_KEY));
+  const [stackUpdateTask, setStackUpdateTask] = useState<ConsoleUpdateTask | null>(() => loadPersistedUpdateTask(STACK_UPDATE_TASK_KEY));
   const [gameStatus, setGameStatus] = useState<Record<string, string>>(() => gameUpdateTask && !isTerminalTask(gameUpdateTask.status) ? { status: "Updating", current: "", latest: "", reason: "Game update is running." } : { status: "Not checked", current: "", latest: "", reason: "" });
   const [stackStatus, setStackStatus] = useState<Record<string, string>>(() => stackUpdateTask && !isTerminalTask(stackUpdateTask.status) ? { status: "Updating", current: "", latest: "", reason: "Console update is running." } : { status: "Not checked", current: "", latest: "", reason: "" });
   const [gameSteamcmdFixTask, setGameSteamcmdFixTask] = useState<Task | null>(null);
@@ -152,30 +154,40 @@ export function UpdatesPanel({
     await waitForTaskWithUpdates(response.task, setGameSteamcmdFixTask);
   }
 
-  async function confirmConsoleUpdate(message: string) {
+  async function confirmConsoleUpdate(message: string, reinstall = false) {
     try {
       const state = await fetchConsoleAuthState();
+      const channelWarning = reinstall && (state?.config?.qaPreviewSha || qaStatus?.channel.channel === "qa")
+        ? "\n\nThis will switch the Console from QA Preview to the public release."
+        : "";
       const warning = state?.config?.consoleAccessReviewRequired
         ? "\n\nConsole IP restrictions await confirmation. This update preserves current access; review the restrictions in Settings before activating them. Keep SSH access available for recovery."
         : "";
-      return await confirmAction(message + warning);
+      return await confirmAction(message + channelWarning + warning);
     } catch (error) {
       setStackStatus((current) => ({ ...current, status: "Check Failed", reason: error instanceof Error ? error.message : String(error) }));
       return false;
     }
   }
 
-  async function applyStackUpdate() {
-    if (!(await confirmConsoleUpdate("Apply the latest console update now?"))) return;
-    const expectedVersion = String(stackStatus.latest || "").trim();
-    saveStackUpdateExpectedVersion(expectedVersion);
-    setStackUpdateExpectedVersion(expectedVersion);
-    setStackUpdateReadyAt(null);
-    setStackHelperProgress(null);
-    const response = await updatesApi.applyStack();
-    setStackUpdateTask(response.task);
-    persistUpdateTask(STACK_UPDATE_TASK_KEY, response.task);
-    setStackStatus((current) => ({ ...current, status: "Updating", reason: "Console update is running." }));
+  async function applyStackUpdate(reinstall = false) {
+    const message = reinstall
+      ? "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved."
+      : "Apply the latest console update now?";
+    if (!(await confirmConsoleUpdate(message, reinstall))) return;
+    try {
+      const response = await updatesApi.applyStack();
+      const expectedVersion = String(stackStatus.latest || "").trim();
+      saveStackUpdateExpectedVersion(expectedVersion);
+      setStackUpdateExpectedVersion(expectedVersion);
+      setStackUpdateReadyAt(null);
+      setStackHelperProgress(null);
+      setStackUpdateTask(response.task);
+      persistUpdateTask(STACK_UPDATE_TASK_KEY, response.task);
+      setStackStatus((current) => ({ ...current, status: "Updating", reason: "Console update is running." }));
+    } catch (error) {
+      setStackStatus((current) => ({ ...current, status: "Update Failed", reason: error instanceof Error ? error.message : String(error) }));
+    }
   }
 
   async function loadQaStatus(refresh = false) {
@@ -232,19 +244,6 @@ export function UpdatesPanel({
     setStackUpdateTask(response.task);
     persistUpdateTask(STACK_UPDATE_TASK_KEY, response.task);
     setStackStatus((current) => ({ ...current, status: "Updating", reason: "QA pre-release is being installed." }));
-  }
-
-  async function reinstallPublicRelease() {
-    if (!(await confirmConsoleUpdate("Replace the QA pre-release with the latest published Console release? Your server configuration and data will be preserved."))) return;
-    const expectedVersion = String(stackStatus.latest || "").trim();
-    saveStackUpdateExpectedVersion(expectedVersion);
-    setStackUpdateExpectedVersion(expectedVersion);
-    setStackUpdateReadyAt(null);
-    setStackHelperProgress(null);
-    const response = await updatesApi.reinstallRelease();
-    setStackUpdateTask(response.task);
-    persistUpdateTask(STACK_UPDATE_TASK_KEY, response.task);
-    setStackStatus((current) => ({ ...current, status: "Updating", reason: "The latest public release is being reinstalled." }));
   }
 
   async function loadAutoGame() {
@@ -405,9 +404,10 @@ export function UpdatesPanel({
           if (cancelled) return;
           setStackHelperProgress(progress);
           if (progress.state === "failed") {
-            const failedTask: Task = {
+            const failedTask: ConsoleUpdateTask = {
               ...stackUpdateTask,
               status: "failed",
+              failureProgress: { percent: progress.percent, events: progress.events },
               currentStep: progress.stage || "Failed",
               progressMessage: progress.message || "Console update failed.",
               errorMessage: progress.message || "Console update failed.",
@@ -499,15 +499,12 @@ export function UpdatesPanel({
   const gameUpdateRunning = Boolean(gameUpdateTask && !isTerminalTask(gameUpdateTask.status));
   const gameCanApply = canApplyUpdateStatus(gameStatus) && !gameUpdateRunning;
   const assetsMissing = gameAssetsMissing(gameStatus);
-  const stackUpdateRunning = Boolean(stackUpdateTask && stackUpdateTask.status !== "failed" && (!isTerminalTask(stackUpdateTask.status) || isDetachedStackUpdateTask(stackUpdateTask)));
+  const stackUpdateRunning = Boolean(stackUpdateTask && !["failed", "cancelled"].includes(stackUpdateTask.status) && (!isTerminalTask(stackUpdateTask.status) || isDetachedStackUpdateTask(stackUpdateTask)));
   const stackCanApply = canApplyUpdateStatus(stackStatus) && !stackUpdateRunning;
   const stackReleaseNotes = stackReleaseNotesUrl(stackStatus);
 
   const qaAuthenticated = qaStatus?.authenticated === true;
   const qaApplyReason = !qaBuild ? "Checking the latest QA build." : !qaBuild.ready ? qaBuild.reason || "The latest main build has not passed all checks." : !qaBuild.updateAvailable ? "This Console already has the latest QA build." : "";
-  const latestConsoleValue = qaAuthenticated
-    ? <span className="qa-version-value"><span>{updateDisplayValue(stackStatus, "latest", formatStackVersionLabel)}</span><button type="button" className="icon-button qa-release-reinstall" aria-label="Reinstall latest public release" title="Reinstall latest public release" disabled={stackUpdateRunning} onClick={() => void reinstallPublicRelease()}><RotateCcw size={16} aria-hidden="true" /></button></span>
-    : updateDisplayValue(stackStatus, "latest", formatStackVersionLabel);
 
   return <section className="panel updates-panel">
     <div className="panel-title updates-page-title"><h2>Updates</h2><div className="qa-login-actions">{qaAuthenticated ? <><span className="qa-authenticated"><ShieldCheck size={17} aria-hidden="true" /><span>{qaStatus.user?.username || "Discord User"}</span><span className="qa-auth-role">{qaStatus.user?.role || "QA Tester"}</span></span><button disabled={qaBusy || stackUpdateRunning} onClick={() => void logoutQa()}><LogOut size={16} aria-hidden="true" />Logout</button></> : <button className="qa-login-button" disabled={qaBusy} onClick={() => void loginQa()}><LogIn size={14} aria-hidden="true" />{qaBusy || qaStatus?.status === "pending" ? "Waiting for Discord..." : "QA Tester Login"}</button>}</div></div>
@@ -532,15 +529,21 @@ export function UpdatesPanel({
         {gameUpdateTask && <GameUpdateProgress task={gameUpdateTask} repairTask={gameSteamcmdFixTask} onDismiss={() => setGameUpdateTask(null)} onRetry={gameUpdateTask.operation === "updateInstallAssets" ? installGameAssets : applyGameUpdate} onFixSteamcmd={fixSteamcmd} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
       </section>
       <section className="action-section">
-        <div className="panel-title"><h4>Console Update</h4><StatusPill value={stackStatus.status} /></div>
-        <KeyValueGrid items={[["Current Console Version", updateDisplayValue(withInstalledVersion(stackStatus, installedConsoleVersion), "current", formatStackVersionLabel)], ["Latest Console Version", latestConsoleValue], ["Update Channel", qaStatus?.channel.label || "Public Release"], ["Status", stackStatus.status]]} />
+        <div className="panel-title">
+          <h4>Console Update</h4>
+          <div className="console-update-header-actions">
+            {stackReleaseNotes && <a href={stackReleaseNotes} target="_blank" rel="noreferrer">Patch Notes</a>}
+            <StatusPill value={stackStatus.status} />
+          </div>
+        </div>
+        <KeyValueGrid items={[["Current Console Version", updateDisplayValue(withInstalledVersion(stackStatus, installedConsoleVersion), "current", formatStackVersionLabel)], ["Latest Console Version", updateDisplayValue(stackStatus, "latest", formatStackVersionLabel)], ["Update Channel", qaStatus?.channel.label || "Public Release"], ["Status", stackStatus.status]]} />
         {qaAuthenticated && <div className="qa-build-row"><div><strong>Latest GitHub Pre-Release</strong><span>{qaBuild ? `${qaBuild.shortSha} · ${qaBuild.status}` : "Checking..."}</span>{qaBuild?.reason && !qaBuild.ready && <small>{qaBuild.reason}</small>}</div>{qaBuild?.commitUrl && <a href={qaBuild.commitUrl} target="_blank" rel="noreferrer">View Commit</a>}</div>}
-        {stackStatus.status === "Check Failed" && stackStatus.reason && <p className="danger-note">{stackStatus.reason}</p>}
+        {(stackStatus.status === "Check Failed" || (stackStatus.status === "Update Failed" && stackUpdateTask?.status !== "failed")) && stackStatus.reason && <p className="danger-note">{stackStatus.reason}</p>}
         {stackStatus.status === "Version details unavailable" && <p className="muted">{stackStatus.reason}</p>}
         <div className="action-line">
           <button disabled={stackUpdateRunning} onClick={checkStack}>Refresh Console Check</button>
-          {stackReleaseNotes && <a className="button-link" href={stackReleaseNotes} target="_blank" rel="noreferrer"><BookOpen size={16} aria-hidden="true" />View Patch Notes</a>}
-          {stackCanApply && <button className="update-action" onClick={applyStackUpdate}>Apply Console Update</button>}
+          {stackCanApply && <button className="update-action" onClick={() => void applyStackUpdate()}>Apply Console Update</button>}
+          <button disabled={stackUpdateRunning} onClick={() => void applyStackUpdate(true)}>Reinstall Console Files</button>
           {qaAuthenticated && <button className="update-action qa-apply-button" disabled={stackUpdateRunning || !qaBuild?.ready || !qaBuild.updateAvailable} title={qaApplyReason} onClick={() => void applyQaUpdate()}>Apply Pre-Release</button>}
         </div>
         {stackUpdateTask && <StackUpdateProgress task={stackUpdateTask} helperProgress={stackHelperProgress} refreshCountdown={stackUpdateRefreshCountdown} onDismiss={() => setStackUpdateTask(null)} onRetry={stackUpdateTask.operation === "selfUpdateQaApply" ? applyQaUpdate : applyStackUpdate} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
@@ -827,8 +830,46 @@ function StackUpdateProgress({
   onDismiss,
   formatResultTitle,
   formatResultMessage
-}: { task: Task; helperProgress: StackUpdateRunProgress | null; refreshCountdown: number | null; onRetry: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
+}: { task: ConsoleUpdateTask; helperProgress: StackUpdateRunProgress | null; refreshCountdown: number | null; onRetry: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
   const progress = summarizeStackUpdateProgress(task, helperProgress, refreshCountdown);
+  const [copyState, setCopyState] = useState("");
+  if (task.status === "failed" && isDetachedStackUpdateTask(task)) {
+    const failure = helperProgress?.state === "failed" ? helperProgress : task.failureProgress;
+    const stage = task.currentStep === "interrupted" ? "" : stackUpdateStageTitle(task.currentStep);
+    const step = [stage, failure && `${failure.percent}%`].filter(Boolean).join(" · ");
+    const logPath = "runtime/generated/web-self-update.log";
+    const message = progress.message.startsWith("Console update failed. Review runtime/")
+      ? "Check the server log in Update Details before retrying."
+      : progress.message;
+    const events = failure?.events || [];
+    const report = [progress.title, step, task.finishedAt, ...events, message, logPath].filter(Boolean).join("\n");
+    return <div className="result-panel stack-update-progress result-fail console-update-failure" role="alert">
+      <div className="panel-title">
+        <h4><CircleAlert size={19} aria-hidden="true" />{progress.title}</h4>
+        {step && <strong>{step}</strong>}
+      </div>
+      <p>{formatResultMessage(message)}</p>
+      <div className="action-line">
+        {task.currentStep !== "interrupted" && <button onClick={() => void onRetry()}>Retry Console Update</button>}
+        <button onClick={onDismiss}>Dismiss</button>
+      </div>
+      <details className="task-technical-details">
+        <summary>Update Details</summary>
+        {events.length > 0 && <ul>{events.map(event => <li key={event}>{event}</li>)}</ul>}
+        <div className="update-diagnostics">
+          <div>
+            {task.finishedAt && <time dateTime={task.finishedAt}>{new Date(task.finishedAt).toLocaleString()}</time>}
+            <span>Server Log</span>
+            <code dir="ltr">{logPath}</code>
+          </div>
+          <button onClick={async () => {
+            try { await copyText(report); setCopyState("Copied"); }
+            catch { setCopyState("Copy Failed"); }
+          }}><Copy size={16} aria-hidden="true" />{copyState || "Copy Details"}</button>
+        </div>
+      </details>
+    </div>;
+  }
   const running = !["failed", "cancelled"].includes(task.status) && (!isTerminalTask(task.status) || (isDetachedStackUpdateTask(task) && refreshCountdown === null));
   const resultState = task.status === "failed" ? "fail" : refreshCountdown !== null || (task.status === "succeeded" && !isDetachedStackUpdateTask(task)) ? "ok" : "running";
   return <div className={`result-panel stack-update-progress result-${resultState}`} aria-live="polite">
@@ -836,17 +877,17 @@ function StackUpdateProgress({
       <h4 className={running ? "loading-dots" : ""}>{formatResultTitle(progress.title, running)}</h4>
       <StatusPill value={task.status === "failed" ? "Failed" : task.status === "cancelled" ? "Cancelled" : refreshCountdown !== null ? "Succeeded" : "Running"} />
     </div>
-    <div className="progress-row">
+    {task.currentStep !== "interrupted" && <div className="progress-row">
       <div className="progress-track" aria-label={`Console update progress ${progress.percent}%`}>
         <div className="progress-fill" style={{ width: `${progress.percent}%` }} />
       </div>
       <strong>{progress.percent}%</strong>
-    </div>
+    </div>}
     <p>{formatResultMessage(progress.message)}</p>
     {refreshCountdown !== null && <div className="action-line"><button onClick={() => window.location.reload()}>Refresh Now</button></div>}
     {refreshCountdown === null && helperProgress?.state === "succeeded" && <div className="action-line stack-update-refresh-line"><button onClick={() => window.location.reload()}>Refresh Now</button><span className="muted">The update helper finished. Refresh manually if this page does not detect it shortly.</span></div>}
     {task.status === "succeeded" && !isDetachedStackUpdateTask(task) && <div className="action-line"><button onClick={() => window.location.reload()}>Refresh Console</button></div>}
-    {task.status === "failed" && <div className="action-line"><button onClick={onRetry}>Retry Console Update</button><button onClick={onDismiss}>Dismiss</button></div>}
+    {task.status === "failed" && <div className="action-line">{task.currentStep !== "interrupted" && <button onClick={() => void onRetry()}>Retry Console Update</button>}<button onClick={onDismiss}>Dismiss</button></div>}
     {task.status === "cancelled" && <div className="action-line"><button onClick={onDismiss}>Dismiss</button></div>}
     <details className="task-technical-details update-log-details">
       <summary>Update Log</summary>
@@ -859,7 +900,8 @@ export function summarizeStackUpdateProgress(task: Task, helperProgress: StackUp
   const text = task.logLines.map((line) => line.line).join("\n");
   const latestLine = [...task.logLines].reverse().map((line) => line.line.trim()).find(Boolean) || task.progressMessage || task.currentStep || "";
   if (task.status === "failed") {
-    return { title: "Console Update Failed", percent: Math.max(5, helperProgress?.percent || stackUpdatePercent(text)), message: helperProgress?.message || conciseTaskError(task) };
+    const interrupted = task.currentStep === "interrupted";
+    return { title: interrupted ? "Console Update Interrupted" : "Console Update Failed", percent: Math.max(5, helperProgress?.percent || stackUpdatePercent(text)), message: helperProgress?.message || conciseTaskError(task) };
   }
   if (task.status === "cancelled") {
     return { title: "Console Update Cancelled", percent: stackUpdatePercent(text), message: "The Console update was cancelled. Review the update log before retrying." };

@@ -31,7 +31,7 @@ export async function broadcastProvider(config, { message } = {}) {
   } catch (error) {
     return {
       ok: false,
-      error: sanitizeDiscordValue(error.message || "Broadcast failed.")
+      error: "Broadcast failed."
     };
   }
 }

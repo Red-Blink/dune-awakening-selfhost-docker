@@ -44,8 +44,8 @@ dialog also shows the battlegroup-wide count for context when it differs from th
 
 ## Restart later (deferred settings saves)
 
-The settings-save confirm in **Maps → Interactive Modifiers** and
-**Maps → Advanced** offers a 4th choice alongside Cancel / Restart Immediately
+The settings-save confirm in **Maps → Modifiers** (Interactive Modifiers and
+Advanced) offers a 4th choice alongside Cancel / Restart Immediately
 / Queue Restart: **Restart later**. It's offered regardless of whether the
 queue above is enabled. Choosing it saves the change (`.ini` files are fully
 written to disk immediately, same as any other save) but skips the restart
@@ -55,7 +55,7 @@ restart.
 
 A **Pending Restart** badge and a **Restart Battlegroup** shortcut appear in
 Interactive Modifiers/Advanced (and a "Settings Pending" line in Admin Tools →
-Restart Queue) until that next full battlegroup restart clears it. A
+Restart Queue, shown only while no countdown is active) until that next full battlegroup restart clears it. A
 single-map or sietch restart does **not** clear it — only a full stack start
 does (`start-all.sh`), which every restart path (manual, scheduled,
 IP-change) ultimately runs. This mirrors the existing Landsraad "Pending
@@ -114,6 +114,10 @@ message types (there's one duration, not one per tab) and has its own Reset.
 
 > {mapLabel} will restart in {minutes}. Please move to another map or get to a safe place.
 
+A service-scoped restart (Overmap or Survival) uses `<label> Restart` as the
+banner title while the map title is still the default, and a Polar Sink respawn
+is labelled `All Polar Sink Worlds`. A customized title is kept as written.
+
 The map warning is a **battlegroup-wide banner that names the map**, not a
 per-map banner. The shipped game has no per-map titled banner, so the message is
 broadcast to everyone and identifies the affected map by name in its body.
@@ -128,8 +132,9 @@ broadcast to everyone and identifies the affected map by name in its body.
 An unrecognized `{token}` is left as-is rather than silently erased, so a typo
 is visible in the preview and in the live broadcast. Title is 1-80 characters,
 body is 1-500 characters (the same limits the game's broadcast command
-enforces) — an edit outside those bounds is rejected per-field, in the editor
-and again on save.
+enforces). The editor rejects an edit outside those bounds; the API does not
+reject it, and instead silently falls back to that field's default (per field)
+and returns 200.
 
 ## What a restart will flush
 
@@ -145,8 +150,12 @@ This is resolved inside `runGatedRestart`, not by each caller, so it reaches
 every surface that can trigger a restart — the Bases queue banner, the Maps
 per-map and per-Sietch controls, the Server battlegroup buttons, the
 per-service Restart, the Landsraad persistent-rules restart, the Maps
-deferred-settings banner, and Admin Tools' **Restart Now**. Several of those
-previously showed nothing about pending writes at all.
+deferred-settings banner. Several of those previously showed nothing about
+pending writes at all.
+
+Admin Tools' **Restart Now** on an active queue entry does not go through
+`runGatedRestart`: it asks for a plain confirmation and runs the
+already-queued restart, with no Queued Writes line.
 
 The counts are context, not a gate: an unreachable or unsupported queue
 endpoint omits the line rather than blocking a restart. Permission changes are
@@ -203,6 +212,8 @@ Only **console-triggered** restarts are gated by the queue. These paths are
 - The systemd daily-restart timer
 - The public-IP-change monitor
 - Direct CLI restarts
+- The console restart that follows a database password change or a Funcom
+  token save
 
 Extending the queue to cover those paths is a possible future enhancement.
 
@@ -217,8 +228,11 @@ Extending the queue to cover those paths is a possible future enhancement.
 | GET | `/api/maps/user-settings/deferred-pending` | Whether a "Restart later" deferred save is pending | None |
 
 `GET /api/server/restart-queue` returns the saved settings, the shipped defaults,
-the active state (the queued `entries`), and the battlegroup `playersOnline`
-count.
+the active state (the queued `entries`), and `playersOnline`. When a
+`partitionId` or `map` query parameter is given, `playersOnline` is scoped to
+that target; otherwise it is the battlegroup count. `battlegroupPlayersOnline`
+is always the unscoped count, and `playersOnlineSupported` reports whether the
+database can count online players.
 
 When the queue is enabled, the existing restart routes
 (`/api/server/restart`, `/api/server/restart-service`, and the map/sietch restart

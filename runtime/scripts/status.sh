@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 set -a
-[ -f .env ] && . ./.env
-[ -r runtime/generated/battlegroup.env ] && . runtime/generated/battlegroup.env
+[ -f .env ] && . runtime/scripts/read-settings.sh .env
+[ -r runtime/generated/battlegroup.env ] && . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
 set +a
 source runtime/scripts/runtime-env.sh
 source runtime/scripts/fls-signals.sh
@@ -14,6 +14,8 @@ source runtime/scripts/container-issue-scan.sh
 source runtime/scripts/game-server-roster.sh
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
+# shellcheck source=runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/polar-worlds.sh
 # shellcheck source=runtime/scripts/lib/rabbitmq.sh
 source runtime/scripts/lib/rabbitmq.sh
 
@@ -36,6 +38,10 @@ docker_timeout() {
 DUNE_PSQL_TIMEOUT_SECONDS="$docker_timeout_seconds"
 
 config_value() {
+  if [[ $2 == SERVER_TITLE && -r $1 ]]; then
+    ( . runtime/scripts/read-settings.sh "$1" SERVER_TITLE )
+    return
+  fi
   local file="$1"
   local key="$2"
 
@@ -441,7 +447,7 @@ auto_update_state() {
 
   if [ -f "$state_file" ]; then
     # shellcheck disable=SC1090
-    . "$state_file"
+    . runtime/scripts/read-settings.sh "$state_file"
   fi
 
   if [ "${DUNE_AUTO_UPDATE_ENABLED:-0}" = "1" ]; then
@@ -592,11 +598,17 @@ game_server_always_on="$(printf '%s\n' "$game_server_roster_raw" | awk '$1 == "m
 # filters them out, and copying that would drop Survival_1's second partition --
 # the very server the two hardcoded rows used to hide.
 if is_running dune-postgres; then
+  polar_pinned="$(polar_world_count active_dimensions)"
   game_server_partitions="$(dune_psql_app -At -F '|' -c "
     select wp.map, wp.partition_id
     from dune.world_partition wp
     where coalesce(wp.blocked, false) = false
       and coalesce(wp.map, '') <> ''
+      and (wp.map <> 'PolarCap_1' or wp.partition_id in (
+        select partition_id from dune.world_partition
+        where map = 'PolarCap_1' and not coalesce(blocked, false)
+        order by dimension_index, partition_id limit $polar_pinned
+      ))
     order by wp.map, wp.partition_id;
   " 2>/dev/null || true)"
 fi

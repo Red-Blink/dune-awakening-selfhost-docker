@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { adminApi } from "../../api/admin";
 import { ItemCatalogSelector, type CatalogItem } from "./ItemCatalog";
 
 vi.mock("../../api/admin", () => ({
@@ -64,5 +65,48 @@ describe("ItemCatalogSelector click-to-select", () => {
 
     fireEvent.click(row);
     await waitFor(() => expect(row.className).not.toMatch(/active/));
+  });
+});
+
+describe("ItemCatalogSelector unfinished game names", () => {
+  const rows = [
+    { itemId: "PH_Alpha_Id", id: "PH_Alpha_Id", name: "PH_Alpha Blueprint", category: "contracts", source: "Contracts", placeholderName: true },
+    { itemId: "ZetaBlade", id: "ZetaBlade", name: "Zeta Blade", category: "weapons", source: "Weapons" },
+    { itemId: "BetaRifle", id: "BetaRifle", name: "Beta Rifle", category: "weapons", source: "Weapons" },
+    { itemId: "EMPTY_Id", id: "EMPTY_Id", name: "EMPTY_TEXT", category: "buildings", source: "BuildingSets", placeholderName: true }
+  ];
+
+  async function openWithRows() {
+    vi.mocked(adminApi.itemCatalog).mockResolvedValue({ rows });
+    render(<Harness />);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /Beta Rifle/ }).length).toBeGreaterThan(0));
+  }
+
+  it("lists unfinished names after the named items, each marked", async () => {
+    await openWithRows();
+    const tiles = screen.getAllByRole("button").filter((button) => button.className.includes("catalog-item-option"));
+    expect(tiles.map((tile) => tile.querySelector("strong")?.textContent)).toEqual(["Beta Rifle", "Zeta Blade", "EMPTY_TEXT", "PH_Alpha Blueprint"]);
+    const flags = screen.getAllByText("Unfinished Name");
+    expect(flags).toHaveLength(2);
+    expect(tiles[0].textContent).not.toMatch(/Unfinished Name/);
+    expect(tiles[3].textContent).toMatch(/Unfinished Name/);
+  });
+
+  it("keeps the order and the marker in the list view, and the item is still selectable", async () => {
+    await openWithRows();
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+    const names = screen.getAllByRole("row").slice(1).map((row) => row.querySelector(".catalog-item-name-cell")?.textContent);
+    expect(names).toEqual(["Beta Rifle", "Zeta Blade", "EMPTY_TEXTUnfinished Name", "PH_Alpha BlueprintUnfinished Name"]);
+    const row = screen.getByText(/PH_Alpha Blueprint/).closest("tr")!;
+    fireEvent.click(row);
+    await waitFor(() => expect(row.className).toMatch(/active/));
+  });
+
+  it("shows no marker when nothing is flagged", async () => {
+    vi.mocked(adminApi.itemCatalog).mockResolvedValue({ rows: rows.filter((row) => !row.placeholderName) });
+    render(<Harness />);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /Beta Rifle/ }).length).toBeGreaterThan(0));
+    expect(screen.queryByText("Unfinished Name")).toBeNull();
   });
 });

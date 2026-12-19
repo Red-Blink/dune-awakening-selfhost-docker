@@ -1,5 +1,7 @@
 .env
 runtime/secrets/
+runtime/private-network/
+console/api/runtime/
 runtime/generated/
 runtime/backups/
 runtime/system-backup/

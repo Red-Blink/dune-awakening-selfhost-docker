@@ -10,9 +10,10 @@ import type { TerrainCamera } from "./terrain/terrainCamera";
 // 8, not 4: the Deep Desert is drawn from geometry now, so rock holds up at any
 // magnification and the limit is the sand. Compared at one spot across 4/6/8/12,
 // the dune ripples stay readable to 8 (74 uu/px) and look washed out by 12.
-// Hagga Basin still uses a 4096px image, so its own detail runs out sooner --
-// this is a ceiling, not a recommendation.
 export const MAX_LIVE_MAP_ZOOM = 8;
+// Hagga Basin is an 8448px picture drawn 4096 wide at 1: at 6 a pixel of it
+// covers about 3 on screen, and past that it is only blur.
+const MAP_MAX_ZOOM: Record<string, number> = { HaggaBasin: 6 };
 export const MIN_ZOOM_FIT_FACTOR = 1;
 
 export type LiveMapPoint = { px: number; py: number; inBounds: boolean };
@@ -55,6 +56,13 @@ export function liveMapPixelsToWorld(px: number, py: number, config: LiveMapConf
   };
 }
 
+/** Whether a world point may be picked or dragged to: the map's `teleportBounds`, else its rect. The API checks the same. */
+export function liveMapTeleportAllowed(world: { x: number; y: number } | null, config: LiveMapConfig) {
+  if (!world) return false;
+  const bounds = config.teleportBounds || config;
+  return world.x >= bounds.minX && world.x <= bounds.maxX && world.y >= bounds.minY && world.y <= bounds.maxY;
+}
+
 export function liveMapMinimumZoom(config: LiveMapConfig | null | undefined, frame: HTMLElement | null) {
   if (!config || !frame) return 0.16;
   // Math.min, not Math.max -- this needs to be a "contain" fit (the whole
@@ -66,9 +74,25 @@ export function liveMapMinimumZoom(config: LiveMapConfig | null | undefined, fra
   return Math.max(0.02, fitRatio * MIN_ZOOM_FIT_FACTOR);
 }
 
-export function clampLiveMapZoom(value: number, minimum = 0.16) {
+export function liveMapMaximumZoom(mapKey: string | undefined) {
+  return (mapKey && MAP_MAX_ZOOM[mapKey]) || MAX_LIVE_MAP_ZOOM;
+}
+
+export function clampLiveMapZoom(value: number, minimum = 0.16, maximum = MAX_LIVE_MAP_ZOOM) {
   if (!Number.isFinite(value)) return minimum;
-  return Math.max(minimum, Math.min(MAX_LIVE_MAP_ZOOM, value));
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
+/** Zoom as a slider position, 0-100. Logarithmic, so each step of travel magnifies by the same factor. */
+export function zoomToSlider(zoom: number, minimum: number, maximum: number) {
+  if (!(maximum > minimum) || !(zoom > 0)) return 0;
+  return Math.max(0, Math.min(100, (Math.log(zoom / minimum) / Math.log(maximum / minimum)) * 100));
+}
+
+export function sliderToZoom(position: number, minimum: number, maximum: number) {
+  if (!(maximum > minimum) || position <= 0) return minimum;
+  if (position >= 100) return maximum;
+  return minimum * Math.pow(maximum / minimum, position / 100);
 }
 
 /**

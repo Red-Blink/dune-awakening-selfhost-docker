@@ -1,6 +1,6 @@
 # CI security checks (`security-checks` job)
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 The `security-checks` CI job runs `tests/security-pr-checks.sh`: a whitespace and merge-conflict check, ShellCheck,
 gitleaks (secrets) and trivy (secrets and Dockerfile/IaC misconfiguration).
@@ -12,7 +12,7 @@ gitleaks (secrets) and trivy (secrets and Dockerfile/IaC misconfiguration).
 | Mode | When | Scope |
 |---|---|---|
 | `changed` (default) | pull requests | only the files the branch changed relative to `BASE_REF` (default `upstream/main`) |
-| `full` | every other trigger: push to `main`, manual dispatch | every tracked file |
+| `full` | every other trigger: push to `main`, `integration/**` or `release/**`, manual dispatch | every tracked file |
 
 On a push to `main` HEAD is the base, so the changed set is empty by construction; without `full` mode the job
 would scan nothing. A full scan of the tracked tree takes a few seconds. It refuses to report a clean result if it
@@ -34,7 +34,9 @@ new contents. Deleted files and symlinks are not copied into the scan directory.
 
 - **gitleaks:** the allowlist is the `[allowlist]` table in `.gitleaks.toml` (the singular table is the only form
   the pinned release applies). Entries are regexes matched against the extracted secret; **anchor them**
-  (`^value$`). An unanchored literal also hides any real token that merely contains it.
+  (`^value$`). An unanchored literal also hides any real token that merely contains it. A file that holds no
+  credentials but trips a rule can instead be listed in the table's `paths`, as an anchored regex for that one
+  path (today only `console/web/src/features/players/researchRowPictures.json`, generated game ids).
 - **trivy:** add a path-scoped entry with a `statement` and an `expired_at` date to `.trivyignore-fs.yaml`.
   Never add a bare rule ID. After the expiry date the entry stops applying, the finding returns and the check
   fails on purpose (the log prints a `NOTE:` naming the lapsed date). Renewal is a maintainer decision: re-triage,
@@ -44,8 +46,8 @@ new contents. Deleted files and symlinks are not copied into the scan directory.
 
 - A new or changed Dockerfile with no `USER` instruction fails the job (trivy rule DS-0002) unless it is covered
   by `.trivyignore-fs.yaml`.
-- The eight Dockerfiles that currently have no `USER` (`orchestrator/` and the seven
-  `patches/experimental-tanks/*/` overlays), plus one `apt-get` without `--no-install-recommends` in the
+- The 15 Dockerfiles that currently have no `USER` (`orchestrator/`, the thirteen
+  `patches/experimental-tanks/*/` overlays and `runtime/realtime-agent/`), plus one `apt-get` without `--no-install-recommends` in the
   orchestrator image, are accepted in `.trivyignore-fs.yaml` until 2027-01-07 and must be re-triaged by then.
 
 ## Hardening recommendation (not applied here)

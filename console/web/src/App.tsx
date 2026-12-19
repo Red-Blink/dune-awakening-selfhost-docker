@@ -1,5 +1,5 @@
 import { Fragment, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { Archive, Bug, Building2, Car, CircleHelp, Database, Download, ExternalLink, FileText, Gift, Globe, Heart, Home, Landmark, LayoutDashboard, Map as MapIcon, Menu, MessageCircle, PackagePlus, RefreshCw, Server, Settings, Shield, Sparkles, Store, Users, X } from "lucide-react";
+import { Activity, Archive, Bug, Building2, Car, CircleHelp, Database, Download, ExternalLink, FileText, Gift, Globe, Heart, Home, Landmark, LayoutDashboard, Map as MapIcon, Menu, MessageCircle, PackagePlus, RefreshCw, Server, Settings, Shield, Sparkles, Store, Users, X } from "lucide-react";
 import { api, AUTH_SESSION_EXPIRED_EVENT, AUTH_SESSION_EXPIRED_MESSAGE, post, setCsrfToken } from "./api/client";
 import { setServerPorts, setAdminPort, type ServerPorts } from "./api/serverPorts";
 import { serverApi, type RestartQueueTarget } from "./api/server";
@@ -10,7 +10,7 @@ import { setupApi, type Task } from "./api/setup";
 import { SetupWizard } from "./components/SetupWizard";
 import { TaskProgress } from "./components/TaskProgress";
 import { ConfirmDialog, type ConfirmDialogDetail, type ConfirmDialogOutcome, type ConfirmDialogRequest } from "./components/common/ConfirmDialog";
-import { LazyTabBoundary } from "./components/common/LazyTabBoundary";
+import { LazyDialogBoundary, LazyTabBoundary } from "./components/common/LazyTabBoundary";
 import { ThemeLauncher } from "./themes/ThemeLauncher";
 import { SkinStudioLauncher } from "./skins/SkinStudioLauncher";
 import { CustomDashboardView } from "./skins/CustomDashboardView";
@@ -42,11 +42,11 @@ import { parseUpdateTask, stackVersionButtonLabel, preferKnownVersions, stackVer
 import { formatUiSentence, stripAnsi, summarizeCommandText, titleCase } from "./lib/display";
 import { useStaleBuildWatcher } from "./lib/staleBuildWatcher";
 import { ConsoleLanguageObserver } from "./features/language/ConsoleLanguageObserver";
-
+import { NamedInput } from "./components/common/accessibility";
 // The array is the source of truth (not just a type-level union) so restoring
 // a persisted tab (see loadPersistedTab below) can validate against the real,
 // current list at runtime instead of a hand-duplicated copy that could drift.
-export const ALL_TABS = ["Home", "Server Control", "Services", "Players", "Guilds", "Bases", "Vehicles", "Exchange", "Landsraad", "Admin Tools", "Live Map", "Maps", "Care Package", "Addons", "Language", "Database", "Storage", "Backups", "Logs", "Chat", "Updates", "Settings"] as const;
+export const ALL_TABS = ["Home", "Server Control", "Services", "Players", "Guilds", "Bases", "Vehicles", "Exchange", "Landsraad", "Admin Tools", "Server Activity", "Live Map", "Maps", "Care Package", "Addons", "Language", "Database", "Storage", "Backups", "Logs", "Chat", "Updates", "Settings"] as const;
 // Exported so a panel routing to another tab types its destination against the
 // real list rather than `string`. Type-only, so a panel importing it back does
 // not create a runtime cycle.
@@ -105,6 +105,7 @@ let openConfirmDialog: ((request: ConfirmDialogRequest) => void) | null = null;
 const AddonsPanel = lazy(() => import("./features/addons/AddonsPanel").then((module) => ({ default: module.AddonsPanel })));
 const LanguagePanel = lazy(() => import("./features/language/LanguagePanel").then((module) => ({ default: module.LanguagePanel })));
 const AdminToolsPanel = lazy(() => import("./features/adminTools/AdminToolsPanel").then((module) => ({ default: module.AdminToolsPanel })));
+const ServerActivityPanel = lazy(() => import("./features/serverActivity/ServerActivityPanel").then((module) => ({ default: module.ServerActivityPanel })));
 const BasesPage = lazy(() => import("./features/bases/BasesPage").then((module) => ({ default: module.BasesPage })));
 const BackupsPanel = lazy(() => import("./features/backups/BackupsPanel").then((module) => ({ default: module.BackupsPanel })));
 const CarePackagePanel = lazy(() => import("./features/carePackage/CarePackagePanel").then((module) => ({ default: module.CarePackagePanel })));
@@ -339,6 +340,7 @@ const navGroups: { title: string; items: { tab: Tab; icon: React.ReactNode }[] }
     items: [
       { tab: "Home", icon: <Home size={18} /> },
       { tab: "Server Control", icon: <Server size={18} /> },
+      { tab: "Server Activity", icon: <Activity size={18} /> },
       { tab: "Backups", icon: <Archive size={18} /> },
       { tab: "Database", icon: <Database size={18} /> },
       { tab: "Updates", icon: <RefreshCw size={18} /> },
@@ -429,6 +431,38 @@ export function SidebarNavIndicators({ item, onlinePlayerCount, addonUpdatesAvai
   return null;
 }
 
+export function useSidebarOnlineCount(authenticated: boolean) {
+  const [sample, setSample] = useState({ count: 0, requestedAt: -1 });
+  const reportOnlinePlayerCount = useCallback((count: number, requestedAt: number) => {
+    setSample((current) => requestedAt >= current.requestedAt ? { count, requestedAt } : current);
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated) {
+      setSample({ count: 0, requestedAt: -1 });
+      return;
+    }
+    let cancelled = false;
+    async function refreshOnlinePlayers() {
+      const requestedAt = performance.now();
+      try {
+        const count = await playersApi.onlineCount();
+        if (!cancelled) reportOnlinePlayerCount(count, requestedAt);
+      } catch {
+        // A failed refresh cannot tell us how many players are online.
+      }
+    }
+    void refreshOnlinePlayers();
+    const id = window.setInterval(refreshOnlinePlayers, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [authenticated, reportOnlinePlayerCount]);
+
+  return { onlinePlayerCount: sample.count, reportOnlinePlayerCount };
+}
+
 function DiscordLogo({ size = 18 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path fill="currentColor" d="M20.3 4.4A18.4 18.4 0 0 0 15.8 3l-.2.4a13.1 13.1 0 0 1 4 2 14.2 14.2 0 0 0-5-1.5 14.8 14.8 0 0 0-5.2 0 14.2 14.2 0 0 0-5 1.5 13.1 13.1 0 0 1 4-2L8.2 3a18.4 18.4 0 0 0-4.5 1.4C.9 8.5.1 12.5.5 16.5A18.7 18.7 0 0 0 6 19.2l.7-.9a11.6 11.6 0 0 1-1.8-.9l.4-.3a13.2 13.2 0 0 0 13.4 0l.4.3a11.6 11.6 0 0 1-1.8.9l.7.9a18.7 18.7 0 0 0 5.5-2.7c.5-4.6-.8-8.5-3.2-12.1ZM8.4 14.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7.2 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
@@ -465,6 +499,7 @@ function AppFooter() {
 export function App() {
   const [skin] = useSkinConfig();
   const [auth, setAuth] = useState(false);
+  const [serverActivityEnabled, setServerActivityEnabled] = useState(false);
   const [password, setPassword] = useState("");
   const [tab, setTab] = useActiveTab();
   const [activeCustomPageId, setActiveCustomPageId] = useState("");
@@ -477,7 +512,7 @@ export function App() {
   const [pinnedAddons, setPinnedAddons] = useState<PinnedAddon[]>(() => loadPinnedAddons());
   const [selectedPinnedAddonId, setSelectedPinnedAddonId] = useState("");
   const [addonUpdatesAvailable, setAddonUpdatesAvailable] = useState(false);
-  const [onlinePlayerCount, setOnlinePlayerCount] = useState(0);
+  const { onlinePlayerCount, reportOnlinePlayerCount } = useSidebarOnlineCount(auth);
   const [status, setStatus] = useState("");
   const [readiness, setReadiness] = useState("");
   const [ports, setPorts] = useState("");
@@ -486,6 +521,8 @@ export function App() {
   const [selectedLogService, setSelectedLogService] = useState("gateway");
   const [baseFocusRequest, setBaseFocusRequest] = useState({ baseId: "", nonce: 0 });
   const [vehicleFocusRequest, setVehicleFocusRequest] = useState({ vehicleId: "", nonce: 0 });
+  const [playerCombatFocus, setPlayerCombatFocus] = useState<{ playerId: string; playerName: string } | null>(null);
+  const clearPlayerCombatFocus = useCallback(() => setPlayerCombatFocus(null), []);
   const [logs, setLogs] = useState("");
   const [task, setTask] = useState<Task | null>(null);
   const [backupRestoreTask, setBackupRestoreTask] = useState<Task | null>(null);
@@ -501,8 +538,10 @@ export function App() {
   // which is what made every visit to Home flash "Updated 0s ago".
   const [homeSampledAtMs, setHomeSampledAtMs] = useState(0);
   const [stackVersionStatus, setStackVersionStatus] = useState<Record<string, string>>({ status: "Checking", current: "", latest: "" });
-  const [installedVersion, setInstalledVersion] = useState("");
+  const [installedBuild, setInstalledBuild] = useState({ version: "", qaPreviewSha: "" });
+  const { version: installedVersion, qaPreviewSha } = installedBuild;
   const stackBadgeStatus = withInstalledVersion(stackVersionStatus, installedVersion);
+  const stackVersionTitle = qaPreviewSha ? `QA Preview · ${qaPreviewSha}` : stackVersionButtonTitle(stackBadgeStatus);
   const stackActionStartedAt = useRef(0);
   const stackActionReadyPolls = useRef(0);
   const stackRestartLifecycle = useRef<RestartLifecycleState>(createRestartLifecycleState());
@@ -557,14 +596,19 @@ export function App() {
   }, [pinnedAddons]);
 
   useEffect(() => {
-    api<{ authenticated: boolean; csrfToken: string | null; config?: { ports?: Partial<ServerPorts>; port?: number; version?: string } }>("/api/auth/state").then((state) => {
+    api<{ authenticated: boolean; csrfToken: string | null; serverActivity?: boolean; config?: { ports?: Partial<ServerPorts>; port?: number; version?: string; qaPreviewSha?: string } }>("/api/auth/state").then((state) => {
+      setServerActivityEnabled(state.serverActivity === true);
       setAuth(state.authenticated);
       setCsrfToken(state.csrfToken);
       setServerPorts(state.config?.ports);
       setAdminPort(state.config?.port);
-      setInstalledVersion(String(state.config?.version || ""));
+      setInstalledBuild({ version: String(state.config?.version || ""), qaPreviewSha: state.config?.qaPreviewSha || "" });
     }).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (auth && tab === "Server Activity" && !serverActivityEnabled) setTab("Home");
+  }, [auth, tab, serverActivityEnabled]);
 
   useEffect(() => {
     persistFuncomTokenResult(funcomTokenResult);
@@ -575,7 +619,6 @@ export function App() {
       setSetupState(null);
       setSetupStateLoaded(false);
       setAddonUpdatesAvailable(false);
-      setOnlinePlayerCount(0);
       setPublicDirectoryStatus(null);
       return;
     }
@@ -634,25 +677,6 @@ export function App() {
   }, [auth]);
 
   useEffect(() => {
-    if (!auth) return;
-    let cancelled = false;
-    async function refreshOnlinePlayers() {
-      try {
-        const count = await playersApi.onlineCount();
-        if (!cancelled) setOnlinePlayerCount(count);
-      } catch {
-        if (!cancelled) setOnlinePlayerCount(0);
-      }
-    }
-    void refreshOnlinePlayers();
-    const id = window.setInterval(refreshOnlinePlayers, 15000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [auth]);
-
-  useEffect(() => {
     openConfirmDialog = (request) => setConfirmRequest(request);
     return () => {
       openConfirmDialog = null;
@@ -666,8 +690,13 @@ export function App() {
   }
 
   async function login() {
-    const result = await post<{ authenticated: boolean; csrfToken: string }>("/api/auth/login", { password });
+    const result = await post<{ authenticated: boolean; csrfToken: string; serverActivity?: boolean; config?: { ports?: Partial<ServerPorts>; port?: number } }>("/api/auth/login", { password });
+    if (result.config) {
+      setServerPorts(result.config.ports);
+      setAdminPort(result.config.port);
+    }
     setCsrfToken(result.csrfToken);
+    setServerActivityEnabled(result.serverActivity === true);
     setAuth(result.authenticated);
   }
 
@@ -815,9 +844,9 @@ export function App() {
           <h1>Dune Docker Console</h1>
           <img className="login-logo" src="/dune-docker-logo.png" alt="Dune Docker Console logo" />
           <p>Beyond the Dunes, Every Choice Shapes the Future</p>
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin Password" />
+          <NamedInput type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin Password" />
           <button type="submit">Sign In</button>
-          {error && <p className="error">{error === AUTH_SESSION_EXPIRED_MESSAGE
+          {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE
             ? <>Your browser login session expired.<br />Sign in again to continue.</>
             : error}</p>}
         </form>
@@ -830,7 +859,7 @@ export function App() {
       <main className="login-screen">
         <section className="login-panel">
           <h1>Dune Docker Console</h1>
-          <p className="loading-dots">Loading Console</p>
+          <p role="status" className="loading-dots">Loading Console</p>
         </section>
       </main>
     );
@@ -845,13 +874,7 @@ export function App() {
             <span className="home-sand-fine" />
             <span className="home-sand-near" />
           </div>
-          <header className="topbar">
-            <div>
-              <strong>Setup</strong>
-              <span>Finish the first-time setup to unlock the console.</span>
-            </div>
-          </header>
-          {error && <div className="error-banner">{error}</div>}
+          {error && <div className="error-banner" role="alert">{error}</div>}
           <SetupWizard
             initialStep={setupJump.step}
             jumpNonce={setupJump.nonce}
@@ -905,6 +928,10 @@ export function App() {
         }));
 
   const closeMobileNav = () => setMobileNavOpen(false);
+  const closeLanguagePicker = () => {
+    setLanguagePickerOpen(false);
+    if (tab === "Language") setTab("Home");
+  };
 
   const renderDashboardWidgetById = (widgetId: string) => {
     const prefix = widgetId.split(".")[0];
@@ -1033,7 +1060,7 @@ export function App() {
       return (
         <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
           <LazyTabBoundary label="Loading Database">
-            <DatabasePanel />
+            <DatabasePanel embeddedWidgetId={widgetId} />
           </LazyTabBoundary>
         </div>
       );
@@ -1043,6 +1070,7 @@ export function App() {
         <LazyTabBoundary label="Loading Players">
           <PlayersPanel
             onError={setError}
+            onOnlineCount={reportOnlinePlayerCount}
             confirmAction={confirmDialog}
             onOpenBase={(baseId) => {
               setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 }));
@@ -1143,12 +1171,14 @@ export function App() {
   return (
     <div className="app-shell">
       <ConsoleLanguageObserver />
-      <aside className="sidebar">
+      <aside className="sidebar" onKeyDown={(event) => dismissNavigation(event, mobileNavOpen, closeMobileNav)}>
         <div className="sidebar-brand">
           <button className="sidebar-home-button" type="button" onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Home"); closeMobileNav(); }} title="Open Home">
             <h1>{brandTitle}</h1>
           </button>
-          <button className="stack-version-button" title={stackVersionButtonTitle(stackBadgeStatus)} aria-label={stackVersionButtonTitle(stackBadgeStatus)} onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Updates"); closeMobileNav(); }}>{stackVersionButtonLabel(stackBadgeStatus)}</button>
+          <button type="button" className={`stack-version-button${qaPreviewSha ? " stack-version-button-qa" : ""}`} title={stackVersionTitle} aria-label={qaPreviewSha ? `Open Updates · ${stackVersionTitle}` : stackVersionTitle} onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Updates"); closeMobileNav(); }}>
+            {qaPreviewSha ? "QA Preview" : stackVersionButtonLabel(stackBadgeStatus)}
+          </button>
           <button
             className="sidebar-menu-toggle"
             type="button"
@@ -1162,13 +1192,13 @@ export function App() {
           {renderedNavGroups.map((group) => (
             <section className="sidebar-nav-group" key={group.id} aria-label={group.title}>
               <p className="sidebar-nav-heading">{group.title}</p>
-              {group.items.map((item) => {
+              {group.items.filter((item) => item.tab !== "Server Activity" || serverActivityEnabled).map((item) => {
                 const isItemActive = activeCustomPageId
                   ? activeCustomPageId === item.tab
                   : tab === item.tab && (!selectedPinnedAddonId || item.tab !== "Addons");
                 return (
                 <Fragment key={item.tab}>
-                  <button className={isItemActive ? "active" : ""} title={item.label} onClick={() => {
+                  <button className={isItemActive ? "active" : ""} aria-current={isItemActive ? "page" : undefined} title={item.label} onClick={() => {
                     setRedeploySetupOpen(false);
                     setSelectedPinnedAddonId("");
                     if (item.isCustom) {
@@ -1236,13 +1266,18 @@ export function App() {
                 closeMobileNav();
               }}
             ><Globe size={19} aria-hidden="true" /></button>
+            {(languagePickerOpen || (!activeCustomDashboard && tab === "Language")) && (
+              <LazyDialogBoundary label="Loading Language" onDismiss={closeLanguagePicker}>
+                <LanguagePanel onClose={closeLanguagePicker} />
+              </LazyDialogBoundary>
+            )}
             <ThemeLauncher onOpen={closeMobileNav} />
             <SkinStudioLauncher onOpen={closeMobileNav} />
             <a className="community-button discord" href={REDBLINK_DISCORD_URL} target="_blank" rel="noreferrer" title="Join Discord"><span>Join Discord</span><DiscordLogo size={19} /></a>
             <a className="community-button support" href={REDBLINK_KOFI_URL} target="_blank" rel="noreferrer" title="Support Project"><span>Support Project</span><KofiLogo size={19} /></a>
           </div>
         </header>
-        {error && <div className="error-banner">{error}</div>}
+        {error && <div className="error-banner" role="alert">{error}</div>}
         <CrossPageWidgetRendererContext.Provider
           value={(w) => (
             <CrossPageWidgetRendererContext.Provider value={null}>
@@ -1268,18 +1303,21 @@ export function App() {
           setRedeploySetupOpen(true);
         }} />}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Services" && <LazyTabBoundary label="Loading Services"><ServicesPanel services={services} setServices={setServices} setTask={setTask} openLogs={(service) => { setRedeploySetupOpen(false); setSelectedLogService(service); setTab("Logs"); }} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Players" && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} confirmAction={confirmDialog} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Players" && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} onOnlineCount={reportOnlinePlayerCount} confirmAction={confirmDialog} combatFocus={playerCombatFocus} onCombatFocusHandled={clearPlayerCombatFocus} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Guilds" && <LazyTabBoundary label="Loading Guilds"><GuildsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Bases" && <LazyTabBoundary label="Loading Bases"><BasesPage onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} formatMutationResult={formatMutationResult} focusRequest={baseFocusRequest} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Vehicles" && <LazyTabBoundary label="Loading Vehicles"><VehiclesPanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} focusRequest={vehicleFocusRequest} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Exchange" && <LazyTabBoundary label="Loading Market Board"><ExchangePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Landsraad" && <LazyTabBoundary label="Loading Landsraad"><LandsraadPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Admin Tools" && <LazyTabBoundary label="Loading Admin Tools"><AdminToolsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && serverActivityEnabled && tab === "Server Activity" && <LazyTabBoundary label="Loading Server Activity"><ServerActivityPanel onOpenPlayerCombat={(playerId, playerName) => {
+          setPlayerCombatFocus({ playerId, playerName });
+          setTab("Players");
+        }} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Live Map" && <LazyTabBoundary label="Loading Live Map"><LiveMapPanel onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} taskTechnicalDetails={taskTechnicalDetails} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} onOpenVehicle={(vehicleId) => { setVehicleFocusRequest((current) => ({ vehicleId, nonce: current.nonce + 1 })); setTab("Vehicles"); }} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Maps" && <LazyTabBoundary label="Loading Maps"><MapsPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} confirmSettingsRestart={confirmSettingsRestart} waitForTaskWithUpdates={waitForTaskWithUpdates} taskTechnicalDetails={taskTechnicalDetails} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Care Package" && <LazyTabBoundary label="Loading Care Package"><CarePackagePanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Addons" && <LazyTabBoundary label="Loading Addons"><AddonsPanel pinnedAddons={pinnedAddons} setPinnedAddons={setPinnedAddons} selectedAddonId={selectedPinnedAddonId} clearSelectedAddon={() => setSelectedPinnedAddonId("")} setAddonUpdateAvailable={setAddonUpdatesAvailable} confirmAction={confirmDialog} /></LazyTabBoundary>}
-        {(languagePickerOpen || (!activeCustomDashboard && tab === "Language")) && <LazyTabBoundary label="Loading Language"><LanguagePanel onClose={() => {setLanguagePickerOpen(false);if(tab === "Language")setTab("Home");}} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Database" && <LazyTabBoundary label="Loading Database"><DatabasePanel /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Storage" && <LazyTabBoundary label="Loading Storage"><StoragePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Backups" && <LazyTabBoundary label="Loading Backups"><BackupsPanel
@@ -1452,6 +1490,13 @@ function formatTimerStatus(value: string) {
   const text = String(value || "").trim();
   if (/^not installed$/i.test(text)) return "Not Installed";
   return titleCase(text);
+}
+
+function dismissNavigation(event: React.KeyboardEvent<HTMLElement>, open: boolean, close: () => void) {
+  if (open && event.key === "Escape" && !event.defaultPrevented) {
+    close();
+    event.currentTarget.querySelector<HTMLButtonElement>(".sidebar-menu-toggle")?.focus();
+  }
 }
 
 function isTerminalTask(status: string) {

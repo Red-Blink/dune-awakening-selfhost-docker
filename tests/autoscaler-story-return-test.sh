@@ -66,6 +66,9 @@ assert "left join dune.travel_return_info tri" in completed_scan
 assert "left join dune.overmap_players op" in completed_scan
 assert "when op.player_id is not null then 'Overmap'" in completed_scan
 assert "when op.player_id is not null then 0" in completed_scan
+saved_dimension = "coalesce((to_jsonb(tri)->>'dimension')::integer, ps.return_dimension_index, 0)"
+assert f"else {saved_dimension}" in completed_scan
+assert f"and {saved_dimension} = $target_dimension" in rejected
 assert "when tri.player_controller_id is null then 'Survival_1'" not in completed_scan
 assert "source_fs.ready = true" in rejected
 assert "source_fs.alive = true" in rejected

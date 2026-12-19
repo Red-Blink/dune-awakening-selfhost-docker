@@ -11,11 +11,14 @@ import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { gameAssetsMissingInText } from "../updates/updateUtils";
 import { SystemBackupScheduleCard } from "./SystemBackupScheduleCard";
-import { SegmentedControl, type SegmentOption } from "../../components/common/SegmentedControl";
+import { ArrowRightLeft, Database, ShieldCheck } from "lucide-react";
+import { ServerTransferImport } from "./ServerTransferImport";
+import { ServerTransferGuide } from "./ServerTransferGuide";
+import { PageTabBar, type PageTab } from "../../components/common/PageTabs";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 
 type BackupResult = { status: "running" | "succeeded" | "failed"; title: string; message?: string; details?: string; detailsOpen?: boolean; detailsTitle?: string; tone?: "danger" | "attention"; action?: { label: string; onClick: () => void } };
-type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
+export type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
 type BackupIdentityChoice = "adopt-backup" | "keep-current" | "cancel";
 type AuditLogChoice = "adopt-backup" | "keep-current" | "cancel";
 type CommandStatus = { status: string; reason?: string };
@@ -40,19 +43,26 @@ type BackupsPanelProps = {
   isTerminalTask: (status: string) => boolean;
 };
 
-type BackupsView = "funcom" | "system";
+type BackupsView = "funcom" | "system" | "transfer";
+const BACKUPS_VIEWS: readonly BackupsView[] = ["funcom", "system", "transfer"];
 const BACKUPS_VIEW_KEY = "dune-console.backups.view";
-const BACKUPS_VIEW_OPTIONS: SegmentOption<BackupsView>[] = [
-  { value: "funcom", label: "Funcom Backups" },
-  { value: "system", label: "System Backups" }
+// The page tab design (components/common/PageTabs.tsx). The two groups are
+// hidden, not unmounted, so they are switched here rather than by widget ids.
+const BACKUPS_VIEW_TABS: PageTab[] = [
+  { id: "funcom", label: "Funcom Backups", icon: Database, widgets: [] },
+  { id: "system", label: "System Backups", icon: ShieldCheck, widgets: [] },
+  { id: "transfer", label: "Server Transfer Import", icon: ArrowRightLeft, widgets: [] }
 ];
+
+function asBackupsView(value: unknown): BackupsView {
+  return BACKUPS_VIEWS.find((view) => view === value) ?? BACKUPS_VIEWS[0];
+}
 
 // A per-browser convenience only, so a blocked or empty storage just means
 // starting on Funcom Backups.
 function readBackupsView(): BackupsView {
   try {
-    const view: BackupsView = localStorage.getItem(BACKUPS_VIEW_KEY) === "system" ? "system" : "funcom";
-    return view;
+    return asBackupsView(localStorage.getItem(BACKUPS_VIEW_KEY));
   } catch {
     return "funcom";
   }
@@ -105,6 +115,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   const [systemPassphraseConfirm, setSystemPassphraseConfirm] = useState("");
   const [systemSchedule, setSystemSchedule] = useState<SystemAutoStatus>({});
   const [useSavedPassphrase, setUseSavedPassphrase] = useState(true);
+  const [includeDiagnosticLogs, setIncludeDiagnosticLogs] = useState(false);
   const [selectedSystemBackups, setSelectedSystemBackups] = useState<Set<string>>(new Set());
   // The restore passphrase has to survive from preview to apply, so it stays in
   // state between the two calls -- cleared as soon as either finishes, and
@@ -179,7 +190,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
       setBusyAction("createSystem");
       setSystemResult({ status: "running", title: "Creating System Backup" });
       try {
-        const final = await waitForTask((await backupsApi.createSystemWithSavedPassphrase()).task);
+        const final = await waitForTask((await backupsApi.createSystemWithSavedPassphrase(includeDiagnosticLogs)).task);
         setSystemResult(summarizeBackupTask(final, "System Backup Created", "System Backup Failed"));
         if (final.status === "succeeded") {
           setCreateOpen(false);
@@ -210,7 +221,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     setBusyAction("createSystem");
     setSystemResult({ status: "running", title: "Creating System Backup" });
     try {
-      const response = await backupsApi.createSystem(systemPassphrase);
+      const response = await backupsApi.createSystem(systemPassphrase, includeDiagnosticLogs);
       const final = await waitForTask(response.task);
       setSystemResult(summarizeBackupTask(final, "System Backup Created", "System Backup Failed"));
       if (final.status === "succeeded") {
@@ -238,6 +249,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
 
   function openSystemCreate() {
     setCreateOpen(true);
+    setIncludeDiagnosticLogs(false);
     setSystemPassphrase("");
     setSystemPassphraseConfirm("");
     setRestoreTarget(null);
@@ -648,14 +660,8 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   return (
     <section className="panel backups-panel">
       <div className="panel-title"><h2>Backups</h2></div>
-      <SegmentedControl
-        name="backups-view"
-        ariaLabel="Backup type"
-        value={backupsView}
-        options={BACKUPS_VIEW_OPTIONS}
-        onChange={chooseBackupsView}
-        groupClassName="segmented-control backups-view-tabs"
-      />
+      <PageTabBar tabs={BACKUPS_VIEW_TABS} active={backupsView} onSelect={(view) => chooseBackupsView(asBackupsView(view))}
+        label="Backup type" idPrefix="backups-tab" />
       {backupRestoreTask ? <BackupResultCard result={backupRestoreTaskResult(backupRestoreTask)} /> : backupResult && <BackupResultCard result={backupResult} />}
       {/* Hidden, not unmounted, so half-typed edits on the other tab survive a switch. */}
       <div className="backups-tab-group" hidden={backupsView !== "funcom"}>
@@ -685,7 +691,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
             if (identityMismatch) {
               identityMode = await chooseBackupIdentity({ backup, currentBattlegroupId, backupBattlegroupId });
               if (identityMode === "cancel") return;
-            } else if (!(await confirmAction("The current Battlegroup database will be replaced.", {
+            } else if (!(await confirmAction("Restoring replaces the current Battlegroup database. If it contains tables, a safety backup must succeed first.", {
               title: "Restore Backup",
               confirmLabel: "Restore",
               danger: true,
@@ -779,6 +785,10 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
             <label className="wide-field">Passphrase<input type="password" autoComplete="new-password" value={systemPassphrase} onChange={(event) => setSystemPassphrase(event.target.value)} /></label>
             <label className="wide-field">Confirm Passphrase<input type="password" autoComplete="new-password" value={systemPassphraseConfirm} onChange={(event) => setSystemPassphraseConfirm(event.target.value)} /></label>
           </>}
+          <label className="checkbox-row" title="Archived game and container logs can make backups much larger.">
+            <input type="checkbox" checked={includeDiagnosticLogs} disabled={Boolean(busyAction)} onChange={(event) => setIncludeDiagnosticLogs(event.target.checked)} />
+            <span>Include Diagnostic Logs</span>
+          </label>
           <div className="action-row backup-group-actions">
             <button disabled={Boolean(busyAction)} onClick={closeSystemCreate}>Cancel</button>
             <button aria-label="Create the system backup" disabled={Boolean(busyAction) || (!(systemSchedule.passphraseSaved && useSavedPassphrase) && (!systemPassphrase || !systemPassphraseConfirm))} onClick={() => run(createSystemBackup)}>Create</button>
@@ -857,6 +867,10 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
         refreshToken={systemRows}
         onStatus={setSystemSchedule}
       />
+      </div>
+      <div className="backups-tab-group" hidden={backupsView !== "transfer"}>
+        <ServerTransferGuide />
+        <ServerTransferImport confirmAction={confirmAction} disabled={Boolean(busyAction)} />
       </div>
     </section>
   );

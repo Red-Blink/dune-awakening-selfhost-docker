@@ -285,7 +285,7 @@ if [ "${DUNE_INIT_ASSUME_YES:-0}" = "1" ]; then
 
   set -a
   # shellcheck disable=SC1091
-  . ./.env
+  . runtime/scripts/read-settings.sh .env
   set +a
 
   SERVER_TITLE="${SERVER_TITLE:-My Dune Server}"
@@ -308,7 +308,7 @@ if [ "${DUNE_INIT_ASSUME_YES:-0}" = "1" ]; then
   if [ -r runtime/generated/battlegroup.env ]; then
     set -a
     # shellcheck disable=SC1091
-    . runtime/generated/battlegroup.env
+    . runtime/scripts/read-settings.sh runtime/generated/battlegroup.env
     set +a
   fi
 
@@ -461,6 +461,9 @@ else
   esac
 fi
 
+[[ $SERVER_TITLE != *[[:cntrl:]]* && $SERVER_REGION != *[[:cntrl:]]* ]] || { echo "Invalid server settings." >&2; exit 1; }
+. runtime/scripts/env-file.sh
+if [[ -f .env ]]; then ( . runtime/scripts/read-settings.sh .env ); fi
 preserved_env="$(mktemp)"
 preserve_env_extras .env > "$preserved_env" || true
 
@@ -469,10 +472,10 @@ fresh_reset_runtime
 cat > .env <<EOF
 SERVER_IP=$SERVER_IP
 SERVER_IP_MODE=$SERVER_IP_MODE
-SERVER_TITLE="$SERVER_TITLE"
-SERVER_REGION="$SERVER_REGION"
 STEAM_APP_ID=$STEAM_APP_ID
 EOF
+set_env_file_value .env SERVER_TITLE "$SERVER_TITLE" 644 quoted
+set_env_file_value .env SERVER_REGION "$SERVER_REGION" 644 quoted
 if [ -s "$preserved_env" ]; then
   {
     echo

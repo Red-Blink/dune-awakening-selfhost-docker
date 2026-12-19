@@ -3,7 +3,36 @@ import assert from "node:assert/strict";
 import { appendFileSync, chmodSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSelfUpdateHelperDockerArgs, cleanupStaleSelfUpdateHelpers, publicTask, selfUpdateHelperAgeMs, taskWarnings, TaskManager, taskTimeoutMs } from "../src/tasks.js";
+import { buildSelfUpdateHelperDockerArgs, cleanupStaleSelfUpdateHelpers, publicTask, restartRunningPolarWorlds, taskWarnings, TaskManager, taskTimeoutMs, taskOperations } from "../src/tasks.js";
+
+test("Polar Sink rolling restart waits for each world and preserves the write window", async () => {
+  assert.deepEqual(taskOperations("mapsRespawn", { target: "PolarCap_1" }), ["mapsRestartPolarWorlds"]);
+  assert.deepEqual(taskOperations("mapsRespawn", { target: "71" }), ["mapsDespawn", "mapsSpawn"]);
+  const events = [];
+  const run = async (operation, target) => {
+    events.push([operation, target?.target]);
+    if (operation === "mapsRunningPolarWorlds") return { stdout: "69\n71\n73\n" };
+    if (operation === "mapsWaitPolarWorld" && target.target === "71") throw new Error("World did not become ready");
+  };
+  const flush = async (target) => events.push(["flush", target.target]);
+  await assert.rejects(restartRunningPolarWorlds(run, flush), /did not become ready/);
+  assert.deepEqual(events, [
+    ["mapsRunningPolarWorlds", undefined],
+    ["mapsDespawn", "69"], ["flush", "69"], ["mapsSpawnPolarWorld", "69"], ["mapsWaitPolarWorld", "69"],
+    ["mapsDespawn", "71"], ["flush", "71"], ["mapsSpawnPolarWorld", "71"], ["mapsWaitPolarWorld", "71"]
+  ]);
+});
+
+test("Polar Sink combat changes restart only affected running worlds", async () => {
+  const touched = [];
+  await restartRunningPolarWorlds(async (operation, target) => {
+    if (operation === "mapsRunningPolarWorlds") return { stdout: "69\n71\n" };
+    touched.push([operation, target.target]);
+  }, async (target) => touched.push(["flush", target.target]), new Set(["71", "73"]));
+  assert.deepEqual(touched, [
+    ["mapsDespawn", "71"], ["flush", "71"], ["mapsSpawnPolarWorld", "71"], ["mapsWaitPolarWorld", "71"]
+  ]);
+});
 
 test("task manager creates and completes allowlisted dune tasks", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arrakis-task-"));
@@ -175,6 +204,8 @@ test("long-running server tasks get an extended timeout", () => {
   assert.equal(taskTimeoutMs(config, "storageCleanupImages"), 30 * 60 * 1000);
   assert.equal(taskTimeoutMs(config, "storageCleanupBuildCache"), 30 * 60 * 1000);
   assert.equal(taskTimeoutMs(config, "sietchesSetActive"), 30 * 60 * 1000);
+  assert.equal(taskTimeoutMs(config, "sietchesSetMax", { map: "PolarCap_1" }), 30 * 60 * 1000);
+  assert.equal(taskTimeoutMs(config, "sietchesSetMax", { map: "Survival_1" }), 5000);
   assert.equal(taskTimeoutMs(config, "deepdesertAction"), 30 * 60 * 1000);
   assert.equal(taskTimeoutMs(config, "sietchesRestart"), 30 * 60 * 1000);
   assert.equal(taskTimeoutMs(config, "sietchesReconcile"), 30 * 60 * 1000);
@@ -213,31 +244,28 @@ test("web self-update helper mounts the host repo path", () => {
   assert(!args.includes("/repo:/repo"));
 });
 
-test("self-update helper age recognizes both current and legacy helper names", () => {
-  const now = 2_000_000_000_000;
-  assert.equal(selfUpdateHelperAgeMs("dune-web-self-update-1999999880000", now), 120_000);
-  assert.equal(selfUpdateHelperAgeMs("dune-console-self-update-1999999700", now), 300_000);
-  assert.equal(selfUpdateHelperAgeMs("redblink-dune-docker-console", now), 0);
-});
-
-test("self-update helper cleanup removes stale or stopped helpers and blocks a live one", async () => {
+test("self-update helper cleanup removes stopped helpers and protects long-running helpers", async () => {
   const now = Date.now();
-  const stale = `dune-web-self-update-${now - 3_000_000}`;
-  const stopped = `dune-web-self-update-${now - 10_000}`;
-  const active = `dune-web-self-update-${now}`;
+  const stopped = `dune-web-self-update-${now - 3_000_000}`;
+  const active = `dune-console-self-update-${Math.floor(now / 1000) - 3600}`;
   const calls = [];
+  let listed = `dune-server-overmap\trunning\n${stopped}\texited\n`;
   await cleanupStaleSelfUpdateHelpers("/repo", async (args) => {
     calls.push(args);
-    if (args[0] === "ps") return { code: 0, stdout: `${stale}\trunning\n${stopped}\texited\n`, stderr: "" };
+    if (args[0] === "ps") return { code: 0, stdout: listed, stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   });
-  assert.deepEqual(calls[1], ["rm", "-f", stale, stopped]);
+  assert.deepEqual(calls[1], ["rm", stopped]);
 
-  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", async () => ({
-    code: 0,
-    stdout: `${active}\trunning\n`,
-    stderr: ""
-  })), /Another console update is already running/);
+  const inspectHelpers = async (args) => {
+    assert.equal(args[0], "ps");
+    return { stdout: listed };
+  };
+  const manager = new TaskManager({ repoRoot: "/repo" }, { runDockerCommand: inspectHelpers });
+  assert.equal(await manager.isSelfUpdateHelperActive(), false);
+  listed += `${active}\trunning\n`;
+  assert.equal(await manager.isSelfUpdateHelperActive(), true);
+  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", inspectHelpers), /Another console update is already running/);
 });
 
 test("detached self-update stays running until durable helper status completes it", async () => {
@@ -260,6 +288,7 @@ test("detached self-update stays running until durable helper status completes i
 
   try {
     const created = manager.create("updates", "selfUpdateApply", {});
+    const duplicate = manager.create("updates", "selfUpdateApply", {});
     let current = manager.get(created.id);
     for (let attempt = 0; attempt < 100 && current?.currentStep !== "Update helper running"; attempt += 1) {
       await new Promise((resolveWait) => setTimeout(resolveWait, 5));
@@ -268,6 +297,9 @@ test("detached self-update stays running until durable helper status completes i
     assert.equal(current?.status, "running");
     assert.equal(current?.finishedAt, null);
     assert.match(current?.progressMessage || "", /helper is running/i);
+    assert.equal(manager.get(duplicate.id)?.status, "failed");
+    assert.match(manager.get(duplicate.id)?.errorMessage || "", /Another console update is already running/);
+    assert.equal(calls.length, 2);
     assert.equal(calls[0][0], "ps");
     assert(calls[1].includes(`DUNE_SELF_UPDATE_RUN_ID=${created.id}`));
     assert(calls[1].includes("DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=1800"));

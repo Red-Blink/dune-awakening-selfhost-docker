@@ -5,9 +5,22 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 test_root="$(mktemp -d)"
 trap 'rm -rf "$test_root"' EXIT
 
-mkdir -p "$test_root/project/runtime/scripts" "$test_root/project/runtime/generated"
+(
+  cd "$repo_root"
+  source runtime/scripts/runtime-env.sh
+  export DUNE_MEMORY_POLARCAP_1=6g DUNE_MEMORY_PARTITION_73=9g
+  test "$(effective_memory_for_map PolarCap_1 73)" = "6g"
+  test "$(effective_memory_for_map PolarCap_1 74)" = "6g"
+  test "$(effective_memory_for_map DeepDesert_1 73)" = "9g"
+)
+
+mkdir -p "$test_root/project/runtime/scripts/lib" "$test_root/project/runtime/generated"
+cp "$repo_root/runtime/scripts/read-settings.sh" "$test_root/project/runtime/scripts/"
 cp "$repo_root/runtime/scripts/memory.sh" "$test_root/project/runtime/scripts/memory.sh"
 cp "$repo_root/runtime/scripts/memory-swap-common.sh" "$test_root/project/runtime/scripts/memory-swap-common.sh"
+cat > "$test_root/project/runtime/scripts/runtime-env.sh" <<'EOF'
+effective_memory_for_map() { printf '%s\n' "${DUNE_MEMORY_POLARCAP_1:-${DUNE_MEMORY_DEFAULT:-14g}}"; }
+EOF
 
 cat > "$test_root/project/runtime/generated/partition-catalog.json" <<'EOF'
 [
@@ -53,3 +66,39 @@ grep -Eq '^DeepDesert_1[[:space:]]+4g$' <<<"$output"
 grep -Eq '^CB_Dungeon_ThePit[[:space:]]+4g$' <<<"$output"
 
 echo "memory status reports effective launcher defaults and preserves override precedence"
+
+mkdir -p "$test_root/bin"
+cat > "$test_root/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+  ps) printf '%s\n' dune-server-polarcap-1-69 dune-server-polarcap-1-71 dune-server-polarcap-1-73 dune-server-survival-1 ;;
+  update) printf '%s\n' "$*" >> "$DOCKER_TEST_LOG" ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$test_root/bin/docker"
+export PATH="$test_root/bin:$PATH" DOCKER_TEST_LOG="$test_root/docker.log"
+cat > "$test_root/project/runtime/generated/partition-catalog.json" <<'EOF'
+[{"id": 69, "map": "PolarCap_1", "dimension": 0}, {"id": 73, "map": "PolarCap_1", "dimension": 2}, {"id": 74, "map": "PolarCap_1", "dimension": 3}]
+EOF
+echo 'DUNE_MEMORY_PARTITION_73=9g' >> "$test_root/project/.env"
+(cd "$test_root/project" && DUNE_MEMORY_ASSUME_YES=1 bash runtime/scripts/memory.sh set PolarCap_1 6g)
+grep -Eq '^update --memory 6g .* dune-server-polarcap-1-69$' "$DOCKER_TEST_LOG"
+grep -Eq '^update --memory 6g .* dune-server-polarcap-1-71$' "$DOCKER_TEST_LOG"
+grep -Eq '^update --memory 6g .* dune-server-polarcap-1-73$' "$DOCKER_TEST_LOG"
+test "$(wc -l < "$DOCKER_TEST_LOG")" -eq 3
+grep -qx 'DUNE_MEMORY_PARTITION_73=9g' "$test_root/project/.env"
+output="$(cd "$test_root/project" && bash runtime/scripts/memory.sh status)"
+grep -Eq '^PolarCap_1[[:space:]]+6g$' <<<"$output"
+! grep -q '^PolarCap_1:' <<<"$output"
+for partition in 73 74; do
+  if output="$(cd "$test_root/project" && DUNE_MEMORY_ASSUME_YES=1 bash runtime/scripts/memory.sh set "partition:$partition" 8g 2>&1)"; then
+    echo "Polar Sink partition $partition unexpectedly accepted a separate limit." >&2
+    exit 1
+  fi
+  grep -q 'Set the limit for PolarCap_1' <<<"$output"
+done
+test "$(wc -l < "$DOCKER_TEST_LOG")" -eq 3
+(cd "$test_root/project" && DUNE_MEMORY_ASSUME_YES=1 bash runtime/scripts/memory.sh unset partition:73)
+grep -Eq '^update --memory 6g .* dune-server-polarcap-1-73$' "$DOCKER_TEST_LOG"
+! grep -q '^DUNE_MEMORY_PARTITION_73=' "$test_root/project/.env"

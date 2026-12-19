@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedKeys, isModifiedFromDefault, modifiedSettingsFields, valuesForDirtyFields } from "./MapsPanel";
+import { changedKeys, isModifiedFromDefault, keepEditsMadeDuringSave, modifiedSettingsFields, valuesForDirtyFields } from "./MapsPanel";
 import type { UserSettingField } from "../../api/maps";
 
 function field(id: string, type: UserSettingField["type"], defaultValue: string): UserSettingField {
@@ -91,5 +91,19 @@ describe("Modified category", () => {
   it("does not list a numeric-boolean default rendered through the True/False select", () => {
     expect(modifiedSettingsFields(fields, { sun_exposure_enabled: "1" }, { sun_exposure_enabled: "True" })).toEqual([]);
     expect(modifiedSettingsFields(fields, { sun_exposure_enabled: "1" }, { sun_exposure_enabled: "False" }).map((field) => field.id)).toEqual(["sun_exposure_enabled"]);
+  });
+});
+
+describe("keepEditsMadeDuringSave", () => {
+  const draftAtSave = { hunt_speed: "3", worm_count: "4" };
+  it("takes the reloaded values when nothing changed while the save ran", () => {
+    expect(keepEditsMadeDuringSave({ hunt_speed: "3.000000", worm_count: "4" }, { ...draftAtSave }, draftAtSave)).toEqual({ hunt_speed: "3.000000", worm_count: "4" });
+  });
+  it("keeps a field edited while the save ran, also one that was part of the save", () => {
+    expect(keepEditsMadeDuringSave({ hunt_speed: "3", worm_count: "4" }, { hunt_speed: "3", worm_count: "7" }, draftAtSave)).toEqual({ hunt_speed: "3", worm_count: "7" });
+    expect(keepEditsMadeDuringSave({ hunt_speed: "3", worm_count: "4" }, { hunt_speed: "5", worm_count: "4" }, draftAtSave)).toEqual({ hunt_speed: "5", worm_count: "4" });
+  });
+  it("replaces the draft outright for a plain reload without a save", () => {
+    expect(keepEditsMadeDuringSave({ hunt_speed: "1" }, { hunt_speed: "9" })).toEqual({ hunt_speed: "1" });
   });
 });

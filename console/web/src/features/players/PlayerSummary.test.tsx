@@ -10,14 +10,14 @@ vi.mock("../../api/players", () => ({
     progression: vi.fn(),
     intel: vi.fn(),
     solarisCoin: vi.fn(),
+    processedIce: vi.fn(),
     vitals: vi.fn(),
     dungeons: vi.fn()
   }
 }));
 
 const baseProps = {
-  dbPlayerId: "91",
-  actionPlayerId: "action-91"
+  dbPlayerId: "91"
 };
 
 async function settleSummaryLoad() {
@@ -33,6 +33,7 @@ beforeEach(() => {
   vi.mocked(playersApi.progression).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.intel).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.solarisCoin).mockResolvedValue({ capabilities: {} });
+  vi.mocked(playersApi.processedIce).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.dungeons).mockResolvedValue({ capabilities: {} });
 });
@@ -420,6 +421,13 @@ describe("PlayerSummary", () => {
   });
 
   describe("Identity dialog", () => {
+    it("never labels the action or account ID as an FLS ID", async () => {
+      render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster", account_id: 42 } }} fallback={{ fls_id: "" }} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Identity" }));
+      expect(screen.getByText("FLS ID").nextElementSibling?.textContent).toBe("—");
+      expect(screen.getByText("Account").nextElementSibling).toHaveTextContent("42");
+    });
+
     it("opens from the button before Teleport and restores focus on Escape", async () => {
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Benny Jesserette", fls_id: "user1" } }} fallback={{}} actions={<button>Teleport</button>} />);
       const toggle = await screen.findByRole("button", { name: "Identity" });
@@ -595,8 +603,8 @@ describe("PlayerSummary", () => {
       expect(screen.getByText("Fastest Clear").parentElement).toHaveTextContent("Fastest Clear14:43Dust · 1");
       expect(screen.getByText("Highest Difficulty").parentElement).toHaveTextContent("Highest Difficulty2Sand Storm");
       expect(screen.getByText("Dungeons").parentElement).toHaveTextContent("Dungeons2");
-      expect(screen.getAllByText("2 · Aster, Brin")).toHaveLength(2);
-      expect(screen.getByText("1 · Controller 23")).toBeInTheDocument();
+      expect(screen.getAllByText("Brin", { selector: 'td[data-column="party"] span' })).toHaveLength(2);
+      expect(screen.getByText("Unknown Character")).toHaveAttribute("title", "Controller ID: 23");
     });
 
     it("sorts the Party column by party size, not by names", async () => {
@@ -608,9 +616,9 @@ describe("PlayerSummary", () => {
         ]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Zed" } }} fallback={{}} />);
-      await waitFor(() => expect(screen.getByText("1 · Zed")).toBeInTheDocument());
+      await screen.findByText("Zed", { selector: 'td[data-column="party"] span' });
       fireEvent.click(screen.getByRole("columnheader", { name: /Party/ }).querySelector("button") ?? screen.getByRole("columnheader", { name: /Party/ }));
-      const partyCells = screen.getAllByText(/^\d · /).map((cell) => cell.textContent);
+      const partyCells = screen.getAllByRole("cell").filter((cell) => cell.dataset.column === "party").map((cell) => cell.textContent);
       expect(partyCells).toEqual(["1 · Zed", "3 · Aaron, Bea, Cy"]);
     });
 
@@ -701,6 +709,69 @@ describe("PlayerSummary", () => {
         expect(screen.getByText("Spice Addiction")).toBeInTheDocument();
         expect(screen.getByText("8 / 10")).toBeInTheDocument();
       });
+    });
+
+    it("renders Sunstroke and Frostbite with the stage name when the save holds them", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: 100, maxHeatExhaustion: 100, sunstroke: true, coldLevel: 72, maxColdLevel: 100, frostbiteStage: 2, frostbiteStageName: "Deep Cold" });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Sunstroke")).toBeInTheDocument();
+        expect(screen.getByText("100 / 100 (Active)")).toBeInTheDocument();
+        expect(screen.getByText("Frostbite")).toBeInTheDocument();
+        expect(screen.getByText("72 / 100 (Deep Cold)")).toBeInTheDocument();
+      });
+    });
+
+    it("marks an assumed Frostbite maximum and shows no stage below the first tier", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: 0, maxHeatExhaustion: 100, sunstroke: false, coldLevel: 10, maxColdLevel: 100, maxColdLevelEstimated: true, frostbiteStage: 0, frostbiteStageName: "None" });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("10 / 100 (Estimated Max)")).toBeInTheDocument();
+        expect(screen.getByText("0 / 100")).toBeInTheDocument();
+      });
+    });
+
+    it("shows the Sunstroke row when only the saved flag is known", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: null, sunstroke: true, coldLevel: null });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Sunstroke")).toBeInTheDocument();
+        expect(screen.getByText("— (Active)")).toBeInTheDocument();
+      });
+    });
+
+    it("hides the Sunstroke and Frostbite rows when the save holds no value", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: null, coldLevel: null });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Hydration")).toBeInTheDocument();
+      });
+      expect(screen.queryByText("Sunstroke")).not.toBeInTheDocument();
+      expect(screen.queryByText("Frostbite")).not.toBeInTheDocument();
     });
 
     it("renders nothing extra when vitals are unsupported by the schema", async () => {
@@ -822,6 +893,38 @@ describe("PlayerSummary", () => {
         expect(playersApi.solarisCoin).toHaveBeenCalledWith("91");
       });
       expect(screen.queryByText("Solari Coin")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Processed Ice", () => {
+    it("renders the summed Processed Ice stacks next to the other currencies", async () => {
+      vi.mocked(playersApi.processedIce).mockResolvedValue({ capabilities: { processedIce: true }, total: 1234 });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Processed Ice")).toBeInTheDocument();
+        expect(screen.getByText((1234).toLocaleString())).toBeInTheDocument();
+      });
+    });
+
+    it("renders nothing extra when Processed Ice is unsupported by the schema", async () => {
+      vi.mocked(playersApi.processedIce).mockResolvedValue({ capabilities: { processedIce: false }, reason: "Unsupported" });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(playersApi.processedIce).toHaveBeenCalledWith("91");
+      });
+      expect(screen.queryByText("Processed Ice")).not.toBeInTheDocument();
     });
   });
 });

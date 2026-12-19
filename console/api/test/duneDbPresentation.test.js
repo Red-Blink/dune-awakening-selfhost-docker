@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { RESEARCH_TAB_NAME, RESEARCH_TAB_SECTIONS, researchStackGroups, researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import {
   factionDisplayName,
   factionIdByName,
@@ -20,6 +22,9 @@ import {
   researchDisplayName,
   researchProductGroup,
   researchRecipeId,
+  researchStackOf,
+  researchTab,
+  researchTabEntries,
   researchType,
   schematicRecipeId,
   specializationXpToLevel,
@@ -59,6 +64,68 @@ test("display helpers normalize game identifiers", () => {
   assert.equal(recipeDisplayName("AssaultRifleRecipe"), "Karpov 38");
   assert.equal(researchDisplayName("RCP_SandbikeEnginePatent"), "Sandbike Engine");
   assert.equal(researchDisplayName("RCP_AssaultRifleRecipe"), "Karpov 38");
+});
+
+test("research cards are named from the catalog item the key stands for", () => {
+  const catalog = new Map([
+    ["ExplorationSuit_Choam_06_Top", "Insulated Stillsuit Garment"],
+    ["ExplorationSuit_Choam_06_Boots", "Insulated Stillsuit Boots"],
+    ["ExplorationSuit_Choam_06_Gloves", "Insulated Stillsuit Gloves"],
+    ["ExplorationSuit_Choam_06_Mask", "Insulated Stillsuit Mask"],
+    ["WaterTower_Patent", "Water Tower"],
+    ["AmmoContainer_Patent", "Ammunition Chest"],
+    ["BuggyBoost_7", "Chromium Buggy Booster"],
+    ["BuggyBoost_7_Schematic", "Chromium Buggy Booster Schematic"],
+    ["B1C4_Unique_Consumable_Schematic", "Thermo-cap"]
+  ]);
+  const lookup = (id) => catalog.get(id) || "";
+  // A recipe is named for the item it makes, a patent for its building, and a recipe with only a schematic for the schematic.
+  assert.equal(researchDisplayName("RCP_ExplorationSuit_Choam_06_Top_Recipe", lookup), "Insulated Stillsuit Garment");
+  assert.equal(researchDisplayName("BLD_AmmoContainer_Patent", lookup), "Ammunition Chest");
+  assert.equal(researchDisplayName("RCP_BuggyBoost_7_Recipe", lookup), "Chromium Buggy Booster");
+  assert.equal(researchDisplayName("RCP_B1C4_Unique_Consumable_Recipe", lookup), "Thermo-cap");
+  // A group card has no item of its own: its name is the words its pieces share.
+  assert.equal(researchDisplayName("DA_GRP_ExplorationSuit_Choam_06", lookup), "Insulated Stillsuit");
+  // Without a catalog, and for a key the catalog has no item for, the name built from the key stays.
+  assert.equal(researchDisplayName("RCP_ExplorationSuit_Choam_06_Top_Recipe"), "Exploration Suit Choam 06 Top");
+  assert.equal(researchDisplayName("RCP_ExplorationSuit_Choam_06_Top_Recipe", () => ""), "Exploration Suit Choam 06 Top");
+  assert.equal(researchDisplayName("RCP_SandbikeBoost_7_Recipe", lookup), "Sandbike Boost 7");
+  assert.equal(researchDisplayName("BLD_NoSuchThing_Patent", lookup), "No Such Thing");
+  assert.equal(researchDisplayName("DA_GRP_Insulated_Combat_Choam_Heavy06", lookup), "Insulated Combat Choam Heavy 06");
+  // A group whose pieces share no words, or only one of whose pieces is known, keeps the key's name.
+  assert.equal(researchDisplayName("DA_GRP_ChromiumBuggy", lookup), "Chromium Buggy");
+  assert.equal(researchDisplayName("DA_GRP_ChromiumSandbike", (id) => (id === "SandbikeChassis_7" ? "Chromium Sandbike Chassis" : "")), "Chromium Sandbike");
+  // The explicit alias wins over the catalog.
+  assert.equal(researchDisplayName("RCP_AssaultRifleRecipe", () => "Something Else"), "Karpov 38");
+});
+
+test("research card names skip a catalog name that is unfinished text", () => {
+  const lookup = (id) => ({ Foo_Patent: "PH_Foo NAME", Bar: "BAR_THING_NAME", Baz: "Baz" })[id] || "";
+  assert.equal(researchDisplayName("BLD_Foo_Patent", lookup), "Foo");
+  assert.equal(researchDisplayName("RCP_Bar_Recipe", lookup), "Bar");
+  // A one-word name that equals its id is a real name.
+  assert.equal(researchDisplayName("RCP_Baz_Recipe", lookup), "Baz");
+});
+
+test("every entry of the research tab is named from the real item catalog", () => {
+  const items = JSON.parse(readFileSync(new URL("../../../runtime/data/admin-items.json", import.meta.url), "utf8"));
+  const names = new Map(items.map((item) => [item.id, item.name]));
+  const catalogNames = new Set(names.values());
+  const entries = researchTabEntries((id) => names.get(id) || "");
+  assert.equal(entries.length, 64);
+  for (const entry of entries) {
+    assert.ok(entry.displayName, entry.itemKey);
+    // A card or a piece is named exactly like a catalog item (the group cards are checked by name below).
+    if (entry.type !== "Group") assert.ok(catalogNames.has(entry.displayName), `${entry.itemKey} -> ${entry.displayName}`);
+  }
+  const byKey = new Map(entries.map((entry) => [entry.itemKey, entry.displayName]));
+  assert.equal(byKey.get("RCP_ExplorationSuit_Choam_06_Top_Recipe"), "Insulated Stillsuit Garment");
+  assert.equal(byKey.get("DA_GRP_ExplorationSuit_Choam_06"), "Insulated Stillsuit");
+  assert.equal(byKey.get("DA_GRP_Insulated_Combat_Choam_Heavy06"), "Water Shipper Heavy");
+  assert.equal(byKey.get("DA_GRP_Insulated_Combat_Choam_Light06"), "Water Shipper Scout");
+  assert.equal(byKey.get("DA_GRP_ChromiumBuggy"), "Chromium Buggy");
+  assert.equal(byKey.get("DA_GRP_ChromiumSandbike"), "Chromium Sandbike");
+  assert.equal(byKey.get("RCP_B1C4_Unique_Consumable_Recipe"), "Thermo-cap");
 });
 
 test("journey tree helpers resolve parents, depth, and subtree tags", () => {
@@ -104,6 +171,61 @@ test("category helpers classify common recipe and research identifiers", () => {
   assert.equal(researchProductGroup("T5_DuraluminumThing"), "Duraluminum Products");
 });
 
+test("Water Discipline tab table flags its 64 entries and keeps their categories", () => {
+  const keys = researchTabKeys();
+  assert.equal(keys.length, 64);
+  assert.equal(new Set(keys).size, 64);
+  assert.equal(RESEARCH_TAB_NAME, "Water Discipline");
+  assert.deepEqual(RESEARCH_TAB_SECTIONS, ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"]);
+  // An entry of the tab keeps its own category; the tab is a separate flag and the product group is its section.
+  assert.equal(researchCategory("BLD_WaterTower_Patent"), "Water Discipline");
+  assert.equal(researchTab("BLD_WaterTower_Patent"), "Water Discipline");
+  assert.equal(researchProductGroup("BLD_WaterTower_Patent", "Water Discipline"), "Water Discipline");
+  assert.equal(researchProductGroup("BLD_IceRefinery_Patent", "Construction"), "Construction");
+  assert.equal(researchCategory("DA_GRP_ChromiumSandbike"), "Vehicles");
+  assert.equal(researchCategory("BLD_IceRefinery_Patent"), "Construction");
+  assert.equal(researchCategory("RCP_Insulated_Combat_Choam_Heavy06_Top_Recipe"), "Combat");
+  assert.equal(researchCategory("RCP_B1C4_Unique_Consumable_T2_Recipe"), "Exploration");
+  // Keys outside the table keep the word rules.
+  assert.equal(researchCategory("BLD_WaterCistern_Patent"), "Water Discipline");
+  assert.equal(researchTab("BLD_WaterCistern_Patent"), "");
+  assert.equal(researchCategory("RCP_HealthPackRecipe"), "Essentials");
+  assert.equal(researchTab("RCP_HealthPackRecipe"), "");
+  assert.equal(researchProductGroup("T5_DuraluminumThing", ""), "Duraluminum Products");
+  // Every building key has the _Patent form that unlocks its building set.
+  for (const key of keys.filter((entry) => entry.startsWith("BLD_"))) assert.match(key, /^BLD_[A-Za-z0-9]+_Patent$/);
+  for (const key of keys) assert.match(key, /^(BLD_|RCP_|DA_GRP_)/);
+});
+
+test("the tab's cards are the entries that are not a member of a group: 2, 2, 11, 2 and 23", () => {
+  const entries = researchTabEntries();
+  assert.equal(entries.length, 64);
+  const cards = {};
+  for (const entry of entries) if (!entry.stackOf) cards[entry.category] = (cards[entry.category] || 0) + 1;
+  assert.deepEqual(cards, { "Water Discipline": 2, Combat: 2, Construction: 11, Exploration: 2, Vehicles: 23 });
+  assert.equal(Object.values(cards).reduce((total, count) => total + count, 0), 40);
+  // Five groups, 24 pieces in all; the group is a card of its own and its pieces are the stack on it.
+  assert.equal(researchStackGroups().length, 5);
+  assert.equal(entries.filter((entry) => entry.stackOf).length, 24);
+  assert.equal(researchStackOf("RCP_Insulated_Combat_Choam_Heavy06_Top_Recipe"), "DA_GRP_Insulated_Combat_Choam_Heavy06");
+  for (const group of researchStackGroups()) {
+    assert.equal(researchStackOf(group), "");
+    assert.equal(researchType(group), "Group");
+    assert.ok(researchTabKeys().includes(group));
+  }
+  assert.equal(researchStackOf("BLD_WaterTower_Patent"), "");
+  // The display name and type are the ones the listing uses.
+  const tower = entries.find((entry) => entry.itemKey === "BLD_WaterTower_Patent");
+  assert.equal(tower.displayName, researchDisplayName("BLD_WaterTower_Patent"));
+  assert.equal(tower.type, "Building");
+});
+
+test("no research tab, category or product group says Polar", () => {
+  for (const entry of researchTabEntries()) {
+    assert.doesNotMatch(`${researchTab(entry.itemKey)} ${researchCategory(entry.itemKey)} ${researchProductGroup(entry.itemKey, entry.category)}`, /polar/i);
+  }
+});
+
 test("schematic catalog helpers map item schematics to crafting recipes", () => {
   assert.equal(schematicRecipeId("HealthPackSchematic"), "HealthPackRecipe");
   assert.equal(schematicRecipeId("Bloodsack_Unique_Durable_02_Schematic"), "Bloodsack_Unique_Durable_02_Recipe");
@@ -115,6 +237,7 @@ test("schematic catalog helpers map item schematics to crafting recipes", () => 
   ]), [
     {
       recipeId: "HealthPackRecipe",
+      itemId: "HealthPackSchematic",
       displayName: "Healkit",
       category: "Essentials",
       source: "Schematics",
@@ -122,6 +245,7 @@ test("schematic catalog helpers map item schematics to crafting recipes", () => 
     },
     {
       recipeId: "WaterCistern_Patent",
+      itemId: "WaterCistern_Patent",
       displayName: "Water Cistern Patent",
       category: "Water Discipline",
       source: "Building Patents",

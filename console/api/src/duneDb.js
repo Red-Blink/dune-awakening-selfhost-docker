@@ -2,15 +2,20 @@ import { assertIdentifier, bigintParam, intParam, isReadOnlySql, quoteIdentifier
 import { getBridgeRequestSummary } from "./audit.js";
 import { resolvePorts } from "./config.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, scrypt as deriveLinkCode } from "node:crypto";
 import { resolve } from "node:path";
 import { redact } from "./redact.js";
-import { itemImagePath, isDirectCustomizationUnlock } from "./adminCatalog.js";
+import { canonicalCatalogItemId, itemImagePath, isDirectCustomizationUnlock, itemIsSchematic } from "./adminCatalog.js";
 import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import { isFiefClaimPlaceable } from "./blueprintSafety.js";
 import { journeyCards, planJourneyChange } from "./duneDb/journeyProgress.js";
 import { withLiveMapSector } from "./liveMapSector.js";
+import { HAGGA_BASIN_REGIONS } from "./haggaBasinRegions.js";
+import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
+import { containerAcceptsItem, isTypedContainerType, listedTemplateId, typedContainerAcceptedIds } from "./duneDb/typedContainerRules.js";
+import { MAX_STACK_ROWS_PER_OPERATION, decideBackpackGrant, effectiveBackpackLimits, planStackRows, quantityThatFitsByVolume } from "./duneDb/capacityDecision.js";
+export { quantityThatFitsByVolume };
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
   craftingRecipeCatalogRows,
@@ -32,6 +37,10 @@ import {
   researchDisplayName,
   researchProductGroup,
   researchRecipeId,
+  researchStackOf,
+  researchTab,
+  researchTabEntries,
+  researchTabInfo,
   researchType,
   tutorialStatus,
   validateMapName,
@@ -41,6 +50,13 @@ import {
   specializationXpToLevel,
   xpToLevel
 } from "./duneDb/presentation.js";
+import { researchStackMembers } from "./duneDb/researchWaterDisciplineTab.js";
+import {
+  findResearchLock,
+  researchGroupMembers,
+  researchKeysForUnlockId,
+  researchLockError
+} from "./duneDb/researchLock.js";
 
 const MAX_INTEL_POINTS = 2779;
 const VITALITY_HEALTH_TIERS = [
@@ -53,6 +69,25 @@ const VITALITY_HEALTH_TIERS = [
 const BASE_MAX_HEALTH = 150;
 const BASE_MAX_HYDRATION = 100;
 const BASE_MAX_ADDICTION = 10;
+// Sunstroke: the HeatExhaustion bar fills to HeatstrokeMax (100, DT_HydrationAttributes)
+// and Sunstroke starts at HeatstrokeThreshold (100).
+const BASE_MAX_HEAT_EXHAUSTION = 100;
+// Cold (game 1.6.0): ColdLevelCurrent / ColdLevelMax is the Frostbite bar. The game data has
+// no default for ColdLevelMax; 100 is inferred from the percentage-point effects, so it is
+// only used when the save does not hold a maximum. DA_ColdDebuffSettings starts stage 1 at
+// 33% and stage 2 at 70%; the Frostbite stage (health loss) is taken to start at a full bar.
+const BASE_MAX_COLD_LEVEL = 100;
+export const FROSTBITE_THRESHOLDS = Object.freeze([0.33, 0.7]);
+const FROSTBITE_STAGE_NAMES = ["None", "Cold", "Deep Cold", "Frostbite"];
+export function frostbiteStage(coldLevel, maxColdLevel) {
+  if (coldLevel === null || !(maxColdLevel > 0)) return null;
+  const ratio = coldLevel / maxColdLevel;
+  if (ratio >= 1) return 3;
+  if (ratio >= FROSTBITE_THRESHOLDS[1]) return 2;
+  if (ratio >= FROSTBITE_THRESHOLDS[0]) return 1;
+  return 0;
+}
+const FOURTH_TRIAL_ALTAR = "DA_MQ_FindTheFremen.FourthTest.FourthQuestion.CompleteFourthTest";
 const journeyTechGroups = {
   DA_GRP_CrudeStillsuit: [
     "LeakyStillsuit_Top_Recipe",
@@ -340,8 +375,17 @@ export async function tablePreview(db, schema, table, limit = 50, offset = 0, fi
 }
 
 export async function updateTableRow(db, schema, table, rowId, values = {}) {
+  // The caller may already hold a transaction (the inventory edit does): then it calls applyTableRowUpdate directly.
+  if (schema === "dune" && table === "items" && typeof db.transaction === "function") {
+    return db.transaction((tx) => applyTableRowUpdate(tx, schema, table, rowId, values));
+  }
+  return applyTableRowUpdate(db, schema, table, rowId, values);
+}
+
+async function applyTableRowUpdate(db, schema, table, rowId, values = {}, lockedItem) {
   assertIdentifier(schema, "schema");
   assertIdentifier(table, "table");
+  // An item edit reads the row under FOR UPDATE and writes it in the same transaction (#1646), so the rule is judged on the row that is then written.
   const safe = quoteQualified(schema, table);
   const rowRef = await rowReference(db, schema, table, rowId);
   const columns = await tableColumns(db, schema, table);
@@ -354,6 +398,9 @@ export async function updateTableRow(db, schema, table, rowId, values = {}) {
     return updateCurrencyBalanceViaGameFunction(db, safe, rowRef, values);
   }
 
+  if (schema === "dune" && table === "items" && entries.some(([key]) => ITEM_RULE_COLUMNS.has(key))) {
+    await assertItemRowEditAllowed(db, safe, rowRef, Object.fromEntries(entries), lockedItem);
+  }
   const itemEditMessage = schema === "dune" && table === "items" ? await manualItemEditMessage(db, safe, rowRef) : undefined;
   const assignments = entries.map(([key], index) => `${quoteIdentifier(key)} = $${index + 1}`);
   const params = entries.map(([key, value]) => normalizeEditableValue(value, editable.get(key)));
@@ -553,6 +600,179 @@ export async function landsraadOverview(db) {
     decrees,
     tasks,
     rewards
+  };
+}
+
+// Read-only Landsraad history for consumers that carry no database ids (the hosted
+// portal's collector): every key is a name, a flag or a number. The term list is
+// newest first and capped; a term's faction totals sum the faction contribution rows
+// of its tasks (float8, never ::int, so a total above 2^31 does not fail the route).
+// "None" is the game's placeholder faction and is left out of the totals.
+const LANDSRAAD_TERMS_DEFAULT_LIMIT = 12;
+const LANDSRAAD_TERMS_MAX_LIMIT = 50;
+
+export async function landsraadTerms(db, { limit = LANDSRAAD_TERMS_DEFAULT_LIMIT } = {}) {
+  if (!(await tableExists(db, "landsraad_decree_term")) || !(await tableExists(db, "landsraad_tasks"))) {
+    return unsupported("landsraad", ["dune.landsraad_decree_term", "dune.landsraad_tasks"]);
+  }
+  const cap = Math.min(Math.max(Math.floor(Number(limit)) || LANDSRAAD_TERMS_DEFAULT_LIMIT, 1), LANDSRAAD_TERMS_MAX_LIMIT);
+  const hasDecrees = await tableExists(db, "landsraad_decrees");
+  const hasFactions = await tableExists(db, "factions");
+  const hasFactionContributions = hasFactions && await tableExists(db, "landsraad_task_faction_contributions");
+  const termColumns = await columnsFor(db, "landsraad_decree_term");
+  const taskColumns = await columnsFor(db, "landsraad_tasks");
+  const factionName = (column, alias) => (hasFactions && termColumns.has(column)
+    ? `coalesce(${alias}.name, '')` : "''");
+  const termResult = await db.query(`
+    select t.term_id,
+           ${termColumns.has("start_time") ? "t.start_time::text" : "''"} as start_time,
+           ${termColumns.has("end_time") ? "t.end_time::text" : "''"} as end_time,
+           ${termColumns.has("test_term") ? "coalesce(t.test_term, false)" : "false"} as test_term,
+           ${factionName("reigning_faction_id", "rf")} as reigning_faction,
+           ${hasDecrees && termColumns.has("active_decree_id") ? "coalesce(ad.decree_name, '')" : "''"} as active_decree,
+           ${hasDecrees && termColumns.has("elected_decree_id") ? "coalesce(ed.decree_name, '')" : "''"} as elected_decree,
+           ${factionName("winning_faction_id", "wf")} as winning_faction
+    from dune.landsraad_decree_term t
+    ${hasFactions && termColumns.has("reigning_faction_id") ? "left join dune.factions rf on rf.id = t.reigning_faction_id" : ""}
+    ${hasDecrees && termColumns.has("active_decree_id") ? "left join dune.landsraad_decrees ad on ad.id = t.active_decree_id" : ""}
+    ${hasDecrees && termColumns.has("elected_decree_id") ? "left join dune.landsraad_decrees ed on ed.id = t.elected_decree_id" : ""}
+    ${hasFactions && termColumns.has("winning_faction_id") ? "left join dune.factions wf on wf.id = t.winning_faction_id" : ""}
+    order by t.term_id desc
+    limit $1`, [cap]);
+  const termRows = termResult.rows || [];
+  const termIds = termRows.map((row) => String(row.term_id));
+
+  const housesByTerm = new Map();
+  const factionsByTerm = new Map();
+  if (termIds.length) {
+    const hasHouse = taskColumns.has("house_name");
+    const houseRows = (await db.query(`
+      select t.term_id,
+             ${hasHouse ? "regexp_replace(coalesce(t.house_name, ''), '^DA_House', '')" : "''"} as house,
+             ${taskColumns.has("completed") ? "coalesce(t.completed, false)" : "false"} as completed,
+             ${hasFactions && taskColumns.has("winning_faction_id") ? "coalesce(wf.name, '')" : "''"} as winning_faction
+      from dune.landsraad_tasks t
+      ${hasFactions && taskColumns.has("winning_faction_id") ? "left join dune.factions wf on wf.id = t.winning_faction_id" : ""}
+      where t.term_id::text = any($1::text[])
+      order by t.term_id desc, ${taskColumns.has("board_index") ? "coalesce(t.board_index, 0)" : "t.id::text"}, t.id::text`, [termIds])).rows || [];
+    for (const row of houseRows) {
+      const key = String(row.term_id);
+      if (!housesByTerm.has(key)) housesByTerm.set(key, []);
+      housesByTerm.get(key).push({
+        name: String(row.house || ""),
+        completed: row.completed === true,
+        winningFaction: String(row.winning_faction || "")
+      });
+    }
+    if (hasFactionContributions) {
+      const totals = (await db.query(`
+        select t.term_id,
+               f.name as faction,
+               coalesce(sum(fc.amount), 0)::float8 as progress
+        from dune.landsraad_task_faction_contributions fc
+        join dune.landsraad_tasks t on t.id = fc.task_id
+        join dune.factions f on f.id = fc.faction_id
+        where t.term_id::text = any($1::text[]) and f.name <> 'None'
+        group by t.term_id, f.name
+        order by t.term_id desc, f.name`, [termIds])).rows || [];
+      for (const row of totals) {
+        const key = String(row.term_id);
+        if (!factionsByTerm.has(key)) factionsByTerm.set(key, new Map());
+        factionsByTerm.get(key).set(String(row.faction || ""), Number(row.progress) || 0);
+      }
+    }
+  }
+
+  const terms = termRows.map((row, index) => {
+    const key = String(row.term_id);
+    const houses = housesByTerm.get(key) || [];
+    // Houses won per faction come from the same rows the list shows.
+    const won = new Map();
+    for (const house of houses) {
+      if (house.completed && house.winningFaction && house.winningFaction !== "None") {
+        won.set(house.winningFaction, (won.get(house.winningFaction) || 0) + 1);
+      }
+    }
+    const progress = factionsByTerm.get(key) || new Map();
+    const factionNames = [...new Set([...progress.keys(), ...won.keys()])].sort();
+    return {
+      number: Number(row.term_id),
+      current: index === 0,
+      startTime: row.start_time || null,
+      endTime: row.end_time || null,
+      testTerm: row.test_term === true,
+      reigningFaction: String(row.reigning_faction || ""),
+      activeDecree: String(row.active_decree || ""),
+      electedDecree: String(row.elected_decree || ""),
+      winningFaction: String(row.winning_faction || ""),
+      houseCount: houses.length,
+      housesCompleted: houses.filter((house) => house.completed).length,
+      factions: factionNames.map((name) => ({ name, progress: progress.get(name) || 0, housesWon: won.get(name) || 0 })),
+      houses
+    };
+  });
+  return {
+    capabilities: { landsraad: true, terms: true, factionContributions: hasFactionContributions },
+    limit: cap,
+    terms
+  };
+}
+
+// The decree pool with the flags the Landsraad page shows: the pool's own `disabled`
+// flag, the decree's weight, whether it is in the current rotation (the list in
+// dune.landsraad_decree_rotation, which nothing else reads) and whether it is the
+// newest term's active or elected decree. Decrees are named, never numbered.
+export async function landsraadDecrees(db) {
+  if (!(await tableExists(db, "landsraad_decrees"))) {
+    return unsupported("landsraad", ["dune.landsraad_decrees"]);
+  }
+  const hasRotation = await tableExists(db, "landsraad_decree_rotation");
+  const hasTerm = await tableExists(db, "landsraad_decree_term");
+  const termColumns = hasTerm ? await columnsFor(db, "landsraad_decree_term") : new Set();
+  const decreeColumns = await columnsFor(db, "landsraad_decrees");
+  const decrees = (await db.query(`
+    select d.id,
+           d.decree_name as name,
+           ${decreeColumns.has("weight") ? "coalesce(d.weight, 0)::float8" : "0::float8"} as weight,
+           ${decreeColumns.has("disabled") ? "coalesce(d.disabled, false)" : "false"} as disabled
+    from dune.landsraad_decrees d
+    order by d.id`)).rows || [];
+  const rotationIds = new Set(hasRotation
+    ? ((await db.query("select decree_id from dune.landsraad_decree_rotation")).rows || []).map((row) => String(row.decree_id))
+    : []);
+  let activeId = null;
+  let electedId = null;
+  let termNumber = null;
+  if (hasTerm) {
+    const row = (await db.query(`
+      select t.term_id,
+             ${termColumns.has("active_decree_id") ? "t.active_decree_id" : "null"} as active_id,
+             ${termColumns.has("elected_decree_id") ? "t.elected_decree_id" : "null"} as elected_id
+      from dune.landsraad_decree_term t
+      order by t.term_id desc
+      limit 1`)).rows?.[0];
+    if (row) {
+      termNumber = Number(row.term_id);
+      activeId = row.active_id == null ? null : String(row.active_id);
+      electedId = row.elected_id == null ? null : String(row.elected_id);
+    }
+  }
+  const rows = decrees.map((decree) => {
+    const id = String(decree.id);
+    return {
+      name: String(decree.name || ""),
+      weight: Number(decree.weight) || 0,
+      disabled: decree.disabled === true,
+      inRotation: rotationIds.has(id),
+      active: activeId !== null && id === activeId,
+      elected: electedId !== null && id === electedId
+    };
+  });
+  return {
+    capabilities: { landsraad: true, decrees: true, rotation: hasRotation },
+    term: termNumber,
+    rotation: rows.filter((row) => row.inRotation).map((row) => row.name),
+    decrees: rows
   };
 }
 
@@ -872,6 +1092,118 @@ async function updateCurrencyBalanceViaGameFunction(db, safeTable, rowRef, value
   return { ok: true, updatedRows: 1, schema: "dune", table: "player_virtual_currency_balances", message };
 }
 
+// Fork issue #1646: an edit follows the same item rule as a give: one rule, judged on the row as it will END up (the
+// template, grade and durability it will have after the write), so re-typing a row cannot get round it. A value the
+// row already holds on an unchanged template is never refused, so an old row can still be edited (its stack size) and
+// cleared; nothing already stored is rewritten. Only an id the shipped catalog (and, for durability, the shipped list)
+// knows is judged: an id they do not know (a newer game build, a modded item) is never refused beyond the 0 to 5 range.
+const ITEM_RULE_COLUMNS = new Set(["template_id", "quality_level", "stats"]);
+// The four keys a durability record carries. DecayedDurability is written by repair gear and read by repairTarget, so it counts.
+const DURABILITY_KEYS = ["MaxDurability", "DecayedMaxDurability", "CurrentDurability", "DecayedDurability"];
+
+function editRuleError(message) {
+  const error = new Error(message);
+  error.statusCode = 400;
+  return error;
+}
+
+function durabilityRecordOf(stats) {
+  const record = stats?.FItemStackAndDurabilityStats?.[1];
+  return record && typeof record === "object" ? record : {};
+}
+
+function sameDurabilityRecord(a, b) {
+  // Unchanged means the same value of the same type: the string "100" is not the number 100.
+  return DURABILITY_KEYS.every((key) => a[key] === b[key]);
+}
+
+// A grade is a whole number 0 to 5 given as a number or a numeric string. Anything else ("", null, true, [5], 2.5) is a
+// client error here, never an unchanged value (Number("") is 0) and never a database error.
+function strictGrade(value) {
+  const isNumber = typeof value === "number" && Number.isInteger(value);
+  const isNumericString = typeof value === "string" && /^\s*-?\d+\s*$/.test(value);
+  const grade = isNumber ? value : isNumericString ? Number(value) : NaN;
+  if (!Number.isInteger(grade)) throw editRuleError("Invalid grade: use a whole number from 0 to 5.");
+  return grade;
+}
+
+export function assertItemGradeEditAllowed({ templateId, currentGrade, nextGrade, templateChanged = false }) {
+  const grade = strictGrade(nextGrade);
+  // A value the row already holds is never refused (an old row can be edited and cleared); the 0 to 5 range applies to a change.
+  if (!templateChanged && grade === Number(currentGrade)) return;
+  if (grade < 0 || grade > 5) throw editRuleError("Invalid grade: use a whole number from 0 to 5.");
+  if (grade !== 0 && !itemTakesGrade(catalogTemplate(templateId))) {
+    throw editRuleError(`${templateId || "This item"} takes no grade, so it cannot be set to grade ${grade}. Leave the grade at 0.`);
+  }
+}
+
+export function assertItemDurabilityEditAllowed({ before, after, templateChanged = false }) {
+  const was = durabilityRecordOf(before.stats);
+  const now = durabilityRecordOf(after.stats);
+  if (!templateChanged && sameDurabilityRecord(was, now)) return;
+  const label = after.templateId || "This item";
+  const judgedTemplate = itemDurabilityJudged(after.templateId);
+  // The four durability values are numbers (or absent): true, "60", [60] and null are client errors on a judged item.
+  if (judgedTemplate && DURABILITY_KEYS.some((key) => now[key] !== undefined && !(typeof now[key] === "number" && Number.isFinite(now[key])))) {
+    throw editRuleError(`${label}: durability values must be numbers.`);
+  }
+  if (itemDurabilityKnownNone(after.templateId)) {
+    if (DURABILITY_KEYS.some((key) => Number(now[key] ?? 0) !== 0)) {
+      throw editRuleError(`${label} has no durability in the game's item table, so its durability cannot be set.`);
+    }
+    return;
+  }
+  if (!judgedTemplate) return;
+  const num = (record, key) => Number(record[key] ?? 0);
+  // The stored maximum is what the row holds (MaxDurability, or DecayedMaxDurability when that is zero), the same as the
+  // inventory route. Only a row that holds none may be given the game's 100.
+  const storedMax = (record) => (num(record, "MaxDurability") > 0 ? num(record, "MaxDurability") : num(record, "DecayedMaxDurability"));
+  // On a template change the caps never come from the old row's stats (a record written under an unjudged id would otherwise
+  // set its own limit): they are those of a row that holds no stored maximum.
+  const cap = !templateChanged && storedMax(was) > 0 ? storedMax(was) : 100;
+  const refuse = (what) => { throw editRuleError(`${label}: ${what}`); };
+  for (const key of DURABILITY_KEYS) {
+    const value = num(now, key);
+    if (!Number.isFinite(value) || value < 0) refuse("durability values must be numbers from 0 up.");
+  }
+  if (num(now, "MaxDurability") > cap) refuse("the maximum durability is set by the game when the item is created and cannot be raised.");
+  const decayedCap = !templateChanged && num(was, "DecayedMaxDurability") > 0 ? num(was, "DecayedMaxDurability") : cap;
+  if (num(now, "DecayedMaxDurability") > decayedCap) refuse("the decayed maximum durability cannot be raised.");
+  const nowMax = storedMax(now);
+  if (num(now, "CurrentDurability") > nowMax || num(now, "DecayedDurability") > nowMax) {
+    refuse(`current durability must be between 0 and the stored maximum (${nowMax}).`);
+  }
+}
+
+async function assertItemRowEditAllowed(db, safeTable, rowRef, values, lockedItem) {
+  // updateInventoryItem already locked the owned row. Generic table edits take that same lock here.
+  const found = lockedItem ?? (await db.query(`
+    select it.template_id, it.quality_level, it.stats
+    from ${safeTable} it
+    where ${rowWhereSql(rowRef, 0, "it")}
+    limit 1
+    for update`, rowRef.params)).rows[0];
+  if (!found) throw editRuleError("The selected item no longer exists.");
+  const has = (key) => Object.prototype.hasOwnProperty.call(values, key);
+  if (has("template_id") && (typeof values.template_id !== "string" || !values.template_id.trim())) throw editRuleError("The template id cannot be empty.");
+  const nextTemplate = has("template_id") ? values.template_id : found.template_id;
+  const templateChanged = nextTemplate !== found.template_id;
+  let nextStats = found.stats;
+  if (has("stats")) {
+    try {
+      nextStats = typeof values.stats === "string" ? JSON.parse(values.stats) : values.stats;
+    } catch {
+      throw editRuleError("The stats value is not valid JSON.");
+    }
+  }
+  if (has("quality_level") || templateChanged) {
+    assertItemGradeEditAllowed({ templateId: nextTemplate, currentGrade: found.quality_level, nextGrade: has("quality_level") ? values.quality_level : found.quality_level, templateChanged });
+  }
+  if (has("stats") || templateChanged) {
+    assertItemDurabilityEditAllowed({ before: { templateId: found.template_id, stats: found.stats }, after: { templateId: nextTemplate, stats: nextStats }, templateChanged });
+  }
+}
+
 async function manualItemEditMessage(db, safeTable, rowRef) {
   const result = await db.query(`
     select it.id,
@@ -947,26 +1279,10 @@ export async function runSql(db, query, allowDestructive = false, { enforceReadO
   const readOnly = isReadOnlySql(sql);
   if (!allowDestructive && !readOnly) throw new Error("Only read-only SQL is allowed without destructive confirmation");
 
-  // POSTGRES refuses the write; isReadOnlySql is not trusted to have spotted it.
-  //
-  // The classifier only asks "starts with a read keyword and avoids a
-  // blacklist". Every privileged mutation here is shaped `select dune.<fn>(...)`
-  // -- disband_guild, delete_actors, adjust_player_virtual_currency_balance --
-  // so the entire mutation surface passes, and the blacklist cannot be repaired
-  // to catch it (\bdelete\b does not match delete_actors, across hundreds of
-  // shipped functions). `SELECT ... INTO` and `select 1; select fn()` pass too.
-  //
-  // So every guard built on the classifier -- the database:execute permission,
-  // the pre-write backup, the mutation rate limiter -- is decorative for
-  // exactly the statements that matter most. Asking the database is the only
-  // check that cannot be talked around.
+  // The classifier chooses a permission. PostgreSQL enforces the boundary,
+  // including for exports and add-on reads. Never split SQL on punctuation.
   if (enforceReadOnly && !allowDestructive) {
-    const result = await db.transaction(async (tx) => {
-      // Must be first in the transaction. Covers every statement in `sql`,
-      // including later ones in a multi-statement string.
-      await tx.query("set transaction read only");
-      return tx.query(sql);
-    });
+    const result = await db.transaction((tx) => tx.query(sql), { reader: true });
     return rowsResult(result);
   }
 
@@ -1696,7 +2012,7 @@ const INTERNAL_GM_PLAYER_PAWN_ID = FUNCOM_GM_PERSONA.playerPawnId;
 // "Server".
 const SYSTEM_PERSONA_PAWN_IDS = [FUNCOM_GM_PERSONA, CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA].map((persona) => persona.playerPawnId);
 
-export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [] } = {}) {
+export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], actorIds, includeShortFlsIds = false } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "player_state"))) {
     return { ...unsupported("players", ["dune.actors", "dune.player_state"]), totalCount: 0, totalPlayers: 0 };
   }
@@ -1727,31 +2043,36 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
   const encryptedAccountColumns = await tableExists(db, "encrypted_accounts")
     ? await columnsFor(db, "encrypted_accounts")
     : new Set();
-  const canReadEncryptedAccounts = ["id", "user", "encrypted_funcom_id"]
-    .every((column) => encryptedAccountColumns.has(column)) &&
+  // "user" is stored directly, independently of the encrypted Funcom name.
+  const hasAccountUser = encryptedAccountColumns.has("id") && encryptedAccountColumns.has("user");
+  const canDecryptFuncomId = hasAccountUser && encryptedAccountColumns.has("encrypted_funcom_id") &&
     await functionExists(db, "dune.decrypt_user_data(bytea)");
-  const encryptedAccountsJoin = canReadEncryptedAccounts
-    ? `left join dune.encrypted_accounts ea on ea.id = a.owner_account_id
+  const accountJoin = hasAccountUser ? "left join dune.encrypted_accounts ea on ea.id = a.owner_account_id" : "";
+  const encryptedAccountsJoin = canDecryptFuncomId
+    ? `${accountJoin}
        left join lateral (
          select case
            when ea.encrypted_funcom_id is null or nullif(trim(coalesce(ac.funcom_id, '')), '') is not null then ''
            else coalesce(dune.decrypt_user_data(ea.encrypted_funcom_id), '')
          end as funcom_id
        ) decrypted_account on true`
-    : "";
-  const plainFlsId = "case when trim(coalesce(ac.\"user\", '')) ~ '^[A-Fa-f0-9]{15,64}$' then trim(ac.\"user\") else '' end";
-  const encryptedFlsId = canReadEncryptedAccounts
-    ? "case when trim(coalesce(ea.\"user\", '')) ~ '^[A-Fa-f0-9]{15,64}$' then trim(ea.\"user\") else '' end"
-    : "''";
-  const resolvedFlsId = canReadEncryptedAccounts
-    ? `coalesce(nullif(${plainFlsId}, ''), nullif(${encryptedFlsId}, ''), '')`
-    : plainFlsId;
-  const decryptedFuncomId = canReadEncryptedAccounts
+    : accountJoin;
+  // The roster can show the same 8-64 hex digits accepted by server transfer.
+  // Keep short IDs out of action routing, bans and internal player lookups.
+  const flsFrom = (alias, length) =>
+    `case when trim(${alias}."user") ~ '^[A-Fa-f0-9]{${length}}$' then trim(${alias}."user") end`;
+  const sources = hasAccountUser ? ["ac", "ea"] : ["ac"];
+  const stableIds = sources.map((alias) => flsFrom(alias, "15,64"));
+  const resolvedFlsId = `coalesce(${stableIds.join(", ")}, '')`;
+  const rosterFlsId = includeShortFlsIds
+    ? `coalesce(${[...stableIds, ...sources.map((alias) => flsFrom(alias, "8,14"))].join(", ")}, '')`
+    : resolvedFlsId;
+  const decryptedFuncomId = canDecryptFuncomId
     ? "coalesce(decrypted_account.funcom_id, '')"
     : "''";
   const plainFuncomId = "case when char_length(trim(coalesce(ac.funcom_id, ''))) between 1 and 180 and trim(coalesce(ac.funcom_id, '')) !~ '[[:cntrl:]]' then trim(ac.funcom_id) else '' end";
   const validDecryptedFuncomId = `case when char_length(trim(${decryptedFuncomId})) between 1 and 180 and trim(${decryptedFuncomId}) !~ '[[:cntrl:]]' then trim(${decryptedFuncomId}) else '' end`;
-  const resolvedFuncomId = canReadEncryptedAccounts
+  const resolvedFuncomId = canDecryptFuncomId
     ? `coalesce(nullif(${plainFuncomId}, ''), nullif(${validDecryptedFuncomId}, ''), '')`
     : plainFuncomId;
   const lastSeenSelect = await playerLastSeenSelect(db);
@@ -1838,7 +2159,11 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     const fuzzySearchParameter = values.length;
     values.push(String(q));
     const exactIdParameter = values.length;
-    where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${resolvedFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
+    where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${rosterFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
+  }
+  if (actorIds) {
+    values.push(actorIds);
+    where += ` and a.id = any($${values.length}::bigint[])`;
   }
   values.push(safePageSize, offset);
   const limitParamIndex = values.length - 1;
@@ -1852,7 +2177,7 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
              coalesce(ps.character_name, '') as character_name,
              coalesce(ps.player_controller_id, 0) as player_controller_id,
              ${resolvedFuncomId} as funcom_id,
-             ${resolvedFlsId} as fls_id,
+             ${rosterFlsId} as fls_id,
              case
                when nullif(${resolvedFlsId}, '') is not null then ${resolvedFlsId}
                when a.owner_account_id is not null and a.owner_account_id <> 0 then a.owner_account_id::text
@@ -1910,10 +2235,11 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       order by dedupe_key, row_priority, online_priority, actor_id desc
     ),
     totals as (
-      select count(*)::int as total_count
+      select count(*)::int as total_count,
+             count(*) filter (where online_status = 'Online')::int as online_count
       from deduped_players
     )
-    select paged.*, totals.total_count
+    select paged.*, totals.total_count, totals.online_count
     from totals
     left join lateral (
       select *
@@ -1952,10 +2278,13 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       inactiveWeeks: safeInactiveWeeks
     },
     totalCount: result.rows[0] ? Number(result.rows[0].total_count) : 0,
+    onlineCount: hasOnlineStatus && !q && (status === "all" || status === "online")
+      ? Number(result.rows[0]?.online_count ?? 0)
+      : undefined,
     totalPlayers: totalsResult ? (totalsResult.rows[0] ? Number(totalsResult.rows[0].total_players) : 0) : undefined,
     rows: result.rows
       .filter((row) => row.actor_id !== null && row.actor_id !== undefined)
-      .map(({ total_count, partition_map, dimension_index, ...row }) => ({
+      .map(({ total_count, online_count, partition_map, dimension_index, ...row }) => ({
         ...row,
         partition_id: Number(row.partition_id || 0),
         partitionMap: String(partition_map || ""),
@@ -2843,6 +3172,10 @@ function mapInventoryItemRows(rows) {
       item_name: metadata?.name || "",
       category: metadata?.category || "",
       source: metadata?.source || "",
+      // Same item rule as the give and the edit (#1646): the edit cell offers only what the API would accept.
+      // null = not judged (an id the shipped catalog or durability list does not know), so the web keeps full controls
+      takes_grade: itemMetadataKnown(row.template_id) ? itemTakesGrade(row.template_id) : null,
+      takes_durability: itemDurabilityJudged(row.template_id) ? !itemDurabilityKnownNone(row.template_id) : null,
       augments: extractAugmentIdsFromStats(stats)
     };
   });
@@ -2988,18 +3321,30 @@ export async function playerCurrency(db, id) {
   return { capabilities: { currency: true }, rows };
 }
 
-export async function playerSolarisCoinTotal(db, id) {
+// Some game currencies are not wallet rows but stacks of an item in the
+// player's own inventories (Solari Coin, Processed Ice).
+async function playerItemCurrencyTotal(db, id, templateId, capability) {
   if (!(await tableExists(db, "items")) || !(await tableExists(db, "inventories"))) {
-    return { capabilities: { solarisCoin: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
+    return { capabilities: { [capability]: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
   }
-  const actorId = intParam(id, "player id", 1);
+  const actorId = capability === "processedIce"
+    ? (await resolvePlayerTargetCached(db, id)).actorId
+    : intParam(id, "player id", 1);
   const result = await db.query(`
     select coalesce(sum(i.stack_size), 0)::bigint as total
     from dune.items i
     join dune.inventories inv on inv.id = i.inventory_id
     where inv.actor_id = $1
-      and i.template_id = 'SolarisCoin'`, [actorId]);
-  return { capabilities: { solarisCoin: true }, total: Number(result.rows[0]?.total || 0) };
+      and i.template_id = $2`, [actorId, templateId]);
+  return { capabilities: { [capability]: true }, total: Number(result.rows[0]?.total || 0) };
+}
+
+export async function playerSolarisCoinTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "SolarisCoin", "solarisCoin");
+}
+
+export async function playerProcessedIceTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "ProcessedIce", "processedIce");
 }
 
 export async function playerFactions(db, id, journeyTagsData = {}) {
@@ -3130,12 +3475,21 @@ export async function playerIntel(db, id) {
   };
 }
 
+// A saved stack count is a plain decimal whole number of at least 0 (up to nine digits). A blank string, a negative or
+// fractional number, a hex, binary or exponent form, or any non-numeric value is "unknown" (null), not a count.
+function frostbiteStackCount(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  return /^\d{1,9}$/.test(text) ? Number(text) : null;
+}
+
 export async function playerVitals(db, id) {
   if (!(await supportsPlayerVitals(db))) {
     return unsupported("vitals", ["dune.actors (gas_attributes column)", "dune.player_state", "dune.actor_fgl_entities", "dune.fgl_entities"]);
   }
   const player = await resolvePlayerTargetCached(db, id);
   const hasSpecTracks = await tableExists(db, "specialization_tracks");
+  const hasProperties = (await columnsFor(db, "actors")).has("properties");
   const [healthResult, gasResult, combatResult] = await Promise.all([
     db.query(`
       select (fe.components->'FHealthComponent'->1->>'m_CurrentHealth')::numeric as current_health
@@ -3146,7 +3500,12 @@ export async function playerVitals(db, id) {
       limit 1`, [player.actorId]),
     db.query(`
       select (gas_attributes->'DuneHydrationAttributeSet'->'CurrentHydration'->>'CurrentValue')::numeric as hydration,
-             (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level
+             (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level,
+             (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
+             ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max,
+             ${hasProperties ? "(properties->'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount')" : "null::text"} as frostbite_stacks
       from dune.actors
       where id = $1`, [player.actorId]),
     hasSpecTracks
@@ -3156,7 +3515,14 @@ export async function playerVitals(db, id) {
   const health = healthResult.rows[0];
   const gas = gasResult.rows[0];
   const combatLevel = Number(combatResult.rows[0]?.level || 0);
-  const toNum = (v) => (v === undefined || v === null ? null : Number(v));
+  const toNum = (v) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const coldLevel = toNum(gas?.cold_level);
+  const storedColdMax = toNum(gas?.cold_level_max);
+  const maxColdLevel = coldLevel === null ? null : storedColdMax !== null && storedColdMax > 0 ? storedColdMax : BASE_MAX_COLD_LEVEL;
+  const stage = frostbiteStage(coldLevel, maxColdLevel);
+  // The flag is read as text so a value the game writes in another shape cannot fail the query.
+  const sunstrokeText = String(gas?.sunstroke ?? "").toLowerCase();
+  const sunstroke = sunstrokeText === "true" ? true : sunstrokeText === "false" ? false : null;
   return {
     capabilities: { vitals: true },
     player,
@@ -3169,7 +3535,21 @@ export async function playerVitals(db, id) {
     hydration: toNum(gas?.hydration),
     maxHydration: BASE_MAX_HYDRATION,
     spiceAddictionLevel: toNum(gas?.spice_addiction_level),
-    maxSpiceAddictionLevel: BASE_MAX_ADDICTION
+    maxSpiceAddictionLevel: BASE_MAX_ADDICTION,
+    heatExhaustion: toNum(gas?.heat_exhaustion),
+    maxHeatExhaustion: BASE_MAX_HEAT_EXHAUSTION,
+    sunstroke,
+    // Null when the save holds no cold value (no character has been seen with one yet, so it is
+    // not proven that the game saves the bar). The maximum and its estimate flag are null with it.
+    coldLevel,
+    maxColdLevel,
+    maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
+    // The game's persisted Frostbite stack count (ColdnessLevelActorComponent.m_PersistedFrostbiteStackCount),
+    // read as text and converted so another shape cannot fail the query. Null when the save has none.
+    frostbiteStacks: frostbiteStackCount(gas?.frostbite_stacks),
+    frostbiteStage: stage,
+    frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
+    frostbiteThresholds: FROSTBITE_THRESHOLDS
   };
 }
 
@@ -3320,19 +3700,30 @@ export async function dungeonLeaderboard(db, filters = {}) {
 
 // dune.specialization_keystones_map has no track column; the track is the name prefix
 // (e.g. "Combat_CombatKeystone_SkillPoint4" belongs to the Combat track).
-async function specializationKeystoneCounts(db, controllerId) {
+// One read gives the list and the counts, so the two cannot disagree. The two database
+// id columns (the map's id and the purchase table's keystone_id) are only used inside
+// the query; what leaves it is the keystone's own name and whether the player owns it.
+async function specializationKeystones(db, controllerId) {
   const result = await db.query(`
     select split_part(m.name, '_', 1) as track_type,
-           count(*)::int as total,
-           count(p.player_id)::int as owned
+           m.name as name,
+           exists (
+             select 1 from dune.purchased_specialization_keystones p
+             where p.keystone_id = m.id and p.player_id = $1
+           ) as owned
     from dune.specialization_keystones_map m
-    left join dune.purchased_specialization_keystones p
-      on p.keystone_id = m.id and p.player_id = $1
-    group by 1`, [controllerId]).catch(() => ({ rows: [] }));
-  return new Map((result.rows || []).map((row) => [String(row.track_type || ""), {
-    owned: Number(row.owned) || 0,
-    total: Number(row.total) || 0
-  }]));
+    order by m.id`, [controllerId]).catch(() => ({ rows: [] }));
+  const byTrack = new Map();
+  for (const row of result.rows || []) {
+    const track = String(row.track_type || "");
+    if (!byTrack.has(track)) byTrack.set(track, { owned: 0, total: 0, keystones: [] });
+    const entry = byTrack.get(track);
+    const owned = row.owned === true;
+    entry.total += 1;
+    if (owned) entry.owned += 1;
+    entry.keystones.push({ name: String(row.name || ""), owned });
+  }
+  return byTrack;
 }
 
 export async function playerSpecs(db, id) {
@@ -3351,7 +3742,7 @@ export async function playerSpecs(db, id) {
     where afe.slot_name='DuneCharacter' and afe.actor_id=$1 limit 1`, [player.actorId]).catch(() => ({ rows: [] }));
   const keystonesSupported = await tableExists(db, "purchased_specialization_keystones")
     && await tableExists(db, "specialization_keystones_map");
-  const keystonesByTrack = keystonesSupported ? await specializationKeystoneCounts(db, player.controllerId) : new Map();
+  const keystonesByTrack = keystonesSupported ? await specializationKeystones(db, player.controllerId) : new Map();
   return {
     capabilities: {
       specs: true,
@@ -3363,7 +3754,7 @@ export async function playerSpecs(db, id) {
     skillModules: await playerSkillModules(db, player),
     rows: tracks.map((track) => {
       const row = byTrack.get(track);
-      const keystones = keystonesByTrack.get(track) || { owned: 0, total: 0 };
+      const keystones = keystonesByTrack.get(track) || { owned: 0, total: 0, keystones: [] };
       return {
         player_id: player.controllerId,
         track_type: track,
@@ -3371,7 +3762,8 @@ export async function playerSpecs(db, id) {
         level: row?.level ?? 0,
         keystone_count: keystones.owned,
         keystone_total: keystones.total,
-        has_keystone: keystones.total > 0 && keystones.owned >= keystones.total
+        has_keystone: keystones.total > 0 && keystones.owned >= keystones.total,
+        keystones: keystones.keystones
       };
     })
   };
@@ -3627,14 +4019,19 @@ const LIVE_MAP_CONFIGS = {
     key: "HaggaBasin",
     label: "Hagga Basin",
     actorMap: "HaggaBasin",
-    image: "/images/maps/hagga-basin.png",
+    image: "/images/maps/hagga-basin.webp",
     width: 4096,
     height: 4096,
-    minX: -456752.21,
-    maxX: 354547.46,
-    minY: -450630.14,
-    maxY: 353821.95,
+    // The game's own map frame (-457200..355600) and 1.5% of it, 12,192 uu, on every
+    // side, which is what the image was rendered to. The two change together.
+    minX: -469392,
+    maxX: 367792,
+    minY: -469392,
+    maxY: 367792,
     flipY: false,
+    regions: HAGGA_BASIN_REGIONS,
+    // The picture reaches past the game's frame; teleports stop at the frame.
+    teleportBounds: { minX: -457200, maxX: 355600, minY: -457200, maxY: 355600 },
     defaultPartitionId: 1
   },
   DeepDesert: {
@@ -3653,6 +4050,31 @@ const LIVE_MAP_CONFIGS = {
     maxY: 1165416,
     flipY: false,
     defaultPartitionId: 8
+  },
+  // Game update 1.6.0. From the 1.6.0 test client: the image is the inner 8x8
+  // landscape HLOD colour bakes (T_LANDSCAPE_heightmap_x*_y*_LOD1_Packed_D,
+  // 512 px each, hill-shaded from the landscape heightmaps), which cover exactly DA_PolarCap_1_FullscreenMapData's
+  // Extents +/-203200 around (0,0); static markers land on the matching
+  // roads and cave mouths. DT_MapsInfo
+  // names the map "PolarCap_1", so actors are expected to carry that name; not
+  // yet confirmed against a 1.6.0 server. requiresPartition hides the tab until
+  // a PolarCap_1 partition exists.
+  PolarCap: {
+    key: "PolarCap",
+    label: "Polar Sink",
+    actorMap: "PolarCap_1",
+    image: "/images/maps/polar-sink.webp",
+    iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp",
+    regions: POLAR_SINK_REGIONS,
+    width: 4096,
+    height: 4096,
+    minX: -203200,
+    maxX: 203200,
+    minY: -203200,
+    maxY: 203200,
+    flipY: false,
+    defaultPartitionId: 0,
+    requiresPartition: true
   }
 };
 
@@ -3672,6 +4094,19 @@ export function liveMapConfigPayload(selected = "") {
 // listed a partition once something existed inside it, so a brand-new
 // instance was invisible in the Partition dropdown (confirmed live: a
 // second Hagga Basin partition with 0 actors never appeared at all).
+/**
+ * Why a Live Map teleport to (x, y) on this actor map is refused, or null. The
+ * limit is the map's `teleportBounds`, else its rect; an unknown map is not limited.
+ */
+export function liveMapTeleportBoundsError(actorMap, x, y) {
+  const map = Object.values(LIVE_MAP_CONFIGS).find((config) => config.actorMap === actorMap || config.key === actorMap);
+  if (!map) return null;
+  const bounds = map.teleportBounds || map;
+  return x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY
+    ? null
+    : `That location is outside ${map.label}'s map.`;
+}
+
 export async function liveMapPartitions(db) {
   if (!(await tableExists(db, "world_partition"))) {
     if (!(await tableExists(db, "actors"))) return { rows: [] };
@@ -3696,7 +4131,8 @@ export async function liveMapPartitions(db) {
       -- the same translation in the other direction) -- without this, a
       -- partition sourced from world_partition would never match either
       -- map tab.
-      coalesce(case lower(wp.map) when 'deepdesert_1' then 'DeepDesert' when 'survival_1' then 'HaggaBasin' else wp.map end, '') as map,
+      -- PolarCap_1 has no separate friendly name (DT_MapsInfo row = instance name).
+      coalesce(case lower(wp.map) when 'deepdesert_1' then 'DeepDesert' when 'survival_1' then 'HaggaBasin' when 'polarcap_1' then 'PolarCap_1' else wp.map end, '') as map,
       wp.partition_id,
       coalesce(nullif(wp.label, ''), nullif(wp.map, ''), 'Partition ' || wp.partition_id::text) as name,
       ${hasActors ? "count(a.id) filter (where a.transform is not null)::int" : "0"} as marker_count,
@@ -3709,9 +4145,9 @@ export async function liveMapPartitions(db) {
     -- CB_Ecolab_*, CB_Overland_*, Overmap, ...) carry a real, non-null
     -- server_id too -- they are genuinely running server processes, just
     -- not ones the Live Map exposes a tab for. nullif(server_id, '') alone
-    -- does not exclude them; only the two instance names the map-name
+    -- does not exclude them; only the instance names the map-name
     -- translation above actually understands are real Live Map partitions.
-    where wp.partition_id > 0 and lower(wp.map) in ('deepdesert_1', 'survival_1')
+    where wp.partition_id > 0 and lower(wp.map) in ('deepdesert_1', 'survival_1', 'polarcap_1')
     group by wp.partition_id, wp.map, wp.label
     order by map, wp.partition_id`);
   return { rows: result.rows.map((row) => ({ ...row, partition_id: Number(row.partition_id || 0), marker_count: Number(row.marker_count || 0), alive: row.alive == null ? null : Boolean(row.alive), ready: row.ready == null ? null : Boolean(row.ready) })) };
@@ -4042,6 +4478,7 @@ export async function teleportPlayer(db, id, body = {}, { allowOfflineCoordinate
     z: destination.z,
     yaw: Number.isFinite(destination.yaw) ? destination.yaw : 0,
     partitionId: source.partitionId,
+    map: source.map,
     message: `${source.characterName} will be teleported near ${destination.label}.`
   };
 }
@@ -4161,6 +4598,9 @@ export async function liveMapStorage(db, map = "") {
         )` : "";
   const values = [];
   const where = mapFilterClause(map, values, "a");
+  // Pushed after the optional map value so the map filter keeps its placeholder.
+  values.push(storageBuildingTypeKeys());
+  const storageTypes = `$${values.length}::text[]`;
   const partitionWhere = validActorPartitionClause(hasWorldPartition, "a");
   try {
     const result = await db.query(`
@@ -4179,11 +4619,13 @@ export async function liveMapStorage(db, map = "") {
       left join dune.permission_actor pa on pa.actor_id = p.id
       left join dune.inventories inv on inv.actor_id = p.id
       left join dune.items i on i.inventory_id = inv.id
-      where p.building_type in ('SpiceSilo_Placeable','GenericContainer_Placeable','StorageContainer_Placeable','MediumStorageContainer_Placeable','Developer_StorageContainer_Placeable')
+      where lower(p.building_type) = any(${storageTypes})
         and a.transform is not null ${partitionWhere} ${where} ${storedBaseExclusion}
       group by p.id, p.building_type, a.map, a.partition_id, a.transform
       order by a.map, a.partition_id, p.id`, values);
-    return { capabilities: { storage: true }, rows: result.rows.map(normalizeMarker) };
+    // A container nobody named is labelled with its class; show the readable type name instead.
+    const rows = result.rows.map((row) => normalizeMarker(row.name === row.class ? { ...row, name: storageTypeLabel(row.class) } : row));
+    return { capabilities: { storage: true }, rows };
   } catch (error) {
     return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${error.message}` };
   }
@@ -4385,7 +4827,9 @@ export async function liveMapFlourSandFieldRows(db, map = "") {
 // matching the suffix instead both fixes that false positive and is what
 // the live map's Ore/Pickup sub-grouping keys off of.
 const POI_CATEGORY_PATTERNS = {
-  ore: ["%Ore", "%Pickup", "%Rock"],
+  // Polar Sink (1.6.0) resource nodes have no suffix; matched by exact name
+  // (DT_PolarCap_FullscreenMapMarkers rows).
+  ore: ["%Ore", "%Pickup", "%Rock", "GlacialIce", "SalvagedPlastic", "IrradiatedParts"],
   scrap: ["%scrap%", "%fuelcell%"],
   flora: ["%bush%", "%primrose%", "%saguaro%"],
   hazard: ["%hazard%"],
@@ -4403,7 +4847,10 @@ const POI_CATEGORY_PATTERNS = {
   poi: [
     "%cave%", "%ecolab%", "%sietch%",
     "%dojo%", "%vendor%", "%choam%", "%bank%", "%tradingpost%",
-    "%taxi%", "%imperialconsulate%", "%shipwreck%"
+    "%taxi%", "%imperialconsulate%", "%shipwreck%",
+    "ExplorationPointOfInterest", "HeatSource",
+    // Exact, so Overmap_Poi_Dungeon stays out. PolarCave already matches %cave%.
+    "Dungeon"
   ]
 };
 
@@ -5905,6 +6352,19 @@ const BASE_NAME_SQL = `case
 end`;
 
 const LAND_CLAIM_MAX_VERTICAL_LEVEL = 5;
+// Funcom's Polar Sink overrides count the original Sub-Fief as level zero and
+// as the first horizontal segment. The editor's limits count expansions.
+const LAND_CLAIM_MAP_LIMITS = new Map([
+  ["polarcap_1", { maxVerticalLevel: 2, maxSegments: 0 }]
+]);
+
+function landClaimLimits(map) {
+  const limits = LAND_CLAIM_MAP_LIMITS.get(String(map || "").toLowerCase());
+  return {
+    maxVerticalLevel: limits?.maxVerticalLevel ?? LAND_CLAIM_MAX_VERTICAL_LEVEL,
+    maxSegments: limits?.maxSegments ?? null
+  };
+}
 const LAND_CLAIM_MAX_COORDINATE = 128;
 const LAND_CLAIM_MAX_ADDITIONS = 100;
 
@@ -5957,6 +6417,7 @@ async function landClaimState(db, baseId, options = {}) {
     y: Number(row.y),
     rowCount: Number(row.row_count)
   }));
+  const limits = landClaimLimits(totem.map);
   return {
     baseId: totem.target,
     totemId: totem.totem_id,
@@ -5964,7 +6425,8 @@ async function landClaimState(db, baseId, options = {}) {
     partitionId: Number(totem.partition_id || 0),
     yaw: Number(totem.yaw || 0),
     verticalLevel: Number(totem.vertical_level || 0),
-    maxVerticalLevel: LAND_CLAIM_MAX_VERTICAL_LEVEL,
+    maxVerticalLevel: limits.maxVerticalLevel,
+    maxSegments: limits.maxSegments,
     segments,
     segmentCount: segments.reduce((total, segment) => total + segment.rowCount, 0),
     duplicateCoordinates: segments.filter((segment) => segment.rowCount > 1).length
@@ -6029,6 +6491,15 @@ export async function updateBaseLandClaim(db, baseId, { addSegments = [], vertic
     const current = await landClaimState(tx, target, { lock: true });
     if (current.duplicateCoordinates) {
       throw new Error("This land claim contains duplicate database rows. Repair those duplicates before using the editor.");
+    }
+    if (hasVerticalLevel && normalizedVerticalLevel > current.maxVerticalLevel && normalizedVerticalLevel > current.verticalLevel) {
+      throw new Error(`The game caps vertical land claim level on ${current.map || "this map"} at ${current.maxVerticalLevel}.`);
+    }
+    if (additions.length && current.maxSegments !== null && current.segmentCount + additions.length > current.maxSegments) {
+      if (current.maxSegments === 0) {
+        throw new Error(`Horizontal land claim expansion is unavailable on ${current.map || "this map"}.`);
+      }
+      throw new Error(`The game caps land claims on ${current.map || "this map"} at ${current.maxSegments} horizontal segment${current.maxSegments === 1 ? "" : "s"}.`);
     }
     if (hasVerticalLevel && normalizedVerticalLevel < current.verticalLevel) {
       throw new Error("Land Claim Editor is expansion-only and cannot lower the existing vertical level.");
@@ -6344,6 +6815,8 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
         generatorCount: fuelByBase.get(String(row.base_id))?.generatorCount || 0,
         windtrapCount: fuelByBase.get(String(row.base_id))?.windtrapCount || 0,
         fuelCells: fuelByBase.get(String(row.base_id))?.fuelCells || 0,
+        generatorFuelCapacity: fuelByBase.get(String(row.base_id))?.fuelCapacity || 0,
+        generatorFuelCapacityComplete: fuelByBase.get(String(row.base_id))?.fuelCapacityComplete ?? true,
         generatorRuntimeSeconds: fuelByBase.get(String(row.base_id))?.runtimeSeconds || 0,
         generatorUptimeMultiplier: fuelByBase.get(String(row.base_id))?.uptimeMultiplier || 1,
         generatorUptimeEventLabel: fuelByBase.get(String(row.base_id))?.uptimeEventLabel || "",
@@ -6615,6 +7088,25 @@ export async function exportBaseAsBlueprint(db, id) {
   };
 }
 
+// The Storage list and the live-map storage markers show the same containers as
+// the Bases inventory tab: the keys of BASE_INVENTORY_TYPES.storage, so a new
+// container is added in one place. Those keys are lower-cased, so both queries
+// compare lower(p.building_type), as the base-inventory queries do; before this
+// they compared the exact spelling. The two differ only for a row whose
+// building_type is spelled with other letter case, and the Bases tab already
+// lists such a row. The list is passed as one bound text array, not spliced
+// into the SQL.
+export function storageBuildingTypeKeys() {
+  return Object.keys(BASE_INVENTORY_TYPES.storage.buildingTypes);
+}
+
+// Readable label for a container class (`SpiceSilo_Placeable` ->
+// "Small Storage Container"); the raw class when the table has no label.
+function storageTypeLabel(buildingType) {
+  const raw = String(buildingType || "");
+  return BASE_INVENTORY_TYPES.storage.buildingTypes[raw.toLowerCase()] || raw;
+}
+
 export async function listStorage(db) {
   if (!(await tableExists(db, "placeables"))) return unsupported("storage", ["dune.placeables"]);
   const result = await db.query(`
@@ -6633,11 +7125,12 @@ export async function listStorage(db) {
     left join dune.permission_actor_rank par on par.permission_actor_id = afe.actor_id
     left join dune.actors player_a on player_a.id = par.player_id
     left join dune.player_state ps on ps.account_id = player_a.owner_account_id
-    where p.building_type in ('SpiceSilo_Placeable','GenericContainer_Placeable','StorageContainer_Placeable','MediumStorageContainer_Placeable','Developer_StorageContainer_Placeable')
+    where lower(p.building_type) = any($1::text[])
       and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
     group by p.id, p.building_type, a.map
-    order by p.id`);
-  return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows: result.rows };
+    order by p.id`, [storageBuildingTypeKeys()]);
+  const rows = result.rows.map((row) => (row.name ? row : { ...row, name: storageTypeLabel(row.class) }));
+  return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows };
 }
 
 export async function storageItems(db, id) {
@@ -6651,7 +7144,7 @@ export async function storageCapabilities(db) {
 }
 
 export async function exportRows(db, query) {
-  const result = await runSql(db, query, false);
+  const result = await runSql(db, query, false, { enforceReadOnly: true });
   return JSON.stringify(result, null, 2);
 }
 
@@ -7719,9 +8212,23 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`CraftingRecipesLibraryActorComponent not found for player ${player.actorId}.`);
     const recipes = Array.isArray(current.rows[0]?.recipes) ? current.rows[0].recipes : [];
+    // The player's row is already locked by the select above; this reads the research list of the same row.
+    const research = await tx.query(`
+      select properties ? 'TechKnowledgePlayerComponent' as present,
+             properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1
+      for update`, [player.actorId]);
+    const researchState = { present: Boolean(research.rows[0]?.present), items: Array.isArray(research.rows[0]?.items) ? research.rows[0].items : [] };
     if (recipes.some((recipe) => recipe?.BaseRecipeId?.Name === safeRecipeId)) {
-      return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: true };
+      // Learned before (possibly by an older console that wrote the library only): give it the research entry the game keeps for
+      // it, unless the game keeps that entry locked.
+      const lock = findResearchLock(researchKeysForUnlockId(safeRecipeId), { items: researchState.items, groupMembers: researchGroupMemberMap() });
+      const written = lock ? 0 : await writeRecipeResearchRows(tx, player.actorId, [safeRecipeId], researchState);
+      return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: true, researchWritten: written > 0 };
     }
+    // Giving the recipe gives what the research entry gives, so the game's lock on that entry holds here too.
+    refuseGameLockedResearch(researchKeysForUnlockId(safeRecipeId), researchState.items);
     const nextRecipes = [...recipes, {
       m_Source: "SchematicPickup",
       m_bIsNew: true,
@@ -7734,7 +8241,115 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
       update dune.actors
       set properties = jsonb_set(properties, '{CraftingRecipesLibraryActorComponent,m_KnownItemRecipes}', $2::jsonb, true)
       where id = $1 and properties ? 'CraftingRecipesLibraryActorComponent'`, [player.actorId, JSON.stringify(nextRecipes)]);
-    return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: false };
+    const written = await writeRecipeResearchRows(tx, player.actorId, [safeRecipeId], researchState);
+    return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: false, researchWritten: written > 0 };
+  });
+}
+
+const bundledResearchRecipeIds = new Set(JSON.parse(
+  readFileSync(new URL("./duneDb/researchRecipeNodes.json", import.meta.url), "utf8")
+).recipeIds);
+
+// Use the game's own node list on a fresh world. Keep consulting observed
+// research keys for recipes added by newer builds.
+async function recipeResearchKeys(db, recipeIds) {
+  const bundled = new Set();
+  const unverified = [];
+  for (const recipeId of recipeIds) {
+    const key = `RCP_${recipeId}`;
+    if (bundledResearchRecipeIds.has(recipeId)) bundled.add(key);
+    else unverified.push(key);
+  }
+  if (unverified.length) {
+    for (const key of await scanKnownResearchKeys(db, unverified)) bundled.add(key);
+  }
+  return bundled;
+}
+//
+// Marks the research entry of every recipe in `recipeIds` that has a node as Purchased, in one write to the character's row, which
+// the caller has locked and read (`state`: whether the character has the TechKnowledge component, and its list). Creates no
+// component: a character without one gets nothing (the library entry stands, as before). The caller has already left out the
+// recipes the game keeps locked. Returns how many entries were written or changed.
+async function writeRecipeResearchRows(tx, actorId, recipeIds, state) {
+  if (!state.present || !recipeIds.length) return 0;
+  const nodeKeys = await recipeResearchKeys(tx, recipeIds);
+  let items = state.items;
+  let written = 0;
+  for (const key of nodeKeys) {
+    const marked = markResearchPurchased(items, key);
+    if (!marked.changed) continue;
+    items = marked.items;
+    written += 1;
+  }
+  if (!written) return 0;
+  await tx.query(`
+    update dune.actors
+    set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+    where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [actorId, JSON.stringify(items)]);
+  return written;
+}
+
+// Reads one character's recipe library and research list (locking the row when `forUpdate`) and works out which learned recipes
+// that have a tech tree node lack a purchased research entry. A recipe whose entry the game keeps locked is named in
+// `skippedLocked` and never written. `repairs` lists { recipeId, itemKey, state } with state "missing" or the stored state.
+async function recipeResearchRepairPlan(db, player, { forUpdate = false } = {}) {
+  const row = await db.query(`
+    select properties->'CraftingRecipesLibraryActorComponent'->'m_KnownItemRecipes' as recipes,
+           properties ? 'TechKnowledgePlayerComponent' as present,
+           properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors
+    where id = $1 ${forUpdate ? "for update" : ""}`, [player.actorId]);
+  const recipes = Array.isArray(row.rows[0]?.recipes) ? row.rows[0].recipes : [];
+  const state = { present: Boolean(row.rows[0]?.present), items: Array.isArray(row.rows[0]?.items) ? row.rows[0].items : [] };
+  const plan = { state, repairs: [], skippedLocked: [] };
+  if (!state.present) return plan;
+  const known = [...new Set(recipes.map((recipe) => recipe?.BaseRecipeId?.Name).filter((name) => typeof name === "string" && name))];
+  const nodeKeys = await recipeResearchKeys(db, known);
+  const own = new Map(state.items.filter((item) => item?.ItemKey).map((item) => [item.ItemKey, item]));
+  const lockContext = { items: state.items, groupMembers: researchGroupMemberMap() };
+  for (const recipeId of known) {
+    const itemKey = `RCP_${recipeId}`;
+    if (!nodeKeys.has(itemKey)) continue;
+    const stored = own.get(itemKey);
+    if (stored?.UnlockedState === "Purchased" && stored.bIsNewEntry === false) continue;
+    if (findResearchLock(researchKeysForUnlockId(recipeId), lockContext)) {
+      plan.skippedLocked.push(recipeId);
+      continue;
+    }
+    plan.repairs.push({ recipeId, itemKey, state: stored ? String(stored.UnlockedState || "Unknown") : "missing" });
+  }
+  return plan;
+}
+
+// Read only: the learned recipes whose research entry is missing or not purchased (#434), as the repair would write them.
+// `forWrite` is for the route that is about to write: it refuses an online player before a backup is spent.
+export async function inspectRecipeResearchRepairs(db, id, { forWrite = false } = {}) {
+  await requireCapability(await supportsCraftingRecipes(db), "Crafting recipes require dune.actors.properties with CraftingRecipesLibraryActorComponent.");
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  const player = await resolvePlayerMutationTarget(db, id);
+  if (forWrite) requireOfflinePlayer(player, "Crafting recipe research repair");
+  const plan = await recipeResearchRepairPlan(db, player);
+  return { ok: true, dryRun: true, player, repairCount: plan.repairs.length, repairs: plan.repairs, skippedLocked: plan.skippedLocked };
+}
+
+// Writes the research entries the preview names, in one transaction, and nothing else: the recipe library is not touched.
+// Offline players only, like every other recipe write.
+export async function repairRecipeResearch(db, id) {
+  await requireCapability(await supportsCraftingRecipes(db), "Crafting recipes require dune.actors.properties with CraftingRecipesLibraryActorComponent.");
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  return db.transaction(async (tx) => {
+    const player = await resolvePlayerMutationTarget(tx, id);
+    requireOfflinePlayer(player, "Crafting recipe research repair");
+    const plan = await recipeResearchRepairPlan(tx, player, { forUpdate: true });
+    let items = plan.state.items;
+    for (const repair of plan.repairs) items = markResearchPurchased(items, repair.itemKey).items;
+    if (plan.repairs.length) {
+      await tx.query(`
+        update dune.actors
+        set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+        where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId, JSON.stringify(items)]);
+    }
+    return { ok: true, dryRun: false, player, repairCount: plan.repairs.length, repairs: plan.repairs, skippedLocked: plan.skippedLocked };
   });
 }
 
@@ -7752,6 +8367,11 @@ function craftingRecipeCatalog() {
   return craftingRecipeCatalogCache;
 }
 
+// The release name of a catalog item (admin-items.json) by id, or "" when the catalog has none; research cards are named from it.
+function catalogItemName(id) {
+  return adminItemMetadata().get(String(id || ""))?.name || "";
+}
+
 export function adminItemMetadata() {
   if (adminItemMetadataCache) return adminItemMetadataCache;
   const metadata = new Map();
@@ -7761,10 +8381,12 @@ export function adminItemMetadata() {
       resolve(process.cwd(), "../../runtime/data/admin-items.json")
     ].find((candidate) => existsSync(candidate)) || resolve(process.cwd(), "runtime/data/admin-items.json");
     const items = JSON.parse(readFileSync(path, "utf8"));
-    for (const item of Array.isArray(items) ? items : []) {
+    const rows = Array.isArray(items) ? items : [];
+    for (const item of rows) {
       const id = String(item.id || "").trim();
       if (!id) continue;
       metadata.set(id, {
+        group: String(item.group || ""),
         name: String(item.name || ""),
         category: String(item.category || ""),
         source: String(item.source || ""),
@@ -7777,6 +8399,14 @@ export function adminItemMetadata() {
           ? item.stackSize
           : null
       });
+    }
+    // A row's grantId is the id the item carries in a player's inventory when it
+    // differs from the catalog id, so an item given by its grantId shows with the
+    // same name and stack data. A row's own id is never taken over by an alias.
+    for (const item of rows) {
+      const grantId = String(item.grantId || "").trim();
+      const id = String(item.id || "").trim();
+      if (grantId && id && !metadata.has(grantId)) metadata.set(grantId, metadata.get(id));
     }
   } catch (error) {
     // Inventory display still works without the optional local catalog
@@ -7878,9 +8508,14 @@ function augmentCompatibilityCatalog() {
     for (const [name, tags] of Object.entries(data.methodItems || {})) {
       if (Array.isArray(tags)) namedItems.set(normalizeAugmentName(name), tags.map(String));
     }
-    augmentCompatibilityCache = { augments: data.augments || {}, namedItems };
+    // Template id -> item tags, for items the display-name table does not cover. The web picker reads the same table.
+    const aliasItems = new Map();
+    for (const [templateId, tags] of Object.entries(data.itemAliases || {})) {
+      if (Array.isArray(tags)) aliasItems.set(normalizeAugmentName(templateId), tags.map(String));
+    }
+    augmentCompatibilityCache = { augments: data.augments || {}, namedItems, aliasItems, equipmentSlots: data.equipmentSlots || {} };
   } catch {
-    augmentCompatibilityCache = { augments: {}, namedItems: new Map() };
+    augmentCompatibilityCache = { augments: {}, namedItems: new Map(), aliasItems: new Map(), equipmentSlots: {} };
   }
   return augmentCompatibilityCache;
 }
@@ -7918,6 +8553,11 @@ export async function playerResearchItems(db, id) {
     )
     select recipe_id from player_recipes`, [player.actorId]);
   const unlockedRecipes = new Set(playerRecipes.rows.map((row) => String(row.recipe_id || "")).filter(Boolean));
+  // The same lock rule the writes use: this character's row, aliases and groups (see researchLock.js).
+  const groupMembers = researchGroupMemberMap();
+  const ownItems = result.rows
+    .filter((row) => row.unlocked_state !== "Missing")
+    .map((row) => ({ ItemKey: row.item_key, UnlockedState: row.unlocked_state }));
   const progressionColumns = await tableExists(db, "building_progression") ? await columnsFor(db, "building_progression") : new Set();
   const buildingProgressionSupported = ["character_id", "learned_building_sets"].every((column) => progressionColumns.has(column));
   const progression = buildingProgressionSupported && player.playerStateId ? await db.query(`
@@ -7929,10 +8569,14 @@ export async function playerResearchItems(db, id) {
   return {
     capabilities: { researchItems: true },
     player,
+    // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
+    tabInfo: researchTabInfo(),
+    tabEntries: researchTabEntries(catalogItemName),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
       const researchPurchased = row.unlocked_state === "Purchased";
+      const researchLocked = Boolean(findResearchLock([row.item_key], { items: ownItems, groupMembers }));
       const unlockMaterialized = unlock.kind === "building"
         ? buildingProgressionSupported && learnedBuildingSets.has(unlock.id)
         : unlock.kind === "recipe"
@@ -7940,9 +8584,11 @@ export async function playerResearchItems(db, id) {
           : true;
       return {
         itemKey: row.item_key,
-        displayName: researchDisplayName(row.item_key),
+        displayName: researchDisplayName(row.item_key, catalogItemName),
         category: researchCategory(row.item_key),
         productGroup: researchProductGroup(row.item_key, researchCategory(row.item_key)),
+        tab: researchTab(row.item_key),
+        stackOf: researchStackOf(row.item_key),
         type: researchType(row.item_key),
         unlockedState: row.unlocked_state || "Unknown",
         isNew: Boolean(row.is_new),
@@ -7952,7 +8598,8 @@ export async function playerResearchItems(db, id) {
         unlockId: unlock.id,
         unlockMaterialized,
         researchPurchased,
-        actionable: Boolean(unlock.id) && (unlock.kind !== "building" || buildingProgressionSupported),
+        locked: researchLocked,
+        actionable: Boolean(unlock.id) && !researchLocked && (unlock.kind !== "building" || buildingProgressionSupported),
         needsRecipeRepair: Boolean(unlock.id && researchPurchased && !unlockMaterialized),
         needsUnlockRepair: Boolean(unlock.id && researchPurchased && !unlockMaterialized),
         unlocked: researchPurchased && unlockMaterialized
@@ -8029,12 +8676,17 @@ export async function playerCustomizationGrantState(db, id) {
     select properties->'CustomizationLibraryActorComponent'->'m_UnlockedCustomizationSerializableList'->'m_UnlockedCustomizationIds' as customizations
     from dune.actors where id = $1`, [player.actorId]);
   const customizations = ownership.rows[0]?.customizations;
-  const owned = Array.isArray(customizations)
-    ? customizations.map((entry) => entry?.m_CustomizationId).filter((itemId) => isDirectCustomizationUnlock({ itemId })) : [];
+  // null when the character has no library at all, or its list has entries but none with a readable id (a save format this
+  // code does not know), so a reader can tell "none unlocked" from "cannot tell"
+  const readable = Array.isArray(customizations)
+    ? customizations.map((entry) => entry?.m_CustomizationId).filter((id) => typeof id === "string" && id !== "") : null;
+  const library = readable && (readable.length > 0 || customizations.length === 0) ? readable : null;
+  const owned = library ? library.filter((itemId) => isDirectCustomizationUnlock({ itemId })) : [];
   return {
     capabilities: { customizationOwnership: false, customizationPending: pendingSupported },
     player,
     owned,
+    library,
     pending
   };
 }
@@ -8082,6 +8734,7 @@ export async function unlockResearchItem(db, id, { itemKey }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
     const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+    refuseGameLockedResearch([safeItemKey], items);
     let alreadyUnlocked = false;
     let found = false;
     const nextItems = items.map((item) => {
@@ -8124,6 +8777,87 @@ export async function unlockResearchItem(db, id, { itemKey }) {
   });
 }
 
+// Unlocks the pieces of one group card of the Water Discipline tab in one transaction: either every piece that can be unlocked is
+// written, or (on any error) nothing is. A piece that is already purchased and materialized, locked by the game, or not in the
+// game data is left as it is and counted. A piece the game keeps locked is named in `skippedLocked`, a list of { key, name }. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
+// Purchased, as the journey path does when a group's recipes are all known (see journeyTechGroups).
+export async function unlockResearchGroup(db, id, { groupKey }) {
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  const safeGroupKey = validateResearchKey(groupKey);
+  const members = researchStackMembers(safeGroupKey);
+  if (!members.length) throw new Error(`Research entry ${safeGroupKey} is not a group card of the Water Discipline tab.`);
+  return db.transaction(async (tx) => {
+    const player = await resolvePlayerMutationTarget(tx, id);
+    requireOfflinePlayer(player, "Research unlocks");
+    const current = await tx.query(`
+      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1 and properties ? 'TechKnowledgePlayerComponent'
+      for update`, [player.actorId]);
+    if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
+    const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+    const known = await scanKnownResearchKeys(tx, [safeGroupKey, ...members]);
+    for (const item of items) if (item?.ItemKey) known.add(item.ItemKey);
+    const groupMembers = researchGroupMemberMap();
+    const lockContext = { items, groupMembers };
+    // A group the game keeps locked is refused as a whole. A single piece the game keeps locked is left out and counted.
+    const groupLock = findResearchLock([safeGroupKey], lockContext);
+    if (groupLock) throw researchLockError(groupLock);
+    const stateOf = new Map(items.filter((item) => item?.ItemKey).map((item) => [item.ItemKey, item.UnlockedState]));
+    const outcome = { unlocked: [], repaired: [], alreadyUnlocked: [], skippedLocked: [], skippedMissing: [] };
+    let nextItems = items;
+    for (const member of members) {
+      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push({ key: member, name: researchDisplayName(member) || member }); continue; }
+      const unlock = linkedResearchUnlock(member);
+      if (!known.has(member) || !unlock.id) { outcome.skippedMissing.push(member); continue; }
+      const materialized = unlock.kind === "building"
+        ? await materializeResearchBuildingUnlock(tx, player.playerStateId, unlock.id, unlock.pieceId)
+        : await materializeResearchCraftingRecipe(tx, player.actorId, unlock.id);
+      const added = unlock.kind === "building" ? materialized.added : materialized.recipeAdded;
+      const wasPurchased = stateOf.get(member) === "Purchased";
+      if (wasPurchased && !added) { outcome.alreadyUnlocked.push(member); continue; }
+      (wasPurchased ? outcome.repaired : outcome.unlocked).push(member);
+      nextItems = markResearchPurchased(nextItems, member).items;
+    }
+    const complete = !outcome.skippedLocked.length && !outcome.skippedMissing.length;
+    const marked = complete ? markResearchPurchased(nextItems, safeGroupKey) : { items: nextItems, changed: false };
+    nextItems = marked.items;
+    const changed = Boolean(outcome.unlocked.length || outcome.repaired.length || marked.changed);
+    if (changed) {
+      await tx.query(`
+        update dune.actors
+        set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+        where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId, JSON.stringify(nextItems)]);
+    }
+    return {
+      ok: true,
+      player,
+      groupKey: safeGroupKey,
+      changed,
+      ...outcome,
+      leftOut: outcome.skippedLocked.length + outcome.skippedMissing.length,
+      groupMarked: marked.changed
+    };
+  });
+}
+
+// items with the entry set to Purchased (appended when the list has no such entry), as grantJourneyTechRecipe writes it.
+function markResearchPurchased(items, key) {
+  let found = false;
+  let changed = false;
+  const next = items.map((item) => {
+    if (item?.ItemKey !== key) return item;
+    found = true;
+    if (item.UnlockedState === "Purchased" && item.bIsNewEntry === false) return item;
+    changed = true;
+    return { ...item, bIsNewEntry: false, UnlockedState: "Purchased" };
+  });
+  if (!found) {
+    changed = true;
+    next.push({ ItemKey: key, bIsNewEntry: false, UnlockedState: "Purchased" });
+  }
+  return { items: changed ? next : items, changed };
+}
 export async function playerJourney(db, id, journeyTagsData = {}) {
   const schema = await journeyIdentitySchema(db);
   await requireCapability(await supportsJourneySchema(db, schema), "Journey data is unavailable for this game database schema.");
@@ -8136,6 +8870,7 @@ export async function playerJourney(db, id, journeyTagsData = {}) {
   const journeyAliases = journeyTagsData?.journey_aliases || {};
   const contractTags = journeyTagsData?.contract_tags || {};
   const contractAliases = journeyTagsData?.contract_aliases || {};
+  const contractTitles = journeyTagsData?.contract_titles || {};
   const taggedNodeIds = Object.keys(tagMap).sort((a, b) => a.localeCompare(b));
   const discovered = await db.query(`
     select story_node_id
@@ -8180,7 +8915,7 @@ export async function playerJourney(db, id, journeyTagsData = {}) {
   const journeyContractRows = knownNodeIds.filter((nodeId) => journeyGroup(nodeId) === "contract").map((nodeId) => journeyNodeRow(nodeId, "Contract", state, tagMap, knownNodeIds, journeyAliases));
   const contractRows = [
     ...journeyContractRows,
-    ...contractNodeIds.map((nodeId) => contractNodeRow(String(nodeId), contractTags, contractAliases, tagState))
+    ...contractNodeIds.map((nodeId) => contractNodeRow(String(nodeId), contractTags, contractAliases, tagState, contractTitles))
   ].sort((a, b) => a.rawName.localeCompare(b.rawName));
   const codexIds = codex.rows.map((row) => row.story_node_id).filter(Boolean);
   const codexRows = codexIds.map((nodeId) => journeyNodeRow(nodeId, "Codex", state, {}, codexIds, journeyAliases));
@@ -8305,58 +9040,128 @@ function portalExchangeOverview(market) {
   };
 }
 
-export async function portalStorage(db, playerControllerId) {
+// A totem is the logical claim. A live claim can own several building rows,
+// so use the same oldest building ID as the Console's Bases tab.
+const PORTAL_OWNED_CLAIMS_SQL = `
+  select a.id actor_id, min(bi.building_id) base_id, a.partition_id,
+         coalesce(a.map, '') map, a.transform, ${BASE_NAME_SQL} name,
+         ${BASE_TYPE_SQL} base_type, count(distinct (bi.building_id, bi.instance_id))::int piece_count
+  from dune.permission_actor_rank par
+  join dune.actors a on a.id = par.permission_actor_id
+  join dune.totems t on t.id = a.id
+  join dune.actor_fgl_entities f on f.actor_id = a.id
+  join dune.building_instances bi on bi.owner_entity_id = f.entity_id
+  join dune.buildings b on b.id = bi.building_id
+  left join dune.permission_actor pa on pa.actor_id = a.id
+  where par.player_id = $1 and par.rank = ${PERMISSION_OWNER_RANK}
+    and a.partition_id > 0 and a.transform is not null
+  group by a.id, a.class, a.partition_id, a.map, a.transform, pa.actor_name`;
+
+async function portalOwnedBases(db, playerControllerId) {
   const result = await db.query(`
-    with owned_containers as (
-      select distinct p.id,
-        coalesce(max(case when pa.actor_name not like '##%' and pa.actor_name <> 'None' then pa.actor_name end)
-          over (partition by p.id), p.building_type) container_name,
-        coalesce(a.map, '') map
-      from dune.placeables p
-      join dune.actors a on a.id=p.id
-      join dune.actor_fgl_entities afe on afe.entity_id=p.owner_entity_id
-      join dune.permission_actor_rank par on par.permission_actor_id=afe.actor_id
-      left join dune.permission_actor pa on pa.actor_id=par.permission_actor_id
-      where par.player_id=$1 and par.rank=1 and p.is_hologram=false
-        and p.owner_entity_id is not null and p.owner_entity_id<>0
+    with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL})
+    select c.base_id::text, c.name, c.base_type, c.partition_id, c.map, c.piece_count,
+           ((c.transform).location).x x, ((c.transform).location).y y, ((c.transform).location).z z,
+           (select count(distinct p.id) from dune.actor_fgl_entities f
+             join dune.placeables p on p.owner_entity_id=f.entity_id
+             join dune.actors a on a.id=p.id and a.partition_id=c.partition_id
+             where f.actor_id=c.actor_id and p.is_hologram=false)::int placeable_count
+    from owned_claims c
+    order by lower(c.name), c.base_id`, [playerControllerId]);
+  return result.rows || [];
+}
+
+const PORTAL_STORAGE_MAX_ROWS = 2000;
+const PORTAL_STORAGE_MAX_BYTES = 400 * 1024;
+
+function portalStorageName(value) {
+  return String(value || "").replace(/^ph[_\s-]+/i, "").replace(/_Placeable$/i, "")
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim().slice(0, 120);
+}
+
+export async function portalStorage(db, playerControllerId, ownerName = "", snapshotBytes = 0) {
+  const storageBytes = snapshotBytes || PORTAL_STORAGE_MAX_BYTES;
+  const rowLimit = snapshotBytes ? Math.ceil(snapshotBytes / 80) : PORTAL_STORAGE_MAX_ROWS;
+  const result = await db.query(`
+    with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL}), owned_containers as (
+      select distinct on (p.id) p.id, p.building_type, pa.actor_name container_name,
+        c.base_id::text, c.name base_name, c.partition_id, coalesce(nullif(a.map, ''), c.map) map
+      from owned_claims c
+      join dune.actor_fgl_entities f on f.actor_id=c.actor_id
+      join dune.placeables p on p.owner_entity_id=f.entity_id and p.is_hologram=false
+      join dune.actors a on a.id=p.id and a.partition_id=c.partition_id
+      left join dune.permission_actor pa on pa.actor_id=p.id
+      where exists (select 1 from dune.inventories inv where inv.actor_id=p.id and inv.max_item_count>=0)
+      order by p.id, c.base_id
     ), item_rows as (
-      select oc.id::text container_id,oc.container_name,oc.map,
-        i.template_id,coalesce(i.quality_level,0)::int quality_level,
-        count(*)::int stack_count,coalesce(sum(i.stack_size),0)::bigint::text quantity
+      select oc.id, lower(i.template_id) template_id, min(i.template_id) original_template_id,
+        coalesce(i.quality_level,0)::int quality_level,
+        count(*)::int stack_count,coalesce(sum(i.stack_size),0)::bigint quantity
       from owned_containers oc
-      join dune.inventories inv on inv.actor_id=oc.id
+      join dune.inventories inv on inv.actor_id=oc.id and inv.max_item_count>=0
       join dune.items i on i.inventory_id=inv.id
-      group by oc.id,oc.container_name,oc.map,i.template_id,i.quality_level
+      where nullif(i.template_id, '') is not null
+      group by oc.id, lower(i.template_id), coalesce(i.quality_level,0)
+    ), container_totals as (
+      select id, count(*)::int item_types, sum(quantity) total_quantity
+      from item_rows group by id
+    ), ranked as (
+      select oc.*, i.template_id, i.original_template_id, i.quality_level, i.stack_count, i.quantity,
+             coalesce(ct.item_types,0) item_types, coalesce(ct.total_quantity,0) container_quantity,
+             row_number() over (partition by oc.id order by i.template_id, i.quality_level) row_in_container
+      from owned_containers oc
+      left join item_rows i on i.id=oc.id
+      left join container_totals ct on ct.id=oc.id
+    ), page as (
+      select * from ranked order by row_in_container, base_id, id, template_id, quality_level limit $2
+    ), totals as (
+      select (select count(*) from item_rows)::int total_item_rows,
+             (select count(*) from owned_containers)::int total_containers,
+             (select coalesce(sum(quantity),0) from item_rows) total_quantity
     )
-    select * from item_rows
-    order by container_name,template_id,quality_level
-    limit 750`, [playerControllerId]);
+    select page.*, page.id::text as container_id, totals.*
+    from totals left join page on true
+    order by row_in_container, base_id, id, template_id, quality_level`, [playerControllerId, rowLimit]);
   const containers = new Map();
+  const items = [];
+  let remainingBytes = storageBytes;
+  const totalItemRows = Number(result.rows?.[0]?.total_item_rows) || 0;
+  const totalContainers = Number(result.rows?.[0]?.total_containers) || 0;
+  const totalQuantity = Number(result.rows?.[0]?.total_quantity) || 0;
+  const itemMetadata = adminItemMetadata();
   for (const row of result.rows || []) {
-    const id = String(row.container_id || "");
-    const container = containers.get(id) || {
-      id,
-      name: String(row.container_name || "Storage"),
-      map: String(row.map || ""),
-      itemTypes: 0,
-      totalQuantity: 0
+    if (!row.container_id) continue;
+    const id = String(row.container_id), existing = containers.get(id);
+    const buildingType = String(row.building_type || "");
+    const typeName = BASE_INVENTORY_TYPES.storage.buildingTypes[buildingType.toLowerCase()] || portalStorageName(buildingType) || "Storage";
+    const container = existing || {
+      id, name: portalCustomActorName(row.container_name).slice(0, 120) || typeName,
+      typeName, map: String(row.map || "").slice(0, 120), partitionId: Number(row.partition_id) || 0,
+      baseId: String(row.base_id), baseName: String(row.base_name || "").slice(0, 120),
+      ownerId: String(playerControllerId), ownerName: String(ownerName || "").slice(0, 120),
+      itemTypes: Number(row.item_types) || 0, totalQuantity: Number(row.container_quantity) || 0
     };
-    container.itemTypes += 1;
-    container.totalQuantity += Number(row.quantity) || 0;
-    containers.set(id, container);
-  }
-  return {
-    truncated: (result.rows || []).length >= 750,
-    containers: [...containers.values()],
-    items: (result.rows || []).map((row) => ({
-      containerId: String(row.container_id || ""),
-      containerName: String(row.container_name || "Storage"),
-      map: String(row.map || ""),
-      templateId: String(row.template_id || ""),
-      qualityLevel: Number(row.quality_level) || 0,
-      stackCount: Number(row.stack_count) || 0,
+    const templateId = String(row.template_id || "");
+    const label = itemMetadata.get(row.original_template_id)?.name;
+    const item = templateId ? {
+      containerId: id, containerName: container.name, map: container.map, templateId,
+      displayName: portalStorageName(label || row.original_template_id || templateId),
+      qualityLevel: Number(row.quality_level) || 0, stackCount: Number(row.stack_count) || 0,
       quantity: Number(row.quantity) || 0
-    }))
+    } : null;
+    const bytes = (existing ? 0 : Buffer.byteLength(JSON.stringify(container)) + 1) +
+      (item ? Buffer.byteLength(JSON.stringify(item)) + 1 : 0);
+    if (bytes > remainingBytes) break;
+    remainingBytes -= bytes;
+    if (!existing) containers.set(id, container);
+    if (item) items.push(item);
+  }
+  const omittedItemRows = totalItemRows - items.length;
+  const omittedContainers = totalContainers - containers.size;
+  return {
+    truncated: omittedItemRows > 0 || omittedContainers > 0,
+    totalItemRows, totalContainers, totalQuantity, omittedItemRows, omittedContainers,
+    containers: [...containers.values()], items
   };
 }
 
@@ -8377,6 +9182,290 @@ export async function portalLandsraad(db, playerControllerId) {
     rewards: overview.rewards,
     contributions: contributions.map((row) => ({ taskId: String(row.taskId || row.task_id || ""), amount: Number(row.amount) || 0 }))
   };
+}
+
+// A guarded section that fails is left out and reported through its capability; the reason goes to the API's error output so a
+// database that is failing can be told from a build that lacks the table.
+function skippedSection(section, error) {
+  console.error(`playerLandsraad: ${section} skipped (${redact(error?.message || "unknown error").slice(0, 200)})`);
+}
+
+// One character's Landsraad standing for the current term (read-only).
+// `id` is the actor id, resolved to the controller id the same way as the other
+// /api/players/:id/* reads; dune.landsraad_task_player_contributions and the
+// house reward tables are keyed by the controller id. Only this character's rows
+// are selected (player_id = $1), so no other player's id or amount is returned.
+// The optional tables and the columns that differ between builds are probed first and
+// degrade to a `capabilities` flag, because the Landsraad tables differ between game
+// builds. The player-keyed reads are each inside a guard: if one of them has a column
+// of another type than expected, that section reports its capability as false instead
+// of failing the whole answer. A character without a controller id has no per-character
+// data, so the per-character capabilities are false for it (not "contributed nothing").
+export async function playerLandsraad(db, id) {
+  if (!(await tableExists(db, "landsraad_decree_term")) || !(await tableExists(db, "landsraad_tasks"))) {
+    // term and tasks are present so a caller can read `tasks` without checking the shape first.
+    return { ...unsupported("landsraad", ["dune.landsraad_decree_term", "dune.landsraad_tasks"]), term: null, tasks: [] };
+  }
+  const player = await resolvePlayerTargetCached(db, id);
+  const controllerId = Number(player.controllerId) || 0;
+  const taskColumns = await columnsFor(db, "landsraad_tasks");
+  const hasFactions = await tableExists(db, "factions");
+  const termColumns = await columnsFor(db, "landsraad_decree_term");
+
+  const termResult = await db.query(`
+    select t.term_id::text as term_id,
+           ${termColumns.has("start_time") ? "t.start_time::text" : "null"} as start_time,
+           ${termColumns.has("end_time") ? "t.end_time::text" : "null"} as end_time
+    from dune.landsraad_decree_term t
+    order by t.term_id desc
+    limit 1`);
+  const term = termResult.rows[0] || null;
+  const capabilities = {
+    landsraad: true,
+    playerContributions: false,
+    rewardTiers: false,
+    pendingRewards: false,
+    oneTimeRewards: false
+  };
+  const result = {
+    capabilities,
+    player: { actorId: player.actorId },
+    term: term ? { termId: term.term_id, startTime: term.start_time || null, endTime: term.end_time || null } : null,
+    tasks: []
+  };
+  if (!term) return result;
+
+  const taskRows = (await db.query(`
+    select t.id::text as task_id,
+           ${taskColumns.has("board_index") ? "coalesce(t.board_index, 0)::int" : "0"} as board_index,
+           ${taskColumns.has("house_name") ? "coalesce(t.house_name, '')" : "''"} as house_name,
+           ${taskColumns.has("goal_amount") ? "coalesce(t.goal_amount, 0)::int" : "0"} as goal_amount,
+           ${taskColumns.has("completed") ? "coalesce(t.completed, false)" : "false"} as completed,
+           ${taskColumns.has("winning_faction_id") && hasFactions ? "coalesce(wf.name, '')" : "''"} as winning_faction
+    from dune.landsraad_tasks t
+    ${taskColumns.has("winning_faction_id") && hasFactions ? "left join dune.factions wf on wf.id = t.winning_faction_id" : ""}
+    where t.term_id = $1
+    order by ${taskColumns.has("board_index") ? "coalesce(t.board_index, 0)" : "t.id"}, t.id`, [term.term_id])).rows;
+
+  // Without a controller id the character has no per-character rows, which is not the same as having contributed
+  // nothing: playerContributions stays false and the contribution is reported as 0.
+  const contributions = new Map();
+  if (controllerId > 0 && await tableExists(db, "landsraad_task_player_contributions")) {
+    const columns = await columnsFor(db, "landsraad_task_player_contributions");
+    if (["player_id", "task_id", "amount"].every((column) => columns.has(column))) {
+      try {
+        // The column is cast before it is summed, so a single-precision column is not rounded by the sum (raw contribution points).
+        const rows = (await db.query(`
+          select pc.task_id::text as task_id, coalesce(sum(pc.amount::float8), 0)::float8 as amount
+          from dune.landsraad_task_player_contributions pc
+          join dune.landsraad_tasks t on t.id = pc.task_id
+          where pc.player_id = $1 and t.term_id = $2
+          group by pc.task_id`, [controllerId, term.term_id])).rows;
+        for (const row of rows) contributions.set(String(row.task_id), Number(row.amount) || 0);
+        capabilities.playerContributions = true;
+      } catch (error) {
+        skippedSection("contributions", error);
+        contributions.clear();
+      }
+    }
+  }
+
+  const tiersByTask = new Map();
+  if (await tableExists(db, "landsraad_task_rewards")) {
+    const columns = await columnsFor(db, "landsraad_task_rewards");
+    if (["task_id", "threshold", "template_id", "amount"].every((column) => columns.has(column))) {
+      try {
+        const rows = (await db.query(`
+          select r.task_id::text as task_id,
+                 r.threshold::int as threshold,
+                 coalesce(r.template_id, '') as template_id,
+                 coalesce(r.amount, 0)::int as amount
+          from dune.landsraad_task_rewards r
+          join dune.landsraad_tasks t on t.id = r.task_id
+          where t.term_id = $1
+          order by r.task_id, r.threshold`, [term.term_id])).rows;
+        for (const row of rows) {
+          const key = String(row.task_id);
+          if (!tiersByTask.has(key)) tiersByTask.set(key, []);
+          tiersByTask.get(key).push({ threshold: Number(row.threshold) || 0, templateId: String(row.template_id || ""), amount: Number(row.amount) || 0 });
+        }
+        capabilities.rewardTiers = true;
+      } catch (error) {
+        skippedSection("reward tiers", error);
+        tiersByTask.clear();
+      }
+    }
+  }
+
+  // Pending rewards are the house reward rows still waiting for this character
+  // (the game sets amount to 0 once they are collected). Needs a player_id column
+  // to be able to restrict the answer to this one character, and a controller id.
+  const pendingByHouse = new Map();
+  if (await tableExists(db, "landsraad_house_rewards")) {
+    const columns = await columnsFor(db, "landsraad_house_rewards");
+    if (controllerId > 0 && ["player_id", "house_name", "template_id", "amount"].every((column) => columns.has(column))) {
+      capabilities.pendingRewards = true;
+      try {
+        const rows = (await db.query(`
+          select coalesce(house_name, '') as house_name,
+                 coalesce(template_id, '') as template_id,
+                 coalesce(amount, 0)::int as amount,
+                 ${columns.has("last_updated") ? "last_updated::text" : "null"} as last_updated
+          from dune.landsraad_house_rewards
+          where player_id = $1 and coalesce(amount, 0) > 0
+          order by house_name, template_id`, [controllerId])).rows;
+        for (const row of rows) {
+          const key = String(row.house_name);
+          if (!pendingByHouse.has(key)) pendingByHouse.set(key, []);
+          pendingByHouse.get(key).push({ templateId: String(row.template_id || ""), amount: Number(row.amount) || 0, lastUpdated: row.last_updated || null });
+        }
+      } catch (error) {
+        skippedSection("pending rewards", error);
+        capabilities.pendingRewards = false;
+        pendingByHouse.clear();
+      }
+    }
+  }
+
+  // One-time house swatches. Two sources, because the game does not use them the
+  // same way on every install (on some installs
+  // landsraad_player_one_time_house_rewards stays empty while the swatch shows up
+  // in landsraad_house_rewards):
+  //  - landsraad_player_one_time_house_rewards: a row per (character, house) once awarded.
+  //  - landsraad_house_rewards: the row whose template is the house's swatch template in
+  //    landsraad_one_time_house_rewards; amount > 0 is delivered but not collected, 0 is collected.
+  // A source that exists but cannot be read leaves the status unknown (null), never "none".
+  const swatchByHouse = new Map();
+  const swatchConfigByHouse = new Map();
+  const swatchStateByHouse = new Map();
+  const swatchTemplatesByHouse = new Map();
+  let swatchTableUsable = false;
+  let swatchStateUsable = false;
+  let swatchTableExists = false;
+  let swatchConfigExists = false;
+  let swatchDefinitionOk = false;
+  if (await tableExists(db, "landsraad_player_one_time_house_rewards")) {
+    swatchTableExists = true;
+    const columns = await columnsFor(db, "landsraad_player_one_time_house_rewards");
+    if (controllerId > 0 && ["player_id", "house_name"].every((column) => columns.has(column))) {
+      swatchTableUsable = true;
+      try {
+        const rows = (await db.query(`
+          select coalesce(house_name, '') as house_name,
+                 ${columns.has("term_id") ? "max(term_id)::text" : "null"} as term_id
+          from dune.landsraad_player_one_time_house_rewards
+          where player_id = $1
+          group by house_name`, [controllerId])).rows;
+        for (const row of rows) swatchByHouse.set(String(row.house_name), row.term_id ?? null);
+      } catch (error) {
+        skippedSection("one-time swatch table", error);
+        swatchTableUsable = false;
+        swatchByHouse.clear();
+      }
+    }
+  }
+  if (await tableExists(db, "landsraad_one_time_house_rewards")) {
+    swatchConfigExists = true;
+    const configColumns = await columnsFor(db, "landsraad_one_time_house_rewards");
+    if (["house_name", "template_id", "threshold", "amount"].every((column) => configColumns.has(column))) {
+      try {
+        // Ordered so a house that ever has more than one swatch row always reports the same one (the lowest threshold).
+        const rows = (await db.query(`
+          select coalesce(house_name, '') as house_name,
+                 coalesce(template_id, '') as template_id,
+                 coalesce(threshold, 0)::int as threshold,
+                 coalesce(amount, 0)::int as amount
+          from dune.landsraad_one_time_house_rewards
+          order by house_name, threshold, template_id`)).rows;
+        for (const row of rows) {
+          const house = String(row.house_name);
+          if (!swatchConfigByHouse.has(house)) {
+            swatchConfigByHouse.set(house, { templateId: String(row.template_id), threshold: Number(row.threshold) || 0, amount: Number(row.amount) || 0 });
+          }
+        }
+        swatchDefinitionOk = true;
+      } catch (error) {
+        skippedSection("swatch definition", error);
+        swatchConfigByHouse.clear();
+      }
+    }
+    // capabilities.pendingRewards already proved landsraad_house_rewards has the columns used below (and that there is a controller id).
+    // The join only needs the house and template columns, so it still runs when the rest of the definition cannot be read; the
+    // templates it returns keep the swatch row out of pendingRewards even then.
+    if (capabilities.pendingRewards && ["house_name", "template_id"].every((column) => configColumns.has(column))) {
+      try {
+        const states = (await db.query(`
+          select coalesce(hr.house_name, '') as house_name,
+                 coalesce(hr.template_id, '') as template_id,
+                 coalesce(hr.amount, 0)::int as amount
+          from dune.landsraad_house_rewards hr
+          join dune.landsraad_one_time_house_rewards o
+            on o.house_name = hr.house_name and o.template_id = hr.template_id
+          where hr.player_id = $1`, [controllerId])).rows;
+        for (const row of states) {
+          const house = String(row.house_name);
+          if (!swatchTemplatesByHouse.has(house)) swatchTemplatesByHouse.set(house, new Set());
+          swatchTemplatesByHouse.get(house).add(String(row.template_id));
+          // A pending row wins over a collected one if the house ever has both.
+          if ((Number(row.amount) || 0) > 0) swatchStateByHouse.set(house, "pending");
+          else if (!swatchStateByHouse.has(house)) swatchStateByHouse.set(house, "collected");
+        }
+        swatchStateUsable = true;
+      } catch (error) {
+        skippedSection("swatch state", error);
+        swatchStateByHouse.clear();
+        swatchTemplatesByHouse.clear();
+      }
+    }
+    // Neither the definition nor the state could be read: the swatch template is unknown, so the swatch row cannot be told
+    // from a real pending reward. Report pending rewards as not read rather than count the swatch as one.
+    if (!swatchDefinitionOk && !swatchStateUsable && capabilities.pendingRewards) {
+      skippedSection("pending rewards", new Error("swatch template unknown"));
+      capabilities.pendingRewards = false;
+      pendingByHouse.clear();
+    }
+  }
+  capabilities.oneTimeRewards = swatchTableUsable || swatchStateUsable;
+  // "none" is only an answer when every source that exists on this build was read; otherwise the swatch may be held and the
+  // status is unknown.
+  const swatchDeterminable = capabilities.oneTimeRewards
+    && !(swatchTableExists && !swatchTableUsable)
+    && !(swatchConfigExists && (!swatchStateUsable || !swatchDefinitionOk));
+
+  result.tasks = taskRows.map((task) => {
+    const taskId = String(task.task_id);
+    const contribution = contributions.get(taskId) || 0;
+    const houseName = String(task.house_name || "");
+    const swatchTemplates = new Set(swatchTemplatesByHouse.get(houseName) || []);
+    if (swatchConfigByHouse.get(houseName)) swatchTemplates.add(swatchConfigByHouse.get(houseName).templateId);
+    const held = swatchByHouse.has(houseName) || swatchStateByHouse.has(houseName);
+    return {
+      taskId,
+      boardIndex: Number(task.board_index) || 0,
+      houseName,
+      displayName: houseName.replace(/^DA_House/, ""),
+      goalAmount: Number(task.goal_amount) || 0,
+      completed: task.completed === true,
+      winningFaction: String(task.winning_faction || ""),
+      contribution,
+      tiers: (tiersByTask.get(taskId) || []).map((tier) => ({ ...tier, reached: contribution >= tier.threshold })),
+      // The house's one-time swatch row is reported through the oneTimeSwatch* fields only, so a consumer
+      // that adds up pendingRewards does not count it twice.
+      pendingRewards: (pendingByHouse.get(houseName) || []).filter((reward) => !swatchTemplates.has(reward.templateId)),
+      oneTimeSwatch: swatchConfigByHouse.get(houseName) || null,
+      // "pending" (delivered, not collected), "collected" (a reward row with amount 0, or the one-time
+      // table records the house for this character and no reward row is waiting) or "none" (every source
+      // that exists was read and held nothing). null when the swatch cannot be determined: neither source
+      // exists, the character has no controller, or a source or the swatch definition could not be read.
+      oneTimeSwatchStatus: swatchStateByHouse.get(houseName)
+        || (swatchByHouse.has(houseName) ? "collected" : (swatchDeterminable ? "none" : null)),
+      // Awarded to this character: a one-time row exists or the swatch row is
+      // pending/collected. false when determinable and absent; null when it cannot be determined.
+      oneTimeSwatchHeld: held ? true : (swatchDeterminable ? false : null),
+      oneTimeSwatchTermId: swatchTableUsable ? (swatchByHouse.get(houseName) ?? null) : null
+    };
+  });
+  return result;
 }
 
 function portalHomeSietch(identity, configuredNames = {}) {
@@ -8481,29 +9570,25 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
   for (const identity of matched) {
     const actorId = Number(identity.actor_id);
     const controllerId = Number(identity.controller_id);
-    const [currency, factions, specs, crafting, research, journeys, bases, intel, keystones, blueprints, vehicles, guild, storage, landsraad] = await Promise.all([
+    const [currency, factions, specs, crafting, research, journeys, bases, intel, keystones, blueprints, vehicles, guild, storage, landsraad, ice] = await Promise.all([
       playerCurrency(db, actorId).catch(() => ({ rows: [] })),
       playerFactions(db, actorId).catch(() => ({ rows: [] })),
       playerSpecs(db, actorId).catch(() => ({ rows: [], skillModules: [] })),
       playerCraftingRecipes(db, actorId).catch(() => ({ rows: [] })),
       playerResearchItems(db, actorId).catch(() => ({ rows: [] })),
       playerJourney(db, actorId, journeyTagsData).catch(() => ({ rows: {} })),
-      // includeGenerators: false — portalGeneratorFuel is called below for just
-      // this player's bases, so letting listBases resolve it for all 200 would
-      // run the same CTE twice per identity.
-      listBases(db, { pageSize: 200, includeGenerators: false }).catch(() => ({ rows: [] })),
+      portalOwnedBases(db, identity.controller_id).catch(() => []),
       db.query(`select coalesce((properties->'TechKnowledgePlayerComponent'->>'m_TechKnowledgePoints')::bigint,0)::text intel from dune.actors where id=$1`, [actorId]).catch(() => ({ rows: [] })),
       db.query(`select keystone_id::text from dune.purchased_specialization_keystones where player_id=$1 order by keystone_id`, [controllerId]).catch(() => ({ rows: [] })),
       db.query(`select id::text,item_id::text,building_blueprint_map from dune.building_blueprints where player_id=$1 order by id`, [controllerId]).catch(() => ({ rows: [] })),
       portalVehicles(db, [actorId, controllerId, Number(identity.account_id)]).catch(() => ({ rows: [] })),
       portalGuild(db, identity).catch(() => null),
-      portalStorage(db, controllerId).catch(() => ({ containers: [], items: [], truncated: false })),
-      portalLandsraad(db, controllerId).catch(() => null)
+      portalStorage(db, identity.controller_id, identity.character_name, portalContext.snapshotBytes).catch(() => ({ containers: [], items: [], available: false })),
+      portalLandsraad(db, controllerId).catch(() => null),
+      portalContext.includeProcessedIce ? playerProcessedIceTotal(db, actorId).catch(() => null) : null
     ]);
     const leader = leaders.get(String(actorId)) || {};
-    const baseRows = (bases.rows || []).filter((base) =>
-      base.owner_name === identity.character_name ||
-      (base.shared_with || []).some((entry) => entry.name === identity.character_name));
+    const baseRows = bases;
     const fuelByBase = await portalGeneratorFuel(db, baseRows.map((base) => base.base_id)).catch(() => new Map());
     const waterByBase = new Map(await Promise.all(baseRows.map(async (base) => {
       const water = await baseWater(db, base.base_id).catch(() => ({
@@ -8540,6 +9625,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
         wallet: {
           solaris: Number(solaris) || 0,
           intel: Number(intel.rows[0]?.intel) || 0,
+          ...(ice?.capabilities?.processedIce === true && Number.isSafeInteger(ice.total) && ice.total >= 0
+            ? { processedIce: ice.total } : {}),
           factionReputation: (factions.rows || []).map((row) => ({
             faction: row.faction_name || `Faction ${row.faction_id}`,
             reputation: Number(row.reputation_amount) || 0
@@ -8555,8 +9642,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
           skills: skillModules,
           research: unlockedResearch.map((row) => ({ id: row.itemKey || "", name: row.displayName || row.itemKey || "Research" })),
           schematics: unlockedCrafting.map((row) => ({ id: row.recipeId || "", name: row.displayName || row.recipeId || "Schematic" })),
-          missingResearch: (research.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.itemKey || "", name: row.displayName || row.itemKey || "Research" })).slice(0, 500),
-          missingSchematics: (crafting.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.recipeId || "", name: row.displayName || row.recipeId || "Schematic" })).slice(0, 500),
+          missingResearch: (research.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.itemKey || "", name: row.displayName || row.itemKey || "Research" })).slice(0, portalContext.snapshotBytes ? undefined : 500),
+          missingSchematics: (crafting.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.recipeId || "", name: row.displayName || row.recipeId || "Schematic" })).slice(0, portalContext.snapshotBytes ? undefined : 500),
           blueprints: blueprints.rows.map((row) => ({ id: row.id, itemId: row.item_id, map: row.building_blueprint_map || "" }))
         },
         journeys: {
@@ -8567,7 +9654,7 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
         vehicles: vehicles.rows,
         bases: baseRows.map((base) => ({
           id: base.base_id, name: base.name, type: base.base_type,
-          ownership: base.owner_name === identity.character_name ? "Owned" : "Shared",
+          ownership: "Owned", ownerId: String(identity.controller_id), ownerName: identity.character_name || "",
           pieceCount: Number(base.piece_count || 0),
           placeableCount: Number(base.placeable_count || 0),
           buildingCount: Number(base.piece_count || 0) + Number(base.placeable_count || 0),
@@ -8727,22 +9814,30 @@ const VEHICLE_MODULE_KNOWN_MAXIMA_SQL = `known_template_maxima(template_id, max_
     ('ornithoptermediumgenerator_6'::text, 2000::numeric)
 )`;
 
+// The 1.6 save schema adds quality_level. Older servers still have ungraded
+// modules, which share the baseline durability of grade zero.
+const VEHICLE_MODULE_GRADE_SQL = `coalesce((to_jsonb(vm)->>'quality_level')::integer, 0)`;
+
 const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw as (
-  select vm.id, vm.vehicle_id, vm.template_id,
+  select vm.id, vm.vehicle_id, vm.template_id, ${VEHICLE_MODULE_GRADE_SQL} as grade,
     (vm.stats->'FVehicleModuleDurabilityStats'->1->>'CurrentDurability')::numeric own_current,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'DecayedMaxDurability')::numeric, 0) own_decayed,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'MaxDurability')::numeric, 0) own_max,
-    known.max_durability known_max
+    known.max_durability known_max,
+    jsonb_build_object(
+      'FAugmentedItemStats', vm.stats->'FAugmentedItemStats',
+      'FCustomizationStats', vm.stats->'FCustomizationStats'
+    ) augment_stats
   from dune.vehicle_modules vm
-  left join known_template_maxima known on known.template_id=lower(vm.template_id)
+  left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
 ), module_observed as (
   select module_raw.*,
-    count(own_current) over(partition by template_id)::int current_samples,
-    max(own_current) over(partition by template_id) observed_max
+    count(own_current) over(partition by template_id, grade)::int current_samples,
+    max(own_current) over(partition by template_id, grade) observed_max
   from module_raw
 ), module_durability as (
   select id, vehicle_id, template_id,
-    own_current current_durability,
+    own_current current_durability, augment_stats,
     coalesce(known_max, own_max, own_decayed,
       case when current_samples >= 2 then observed_max else null end) max_durability,
     case
@@ -8798,7 +9893,7 @@ const VEHICLE_STATUS_FILTERS = {
 // and the listBases shared-with lateral (resolved only on the paged rows).
 // `status` defaults to "all" so the player-scoped list and existing API
 // callers are unchanged.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all" } = {}) {
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", canEditAugments = false } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -8820,6 +9915,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
   // on recovered_vehicles / backup_vehicles (character_id -> player_state.id).
   // Probed by column so an older schema omits the fallback.
   const storedOwnerSql = [];
+  const storedOwnerTables = [];
   let storedDetailSql = "null::timestamptz as stored_at, null::text as stored_reason";
   if ((await columnsFor(db, "player_state")).has("id")) {
     for (const table of ["recovered_vehicles", "backup_vehicles"]) {
@@ -8830,6 +9926,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           (select sv.reason::text from dune.recovered_vehicles sv where sv.vehicle_id=vc.id limit 1) as stored_reason`;
       }
       if (!columns.has("vehicle_id") || !columns.has("character_id")) continue;
+      storedOwnerTables.push(table);
       storedOwnerSql.push(`,
             (select ps.character_name
                from dune.${table} sv
@@ -8863,13 +9960,26 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           from dune.permission_actor_rank par
           where par.permission_actor_id=vc.id and par.player_id=$${controllerParam}
         ) viewer on true`;
+    // A vehicle in Vehicle Backup or Stored for Recovery has its roster cleared by the
+    // game; its owner lives only in recovered_vehicles / backup_vehicles (character_id ->
+    // player_state.id), and actors.owner_account_id can be null too. Without this match
+    // the player's own stored vehicles never reach the player-scoped list.
+    let storedMatch = "";
+    if (player.playerStateId > 0 && storedOwnerTables.length) {
+      values.push(player.playerStateId);
+      const stateParam = values.length;
+      storedMatch = storedOwnerTables
+        .map((table) => `exists (select 1 from dune.${table} sv where sv.vehicle_id=vc.id and sv.character_id=$${stateParam})`)
+        .join(" or ");
+    }
+    const storedOr = storedMatch ? ` or ${storedMatch}` : "";
     filters.push(access === "owner"
-      ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1)`
+      ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr})`
       : access === "coowner"
         ? `(vc.owner_account_id is distinct from $${accountParam} and viewer.rank=2)`
-        : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null)`);
+        : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null${storedOr})`);
     relationshipSql = `case
-            when vc.owner_account_id=$${accountParam} or viewer.rank=1 then 'Owner'
+            when vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr} then 'Owner'
             when viewer.rank=2 then 'Co-Owner'
             when viewer.rank=3 then 'Associate'
             when viewer.rank is not null then 'Rank ' || viewer.rank::text
@@ -8930,7 +10040,9 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           ((vc.transform).location).y::numeric y,
           ((vc.transform).location).z::numeric z,
           coalesce(jsonb_agg(jsonb_build_object(
+            'id', md.id::text,
             'templateId', md.template_id,
+            'augmentStats', md.augment_stats,
             'condition', md.current_durability,
             'maxCondition', md.max_durability,
             'maxInferred', md.max_inferred,
@@ -8994,10 +10106,16 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           rank: entry.rank,
           label: permissionRankLabel(entry.rank)
         })),
-        modules: (row.modules || []).map((module) => ({
+        modules: (row.modules || []).map(({ augmentStats, ...module }) => ({
           ...module,
           name: portalVehicleModuleName(module.templateId),
-          isStorage: isVehicleStorageModule(module.templateId)
+          isStorage: isVehicleStorageModule(module.templateId),
+          ...(canEditAugments && row.lifecycle_state === "Default" && row.owner && Number(row.partition_id) > 0
+            && equipmentAugmentProfile(module.templateId)?.kind === "vehiclePsu" ? { canEditAugments: true } : {}),
+          augments: extractAugmentIdsFromStats(augmentStats).map((id) => ({
+            id,
+            name: adminItemMetadata().get(id)?.name || id
+          }))
         }))
       }));
     await attachVehicleRegions(db, rows);
@@ -9652,7 +10770,11 @@ const FUEL_BURN_SECONDS = {
   windtrapfilter1: 3 * 60 * 60,
   windtrapfilter2: 8 * 60 * 60,
   windtrapfilter3: 12 * 60 * 60,
-  windtrapfilter4: 24 * 60 * 60
+  windtrapfilter4: 24 * 60 * 60,
+  // 1.6.0, not measured: SolidFuelStats.BurnTime in DT_ItemTableSolidFuel from
+  // the public test client. That table matches every measured value above.
+  isotopefuel: 2 * 60 * 60,
+  processedice: 2.5
 };
 
 // Funcom's 1.4.10.2 hotfix applies a temporary 2x uptime multiplier to
@@ -9705,6 +10827,20 @@ const GENERATOR_TYPES = {
     buildingTypes: ["spicegenerator_placeable"],
     refill: { templateId: "SpicedFuelCell", stackSize: 499, maxStacks: 1, totalCap: 499 }
   },
+  // 1.6.0, from the public test client: BP_IsotopeGenerator_Placeable has the
+  // same 5-slot / 100-volume inventory as the fuel generator, but Isotope Fuel
+  // is volume 0.27, so 370 units should fill it. No refill until a 1.6.0 server
+  // confirms that: it is listed but never written. Both building_type spellings
+  // are listed, as for the 1.6.0 entries in BASE_INVENTORY_TYPES. The 2026
+  // uptime event ended before it existed, so the event never covers it.
+  isotope: {
+    name: "Isotope Generator",
+    fuelName: "Isotope Fuel",
+    fuels: ["isotopefuel"],
+    buildingTypes: ["isotopegenerator_placeable", "c4isotopegenerator_placeable"],
+    uptimeEvent: false,
+    refill: null
+  },
   windTurbineOmni: {
     name: "Omnidirectional Wind Turbine",
     fuelName: "Low-grade Lubricant",
@@ -9755,10 +10891,23 @@ const GENERATOR_TYPES = {
     windtrap: true,
     volumeCap: 5,
     refill: { templateId: "WindTrapFilter4", stackSize: 5, maxStacks: 1, totalCap: 5 }
+  },
+  // 1.6.0, from the public test client. Burns Processed Ice to speed up
+  // refineries and draws 400 power, so like a windtrap it stays out of the
+  // base-level generator totals. Its 5 slots / volume 25 should hold 25,000 ice
+  // (17h 21m), but no refill until a 1.6.0 server confirms that.
+  coolingSystem: {
+    name: "Industrial Cooling System",
+    fuelName: "Processed Ice",
+    fuels: ["processedice"],
+    buildingTypes: ["supercooler_placeable", "c4supercooler_placeable"],
+    uptimeEvent: false,
+    consumer: true,
+    refill: null
   }
 };
 
-const GENERATOR_TYPE_ORDER = ["fuel", "spice", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"];
+const GENERATOR_TYPE_ORDER = ["fuel", "spice", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap", "coolingSystem"];
 
 // Flattened (generator_type, template_id) pairs and (template_id, seconds) pairs,
 // shaped for unnest() so the query never interpolates a fuel name.
@@ -9791,6 +10940,8 @@ function refillCaps(repoRoot) {
   const caps = {};
   for (const type of GENERATOR_TYPE_ORDER) {
     const defaults = GENERATOR_TYPES[type].refill;
+    // No shipped cap means no refill, and an override cannot enable one.
+    if (!defaults) continue;
     const merged = { ...defaults, ...(overrides[type] || {}) };
     merged.templateId = defaults.templateId;
     merged.stackSize = clampInt(merged.stackSize, defaults.stackSize, 1, 10000);
@@ -9800,6 +10951,15 @@ function refillCaps(repoRoot) {
     caps[type] = merged;
   }
   return caps;
+}
+
+// The shipped full-load fuel cap of a generator type, or null when none is shipped
+// (so a refill cannot write it and a capacity cannot be claimed). Operator overrides
+// in runtime/data/generator-refill-caps.json are a refill setting, not the device's
+// capacity, and are not applied here.
+function generatorTypeFuelCap(type) {
+  const cap = GENERATOR_TYPES[type]?.refill?.totalCap;
+  return Number.isFinite(cap) && cap > 0 ? cap : null;
 }
 
 export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}) {
@@ -9905,11 +11065,17 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
       fuelCells: Number(row.fuel_cells) || 0,
       generatorCount: Number(row.generator_count) || 0,
       runtimeSeconds: typeRuntimeSeconds || 0,
-      unstockedCount: Number(row.unstocked_count) || 0
+      unstockedCount: Number(row.unstocked_count) || 0,
+      // How much the devices of this type could hold: the shipped full-load cap
+      // (what a refill writes) times the device count. null when the type has no
+      // shipped cap (isotope generator: not yet confirmed on a 1.6.0 server).
+      fuelCapacity: generatorTypeFuelCap(type) === null ? null : generatorTypeFuelCap(type) * (Number(row.generator_count) || 0)
     };
     const current = byBase.get(baseId) || {
       fuelCells: 0,
       generatorCount: 0,
+      fuelCapacity: 0,
+      fuelCapacityComplete: true,
       windtrapCount: 0,
       runtimeSeconds: null,
       unstockedCount: 0,
@@ -9918,10 +11084,10 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
       uptimeEventEndsAt: uptimePolicy.endsAt,
       generators: []
     };
-    // Windtraps get their own card (generators[]) and count, but stay out of
-    // the base-level power totals below.
-    if (GENERATOR_TYPES[type].windtrap) {
-      current.windtrapCount += detail.generatorCount;
+    // Windtraps and cooling systems get their own card (generators[]), but stay
+    // out of the base-level power totals below.
+    if (GENERATOR_TYPES[type].windtrap || GENERATOR_TYPES[type].consumer) {
+      if (GENERATOR_TYPES[type].windtrap) current.windtrapCount += detail.generatorCount;
       current.generators.push(detail);
       current.generators.sort((left, right) =>
         GENERATOR_TYPE_ORDER.indexOf(left.type) - GENERATOR_TYPE_ORDER.indexOf(right.type));
@@ -9930,6 +11096,8 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
     }
     current.fuelCells += detail.fuelCells;
     current.generatorCount += detail.generatorCount;
+    if (detail.fuelCapacity === null) current.fuelCapacityComplete = false;
+    else current.fuelCapacity += detail.fuelCapacity;
     current.unstockedCount += detail.unstockedCount;
     if (typeRuntimeSeconds != null) {
       current.runtimeSeconds = current.runtimeSeconds == null
@@ -10009,7 +11177,7 @@ export async function completeJourneyNode(db, id, { nodeId }, journeyTagsData = 
       const removed = await applyDirectJourneyTags(tx, player, removeTags, "remove", schema.tagIdColumn, tagIdentityId);
       const changedTags = [...tagResult.changedTags, ...removed.changedTags];
       if (changedTags.length) await changeJourneyCard(tx, player, schema, null, true, changedTags);
-      const skillsGranted = await mutateContractSkills(tx, player.actorId, skills, "add");
+      const skillsGranted = await grantContractSkills(tx, player.actorId, skills);
       const dismissedContracts = await dismissActiveContracts(tx, player.actorId, contractShortNames(safeNodeId, journeyTagsData));
       const trackedContractCleared = await clearDanglingTrackedContract(tx, player.actorId);
       return { ok: true, player, nodeId: safeNodeId, updatedRows: 0, tagsApplied: tags.length, tagsRemoved: removeTags.length,
@@ -10053,12 +11221,14 @@ export async function resetJourneyNode(db, id, { nodeId }, journeyTagsData = {})
     const tagIdentityId = playerJourneyIdentity(player, schema.tagIdColumn);
     if (isContractNode(safeNodeId, journeyTagsData)) {
       const tags = contractTagsForNode(safeNodeId, journeyTagsData);
-      const skills = catalogStrings(journeyTagsData?.contract_skill_grants?.[safeNodeId]);
       const removed = await applyDirectJourneyTags(tx, player, tags, "remove", schema.tagIdColumn, tagIdentityId);
       if (removed.changedTags.length) await changeJourneyCard(tx, player, schema, null, false, removed.changedTags);
-      const skillsRemoved = await mutateContractSkills(tx, player.actorId, skills, "remove");
-      return { ok: true, player, nodeId: safeNodeId, updatedRows: 0, tagsRemoved: tags.length, skillsRemoved, contract: true,
-        message: "Contract flags were reset for the next login. A contract item already consumed by completion is not recreated." };
+      // A skill can predate this contract or be shared with another one. Its rank cannot establish its source.
+      const tagsRemoved = removed.changedTags.length;
+      return { ok: true, player, nodeId: safeNodeId, updatedRows: 0, tagsRemoved, skillsRemoved: 0, contract: true,
+        message: tagsRemoved
+          ? "Contract progress was reset for the next login. Learned skills are kept. Consumed contract items are not restored."
+          : "No contract progress to reset." };
     }
     if (Object.hasOwn(journeyCards, safeNodeId)) return changeJourneyCard(tx, player, schema, safeNodeId, false);
     const journeyIdColumn = quoteIdentifier(schema.journeyIdColumn);
@@ -10137,7 +11307,7 @@ export async function updateInventoryItem(db, playerId, itemId, values) {
   return db.transaction(async (tx) => {
     const player = await resolvePlayerMutationTarget(tx, playerId);
     const owned = await tx.query(`
-      select i.id, i.stats
+      select i.id, i.template_id, i.quality_level, i.stats
       from dune.items i
       join dune.inventories inv on inv.id = i.inventory_id
       where i.id = $1 and inv.actor_id = $2
@@ -10145,23 +11315,31 @@ export async function updateInventoryItem(db, playerId, itemId, values) {
     if (!owned.rows[0]) throw new Error("Inventory item was not found in the selected player's directly-owned inventory");
 
     const hasCurrent = Object.prototype.hasOwnProperty.call(nextValues, "current_durability") && nextValues.current_durability !== null && nextValues.current_durability !== "";
+    // An unchanged value writes nothing into the stats (so a no-durability item never gains CurrentDurability 0).
     if (hasCurrent) {
-      const stats = owned.rows[0].stats || {};
-      const durability = { ...(stats.FItemStackAndDurabilityStats?.[1] || {}) };
-      const maxDurability = Number(durability.MaxDurability);
-      const storedMaxValue = Number.isFinite(maxDurability) && maxDurability !== 0
-        ? durability.MaxDurability
-        : durability.DecayedMaxDurability;
-      const storedMax = numberParam(storedMaxValue, "stored max durability", 0);
-      const nextCurrent = numberParam(nextValues.current_durability, "current durability", 0, storedMax);
-      durability.CurrentDurability = nextCurrent;
-      nextValues.stats = { ...stats, FItemStackAndDurabilityStats: [stats.FItemStackAndDurabilityStats?.[0] || [], durability] };
+      const item = owned.rows[0];
+      const stats = item.stats || {};
+      const durability = durabilityRecordOf(stats);
+      const storedMax = Number(durability.MaxDurability) || Number(durability.DecayedMaxDurability) || 0;
+      const held = Number(durability.CurrentDurability ?? storedMax);
+      const requested = nextValues.current_durability;
+      if ((typeof requested !== "number" && typeof requested !== "string") || !String(requested).trim() || !Number.isFinite(Number(requested))) {
+        throw editRuleError("Invalid current durability");
+      }
+      const current = Number(requested);
+      if (current !== held) {
+        if (itemDurabilityKnownNone(item.template_id)) {
+          throw editRuleError(item.template_id + " has no durability in the game's item table, so its durability cannot be set.");
+        }
+        if (current < 0 || current > storedMax) throw editRuleError("Invalid current durability, above the stored maximum or below zero");
+        nextValues.stats = { ...stats, FItemStackAndDurabilityStats: [stats.FItemStackAndDurabilityStats?.[0] || [], { ...durability, CurrentDurability: current }] };
+      }
     }
     delete nextValues.current_durability;
     delete nextValues.max_durability;
 
     const rowId = JSON.stringify({ pk: { id: safeItemId } });
-    return updateTableRow(tx, "dune", "items", rowId, nextValues);
+    return applyTableRowUpdate(tx, "dune", "items", rowId, nextValues, owned.rows[0]);
   });
 }
 
@@ -10174,6 +11352,25 @@ function validateAugmentIds(augments) {
 function isStandaloneAugmentTemplate(templateId) {
   const id = String(templateId || "");
   return Boolean(augmentCompatibilityCatalog().augments[id]) || /^T\d+_Augment_/i.test(id);
+}
+
+// Keep unknown/modded IDs compatible. Match catalog categories, not substrings
+// in display names (e.g. a building kit with "armor" in its name).
+export function itemTakesGrade(templateId) {
+  const catalog = adminItemMetadata();
+  const id = canonicalCatalogItemId(catalog, String(templateId || ""));
+  const row = catalog.get(id);
+  if (!row) return true;
+  return isStandaloneAugmentTemplate(id) || Boolean(equipmentAugmentProfile(id)) ||
+    itemIsSchematic({ id, ...row }) || ["weapons", "clothing"].includes(row.category.toLowerCase());
+}
+
+function grantGrade(templateId, value) {
+  const requested = intParam(value, "grade", 0, 5);
+  if (requested > 0 && !itemTakesGrade(templateId)) {
+    return { qualityLevel: 0, gradeNotice: { gradeIgnored: requested, gradeNote: "This item takes no grade. Grade " + requested + " was ignored." } };
+  }
+  return { qualityLevel: normalizeStandaloneAugmentQuality(templateId, requested) };
 }
 
 function normalizeStandaloneAugmentQuality(templateId, qualityLevel) {
@@ -10203,6 +11400,13 @@ function augmentRollCount(augmentId = "") {
   return 1;
 }
 
+// Blood and Ice augments carry the game's MinQualityLevel (DA_AUGMENT_*): an augment of a lower grade does not exist
+// in the game, so the written grade is raised to it.
+function augmentMinQuality(augmentId = "") {
+  const minimum = Number(augmentCompatibilityCatalog().augments[String(augmentId || "")]?.minQuality);
+  return Number.isFinite(minimum) && minimum > 1 ? Math.min(5, Math.trunc(minimum)) : 1;
+}
+
 function perfectAugmentRollPayload(payload = {}, augmentId = "") {
   const rollCount = Array.isArray(payload.StatRolls) && payload.StatRolls.length > 0 ? payload.StatRolls.length : augmentRollCount(augmentId);
   return {
@@ -10229,7 +11433,12 @@ function augmentTemplateMetadata(templateId) {
   return adminItemMetadata().get(String(templateId || "")) || {};
 }
 
-function augmentItemKindForTemplate(templateId) {
+function equipmentAugmentProfile(templateId) {
+  const equipment = augmentCompatibilityCatalog().equipmentSlots;
+  return Object.hasOwn(equipment, templateId) ? equipment[templateId] : undefined;
+}
+
+export function augmentItemKindForTemplate(templateId) {
   const metadata = augmentTemplateMetadata(templateId);
   const category = String(metadata.category || "").toLowerCase();
   const source = String(metadata.source || "").toLowerCase();
@@ -10249,9 +11458,15 @@ function augmentItemKindForTemplate(templateId) {
 }
 
 function inferredAugmentItemTags(templateId) {
+  const equipment = equipmentAugmentProfile(templateId);
+  if (equipment) return [equipment.tag];
   const metadata = augmentTemplateMetadata(templateId);
-  const namedTags = augmentCompatibilityCatalog().namedItems.get(normalizeAugmentName(metadata.name));
+  const catalog = augmentCompatibilityCatalog();
+  const namedTags = catalog.namedItems.get(normalizeAugmentName(metadata.name));
   if (namedTags?.length) return namedTags;
+  // Same order as the web picker (augmentEligibility.ts): equipment profile, display name, then the template id alias.
+  const aliasTags = catalog.aliasItems.get(normalizeAugmentName(templateId));
+  if (aliasTags?.length) return aliasTags;
   return [];
 }
 
@@ -10269,19 +11484,52 @@ function augmentAllowedForTemplate(templateId, augmentId) {
 
 function validateAugmentsForTemplate(templateId, augmentIds) {
   if (!augmentIds.length) return;
-  const kind = augmentItemKindForTemplate(templateId);
-  if (kind !== "clothing" && kind !== "weapon") {
-    throw new Error(`Cannot apply augments to ${templateId}. Only clothing and weapons support augments.`);
+  const equipment = equipmentAugmentProfile(templateId);
+  const kind = equipment?.kind ?? augmentItemKindForTemplate(templateId);
+  if (!equipment && kind !== "clothing" && kind !== "weapon") {
+    throw new Error(`Cannot apply augments to ${templateId}. This template has no supported augment slots.`);
   }
-  const maxAugments = kind === "clothing" ? 2 : 3;
+  const maxAugments = equipment?.slots ?? (kind === "clothing" ? 2 : 3);
   if (augmentIds.length > maxAugments) throw new Error(`${templateId} supports up to ${maxAugments} augment(s).`);
   const invalid = augmentIds.filter((id) => !augmentAllowedForTemplate(templateId, id));
   if (invalid.length > 0) {
-    throw new Error(`Cannot apply ${invalid.join(", ")} to ${templateId}. Select augment(s) that match this ${kind}.`);
+    const guidance = equipment ? "Select compatible augment(s) for this item." : `Select augment(s) that match this ${kind}.`;
+    throw new Error(`Cannot apply ${invalid.join(", ")} to ${templateId}. ${guidance}`);
+  }
+}
+
+// Checks the augments of every item in a multi-item grant before the first item is written, with the same rules a
+// single grant applies (validateAugmentsForTemplate), so one refused item refuses the whole set instead of leaving
+// the items before it granted. entries: [{ index, templateId, augments }]. The error names the item (1-based) and
+// carries itemIndex (0-based). The item grade (quality) and augment grade the per-item grant would reject are checked
+// here too, for every item, so none of them can fail after the items before it were granted. An entry with augments
+// but no templateId (the catalog could not resolve it) is left to the per-item path.
+export function preflightItemAugments(entries, { targetOnline = false } = {}) {
+  const wholeGrade = (value, low, high, message) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || Math.trunc(n) !== n || n < low || n > high) throw new Error(message);
+  };
+  for (const [position, entry] of (entries || []).entries()) {
+    const index = Number.isInteger(entry?.index) ? entry.index : position;
+    const templateId = String(entry?.templateId || "");
+    try {
+      if (entry?.quality !== undefined && entry.quality !== null) wholeGrade(entry.quality, 0, 5, "Expected item grade 0-5");
+      if (entry?.augmentQuality !== undefined) wholeGrade(entry.augmentQuality, 1, 5, "Expected augment grade 1-5");
+      const augmentIds = validateAugmentIds(entry?.augments);
+      if (augmentIds.length === 0 || !templateId) continue;
+      validateAugmentsForTemplate(templateId, augmentIds);
+      if (targetOnline) throw new Error("Pre-augmented item grants require the player to be offline.");
+    } catch (error) {
+      const refused = new Error(`Item ${index + 1} (${templateId || "unresolved item"}): ${error?.message || "the item was refused."} Nothing was granted.`);
+      refused.itemIndex = index;
+      throw refused;
+    }
   }
 }
 
 function augmentSlotKeystoneIdsForTemplate(templateId) {
+  const equipment = equipmentAugmentProfile(templateId);
+  if (equipment) return equipment.kind === "vehiclePsu" ? [222, 228] : [211];
   const kind = augmentItemKindForTemplate(templateId);
   if (kind === "clothing") return [42, 43];
   if (kind !== "weapon") return [];
@@ -10334,6 +11582,20 @@ function augmentRollScore(rowTemplateId, sourceTemplateId, rollPayload) {
 async function loadAugmentRollPayloads(tx, augmentIds = [], qualityOverride = null, { sourceTemplateId = "", excludeItemId = 0 } = {}) {
   const uniqueIds = [...new Set(augmentIds)];
   if (uniqueIds.length === 0) return new Map();
+  const equipment = equipmentAugmentProfile(sourceTemplateId);
+  if (equipment) {
+    const expected = equipment.kind === "vehiclePsu"
+      ? ["Crafting_CraftingKeystone_VehicleAugmentSlots9", "Crafting_CraftingKeystone_VehicleAugmentSlots81"]
+      : ["Crafting_CraftingKeystone_UtilityAugmentSlots11"];
+    const available = (await tableExists(tx, "specialization_keystones_map"))
+      ? (await tx.query(
+        "select name from dune.specialization_keystones_map where id = any($1::smallint[])",
+        [augmentSlotKeystoneIdsForTemplate(sourceTemplateId)]
+      )).rows : [];
+    if (!expected.every((name) => available.some((row) => row.name === name))) {
+      throw new Error("This item requires the Blood and Ice game update before its augments can be applied.");
+    }
+  }
   const overrideQuality = qualityOverride === null || qualityOverride === undefined ? null : normalizeAugmentQuality(qualityOverride);
   const scoredPayloads = new Map();
   const rows = await tx.query(`
@@ -10382,23 +11644,128 @@ async function loadAugmentRollPayloads(tx, augmentIds = [], qualityOverride = nu
   }
   for (const id of uniqueIds) {
     if (!payloads.has(id)) payloads.set(id, { quality: overrideQuality ?? 1, rollData: perfectAugmentRollPayload({}, id) });
+    const payload = payloads.get(id);
+    payload.quality = Math.max(Number(payload.quality) || 1, augmentMinQuality(id));
   }
   return payloads;
 }
 
-function buildAugmentedItemStats(augmentIds = [], rollPayloads = new Map()) {
+function buildAugmentedItemStats(augmentIds = [], rollPayloads = new Map(), existing = []) {
   const missing = augmentIds.filter((id) => !rollPayloads.has(id));
   if (missing.length > 0) {
     throw new Error(`Cannot build augment payloads for: ${missing.join(", ")}.`);
   }
   return [
-    [],
+    Array.isArray(existing[0]) ? existing[0] : [],
     {
+      ...existing[1],
       AppliedAugments: augmentIds.map((id) => ({ Name: id })),
       AppliedAugmentQualities: augmentIds.map((id) => rollPayloads.get(id).quality),
       AppliedAugmentRollData: augmentIds.map((id) => rollPayloads.get(id).rollData)
     }
   ];
+}
+
+async function vehiclePsuAugmentPlan(db, vehicleId, moduleId, body, { lock = false } = {}) {
+  const vehicle = intParam(vehicleId, "vehicle id", 1);
+  const module = intParam(moduleId, "vehicle module id", 1);
+  if (!Array.isArray(body.augments) || body.augments.some((id) => typeof id !== "string" || !id.trim())) {
+    throw new Error("Choose the augments to apply to this power supply.");
+  }
+  const augments = validateAugmentIds(body.augments);
+  if (augments.length !== new Set(augments).size) throw new Error("Select each vehicle augment once.");
+  const quality = normalizeAugmentQuality(body.augmentQuality);
+  const { rows } = await db.query(`
+    select vm.template_id, vm.stats, ps.player_controller_id::text as owner_id,
+           ps.online_status::text as owner_status, a.partition_id, wp.map as partition_map, a.map as actor_map,
+           exists (select 1 from pg_stat_activity sa where sa.application_name =
+             'DuneSandbox - ' || nullif(wp.server_id, '')) as connected
+    from dune.vehicle_modules vm
+    join dune.vehicles v on v.id = vm.vehicle_id
+    join dune.actors a on a.id = v.id
+    join dune.permission_actor_rank owner on owner.permission_actor_id = v.id and owner.rank = 1
+    join dune.player_state ps on ps.player_controller_id = owner.player_id
+    join dune.world_partition wp on wp.partition_id = a.partition_id
+    where v.id = $1 and vm.id = $2 and a.state::text = 'Default'
+      and jsonb_typeof(vm.stats) = 'object'
+    ${lock ? "for update of vm, a, owner, ps, wp" : ""}
+  `, [vehicle, module]);
+  if (rows.length !== 1) throw new Error("Choose an installed power supply on a claimed vehicle with a known map.");
+  const row = rows[0];
+  const profile = equipmentAugmentProfile(row.template_id);
+  if (profile?.kind !== "vehiclePsu") throw new Error("This power supply has no supported vehicle augment slots.");
+  if (row.owner_status !== "Offline") throw new Error("The vehicle owner must log out before editing its augments.");
+  if (augments.length > profile.slots) throw new Error(`This power supply has ${profile.slots} augment slots.`);
+  const existing = row.stats.FAugmentedItemStats || [];
+  const payload = existing[1] || {};
+  const applied = Array.isArray(payload.AppliedAugments) ? payload.AppliedAugments : [];
+  const appliedIds = applied.map((item) => typeof item === "string" ? item : item?.Name);
+  if (!Array.isArray(body.expectedAugments) || appliedIds.length !== body.expectedAugments.length ||
+      appliedIds.some((id, index) => id !== body.expectedAugments[index])) {
+    throw new Error("The power supply's saved augments changed. Reload the vehicle before editing.");
+  }
+  const kept = new Map();
+  for (const [index, id] of appliedIds.entries()) {
+    const rollData = payload.AppliedAugmentRollData?.[index];
+    const grade = payload.AppliedAugmentQualities?.[index];
+    if (id && rollData && Number.isInteger(grade)) kept.set(id, { rollData, quality: grade });
+  }
+  const added = augments.filter((id) => !appliedIds.includes(id));
+  validateAugmentsForTemplate(row.template_id, added);
+  // Preserve the owner's progression and require the native slot unlock for
+  // each added augment. Removing augments is available even with slots locked.
+  if (added.length) {
+    const required = augmentSlotKeystoneIdsForTemplate(row.template_id).slice(0, augments.length);
+    const unlocks = await db.query(`
+      select unlocked.keystone_id from dune.purchased_specialization_keystones unlocked
+      join dune.specialization_keystones_map keystone on keystone.id = unlocked.keystone_id
+      where unlocked.player_id = $1 and unlocked.keystone_id = any($2::smallint[])
+    `, [row.owner_id, required]);
+    if (unlocks.rows.length !== required.length) throw new Error("The owner needs the Crafting keystones for the selected vehicle augment slots.");
+  }
+  const changed = appliedIds.length !== augments.length || appliedIds.some((id, index) => id !== augments[index]);
+  if (changed && augments.some((id) => appliedIds.includes(id) && !kept.has(id))) {
+    throw new Error("A selected augment has incomplete saved rolls. Remove it before applying a replacement.");
+  }
+  return {
+    vehicleId: vehicle, moduleId: module, templateId: row.template_id,
+    partitionId: Number(row.partition_id), partitionMap: row.partition_map,
+    actorMap: row.actor_map, connected: row.connected, ownerId: row.owner_id,
+    augments, added, quality, existing, kept, changed
+  };
+}
+
+export async function inspectVehiclePsuAugments(db, vehicleId, moduleId, body) {
+  const plan = await vehiclePsuAugmentPlan(db, vehicleId, moduleId, body);
+  const { vehicleId: id, moduleId: part, templateId, partitionId, partitionMap, actorMap, connected, ownerId, changed } = plan;
+  return { vehicleId: id, moduleId: part, templateId, partitionId, partitionMap, actorMap, connected, ownerId, changed };
+}
+
+export async function updateVehiclePsuAugments(db, vehicleId, moduleId, body, expected, { stoppedByOperation = false } = {}) {
+  return db.transaction(async (tx) => {
+    const plan = await vehiclePsuAugmentPlan(tx, vehicleId, moduleId, body, { lock: true });
+    if (plan.partitionId !== expected.partitionId || plan.partitionMap !== expected.partitionMap
+        || plan.ownerId !== expected.ownerId || plan.templateId !== expected.templateId) {
+      throw new Error("The vehicle, owner, or power supply changed. Re-open the editor and try again.");
+    }
+    const result = { ok: true, vehicleId: plan.vehicleId, moduleId: plan.moduleId, changed: plan.changed, augments: plan.augments };
+    if (!plan.changed) return result;
+    const observed = await observeRefillPartitions(tx);
+    if (plan.connected || !observed?.known.has(plan.partitionId) ||
+        !partitionWriteSafe(observed, plan.partitionId, stoppedByOperation ? new Set([plan.partitionId]) : undefined)) {
+      throw new Error("The vehicle's map must be stopped before its augments can be edited.");
+    }
+    const rolls = await loadAugmentRollPayloads(tx, plan.added, plan.quality, { sourceTemplateId: plan.templateId });
+    for (const id of plan.augments) {
+      if (plan.kept.has(id)) rolls.set(id, plan.kept.get(id));
+    }
+    const stats = buildAugmentedItemStats(plan.augments, rolls, plan.existing);
+    await tx.query(`
+      update dune.vehicle_modules
+      set stats = jsonb_set(stats, '{FAugmentedItemStats}', $1::jsonb)
+      where id = $2 and vehicle_id = $3`, [JSON.stringify(stats), plan.moduleId, plan.vehicleId]);
+    return result;
+  });
 }
 
 function normalizeDurabilityStats(durabilityStats, fallback = {}) {
@@ -10424,7 +11791,8 @@ function normalizeAugmentableBaseStats(templateId, stats = {}, durability = {}) 
   const next = { ...(stats || {}) };
   next.FCustomizationStats = removeLegacyAugmentsFromCustomization(next.FCustomizationStats);
   next.FItemStackAndDurabilityStats = normalizeDurabilityStats(next.FItemStackAndDurabilityStats, durability);
-  if (kind === "weapon" && !Array.isArray(next.FWeaponItemStats)) {
+  // The game's own rows for a weapon-table item that has no durability (a building tool) hold no FWeaponItemStats.
+  if (kind === "weapon" && itemMaxDurability(templateId) > 0 && !Array.isArray(next.FWeaponItemStats)) {
     next.FWeaponItemStats = [[], { CurrentAmmo: 0 }];
   }
   return next;
@@ -10437,7 +11805,67 @@ function removeLegacyAugmentsFromCustomization(customizationStats) {
   return [cleanedFirst, existingCustomization[1] || {}];
 }
 
+let durableItemIdsCache;
+function durableItemIds() {
+  if (durableItemIdsCache) return durableItemIdsCache;
+  const ids = new Set();
+  try {
+    const path = [
+      resolve(process.cwd(), "runtime/data/item-durability.json"),
+      resolve(process.cwd(), "../../runtime/data/item-durability.json")
+    ].find((candidate) => existsSync(candidate));
+    if (path) {
+      const { durable, durableCount } = JSON.parse(readFileSync(path, "utf8"));
+      if (Array.isArray(durable) && durable.length === durableCount && new Set(durable).size === durableCount &&
+          durable.every((id) => typeof id === "string" && id.trim())) {
+        for (const id of durable) ids.add(id);
+      }
+    }
+  } catch {
+    // An unreadable file falls back to the old guess below, never to an error on a give.
+  }
+  if (ids.size === 0) console.warn("runtime/data/item-durability.json is missing or invalid: new items get their durability from the old name guess.");
+  durableItemIdsCache = ids;
+  return ids;
+}
+
+// True only when the shipped list and catalog both know the item and the game's table gives it no durability.
+// An id they do not know (a newer game build) is never judged, and with no list at all nothing is.
+function catalogTemplate(templateId) {
+  return canonicalCatalogItemId(adminItemMetadata(), String(templateId || "").trim());
+}
+
+function itemMetadataKnown(templateId) {
+  return adminItemMetadata().has(catalogTemplate(templateId));
+}
+
+function itemDurabilityJudged(templateId) {
+  return durableItemIds().size > 0 && itemMetadataKnown(templateId);
+}
+
+function itemDurabilityKnownNone(templateId) {
+  return itemDurabilityJudged(templateId) && !durableItemIds().has(catalogTemplate(templateId));
+}
+
+// Tests can simulate a missing or damaged file without changing the bundled data.
+export function resetItemDurabilityCache() {
+  durableItemIdsCache = undefined;
+}
+
+// The durability a NEW item of this template starts with: 100 when the game's item table
+// (StackAndDurability.MaxDurability, listed in runtime/data/item-durability.json) says the
+// item has durability, 0 when it says it has none (resources, schematics, ...). An id the
+// catalog does not know keeps the old guess: weapons and clothing by name have it, nothing else.
+export function itemMaxDurability(templateId) {
+  const id = catalogTemplate(templateId);
+  const durable = durableItemIds();
+  if (durable.size > 0 && (durable.has(id) || adminItemMetadata().has(id))) return durable.has(id) ? 100 : 0;
+  const kind = augmentItemKindForTemplate(id);
+  return kind === "clothing" || kind === "weapon" ? 100 : 0;
+}
+
 function buildItemStats({ templateId = "", augments = [], durability = {}, rollPayloads = new Map() } = {}) {
+  if (durability.max === undefined && itemMaxDurability(templateId) > 0) durability = { current: 100, max: 100 };
   const durabilityObj = durability.max !== undefined
     ? { CurrentDurability: Number(durability.current ?? durability.max), MaxDurability: Number(durability.max), DecayedMaxDurability: Number(durability.max) }
     : {};
@@ -10445,6 +11873,7 @@ function buildItemStats({ templateId = "", augments = [], durability = {}, rollP
     FCustomizationStats: [[], {}],
     FItemStackAndDurabilityStats: [[], durabilityObj]
   }, durability);
+  if (durability.max === undefined) stats.FItemStackAndDurabilityStats = [[], {}];
   if (isStandaloneAugmentTemplate(templateId)) {
     const payload = rollPayloads.get(templateId)?.rollData;
     if (!payload) throw new Error(`Cannot build standalone augment payload for: ${templateId}.`);
@@ -10516,11 +11945,11 @@ export async function augmentInventoryItem(db, playerId, itemId, { augments = []
     const existingAugments = extractAugmentIdsFromStats(existing);
     const nextAugments = [...new Set(augmentIds)].slice(0, 20);
     validateAugmentsForTemplate(owned.rows[0].template_id, nextAugments);
-    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, owned.rows[0].template_id, nextAugments);
     const rollPayloads = await loadAugmentRollPayloads(tx, nextAugments, augmentQualityLevel, { sourceTemplateId: owned.rows[0].template_id, excludeItemId: safeItemId });
+    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, owned.rows[0].template_id, nextAugments);
     const nextStats = {
       ...normalizeAugmentableBaseStats(owned.rows[0].template_id, existing),
-      FAugmentedItemStats: buildAugmentedItemStats(nextAugments, rollPayloads)
+      FAugmentedItemStats: buildAugmentedItemStats(nextAugments, rollPayloads, existing.FAugmentedItemStats || [])
     };
     const setClauses = ["stats = $1::jsonb"];
     const values = [JSON.stringify(nextStats)];
@@ -10593,11 +12022,11 @@ export async function augmentNewestPlayerItem(db, playerId, templateId, { afterI
       where player_pawn_id = $1::bigint or id = $1::bigint
       limit 1`, [target]);
     const player = { actorId: target, controllerId: Number(owner.rows[0]?.controller_id || target) };
-    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const rollPayloads = await loadAugmentRollPayloads(tx, augmentIds, augmentQualityLevel, { sourceTemplateId: resolvedTemplate, excludeItemId: Number(item.id) });
+    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const nextStats = {
       ...normalizeAugmentableBaseStats(resolvedTemplate, item.stats || {}, { current: 100, max: 100 }),
-      FAugmentedItemStats: buildAugmentedItemStats(augmentIds, rollPayloads)
+      FAugmentedItemStats: buildAugmentedItemStats(augmentIds, rollPayloads, item.stats?.FAugmentedItemStats || [])
     };
     const setClauses = ["stats = $1::jsonb"];
     const values = [JSON.stringify(nextStats)];
@@ -10717,41 +12146,110 @@ function maxStackSizeForTemplate(templateId) {
   return stackSizeByLowerTemplateId.get(key.toLowerCase()) || 0;
 }
 
-// Runaway backstop, NOT an operational limit (revised per explicit operator
-// direction, 2026-08-20): a give/fill computes full stacks plus one final
-// remainder stack and completes in ONE action, bounded only by the
-// container's real capacity (slots/volume) -- stopping partway and telling
-// the operator to rerun is bad UX. This backstop exists solely to protect
-// the database from a pathological transaction (e.g. 1,000,000 units of a
-// 1-per-stack item = a million-row insert); realistic operations never
-// reach it (1,000 rows = 500,000 units of a 500-per-stack item).
-const MAX_STACK_ROWS_PER_OPERATION = 1000;
+// A volume-capped container cannot take an item whose volume the catalog does not know: the row would be written with
+// no volume, and every later volume-tracked write into the container would then be refused ("Storage volume cannot
+// be calculated safely"). Add Item refuses the same case. An item whose catalogued volume is 0 is a known volume.
+export function requireKnownVolumeForCappedContainer(templateId, maxItemVolume) {
+  if (!(Number(maxItemVolume) > 0)) return;
+  if (adminItemMetadata().get(String(templateId || ""))?.volume != null) return;
+  throw new Error(`Item ${templateId} is missing catalogued volume data and cannot be given or filled into a volume-tracked container.`);
+}
 
-// Splits a total quantity into per-row stack sizes of at most maxStack each,
-// bounded by the container's remaining slots (Infinity when uncapped) and
-// MAX_STACK_ROWS_PER_OPERATION. maxStack <= 0 means "no catalogued stack
-// data": a single row carrying the full quantity, the pre-existing behavior.
-// clamped reports whether the plan's total fell short of the requested one.
-// clampReason distinguishes WHY a plan fell short (L2 audit, Architect/UI
-// hats): "slots" means the container's real remaining slot capacity bound
-// it (final -- retrying cannot help), "stack-rows" means only the
-// per-operation row cap did (the container has room -- repeating the action
-// adds more). Callers fold their own pre-plan volume clamp in as "volume".
-// rowCap exists so the batch path can pass its shared remaining budget.
-function planStackRows(totalQuantity, maxStack, slotsAvailable, rowCap = MAX_STACK_ROWS_PER_OPERATION) {
-  if (!(maxStack > 0)) return { stacks: [totalQuantity], total: totalQuantity, clamped: false, clampReason: null };
-  const slotBudget = Number.isFinite(slotsAvailable) ? Math.max(0, Math.trunc(slotsAvailable)) : Infinity;
-  const rowBudget = Math.min(slotBudget, rowCap);
-  const total = Math.min(totalQuantity, maxStack * rowBudget);
-  const stacks = [];
-  let remaining = total;
-  while (remaining > 0) {
-    const stack = Math.min(maxStack, remaining);
-    stacks.push(stack);
-    remaining -= stack;
+// The route resolves grantable catalog items before the transaction. Only a
+// matching specialized list can admit an ID missing from that catalog.
+function requireBaseGrant(buildingType, id, quantity) {
+  if (isTypedContainerType(buildingType)) {
+    requireSafeListedQuantity(buildingType, id, quantity);
+    return;
   }
-  const clamped = total < totalQuantity;
-  return { stacks, total, clamped, clampReason: clamped ? (slotBudget < rowCap ? "slots" : "stack-rows") : null };
+  if (!adminItemMetadata().has(id)) throw new Error("No item found for: " + id);
+}
+
+// Older Add and Storage actions also accept custom IDs. Limit this exception
+// to an uncatalogued ID in the game rules and preserve other custom IDs.
+function requireSafeListedQuantity(buildingType, id, quantity, maxVolume = 0) {
+  if (adminItemMetadata().has(id) || !listedTemplateId(id)) return;
+  if (!isTypedContainerType(buildingType)) throw new Error("Item requires a matching specialized container");
+  requireKnownVolumeForCappedContainer(id, maxVolume);
+  if (quantity > 1) {
+    throw new Error("Unknown stack limit for " + id + ". Enter a quantity of 1.");
+  }
+}
+
+// A missing stack size never authorizes an arbitrarily large stack.
+function containerStackSize(templateId) {
+  return maxStackSizeForTemplate(templateId) || 1;
+}
+
+// A capacity fill needs a known per-slot limit or a measurable volume.
+export function requireFillToCapacityBasis(templateId, itemVolumeNum) {
+  if (maxStackSizeForTemplate(templateId) > 0 || Number(itemVolumeNum) > 0) return;
+  throw new Error(`${templateId} has no stack size or volume in the item catalog, so it cannot be filled to capacity. Enter a quantity instead.`);
+}
+
+function containerTemplateId(value) {
+  const id = canonicalCatalogItemId(adminItemMetadata(), validateTemplateId(value));
+  return adminItemMetadata().has(id) ? id : listedTemplateId(id) || id;
+}
+
+// The 1.6.0 type-restricted containers (Schematic, Ore, Sand, Components,
+// Medical, Ammo) refuse items by hand that Give/Fill/Add would otherwise write
+// straight into the database. Returns the skipped-item entry the responses
+// carry as `skippedNotAccepted`, or null when the container takes the item.
+function notAcceptedEntry(buildingType, templateId, typeName = "") {
+  const id = String(templateId || "");
+  const metadata = adminItemMetadata();
+  if (containerAcceptsItem(buildingType, id).accepted) return null;
+  const name = metadata.get(id)?.name || id;
+  const container = typeName || "this container";
+  const label = name === id ? name : `${name} (${id})`;
+  return { templateId: id, name, reason: `${label} is not on the allowed-item list of ${container}.` };
+}
+
+// Only built Storage containers whose claim resolves to a base, or vehicles,
+// are valid targets for the actor-based Storage give and fill routes.
+async function requireStorageTabTarget(tx, actorId) {
+  if (await tableExists(tx, "placeables")) {
+    const placeable = await tx.query(`
+      select 1 from dune.placeables p
+      where p.id = $1 and lower(p.building_type) = any($2::text[])
+        and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id <> 0
+        and exists (
+          select 1 from dune.actor_fgl_entities claim_afe
+          join dune.actor_fgl_entities afe on afe.actor_id = claim_afe.actor_id
+          join dune.building_instances bi on bi.owner_entity_id = afe.entity_id
+          join dune.buildings b on b.id = bi.building_id
+          where claim_afe.entity_id = p.owner_entity_id)
+      limit 1
+      for share of p`, [actorId, storageBuildingTypeKeys()]);
+    if (placeable.rows.length > 0) return;
+  }
+  if (await tableExists(tx, "vehicles")) {
+    const vehicle = await tx.query("select 1 from dune.vehicles where id = $1 limit 1 for share", [actorId]);
+    if (vehicle.rows.length > 0) return;
+  }
+  throw new Error("Select a Storage container at a base or a vehicle. Nothing was written.");
+}
+
+async function storageBuildingType(tx, actorId) {
+  if (!(await columnsFor(tx, "placeables")).has("building_type")) return null;
+  const row = await tx.query("select building_type from dune.placeables where id = $1", [actorId]);
+  return row.rows[0]?.building_type ?? null;
+}
+
+// What a single-item Give/Fill reports when the container refuses the item:
+// nothing was written, and the item is named in skippedNotAccepted.
+function notAcceptedOutcome(entry, requested, verb) {
+  return {
+    requested,
+    given: 0,
+    stacks: 0,
+    insertedStacks: [],
+    clamped: false,
+    clampReason: null,
+    skippedNotAccepted: [entry],
+    message: `${entry.name} was not ${verb}: ${entry.reason} Nothing was changed.`
+  };
 }
 
 // L2 audit H-1 fix (DBA hat), generalized: for a slot-capped inventory,
@@ -10838,7 +12336,7 @@ async function insertPlannedStackRows(tx, itemColumns, { inventoryId, templateId
 // Game-created rows normally leave volume_override NULL, which means "use the
 // template's catalog volume" rather than zero. Capacity checks must therefore
 // resolve each occupied stack instead of summing only explicit overrides.
-function resolvedItemUnitVolume(templateId, volumeOverride) {
+export function resolvedItemUnitVolume(templateId, volumeOverride) {
   if (volumeOverride !== null && volumeOverride !== undefined) {
     const explicit = Number(volumeOverride);
     if (Number.isFinite(explicit) && explicit >= 0) return explicit;
@@ -10851,14 +12349,24 @@ function resolvedItemUnitVolume(templateId, volumeOverride) {
   return null;
 }
 
-async function inventoryVolumeState(tx, inventoryId) {
+async function inventoryStacks(tx, inventoryId, hasOverride) {
   const result = await tx.query(
-    "select template_id, stack_size, volume_override from dune.items where inventory_id = $1",
+    hasOverride
+      ? "select template_id, stack_size, volume_override from dune.items where inventory_id = $1"
+      : "select template_id, stack_size from dune.items where inventory_id = $1",
     [inventoryId]
   );
+  return result.rows;
+}
+
+export async function inventoryVolumeState(tx, inventoryId, hasOverride = true) {
+  return stackVolumeState(await inventoryStacks(tx, inventoryId, hasOverride));
+}
+
+function stackVolumeState(rows) {
   let currentVolume = 0;
   const unknownTemplates = new Set();
-  for (const row of result.rows) {
+  for (const row of rows) {
     const templateId = String(row.template_id || "");
     const quantity = Math.max(0, Number(row.stack_size) || 0);
     if (!templateId || quantity === 0) continue;
@@ -10874,18 +12382,6 @@ function requireCompleteInventoryVolume(state) {
   const preview = state.unknownTemplates.slice(0, 3).join(", ");
   const more = state.unknownTemplates.length > 3 ? ` and ${state.unknownTemplates.length - 3} more` : "";
   throw new Error(`Storage volume cannot be calculated safely because ${preview}${more} has no known item volume. Remove the unknown item or update the item catalog before adding more.`);
-}
-
-// Volumes originate in PostgreSQL REAL columns, so a mathematically exact
-// final unit can arrive as 0.999999999999 of a unit. Compare fixed micro-units
-// to avoid rejecting that valid last item while still never exceeding capacity.
-function quantityThatFitsByVolume(maxVolume, currentVolume, unitVolume) {
-  const scale = 1_000_000;
-  const max = Math.round(maxVolume * scale);
-  const current = Math.round(currentVolume * scale);
-  const unit = Math.round(unitVolume * scale);
-  if (unit <= 0) return Number.MAX_SAFE_INTEGER;
-  return Math.max(0, Math.floor(Math.max(0, max - current) / unit));
 }
 
 // FIX (found during upstream PR #182 post-merge review, 2026-08-20):
@@ -10908,9 +12404,9 @@ function volumeOverrideForInsert(itemVolumeNum) {
 export async function giveItemToStorage(db, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   const requestedQuantity = intParam(quantity, "quantity", 1, 1000000);
-  const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "quality", 0, 1000000));
+  const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, quality);
   const augmentIds = validateAugmentIds(augments);
   const augmentQualityLevel = normalizeAugmentQuality(augmentQuality);
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
@@ -10926,6 +12422,7 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
   // live incident -- fixed proactively before it could become one.
   const itemVolumeNum = Number(itemVolume) || 0;
   return db.transaction(async (tx) => {
+    await requireStorageTabTarget(tx, target);
     const itemColumns = await columnsFor(tx, "items");
     const storage = await tx.query(`
       select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::real as max_item_volume
@@ -10936,6 +12433,10 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
       for update`, [target]);
     if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor");
     const inventory = storage.rows[0];
+    const buildingType = await storageBuildingType(tx, inventory.actor_id);
+    const notAccepted = notAcceptedEntry(buildingType, resolvedTemplate);
+    if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
+    requireSafeListedQuantity(buildingType, resolvedTemplate, requestedQuantity, inventory.max_item_volume);
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     // A container's slot count is the one capacity axis a single give
@@ -11024,6 +12525,7 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
       given: plan.total,
       clamped,
       clampReason,
+      ...gradeNotice,
       message: stackOutcomeMessage("given to the storage container", resolvedTemplate, plan, requestedQuantity, clamped, clampReason)
     };
   });
@@ -11052,9 +12554,9 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
 // no base+placeable ownership chain to verify in the first place.
 export async function giveItemToBaseContainer(db, baseId, placeableId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 } = {}) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   const requestedQuantity = intParam(quantity, "quantity", 1, 1000000);
-  const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "quality", 0, 1000000));
+  const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, quality);
   const augmentIds = validateAugmentIds(augments);
   const augmentQualityLevel = normalizeAugmentQuality(augmentQuality);
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
@@ -11067,11 +12569,17 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
       max_item_count: Number(resolved.max_item_count) || 0,
       max_item_volume: Number(resolved.max_item_volume) || 0
     };
+    const notAccepted = notAcceptedEntry(resolved.building_type, resolvedTemplate, resolved.type_name);
+    if (notAccepted) {
+      return { ok: true, storage: inventory, placeableId: resolved.placeable_id, inventoryId: String(inventory.id), ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
+    }
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let stackSize = requestedQuantity;
     let clamped = false;
+    requireBaseGrant(resolved.building_type, resolvedTemplate, requestedQuantity);
+    requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
       const volume = await inventoryVolumeState(tx, inventory.id);
       requireCompleteInventoryVolume(volume);
@@ -11087,7 +12595,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
     }
     // Per-item stack-limit split (issue #430) -- see planStackRows' comment.
     const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
+    const plan = planStackRows(stackSize, containerStackSize(resolvedTemplate), slotsAvailable);
     let clampReason = clamped ? "volume" : null;
     if (plan.clamped) {
       clamped = true;
@@ -11123,6 +12631,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
       given: plan.total,
       clamped,
       clampReason,
+      ...gradeNotice,
       message: stackOutcomeMessage("given to the container", resolvedTemplate, plan, requestedQuantity, clamped, clampReason)
     };
   });
@@ -11131,7 +12640,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
 export async function fillItemToStorage(db, repoRoot, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   // quantity: 0 is the pre-existing "fill to capacity" sentinel -- an
   // explicit request with no specific target amount, distinct from a
   // positive quantity that might need CLAMPING to what fits (handled
@@ -11140,12 +12649,13 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
   let stackSize = intParam(quantity, "quantity", 0, 1000000);
   const requestedQuantity = stackSize;
   const toCapacity = stackSize === 0;
-  const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "quality", 0, 1000000));
+  const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, quality);
   const augmentIds = validateAugmentIds(augments);
   const augmentQualityLevel = normalizeAugmentQuality(augmentQuality);
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
   const itemVolumeNum = Number(itemVolume) || 0;
   return db.transaction(async (tx) => {
+    await requireStorageTabTarget(tx, target);
     const itemColumns = await columnsFor(tx, "items");
     // A vehicle's storage inventory is linked via dune.inventories.actor_id
     // the same as a placeable's (inventory_type = 0, actor_id = the
@@ -11163,6 +12673,10 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
       for update`, [target]);
     if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor -- if this is a vehicle, it may not have a storage module attached");
     const inventory = storage.rows[0];
+    const buildingType = await storageBuildingType(tx, inventory.actor_id);
+    const notAccepted = notAcceptedEntry(buildingType, resolvedTemplate);
+    if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
+    requireSafeListedQuantity(buildingType, resolvedTemplate, requestedQuantity, inventory.max_item_volume);
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     // One fill-item call always inserts exactly one dune.items row (one
@@ -11183,6 +12697,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
     // inventory is volume_override * stack_size, summed across rows. See
     // the correction comment on the insert below for why.
     if (toCapacity) {
+      requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);
@@ -11263,6 +12778,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
       given: plan.total,
       clamped,
       clampReason,
+      ...gradeNotice,
       message: stackOutcomeMessage("filled into the storage container", resolvedTemplate, plan, toCapacity ? null : requestedQuantity, clamped, clampReason)
     };
   });
@@ -11278,11 +12794,11 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
 // above is left unchanged.
 export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 } = {}) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   let stackSize = intParam(quantity, "quantity", 0, 1000000);
   const requestedQuantity = stackSize;
   const toCapacity = stackSize === 0;
-  const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "quality", 0, 1000000));
+  const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, quality);
   const augmentIds = validateAugmentIds(augments);
   const augmentQualityLevel = normalizeAugmentQuality(augmentQuality);
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
@@ -11295,11 +12811,22 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
       max_item_count: Number(resolved.max_item_count) || 0,
       max_item_volume: Number(resolved.max_item_volume) || 0
     };
+    const notAccepted = notAcceptedEntry(resolved.building_type, resolvedTemplate, resolved.type_name);
+    if (notAccepted) {
+      return { ok: true, storage: inventory, placeableId: resolved.placeable_id, inventoryId: String(inventory.id), ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
+    }
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let clamped = false;
+    requireBaseGrant(resolved.building_type, resolvedTemplate, requestedQuantity);
+    requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (toCapacity) {
+      requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
+      // The transaction row limit is a safeguard, never a measure of capacity.
+      if (!(inventory.max_item_count > 0 || (inventory.max_item_volume > 0 && itemVolumeNum > 0))) {
+        throw new Error("Storage has no measurable capacity for this item. Enter a quantity instead.");
+      }
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);
@@ -11324,7 +12851,7 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     // Per-item stack-limit split (issue #430) -- see planStackRows' comment
     // and fillItemToStorage's matching clamp/position notes.
     const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
+    const plan = planStackRows(stackSize, containerStackSize(resolvedTemplate), slotsAvailable);
     let clampReason = clamped ? "volume" : null;
     if (plan.clamped && (!toCapacity || plan.clampReason === "stack-rows")) {
       clamped = true;
@@ -11361,79 +12888,57 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
       given: plan.total,
       clamped,
       clampReason,
+      ...gradeNotice,
       message: stackOutcomeMessage("filled into the container", resolvedTemplate, plan, toCapacity ? null : requestedQuantity, clamped, clampReason)
     };
   });
 }
 
-// Gives one or more distinct item templates to a storage container in a
-// single transaction. Built for the Bases -> Inventory (Storage group only)
-// "Add Item" action, where an operator may want to add several different
-// templates in one confirmation rather than one giveItemToBaseContainer call
-// per item -- N separate transactions would let some items succeed and
-// others fail on the same click, an inconsistent, confusing partial-success
-// state for something the UI presents as one action.
-//
-// Ownership is resolved once, atomically, via resolveOwnedStorageContainer
-// -- the same claim-CTE ownership chain and multi-inventory guard
-// deleteMultipleBaseContainerItems/deleteAllBaseContainerItems already use
-// -- rather than this function's own earlier actor_id-only lookup (`order
-// by id limit 1`, no ownership re-check, no multi-inventory guard), which
-// this function shared with giveItemToStorage/fillItemToStorage's
-// standalone-Storage-tab shape even though this function itself has never
-// had a standalone-tab caller (it exists only for
-// baseContainerGiveItemsRoute). Renamed from giveMultipleItemsToStorage to
-// giveMultipleItemsToBaseContainer accordingly (issue #347 code-review
-// follow-up, 2026-08-19) -- closes the same TOCTOU/multi-inventory-ambiguity
-// gap fixed for Give and Fill above.
-//
-// Round-trip fix, same round: count, volume, and occupied-position-index
-// state are each fetched ONCE up front and then maintained in memory as the
-// batch inserts rows, instead of re-querying the database after every
-// single item (which the previous version deliberately chose, per its own
-// removed comment, at a real cost of ~3-4 sequential round trips per item --
-// roughly 150-300 sequential statements for a 50-item batch, all held under
-// the same inventory row lock for the whole duration, blocking any
-// concurrent give/fill/delete against this same container). Safe because
-// resolveOwnedStorageContainer's `for update of inv` lock (held for this
-// whole transaction) guarantees nothing else can insert/delete rows in this
-// inventory between this initial read and the batch's own inserts -- every
-// other mutation path in this file (give/fill/delete) takes the same lock
-// before touching dune.items, so this is the same guarantee
-// finishDeletingLockedItems's own batch-read-then-mutate shape already
-// relies on for bulk-delete, applied here to bulk-give.
-//
-// Never throws on hitting a capacity limit (matches giveItemToBaseContainer's
-// own "clamp, don't reject" fix): a requested quantity that would exceed
-// remaining volume is clamped to whatever fits and given, exactly like the
-// single-item path. What differs for a BATCH specifically -- a deliberate
-// design choice, not a limitation -- is that once one item in the batch does
-// not fully fit (clamped, or zero room left), the batch stops there rather
-// than continuing to try later items that might individually have had
-// room: predictable, left-to-right "give as much as you can until you hit
-// the wall" semantics are easier for an operator to reason about than a
-// batch that skips around filling whichever later items happen to fit.
-// Every requested item still appears in `results`, including ones never
-// attempted because an earlier item already stopped the batch (`attempted:
-// false`), so the response always accounts for all of them, not just the
-// ones that got a row inserted.
-//
-// items: [{ itemName?, itemId?, templateId?, quantity?, quality?, itemVolume?, augments?, augmentQuality? }]
+// The caller holds the inventory row lock. Plan every stack against the same
+// snapshot before loading augment rolls or issuing the first insert.
+function planContainerBatch(entries, container, inventory, occupiedCount, currentVolume) {
+  let slots = inventory.max_item_count > 0 ? inventory.max_item_count - occupiedCount : Infinity;
+  let rowBudget = MAX_STACK_ROWS_PER_OPERATION;
+  return entries.map((entry, index) => {
+    const { resolvedTemplate: id, requestedQuantity: quantity, itemVolumeNum: volume } = entry;
+    const refused = notAcceptedEntry(container.building_type, id, container.type_name);
+    const prefix = `Nothing was given. Item ${index + 1}`;
+    if (refused) throw new Error(`${prefix} is not allowed. ${refused.reason}`);
+    try {
+      requireBaseGrant(container.building_type, id, quantity);
+      requireKnownVolumeForCappedContainer(id, inventory.max_item_volume);
+    } catch (error) {
+      throw new Error(`${prefix}: ${error.message}`);
+    }
+
+    const volumeFit = inventory.max_item_volume > 0 && volume > 0
+      ? quantityThatFitsByVolume(inventory.max_item_volume, currentVolume, volume)
+      : quantity;
+    const maxStack = containerStackSize(id);
+    const plan = planStackRows(Math.min(quantity, volumeFit), maxStack, slots, rowBudget);
+    if (plan.total < quantity) {
+      const name = adminItemMetadata().get(id)?.name || id;
+      const reason = plan.clampReason === "slots" ? "free slots"
+        : plan.clampReason === "stack-rows" ? "the 1,000-row batch limit"
+          : "the container volume limit";
+      throw new Error(`${prefix} (${name}) exceeds ${reason}. Only ${plan.total} of ${quantity} fit.`);
+    }
+    slots -= plan.stacks.length;
+    rowBudget -= plan.stacks.length;
+    currentVolume += volume * quantity;
+    return { entry, stacks: plan.stacks };
+  });
+}
+
 export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items = [] } = {}) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   if (!Array.isArray(items) || items.length === 0) throw new Error("At least one item is required");
   if (items.length > 50) throw new Error("Cannot give more than 50 distinct items in a single batch");
 
-  // Validated up front, outside the transaction, so a bad item anywhere in
-  // the batch fails the whole request before any row is touched -- the same
-  // "all or nothing" guarantee a single giveItemToBaseContainer call already
-  // gives the caller for validation errors (a malformed item id, an invalid
-  // augment) -- capacity limits are a separate, no-longer-rejecting
-  // concern handled inside the transaction below.
   const prepared = items.map((item) => {
-    const resolvedTemplate = validateTemplateId(item.templateId || item.itemId || item.itemName || "");
+    const resolvedTemplate = containerTemplateId(item.templateId || item.itemId || item.itemName || "");
     const requestedQuantity = intParam(item.quantity ?? 1, "quantity", 1, 1000000);
-    const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(item.quality ?? 0, "quality", 0, 1000000));
+    const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, item.quality ?? 0);
     const augmentIds = validateAugmentIds(item.augments || []);
     const augmentQualityLevel = normalizeAugmentQuality(item.augmentQuality ?? 1);
     validateAugmentsForTemplate(resolvedTemplate, augmentIds);
@@ -11441,6 +12946,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
       resolvedTemplate,
       requestedQuantity,
       qualityLevel,
+      gradeNotice,
       augmentIds,
       augmentQualityLevel,
       itemVolumeNum: Number(item.itemVolume) || 0
@@ -11457,7 +12963,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
     };
 
     const countRow = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
-    let currentCount = Number(countRow.rows[0]?.count || 0);
+    const currentCount = Number(countRow.rows[0]?.count || 0);
 
     let currentVolume = 0;
     if (inventory.max_item_volume > 0) {
@@ -11466,114 +12972,10 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
       currentVolume = volume.currentVolume;
     }
 
-    // Occupied position_index state, mirroring createStackPositionClaimer's own
-    // two branches (see its comment for the collision-mitigation rationale)
-    // so this batch's own claims stay consistent with a single-item Give
-    // without re-running that function's query once per item.
-    const occupied = new Set();
-    let uncappedNextIndex = 0;
-    if (inventory.max_item_count > 0) {
-      const positionsRow = await tx.query("select position_index from dune.items where inventory_id = $1", [inventory.id]);
-      for (const row of positionsRow.rows) {
-        const idx = Number(row.position_index);
-        if (Number.isFinite(idx)) occupied.add(idx);
-      }
-    } else {
-      const maxRow = await tx.query("select coalesce(max(position_index), -1)::int + 1 as position_index from dune.items where inventory_id = $1", [inventory.id]);
-      uncappedNextIndex = Number(maxRow.rows[0]?.position_index || 0);
-    }
-    function claimPositionIndex() {
-      if (inventory.max_item_count <= 0) {
-        const idx = uncappedNextIndex;
-        uncappedNextIndex += 1;
-        return idx;
-      }
-      for (let idx = inventory.max_item_count - 1; idx >= 0; idx--) {
-        if (!occupied.has(idx)) {
-          occupied.add(idx);
-          return idx;
-        }
-      }
-      // Mirrors createStackPositionClaimer's own "throw rather than guess"
-      // fallback guard (2026-08-19 code-review fix) instead of silently
-      // returning an index at or beyond max_item_count.
-      throw new Error("Could not determine a safe item slot for this container -- its item slot indexes appear inconsistent. Please report this so it can be investigated.");
-    }
-
+    const planned = planContainerBatch(prepared, resolved, inventory, currentCount, currentVolume);
+    const claimPosition = await createStackPositionClaimer(tx, inventory.id, inventory.max_item_count, "high");
     const results = [];
-    let stopped = false;
-    let stopReason = "Batch stopped after an earlier item did not fully fit.";
-    // The runaway row backstop is shared by the WHOLE batch (L2 audit,
-    // converging Network/DBA/Security finding): giving each entry its own
-    // budget would multiply the maximum transaction size by up to 50. A
-    // batch of 50 unsplit entries still fits comfortably (one row each).
-    let rowBudgetRemaining = MAX_STACK_ROWS_PER_OPERATION;
-    for (const entry of prepared) {
-      if (!stopped && rowBudgetRemaining < 1) {
-        stopped = true;
-        stopReason = "Batch stopped at the per-operation stack-row limit -- the container may still have room; repeat the action with the remaining items.";
-      }
-      if (stopped) {
-        results.push({
-          templateId: entry.resolvedTemplate,
-          requested: entry.requestedQuantity,
-          given: 0,
-          clamped: true,
-          attempted: false,
-          reason: stopReason
-        });
-        continue;
-      }
-      // Slot count is still a hard stop, same reasoning as the single-item
-      // path: one give always consumes exactly one slot, so "no slots
-      // left" cannot be partially satisfied for THIS item or any later one
-      // in the batch (a later give would need a slot too) -- the whole
-      // batch stops here, not just this item.
-      if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) {
-        results.push({
-          templateId: entry.resolvedTemplate,
-          requested: entry.requestedQuantity,
-          given: 0,
-          clamped: true,
-          attempted: true,
-          reason: "Storage is full by item slot count."
-        });
-        stopped = true;
-        continue;
-      }
-      let stackSize = entry.requestedQuantity;
-      let clamped = false;
-      if (inventory.max_item_volume > 0 && entry.itemVolumeNum > 0) {
-        // volume_override is a PER-UNIT value -- see giveItemToBaseContainer's
-        // 2026-08-19 correction comment. Total is volume_override * stack_size.
-        const maxFit = quantityThatFitsByVolume(inventory.max_item_volume, currentVolume, entry.itemVolumeNum);
-        if (stackSize > maxFit) {
-          stackSize = maxFit;
-          clamped = true;
-        }
-      }
-      if (stackSize < 1) {
-        results.push({
-          templateId: entry.resolvedTemplate,
-          requested: entry.requestedQuantity,
-          given: 0,
-          clamped: true,
-          attempted: true,
-          reason: "Storage is full by volume."
-        });
-        stopped = true;
-        continue;
-      }
-      // Per-item stack-limit split (issue #430) -- see planStackRows'
-      // comment. Each stack row consumes a slot from the batch's shared
-      // slot state AND the batch-wide row budget above.
-      const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-      const plan = planStackRows(stackSize, maxStackSizeForTemplate(entry.resolvedTemplate), slotsAvailable, rowBudgetRemaining);
-      let clampReason = clamped ? "volume" : null;
-      if (plan.clamped) {
-        clamped = true;
-        clampReason = plan.clampReason;
-      }
+    for (const { entry, stacks } of planned) {
       const standaloneAugment = isStandaloneAugmentTemplate(entry.resolvedTemplate);
       const rollPayloads = await loadAugmentRollPayloads(
         tx,
@@ -11594,37 +12996,30 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
         qualityLevel: entry.qualityLevel,
         stats,
         itemVolumeNum: entry.itemVolumeNum,
-        stacks: plan.stacks,
-        claimPosition: () => claimPositionIndex()
+        stacks,
+        claimPosition
       });
       results.push({
+        ...entry.gradeNotice,
         inserted: insertedRows[0],
         insertedStacks: insertedRows,
         stacks: insertedRows.length,
         augments: entry.augmentIds.length > 0 ? entry.augmentIds : undefined,
         templateId: entry.resolvedTemplate,
         requested: entry.requestedQuantity,
-        given: plan.total,
-        clamped,
-        clampReason,
+        given: entry.requestedQuantity,
+        clamped: false,
+        clampReason: null,
         attempted: true
       });
-      currentCount += insertedRows.length;
-      currentVolume += entry.itemVolumeNum * plan.total;
-      rowBudgetRemaining -= insertedRows.length;
-      // A partially-filled item (clamped, even though given > 0) still
-      // stops the batch here -- per design, once one item does not fully
-      // fit, later items are not attempted, rather than skipping ahead to
-      // see if a smaller later item happens to have room. The recorded
-      // reason distinguishes a real capacity stop from the row-budget cap.
-      if (clamped) {
-        stopped = true;
-        if (clampReason === "stack-rows") {
-          stopReason = "Batch stopped at the per-operation stack-row limit -- the container may still have room; repeat the action with the remaining items.";
-        }
-      }
     }
-    return { ok: true, storage: inventory, placeableId: resolved.placeable_id, inventoryId: String(inventory.id), results };
+    return {
+      ok: true,
+      storage: inventory,
+      placeableId: resolved.placeable_id,
+      inventoryId: String(inventory.id),
+      results
+    };
   });
 }
 
@@ -11775,7 +13170,9 @@ export async function refillBaseGenerators(db, repoRoot, baseId) {
   return db.transaction(async (tx) => {
     if (await baseIsBackedUp(tx, target)) throw new Error(BASE_REFILL_BACKED_UP_MESSAGE);
     const itemColumns = await columnsFor(tx, "items");
-    const devices = await baseGenerators(tx, target);
+    // Types without a cap are not refillable; a base with nothing else has
+    // nothing to do, which also lets a queued entry for it be dropped.
+    const devices = (await baseGenerators(tx, target)).filter((device) => caps[device.generator_type]);
     if (!devices.length) throw new Error(NO_POWER_DEVICES_MESSAGE);
 
     const refilled = [];
@@ -12750,6 +14147,16 @@ const WATER_TYPES = {
     buildingTypes: ["largewatercistern_placeable"],
     capacity: 100000
   },
+  // 1.6.0: m_WaterCapacity from the public test client's
+  // DT_PlaceableData_Functional_PolarCap. The same field gives exactly the
+  // confirmed capacities above. Its asset is DA_BLD_B1C4_WaterTower_Placeable,
+  // so both spellings are listed. Refilled with the cisterns (issue #433); a
+  // type could still be shown but skipped by setting refillable: false.
+  waterTower: {
+    name: "Water Tower",
+    buildingTypes: ["watertower_placeable", "b1c4_watertower_placeable"],
+    capacity: 750000
+  },
   windtrap: {
     name: "Windtrap",
     buildingTypes: ["windtrap_placeable"],
@@ -12779,13 +14186,37 @@ const WATER_TYPES = {
     capacity: 1000,
     bloodPropertyKey: "BP_BloodWaterExtractor_Advanced_C",
     bloodCapacity: 24000
+  },
+  // 1.6.0, not live-confirmed (issue #1608): m_WaterCapacity 5000 on IceRefinery_Placeable in the game's own
+  // placeable data (the same field that gives the cistern capacities). Both building-type spellings the console
+  // already knows for it are listed. Shown on the Water tab, never refilled until a live row is seen.
+  iceRefinery: {
+    name: "Ice Refinery",
+    buildingTypes: ["icerefinery_placeable", "c4icerefinery_placeable"],
+    capacity: 5000,
+    refillable: false
   }
 };
 
 const WATER_TYPE_ORDER = [
-  "waterCistern", "mediumWaterCistern", "largeWaterCistern",
+  "waterCistern", "mediumWaterCistern", "largeWaterCistern", "waterTower", "iceRefinery",
   "windtrap", "largeWindtrap", "bloodWaterExtractor", "bloodWaterExtractorAdvanced"
 ];
+
+// Building types the Water tab deliberately ignores even when they carry a water component: the stilltents
+// (issue #1608). A SQL LIKE pattern on the lower-cased building type.
+const WATER_IGNORED_BUILDING_TYPE_PATTERN = "%stilltent%";
+
+// "SmallInsulatedCistern_Placeable" -> "Small Insulated Cistern"; used for a type the table does not know.
+function waterTypeDisplayName(buildingType) {
+  const words = String(buildingType || "")
+    .replace(/_placeable$/i, "")
+    .replace(/_+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .trim();
+  return words || "Unknown water holder";
+}
 
 const WATER_BUILDING_TYPE_PAIRS = WATER_TYPE_ORDER.flatMap(
   (type) => WATER_TYPES[type].buildingTypes.map((buildingType) => [type, buildingType])
@@ -12845,7 +14276,7 @@ export async function baseWater(db, baseId) {
           else null
         end as blood_stored
       from base_entities be
-      join dune.placeables p on p.owner_entity_id = be.owner_entity_id
+      join dune.placeables p on p.owner_entity_id = be.owner_entity_id and p.is_hologram = false
       join dune.actors a on a.id = p.id
       join water_types wt on wt.building_type = lower(p.building_type)
       left join lateral (
@@ -12860,13 +14291,44 @@ export async function baseWater(db, baseId) {
         where afe.actor_id = p.id and fe.components ? 'FWaterStorageComponent'
         limit 1
       ) state on true
+    ), unknown_containers as (
+      -- Built placeables that carry a water component but are not in the type table (issue #1608): listed with
+      -- what they hold and no capacity. The inner lateral join keeps only placeables that really have the component.
+      select min(p.building_type) as building_type, count(*)::int as container_count,
+        sum(state.stored) as water_stored
+      from base_entities be
+      join dune.placeables p on p.owner_entity_id = be.owner_entity_id and p.is_hologram = false
+      join lateral (
+        select coalesce((fe.components->'FWaterStorageComponent'->1->>'m_WaterStored')::numeric, 0) as stored
+        from dune.actor_fgl_entities afe
+        join dune.fgl_entities fe on fe.entity_id = afe.entity_id
+        where afe.actor_id = p.id and fe.components ? 'FWaterStorageComponent'
+        limit 1
+      ) state on true
+      where lower(p.building_type) <> all($5::text[])
+        and lower(p.building_type) not like $6
+      group by lower(p.building_type)
     )
-    select water_type, count(*)::int as container_count,
-      sum(water_stored)::int as water_stored,
+    select water_type, null::text as building_type, count(*)::int as container_count,
+      sum(water_stored)::numeric as water_stored,
       sum(blood_stored)::numeric as blood_stored
-    from containers group by water_type`, [target, types, buildingTypes, bloodKeys]);
+    from containers group by water_type
+    union all
+    select 'unknown' as water_type, building_type, container_count, water_stored, null::numeric as blood_stored
+    from unknown_containers`, [target, types, buildingTypes, bloodKeys, buildingTypes, WATER_IGNORED_BUILDING_TYPE_PATTERN]);
 
   const containers = result.rows.map((row) => {
+    if (row.water_type === "unknown") {
+      return {
+        type: `unknown:${String(row.building_type || "").toLowerCase()}`,
+        name: waterTypeDisplayName(row.building_type),
+        count: Number(row.container_count) || 0,
+        stored: Math.round(Number(row.water_stored) || 0),
+        capacity: 0,
+        percent: 0,
+        capacityKnown: false
+      };
+    }
     const type = row.water_type;
     const spec = WATER_TYPES[type];
     const count = Number(row.container_count) || 0;
@@ -12888,12 +14350,20 @@ export async function baseWater(db, baseId) {
       entry.bloodPercent = bloodCapacity > 0 ? Math.round((bloodStored / bloodCapacity) * 1000) / 10 : 0;
     }
     return entry;
-  }).sort((left, right) => WATER_TYPE_ORDER.indexOf(left.type) - WATER_TYPE_ORDER.indexOf(right.type));
+  }).sort((left, right) => {
+    // Known types in table order, then the capacity-unknown ones by name.
+    const leftIndex = WATER_TYPE_ORDER.indexOf(left.type);
+    const rightIndex = WATER_TYPE_ORDER.indexOf(right.type);
+    if (leftIndex < 0 && rightIndex < 0) return left.type < right.type ? -1 : left.type > right.type ? 1 : 0;
+    if (leftIndex < 0) return 1;
+    if (rightIndex < 0) return -1;
+    return leftIndex - rightIndex;
+  });
 
   return { supported: true, baseId: target, containers };
 }
 
-// Every water device at a base, individually. Refill and the auto-refill scan
+// Every refillable water device at a base, individually. Refill and the auto-refill scan
 // (like baseGeneratorFuelLevels) need to see and write each one, not just a
 // per-type total -- entity_id is resolved here through the same guarded
 // lateral used by baseWater, so reading and writing can never disagree about
@@ -12917,7 +14387,7 @@ export async function baseWaterDevices(db, baseId) {
     )
     select distinct p.id::text as placeable_id, wt.water_type, entity.entity_id::text as entity_id
     from base_entities be
-    join dune.placeables p on p.owner_entity_id = be.owner_entity_id
+    join dune.placeables p on p.owner_entity_id = be.owner_entity_id and p.is_hologram = false
     join water_types wt on wt.building_type = lower(p.building_type)
     left join lateral (
       select afe.entity_id
@@ -12927,14 +14397,14 @@ export async function baseWaterDevices(db, baseId) {
       limit 1
     ) entity on true
     order by placeable_id`, [target, types, buildingTypes]);
-  return result.rows;
+  return result.rows.filter((row) => WATER_TYPES[row.water_type]?.refillable !== false);
 }
 
 export async function supportsWaterRefill(db) {
   if (!(await tableExists(db, "placeables"))) return false;
   if (!(await tableExists(db, "actor_fgl_entities")) || !(await tableExists(db, "fgl_entities"))) return false;
   const placeableColumns = await columnsFor(db, "placeables");
-  return ["id", "owner_entity_id", "building_type"].every((column) => placeableColumns.has(column));
+  return ["id", "owner_entity_id", "building_type", "is_hologram"].every((column) => placeableColumns.has(column));
 }
 
 // Mirrors supportsGeneratorRefillQueue's waterRefill-reuse parameter, for the
@@ -13041,6 +14511,103 @@ export async function baseWaterFuelLevels(db, baseId) {
   };
 }
 
+const WATER_CARGO_TEMPLATE = "WaterContainerVehicle";
+const WATER_CARGO_CLASS = "/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C";
+// Funcom's Blood and Ice 1.6.0.0 patch notes list a 3,000,000 mL capacity.
+const WATER_CARGO_CAPACITY = 3_000_000;
+const WATER_CARGO_UNAVAILABLE = "That water cargo container is no longer inside this owner's claim.";
+
+async function baseWaterCargoRows(db, baseId, vehicleId = null) {
+  const base = await basePermissionActor(db, baseId);
+  if (!base.partitionId || !base.map) return [];
+  const result = await db.query(`
+    select a.id::text as vehicle_id, m.id::text as module_id, a.partition_id, a.map,
+           case when nullif(btrim(pa.actor_name), '') is not null
+                     and btrim(pa.actor_name) <> 'None' and btrim(pa.actor_name) not like '##%'
+                then btrim(pa.actor_name) else 'Carrier Ornithopter Water Container' end as name,
+           m.stats->'FVehicleModuleWaterStorageStats'->1->'CurrentWater' as stored
+    from dune.permission_actor_rank base_owner
+    join dune.permission_actor_rank cargo_owner on cargo_owner.player_id = base_owner.player_id
+    join dune.vehicles v on v.id = cargo_owner.permission_actor_id
+    join dune.actors a on a.id = v.id
+    join dune.vehicle_modules m on m.vehicle_id = v.id
+    join dune.permission_actor pa on pa.actor_id = v.id
+    join lateral (
+      select claim.id
+      from dune.permission_actor_rank claim_owner
+      join dune.totems t on t.id = claim_owner.permission_actor_id
+      join dune.actors claim on claim.id = t.id
+      join dune.actor_fgl_entities af on af.actor_id = t.id and af.slot_name = 'Actor'
+      join dune.fgl_entities f on f.entity_id = af.entity_id
+      cross join lateral (
+        select power(((a.transform).location).x - ((claim.transform).location).x, 2)
+             + power(((a.transform).location).y - ((claim.transform).location).y, 2) as squared_distance,
+        case when jsonb_typeof(f.components->'FTotemLandclaimComponent'->1->'m_BoundingCircleRadius') = 'number'
+          then (f.components->'FTotemLandclaimComponent'->1->>'m_BoundingCircleRadius')::float8 end as radius
+      ) footprint
+      where claim_owner.player_id = cargo_owner.player_id and claim_owner.rank = $2
+        and claim.partition_id = a.partition_id and claim.map = a.map
+        and claim.state::text = 'Default' and claim.dimension_index = a.dimension_index
+        and footprint.radius > 0 and footprint.squared_distance <= power(footprint.radius, 2)
+      order by footprint.squared_distance, claim.id
+      limit 1
+    ) containing_claim on containing_claim.id = base_owner.permission_actor_id
+    where base_owner.permission_actor_id = $1 and base_owner.rank = $2 and cargo_owner.rank = $2
+      and a.partition_id = $3 and a.map = $4 and a.state::text = 'Default'
+      and a.class = $5 and m.template_id = $6
+      and jsonb_typeof(m.stats->'FVehicleModuleWaterStorageStats'->1) = 'object'
+      and ($7::bigint is null or a.id = $7)
+    order by v.id
+    ${vehicleId === null ? "" : "for update of a, m"}
+  `, [base.actorId, PERMISSION_OWNER_RANK, base.partitionId, base.map, WATER_CARGO_CLASS, WATER_CARGO_TEMPLATE, vehicleId]);
+  return result.rows;
+}
+
+export async function baseWaterCargo(db, baseId) {
+  const [actorColumns, moduleColumns, canInspectRefills] = await Promise.all([
+    columnsFor(db, "actors"),
+    columnsFor(db, "vehicle_modules"),
+    supportsWaterRefillQueue(db, { waterRefill: true })
+  ]);
+  if (!actorColumns.has("state") || !moduleColumns.has("stats") || !canInspectRefills) return [];
+  const rows = await baseWaterCargoRows(db, baseId);
+  return rows.map((row) => {
+    const stored = Math.max(0, Number(row.stored) || 0);
+    return {
+      vehicleId: Number(row.vehicle_id),
+      name: row.name,
+      stored,
+      capacity: WATER_CARGO_CAPACITY,
+      percent: Math.min(100, Math.round(stored / WATER_CARGO_CAPACITY * 100)),
+      map: row.map,
+      partitionId: Number(row.partition_id)
+    };
+  });
+}
+
+export async function refillBaseWaterCargo(db, baseId, vehicleId, { trustedDownPartitionIds, now } = {}) {
+  const target = intParam(vehicleId, "vehicle id", 1);
+  return db.transaction(async (tx) => {
+    const rows = await baseWaterCargoRows(tx, baseId, target);
+    if (rows.length !== 1) throw new Error(WATER_CARGO_UNAVAILABLE);
+    const row = rows[0];
+    const observed = await observeRefillPartitions(tx, { now });
+    const partitionId = Number(row.partition_id);
+    if (!observed?.known.has(partitionId) || !partitionWriteSafe(observed, partitionId, trustedDownPartitionIds)) {
+      throw new Error("The water cargo container's map is still running.");
+    }
+    const before = Math.max(0, Number(row.stored) || 0);
+    const after = Math.max(before, WATER_CARGO_CAPACITY);
+    if (after > before) {
+      await tx.query(`
+        update dune.vehicle_modules
+        set stats = jsonb_set(stats, '{FVehicleModuleWaterStorageStats,1,CurrentWater}', to_jsonb($1::int))
+        where id = $2`, [after, row.module_id]);
+    }
+    return { ok: true, baseId: Number(baseId), vehicleId: target, before, after, totalAdded: after - before };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Base inventory
 //
@@ -13101,7 +14668,23 @@ const BASE_INVENTORY_TYPES = {
       // asset name shipped in the paks. Both are listed so a rename in a
       // future patch cannot silently empty the tab.
       spicesilo_placeable: "Small Storage Container",
-      smallstoragecontainer_placeable: "Small Storage Container"
+      smallstoragecontainer_placeable: "Small Storage Container",
+      // Game update 1.6.0 (Polar Cap), from the public test client only. Each
+      // ships as DA_BLD_C4<Name>_Placeable while its placement-data row drops
+      // the C4, and no placed instance has been seen yet, so both spellings
+      // are listed. Labels are the patents' in-game names.
+      ammocontainer_placeable: "Ammunition Chest",
+      c4ammocontainer_placeable: "Ammunition Chest",
+      componentscontainer_placeable: "Salvage Locker",
+      c4componentscontainer_placeable: "Salvage Locker",
+      medicalcontainer_placeable: "Medical Storage Bin",
+      c4medicalcontainer_placeable: "Medical Storage Bin",
+      orecontainer_placeable: "Mineral Vault",
+      c4orecontainer_placeable: "Mineral Vault",
+      sandcontainer_placeable: "Sand Silo",
+      c4sandcontainer_placeable: "Sand Silo",
+      schematiccontainer_placeable: "Schematic Archive",
+      c4schematiccontainer_placeable: "Schematic Archive"
     }
   },
   refining: {
@@ -13116,7 +14699,12 @@ const BASE_INVENTORY_TYPES = {
       // Large are separate buildables, unlike the size-prefixed ore ones.
       spicerefinery_placeable: "Spice Refinery",
       mediumspicerefinery_placeable: "Medium Spice Refinery",
-      largespicerefinery_placeable: "Large Spice Refinery"
+      largespicerefinery_placeable: "Large Spice Refinery",
+      // 1.6.0, both spellings as for the storage entries above.
+      icerefinery_placeable: "Ice Refinery",
+      c4icerefinery_placeable: "Ice Refinery",
+      fastrefinery_placeable: "Rapid Refinery",
+      c4fastrefinery_placeable: "Rapid Refinery"
     }
   },
   crafting: {
@@ -13147,7 +14735,10 @@ const BASE_INVENTORY_TYPES = {
       // singular "Vehicle" a prior pak-only read assumed.
       advanced_vehiclesfabricator_placeable: "Advanced Vehicles Fabricator",
       advancedweaponsfabricator_placeable: "Advanced Weapons Fabricator",
-      advancedwearablesfabricator_placeable: "Advanced Garment Fabricator"
+      advancedwearablesfabricator_placeable: "Advanced Garment Fabricator",
+      // 1.6.0, both spellings as for the storage entries above.
+      polarfabricator_placeable: "Polar Fabricator",
+      c4polarfabricator_placeable: "Polar Fabricator"
     }
   },
   other: {
@@ -13261,7 +14852,7 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
       -- on all 44 of them in the reference dump. Keeping it would also mean
       -- dividing a slot bar by a negative capacity.
       select p.id as placeable_id, inv.id as inventory_id,
-             it.group_key, it.type_name, inv.max_item_count, ${maxItemVolumeSelect},
+             it.group_key, it.type_name, it.building_type, inv.max_item_count, ${maxItemVolumeSelect},
              coalesce(max(case when pa.actor_name not like '##%' and pa.actor_name <> 'None'
                           then pa.actor_name end), '') as container_name
       from base_entities be
@@ -13270,11 +14861,11 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
       join dune.inventories inv on inv.actor_id = p.id and inv.max_item_count >= 0
       left join dune.permission_actor pa on pa.actor_id = p.id
       where p.is_hologram = false
-      group by p.id, inv.id, it.group_key, it.type_name, inv.max_item_count${hasMaxItemVolume ? ", inv.max_item_volume" : ""}
+      group by p.id, inv.id, it.group_key, it.type_name, it.building_type, inv.max_item_count${hasMaxItemVolume ? ", inv.max_item_volume" : ""}
     )
     select c.placeable_id::text as placeable_id,
            c.inventory_id::text as inventory_id,
-           c.group_key, c.type_name, c.container_name, c.max_item_count, c.max_item_volume,
+           c.group_key, c.type_name, c.building_type, c.container_name, c.max_item_count, c.max_item_volume,
            i.template_id, i.stack_size, ${volumeOverrideSelect}
     from containers c
     left join dune.items i on i.inventory_id = c.inventory_id
@@ -13299,6 +14890,11 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
         placeableId,
         name: row.container_name || "",
         typeName: row.type_name,
+        // The lowercase building_type (e.g. "spicesilo_placeable"), the key the web picks the
+        // container's game picture by. Empty when a caller's rows carry none.
+        buildingType: String(row.building_type || ""),
+        // The ids a type-restricted container takes (null for any other), so the picker offers only those.
+        acceptedItemIds: typedContainerAcceptedIds(row.building_type),
         group: row.group_key,
         usedSlots: 0,
         maxSlots: 0,
@@ -13828,10 +15424,11 @@ export async function deleteBaseContainerItem(db, baseId, placeableId, itemId, {
 //
 // The parameter surface is giveItemToStorage's verbatim so resolveCatalogItem's
 // output drops straight in. What it does NOT take is a slot: placement claims
-// the lowest free in-range slot for a capped inventory (or max+1 when the
+// the highest free in-range slot for a capped inventory (or max+1 when the
 // inventory is genuinely uncapped), and there is no merging into a matching
 // stack, so one add is always exactly one new row in one new slot. Both are
 // contracts the UI states out loud -- see the placement note in the add panel.
+// The quantity is also bounded by the container's remaining volume, like Give.
 //
 // No `set local search_path` here, unlike its sibling above. That line exists
 // there because the shipped dune.delete_item/dune.delete_inventory_item carry
@@ -13848,7 +15445,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   );
   const target = intParam(baseId, "base id", 1);
   const container = intParam(placeableId, "container id", 1);
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   const requestedQuantity = intParam(quantity, "quantity", 1, 1000000);
   // Per-item stack-limit adherence (issue #430): unlike Give/Fill, this
   // slot-grid path deliberately places exactly one row in one slot, so an
@@ -13858,16 +15455,22 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   const maxStack = maxStackSizeForTemplate(resolvedTemplate);
   const stackSize = maxStack > 0 ? Math.min(requestedQuantity, maxStack) : requestedQuantity;
   const stackClamped = stackSize < requestedQuantity;
+  const itemVolume = resolvedItemUnitVolume(resolvedTemplate, null);
   // 0-5, not giveItemToStorage's 0-1000000. That range is an outlier -- every
   // other path and the entire UI treat grade as 0-5 -- and widening it here
   // would let the console write a grade the game has no meaning for.
-  const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "grade", 0, 5));
+  const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, quality);
   const augmentIds = validateAugmentIds(augments);
   const augmentQualityLevel = normalizeAugmentQuality(augmentQuality);
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
   const [groups, buildingTypes, typeNames] = baseInventoryTypeParams();
 
   return db.transaction(async (tx) => {
+    // Older schemas have no max_item_volume; there is then no volume limit to
+    // enforce, the same as a container whose limit is 0.
+    const maxVolumeSelect = (await columnsFor(tx, "inventories")).has("max_item_volume")
+      ? "coalesce(inv.max_item_volume, 0)::real as max_item_volume"
+      : "0::real as max_item_volume";
     // Ownership is re-proved from the base id, never trusted from the
     // placeable id the caller sent. The inventory_types join is what keeps
     // this off generator fuel and windtrap filter inventories, which the Power tab
@@ -13896,7 +15499,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
         select * from unnest($2::text[], $3::text[], $4::text[]) as t(group_key, building_type, type_name)
       ), containers as (
         select distinct p.id as placeable_id, inv.id as inventory_id,
-               it.group_key, it.type_name
+               it.group_key, it.type_name, p.building_type
         from base_entities be
         join dune.placeables p on p.owner_entity_id = be.owner_entity_id
         join inventory_types it on it.building_type = lower(p.building_type)
@@ -13904,8 +15507,9 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
         where p.is_hologram = false and p.id = $5
       )
       select c.placeable_id::text as placeable_id, c.inventory_id,
-             c.group_key, c.type_name,
-             coalesce(inv.max_item_count, 0)::int as max_item_count
+             c.group_key, c.type_name, c.building_type,
+             coalesce(inv.max_item_count, 0)::int as max_item_count,
+             ${maxVolumeSelect}
       from containers c
       join dune.inventories inv on inv.id = c.inventory_id
       order by c.inventory_id
@@ -13917,6 +15521,26 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     if (containerRow.group_key !== "storage") {
       throw new Error("Items can only be added to Storage containers. Crafting and Refining contents are read-only to protect active jobs.");
     }
+
+    // A restricted 1.6.0 container refuses the item by hand, so nothing is
+    // written; the caller names it in skippedNotAccepted.
+    const notAccepted = notAcceptedEntry(containerRow.building_type, resolvedTemplate, containerRow.type_name);
+    if (notAccepted) {
+      return {
+        ok: true,
+        baseId: target,
+        placeableId: containerRow.placeable_id,
+        inventoryId: String(containerRow.inventory_id),
+        typeName: containerRow.type_name,
+        group: containerRow.group_key,
+        requested: requestedQuantity,
+        clamped: false,
+        skippedNotAccepted: [notAccepted],
+        message: `${notAccepted.name} was not added: ${notAccepted.reason} Nothing was changed.`
+      };
+    }
+
+    requireSafeListedQuantity(containerRow.building_type, resolvedTemplate, requestedQuantity, containerRow.max_item_volume);
 
     // One inventory, resolved deterministically rather than chosen by the
     // caller. A placeable can back more than one surviving inventory, but the
@@ -13938,6 +15562,31 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       throw new Error(`This container is full: ${currentCount} of ${maxItemCount} slots are used. Delete an item to make room.`);
     }
 
+    // Volume, the same rule Give applies: a quantity that does not fit the
+    // remaining volume is cut to what does, and a container with no room for
+    // even one unit refuses the add. volume_override is per unit, so each
+    // resident row counts volume * stack_size. In a capped container both the
+    // incoming and resident items must have a known volume. A catalogued zero
+    // is valid. Read after the inventory lock above, like the slot below.
+    const maxVolume = Number(containerRow.max_item_volume) || 0;
+    let placedQuantity = stackSize;
+    let volumeClamped = false;
+    if (maxVolume > 0) {
+      if (itemVolume === null) {
+        throw new Error(`Item ${resolvedTemplate} is missing catalogued volume data and cannot be added to a volume-tracked container.`);
+      }
+      const volume = await inventoryVolumeState(tx, inventoryId);
+      requireCompleteInventoryVolume(volume);
+      const maxFit = quantityThatFitsByVolume(maxVolume, volume.currentVolume, itemVolume);
+      if (placedQuantity > maxFit) {
+        if (maxFit < 1) {
+          throw new Error(`Storage is full by volume (${volume.currentVolume.toFixed(1)}/${maxVolume.toFixed(1)} used, no room for even 1 unit of ${resolvedTemplate})`);
+        }
+        placedQuantity = maxFit;
+        volumeClamped = true;
+      }
+    }
+
     // Safe against a concurrent add despite there being no unique constraint
     // on (inventory_id, position_index): db.transaction issues a bare `begin`,
     // so this runs at READ COMMITTED, where the FOR UPDATE above makes a second
@@ -13953,15 +15602,9 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     // one prior Give commonly makes max+1 equal max_item_count -- outside the
     // engine's slot grid. Add is a single-row path rather than a split path,
     // but it needs the same in-range guarantee as Fill and player Give.
-    const claimPosition = await createStackPositionClaimer(tx, inventoryId, maxItemCount, "low");
+    const claimPosition = await createStackPositionClaimer(tx, inventoryId, maxItemCount, "high");
     const positionIndex = claimPosition();
 
-    // No explicit durability, deliberately. buildItemStats already gives
-    // clothing and weapons a 100/100 fallback, while ore, spice and salvage get
-    // an empty stat block -- which is what real resource rows actually look
-    // like. Passing giveItemToPlayer's {current:100,max:100} here would stamp
-    // MaxDurability onto a stack of ScrapMetal, inventing state the game never
-    // wrote and that the read path would then render as a durability bar.
     const standaloneAugment = isStandaloneAugmentTemplate(resolvedTemplate);
     const rollPayloads = await loadAugmentRollPayloads(
       tx,
@@ -13973,7 +15616,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     const itemColumns = await columnsFor(tx, "items");
     const insert = itemInsertShape(
       ["inventory_id", "template_id", "stack_size", "quality_level", "position_index", "stats"],
-      [inventoryId, resolvedTemplate, stackSize, qualityLevel, positionIndex, JSON.stringify(stats)],
+      [inventoryId, resolvedTemplate, placedQuantity, qualityLevel, positionIndex, JSON.stringify(stats)],
       itemColumns
     );
     const inserted = await tx.query(`
@@ -13994,6 +15637,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       // Stringified because dune.items.id is bigint and every other id on this
       // API surface is a decimal string. Reporting the slot after the fact is
       // fine; promising one beforehand is what the UI must not do.
+      ...gradeNotice,
       added: {
         itemId: String(row.id),
         templateId: row.template_id,
@@ -14004,8 +15648,9 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       },
       capacity: { usedSlots: currentCount + 1, maxSlots: maxItemCount },
       requested: requestedQuantity,
-      clamped: stackClamped,
-      message: `${label} x${stackSize} was added to ${containerRow.type_name} in slot #${positionIndex}.${stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
+      clamped: stackClamped || volumeClamped,
+      clampReason: volumeClamped ? "volume" : stackClamped ? "stack-limit" : null,
+      message: `${label} x${placedQuantity} was added to ${containerRow.type_name} in slot #${positionIndex}.${volumeClamped ? ` The requested ${requestedQuantity} did not fit the container's remaining volume, so ${placedQuantity} was placed.` : stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
     };
   });
 }
@@ -14090,7 +15735,7 @@ async function resolveOwnedStorageContainer(tx, baseId, placeableId, actionLabel
       select * from unnest($2::text[], $3::text[], $4::text[]) as t(group_key, building_type, type_name)
     ), candidates as (
       select distinct p.id as placeable_id, inv.id as inventory_id,
-             it.group_key, it.type_name
+             it.group_key, it.type_name, p.building_type
       from base_entities be
       join dune.placeables p on p.owner_entity_id = be.owner_entity_id
       join inventory_types it on it.building_type = lower(p.building_type)
@@ -14098,7 +15743,7 @@ async function resolveOwnedStorageContainer(tx, baseId, placeableId, actionLabel
       where p.is_hologram = false and p.id = $5
     )
     select c.placeable_id::text as placeable_id, c.inventory_id,
-           c.group_key, c.type_name, inv.actor_id,
+           c.group_key, c.type_name, c.building_type, inv.actor_id,
            coalesce(inv.max_item_count, 0)::int as max_item_count,
            coalesce(inv.max_item_volume, 0)::real as max_item_volume
     from candidates c
@@ -14322,15 +15967,28 @@ function pendingWaterRefillFile(repoRoot) {
   return resolve(repoRoot || "", PENDING_WATER_REFILL_PATH);
 }
 
+function waterRefillKey(entry) {
+  return entry.vehicleId ? `vehicle:${entry.vehicleId}` : `base:${entry.baseId}`;
+}
+
+function normalizePendingWaterRefill(entry) {
+  const base = normalizePendingRefill(entry);
+  if (!base || entry.vehicleId === undefined) return base;
+  const vehicleId = Number(entry.vehicleId);
+  return Number.isSafeInteger(vehicleId) && vehicleId > 0 ? { ...base, vehicleId } : null;
+}
+
 export function listQueuedWaterRefills(repoRoot) {
   const file = pendingWaterRefillFile(repoRoot);
   try {
     const parsed = readCachedQueueJson(file);
     if (!Array.isArray(parsed)) return [];
     const seen = new Set();
-    return parsed.map(normalizePendingRefill).filter((entry) => {
-      if (!entry || seen.has(entry.baseId)) return false;
-      seen.add(entry.baseId);
+    return parsed.map(normalizePendingWaterRefill).filter((entry) => {
+      if (!entry) return false;
+      const key = waterRefillKey(entry);
+      if (seen.has(key)) return false;
+      seen.add(key);
       return true;
     });
   } catch (error) {
@@ -14344,10 +16002,10 @@ function writeQueuedWaterRefills(repoRoot, entries) {
   return entries;
 }
 
-export function queueWaterRefill(repoRoot, { baseId, map = "", partitionId = 0, now = () => new Date() } = {}) {
-  const entry = normalizePendingRefill({ baseId, map, partitionId, queuedAt: now().toISOString() });
-  if (!entry) throw new Error("Invalid base id");
-  const others = listQueuedWaterRefills(repoRoot).filter((row) => row.baseId !== entry.baseId);
+export function queueWaterRefill(repoRoot, { baseId, vehicleId, map = "", partitionId = 0, now = () => new Date() } = {}) {
+  const entry = normalizePendingWaterRefill({ baseId, vehicleId, map, partitionId, queuedAt: now().toISOString() });
+  if (!entry) throw new Error("Invalid water refill target");
+  const others = listQueuedWaterRefills(repoRoot).filter((row) => waterRefillKey(row) !== waterRefillKey(entry));
   if (others.length >= MAX_PENDING_REFILLS) {
     throw new Error(`The pending water refill queue already holds ${MAX_PENDING_REFILLS} bases. Restart the affected maps to apply them first.`);
   }
@@ -14355,11 +16013,12 @@ export function queueWaterRefill(repoRoot, { baseId, map = "", partitionId = 0, 
   return entry;
 }
 
-export function cancelQueuedWaterRefill(repoRoot, baseId) {
+export function cancelQueuedWaterRefill(repoRoot, baseId, vehicleId) {
   const target = intParam(baseId, "base id", 1);
+  const cargo = vehicleId === undefined ? undefined : intParam(vehicleId, "vehicle id", 1);
   const entries = listQueuedWaterRefills(repoRoot);
-  const remaining = entries.filter((entry) => entry.baseId !== target);
-  if (remaining.length === entries.length) throw new Error("That base has no queued water refill.");
+  const remaining = entries.filter((entry) => entry.baseId !== target || entry.vehicleId !== cargo);
+  if (remaining.length === entries.length) throw new Error(cargo ? "That vehicle has no queued water refill." : "That base has no queued water refill.");
   writeQueuedWaterRefills(repoRoot, remaining);
   return { ok: true, baseId: target, pending: remaining.length };
 }
@@ -14367,7 +16026,7 @@ export function cancelQueuedWaterRefill(repoRoot, baseId) {
 function reconcileQueuedWaterRefills(repoRoot, outcomes) {
   const next = [];
   for (const entry of listQueuedWaterRefills(repoRoot)) {
-    const outcome = outcomes.get(entry.baseId);
+    const outcome = outcomes.get(waterRefillKey(entry));
     if (!outcome || outcome.queuedAt !== entry.queuedAt) {
       next.push(entry);
       continue;
@@ -14390,32 +16049,40 @@ export async function flushWaterRefills(db, repoRoot, { now = Date.now, ignoreRe
   const outcomes = new Map();
   const timestamp = now();
   for (const entry of pending) {
+    const key = waterRefillKey(entry);
+    const identity = entry.vehicleId ? { baseId: entry.baseId, vehicleId: entry.vehicleId } : { baseId: entry.baseId };
     const queuedMs = Date.parse(entry.queuedAt);
     if (Number.isFinite(queuedMs) && timestamp - queuedMs >= pendingRefillMaxAgeMs()) {
       const message = `Queued for longer than the ${Math.round(pendingRefillMaxAgeMs() / 3600000)}h limit without being applied.`;
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
-      flushed.push({ baseId: entry.baseId, map: entry.map, partitionId: entry.partitionId, ok: false, expired: true, dropped: true, error: message });
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
+      flushed.push({ ...identity, map: entry.map, partitionId: entry.partitionId, ok: false, expired: true, dropped: true, error: message });
       continue;
     }
     if (!(await entryWriteSafe(db, observed, entry, now, trustedDownPartitionIds))) continue;
     if (retryBackoffBlocks(entry, timestamp, ignoreRetryBackoff)) continue;
     try {
-      const result = await refillBaseWater(db, entry.baseId);
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
+      if (entry.vehicleId && (listQueuedBaseDeletes(repoRoot).some((item) => item.baseId === entry.baseId) ||
+          listQueuedVehicleDeletes(repoRoot).some((item) => item.vehicleId === entry.vehicleId))) {
+        throw new Error(WATER_CARGO_UNAVAILABLE);
+      }
+      const result = entry.vehicleId
+        ? await refillBaseWaterCargo(db, entry.baseId, entry.vehicleId, { now, trustedDownPartitionIds })
+        : await refillBaseWater(db, entry.baseId);
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
       flushed.push({
-        baseId: entry.baseId,
+        ...identity,
         map: entry.map,
         partitionId: entry.partitionId,
         ok: true,
         totalAdded: result.totalAdded,
-        devices: result.devices
+        ...(entry.vehicleId ? { before: result.before, after: result.after } : { devices: result.devices })
       });
     } catch (error) {
       const message = String(error?.message || "Unexpected error.").slice(0, 300);
-      if (refillNoLongerApplicable(message)) {
-        outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
+      if (refillNoLongerApplicable(message) || (entry.vehicleId && [WATER_CARGO_UNAVAILABLE, "That base was not found."].includes(message))) {
+        outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
         flushed.push({
-          baseId: entry.baseId,
+          ...identity,
           map: entry.map,
           partitionId: entry.partitionId,
           ok: true,
@@ -14425,62 +16092,105 @@ export async function flushWaterRefills(db, repoRoot, { now = Date.now, ignoreRe
         });
         continue;
       }
-      const attempts = isTransientFlushError(message) ? entry.attempts : entry.attempts + 1;
+      const attempts = isTransientFlushError(message) || message === "The water cargo container's map is still running." ? entry.attempts : entry.attempts + 1;
       const dropped = attempts >= MAX_REFILL_FLUSH_ATTEMPTS;
       const nextRetryAt = timestamp + pendingRefillRetryDelayMs();
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: !dropped, attempts, nextRetryAt, lastError: message });
-      flushed.push({ baseId: entry.baseId, map: entry.map, partitionId: entry.partitionId, ok: false, attempts, dropped, error: message });
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: !dropped, attempts, nextRetryAt, lastError: message });
+      flushed.push({ ...identity, map: entry.map, partitionId: entry.partitionId, ok: false, attempts, dropped, error: message });
     }
   }
   const remaining = outcomes.size ? reconcileQueuedWaterRefills(repoRoot, outcomes) : pending;
   return { flushed, pending: remaining.length };
 }
 
-export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 1, augments = [], augmentQuality = 1, allowOnlinePreAugmented = false }) {
+async function playerBackpack(tx, actorId, lock) {
+  const inventory = await tx.query(`
+    select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::real as max_item_volume
+    from dune.inventories
+    where actor_id = $1 and inventory_type = 0
+    order by id limit 1 ${lock ? "for update" : ""}`, [actorId]);
+  if (!inventory.rows[0]) throw new Error("Player backpack was not found");
+  return inventory.rows[0];
+}
+
+// A grant creates new rows. It never tops up existing stacks. Reserve the
+// combined demand before dispatch, including any commands for online players.
+async function checkBackpackCapacity(tx, inv, items, itemColumns, delivery) {
+  const limits = effectiveBackpackLimits(inv);
+  let usedSlots;
+  let usedVolume = 0;
+  if (delivery || limits.volumeEnforced) {
+    // Count slots, volume and already saved grants from the same set of rows.
+    const rows = await inventoryStacks(tx, inv.id, itemColumns.has("volume_override"));
+    usedSlots = rows.length;
+    if (limits.volumeEnforced) usedVolume = stackVolumeState(rows).currentVolume;
+    if (delivery) items = delivery(inv.id, rows, items);
+  } else {
+    const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inv.id]);
+    usedSlots = Number(count.rows[0]?.count || 0);
+  }
+  return decideBackpackGrant({
+    limits,
+    usedSlots,
+    usedVolume,
+    items: items.map(({ templateId, quantity }) => ({
+      templateId,
+      quantity: intParam(quantity, "quantity", 1, 1000000),
+      stackSize: maxStackSizeForTemplate(templateId),
+      unitVolume: resolvedItemUnitVolume(templateId)
+    }))
+  });
+}
+
+export async function checkPlayerGrantCapacity(db, actorId, items, lock = false) {
+  const inv = await playerBackpack(db, actorId, lock);
+  await checkBackpackCapacity(db, inv, items, await columnsFor(db, "items"));
+}
+
+// One instance per package. Count only the part of each earlier command that
+// hasn't appeared in this backpack yet. Never discount the new item.
+export function createCarePackageCapacityCheck() {
+  let baseline;
+  function outstanding(id, rows, items) {
+    const quantities = new Map();
+    for (const { template_id, stack_size } of rows) {
+      quantities.set(template_id, (quantities.get(template_id) || 0) + Number(stack_size));
+    }
+    if (baseline?.id !== id) baseline = { id, quantities: new Map(quantities) };
+    const pending = [];
+    for (const { templateId, quantity } of items.slice(0, -1)) {
+      const current = quantities.get(templateId) || 0;
+      const gain = Math.max(0, current - (baseline.quantities.get(templateId) || 0));
+      const saved = Math.min(quantity, gain);
+      quantities.set(templateId, current - saved);
+      if (quantity > saved) pending.push({ templateId, quantity: quantity - saved });
+    }
+    return [...pending, items.at(-1)];
+  }
+  return async (db, actorId, items) => {
+    const inv = await playerBackpack(db, actorId, false);
+    await checkBackpackCapacity(db, inv, items, await columnsFor(db, "items"), outstanding);
+  };
+}
+
+export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, augments = [], augmentQuality = 1, allowOnlinePreAugmented = false }, transaction = null) {
   if (isDirectCustomizationUnlock({ itemId: templateId || itemId || itemName })) throw new Error("Event cosmetics must be unlocked from Customizations.");
-  await requireCapability(await supportsPlayerGiveItem(db), "Player give-item requires compatible dune.inventories and dune.items insert columns.");
+  await requireCapability(await supportsPlayerGiveItem(transaction || db), "Player give-item requires compatible dune.inventories and dune.items insert columns.");
   const target = intParam(playerId, "player id", 1);
   const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
   const stackSize = intParam(quantity, "quantity", 1, 1000000);
-  const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "grade", 0, 5));
+  const { qualityLevel, gradeNotice } = grantGrade(resolvedTemplate, quality);
   const augmentIds = validateAugmentIds(augments);
   const augmentQualityLevel = normalizeAugmentQuality(augmentQuality);
   validateAugmentsForTemplate(resolvedTemplate, augmentIds);
-  return db.transaction(async (tx) => {
+  const write = async (tx) => {
     const itemColumns = await columnsFor(tx, "items");
     const player = await resolvePlayerMutationTarget(tx, target);
     const playerOnline = String(player.onlineStatus || "").toLowerCase() === "online";
     if (augmentIds.length > 0 && !allowOnlinePreAugmented) requireOfflinePlayer(player, "Pre-augmented item grants");
-    const inventory = await tx.query(`
-      select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::int as max_item_volume
-      from dune.inventories
-      where actor_id = $1 and inventory_type = 0
-      order by id
-      limit 1
-      for update`, [player.actorId]);
-    const fallbackInventory = inventory.rows[0] ? inventory : await tx.query(`
-      select id, actor_id, coalesce(max_item_count, 0)::int as max_item_count, coalesce(max_item_volume, 0)::int as max_item_volume
-      from dune.inventories
-      where actor_id = $1
-      order by id
-      limit 1
-      for update`, [player.actorId]);
-    if (!fallbackInventory.rows[0]) throw new Error("Player inventory was not found");
-    const inv = fallbackInventory.rows[0];
-    const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inv.id]);
-    const currentCount = Number(count.rows[0]?.count || 0);
-    if (inv.max_item_count > 0 && currentCount >= inv.max_item_count) throw new Error("Player inventory is full by item slot count");
-    // Per-item stack-limit split (issue #430) -- see planStackRows' comment.
-    // Player inventories get the same treatment as containers: the game's
-    // per-item stack limit applies to a backpack row the same as a storage
-    // row. This path keeps its own insert shape (no volume_override --
-    // player inventories are not volume-tracked by this function).
-    const slotsAvailable = inv.max_item_count > 0 ? inv.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
-    // In-range position claiming, same H-1 fix as the fill paths -- see
-    // createSequentialPositionClaimer's comment.
+    const inv = await playerBackpack(tx, player.actorId, true);
+    const [plan] = await checkBackpackCapacity(tx, inv, [{ templateId: resolvedTemplate, quantity: stackSize }], itemColumns);
     const claimPosition = await createStackPositionClaimer(tx, inv.id, inv.max_item_count, "low");
-    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const standaloneAugment = isStandaloneAugmentTemplate(resolvedTemplate);
     const rollPayloads = await loadAugmentRollPayloads(
       tx,
@@ -14488,7 +16198,8 @@ export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "
       standaloneAugment ? qualityLevel : augmentQualityLevel,
       { sourceTemplateId: resolvedTemplate }
     );
-    const stats = buildItemStats({ templateId: resolvedTemplate, augments: augmentIds, durability: { current: 100, max: 100 }, rollPayloads });
+    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
+    const stats = buildItemStats({ templateId: resolvedTemplate, augments: augmentIds, rollPayloads });
     const insertedRows = [];
     for (const rowStackSize of plan.stacks) {
       const insert = itemInsertShape(
@@ -14503,16 +16214,9 @@ export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "
       insertedRows.push(inserted.rows[0]);
     }
     const augmentNote = augmentIds.length > 0 ? ` with ${augmentIds.length} augment(s) pre-applied` : "";
-    // The clamp must be loud in the message itself (L2 audit, Architect
-    // H-1): every player-give consumer (care packages, the Players grant
-    // route, Discord) reports success from this result, and pre-#430 the
-    // full quantity always landed -- a silent partial delivery here would
-    // read as a full one everywhere downstream.
-    const clampNote = plan.clamped
-      ? ` Only ${plan.total} of the requested ${stackSize} could be granted (${plan.clampReason === "stack-rows" ? `${MAX_STACK_ROWS_PER_OPERATION}-stack per-operation limit -- repeat the grant to add more` : "the player's inventory ran out of free item slots"}).`
-      : "";
     return {
       ok: true,
+      ...gradeNotice,
       playerId: player.actorId,
       inserted: insertedRows[0],
       insertedStacks: insertedRows,
@@ -14525,8 +16229,108 @@ export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "
       augmentQuality: augmentIds.length > 0 ? augmentQualityLevel : undefined,
       slotUnlocks,
       requiresRelog: playerOnline,
-      message: `${resolvedTemplate} x${plan.total} was added at Grade ${qualityLevel}${augmentNote}.${clampNote}${playerOnline ? " Relog required for item or augments to appear correctly." : " The player will see the database edit on next login."}`
+      message: `${resolvedTemplate} x${plan.total} was added at Grade ${qualityLevel}${augmentNote}.${playerOnline ? " Relog required for item or augments to appear correctly." : " The player will see the database edit on next login."}`
     };
+  };
+  return transaction ? write(transaction) : db.transaction(write);
+}
+
+// Never infer a missing value for gear. Strip invalid wear only on known
+// non-wearing templates. Leave native sentinel values and fill data alone.
+function inventoryRepairRule(templateId) {
+  const id = catalogTemplate(templateId);
+  const metadata = adminItemMetadata().get(id);
+  if (!metadata || !metadata.category || metadata.category.toLowerCase() === "emotes") return null;
+  return {
+    id, name: metadata.name || id,
+    grade: !itemTakesGrade(id),
+    durability: itemDurabilityKnownNone(id) && !isStandaloneAugmentTemplate(id)
+  };
+}
+
+async function inventoryRepairPlan(db, id, lock = false) {
+  const catalog = adminItemMetadata();
+  const durable = durableItemIds();
+  if (!catalog.size || !durable.size || [...durable].some(id => !catalog.has(id))) {
+    throw new Error("The item and durability catalogs are missing or inconsistent. Check the installation before repairing inventories.");
+  }
+  const player = await resolvePlayerMutationTarget(db, id);
+  // Require an explicit offline status. Recheck and lock this character after backup.
+  const state = await db.query(`
+    select ps.online_status::text as status
+    from dune.player_state ps
+    join dune.actors a on a.id = ps.player_pawn_id and a.owner_account_id = ps.account_id
+    where a.id = $1 and ps.id = $2 and ps.account_id = $3 and a.id <> $4
+      and a.class ilike '%PlayerCharacter%'
+      and coalesce(ps.character_name, '') not in ('Server','Message of the Day')
+    ${lock ? "for update of ps, a" : ""}`, [player.actorId, player.playerStateId, player.accountId, INTERNAL_GM_PLAYER_PAWN_ID]);
+  if (state.rows[0]?.status !== "Offline") throw new Error("The selected player must be fully offline to repair items.");
+  const result = await db.query(`
+    select i.id::text as id, i.inventory_id::text as inventory, i.template_id, i.quality_level,
+           i.stats #> '{FItemStackAndDurabilityStats,1}' as wear,
+           i.stats ? 'FFillableItemStats' as fillable
+    from dune.inventories inv
+    join dune.items i on i.inventory_id = inv.id
+    where inv.actor_id = $1 and inv.inventory_type = any($2::int[])
+      and (i.quality_level <> 0 or (i.stats #> '{FItemStackAndDurabilityStats,1}') ?| array['CurrentDurability','MaxDurability','DecayedDurability','DecayedMaxDurability'])
+    order by i.id
+    ${lock ? "for update of inv, i" : ""}`, [player.actorId, PLAYER_INVENTORY_TYPES]);
+  const rules = new Map(), groups = new Map(), changes = [];
+  let grades = 0, durability = 0;
+  const digest = createHash("sha256").update(JSON.stringify([player.actorId, player.playerStateId, player.accountId]));
+  for (const row of result.rows) {
+    if (!rules.has(row.template_id)) rules.set(row.template_id, inventoryRepairRule(row.template_id));
+    const rule = rules.get(row.template_id);
+    if (!rule) continue;
+    const grade = rule.grade && row.quality_level != null && Number(row.quality_level) !== 0;
+    const wear = row.wear;
+    const strip = Boolean(rule.durability && !row.fillable && wear &&
+      DURABILITY_KEYS.some(key => typeof wear[key] === "number" && wear[key] > 0) &&
+      DURABILITY_KEYS.every(key => wear[key] == null || (typeof wear[key] === "number" && wear[key] >= 0)));
+    if (!grade && !strip) continue;
+    changes.push({ id: row.id, grade, strip });
+    digest.update(JSON.stringify([row.inventory, row.id, row.template_id, row.quality_level, wear, grade, strip]));
+    const item = groups.get(rule.id) || { id: rule.id, name: rule.name, stacks: 0, grades: 0, durability: 0 };
+    item.stacks++;
+    if (grade) { grades++; item.grades++; }
+    if (strip) { durability++; item.durability++; }
+    groups.set(rule.id, item);
+  }
+  const summary = {
+    previewId: digest.digest("hex"), stacks: changes.length, grades, durability,
+    items: [...groups.values()].sort((a,b) => a.name.localeCompare(b.name))
+  };
+  return { changes, summary };
+}
+
+export async function previewInventoryRepair(db, id) {
+  return (await inventoryRepairPlan(db, id)).summary;
+}
+
+export async function repairPlayerInventory(db, id, previewId, backup) {
+  const { changes, summary } = await inventoryRepairPlan(db, id);
+  const stale = () => new Error("Inventory changed. Check the items again before repairing.");
+  if (summary.previewId !== previewId) throw stale();
+  if (!changes.length) return { ...summary, backupCreated: false };
+  await backup();
+  return db.transaction(async tx => {
+    await tx.query("set local lock_timeout = '3s'");
+    const ids = changes.map(row => row.id);
+    const locked = await inventoryRepairPlan(tx, id, true);
+    if (locked.summary.previewId !== previewId || locked.changes.length !== ids.length) throw stale();
+    const result = await tx.query(`
+      update dune.items i
+      set quality_level = case when fix.grade then 0 else i.quality_level end,
+          stats = case when fix.strip then
+            i.stats #- '{FItemStackAndDurabilityStats,1,CurrentDurability}'
+                    #- '{FItemStackAndDurabilityStats,1,MaxDurability}'
+                    #- '{FItemStackAndDurabilityStats,1,DecayedDurability}'
+                    #- '{FItemStackAndDurabilityStats,1,DecayedMaxDurability}'
+            else i.stats end
+      from unnest($1::bigint[], $2::boolean[], $3::boolean[]) as fix(id,grade,strip)
+      where i.id = fix.id`, [ids, changes.map(row => row.grade), changes.map(row => row.strip)]);
+    if (result.rowCount !== ids.length) throw stale();
+    return { ...summary, items: [], backupCreated: true };
   });
 }
 
@@ -14536,7 +16340,7 @@ export async function repairGear(db, id) {
     const player = await resolvePlayerMutationTarget(tx, id);
     if (String(player.onlineStatus).toLowerCase() === "online") throw new Error("Repair gear requires the player to be offline so live state cannot overwrite the DB change");
     const items = await tx.query(`
-      select i.id, i.stats
+      select i.id, i.template_id, i.stats
       from dune.items i
       join dune.inventories inv on inv.id = i.inventory_id
       where inv.actor_id = $1 and inv.inventory_type in (0, 1, 14, 15, 27, 30)
@@ -14546,6 +16350,8 @@ export async function repairGear(db, id) {
       const stats = row.stats || {};
       const durability = stats.FItemStackAndDurabilityStats?.[1];
       if (!durability || typeof durability !== "object") continue;
+      // The game's item table gives some items no durability (a resource): an old row that carries stats for one stays as it is.
+      if (itemDurabilityKnownNone(row.template_id)) continue;
       const target = repairTarget(durability);
       if (!target) continue;
       durability.CurrentDurability = target;
@@ -14560,12 +16366,12 @@ export async function repairGear(db, id) {
 // Vehicle-module rows in current dedicated-server databases commonly omit
 // MaxDurability altogether. Prefer a verified game maximum, then a stored
 // maximum for the exact module; otherwise infer a conservative cap only when
-// at least two modules of that template provide a positive current or
+// at least two modules of that template and grade provide a positive current or
 // decayed-cap sample.
 // Both repair queries use this CTE so their eligibility and reported counts
 // cannot disagree.
 const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_samples as (
-  select vm.template_id,
+  select vm.template_id, ${VEHICLE_MODULE_GRADE_SQL} as grade,
          case
            when (durability->>'CurrentDurability') ~ '^[0-9]+(\\.[0-9]+)?$'
              then (durability->>'CurrentDurability')::numeric
@@ -14580,13 +16386,13 @@ const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, 
          end as stored_max_durability,
          known.max_durability as known_max_durability
   from dune.vehicle_modules vm
-  left join known_template_maxima known on known.template_id=lower(vm.template_id)
+  left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
   cross join lateral (select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability) d
   where jsonb_typeof(vm.stats->'FVehicleModuleDurabilityStats') = 'array'
     and jsonb_array_length(vm.stats->'FVehicleModuleDurabilityStats') >= 2
     and jsonb_typeof(durability) = 'object'
 ), template_maxima as (
-  select template_id,
+  select template_id, grade,
          coalesce(
            max(known_max_durability),
            max(stored_max_durability),
@@ -14599,8 +16405,10 @@ const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, 
          ) as max_durability,
          max(known_max_durability) as known_max_durability
   from module_samples
-  group by template_id
+  group by template_id, grade
 )`;
+
+const VEHICLE_REPAIR_MAXIMA_JOIN = `left join template_maxima tm on tm.template_id = vm.template_id and tm.grade = ${VEHICLE_MODULE_GRADE_SQL}`;
 
 const VEHICLE_REPAIR_EFFECTIVE_MAX_SQL = `coalesce(
   tm.known_max_durability,
@@ -14647,7 +16455,7 @@ export async function inspectVehicleDecayRepair(db, id, { thresholdPercent = 50 
              coalesce(a.partition_id, 0)::int as partition_id
       from dune.vehicle_modules vm
       join dune.actors a on a.id = vm.vehicle_id
-      left join template_maxima tm on tm.template_id = vm.template_id
+      ${VEHICLE_REPAIR_MAXIMA_JOIN}
       cross join lateral (select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability) d
       where (
           a.owner_account_id = $1
@@ -14733,7 +16541,7 @@ export async function repairVehicleDecay(db, id, { thresholdPercent = 50 } = {})
                ) as effective_max
         from dune.vehicle_modules vm
         join dune.actors a on a.id = vm.vehicle_id
-        left join template_maxima tm on tm.template_id = vm.template_id
+        ${VEHICLE_REPAIR_MAXIMA_JOIN}
         where (
             a.owner_account_id = $1
             ${permissionOwnershipClause}
@@ -14767,7 +16575,7 @@ export async function repairVehicleDecay(db, id, { thresholdPercent = 50 } = {})
                ${VEHICLE_REPAIR_EFFECTIVE_MAX_SQL} as max_durability
         from dune.vehicle_modules vm
         join dune.actors a on a.id = vm.vehicle_id
-        left join template_maxima tm on tm.template_id = vm.template_id
+        ${VEHICLE_REPAIR_MAXIMA_JOIN}
         cross join lateral (
           select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability
         ) d
@@ -14950,13 +16758,15 @@ function journeyNodeRow(nodeId, category, state, tagMap, allNodeIds, journeyAlia
   };
 }
 
-function contractNodeRow(nodeId, contractTags, contractAliases, tagState) {
+// contract_titles holds the game's own title per contract id; a contract without one keeps the name derived from its id.
+function contractNodeRow(nodeId, contractTags, contractAliases, tagState, contractTitles = {}) {
   const tags = Array.isArray(contractTags?.[nodeId]) ? contractTags[nodeId] : [];
   const shortName = Object.entries(contractAliases || {}).find(([, full]) => full === nodeId)?.[0] || nodeId.replace(/^DA_CT_/, "");
   const complete = tags.length > 0 && tags.every((tag) => tagState.has(String(tag)));
+  const title = String(contractTitles?.[nodeId] || "").trim();
   return {
     id: nodeId,
-    name: journeyDisplayName(shortName),
+    name: title || journeyDisplayName(shortName),
     rawName: shortName,
     category: "Contract",
     depth: 0,
@@ -15003,9 +16813,9 @@ async function clearJourneyCooldowns(tx, player, selected, ids) {
 
 async function lockOfflineJourneyPlayer(tx, player) {
   requireOfflinePlayer(player, "Journey changes");
-  const status = await tx.query("select online_status::text as online_status from dune.player_state where id = $1 for update", [player.playerStateId]);
+  const status = await tx.query("select online_status::text as online_status from dune.player_state where id = $1 and player_pawn_id = $2 for update", [player.playerStateId, player.actorId]);
   if (!status.rowCount) throw playerNotFoundError();
-  requireOfflinePlayer({ ...player, onlineStatus: status.rows[0].online_status }, "Journey changes");
+  if (status.rows[0].online_status !== "Offline") throw new Error("Journey changes require the player to be offline. Wait until logout is complete.");
 }
 
 async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEvents = []) {
@@ -15036,7 +16846,12 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
   await applyDirectJourneyTags(tx, player, plan.remove, "remove", schema.tagIdColumn, identity);
   const { factionBumps } = await applyDirectJourneyTags(tx, player, plan.add, "add", schema.tagIdColumn, identity);
   let recipesGranted = 0;
+  let recipesSkippedLocked = 0;
+  // The game's lock holds for journey rewards too: a recipe or group the game keeps locked for this character is left out and
+  // counted, the rest of the journey change goes ahead (a refusal would roll back tags and states that have nothing to do with it).
+  const lockContext = plan.recipes.length ? await journeyResearchLockContext(tx, player.actorId) : null;
   for (const recipe of plan.recipes) {
+    if (findResearchLock(["RCP_" + recipe], lockContext)) { recipesSkippedLocked++; continue; }
     const result = await materializeResearchCraftingRecipe(tx, player.actorId, recipe);
     await grantJourneyTechRecipe(tx, player.actorId, "RCP_" + recipe);
     if (result.recipeAdded) recipesGranted++;
@@ -15048,13 +16863,80 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
       where a.id = $1`, [player.actorId]);
     const knownIds = new Set(known.rows.map(row => row.id));
     for (const [groupId, required] of Object.entries(journeyTechGroups)) {
-      if (required.some(id => plan.recipes.includes(id)) && required.every(id => knownIds.has(id))) {
+      if (required.some(id => plan.recipes.includes(id)) && required.every(id => knownIds.has(id)) && !findResearchLock([groupId], lockContext)) {
         await grantJourneyTechRecipe(tx, player.actorId, groupId);
       }
     }
   }
+  // Completing the whole journey can finish the altar too. A reveal-only repair is not a new completion.
+  if (completing && plan.changes.some(row => row.id === FOURTH_TRIAL_ALTAR && row.complete === true) &&
+      !rows.rows.some(row => row.story_node_id === FOURTH_TRIAL_ALTAR && row.complete_condition_state === true)) {
+    await enableFourthTrialSpice(tx, player.actorId);
+  }
   return { ok: true, player, nodeId, updatedRows: plan.changes.length, tagsApplied: plan.add.length,
-    tagsRemoved: plan.remove.length, recipesGranted, factionBumps };
+    tagsRemoved: plan.remove.length, recipesGranted, recipesSkippedLocked, factionBumps };
+}
+
+// Only the pre-trial state is eligible. Never create a component, change Spice Vision or undo this on reset.
+async function enableFourthTrialSpice(tx, actorId) {
+  const result = await tx.query(`update dune.fgl_entities fe
+    set components = jsonb_set(fe.components, '{FSpiceAddictionComponent,1,SystemStatus}', '"FullyEnabled"'::jsonb, false)
+    where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
+      and fe.components->'FSpiceAddictionComponent'->1->>'SystemStatus' = 'AddictionDisabled'`, [actorId]);
+  return result.rowCount === 1;
+}
+
+async function thirdAbilitySlotState(db, id, lock) {
+  const schema = await journeyIdentitySchema(db);
+  await requireCapability(schema && await tableExists(db, "actor_fgl_entities") && await tableExists(db, "fgl_entities"),
+    "Third ability slot repair is unavailable for this game database schema.");
+  const player = await resolvePlayerMutationTarget(db, id);
+  const status = await db.query(`select online_status::text as status from dune.player_state
+    where id = $1 and player_pawn_id = $2${lock ? " for update" : ""}`, [player.playerStateId, player.actorId]);
+  if (status.rows[0]?.status !== "Offline") throw new Error("The player must be fully offline to repair the third ability slot.");
+  const column = quoteIdentifier(schema.journeyIdColumn);
+  const trial = await db.query(`select complete_condition_state from dune.journey_story_node
+    where ${column} = $1 and story_node_id = $2${lock ? " for update" : ""}`,
+    [playerJourneyIdentity(player, schema.journeyIdColumn), FOURTH_TRIAL_ALTAR]);
+  if (trial.rows[0]?.complete_condition_state !== true) {
+    throw new Error("The final step of the Fourth Trial of Aql must be complete before repairing the slot.");
+  }
+  const spice = await db.query(`select fe.components->'FSpiceAddictionComponent'->1->>'SystemStatus' as status
+    from dune.actor_fgl_entities afe join dune.fgl_entities fe using (entity_id)
+    where afe.actor_id = $1 and afe.slot_name = 'DuneCharacter'${lock ? " for update of afe, fe" : ""}`, [player.actorId]);
+  const current = spice.rows[0]?.status;
+  if (spice.rows.length !== 1 || !["AddictionDisabled", "FullyEnabled"].includes(current)) {
+    throw new Error("Could not verify the character's Spice status. No changes were made.");
+  }
+  return { player, needsRepair: current === "AddictionDisabled" };
+}
+
+// Avoid a backup for healthy characters. Recheck the same offline pawn and altar after the backup.
+export async function repairThirdAbilitySlot(db, id, createBackup) {
+  const before = await thirdAbilitySlotState(db, id, false);
+  const healthy = { ok: true, repairCount: 0, message: "Spice is already enabled for this character. No repair was needed." };
+  if (!before.needsRepair) return healthy;
+  await createBackup();
+  return db.transaction(async (tx) => {
+    const { player, needsRepair } = await thirdAbilitySlotState(tx, id, true);
+    if (player.playerStateId !== before.player.playerStateId || player.accountId !== before.player.accountId) {
+      throw new Error("The selected character changed during backup. Reload the player and try again.");
+    }
+    if (!needsRepair) return { ...healthy, backupCreated: true };
+    if (!await enableFourthTrialSpice(tx, player.actorId)) throw new Error("The Spice status changed. Reload the player and try again.");
+    return { ok: true, repairCount: 1, backupCreated: true,
+      message: "Restored the Fourth Trial Spice unlock. Check the third ability slot after the player logs in." };
+  });
+}
+
+// The lock context for the recipes (and the journey groups) a journey change is about to give, read inside its transaction.
+async function journeyResearchLockContext(db, actorId) {
+  const current = await db.query(`
+    select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors where id = $1`, [actorId]);
+  const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+  const groupMembers = researchGroupMemberMap();
+  return { items, groupMembers };
 }
 
 function contractShortNames(nodeId, journeyTagsData = {}) {
@@ -15095,6 +16977,8 @@ async function applyJourneyFactionBumps(db, player, tags) {
   return { factionBumps };
 }
 
+// Journey rewards write the research entry of a recipe (and of a group, see journeyTechGroups). changeJourneyCard checks the
+// game lock (researchLock.js) before it calls this, so a reward the game keeps locked for the character is not written.
 async function grantJourneyTechRecipe(db, actorId, recipeId) {
   const current = await db.query(`select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
     from dune.actors where id = $1 for update`, [actorId]);
@@ -15123,19 +17007,14 @@ async function grantJourneyTechRecipe(db, actorId, recipeId) {
   return changed;
 }
 
-async function mutateContractSkills(db, actorId, skills, mode) {
+async function grantContractSkills(db, actorId, skills) {
   let changed = 0;
   for (const skill of skills) {
     const key = `(TagName="${skill}")`;
-    const result = mode === "add"
-      ? await db.query(`update dune.fgl_entities fe
-          set components = jsonb_set(fe.components, array['FLevelComponent','1','ModuleData',$2], '{"SkillPointsSpent":1}'::jsonb, true)
-          where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
-            and coalesce((fe.components->'FLevelComponent'->1->'ModuleData'->$2->>'SkillPointsSpent')::int, 0) < 1`, [actorId, key])
-      : await db.query(`update dune.fgl_entities fe
-          set components = jsonb_set(fe.components, array['FLevelComponent','1','ModuleData'], (fe.components->'FLevelComponent'->1->'ModuleData') - $2)
-          where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
-            and coalesce((fe.components->'FLevelComponent'->1->'ModuleData'->$2->>'SkillPointsSpent')::int, 0) <= 1`, [actorId, key]);
+    const result = await db.query(`update dune.fgl_entities fe
+      set components = jsonb_set(fe.components, array['FLevelComponent','1','ModuleData',$2], '{"SkillPointsSpent":1}'::jsonb, true)
+      where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
+        and coalesce((fe.components->'FLevelComponent'->1->'ModuleData'->$2->>'SkillPointsSpent')::int, 0) < 1`, [actorId, key]);
     changed += Number(result.rowCount || 0);
   }
   return changed;
@@ -15157,6 +17036,43 @@ async function clearDanglingTrackedContract(db, actorId) {
       and not exists (select 1 from dune.items item
         where ('!!itm#' || item.id::text) = a.properties->'ContractsCoordinatorComponent'->>'m_TrackedContractItemUid')`, [actorId]);
   return Number(result.rowCount || 0) > 0;
+}
+
+// The groups that name a member for the lock rule: the tab's group cards and the journey groups (members as research keys).
+function researchGroupMemberMap() {
+  return researchGroupMembers(Object.fromEntries(Object.entries(journeyTechGroups).map(([group, ids]) => [group, ids.map((recipeId) => `RCP_${recipeId}`)])));
+}
+
+// Which of `keys` (exact spelling) appear in some character's TechKnowledge list.
+async function scanKnownResearchKeys(db, keys) {
+  const result = await db.query(`
+    with known_research as (
+      select distinct item->>'ItemKey' as item_key
+      from dune.actors a
+      cross join lateral jsonb_array_elements(coalesce(a.properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData', '[]'::jsonb)) item
+      where item->>'ItemKey' = any($1::text[])
+    )
+    select item_key from known_research`, [keys]);
+  return new Set(result.rows.map((row) => String(row.item_key || "")).filter(Boolean));
+}
+
+// Throws ResearchLockedError when the game keeps any of `keys` locked (see researchLock.js for the rule). `items` is the
+// character's stored research list, read by the caller under its own row lock.
+function refuseGameLockedResearch(keys, items) {
+  const groupMembers = researchGroupMemberMap();
+  const lock = findResearchLock(keys, { items, groupMembers });
+  if (lock) throw researchLockError(lock);
+}
+
+// For a grant that gives a recipe or a building unlock without going through the research writers (the building grant, the
+// reward delivery): refuses it when the game keeps the matching research entry locked for the character. Read only.
+export async function assertResearchUnlockNotGameLocked(db, id, unlockId) {
+  const player = await resolvePlayerMutationTarget(db, id);
+  const current = await db.query(`
+    select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors
+    where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId]);
+  refuseGameLockedResearch(researchKeysForUnlockId(unlockId), Array.isArray(current.rows[0]?.items) ? current.rows[0].items : []);
 }
 
 function linkedResearchUnlock(itemKey) {
@@ -15448,7 +17364,7 @@ function requireOfflinePlayer(player, actionName) {
   }
 }
 
-async function currencyStorageMode(db) {
+export async function currencyStorageMode(db) {
   if (!(await tableExists(db, "player_virtual_currency_balances"))) return null;
   if (await functionExists(db, "dune.adjust_player_virtual_currency_balance(bigint,dune.virtualwallettype,bigint)")) return "enum";
   if (await functionExists(db, "dune.adjust_player_virtual_currency_balance(bigint,smallint,bigint)")) return "smallint";
@@ -16523,7 +18439,18 @@ export async function searchItemsInPlayerInventory(db, playerPawnId, query) {
   return { rows: result.rows };
 }
 
+// The same user must present the code before expiry. Never store the whisper.
+function pendingLinkDigest(discordUserId, code) {
+  return new Promise((resolve, reject) => {
+    deriveLinkCode(String(code), "dune-link-v1:" + discordUserId, 32, (error, key) => {
+      if (error) reject(error);
+      else resolve("v1:" + key.toString("hex"));
+    });
+  });
+}
+
 export async function createPendingLink(db, discordUserId, playerControllerId, characterName, code, expiresAt) {
+  const digest = await pendingLinkDigest(discordUserId, code);
   const create = async (tx) => {
     await tx.query(`
       delete from dune.discord_pending_links
@@ -16531,7 +18458,7 @@ export async function createPendingLink(db, discordUserId, playerControllerId, c
     const result = await tx.query(`
       insert into dune.discord_pending_links (code, discord_user_id, player_controller_id, character_name, expires_at)
       values ($1, $2, $3, $4, $5)
-      on conflict (code) do nothing`, [code, String(discordUserId), playerControllerId, characterName, expiresAt]);
+      on conflict (code) do nothing`, [digest, String(discordUserId), playerControllerId, characterName, expiresAt]);
     return result.rowCount === 1;
   };
   if (typeof db.transaction === "function") return db.transaction(create);
@@ -16539,6 +18466,7 @@ export async function createPendingLink(db, discordUserId, playerControllerId, c
 }
 
 export async function deletePendingLink(db, discordUserId, code) {
+  code = await pendingLinkDigest(discordUserId, code);
   const result = await db.query(`
     delete from dune.discord_pending_links
     where discord_user_id = $1 and code = $2`, [String(discordUserId), code]);
@@ -16546,6 +18474,8 @@ export async function deletePendingLink(db, discordUserId, code) {
 }
 
 export async function consumePendingLink(db, discordUserId, code) {
+  if (!/^ACP-[A-Z0-9]{6}$/.test(code)) return null;
+  code = await pendingLinkDigest(discordUserId, code);
   const result = await db.query(`
     delete from dune.discord_pending_links
     where code = $1

@@ -1,0 +1,222 @@
+{
+  "storagecontainer_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamStorageContainerMedium02_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamStorageContainerMedium02_D.png",
+    "source": "BLD_StorageContainer_Patent"
+  },
+  "mediumstoragecontainer_placeable": {
+    "texture": "T_UI_IconPlacChoamStorageContainerMedium_D",
+    "file": "placeables/T_UI_IconPlacChoamStorageContainerMedium_D.png",
+    "source": "BLD_MediumStorageContainer_Patent"
+  },
+  "genericcontainer_placeable": {
+    "texture": "T_UI_IconPlacChoamStorageContainerSmall_D",
+    "file": "placeables/T_UI_IconPlacChoamStorageContainerSmall_D.png",
+    "source": "BLD_GenericContainer_Patent"
+  },
+  "spicesilo_placeable": {
+    "texture": "T_UI_IconPlacEnvPropNeutCrateSpice01_D",
+    "file": "placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png",
+    "source": "BLD_SmallStorageContainer_Patent"
+  },
+  "smallstoragecontainer_placeable": {
+    "texture": "T_UI_IconPlacEnvPropNeutCrateSpice01_D",
+    "file": "placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png",
+    "source": "BLD_SmallStorageContainer_Patent"
+  },
+  "ammocontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamAmmoContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamAmmoContainer_D.png",
+    "source": "BLD_AmmoContainer_Patent"
+  },
+  "c4ammocontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamAmmoContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamAmmoContainer_D.png",
+    "source": "BLD_AmmoContainer_Patent"
+  },
+  "componentscontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamComponentsContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamComponentsContainer_D.png",
+    "source": "BLD_ComponentsContainer_Patent"
+  },
+  "c4componentscontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamComponentsContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamComponentsContainer_D.png",
+    "source": "BLD_ComponentsContainer_Patent"
+  },
+  "medicalcontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamMedicalContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamMedicalContainer_D.png",
+    "source": "BLD_MedicalContainer_Patent"
+  },
+  "c4medicalcontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamMedicalContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamMedicalContainer_D.png",
+    "source": "BLD_MedicalContainer_Patent"
+  },
+  "orecontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamOreContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamOreContainer_D.png",
+    "source": "BLD_OreContainer_Patent"
+  },
+  "c4orecontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamOreContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamOreContainer_D.png",
+    "source": "BLD_OreContainer_Patent"
+  },
+  "sandcontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamSandContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamSandContainer_D.png",
+    "source": "BLD_SandContainer_Patent"
+  },
+  "c4sandcontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamSandContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamSandContainer_D.png",
+    "source": "BLD_SandContainer_Patent"
+  },
+  "schematiccontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamSchematicContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamSchematicContainer_D.png",
+    "source": "BLD_SchematicContainer_Patent"
+  },
+  "c4schematiccontainer_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamSchematicContainer_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamSchematicContainer_D.png",
+    "source": "BLD_SchematicContainer_Patent"
+  },
+  "smallorerefinery_placeable": {
+    "texture": "T_UI_IconPlacChoamOreRefinerySmall_D",
+    "file": "placeables/T_UI_IconPlacChoamOreRefinerySmall_D.png",
+    "source": "BLD_SmallOreRefinery_Patent_Patent"
+  },
+  "mediumorerefinery_placeable": {
+    "texture": "T_UI_IconPlacChoamOreRefinery01_D",
+    "file": "placeables/T_UI_IconPlacChoamOreRefinery01_D.png",
+    "source": "BLD_MediumOreRefinery_Patent"
+  },
+  "largeorerefinery_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamOreRefineryLarge_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamOreRefineryLarge_D.png",
+    "source": "BLD_LargeOreRefinery_Patent"
+  },
+  "smallchemicalrefinery_placeable": {
+    "texture": "T_UI_IconPlacChoamChemicalRefinerySmall_D",
+    "file": "placeables/T_UI_IconPlacChoamChemicalRefinerySmall_D.png",
+    "source": "BLD_SmallChemicalRefinery_Patent"
+  },
+  "mediumchemicalrefinery_placeable": {
+    "texture": "T_UI_IconPlacChoamChemicalRefineryMedium_D",
+    "file": "placeables/T_UI_IconPlacChoamChemicalRefineryMedium_D.png",
+    "source": "BLD_MediumChemicalRefinery_Patent"
+  },
+  "spicerefinery_placeable": {
+    "texture": "T_UI_IconPlacChoamSpiceRefiner_D",
+    "file": "placeables/T_UI_IconPlacChoamSpiceRefiner_D.png",
+    "source": "BLD_SpiceRefinery_Patent"
+  },
+  "mediumspicerefinery_placeable": {
+    "texture": "T_UI_IconPlacChoamSpiceRefineryMediumR_D",
+    "file": "placeables/T_UI_IconPlacChoamSpiceRefineryMediumR_D.png",
+    "source": "BLD_MediumSpiceRefinery_Patent"
+  },
+  "largespicerefinery_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamSpiceRefineryLarge_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamSpiceRefineryLarge_D.png",
+    "source": "BLD_LargeSpiceRefinery_Patent"
+  },
+  "icerefinery_placeable": {
+    "texture": "T_UI_IconPlayerPropWaterSIceProcessor_D",
+    "file": "placeables/T_UI_IconPlayerPropWaterSIceProcessor_D.png",
+    "source": "BLD_IceRefinery_Patent"
+  },
+  "c4icerefinery_placeable": {
+    "texture": "T_UI_IconPlayerPropWaterSIceProcessor_D",
+    "file": "placeables/T_UI_IconPlayerPropWaterSIceProcessor_D.png",
+    "source": "BLD_IceRefinery_Patent"
+  },
+  "fastrefinery_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamFastRefinery_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamFastRefinery_D.png",
+    "source": "BLD_FastRefinery_Patent"
+  },
+  "c4fastrefinery_placeable": {
+    "texture": "T_UI_IconMTXPlacChoamFastRefinery_D",
+    "file": "placeables/T_UI_IconMTXPlacChoamFastRefinery_D.png",
+    "source": "BLD_FastRefinery_Patent"
+  },
+  "fabricator_placeable": {
+    "texture": "T_UI_IconPlacChoamFabricatorLarge01R_D",
+    "file": "placeables/T_UI_IconPlacChoamFabricatorLarge01R_D.png",
+    "source": "BLD_BasicFabricator_Patent_Patent"
+  },
+  "survivalfabricator_placeable": {
+    "texture": "T_UI_IconPlacNeutSpecialtyFabricatorsSurvival_D",
+    "file": "placeables/T_UI_IconPlacNeutSpecialtyFabricatorsSurvival_D.png",
+    "source": "BLD_SurvivalFabricator_Patent"
+  },
+  "vehiclesfabricator_placeable": {
+    "texture": "T_UI_IconPlacFabricatorVehiclesR_D",
+    "file": "placeables/T_UI_IconPlacFabricatorVehiclesR_D.png",
+    "source": "BLD_VehiclesFabricator_Patent"
+  },
+  "weaponsfabricator_placeable": {
+    "texture": "T_UI_IconPlacNeutSpecialtyFabricatorsWeapons_D",
+    "file": "placeables/T_UI_IconPlacNeutSpecialtyFabricatorsWeapons_D.png",
+    "source": "BLD_WeaponsFabricator_Patent"
+  },
+  "wearablesfabricator_placeable": {
+    "texture": "T_UI_IconPlacNeutSpecialtyFabricatorsWearables_D",
+    "file": "placeables/T_UI_IconPlacNeutSpecialtyFabricatorsWearables_D.png",
+    "source": "BLD_WearablesFabricator_Patent"
+  },
+  "advanced_survivalfabricator_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamFabricatorSurvivalAdvancedBase_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamFabricatorSurvivalAdvancedBase_D.png",
+    "source": "BLD_AdvancedSurvivalFabricator_Patent"
+  },
+  "advanced_vehiclesfabricator_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamFabricatorVehiclesLarge_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamFabricatorVehiclesLarge_D.png",
+    "source": "BLD_AdvancedVehicleFabricator_Patent"
+  },
+  "advancedweaponsfabricator_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamFabricatorWeaponsAdvanced_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamFabricatorWeaponsAdvanced_D.png",
+    "source": "BLD_AdvancedWeaponsFabricator_Patent"
+  },
+  "advancedwearablesfabricator_placeable": {
+    "texture": "T_UI_IconPlacChoamFabricatorWearablesAdvandced_D",
+    "file": "placeables/T_UI_IconPlacChoamFabricatorWearablesAdvandced_D.png",
+    "source": "BLD_AdvancedWearablesFabricator_Patent"
+  },
+  "polarfabricator_placeable": {
+    "texture": "T_UI_IconPlayerPropWaterSFabricator_D",
+    "file": "placeables/T_UI_IconPlayerPropWaterSFabricator_D.png",
+    "source": "BLD_PolarFabricator_Patent"
+  },
+  "c4polarfabricator_placeable": {
+    "texture": "T_UI_IconPlayerPropWaterSFabricator_D",
+    "file": "placeables/T_UI_IconPlayerPropWaterSFabricator_D.png",
+    "source": "BLD_PolarFabricator_Patent"
+  },
+  "recycler_placeable": {
+    "texture": "T_UI_IconPlacChoamRecyclerR_D",
+    "file": "placeables/T_UI_IconPlacChoamRecyclerR_D.png",
+    "source": "BLD_Recycler_Patent"
+  },
+  "repairstation_placeable": {
+    "texture": "T_UI_IconPlacChoamRepairStation_D",
+    "file": "placeables/T_UI_IconPlacChoamRepairStation_D.png",
+    "source": "BLD_RepairStation_Patent"
+  },
+  "totem_small_placeable": {
+    "texture": "T_UI_IconPlacChoamTotemR_D",
+    "file": "placeables/T_UI_IconPlacChoamTotemR_D.png",
+    "source": "BLD_Totem_Small_Patent_Patent"
+  },
+  "totem_placeable": {
+    "texture": "T_UI_IconPlacEnvPropChoamTotemAdvanced_D",
+    "file": "placeables/T_UI_IconPlacEnvPropChoamTotemAdvanced_D.png",
+    "source": "BLD_Totem_Patent_Patent"
+  }
+}

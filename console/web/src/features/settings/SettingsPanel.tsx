@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Bell, ChevronDown, ChevronUp, KeyRound, Plug, Server, Settings2 } from "lucide-react";
 import { api, post } from "../../api/client";
 import { SecretInput } from "../../components/SecretInput";
 import { InfoTooltip, KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
@@ -12,6 +12,16 @@ import type { RestartGate } from "../server/restartQueueGuard";
 import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+
+// Settings are grouped into tabs; see components/common/PageTabs.tsx.
+const SETTINGS_TABS: PageTab[] = [
+  { id: "general", label: "General", icon: Settings2, widgets: ["settings.serverStartup", "settings.publicProfile", "settings.access"] },
+  { id: "security", label: "Security", icon: KeyRound, widgets: ["settings.password", "settings.webPort"] },
+  { id: "api", label: "API & Integrations", icon: Plug, widgets: ["settings.encryptedApi", "settings.apiKeys", "settings.voiceRelay"] },
+  { id: "notifications", label: "Notifications", icon: Bell, widgets: ["settings.webhooks"] },
+  { id: "system", label: "System", icon: Server, widgets: ["settings.runtime"] }
+];
 
 type SettingsTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 type PublicDirectorySettings = {
@@ -46,6 +56,7 @@ type SettingsPanelProps = {
 
 export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmAction, restartGate }: SettingsPanelProps) {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
+  const [revokeAllKeys, setRevokeAllKeys] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -56,22 +67,23 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [serverListingSaving, setServerListingSaving] = useState(false);
   const [anonymousCountSaving, setAnonymousCountSaving] = useState(false);
   const [serverListingError, setServerListingError] = useState("");
-  const [publicProfileOpen, setPublicProfileOpen] = useState(false);
+  const [publicProfileOpen, setPublicProfileOpen] = useState(true);
   const [publicProfileSaving, setPublicProfileSaving] = useState(false);
   const [publicProfileResult, setPublicProfileResult] = useState<SettingsTaskResult | null>(null);
   const [claimCode, setClaimCode] = useState("");
-  const [loginPasswordOpen, setLoginPasswordOpen] = useState(false);
-  const [webPortOpen, setWebPortOpen] = useState(false);
+  const [loginPasswordOpen, setLoginPasswordOpen] = useState(true);
+  const [webPortOpen, setWebPortOpen] = useState(true);
   const [webPort, setWebPort] = useState("");
   const [webPortRedirectUrl, setWebPortRedirectUrl] = useState("");
   const [webPortRedirectCountdown, setWebPortRedirectCountdown] = useState<number | null>(null);
-  const [apiKeysOpen, setApiKeysOpen] = useState(false);
-  const [encryptedApiOpen, setEncryptedApiOpen] = useState(false);
-  const [voiceRelayOpen, setVoiceRelayOpen] = useState(false);
-  const [webhooksOpen, setWebhooksOpen] = useState(false);
-  const [serverStartupOpen, setServerStartupOpen] = useState(false);
+  const [apiKeysOpen, setApiKeysOpen] = useState(true);
+  const [encryptedApiOpen, setEncryptedApiOpen] = useState(true);
+  const [voiceRelayOpen, setVoiceRelayOpen] = useState(true);
+  const [webhooksOpen, setWebhooksOpen] = useState(true);
+  const [serverStartupOpen, setServerStartupOpen] = useState(true);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
+  const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
   async function refresh() {
     const nextSettings = await api<Record<string, unknown>>("/api/settings");
     setSettings(nextSettings);
@@ -132,7 +144,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     setPasswordSaving(true);
     setPasswordResult({ status: "running", title: "Changing Login Password..." });
     try {
-      await post("/api/settings/admin-password", { currentPassword, newPassword });
+      await post("/api/settings/admin-password", { currentPassword, newPassword, revokeAllKeys });
+      setRevokeAllKeys(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -276,8 +289,10 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     {serverListingError && <p className="error settings-server-listing-error">{serverListingError}</p>}
     {serverListingVisible && serverListingEnabled && publicDirectory.probeError &&
       <p className="error settings-server-listing-error">Server listing issue: {publicDirectory.probeError}</p>}
+    {!layoutEditMode && <PageTabBar tabs={SETTINGS_TABS} active={activeTab} onSelect={selectTab} label="Settings sections" idPrefix="settings-tab" panelId="settings-tab-panel" />}
+    <div id="settings-tab-panel" role={layoutEditMode ? undefined : "tabpanel"} aria-labelledby={layoutEditMode ? undefined : `settings-tab-${activeTab}`}>
     <LayoutZone page="Settings" className="settings-section-stack">
-      <LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
+      {shows("settings.publicProfile") && <LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
         {serverListingVisible && <div className={`playerAdmin_toggle settings-public-profile-toggle ${publicProfileOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={publicProfileOpen ? "Collapse Public Listing Profile" : "Expand Public Listing Profile"} onClick={() => setPublicProfileOpen(!publicProfileOpen)}>
             {publicProfileOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -308,8 +323,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </div>
           </div>}
         </div>}
-      </LayoutWidget>
-      <LayoutWidget id="settings.serverStartup" widgetTitle="Server Startup">
+      </LayoutWidget>}
+      {shows("settings.serverStartup") && <LayoutWidget id="settings.serverStartup" widgetTitle="Server Startup">
         <div className={`playerAdmin_toggle settings-server-startup-toggle ${serverStartupOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={serverStartupOpen ? "Collapse Server Startup" : "Expand Server Startup"} onClick={() => setServerStartupOpen(!serverStartupOpen)}>
             {serverStartupOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -336,15 +351,15 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </span>}
           </div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
+      </LayoutWidget>}
+      {shows("settings.runtime") && <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
         <RuntimeSettingsSummary settings={settings} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.access" widgetTitle="Console Access & Experimental Features">
+      </LayoutWidget>}
+      {shows("settings.access") && <LayoutWidget id="settings.access" widgetTitle="Console Access & Experimental Features">
         <ConsoleAccessNotice status={settings?.consoleAccess as ConsoleAccessStatus | undefined} confirmAction={confirmAction} onConfirmed={refresh} />
         <ExperimentalFeatures confirmAction={confirmAction} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
+      </LayoutWidget>}
+      {shows("settings.webPort") && <LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
         <div className={`playerAdmin_toggle settings-web-port-toggle ${webPortOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webPortOpen ? "Collapse Web Console Port" : "Expand Web Console Port"} onClick={() => setWebPortOpen(!webPortOpen)}>{webPortOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Web Console Port</span></button>
           {webPortOpen && <div className="playerAdmin_toggleBody">
@@ -362,12 +377,12 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </div>
           </div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.password" widgetTitle="Login Password">
+      </LayoutWidget>}
+      {shows("settings.password") && <LayoutWidget id="settings.password" widgetTitle="Login Password">
         <div className={`playerAdmin_toggle settings-login-password-toggle ${loginPasswordOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={loginPasswordOpen ? "Collapse Login Password" : "Expand Login Password"} onClick={() => setLoginPasswordOpen(!loginPasswordOpen)}>{loginPasswordOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Login Password</span></button>
           {loginPasswordOpen && <div className="playerAdmin_toggleBody">
-            <p className="muted">Change the password used to sign in to this web console.</p>
+            <p className="muted">Changing your password signs you out of this browser and all other Console sessions.</p>
             {passwordEnvManaged && <p className="attention-text">The login password is managed by <code>ADMIN_PASSWORD</code>. Update the environment value to change it.</p>}
             <div className="settings-password-grid">
               <label>Current Password<SecretInput disabled={passwordEnvManaged || passwordSaving} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Current password" /></label>
@@ -380,6 +395,15 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
                 {passwordChecks.map((check) => <li className={check.passed ? "passed" : "missing"} key={check.label}>{check.label}</li>)}
               </ul>
             </div>}
+            {!passwordEnvManaged && <label className="password-key-choice">
+              <input type="checkbox" checked={revokeAllKeys} disabled={passwordSaving}
+                onChange={event => setRevokeAllKeys(event.target.checked)} />
+              <span><strong>Revoke All API Keys</strong>
+                <span className={revokeAllKeys ? "attention-text" : "muted"} aria-live="polite">
+                  {revokeAllKeys ? "Connected apps will stop working until you give them new keys." : "Leave unchecked to keep connected apps running."}
+                </span>
+              </span>
+            </label>}
             <div className="action-row">
               <button disabled={passwordEnvManaged || passwordSaving || !passwordMeetsRequirements || !passwordsMatch} onClick={() => { void changeLoginPassword(); }}>{passwordSaving ? "Saving..." : "Change Password"}</button>
               {passwordResult && <span className={`inline-task-result result-${passwordResult.status === "succeeded" ? "ok" : passwordResult.status === "failed" ? "fail" : "running"}`}>
@@ -389,32 +413,33 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </div>
           </div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
+      </LayoutWidget>}
+      {shows("settings.encryptedApi") && <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
         <div className={`playerAdmin_toggle settings-encrypted-api-toggle ${encryptedApiOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={encryptedApiOpen ? "Collapse Encrypted API Access" : "Expand Encrypted API Access"} onClick={() => setEncryptedApiOpen(!encryptedApiOpen)}>{encryptedApiOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Encrypted API Access</span></button>
           {encryptedApiOpen && <div className="playerAdmin_toggleBody"><EncryptedApiSection /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.voiceRelay" widgetTitle="Voice Relay">
+      </LayoutWidget>}
+      {shows("settings.voiceRelay") && <LayoutWidget id="settings.voiceRelay" widgetTitle="Voice Relay">
         <div className={`playerAdmin_toggle settings-voice-relay-toggle ${voiceRelayOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-expanded={voiceRelayOpen} aria-label={voiceRelayOpen ? "Collapse Voice Relay" : "Expand Voice Relay"} onClick={() => setVoiceRelayOpen(!voiceRelayOpen)}>{voiceRelayOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Voice Relay</span></button>
           {voiceRelayOpen && <div className="playerAdmin_toggleBody"><VoiceRelaySection confirmAction={confirmAction} restartGate={restartGate} /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
+      </LayoutWidget>}
+      {shows("settings.webhooks") && <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
         <div className={`playerAdmin_toggle settings-webhooks-toggle ${webhooksOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webhooksOpen ? "Collapse Webhooks" : "Expand Webhooks"} onClick={() => setWebhooksOpen(!webhooksOpen)}>{webhooksOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Webhooks</span></button>
           {webhooksOpen && <div className="playerAdmin_toggleBody"><WebhooksSection /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">
+      </LayoutWidget>}
+      {shows("settings.apiKeys") && <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">
         <div className={`playerAdmin_toggle settings-api-keys-toggle ${apiKeysOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={apiKeysOpen ? "Collapse API Keys" : "Expand API Keys"} onClick={() => setApiKeysOpen(!apiKeysOpen)}>{apiKeysOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>API Keys</span></button>
           {apiKeysOpen && <div className="playerAdmin_toggleBody"><ApiKeysSection confirmAction={confirmAction} /></div>}
         </div>
-      </LayoutWidget>
+      </LayoutWidget>}
     </LayoutZone>
+    </div>
   </section>;
 }
 

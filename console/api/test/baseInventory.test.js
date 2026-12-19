@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { baseInventory } from "../src/duneDb.js";
 
 // Every table the query touches, including the LEFT JOINed ones -- a missing
@@ -22,6 +25,7 @@ function row(overrides = {}) {
     inventory_id: "500",
     group_key: "storage",
     type_name: "Storage Container",
+    building_type: "storagecontainer_placeable",
     container_name: "",
     max_item_count: 45,
     template_id: "TestOre",
@@ -107,7 +111,7 @@ test("baseInventory keeps an empty container instead of dropping it", async () =
   // The left join against dune.items emits one all-null item row for a
   // container holding nothing.
   const db = createDb({
-    rows: [row({ placeable_id: "40010", inventory_id: "510", template_id: null, stack_size: null, max_item_count: 5, group_key: "other", type_name: "Repair Station" })]
+    rows: [row({ placeable_id: "40010", inventory_id: "510", template_id: null, stack_size: null, max_item_count: 5, group_key: "other", type_name: "Repair Station", building_type: "repairstation_placeable" })]
   });
 
   const result = await baseInventory(db, BASE_ID);
@@ -116,6 +120,8 @@ test("baseInventory keeps an empty container instead of dropping it", async () =
     placeableId: "40010",
     name: "",
     typeName: "Repair Station",
+    buildingType: "repairstation_placeable",
+    acceptedItemIds: null,
     group: "other",
     usedSlots: 0,
     maxSlots: 5,
@@ -202,6 +208,37 @@ test("baseInventory only ever asks for allowlisted building types", async () => 
   // repair station, not a bucket of its own.
   assert.equal(groups[buildingTypes.indexOf("totem_small_placeable")], "other");
   assert.equal(groups[buildingTypes.indexOf("totem_placeable")], "other");
+});
+
+test("baseInventory lists the 1.6.0 Polar Cap placeables under both spellings", async () => {
+  const db = createDb({ rows: [] });
+  await baseInventory(db, BASE_ID);
+
+  const [, groups, buildingTypes, typeNames] = mainQuery(db).values;
+  const expected = {
+    ammocontainer: ["storage", "Ammunition Chest"],
+    componentscontainer: ["storage", "Salvage Locker"],
+    medicalcontainer: ["storage", "Medical Storage Bin"],
+    orecontainer: ["storage", "Mineral Vault"],
+    sandcontainer: ["storage", "Sand Silo"],
+    schematiccontainer: ["storage", "Schematic Archive"],
+    icerefinery: ["refining", "Ice Refinery"],
+    fastrefinery: ["refining", "Rapid Refinery"],
+    polarfabricator: ["crafting", "Polar Fabricator"]
+  };
+  for (const [stem, [group, label]] of Object.entries(expected)) {
+    for (const key of [`${stem}_placeable`, `c4${stem}_placeable`]) {
+      const index = buildingTypes.indexOf(key);
+      assert.notEqual(index, -1, key);
+      assert.equal(groups[index], group, key);
+      assert.equal(typeNames[index], label, key);
+    }
+  }
+  // Power and Water own these, as for the older generators and cisterns.
+  for (const key of ["isotopegenerator_placeable", "c4isotopegenerator_placeable", "watertower_placeable", "b1c4_watertower_placeable"]) {
+    assert.ok(!buildingTypes.includes(key), key);
+  }
+  assert.equal(new Set(buildingTypes).size, buildingTypes.length);
 });
 
 test("baseInventory drops the uncapped second inventory refineries carry", async () => {
@@ -291,4 +328,34 @@ test("baseInventory degrades volume to 0/0 on a schema without max_item_volume/v
   const query = mainQuery(db);
   assert.match(query.text, /0::real as max_item_volume/);
   assert.match(query.text, /0::real as volume_override/);
+});
+
+test("baseInventory selects and returns each container's building type", async () => {
+  const db = createDb({ rows: [row({ placeable_id: "40020", building_type: "c4icerefinery_placeable", type_name: "Ice Refinery", group_key: "refining" })] });
+
+  const result = await baseInventory(db, BASE_ID);
+
+  assert.equal(result.containers[0].buildingType, "c4icerefinery_placeable");
+  const sql = mainQuery(db).text;
+  assert.match(sql, /it\.group_key, it\.type_name, it\.building_type,/);
+  assert.match(sql, /group by p\.id, inv\.id, it\.group_key, it\.type_name, it\.building_type,/);
+});
+
+test("every allowlisted container building type has a game picture, and no picture is for an unlisted type", async () => {
+  const db = createDb({ rows: [] });
+  await baseInventory(db, BASE_ID);
+  const [, , buildingTypes] = mainQuery(db).values;
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  const pictures = JSON.parse(readFileSync(resolve(here, "../../web/src/lib/gamePictures/placeables.json"), "utf8"));
+  // No game texture exists for the developer-only storage container.
+  const withoutPicture = ["developer_storagecontainer_placeable"];
+  for (const type of buildingTypes) {
+    if (withoutPicture.includes(type)) assert.equal(pictures[type], undefined, type);
+    else {
+      assert.ok(pictures[type], `no picture for ${type}`);
+      assert.ok(existsSync(resolve(here, "../../web/public/images", pictures[type].file)), `${type} -> ${pictures[type].file} is not shipped`);
+    }
+  }
+  for (const type of Object.keys(pictures)) assert.ok(buildingTypes.includes(type), `${type} has a picture but is not an inventory building type`);
 });

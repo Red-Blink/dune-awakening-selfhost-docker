@@ -270,6 +270,7 @@ export function parseSystemBackupAutoStatus(result = {}) {
     backupTime: values.backup_time || "",
     intervalHours: values.interval_hours || "",
     keep: values.keep || "",
+    includeDiagnosticLogs: /^(true|1)$/i.test(values.include_diagnostic_logs || ""),
     execution: optional(values.execution === "unknown" ? "" : values.execution),
     timer: values.systemd_timer || "",
     nextRun: optional(values.next_run),

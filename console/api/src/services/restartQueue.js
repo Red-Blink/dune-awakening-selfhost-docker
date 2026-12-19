@@ -227,6 +227,9 @@ export function classifyRestart(operation, payload = {}) {
   }
   const restartMode = String(payload?.restartMode || "").trim();
   if (restartMode === "none") return null;
+  if (operation === "mapsRespawn" && String(payload.target || "").trim().toLowerCase() === "polarcap_1") {
+    return { target: "map", mapKey: "map:polarcap_1", mapLabel: "All Polar Sink Worlds", partitionId: 0, map: "PolarCap_1" };
+  }
 
   // Whole-battlegroup restarts.
   if (operation === "restartAll" || restartMode === "stack") {

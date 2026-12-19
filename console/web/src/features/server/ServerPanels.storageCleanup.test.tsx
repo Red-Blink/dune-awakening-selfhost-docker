@@ -1,18 +1,31 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerPanel, applyStorageCleanupReport, type HomeTaskResult, type StorageCleanupOperation } from "./ServerPanels";
 
-const mocks = vi.hoisted(() => ({ task: vi.fn(), images: vi.fn(), cache: vi.fn(), doctor: vi.fn().mockResolvedValue({ stdout: "WARN Docker has 6 reclaimable images" }), setStatus: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  task: vi.fn(), images: vi.fn(), cache: vi.fn(), doctor: vi.fn().mockResolvedValue({ stdout: "WARN Docker has 6 reclaimable images" }),
+  schedule: vi.fn(), saveSchedule: vi.fn(), setStatus: vi.fn()
+}));
 const confirmation = vi.fn().mockResolvedValue(true);
+const disabledSchedule = { enabled: false, canConfigure: true, running: false, lastRunAt: null, nextRunAt: null, lastStatus: null };
 vi.mock("../../api/server", () => ({ serverApi: {
+  localIps: vi.fn().mockResolvedValue({ selected: "auto", addresses: [] }),
   status: vi.fn().mockResolvedValue({ stdout: "" }), readiness: vi.fn().mockResolvedValue({ stdout: "READY: all checks passed" }),
   ports: vi.fn().mockResolvedValue({ stdout: "" }), doctor: mocks.doctor,
   restartSchedule: vi.fn().mockResolvedValue({ stdout: "" }), restartHistory: vi.fn().mockResolvedValue({ rows: [] }),
-  cleanupDockerImages: mocks.images, cleanupDockerBuildCache: mocks.cache, saveConfig: vi.fn()
+  cleanupDockerImages: mocks.images, cleanupDockerBuildCache: mocks.cache, dockerCleanupSchedule: mocks.schedule,
+  saveDockerCleanupSchedule: mocks.saveSchedule, saveConfig: vi.fn()
 } }));
 vi.mock("../../api/setup", () => ({ setupApi: { task: mocks.task } }));
 import { serverApi } from "../../api/server";
+vi.mock("../../api/client", async (original) => ({
+  ...await original<typeof import("../../api/client")>(),
+  api: vi.fn().mockResolvedValue({
+    state: "connected", managed: true, ip: "100.90.1.5", selected: "auto",
+    ports: { tcp: [31982, 31983], udp: [7777, 7810] }
+  })
+}));
 vi.mock("./ServerHostnameSetting", () => ({ useServerHostname: () => ({ ready: true, valid: true }), ServerHostnameSetting: () => null }));
 vi.mock("../../lib/usePendingRefills", async (importOriginal) => ({ ...await importOriginal<typeof import("../../lib/usePendingRefills")>(), usePendingQueues: () => ({ fuel: {}, water: {}, deletes: {}, vehicleDeletes: {}, permissions: {} }) }));
 
@@ -32,8 +45,53 @@ function Harness() {
     confirmAction={confirmation} restartGate={vi.fn()}
   />}</>;
 }
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); window.localStorage.clear(); });
+// Server Control is split into page tabs; the chosen tab is remembered across
+// navigation, like the section a user left open.
 describe("server settings save navigation", () => {
+  beforeEach(() => { window.localStorage.setItem("arrakis.serverControlTab", "configuration"); });
+  it.each(["controls", "configuration"])("opens Manage for the old %s tab with actions above settings", async (previousTab) => {
+    window.localStorage.setItem("arrakis.serverControlTab", previousTab);
+    await act(async () => { render(<Harness />); });
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Manage", "Private Network", "Health", "Doctor Diagnostics", "Restart History"
+    ]);
+    expect(screen.getByRole("tab", { name: "Manage" })).toHaveAttribute("aria-selected", "true");
+    const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+    expect(headings).toEqual(["Battlegroup & Service Controls", "Server Settings"]);
+    expect(screen.getByRole("button", { name: "Redeploy" })).toBeVisible();
+    expect(screen.getByLabelText("Restart Service")).toBeVisible();
+    expect(screen.getByLabelText("Current Server Title")).toBeVisible();
+    expect(screen.getByLabelText("Funcom token")).toBeVisible();
+  });
+  it("shows animated settings progress and a temporary success message on Private Network", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("arrakis.serverControlTab", "private-network");
+    const task: Awaited<ReturnType<typeof serverApi.saveConfig>>["task"] = {
+      id: "network", type: "server", operation: "serverConfig", status: "succeeded",
+      currentStep: "Done", progressMessage: "", logLines: [], warnings: [],
+      startedAt: "2026-12-18T00:00:00Z", finishedAt: "2026-12-18T00:00:11Z", errorMessage: null
+    };
+    let complete!: () => void;
+    vi.mocked(serverApi.saveConfig).mockImplementationOnce(() => new Promise(resolve => {
+      complete = () => resolve({ task });
+    }));
+    await act(async () => { render(<Harness />); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Apply and Restart" })); });
+    const progress = screen.getByText(/Saving Settings/);
+    expect(progress).toHaveClass("loading-dots");
+    expect(progress.closest('[role="status"]')).toHaveClass("inline-task-result", "result-running");
+    await act(async () => { await vi.advanceTimersByTimeAsync(11000); });
+    expect(progress).toBeVisible();
+    await act(async () => { complete(); });
+    const saved = screen.getByText(/Settings Saved Successfully/);
+    expect(saved).not.toHaveClass("loading-dots");
+    expect(saved.closest('[role="status"]')).toHaveClass("inline-task-result", "result-ok");
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(saved).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(saved).not.toBeInTheDocument();
+  });
   it.each(["succeeded", "failed"])("keeps tracking the same save and shows its %s result after returning", async status => {
     vi.useFakeTimers();
     const task = { id: "settings", status: "running", logLines: [{ line: "Restarting director so the settings can be published..." }] };
@@ -41,8 +99,10 @@ describe("server settings save navigation", () => {
     mocks.task.mockResolvedValue({ task: { ...task, logLines: [{ line: "Restarting Overmap so the updated network addresses can be used..." }] } });
     await act(async () => { render(<Harness />); });
     fireEvent.change(screen.getByLabelText("Current Server Title"), { target: { value: "Test Server" } });
-    fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "local" } });
+    await act(async () => { fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "local" } }); });
+    expect(screen.getByLabelText("Local IP")).toHaveValue("auto");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Settings" })); });
+    expect(serverApi.saveConfig).toHaveBeenCalledWith({ title: "Test Server", mode: "local", localIp: "auto" });
     const navigate = () => fireEvent.click(screen.getByRole("button", { name: "Navigate" }));
     navigate();
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
@@ -58,6 +118,43 @@ describe("server settings save navigation", () => {
   });
 });
 describe("storage cleanup navigation", () => {
+  beforeEach(() => {
+    window.localStorage.setItem("arrakis.serverControlTab", "doctor");
+    mocks.schedule.mockResolvedValue(disabledSchedule);
+  });
+  it("places Doctor Diagnostics immediately after Health and defaults automatic cleanup to off", async () => {
+    window.localStorage.setItem("arrakis.serverControlTab", "health");
+    await act(async () => { render(<Harness />); });
+    const health = screen.getByRole("tab", { name: "Health" });
+    const doctor = screen.getByRole("tab", { name: "Doctor Diagnostics" });
+    expect(health.nextElementSibling).toBe(doctor);
+    expect(screen.queryByRole("heading", { name: "Doctor Diagnostics" })).toBeNull();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(doctor); });
+    expect(screen.getByRole("heading", { name: "Doctor Diagnostics" })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Automatic Docker Cleanup" })).not.toBeChecked();
+  });
+  it("saves an explicit opt-in with host-wide confirmation and shows the next run", async () => {
+    let schedule: { enabled: boolean; canConfigure: boolean; running: boolean; lastRunAt: null; nextRunAt: string | null; lastStatus: null } = disabledSchedule;
+    mocks.schedule.mockImplementation(async () => schedule);
+    mocks.saveSchedule.mockImplementation(async (enabled: boolean) => {
+      schedule = { ...schedule, enabled, nextRunAt: enabled ? "2026-12-14T11:00:00.000Z" : null };
+      return schedule;
+    });
+    await act(async () => { render(<Harness />); });
+    const toggle = screen.getByRole("checkbox", { name: "Automatic Docker Cleanup" });
+    confirmation.mockResolvedValueOnce(false);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(mocks.saveSchedule).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(toggle); });
+    expect(confirmation.mock.calls[0][0]).toContain("across this Docker host");
+    expect(mocks.saveSchedule).toHaveBeenCalledWith(true);
+    expect(toggle).toBeChecked();
+    expect(screen.getByText("Next Cleanup")).toBeVisible();
+    await act(async () => { fireEvent.click(toggle); });
+    expect(mocks.saveSchedule).toHaveBeenCalledWith(false);
+    expect(toggle).not.toBeChecked();
+  });
   it("explains host-wide image removal and runs nothing when confirmation is declined", async () => {
     confirmation.mockResolvedValueOnce(false);
     await act(async () => { render(<Harness />); });

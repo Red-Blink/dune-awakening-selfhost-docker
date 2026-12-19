@@ -320,9 +320,9 @@ test("loadMarketSeedPlan remaps legacy depth-2 ranged masks before seeding", () 
   try {
     const plan = loadMarketSeedPlan({ repoRoot });
     const byId = Object.fromEntries(plan.rows.map((row) => [row.templateId, row]));
-    assert.equal(byId.ChoamSda2.categoryMask, 0x01010200);
+    assert.equal(byId.ChoamSda2.categoryMask, 0x01010000);
     assert.equal(byId.ChoamSda2.categoryDepth, 3);
-    assert.equal(byId.HarkAr2.categoryMask, 0x01010800);
+    assert.equal(byId.HarkAr2.categoryMask, 0x01010100);
     assert.equal(byId.Ammo.categoryMask, 0x01020000);
     assert.equal(byId.Ammo.categoryDepth, 2);
     assert.equal(byId.Schematic_UniqueMaulaPistol.categoryMask, 0x01030200);
@@ -348,10 +348,10 @@ test("bundled plan: the three categories cover exactly the ranked rows", () => {
       assert.equal(resolved, 1, `${row.template_id} grade 0 must keep the base multiplier`);
     }
   }
-  assert.equal(counts[2], 775, "augment items and supported augment schematics");
-  assert.equal(counts[3], 435, "ranked armor including stillsuits and radiation suits");
-  assert.equal(counts[5], 400, "ranked weapons");
-  assert.equal(counts[1], plan.rows.length - 775 - 435 - 400, "everything else keeps the base multiplier");
+  assert.equal(counts[2], 1123, "augment items and supported augment schematics");
+  assert.equal(counts[3], 715, "ranked armor including stillsuits and radiation suits");
+  assert.equal(counts[5], 630, "ranked weapons");
+  assert.equal(counts[1], plan.rows.length - 1123 - 715 - 630, "everything else keeps the base multiplier");
 });
 
 test("bundled plan lists augment schematics only at supported item grades", () => {
@@ -469,6 +469,50 @@ test("bundled plan lists the Tactical Radiation Suit at stock and grades 1-5", (
   // shares the stock price, and higher grades ramp toward ~2x.
   assert.deepEqual(rows.map((row) => row.durability_cur), [180, 184, 188, 192, 196, 200]);
   assert.deepEqual(rows.map((row) => row.price), [5500000, 5500000, 6900000, 8300000, 9600000, 11000000]);
+});
+
+test("bundled plan lists 1.6.0 gear by the Tier 6 price and grade rules", () => {
+  const plan = JSON.parse(readFileSync(resolve(REPO_ROOT, "runtime/data/market-seed-plan.json"), "utf8"));
+  const rowsFor = (templateId) => plan.rows
+    .filter((row) => row.template_id === templateId)
+    .sort((a, b) => a.quality_level - b.quality_level);
+
+  // Rare: stock plus grades 1-5 at 25x vendor price. Standard: stock only at 5x.
+  const unique = rowsFor("Insulated_Combat_Choam_Heavy06_Unique_Top");
+  assert.deepEqual(unique.map((row) => row.quality_level), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(unique.map((row) => row.durability_cur), [180, 184, 188, 192, 196, 200]);
+  assert.equal(unique[0].price, 3200000);
+  const standard = rowsFor("Insulated_Combat_Choam_Heavy06_Top");
+  assert.deepEqual(standard.map((row) => [row.quality_level, row.price]), [[0, 130000]]);
+
+  // Augments start at the grade their client asset sets as the minimum.
+  assert.deepEqual(rowsFor("T6_Augment_Ch5_Melee2").map((row) => row.quality_level), [3, 4, 5]);
+  assert.deepEqual(rowsFor("T6_Augment_Ch5_Melee2_Schematic").map((row) => row.quality_level), [3, 4, 5]);
+
+  // Ice refines 1:1 from a vendor price of 1 to 901, so the bot would pay for a free loop.
+  assert.equal(rowsFor("GlacialIce").length, 0);
+  assert.equal(rowsFor("ProcessedIce").length, 0);
+});
+
+test("no bundled plan template is on the plan's own unsafe list", () => {
+  const plan = JSON.parse(readFileSync(resolve(REPO_ROOT, "runtime/data/market-seed-plan.json"), "utf8"));
+  const unsafe = new Set(plan.unsafe_template_ids);
+  assert.deepEqual([...new Set(plan.rows.map((row) => row.template_id))].filter((id) => unsafe.has(id)), []);
+  for (const cut of ["Combat_Heavy_B1C4_Unique_Top1", "Combat_Light_B1C4_Unique_Top1", "Combat_Light_B1C4_Unique_Helmet1"]) {
+    assert.ok(unsafe.has(cut), `${cut} is cut content`);
+  }
+});
+
+test("every bundled augment has a catalog entry that sets its stat roll count", () => {
+  const plan = loadMarketSeedPlan({ repoRoot: REPO_ROOT });
+  const catalog = JSON.parse(readFileSync(resolve(REPO_ROOT, "runtime/data/augment-compatibility.json"), "utf8")).augments;
+  for (const row of plan.rows) {
+    if (row.kind === "schematic" || !/^T\d+_Augment_/i.test(row.templateId)) continue;
+    assert.ok(catalog[row.templateId], row.templateId);
+  }
+  const rolls = (templateId) => JSON.parse(plan.rows.find((row) => row.templateId === templateId).itemStats).FAugmentItemStats[1].StatRolls.length;
+  assert.equal(rolls("T6_Augment_Ch5_Melee2"), 3);
+  assert.equal(rolls("T6_Augment_Vehicle_Armor1"), 1);
 });
 
 test("bundled plan lists two full stacks of iodine pills", () => {
