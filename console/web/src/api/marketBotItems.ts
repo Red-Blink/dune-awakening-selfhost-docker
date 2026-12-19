@@ -33,6 +33,7 @@ export type MarketBotItemRow = {
 export type MarketBotItemsResponse = {
   capabilities: { exchangeMarket?: boolean } & Record<string, unknown>;
   rows: MarketBotItemRow[];
+  revision?: string;
   contentPacks?: MarketContentPack[];
   reason?: string;
 };
@@ -51,6 +52,7 @@ export type MarketNewItemPayload = {
 // overrides is nested templateId -> qualityLevel (as a string key) -> patch,
 // since the same template id has a distinct row (and price) per grade.
 export type MarketItemsSavePayload = {
+  revision?: string;
   overrides?: Record<string, Record<string, MarketItemOverridePatch>>;
   newItems?: Record<string, MarketNewItemPayload>;
   removedNewItems?: string[];

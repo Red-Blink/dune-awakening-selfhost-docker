@@ -211,3 +211,29 @@ test("the transaction overview matches the list for every period and filter", as
     assert.deepEqual(fallback.buckets, (await exchangeTransactionOverview(db, { hours: 168, timeZone: "UTC" })).buckets);
   });
 });
+
+test("transaction exports use the existing filters, preserve order, and cap the snapshot", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "dune_exchange_export", unavailableLabel: "the Exchange export test" }, async (pool) => {
+    await pool.query(SCHEMA);
+    const db = pgTransactionalDb(pool);
+    await ensureExchangeHistory(db, { force: true, env: {} });
+    await pool.query(`
+      insert into console_market_history.transactions
+        (captured_at, event_kind, order_id, completion_type, stack_size, cumulative_stack_size, template_id, unit_price, owner_id, owner_is_npc, exchange_id)
+      select current_timestamp - make_interval(secs => n), 'insert', n, 4, 1, 1, 'SpiceResidue', 100, 100, false, 77
+      from generate_series(1, 10020) n
+    `);
+    const filters = { hours: 168, exchangeId: "77", templateId: "SpiceResidue", party: "player" };
+    await assert.rejects(listExchangeTransactions(db, { ...filters, pageSize: 10000 }), /Invalid pageSize/);
+    const page = await listExchangeTransactions(db, { ...filters, pageSize: 200 });
+    assert.equal(page.rows.length, 200);
+    const exported = await listExchangeTransactions(db, { ...filters, exportMode: true, until: new Date().toISOString() });
+    assert.equal(exported.totalCount, 10020);
+    assert.equal(exported.rows.length, 10000);
+    assert.deepEqual(exported.rows.slice(0, 200).map(row => row.id), page.rows.map(row => row.id));
+    assert.ok(exported.rows.every(row => row.icon === null && row.exchangeId === "77" && row.partyType === "player"));
+    const hidden = await listExchangeTransactions(db, { ...filters, exportMode: true, blacklist: ["100"] });
+    assert.equal(hidden.totalCount, 0);
+    assert.equal(hidden.rows.length, 0);
+  });
+});

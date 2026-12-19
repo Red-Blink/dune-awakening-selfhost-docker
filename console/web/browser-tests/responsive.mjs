@@ -10,7 +10,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const sizes = [[320, 740], [390, 844], [768, 1024], [844, 390], [1024, 600], [1280, 720], [1440, 900], [1536, 864], [1920, 1080], [2560, 1440]];
 async function checkPanelFit(page,label) {
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
-  const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('table,[role="tablist"],.modifier-topics,.logs-service-list,.table-wrap'))
+  const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('table,[role="tablist"],.modifier-topics,.logs-service-list,.table-wrap,.market-details,.market-seller-list,.market-seller-values,.market-details-actions'))
     .map(el=>el.matches('table')?el.parentElement:el)
     .filter(el=>el.clientWidth>0 && el.scrollWidth>el.clientWidth+1)
     .map(el=>[el.className, el.scrollWidth-el.clientWidth]));
@@ -162,7 +162,18 @@ try {
         const grade = quality => ({quality,lowest_price:123456789,player_price:123456789,bot_price:234567890,total_stock:12000,listing_count:24});
         body = {capabilities:{exchange:true},rows:[{template_id:'FixtureWeapon',display_name:'Advanced Desert Infantry Weapon',category:'ranked_weapons',tier:6,icon:null,grades:[0,1,2,3,4,5].map(grade),lowest_price:123456789,total_stock:72000,listing_count:144,delta:-.47,delta_quality:3}],totalCount:1,counts:{all:1,player:1,bot:1,below:1},categories:[{value:'ranked_weapons',count:1}],tiers:[{value:6,count:1}],qualities:[{value:0,count:1}]};
       }
-      if (url.pathname === '/api/exchange/market/items') body = {capabilities:{exchangeMarket:true},rows:[{templateId:'FixtureWeapon',displayName:'Advanced Desert Infantry Weapon',category:'ranked_weapons',qualityLevel:3,price:123456789,listings:2,enabled:true,overridden:false,isNew:false,unsafe:false}]};
+      if (url.pathname === '/api/exchange/config') body = {canConfigure:true,includeNpcBroker:true,botOwnerIds:[],blacklistedOwnerIds:[]};
+      if (url.pathname === '/api/exchange/market') {
+        const schedule = {enabled:true,exchangeId:'10',nextRunAt:new Date(Date.now()+3600000).toISOString(),lastRunAt:'',lastRunStatus:'',lastRunDetail:''};
+        body={capabilities:{exchangeMarket:true},canWrite:true,plan:{available:true,rows:1},seed:schedule,buyback:schedule,settings:{safetyBackups:true}};
+      }
+      if (url.pathname === '/api/exchange/listings') body = {capabilities:{exchange:true},rows:[
+        {order_id:'1',template_id:'FixtureWeapon',owner_id:'55',owner_type:'player',owner_name:'Long Desert Traveller',price:123456789,stock:5000,quality:0},
+        {order_id:'2',template_id:'FixtureWeapon',owner_id:'56',owner_type:'player',owner_name:'Another Long Seller Name',price:234567890,stock:15000,quality:0}
+      ]};
+      if (url.pathname === '/api/exchange/transactions') body = {capabilities:{exchangeHistory:true},rows:[],totalCount:0,summary:{events:0,units:'0',solari:'0',firstCapturedAt:null},retentionDays:90};
+      if (url.pathname === '/api/exchange/transactions/overview') body = {capabilities:{exchangeHistory:true},unit:'day',buckets:[],previous:null,topItems:[],parties:{all:0,player:0,bot:0,npc:0},exchangeIds:[]};
+      if (url.pathname === '/api/exchange/market/items') body = {capabilities:{exchangeMarket:true},revision:'fixture',rows:[{templateId:'FixtureWeapon',displayName:'Advanced Desert Infantry Weapon',category:'ranked_weapons',qualityLevel:3,price:123456789,listings:2,enabled:true,overridden:false,isNew:false,unsafe:false}]};
       if (url.pathname === '/api/bases') body = { rows: [{base_id:'6001',name:'Southern Basin Crafting Outpost',owner_name:'Desert Explorer With A Long Name',base_type:'Advanced Sub-Fief',shared_with:[],map:'HaggaBasin',partition_id:1,piece_count:10000,placeable_count:1200,generatorCount:3,generatorRuntimeSeconds:360000,generators:[]}], totalCount:1, totalBases:1, capabilities:{bases:true,baseDelete:true,baseDeleteQueue:true,generatorRefillQueue:true,waterRefillQueue:true,baseChildAccessQueue:true} };
       if (url.pathname === '/api/bases/6001/water') body = {
         supported: true, containers: [{ type: 'waterTower', name: 'Water Tower', count: 12, stored: 3345667, capacity: 9000000, percent: 37.2 }],
@@ -251,6 +262,23 @@ try {
     if(tab==='Addons')await page.locator('.addon-description-measure').waitFor({state:'attached'});
     if(tab==='Bases') await page.getByRole('button',{name:'Discard Queued Permission Changes',exact:true}).waitFor();
     if(tab==='Exchange'){
+      await page.getByRole('button',{name:'Show Details for Advanced Desert Infantry Weapon'}).click();
+      const detail=page.getByRole('complementary',{name:'Item Details'});
+      await detail.getByText('Long Desert Traveller',{exact:true}).waitFor();
+      for(const [width,height] of [[320,740],[390,844],[768,1024],[1440,900]]) {
+        await page.setViewportSize({width,height});
+        await checkPanelFit(page,`Market item details at ${width}px`);
+        for(const name of ['Close Details','Edit Bot Price','View Transactions','Hide Seller Long Desert Traveller','Hide Seller Another Long Seller Name']) {
+          const button=detail.getByRole('button',{name,exact:true});
+          await button.scrollIntoViewIfNeeded();
+          assert.ok(await button.evaluate((el)=>{
+            const box=el.getBoundingClientRect(), outer=el.closest('.market-details').getBoundingClientRect();
+            const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+            return box.width>=44 && box.left>=outer.left-1 && box.right<=outer.right+1 && el.contains(hit);
+          }), `${name} is fully reachable at ${width}px`);
+        }
+      }
+      await detail.getByRole('button',{name:'Close Details'}).click();
       await page.getByRole('tab',{name:'Bot Items',exact:true}).click();
       await page.getByLabel('Advanced Desert Infantry Weapon Grade 3 Price',{exact:true}).waitFor();
     }

@@ -15,9 +15,10 @@ function ScheduleCell({ title, schedule, now }: { title: string; schedule: Marke
 }
 
 // Keeps the Market Bot's state in view on every tab of the Market Board.
-export function MarketBotStrip({ status, busy, onRunBuyback, onRunSeed }: {
+export function MarketBotStrip({ status, busy, canWrite, onRunBuyback, onRunSeed }: {
   status: MarketBotStatus;
   busy: string;
+  canWrite: boolean;
   onRunBuyback: () => void;
   onRunSeed: () => void;
 }) {
@@ -37,9 +38,9 @@ export function MarketBotStrip({ status, busy, onRunBuyback, onRunSeed }: {
       <strong className={backups ? "market-strip-ok" : "market-strip-failed"}>{backups ? "On" : "Off"}</strong>
       <span>{backups ? "Before every write" : "No restore point"}</span>
     </div>
-    <div className="market-strip-actions">
+    {canWrite && <div className="market-strip-actions">
       <button type="button" onClick={onRunBuyback} disabled={Boolean(busy) || !status.buyback.exchangeId}><ShoppingCart size={16} aria-hidden="true" />{busy === "buyback" ? "Running…" : "Run Buyback"}</button>
       <button type="button" onClick={onRunSeed} disabled={Boolean(busy) || !status.seed.exchangeId}><RefreshCw size={16} aria-hidden="true" />{busy === "seed" ? "Running…" : "Reseed Now"}</button>
-    </div>
+    </div>}
   </section>;
 }

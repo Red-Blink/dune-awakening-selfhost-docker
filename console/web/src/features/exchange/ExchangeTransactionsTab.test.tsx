@@ -101,31 +101,34 @@ describe("ExchangeTransactionsTab", () => {
     await waitFor(() => expect(lastList()).toMatchObject({ interval, q: "spice", party: "player" }));
   });
 
-  it("exports every page once, pinned to one end time, with safe cells", async () => {
-    const page = (start: number, size: number) => Array.from({ length: size }, (_, index) => ({ ...sale, id: String(start + index), ownerName: "=HYPERLINK(1)" }));
+  it("exports one bounded snapshot with a pinned end time and safe cells", async () => {
+    const rows = Array.from({ length: 204 }, (_, index) => ({ ...sale, id: String(index), ownerName: "=HYPERLINK(1)" }));
     const { container } = render(<ExchangeTransactionsTab onError={vi.fn()} />);
     await within(container).findByText("Spice Residue");
-    vi.mocked(exchangeApi.transactions).mockImplementation(async (params) => ({ capabilities: {}, rows: params?.page ? page(199, 5) : page(0, 200), totalCount: 204, summary: { events: 204, units: "0", solari: "0", firstCapturedAt: null }, retentionDays: 0 }));
+    vi.mocked(exchangeApi.transactions).mockImplementation(async (params) => ({ capabilities: {}, rows: params?.exportMode ? rows : [sale], totalCount: 204, summary: { events: 204, units: "0", solari: "0", firstCapturedAt: null }, retentionDays: 0 }));
     let blob: Blob | undefined;
     URL.createObjectURL = vi.fn((value: Blob | MediaSource) => { blob = value as Blob; return "blob:test"; });
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() => expect(click).toHaveBeenCalled());
-    const calls = vi.mocked(exchangeApi.transactions).mock.calls.slice(-2).map(([params]) => params?.until);
-    expect(calls[0]).toBeTruthy();
-    expect(calls[0]).toBe(calls[1]);
+    const calls = vi.mocked(exchangeApi.transactions).mock.calls.filter(([params]) => params?.exportMode);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]?.until).toBeTruthy();
     const text = await new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blob!); });
     const lines = text.split("\r\n");
     expect(lines).toHaveLength(205);
-    expect(lines[1]).toContain(",'=HYPERLINK(1),player,");
+    expect(lines[1]).toContain(`,"'=HYPERLINK(1)",player,`);
     click.mockRestore();
   });
 });
 
 describe("csvCell", () => {
   it("neutralizes formulas and quotes separators", () => {
-    expect(["=1", "+1", "-1", "@a", "\tx"].map(csvCell)).toEqual(["'=1", "'+1", "'-1", "'@a", "'\tx"]);
+    for (const text of ["=1", "+1", "-1", "@a", "\tx", "\r=1", "\n=1", "＝1", "＋1", "－1", "＠a", "  =1", "\uFEFF=1"]) {
+      expect(csvCell(text)).toBe(`"'${text}"`);
+    }
+    expect(csvCell("name;=1+2")).toBe('"name;=1+2"');
     expect(csvCell('a "b", c')).toBe('"a ""b"", c"');
     expect(csvCell("Aster Vale")).toBe("Aster Vale");
   });

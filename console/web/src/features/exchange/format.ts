@@ -55,10 +55,11 @@ export function roundInGamePrice(value: number) {
   return Math.max(1, Math.round(number / step) * step);
 }
 
-// Player names are chosen by players. A leading =, +, -, @ or control character
-// would run as a formula when the file is opened in a spreadsheet.
+// Player-chosen text may be interpreted as a formula by spreadsheet apps.
+// Quote formula-like cells and escape both common CSV delimiters and quotes.
 export function csvCell(value: unknown) {
   const text = String(value ?? "");
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  const formula = /^[\p{Cc}\p{Cf}]|^[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]/u.test(text);
+  const safe = formula ? `'${text}` : text;
+  return formula || /[",;\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

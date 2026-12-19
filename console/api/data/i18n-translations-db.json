@@ -4763,7 +4763,13 @@
     "Due now",
     "{count0} min",
     "No safety backup was taken.",
-    "No shared grade"
+    "No shared grade",
+    "Discard Changes and Reload",
+    "Reload Current Plan",
+    "The items could not be refreshed.",
+    "The market plan or saved items changed. Your unsaved changes are still available to review. Discard them and reload the current plan before editing or saving again.",
+    "You have read-only access to Bot Items.",
+    "You have read-only access to these settings."
   ],
   "translations": {
     "FR": {

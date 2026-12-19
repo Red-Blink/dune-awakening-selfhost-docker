@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
+import { ApiError } from "../../api/client";
 import type { MarketContentPack } from "../../api/marketBot";
 import { marketBotItemsApi, type MarketBotItemRow, type MarketCatalogPickItem } from "../../api/marketBotItems";
 import type { SortDirection } from "../../components/common/DataTable";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { NamedInput } from "../../components/common/accessibility";
 import { AdjustPricesDialog, ItemPickerDialog, ReviewChangesDialog } from "./BotItemDialogs";
-import { LISTINGS_MAX, NO_EDITS, PRICE_MAX, applyDraft, buildSavePayload, differsFromPlan, dropEdits, editCount, inGamePrice, isEdited, isRemoved, planValues, rowKey, valuesOf, type BotItemEdits, type ItemDraft } from "./botItemDrafts";
+import { LISTINGS_MAX, NO_EDITS, PRICE_MAX, applyDraft, buildSavePayload, differsFromPlan, draftsMatchRows, dropEdits, editCount, inGamePrice, isEdited, isRemoved, planValues, rowKey, valuesOf, type BotItemEdits, type ItemDraft } from "./botItemDrafts";
 import { exchangeDisplayLabel } from "./display";
 import { deltaInfo, errorText, formatCompact, formatCount, gradeLabel, runFailed, timeUntil } from "./format";
 import { MARKET_DEFAULT_PAGE_SIZE, MarketEmpty, MarketItem, MarketPager, PinChip, SortHeader, type MarketJump, type MarketPin } from "./MarketTableParts";
@@ -26,6 +27,7 @@ const NO_FILTERS: Filters = { q: "", category: "", quality: "", content: "", pin
 
 type Props = {
   onError: (text: string) => void;
+  canWrite?: boolean;
   onDirtyChange?: (count: number) => void;
   // Changing it reloads the rows; unsaved edits are kept.
   refreshKey?: number;
@@ -70,7 +72,7 @@ function range(values: number[]) {
   return low === high ? formatCount(low) : `${formatCompact(low)} – ${formatCompact(high)}`;
 }
 
-export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = null, reseed = null, onReseed }: Props) {
+export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKey = 0, jump = null, reseed = null, onReseed }: Props) {
   const [rows, setRows] = useState<MarketBotItemRow[]>([]);
   const [contentPacks, setContentPacks] = useState<MarketContentPack[]>([]);
   const [unsupported, setUnsupported] = useState("");
@@ -89,14 +91,29 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const requestId = useRef(0);
+  const revision = useRef<string | undefined>(undefined);
+  const latestEdits = useRef(edits);
+  latestEdits.current = edits;
+  const [stale, setStale] = useState(false);
 
-  async function load() {
+  async function load(discardDraft = false) {
     const id = ++requestId.current;
     setLoading(true);
     try {
       const result = await marketBotItemsApi.list();
       if (requestId.current !== id) return;
-      setRows(result.rows || []);
+      const incoming = result.rows || [];
+      const draft = latestEdits.current;
+      if (!discardDraft && editCount(draft) &&
+        (revision.current !== result.revision || !draftsMatchRows(incoming, draft) || result.capabilities?.exchangeMarket === false)) {
+        // Keep the original row snapshot so the operator can review every edit.
+        setStale(true);
+        setLoadFailed(false);
+        return;
+      }
+      revision.current = result.revision;
+      setStale(false);
+      setRows(incoming);
       setContentPacks(result.contentPacks || []);
       setUnsupported(result.capabilities?.exchangeMarket === false ? result.reason || "The Market Bot is unsupported by the detected database schema." : "");
       setLoadFailed(false);
@@ -123,6 +140,8 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
   }, [jump]);
 
   const dirty = editCount(edits);
+  const editable = canWrite && !stale && !loadFailed && !loading;
+  const saveDisabled = !editable || !dirty || saving;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return;
@@ -185,7 +204,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
 
   const safePage = Math.min(page, Math.max(0, Math.ceil(groups.length / pageSize) - 1));
   const pageGroups = groups.slice(safePage * pageSize, (safePage + 1) * pageSize);
-  const selectable = (row: MarketBotItemRow) => !row.unsafe && !isRemoved(row, edits);
+  const selectable = (row: MarketBotItemRow) => editable && !row.unsafe && !isRemoved(row, edits);
   // Bulk actions only reach rows that match the current filters, even when an
   // earlier selection included others.
   const selectableRows = visible.filter(selectable);
@@ -216,7 +235,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
       return next;
     });
   }
-  const edit = (target: MarketBotItemRow[], patchOf: (row: MarketBotItemRow) => ItemDraft) => setEdits((current) => applyDraft(current, target, patchOf));
+  const edit = (target: MarketBotItemRow[], patchOf: (row: MarketBotItemRow) => ItemDraft) => { if (editable) setEdits((current) => applyDraft(current, target, patchOf)); };
   const toggleExpanded = (templateId: string) => setExpanded((current) => {
     const next = new Set(current);
     if (!next.delete(templateId)) next.add(templateId);
@@ -224,6 +243,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
   });
 
   function pick(item: MarketCatalogPickItem) {
+    if (!editable) return;
     setEdits((current) => ({ ...current, added: [...current.added, {
       templateId: item.itemId, displayName: item.name, category: item.category, icon: item.image, qualityLevel: 0,
       price: 100, listings: 1, enabled: true, overridden: false, isNew: true, unsafe: false
@@ -231,23 +251,34 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
   }
 
   function remove(row: MarketBotItemRow) {
+    if (!editable) return;
     setEdits((current) => {
       const next = dropEdits(current, row);
       return current.added.includes(row) ? next : { ...next, removed: [...next.removed, row.templateId] };
     });
   }
 
+  function discardChanges() {
+    latestEdits.current = NO_EDITS;
+    setEdits(NO_EDITS);
+    setSelection(new Set());
+    if (stale || loadFailed) void load(true);
+  }
+
   async function save() {
+    if (saveDisabled) return;
     setSaving(true);
     onError("");
     try {
-      await marketBotItemsApi.save(buildSavePayload(rows, edits));
+      await marketBotItemsApi.save(buildSavePayload(rows, edits, revision.current));
+      latestEdits.current = NO_EDITS;
       setEdits(NO_EDITS);
       setSelection(new Set());
       setDialog("");
       setSavedAt(new Date().toISOString());
-      await load();
+      await load(true);
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) setStale(true);
       setDialog("");
       onError(errorText(error));
     } finally {
@@ -279,10 +310,10 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
     const value = valuesOf(row, edits)[field];
     const plan = field === "price" ? row.planPrice : row.planListings;
     if (value !== row[field]) {
-      return <span className="market-note">{`Was ${formatCount(row[field])}`} <button type="button" onClick={() => edit([row], () => ({ [field]: row[field] }))} aria-label={`Undo ${field === "price" ? "Price" : "Listings"} Change for ${row.displayName}`}>Undo</button></span>;
+      return <span className="market-note">{`Was ${formatCount(row[field])}`} <button type="button" disabled={!editable} onClick={() => edit([row], () => ({ [field]: row[field] }))} aria-label={`Undo ${field === "price" ? "Price" : "Listings"} Change for ${row.displayName}`}>Undo</button></span>;
     }
     if (plan !== undefined && plan !== value) {
-      return <span className="market-note">{`Plan ${formatCount(plan)}`} <button type="button" onClick={() => edit([row], () => ({ [field]: plan }))} aria-label={`Reset ${field === "price" ? "Price" : "Listings"} of ${row.displayName} to Plan`}>Reset</button></span>;
+      return <span className="market-note">{`Plan ${formatCount(plan)}`} <button type="button" disabled={!editable} onClick={() => edit([row], () => ({ [field]: plan }))} aria-label={`Reset ${field === "price" ? "Price" : "Listings"} of ${row.displayName} to Plan`}>Reset</button></span>;
     }
     return field === "listings" && (row.stackSize || 1) > 1 ? <span className="market-note">{`× ${formatCount(row.stackSize || 1)} units`}</span> : null;
   }
@@ -291,7 +322,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
     const key = rowKey(row);
     const values = valuesOf(row, edits);
     const removed = isRemoved(row, edits);
-    const locked = row.unsafe || removed;
+    const locked = !editable || row.unsafe || removed;
     const name = row.qualityLevel > 0 || child ? `${row.displayName} ${gradeLabel(row.qualityLevel)}` : row.displayName;
     const price = notSold(row) ? null : inGamePrice(row, values.price);
     const comparison = row.playerPrice && price ? deltaInfo(row.playerPrice / price - 1) : null;
@@ -299,9 +330,9 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
       <td className="market-select"><SelectBox label={`Select ${name}`} checked={selection.has(key) && !locked} disabled={locked} onChange={(checked) => select([row], checked)} /></td>
       <td>{child ? <span className="market-child-name">{gradeLabel(row.qualityLevel)}</span> : <MarketItem icon={row.icon} name={row.displayName} meta={`${exchangeDisplayLabel(row.category, true)} · ${gradeLabel(row.qualityLevel)}`}>
         {badges(row)}
-        {row.isNew && (removed
+        {row.isNew && canWrite && (removed
           ? <span className="market-note">Removed when you save <button type="button" onClick={() => setEdits((current) => dropEdits(current, row))}>Undo</button></span>
-          : <button type="button" className="bot-item-remove-button" onClick={() => remove(row)}>Remove</button>)}
+          : <button type="button" className="bot-item-remove-button" disabled={!editable} onClick={() => remove(row)}>Remove</button>)}
       </MarketItem>}</td>
       <td className="market-number"><NumberField label={`${name} Price`} value={values.price} max={PRICE_MAX} changed={values.price !== row.price} disabled={locked} onCommit={(next) => edit([row], () => ({ price: next }))} />{changeNote(row, "price")}</td>
       <td className="market-number market-price">{notSold(row) ? <span className="muted">Not Sold</span> : price === null ? <span className="muted">After Saving</span> : formatCount(price)}</td>
@@ -334,7 +365,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
         <td className="market-number market-price">{notSold(row) ? <span className="muted">Not Sold</span> : prices.length ? range(prices) : "—"}</td>
         <td className="market-number market-optional muted">—</td>
         <td className="market-number">{formatCount(group.reduce((sum, grade) => sum + valuesOf(grade, edits).listings, 0))}</td>
-        <td className="market-sell"><Switch label={`Sell All Grades of ${row.displayName}`} state={on === 0 ? false : on === switchable.length ? true : "mixed"} disabled={!switchable.length} onToggle={() => edit(switchable, () => ({ enabled: on < switchable.length }))} /></td>
+        <td className="market-sell"><Switch label={`Sell All Grades of ${row.displayName}`} state={on === 0 ? false : on === switchable.length ? true : "mixed"} disabled={!editable || !switchable.length} onToggle={() => edit(switchable, () => ({ enabled: on < switchable.length }))} /></td>
       </tr>,
       ...(open ? group.map((grade) => renderRow(grade, true)) : [])
     ];
@@ -342,6 +373,12 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
 
   // Saving replaces every draft, so nothing may change while it runs.
   return <fieldset className="market-fieldset" disabled={saving}>
+    {!canWrite && <p className="action-help-note">You have read-only access to Bot Items.</p>}
+    {stale && <div className="market-draft-warning" role="alert">
+      <p>The market plan or saved items changed. Your unsaved changes are still available to review. Discard them and reload the current plan before editing or saving again.</p>
+      {!dirty && <button type="button" onClick={discardChanges}>Reload Current Plan</button>}
+    </div>}
+    {loadFailed && rows.length > 0 && <p className="action-help-note">The items could not be refreshed. <button type="button" onClick={() => void load()}>Retry</button></p>}
     {waiting && <div className="market-waiting" role="status">
       <span>{reseed?.enabled ? `Saved changes are waiting for the next reseed. ${timeUntil(reseed.nextRunAt, Date.now())}.` : "Saved changes are waiting. Automatic reseeds are off, so run one to apply them."}</span>
       {onReseed && <button type="button" onClick={onReseed}>Reseed Now</button>}
@@ -363,7 +400,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
       </select>}
       {filters.pin && <PinChip pin={filters.pin} onRemove={() => filterBy({ pin: null })} />}
       {filtered && <button type="button" onClick={clearFilters}>Clear Filters</button>}
-      <button type="button" className="market-toolbar-end" onClick={() => setDialog("add")}><Plus size={16} aria-hidden="true" />Add Item</button>
+      {canWrite && <button type="button" className="market-toolbar-end" disabled={!editable} onClick={() => setDialog("add")}><Plus size={16} aria-hidden="true" />Add Item</button>}
     </div>
     <div className="market-chips">
       <div role="group" aria-label="Status">{STATUSES.map(({ value, label }) => <button type="button" key={value} className={`market-chip${status === value ? " active" : ""}`} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(0); }}>
@@ -408,14 +445,14 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0, jump = nul
         <span>Saved changes reach the market with the next reseed.</span>
       </div>
       <div className="database-pagination-controls">
-        <button type="button" onClick={() => setEdits(NO_EDITS)} disabled={saving}>Discard Changes</button>
+        <button type="button" onClick={discardChanges} disabled={saving}>{stale ? "Discard Changes and Reload" : "Discard Changes"}</button>
         <button type="button" onClick={() => setDialog("review")} disabled={saving}>Review Changes</button>
-        <button type="button" className="primary" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save Changes"}</button>
+        <button type="button" className="primary" onClick={() => void save()} disabled={saveDisabled}>{saving ? "Saving…" : "Save Changes"}</button>
       </div>
     </div>}
     {dialog === "add" && <ItemPickerDialog onClose={() => setDialog("")} onPick={pick} taken={new Set(allRows.map((row) => row.templateId))} />}
     {dialog === "prices" && <AdjustPricesDialog rows={selectedRows} edits={edits} onClose={() => setDialog("")} onApply={(priceOf) => { edit(selectedRows, (row) => ({ price: priceOf(row) })); setDialog(""); }} />}
-    {dialog === "review" && <ReviewChangesDialog rows={allRows.filter((row) => isEdited(row, edits))} edits={edits} saving={saving} onClose={() => setDialog("")} onSave={() => void save()}
+    {dialog === "review" && <ReviewChangesDialog rows={allRows.filter((row) => isEdited(row, edits))} edits={edits} saving={saving} saveDisabled={saveDisabled} onClose={() => setDialog("")} onSave={() => void save()}
       onUndo={(row) => { const next = dropEdits(edits, row); setEdits(next); if (!editCount(next)) setDialog(""); }} />}
   </fieldset>;
 }

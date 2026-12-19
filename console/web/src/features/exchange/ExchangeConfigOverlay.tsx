@@ -4,6 +4,7 @@ import { exchangeApi, type ExchangeConfig } from "../../api/exchange";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
 import { errorText } from "./format";
 type ExchangeConfigOverlayProps = {
+  canWrite?: boolean;
   onClose: () => void;
   onSaved: (config: ExchangeConfig) => void;
   onError: (text: string) => void;
@@ -62,7 +63,7 @@ function IdListEditor({ title, hint, ids, onChange, builtIn }: { title: string; 
   );
 }
 
-export function ExchangeConfigOverlay({ onClose, onSaved, onError }: ExchangeConfigOverlayProps) {
+export function ExchangeConfigOverlay({ onClose, onSaved, onError, canWrite = true }: ExchangeConfigOverlayProps) {
   const [includeNpcBroker, setIncludeNpcBroker] = useState(true);
   const [botOwnerIds, setBotOwnerIds] = useState<string[]>([]);
   const [blacklistedOwnerIds, setBlacklistedOwnerIds] = useState<string[]>([]);
@@ -88,6 +89,7 @@ export function ExchangeConfigOverlay({ onClose, onSaved, onError }: ExchangeCon
   }, [onError]);
 
   async function save() {
+    if (!canWrite) return;
     setSaving(true);
     onError("");
     try {
@@ -109,9 +111,10 @@ export function ExchangeConfigOverlay({ onClose, onSaved, onError }: ExchangeCon
           <button className="exchange-config-close" aria-label="Close" onClick={onClose}><X size={16} /></button>
         </div>
         <p>Stored in the console only. No game data is changed. Blacklisted IDs are hidden from the market on every view.</p>
+        {!canWrite && <p className="action-help-note">You have read-only access to these settings.</p>}
         {loading
           ? <p className="muted">Loading…</p>
-          : <>
+          : <fieldset className="market-fieldset" disabled={!canWrite}>
             <IdListEditor
               title="Bot User IDs"
               hint="Counted as bot listings. The in-game broker is built in; remove it to stop treating its orders as bot."
@@ -120,10 +123,10 @@ export function ExchangeConfigOverlay({ onClose, onSaved, onError }: ExchangeCon
               builtIn={{ present: includeNpcBroker, label: "In-Game Broker (Revy)", onToggle: setIncludeNpcBroker }}
             />
             <IdListEditor title="Blacklisted IDs" hint="Hidden from the market on every view." ids={blacklistedOwnerIds} onChange={setBlacklistedOwnerIds} />
-          </>}
+          </fieldset>}
         <div className="confirm-modal-actions">
           <button onClick={onClose} disabled={saving}>Cancel</button>
-          <button className="primary" onClick={() => void save()} disabled={saving || loading}>{saving ? "Saving…" : "Save"}</button>
+          <button className="primary" onClick={() => void save()} disabled={!canWrite || saving || loading}>{saving ? "Saving…" : "Save"}</button>
         </div>
       </div>
     </div>

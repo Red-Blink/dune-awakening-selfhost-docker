@@ -12,11 +12,12 @@ const TREND_LIMIT = 200;
 
 type Loaded = { key: string; listings?: ExchangeListing[]; sales?: ExchangeTransaction[]; failed?: boolean };
 
-export function ExchangeItemDetails({ item, name, refreshKey, canEditBot, onClose, onEditBotItem, onShowTransactions, onError, confirmAction, onSellersChanged }: {
+export function ExchangeItemDetails({ item, name, refreshKey, canEditBot, canConfigure, onClose, onEditBotItem, onShowTransactions, onError, confirmAction, onSellersChanged }: {
   item: ExchangeBoardRow;
   name: string;
   refreshKey: string;
   canEditBot: boolean;
+  canConfigure: boolean;
   onClose: () => void;
   onEditBotItem: (item: MarketPin) => void;
   onShowTransactions: (item: MarketPin) => void;
@@ -43,12 +44,12 @@ export function ExchangeItemDetails({ item, name, refreshKey, canEditBot, onClos
 
   async function hideSeller(listing: ExchangeListing) {
     const ownerId = listing.owner_id;
-    if (!ownerId) return;
+    if (!canConfigure || !ownerId) return;
     const confirmed = await confirmAction(`Hide every listing from ${listing.owner_name} on the Market Board? Only this Console is affected. No game data is changed, and you can undo it under Seller Filters.`, { title: "Hide Seller", confirmLabel: "Hide Seller" });
     if (!confirmed) return;
     try {
       const config = await exchangeApi.getConfig();
-      await exchangeApi.saveConfig({ ...config, blacklistedOwnerIds: [...new Set([...config.blacklistedOwnerIds, ownerId])] });
+      await exchangeApi.saveConfig({ includeNpcBroker: config.includeNpcBroker, botOwnerIds: config.botOwnerIds, blacklistedOwnerIds: [...new Set([...config.blacklistedOwnerIds, ownerId])] });
       onSellersChanged();
     } catch (error) {
       onError(errorText(error));
@@ -80,15 +81,18 @@ export function ExchangeItemDetails({ item, name, refreshKey, canEditBot, onClos
     {current?.failed ? <p className="muted">The listings could not be loaded. Use Refresh to try again.</p>
       : !current?.listings ? <p className="muted">Loading listings…</p>
         : current.listings.length === 0 ? <p className="muted">No active listings for this grade.</p>
-          : <table className="market-listings">
-            <thead><tr><th scope="col">Seller</th><th scope="col" className="market-number">Price</th><th scope="col" className="market-number">Quantity</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{current.listings.map((listing) => <tr key={listing.order_id}>
-              <td><span data-no-translate>{listing.owner_name}</span> <span className={`exchange-owner-badge exchange-owner-${listing.owner_type}`}>{exchangeDisplayLabel(listing.owner_type)}</span></td>
-              <td className="market-number market-price">{formatCount(listing.price)}</td>
-              <td className="market-number">{formatCount(listing.stock)}</td>
-              <td>{listing.owner_type === "player" && listing.owner_id && <button type="button" className="market-icon-button" title="Hide Seller" aria-label={`Hide Seller ${listing.owner_name}`} onClick={() => void hideSeller(listing)}><EyeOff size={15} /></button>}</td>
-            </tr>)}</tbody>
-          </table>}
+          : <ul className="market-seller-list" aria-label="Listings">
+            {current.listings.map((listing) => <li key={listing.order_id}>
+              <div className="market-seller-heading">
+                <span className="market-seller-name"><strong data-no-translate>{listing.owner_name}</strong> <span className={`exchange-owner-badge exchange-owner-${listing.owner_type}`}>{exchangeDisplayLabel(listing.owner_type)}</span></span>
+                {canConfigure && listing.owner_type === "player" && listing.owner_id && <button type="button" className="market-icon-button" title="Hide Seller" aria-label={`Hide Seller ${listing.owner_name}`} onClick={() => void hideSeller(listing)}><EyeOff size={16} /></button>}
+              </div>
+              <dl className="market-seller-values">
+                <div><dt>Price</dt><dd className="market-price">{formatCount(listing.price)}</dd></div>
+                <div><dt>Quantity</dt><dd>{formatCount(listing.stock)}</dd></div>
+              </dl>
+            </li>)}
+          </ul>}
     <p className="market-template"><span className="muted">Template ID</span> <code data-no-translate>{item.template_id}</code></p>
   </aside>;
 }

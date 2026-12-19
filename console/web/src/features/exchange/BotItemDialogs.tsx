@@ -123,10 +123,11 @@ function fieldText(value: number | boolean) {
   return typeof value === "boolean" ? value ? "On" : "Off" : formatCount(value);
 }
 
-export function ReviewChangesDialog({ rows, edits, saving, onClose, onUndo, onSave }: {
+export function ReviewChangesDialog({ rows, edits, saving, saveDisabled = false, onClose, onUndo, onSave }: {
   rows: MarketBotItemRow[];
   edits: BotItemEdits;
   saving: boolean;
+  saveDisabled?: boolean;
   onClose: () => void;
   onUndo: (row: MarketBotItemRow) => void;
   onSave: () => void;
@@ -134,7 +135,7 @@ export function ReviewChangesDialog({ rows, edits, saving, onClose, onUndo, onSa
   const shown = useMemo(() => rows.slice(0, REVIEW_LIMIT), [rows]);
   return <MarketDialog title="Review Changes" onClose={onClose} actions={<>
     <button type="button" onClick={onClose}>Back</button>
-    <button type="button" className="primary" disabled={saving || !rows.length} onClick={onSave}>{saving ? "Saving…" : "Save Changes"}</button>
+    <button type="button" className="primary" disabled={saveDisabled || saving || !rows.length} onClick={onSave}>{saving ? "Saving…" : "Save Changes"}</button>
   </>}>
     <div className="market-review"><table className="market-listings"><tbody>
       {shown.map((row) => {

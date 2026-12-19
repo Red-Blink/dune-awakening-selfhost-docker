@@ -40,6 +40,7 @@ type Props = {
   refreshKey: number;
   jump: MarketJump;
   canEditBot: boolean;
+  canConfigure: boolean;
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string }) => Promise<boolean>;
   onEditBotItem: (item: MarketPin) => void;
@@ -47,7 +48,7 @@ type Props = {
   onSellersChanged: () => void;
 };
 
-export function ExchangeBoardTab({ active, refreshKey, jump, canEditBot, onError, confirmAction, onEditBotItem, onShowTransactions, onSellersChanged }: Props) {
+export function ExchangeBoardTab({ active, refreshKey, jump, canEditBot, canConfigure, onError, confirmAction, onEditBotItem, onShowTransactions, onSellersChanged }: Props) {
   const [query, setQuery] = useState<BoardQuery>(() => boardCache?.query ?? DEFAULT_QUERY);
   const [search, setSearch] = useState(query.q);
   const [board, setBoard] = useState<ExchangeBoardResponse | null>(() => boardCache?.board ?? null);
@@ -237,7 +238,7 @@ export function ExchangeBoardTab({ active, refreshKey, jump, canEditBot, onError
           </div>
           <MarketPager page={query.page} pageSize={query.pageSize} total={board.totalCount} unit={["item", "items"]} onPage={(page) => change({ page })} onPageSize={(pageSize) => change({ pageSize })} />
         </div>
-        {selected && <ExchangeItemDetails key={selected.template_id} item={selected} name={boardItemName(selected)} refreshKey={loadedAt} canEditBot={canEditBot} onClose={closeDetails}
+        {selected && <ExchangeItemDetails key={selected.template_id} item={selected} name={boardItemName(selected)} refreshKey={loadedAt} canEditBot={canEditBot} canConfigure={canConfigure} onClose={closeDetails}
           onEditBotItem={onEditBotItem} onShowTransactions={onShowTransactions} onError={onError} confirmAction={confirmAction} onSellersChanged={onSellersChanged} />}
       </div>}
   </>;

@@ -82,6 +82,7 @@ export type ExchangeListingsResponse = {
 };
 
 export type ExchangeConfig = {
+  canConfigure?: boolean;
   includeNpcBroker: boolean;
   botOwnerIds: string[];
   blacklistedOwnerIds: string[];
@@ -201,11 +202,12 @@ export const exchangeApi = {
     const qs = search.toString();
     return api<ExchangeTransactionOverview>(`/api/exchange/transactions/overview${qs ? `?${qs}` : ""}`);
   },
-  transactions: (params: ExchangeTransactionFilters & { page?: number; pageSize?: number; quality?: number; interval?: ExchangeTransactionInterval } = {}) => {
+  transactions: (params: ExchangeTransactionFilters & { page?: number; pageSize?: number; quality?: number; interval?: ExchangeTransactionInterval; exportMode?: boolean } = {}) => {
     const search = transactionSearch(params);
     if (params.page) search.set("page", String(params.page));
     if (params.pageSize) search.set("pageSize", String(params.pageSize));
     if (params.quality !== undefined) search.set("quality", String(params.quality));
+    if (params.exportMode) search.set("export", "1");
     if (params.interval) {
       search.set("account", params.interval.account);
       search.set("from", params.interval.from);

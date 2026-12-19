@@ -12,9 +12,8 @@ See [API-REFERENCE.md](API-REFERENCE.md#market-board) for the endpoint contract.
 The panel has three tabs: **Exchange** (the read-only board below), **Bot
 Items** (the Market Bot's editable catalog — see [Bot items](#bot-items-catalog-overrides)),
 and **Transactions** (completed-order activity). Switching tabs keeps filters and
-unsaved Bot Items. Above the tabs, accounts with Market Bot access see the next
-reseed, the next buyback, and whether safety backups are on, and can start both
-runs. **Seller Filters** and **Market Bot Settings** work the same from every tab.
+unsaved Bot Items. If the active seed plan or saved item overrides change while an edit is open, the editor keeps the original draft available for review and pauses saving until the current plan is reloaded. Above the tabs, accounts with Market Bot access see the next
+reseed, the next buyback, and whether safety backups are on. Accounts with write access can start both runs. **Seller Filters** and **Market Bot Settings** work the same from every tab.
 
 ## What it shows
 
@@ -99,7 +98,7 @@ Tiles report the number of sales, units, per-unit-price × quantity value, and t
 average sale, each compared with the period before when recording covers it. A chart
 shows the sales over time by party; selecting a column or one of the top items filters
 the table. Filters cover item or owner, period, party type, and exchange. Opening a row
-shows its order references. **Export CSV** saves up to 10,000 filtered rows. PostgreSQL
+shows its order references. **Export CSV** saves up to 10,000 filtered rows in one bounded request. Formula-like text is escaped for spreadsheet safety, and separators and quotation marks are quoted. Re-export from the Console if a spreadsheet application rewrites the CSV. PostgreSQL
 `bigint` ids and amounts stay decimal strings through the API and are formatted in the
 browser without JavaScript number rounding.
 

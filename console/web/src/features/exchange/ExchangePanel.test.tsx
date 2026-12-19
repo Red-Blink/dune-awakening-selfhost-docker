@@ -40,6 +40,7 @@ const schedule = { enabled: true, intervalMinutes: 60, exchangeId: "1", priceMul
 function botStatus(): MarketBotStatus {
   return {
     capabilities: { exchangeMarket: true },
+    canWrite: true,
     plan: { available: true, source: "bundled", rows: 10, panelVersion: "0.14.0", generatedAt: "" },
     buyback: { ...schedule, buybackPercent: 60, buybackPriceBasis: "seeded", maxBuys: 500, lastRunAt: new Date(Date.now() - 5 * 60_000).toISOString(), lastRunStatus: "error" },
     seed: { ...schedule, augmentPricing: "discounted", commodityStacks: {}, lastRunAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), lastRunStatus: "seeded", nextRunAt: new Date(Date.now() + 90 * 60_000 + 5_000).toISOString() },
@@ -65,7 +66,7 @@ beforeEach(() => {
   ] });
   vi.mocked(exchangeApi.transactions).mockResolvedValue({ capabilities: { exchangeHistory: true }, rows: [], totalCount: 0, summary: { events: 0, units: "0", solari: "0", firstCapturedAt: null }, retentionDays: 0 });
   vi.mocked(exchangeApi.transactionOverview).mockResolvedValue({ capabilities: { exchangeHistory: true }, unit: "day", buckets: [], previous: null, topItems: [], parties: { all: 0, player: 0, bot: 0, npc: 0 }, exchangeIds: [] });
-  vi.mocked(exchangeApi.getConfig).mockResolvedValue({ includeNpcBroker: false, botOwnerIds: ["5"], blacklistedOwnerIds: ["7"] });
+  vi.mocked(exchangeApi.getConfig).mockResolvedValue({ canConfigure: true, includeNpcBroker: false, botOwnerIds: ["5"], blacklistedOwnerIds: ["7"] });
   // Default: no exchange:market permission.
   vi.mocked(marketBotApi.status).mockRejectedValue(new Error("Forbidden"));
   vi.mocked(marketBotItemsApi.list).mockResolvedValue({ capabilities: { exchangeMarket: true }, rows: [
@@ -216,6 +217,31 @@ describe("ExchangePanel Market Bot", () => {
   });
 });
 
+describe("ExchangePanel read-only permissions", () => {
+  it("retains market information and hides or disables actions that require write access", async () => {
+    vi.mocked(exchangeApi.getConfig).mockResolvedValue({ canConfigure: false, includeNpcBroker: true, botOwnerIds: [], blacklistedOwnerIds: [] });
+    vi.mocked(marketBotApi.status).mockResolvedValue({ ...botStatus(), canWrite: false });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
+    await screen.findByText("Halfmoondee");
+    expect(screen.getByRole("region", { name: "Market Bot Status" })).toBeInTheDocument();
+    for (const name of ["Hide Seller Halfmoondee", "Edit Bot Price", "Run Buyback", "Reseed Now"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole("button", { name: "View Transactions" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Market Bot Settings" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Seller Filters" }));
+    const settings = await screen.findByRole("dialog", { name: "Exchange Filter Settings" });
+    expect(within(settings).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(within(settings).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Bot Items" }));
+    expect(await screen.findByRole("checkbox", { name: "Sell Stabilization Belt" })).toBeDisabled();
+    expect(screen.getByRole("spinbutton", { name: "Stabilization Belt Price" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Add Item" })).not.toBeInTheDocument();
+    expect(marketBotItemsApi.save).not.toHaveBeenCalled();
+  });
+});
+
 describe("ExchangePanel failed runs", () => {
   it("keeps the error of a failed run on screen", async () => {
     vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
@@ -251,6 +277,7 @@ describe("ExchangePanel tabs", () => {
   });
 
   it("keeps unsaved Bot Items while other tabs are open", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
     renderPanel();
     await screen.findByText("Axle");
     fireEvent.click(screen.getByRole("tab", { name: "Bot Items" }));

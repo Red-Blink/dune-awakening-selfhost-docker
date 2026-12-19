@@ -107,6 +107,7 @@ import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySet
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
 import { clearExchangeCache, exchangePlayerPrices, exchangeStats, listExchangeBoard, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
 import { ensureExchangeHistory, exchangeTransactionOverview, listExchangeTransactions } from "./services/exchangeHistory.js";
+import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
@@ -1722,13 +1723,14 @@ async function handleApi(req, res) {
       since: url.searchParams.get("since") || "",
       until: url.searchParams.get("until") || "",
       interval,
+      exportMode: url.searchParams.get("export") === "1",
       ...exchangeOwnerFilters(),
       repoRoot: config.repoRoot
     });
   });
-  if (path === "/api/exchange/config" && req.method === "GET") return json(res, 200, readExchangeConfig(config.repoRoot));
+  if (path === "/api/exchange/config" && req.method === "GET") return json(res, 200, { ...readExchangeConfig(config.repoRoot), canConfigure: principalMay(req, "exchange:write-config") });
   if (path === "/api/exchange/config" && req.method === "POST") return exchangeConfigSaveRoute(req, res);
-  if (path === "/api/exchange/market" && req.method === "GET") return dbJson(res, () => marketBotStatus(config, db));
+  if (path === "/api/exchange/market" && req.method === "GET") return dbJson(res, async () => ({ ...await marketBotStatus(config, db), canWrite: principalMay(req, "exchange:market-write") }));
   if (path === "/api/exchange/market/exchanges" && req.method === "GET") return dbJson(res, () => listMarketExchanges(db));
   if (path === "/api/exchange/market/buyback/probe" && req.method === "POST") return marketBuybackProbeRoute(req, res);
   if (path === "/api/exchange/market/buyback/log" && req.method === "GET") return marketBuybackLogRoute(req, res);
@@ -3302,6 +3304,7 @@ async function marketItemsListRoute(res) {
     if (!status.capabilities.exchangeMarket) {
       return json(res, 200, { capabilities: { exchangeMarket: false }, rows: [], reason: status.reason });
     }
+    const revision = marketItemsRevision(config);
     const plan = loadMarketSeedPlan(config);
     const overrides = readMarketItemOverrides(config.repoRoot);
     const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
@@ -3326,7 +3329,7 @@ async function marketItemsListRoute(res) {
         content: contentByTemplate.get(row.templateId) || "",
         ...(vendorOnly.has(row.templateId) ? { vendorOnly: true } : {})
       }));
-    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, contentPacks: marketContentPackStatus(config) });
+    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, revision, contentPacks: marketContentPackStatus(config) });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -3352,6 +3355,9 @@ async function marketItemsSaveRoute(req, res) {
   const overrideCount = Object.keys(body?.overrides || {}).length;
   const newItemCount = Object.keys(body?.newItems || {}).length;
   try {
+    if (body?.revision !== undefined && body.revision !== marketItemsRevision(config)) {
+      return json(res, 409, { error: "The market plan or saved items changed. Review or discard your unsaved changes and reload the current items." });
+    }
     const result = saveMarketItemOverrides(config.repoRoot, body && typeof body === "object" ? body : {});
     audit(config, req, "exchange.market", { op: "items-save", overrideCount, newItemCount, ok: true });
     return json(res, 200, result);

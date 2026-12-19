@@ -345,7 +345,8 @@ export async function listExchangeTransactions(db, {
   botOwnerIds = [],
   blacklist = [],
   repoRoot = "",
-  interval = null
+  interval = null,
+  exportMode = false
 } = {}) {
   if (interval) validateInterval(interval);
   const capability = await ensureExchangeHistory(db);
@@ -359,8 +360,11 @@ export async function listExchangeTransactions(db, {
     };
   }
 
-  const safePage = intParam(page, "page", 0);
-  const safePageSize = intParam(pageSize, "pageSize", 1, 200);
+  // Export is a bounded snapshot using the same filters and access checks as
+  // the table. One request avoids fifty full history aggregates for 10k rows.
+  const exporting = exportMode === true && !interval;
+  const safePage = exporting ? 0 : intParam(page, "page", 0);
+  const safePageSize = exporting ? 10_000 : intParam(pageSize, "pageSize", 1, 200);
   const filters = parseHistoryFilters({ q, hours, party, exchangeId, templateId, ownerId, quality, since, until, botOwnerIds, blacklist, interval });
   const metadata = adminItemMetadata();
   const { params, from, whereSql } = historyWhere(filters);
@@ -408,7 +412,7 @@ export async function listExchangeTransactions(db, {
       templateId,
       displayName: item?.name || templateId || "Unknown Item",
       category: item?.category || "",
-      icon: templateId ? itemImagePath(repoRoot, templateId) : null,
+      icon: !exporting && templateId ? itemImagePath(repoRoot, templateId) : null,
       unitPrice: bigintText(row.unit_price),
       qualityLevel: Number(row.quality_level || 0),
       durabilityCurrent: row.durability_cur === null ? null : Number(row.durability_cur),

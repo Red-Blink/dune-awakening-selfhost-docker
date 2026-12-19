@@ -14,6 +14,7 @@ import {
   importMarketSeedPlanFromCsv,
   listMarketSeedPlans,
   marketSeedPlanSummary,
+  marketItemsRevision,
   parseCsv,
   renameMarketSeedPlan,
   saveMarketSeedPlanAs,
@@ -107,6 +108,23 @@ test("CSV import accepts an enabled column and rejects non-boolean values", () =
   assert.equal(rows[0].enabled, false);
   assert.equal("enabled" in rows[1], false);
   assert.throws(() => csvToPlanRows("template_id,enabled\nWaterBottle,maybe\n", SAMPLE_PLAN, []), /enabled must be true or false/);
+});
+
+test("editor revision changes on an active plan or saved item change", () => {
+  const config = makeRepo();
+  try {
+    const bundled = marketItemsRevision(config);
+    assert.equal(marketItemsRevision(config), bundled);
+    const saved = saveMarketSeedPlanAs(config, { planId: BUNDLED_SEED_PLAN_ID, name: "Alternate" });
+    assert.equal(marketItemsRevision(config), bundled);
+    setActiveMarketSeedPlan(config, saved.id);
+    const active = marketItemsRevision(config);
+    assert.notEqual(active, bundled);
+    writeItemOverrides(config.repoRoot, EDITOR_STATE);
+    assert.notEqual(marketItemsRevision(config), active);
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
 });
 
 test("saveMarketSeedPlanAs snapshots a plan with editor edits without activating it", () => {

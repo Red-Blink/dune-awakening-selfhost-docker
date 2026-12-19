@@ -72,7 +72,17 @@ export function inGamePrice(row: MarketBotItemRow, price: number) {
   return roundInGamePrice(price * row.priceFactor);
 }
 
-export function buildSavePayload(rows: MarketBotItemRow[], edits: BotItemEdits): MarketItemsSavePayload {
+export function draftsMatchRows(rows: MarketBotItemRow[], edits: BotItemEdits) {
+  const available = new Set([...rows, ...edits.added].filter((row) => !row.unsafe).map(rowKey));
+  const custom = new Set(rows.filter((row) => row.isNew).map((row) => row.templateId));
+  const existing = new Set(rows.map((row) => row.templateId));
+  return Object.keys(edits.drafts).every((key) => available.has(key))
+    && edits.removed.every((id) => custom.has(id))
+    && edits.added.every((row) => !existing.has(row.templateId));
+}
+
+export function buildSavePayload(rows: MarketBotItemRow[], edits: BotItemEdits, revision?: string): MarketItemsSavePayload {
+  if (!draftsMatchRows(rows, edits)) throw new Error("The market plan changed. Reload the current items before saving.");
   const overrides: NonNullable<MarketItemsSavePayload["overrides"]> = {};
   const newItems: NonNullable<MarketItemsSavePayload["newItems"]> = {};
   const addItem = (row: MarketBotItemRow) => {
@@ -91,5 +101,5 @@ export function buildSavePayload(rows: MarketBotItemRow[], edits: BotItemEdits):
     const back = row.planPrice !== undefined && !differsFromPlan(row, valuesOf(row, edits));
     overrides[row.templateId] = { ...overrides[row.templateId], [String(row.qualityLevel)]: back ? {} : draft };
   }
-  return { overrides, newItems, removedNewItems: edits.removed };
+  return { overrides, newItems, removedNewItems: edits.removed, ...(revision ? { revision } : {}) };
 }

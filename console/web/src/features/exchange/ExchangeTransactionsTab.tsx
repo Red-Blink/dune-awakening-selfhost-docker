@@ -20,7 +20,6 @@ const PERIODS: { value: Period; label: string; ariaLabel: string }[] = [
 ];
 const PARTIES: { id: ExchangeTransactionParty; label: string }[] = [{ id: "all", label: "All Parties" }, ...SALES_PARTIES];
 const SEARCH_DELAY_MS = 250;
-const EXPORT_PAGE_SIZE = 200;
 const EXPORT_LIMIT = 10_000;
 
 type Query = { q: string; period: Period; party: ExchangeTransactionParty; exchangeId: string; item: MarketPin | null; owner: MarketPin | null; bucket: ExchangeHistoryBucket | null; page: number; pageSize: number };
@@ -57,9 +56,10 @@ function timeZone() {
 
 // With `interval`, shows the recorded orders around one wallet alert (Server
 // Activity). Without it, the full Transactions tab.
-export function ExchangeTransactionsTab({ onError, interval, jump = null, refreshKey = 0, onOpenItem }: {
+export function ExchangeTransactionsTab({ onError, interval, jump = null, refreshKey = 0, active = true, onOpenItem }: {
   onError: (text: string) => void;
   interval?: ExchangeTransactionInterval;
+  active?: boolean;
   jump?: MarketJump;
   refreshKey?: number;
   onOpenItem?: (item: MarketPin) => void;
@@ -67,9 +67,7 @@ export function ExchangeTransactionsTab({ onError, interval, jump = null, refres
   const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
   const [search, setSearch] = useState("");
   const [loadedResult, setResult] = useState<{ key: string; data: ExchangeTransactionsResponse } | null>(null);
-  const result = loadedResult?.data ?? null;
   const [loadedOverview, setOverview] = useState<{ key: string; data: ExchangeTransactionOverview } | null>(null);
-  const overview = loadedOverview?.data ?? null;
   const [loading, setLoading] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
   const [openRow, setOpenRow] = useState("");
@@ -83,6 +81,8 @@ export function ExchangeTransactionsTab({ onError, interval, jump = null, refres
     templateId: query.item?.id, ownerId: query.owner?.id, since: query.bucket?.from, until: query.bucket?.to
   };
   const filterKey = JSON.stringify([filters, interval]);
+  const result = loadedResult?.key === filterKey ? loadedResult.data : null;
+  const overview = loadedOverview?.key === filterKey ? loadedOverview.data : null;
 
   useEffect(() => {
     if (search.trim() === query.q) return;
@@ -97,6 +97,7 @@ export function ExchangeTransactionsTab({ onError, interval, jump = null, refres
   }, [jump]);
 
   useEffect(() => {
+    if (!active) return;
     const id = ++requestId.current;
     setLoading(true);
     onError("");
@@ -105,17 +106,17 @@ export function ExchangeTransactionsTab({ onError, interval, jump = null, refres
       .catch((error) => { if (requestId.current === id) onError(errorText(error)); })
       .finally(() => { if (requestId.current === id) setLoading(false); });
     return () => { requestId.current += 1; };
-  }, [filterKey, query.page, query.pageSize, refreshToken, refreshKey, onError]);
+  }, [active, filterKey, query.page, query.pageSize, refreshToken, refreshKey, onError]);
 
   useEffect(() => {
-    if (interval) return;
+    if (interval || !active) return;
     const id = ++overviewId.current;
     exchangeApi.transactionOverview({ ...filters, timeZone: timeZone() })
       .then((response) => { if (overviewId.current === id) setOverview({ key: filterKey, data: response }); })
       // The table carries the same sales, so a missing chart is not an error.
       .catch(() => { if (overviewId.current === id) setOverview(null); });
     return () => { overviewId.current += 1; };
-  }, [filterKey, refreshToken, refreshKey]);
+  }, [active, filterKey, refreshToken, refreshKey]);
 
   function clearFilters() {
     setSearch("");
@@ -128,16 +129,12 @@ export function ExchangeTransactionsTab({ onError, interval, jump = null, refres
     try {
       // Pin the end of the period, so sales recorded meanwhile cannot shift the pages.
       const until = filters.until || new Date().toISOString();
-      const rows = new Map<string, ExchangeTransaction>();
-      for (let page = 0; page * EXPORT_PAGE_SIZE < EXPORT_LIMIT; page += 1) {
-        const part = await exchangeApi.transactions({ ...filters, until, page, pageSize: EXPORT_PAGE_SIZE });
-        for (const row of part.rows) rows.set(row.id, row);
-        if (part.rows.length < EXPORT_PAGE_SIZE) break;
-      }
+      const exported = await exchangeApi.transactions({ ...filters, until, exportMode: true });
+      const rows = exported.rows;
       const lines = [["time", "item", "template_id", "grade", "units", "unit_price", "total", "party", "party_type", "exchange_id", "order_id"],
-        ...[...rows.values()].map((row) => [new Date(row.capturedAt).toISOString(), row.displayName, row.templateId, row.qualityLevel, row.units, row.unitPrice, transactionTotal(row), partyName(row), row.partyType, row.exchangeId ?? "", row.orderId])];
+        ...rows.map((row) => [new Date(row.capturedAt).toISOString(), row.displayName, row.templateId, row.qualityLevel, row.units, row.unitPrice, transactionTotal(row), partyName(row), row.partyType, row.exchangeId ?? "", row.orderId])];
       downloadBlob("exchange-transactions.csv", new Blob([lines.map((line) => line.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-      if (rows.size >= EXPORT_LIMIT) onError(`The export holds the newest ${formatCount(EXPORT_LIMIT)} transactions. Choose a shorter period to export the rest.`);
+      if (exported.totalCount > EXPORT_LIMIT) onError(`The export holds the newest ${formatCount(EXPORT_LIMIT)} transactions. Choose a shorter period to export the rest.`);
     } catch (error) {
       onError(errorText(error));
     } finally {
@@ -160,7 +157,7 @@ export function ExchangeTransactionsTab({ onError, interval, jump = null, refres
     { label: "Recorded Value in Solari", value: formatWhole(summary.solari), change: previous && difference(summary.solari, previous.solari) },
     { label: "Average Sale in Solari", value: formatWhole(averageSale), change: previous && difference(averageSale, average(previous.solari, previous.events)) }
   ];
-  const exchangeIds = [...new Set([...overview?.exchangeIds ?? [], ...query.exchangeId ? [query.exchangeId] : []])];
+  const exchangeIds = [...new Set([...loadedOverview?.data.exchangeIds ?? [], ...query.exchangeId ? [query.exchangeId] : []])];
   const filtered = Boolean(search || query.exchangeId || query.item || query.owner || query.bucket || query.party !== "all");
   let lastDay = "";
 

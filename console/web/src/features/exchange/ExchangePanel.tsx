@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, ReceiptText, Settings, Store, UserRoundX } from "lucide-react";
+import { exchangeApi } from "../../api/exchange";
 import { marketBotApi, type MarketBotStatus } from "../../api/marketBot";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { BotItemsTab } from "./BotItemsTab";
@@ -31,6 +32,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   const tabs = usePageTabs("arrakis.exchangeTab", TABS);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([tabs.active]));
   const [configOpen, setConfigOpen] = useState(false);
+  const [canConfigure, setCanConfigure] = useState(false);
   const [marketBotOpen, setMarketBotOpen] = useState(false);
   // Null until the status endpoint answers, so viewers without the
   // exchange:market action never see a control they cannot use. A later failed
@@ -44,7 +46,10 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   const [botJump, setBotJump] = useState<MarketJump>(null);
   const [salesJump, setSalesJump] = useState<MarketJump>(null);
 
-  const loadStatus = useCallback(() => marketBotApi.status().then(setBotStatus).catch(() => undefined), []);
+  const loadStatus = useCallback(() => {
+    void exchangeApi.getConfig().then((config) => setCanConfigure(config.canConfigure === true)).catch(() => undefined);
+    return marketBotApi.status().then(setBotStatus).catch(() => undefined);
+  }, []);
   useEffect(() => {
     void loadStatus();
     const timer = window.setInterval(() => { if (document.visibilityState !== "hidden") void loadStatus(); }, STATUS_REFRESH_MS);
@@ -81,7 +86,8 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
     }
   }
 
-  const botAvailable = botStatus !== null;
+  const canManageBot = botStatus?.canWrite === true;
+  const canEditBot = canManageBot && botStatus?.capabilities.exchangeMarket === true;
   const tabList = TABS.map((tab) => tab.id === "bot-items" && unsaved ? { ...tab, badge: `${formatCount(unsaved)} Unsaved` } : tab);
   // Opened tabs stay mounted, so filters and unsaved Bot Items survive a switch.
   const pane = (id: string, widget: string, content: React.ReactNode) => (visited.has(id) || tabs.layoutEditMode) &&
@@ -93,19 +99,19 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
         <h2>Market Board</h2>
         <div className="action-row">
           <button type="button" onClick={() => setConfigOpen(true)}><UserRoundX size={16} aria-hidden="true" />Seller Filters</button>
-          {botAvailable && <button type="button" onClick={() => setMarketBotOpen(true)}><Settings size={16} aria-hidden="true" />Market Bot Settings</button>}
+          {botStatus && <button type="button" onClick={() => setMarketBotOpen(true)}><Settings size={16} aria-hidden="true" />Market Bot Settings</button>}
         </div>
       </div>
-      {botStatus?.capabilities?.exchangeMarket && <MarketBotStrip status={botStatus} busy={busy} onRunBuyback={() => void runBot("buyback")} onRunSeed={() => void runBot("seed")} />}
+      {botStatus?.capabilities?.exchangeMarket && <MarketBotStrip status={botStatus} busy={busy} canWrite={canManageBot} onRunBuyback={() => void runBot("buyback")} onRunSeed={() => void runBot("seed")} />}
       {notice && <p className="market-bot-notice" role="status">{notice}</p>}
       {!tabs.layoutEditMode && <PageTabBar tabs={tabList} active={tabs.active} onSelect={selectTab} label="Market Board Sections" idPrefix="exchange-tab" panelId={`exchange-panel-${tabs.active}`} />}
-      {pane("exchange", "exchange.board", <ExchangeBoardTab active={tabs.shows("exchange.board")} refreshKey={marketVersion} jump={boardJump} canEditBot={botAvailable} onError={onError} confirmAction={confirmAction}
+      {pane("exchange", "exchange.board", <ExchangeBoardTab active={tabs.shows("exchange.board")} refreshKey={marketVersion} jump={boardJump} canEditBot={canEditBot} canConfigure={canConfigure} onError={onError} confirmAction={confirmAction}
         onEditBotItem={(item) => jumpTo("bot-items", setBotJump, item)} onShowTransactions={(item) => jumpTo("transactions", setSalesJump, item)} onSellersChanged={marketChanged} />)}
-      {pane("bot-items", "exchange.botItems", <BotItemsTab onError={onError} refreshKey={marketVersion} jump={botJump} onDirtyChange={setUnsaved}
-        reseed={botStatus?.seed} onReseed={botStatus?.seed?.exchangeId ? () => void runBot("seed") : undefined} />)}
-      {pane("transactions", "exchange.transactions", <ExchangeTransactionsTab onError={onError} refreshKey={marketVersion} jump={salesJump} onOpenItem={(item) => jumpTo("exchange", setBoardJump, item)} />)}
-      {configOpen && <ExchangeConfigOverlay onClose={() => setConfigOpen(false)} onError={onError} onSaved={marketChanged} />}
-      {marketBotOpen && <MarketBotOverlay onClose={() => { setMarketBotOpen(false); marketChanged(); void loadStatus(); }} onError={onError} confirmAction={confirmAction} />}
+      {pane("bot-items", "exchange.botItems", <BotItemsTab onError={onError} canWrite={canEditBot} refreshKey={marketVersion} jump={botJump} onDirtyChange={setUnsaved}
+        reseed={botStatus?.seed} onReseed={canEditBot && botStatus?.seed?.exchangeId ? () => void runBot("seed") : undefined} />)}
+      {pane("transactions", "exchange.transactions", <ExchangeTransactionsTab onError={onError} active={tabs.shows("exchange.transactions")} refreshKey={marketVersion} jump={salesJump} onOpenItem={(item) => jumpTo("exchange", setBoardJump, item)} />)}
+      {configOpen && <ExchangeConfigOverlay canWrite={canConfigure} onClose={() => setConfigOpen(false)} onError={onError} onSaved={marketChanged} />}
+      {marketBotOpen && botStatus && <MarketBotOverlay canWrite={canManageBot} onClose={() => { setMarketBotOpen(false); marketChanged(); void loadStatus(); }} onError={onError} confirmAction={confirmAction} />}
     </section>
   );
 }
