@@ -1327,8 +1327,9 @@ async function handleApi(req, res) {
         const enrollmentMessage = "Finish setting up two-factor authentication before using the console.";
         // A browser navigation (for example a stale Discord sign-in return opened from history while
         // a re-setup is open) gets a readable page, not raw JSON; a script request keeps the JSON.
-        if (acceptsHtmlPage(req)) return html(res, 403, oauthErrorPage(enrollmentMessage, "Finish Two-Factor Setup"));
-        return json(res, 403, { enrollmentRequired: true, error: enrollmentMessage });
+        // The answer depends on Accept, so a shared cache must key on it.
+        if (acceptsHtmlPage(req)) return html(res, 403, oauthErrorPage(enrollmentMessage, "Finish Two-Factor Setup"), { vary: "Accept" });
+        return json(res, 403, { enrollmentRequired: true, error: enrollmentMessage }, { vary: "Accept, Accept-Encoding" });
       }
     }
   }
@@ -9851,11 +9852,6 @@ function oauthRedirect(res, location) {
   res.end();
 }
 
-// The callback is reached by a top-level browser navigation (Discord
-// redirects the user's tab here), so failure responses must be readable
-// HTML with a way back to the sign-in screen -- a JSON body would be
-// rendered raw by the browser with no path to the password fallback the
-// message text offers (see rfc-console-auth.md).
 // True for a browser navigation: the request names text/html and does not rank JSON ahead of it.
 // fetch() and curl send */* or application/json and so keep getting JSON.
 function acceptsHtmlPage(req) {
@@ -9866,6 +9862,11 @@ function acceptsHtmlPage(req) {
   return jsonAt === -1 || htmlAt < jsonAt;
 }
 
+// The callback is reached by a top-level browser navigation (Discord
+// redirects the user's tab here), so failure responses must be readable
+// HTML with a way back to the sign-in screen -- a JSON body would be
+// rendered raw by the browser with no path to the password fallback the
+// message text offers (see rfc-console-auth.md).
 function oauthErrorPage(message, title = "Discord Could Not Connect") {
   const escape = (value) => String(value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
