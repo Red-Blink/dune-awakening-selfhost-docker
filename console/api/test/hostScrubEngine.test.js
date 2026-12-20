@@ -409,7 +409,7 @@ test("a word that is both a file type and a top-level domain hides a host, and s
     for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
   }
   for (const kept of ["main.rs", "lib.rs", "mod.rs", "build.rs", "run.sh", "install.sh", "start.sh", "setup.py", "main.py", "index.md", "README.md", "CHANGELOG.md",
-    "application.properties", "config.pid", "backup.zip", "backup-2026-12-01.zip", "save_3.zip", "world.save", "Main.java", "main.map", "bundle.map", "entrypoint.sh", "main.pl", "dockerfile.dev", "makefile.mk", "package.info", "env.example", "config.local"]) {
+    "application.properties", "config.pid", "backup.zip", "backup-2026-12-01.zip", "save_3.zip", "world.save", "Main.java", "main.map", "bundle.map", "entrypoint.sh", "main.pl", "dockerfile.dev", "makefile.mk", "user-engine.py", "package.info", "env.example", "config.local"]) {
     for (const [view, out] of both(`see ${kept} ok`)) assert.equal(out, `see ${kept} ok`, `${view}: ${kept}`);
   }
   // A host-like first word is not a file name, and a name with three or more labels is a host
