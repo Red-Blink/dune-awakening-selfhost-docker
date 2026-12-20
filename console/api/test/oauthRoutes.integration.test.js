@@ -817,6 +817,10 @@ test("guided setup: anonymous cannot start; the owner round-trip mints no sessio
     assert.equal(r.status, 200, okText);
     const ok = JSON.parse(okText);
     assert.equal(ok.guild.name, "Fleetyard"); assert.equal(ok.owner.id, USER_ID); assert.equal(ok.restartRequired, true);
+    // #1787: the owner session moves to a new id when a security setting changes; the old cookie is dead.
+    const movedCookie = sessionCookieValue(r.headers.getSetCookie(), "asc_session");
+    assert.ok(movedCookie, "finalize re-issues the owner session");
+    H.cookie = `asc_session=${movedCookie}`;
     // The sign-in page now reports "configured -- restart pending" (not the
     // setup entry), so an operator between finalize and restart is not looped.
     const afterState = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`)).json();
@@ -911,7 +915,13 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     const stateBefore = await (await fetch(`${base}/api/auth/state`, { headers })).json();
     assert.ok(stateBefore.instanceId);
     assert.equal(stateBefore.config.discordOAuthAppConfigured, false);
-    const post = (path, body) => fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+    // #1787: a security change moves the acting session to a new id; follow the new cookie.
+    const post = async (path, body) => {
+      const res = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+      const moved = sessionCookieValue(res.headers.getSetCookie(), "asc_session");
+      if (moved) { owner.cookie = `asc_session=${moved}`; headers.cookie = owner.cookie; }
+      return res;
+    };
     const save = await post("/api/setup/write-oauth-config", {
       DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`
     });
@@ -1062,7 +1072,13 @@ test("guided setup's silent->interactive retry uses the SAVED setup application,
     const base = `http://127.0.0.1:${consolePort}`;
     const owner = await passwordOwnerSession(consolePort);
     const headers = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
-    const post = (path, body) => fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+    // #1787: a security change moves the acting session to a new id; follow the new cookie.
+    const post = async (path, body) => {
+      const res = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+      const moved = sessionCookieValue(res.headers.getSetCookie(), "asc_session");
+      if (moved) { owner.cookie = `asc_session=${moved}`; headers.cookie = owner.cookie; }
+      return res;
+    };
     // Saved, not restarted: config.discordOAuthClientId stays "" (the boot
     // value) the whole test, exactly the gap the old retry code fell into.
     await post("/api/setup/write-oauth-config", {
