@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleDiscordAdapterRoute } from "../src/integrations/discord/routes.js";
 import { actorMaySeeAddresses, infraOutputForTier, portsOutputForTier, stripAddresses } from "../src/integrations/discord/infraView.js";
+import { detailedStatusSummary, parseStatusOutput } from "../src/integrations/discord/statusProvider.js";
 
 const TOKEN = "infra-address-test-token";
 const PUBLIC_IP = "203.0.113.7";
@@ -125,4 +126,107 @@ test("unknown or missing tiers never get the address view", () => {
 test("stripAddresses hides IPv4 and IPv6 but keeps ports, clock times and host:port ports", () => {
   const out = stripAddresses(`a ${LAN_IP}:5432 b fe80::1 c 2001:db8:0:0:0:0:0:1 d 10:20:30 e ::1`);
   assert.equal(out, "a <hidden>:5432 b <hidden> c <hidden> d 10:20:30 e <hidden>");
+});
+
+// ---- diagnostic status and logs: Admin reaches them (logs:read) but sees no host addresses ----
+
+const PLAYER_IP = "198.51.100.23";
+const STATUS_TEXT = [
+  "=== Dune Status ===",
+  "Overall: OK",
+  `Server IP: ${PUBLIC_IP}`,
+  `Database at db.internal.example.com (${LAN_IP}) over [2001:db8::1]:5432`,
+  "Panel https://admin.example.com/panel is up"
+].join("\n");
+const HOST_SECRETS = [PUBLIC_IP, LAN_IP, PLAYER_IP, "2001:db8", "db.internal.example.com", "admin.example.com"];
+
+async function viaRoute(route, tier, body, extra = {}) {
+  const out = {};
+  await handleDiscordAdapterRoute({
+    req: { method: "POST", headers: { authorization: `Bearer ${TOKEN}` } }, res: {},
+    path: `/api/integrations/discord/${route}`, config,
+    readJson: async () => ({ actor: { guildId: "g", channelId: "c", userId: "u", username: "tester", roleIds: ROLES[tier] }, ...body }),
+    json: (_res, status, payload) => { out.status = status; out.body = payload; },
+    commandRunner: async () => ({ code: 0, stdout: "", stderr: "" }),
+    ...extra
+  });
+  return out;
+}
+
+const diagnosticStatusProvider = async ({ diagnostic } = {}) =>
+  (diagnostic ? detailedStatusSummary(parseStatusOutput(STATUS_TEXT), STATUS_TEXT) : { overall: "OK" });
+
+test("diagnostic status: only the owner sees host addresses in the raw output", async () => {
+  const admin = await viaRoute("status", "admin", { diagnostic: true }, { statusProvider: diagnosticStatusProvider });
+  assert.equal(admin.status, 200);
+  const text = JSON.stringify(admin.body);
+  for (const secret of HOST_SECRETS) assert.ok(!text.includes(secret), `admin saw ${secret}: ${text}`);
+  assert.ok(text.includes("Overall: OK"), "the non-address text is kept");
+  const owner = await viaRoute("status", "owner", { diagnostic: true }, { statusProvider: diagnosticStatusProvider });
+  assert.ok(JSON.stringify(owner.body).includes(PUBLIC_IP), "the owner keeps the public address");
+});
+
+test("diagnostic status and logs are refused below admin with no data", async () => {
+  for (const tier of ["public", "player", "moderator"]) {
+    const status = await viaRoute("status", tier, { diagnostic: true }, { statusProvider: diagnosticStatusProvider });
+    assert.equal(status.status, 403, `status ${tier}`);
+    const logs = await viaRoute("logs", tier, { service: "dune-gateway" }, { dockerLogsRunner: async () => ({ stdout: `x ${PUBLIC_IP}`, stderr: "" }) });
+    assert.equal(logs.status, 403, `logs ${tier}`);
+    for (const secret of HOST_SECRETS) assert.ok(!JSON.stringify([status.body, logs.body]).includes(secret), `${tier} saw ${secret}`);
+  }
+});
+
+test("logs: admin gets no public, player or host addresses; owner keeps the lines", async () => {
+  const stdout = [
+    `join from ${PLAYER_IP}:50001 name=Alice`,
+    `listening on [2001:db8::1]:7777 and ${PUBLIC_IP}`,
+    "fetching https://api.example.com/v1/x done",
+    "resolved db.internal.example.com ok",
+    "tick 10:20:30 done"
+  ].join("\n");
+  const dockerLogsRunner = async () => ({ stdout, stderr: "" });
+  const admin = await viaRoute("logs", "admin", { service: "dune-gateway" }, { dockerLogsRunner });
+  assert.equal(admin.status, 200);
+  const text = admin.body.lines.join("\n");
+  for (const secret of [...HOST_SECRETS, "api.example.com"]) assert.ok(!text.includes(secret), `admin saw ${secret}: ${text}`);
+  assert.ok(text.includes("name=Alice") && text.includes("10:20:30"), "ordinary text and clock times are kept");
+  const owner = await viaRoute("logs", "owner", { service: "dune-gateway" }, { dockerLogsRunner });
+  assert.ok(owner.body.lines.join("\n").includes(PLAYER_IP), "the owner keeps the lines");
+});
+
+// ---- stripAddresses: explicit boundaries, IPv6 forms, hostnames and URLs ----
+
+test("stripAddresses hides IPv6 in every written form", () => {
+  const forms = ["2001:db8::1", "2001:0db8:0000:0000:0000:0000:0000:0001", "::1", "fe80::1", "fe80::1%eth0",
+    "::ffff:192.168.1.1", "::ffff:c0a8:0101", "64:ff9b::198.51.100.1", "2001:db8:abcd:12::"];
+  const wraps = [(v) => v, (v) => `[${v}]:8080`, (v) => `host:${v}`, (v) => `addr=${v};`, (v) => `(${v}).`];
+  for (const form of forms) {
+    for (const wrap of wraps) {
+      const input = `x ${wrap(form)} y`;
+      const out = stripAddresses(input);
+      assert.ok(out.includes("<hidden>"), `not hidden: ${input} -> ${out}`);
+      assert.ok(!/2001|fe80|ffff|c0a8|192\.168|198\.51|abcd/i.test(out), `leaked: ${input} -> ${out}`);
+    }
+  }
+  assert.equal(stripAddresses("host:2001:db8::1"), "host:<hidden>");
+  assert.equal(stripAddresses("ip2001:db8::1"), "ip<hidden>");
+});
+
+test("stripAddresses hides IPv4 glued to letters, separators and underscores", () => {
+  for (const input of ["ip10.0.0.5", "10.0.0.5_x", "a10.0.0.5b", "x=10.0.0.5,", "(203.0.113.7)", "203.0.113.7:7777", "ip=203.0.113.7."]) {
+    const out = stripAddresses(input);
+    assert.ok(!/\d+\.\d+\.\d+\.\d+/.test(out), `${input} -> ${out}`);
+  }
+  assert.equal(stripAddresses("version 1.2.3 and 2026.12.19 done"), "version 1.2.3 and 2026.12.19 done");
+});
+
+test("stripAddresses hides URL hosts and hostnames but keeps ports and ordinary words", () => {
+  assert.equal(stripAddresses("see https://admin.example.com:8443/panel?x=1 now"), "see https://<hidden>:8443/panel?x=1 now");
+  assert.equal(stripAddresses("postgres://user:pw@db.internal:5432/dune"), "postgres://<hidden>:5432/dune");
+  assert.equal(stripAddresses("http://[2001:db8::1]:8080/x"), "http://<hidden>:8080/x");
+  assert.equal(stripAddresses("resolved db.internal.example.com ok"), "resolved <hidden> ok");
+  assert.equal(stripAddresses("host.docker.internal:5432"), "<hidden>:5432");
+  for (const kept of ["Overmap game 7777/udp", "dune-postgres is up", "see readme.md and run.sh", "Hagga_1 Current: always-on", "tick 10:20:30.123Z"]) {
+    assert.equal(stripAddresses(kept), kept);
+  }
 });
