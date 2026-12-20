@@ -144,7 +144,7 @@ function endedAttemptNextStepText(next: EndedNextStep): string {
     case "replaced": return "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
     case "reset": return "This setup was reset; there was no shared bot token to replace. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
     case "unverified": return "The hosted bot service could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.";
-    default: return "This console could not be told that the attempt ended, so it will end it by itself shortly. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+    default: return "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
   }
 }
 
