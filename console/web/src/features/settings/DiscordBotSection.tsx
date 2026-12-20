@@ -113,6 +113,41 @@ function openBotInviteWindow(clientId: string, onReturn: () => void) {
 // the outcome of a connection attempt on.
 const AUTO_INVITE_CHANNEL = "hosted-bot-auto-invite";
 
+// How long a closed Discord window may still be followed by an outcome before
+// the attempt is treated as abandoned.
+const POPUP_CLOSED_GRACE_MS = 1500;
+
+type EndedAttempt = "denied" | "owner_changed" | "timed_out" | "failed" | "expired" | "gave_up" | "abandoned";
+// What the console did when the attempt ended, as the console reported it:
+// "replaced" (the shared token was replaced), "reset" (there was no shared token to
+// replace), "unverified" (the hosted service could not be asked, so nothing was changed
+// yet) and "unreported" (the console could not be told).
+type EndedNextStep = "replaced" | "reset" | "unverified" | "unreported";
+type EndedAttemptState = { reason: EndedAttempt; next: EndedNextStep };
+// One literal string per case, so that each is a translatable phrase of its own and is
+// shown as its own piece of text.
+function endedAttemptReasonText(reason: EndedAttempt): string {
+  switch (reason) {
+    case "denied": return "The server owner denied the request on Discord.";
+    case "owner_changed": return "This server's ownership changed on Discord since the request was sent.";
+    case "timed_out": return "The server owner didn't respond in time.";
+    case "failed": return "The hosted bot service could not finish the connection.";
+    case "expired": return "The connection request expired.";
+    case "gave_up": return "Didn't hear back in time.";
+    default: return "The Discord window was closed before the connection finished.";
+  }
+}
+// The next step is named, and so is what an ended attempt can leave behind: the
+// hosted bot service adds the bot to the server before it connects it.
+function endedAttemptNextStepText(next: EndedNextStep): string {
+  switch (next) {
+    case "replaced": return "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+    case "reset": return "This setup was reset; there was no shared bot token to replace. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+    case "unverified": return "The hosted bot service could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.";
+    default: return "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. If it cannot save the change then, it tries again every minute until it can. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+  }
+}
+
 type Choice = "hosted" | "self-hosted" | null;
 type Phase = "loading" | "disabled" | "enabled" | "failed";
 // The first-time setup wizard's own step, independent of Phase above.
@@ -301,14 +336,6 @@ function DiscordBotSectionContent() {
   const [oauthConfigured, setOAuthConfigured] = useState(false);
   const [oauthSaving, setOAuthSaving] = useState(false);
   const [oauthSaveResult, setOAuthSaveResult] = useState("");
-  // "Add bot to Discord" is step 1, ahead of role config and the restart,
-  // but registering a guild with mentat requires the console's own adapter
-  // token to already exist (tokenConfigured). Picking "Hosted bot" silently
-  // mints that token in the background (enable() does this without
-  // restarting). This just gates step 1's Discord-connection UI behind that
-  // finishing, instead of asking the operator to click a separate "Enable"
-  // first.
-  const [silentEnabling, setSilentEnabling] = useState(false);
   // The fully-automated auto-invite flow, shipped ALONGSIDE
   // renderHostedBotConnection() below (the manual registration flow with its
   // own independent Discord Application).
@@ -344,10 +371,12 @@ function DiscordBotSectionContent() {
   // The confirmation-status poll's own elapsed-time-aware wait copy. Ticks
   // once per poll interval while a poll is active.
   const [confirmationPollElapsedMs, setConfirmationPollElapsedMs] = useState(0);
-  // The poll's own terminal outcome, distinct from autoInviteStatus's
-  // "waiting-for-owner" (which only ever means "request sent," never
-  // "confirmed"). Drives the wizard auto-advance and status-specific copy.
-  const [confirmationPollOutcome, setConfirmationPollOutcome] = useState<"" | "denied" | "owner_changed" | "timed_out" | "gave_up">("");
+  // Why the last connection attempt ended without a connection, and what to do
+  // next. Shown on the wizard's first step, where an ended attempt sends the
+  // operator back (see endAttempt() below).
+  const [attemptEnded, setAttemptEnded] = useState<EndedAttemptState | null>(null);
+  // Set after a hosted bot is disabled: the bot is still in the Discord server.
+  const [hostedDisabledNotice, setHostedDisabledNotice] = useState(false);
   // A real backend request can still be outstanding on mentat's side even
   // after the operator clicks "Start over" (which only resets the VISIBLE
   // autoInviteStatus back to "idle" client-side; there is no cancel
@@ -405,7 +434,7 @@ function DiscordBotSectionContent() {
         setAutoInviteStatus("waiting-for-owner");
         setAutoInviteReclaimed(Boolean(data.result.reclaimed));
         setAutoInviteBlockUntil(Date.now() + AUTO_INVITE_BLOCK_MS);
-        setConfirmationPollOutcome("");
+        setAttemptEnded(null);
         setConfirmationPollElapsedMs(0);
         // confirmationId arrives here in the popup's own broadcast. The
         // popup itself is gone ~1.2s after loading, so this is the only
@@ -425,6 +454,9 @@ function DiscordBotSectionContent() {
       } else {
         setAutoInviteStatus("failed");
         setAutoInviteFailureReason(data.result.reason || "");
+        // The console has already replaced the token and switched off what the
+        // setup had enabled: show that, and start the wizard over.
+        void syncAfterEndedAttempt();
       }
     };
     return () => channel.close();
@@ -434,15 +466,22 @@ function DiscordBotSectionContent() {
   // ever arrives (normal abandonment, not a failure) --
   // the channel listener above can't distinguish "still working" from
   // "gave up," so this is the only signal for that case.
+  //
+  // The hosted service can also fail after the operator has approved on Discord
+  // (it shows its own error page in the popup, which is then closed by hand),
+  // and the console hears nothing from that either. A closed popup therefore
+  // ends the attempt: the grace period lets an outcome that was posted just
+  // before the popup closed arrive first, and a status change cancels it.
   useEffect(() => {
     if (autoInviteStatus !== "awaiting-popup") return undefined;
+    let graceTimer: number | undefined;
     const timer = window.setInterval(() => {
       if (autoInvitePopupRef.current?.closed) {
         window.clearInterval(timer);
-        setAutoInviteStatus((prev) => (prev === "awaiting-popup" ? "idle" : prev));
+        graceTimer = window.setTimeout(() => { void endAttempt("abandoned", { notifyServer: true }); }, POPUP_CLOSED_GRACE_MS);
       }
     }, 500);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); window.clearTimeout(graceTimer); };
   }, [autoInviteStatus]);
 
   // The completion-signal poll itself. Without it, "waiting-for-owner"
@@ -484,6 +523,7 @@ function DiscordBotSectionContent() {
           setAutoInviteBlockUntil(null);
           setConnectedGuildName(result.guildName || "");
           setConnectedViaAutoInvite(true);
+          setAttemptEnded(null);
           // Don't yank the operator away from the "Advanced" fallback form
           // if they have it open.
           if (wizardStep === 1 && !advancedDetailsRef.current?.open) {
@@ -491,12 +531,11 @@ function DiscordBotSectionContent() {
           }
           return;
         }
-        if (result.status === "denied" || result.status === "owner_changed" || result.status === "timed_out") {
+        if (result.status === "denied" || result.status === "owner_changed" || result.status === "timed_out" || result.status === "failed" || result.status === "expired") {
+          // The console has already replaced the token (server.js).
           stopped = true;
           window.clearInterval(interval);
-          persistConfirmationPoll(null);
-          setAutoInviteBlockUntil(null);
-          setConfirmationPollOutcome(result.status);
+          void endAttempt(result.status, { notifyServer: false });
           return;
         }
         // "pending" or "not_found" (the latter only past mentat's own
@@ -520,13 +559,73 @@ function DiscordBotSectionContent() {
       if (Date.now() >= deadline) {
         stopped = true;
         window.clearInterval(interval);
-        persistConfirmationPoll(null);
-        setAutoInviteBlockUntil(null);
-        setConfirmationPollOutcome("gave_up");
+        void endAttempt("gave_up", { notifyServer: true });
       }
     }, CONFIRMATION_POLL_INTERVAL_MS);
     return () => { stopped = true; window.clearInterval(interval); };
   }, [autoInviteStatus, wizardStep]);
+
+  // Forgets everything this page holds about one hosted connection attempt, so
+  // that the next one starts from "Connect Bot" with Continue locked. Without
+  // it a finished attempt's state outlives it: a connection that was confirmed
+  // keeps showing "Request sent" and an unlocked Continue after Disable Bot.
+  // keepGuard leaves the token-safety guard (autoInviteBlockUntil) as it is:
+  // "Start Again" resets this screen, but the request already sent can still
+  // complete (see the note under that button).
+  function resetHostedAttempt({ keepGuard = false }: { keepGuard?: boolean } = {}) {
+    persistConfirmationPoll(null);
+    if (!keepGuard) setAutoInviteBlockUntil(null);
+    setAutoInviteStatus("idle");
+    setAutoInviteReclaimed(false);
+    setAutoInviteFailureReason("");
+    setAutoInvitePopupBlockedUrl(null);
+    autoInvitePopupRef.current = null;
+    setConfirmationPollElapsedMs(0);
+    setAttemptEnded(null);
+    setConnectedViaAutoInvite(false);
+  }
+
+  // The page's side of an attempt that ended without a confirmed connection.
+  // The console has replaced the shared token and switched off an adapter that
+  // only this setup had turned on; this reloads that state and sends the wizard
+  // back to its first step, which names what to do next.
+  async function syncAfterEndedAttempt() {
+    try {
+      await refresh({ preserveInputs: true });
+    } catch {
+      setError(LOAD_ERROR);
+    }
+    setWizardStep(1);
+  }
+
+  // An attempt ended with no connection: denied, expired, failed on the hosted
+  // side, not answered in time, or abandoned (the Discord window was closed).
+  // notifyServer is for the ends the console cannot see by itself.
+  async function endAttempt(outcome: EndedAttempt, { notifyServer }: { notifyServer: boolean }) {
+    resetHostedAttempt();
+    // An end the console saw itself has already replaced the token; for one only the
+    // page saw, what is said depends on what the console answers.
+    let next: EndedNextStep = "replaced";
+    if (notifyServer) {
+      try {
+        const result = await discordHostedBotApi.abandonAutoInvite();
+        if (result.confirmed) {
+          // The owner had confirmed on the hosted side before this page gave up: the console
+          // recorded the connection and replaced nothing, so this is not an ended attempt.
+          setAttemptEnded(null);
+          try { await refresh({ preserveInputs: true }); } catch { setError(LOAD_ERROR); }
+          if (!advancedDetailsRef.current?.open) setWizardStep(2);
+          return;
+        }
+        next = result.unverified ? "unverified" : result.tokenReplaced ? "replaced" : "reset";
+      } catch {
+        // The console ends the attempt by itself once its own time limit is up.
+        next = "unreported";
+      }
+    }
+    setAttemptEnded({ reason: outcome, next });
+    await syncAfterEndedAttempt();
+  }
 
   function autoInviteFailureMessage(reason: string) {
     switch (reason) {
@@ -543,6 +642,8 @@ function DiscordBotSectionContent() {
     setSubmitting(true);
     setError("");
     setAutoInvitePopupBlockedUrl(null);
+    setAttemptEnded(null);
+    setHostedDisabledNotice(false);
     // Clear any previous failed-attempt state before a retry. Otherwise a
     // first attempt that failed, followed by a second attempt whose popup
     // gets blocked, would render both the old failure message AND the new
@@ -618,60 +719,31 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Picking a choice on the wizard's first step records it and, for
-  // self-hosted, advances straight to role config. The choice buttons in
-  // the ongoing-management view (phase === "enabled") use plain
-  // updateChoice() instead, since that view isn't part of the step-1..3
-  // wizard at all.
+  // Picking a choice on the wizard's first step advances self-hosted straight to
+  // role config, and records that choice on the console.
+  // The choice buttons in the ongoing-management view (phase === "enabled")
+  // use plain updateChoice() instead, since that view isn't part of the
+  // step-1..3 wizard at all.
   //
   // "Hosted bot" STAYS on step 1: step 1's own content switches from the
   // picker to "Add bot to Discord" (see the render below), giving the step
-  // order add bot -> configure roles -> restart. Persists deploymentChoice
-  // server-side immediately (the hosted-bot OAuth routes' gate needs it)
-  // and silently mints the adapter token in the background (Register
-  // needs tokenConfigured; see enable()'s own comment for why this
-  // doesn't trigger a restart) so every button in step 1's Discord-connect
-  // flow is immediately usable, with no separate "Enable" click first.
+  // order add bot -> configure roles -> restart. Picking it writes nothing on
+  // the console. The adapter is enabled, and its token minted and shared, when
+  // a connection is started (Connect Bot on the server, and Register for the
+  // Manual Connection) and put back if that attempt ends without a confirmed
+  // connection; so picking Hosted Bot and leaving the page changes nothing. The
+  // Manual Connection's own Authorize records the choice before it leaves for
+  // Discord (handleConnectToHostedBot), since its OAuth routes check it.
   async function chooseAndAdvance(value: Choice) {
     updateChoice(value);
-    if (value === "self-hosted") {
-      setWizardStep(2);
-    }
     setError("");
+    if (value !== "self-hosted") return;
+    setHostedDisabledNotice(false);
+    setWizardStep(2);
     try {
-      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted"));
-      if (value === "hosted" && !state?.tokenConfigured) {
-        setSilentEnabling(true);
-        // Deliberately does NOT call setRevealedToken(): that would surface
-        // the full "copy this now, it will never be shown again"
-        // one-time-secret banner the instant the operator clicked a picker
-        // button, alarming and unexplained, with none of the self-hosted
-        // path's own handoff panel telling them why. The hosted path never
-        // needs the operator to manually handle this token at all (mentat's
-        // own registration call forwards it server-side), so it is
-        // discarded here rather than revealed, unlike every other mint in
-        // this file.
-        await discordAdapterSettingsApi.enable({
-          playerRoleIds: "",
-          moderatorRoleIds: "",
-          adminRoleIds: "",
-          deploymentChoice: "hosted"
-        });
-        // Deliberately NOT calling refresh() here. The server genuinely
-        // does report enabled: true now, and refresh() unconditionally
-        // sets phase to match (see its own comment below), which would
-        // drop straight to the post-setup management view before the
-        // operator has even seen step 1's "Add bot to Discord" content.
-        // Patch just the one field this step actually needs. The rest
-        // of the wizard's state (oauthConfigured, connectedGuildName,
-        // ownedGuilds) already came from the real mount-time refresh()
-        // and this silent enable doesn't touch any of it.
-        setState((prev) => (prev ? { ...prev, enabled: true, tokenConfigured: true } : prev));
-      }
+      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice("self-hosted"));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSilentEnabling(false);
     }
   }
 
@@ -706,6 +778,10 @@ function DiscordBotSectionContent() {
     // bot for {name}" using a stale local value forever, with the Connect
     // button permanently hidden behind it.
     setConnectedGuildName(nextState.hostedBotConnectedGuildName || null);
+    // A connection the console no longer has (token regenerated, bot disabled,
+    // another tab) must not keep the "connected through Connect Bot" mark that
+    // unlocks Continue.
+    if (!nextState.hostedBotConnectedGuildName) setConnectedViaAutoInvite(false);
     // On a failed-attempt Retry, don't clobber role IDs the operator already
     // typed with the (still-disabled) server's stale values. Only a genuine
     // fresh mount-time load, or a refresh after a confirmed success, should
@@ -863,7 +939,10 @@ function DiscordBotSectionContent() {
       const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
         setConfirmRequest({
           title: "Disable Bot",
-          message: "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
+          // Two whole strings, not one built from parts, so each is its own translatable phrase.
+          message: choice === "hosted"
+            ? "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations."
+            : "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
           confirmLabel: "Disable",
           cancelLabel: "Cancel",
           danger: true,
@@ -873,6 +952,7 @@ function DiscordBotSectionContent() {
       setConfirmRequest(null);
       if (outcome !== "confirm") return;
 
+      const wasHosted = choice === "hosted";
       await discordAdapterSettingsApi.disable();
       // disable() clears deploymentChoice server-side, but refresh()'s own
       // sync deliberately never clobbers this client-side value with a
@@ -883,6 +963,19 @@ function DiscordBotSectionContent() {
       // genuinely starting over at the picker, even though the adapter
       // really is back to never-configured.
       updateChoice(null);
+      // Back to "never configured" means the hosted step too: the connection
+      // that was just disabled must not leave "Request sent", an unlocked
+      // Continue, a connected server or a later wizard step behind.
+      resetHostedAttempt();
+      setConnectedGuildName(null);
+      setOwnedGuilds(null);
+      setPickedGuild(null);
+      setBotInviteAcknowledged(false);
+      setBotInviteWindowClosed(false);
+      setRevealedToken(null);
+      setSharedTokenReplaced(false);
+      setWizardStep(1);
+      setHostedDisabledNotice(wasHosted);
 
       await refresh();
     } catch (err) {
@@ -992,6 +1085,15 @@ function DiscordBotSectionContent() {
       });
       setConfirmRequest(null);
       if (outcome !== "confirm") return;
+      // The OAuth routes the next page loads check the saved choice, and picking
+      // Hosted Bot no longer saves it. Only the choice is written here: the
+      // adapter is enabled when the registration is made.
+      try {
+        noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice("hosted"));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        return;
+      }
       window.location.href = discordHostedBotApi.startOAuthUrl();
     } finally {
       setSubmitting(false);
@@ -1030,17 +1132,6 @@ function DiscordBotSectionContent() {
   // screen, covering both bot-install and ownership verification.
   // Shared between wizard step 1 and the enabled-phase management view,
   // same convention as renderHostedBotConnection() below.
-  function confirmationPollOutcomeMessage(outcome: "denied" | "owner_changed" | "timed_out" | "gave_up") {
-    // Distinct copy per terminal status: never collapse meaningfully
-    // different outcomes into one generic message.
-    switch (outcome) {
-      case "denied": return "The server owner denied the request on Discord. Click Start Again to try again.";
-      case "owner_changed": return "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.";
-      case "timed_out": return "The server owner didn't respond in time. Click Start Again to try again.";
-      case "gave_up": return "Didn't hear back in time. Check Discord directly, or click Start Again to try again.";
-    }
-  }
-
   // The hosted bot service's endpoints have no built-in default: while the
   // console has none, the hosted actions would only be refused, so they are
   // replaced by a plain note (the self-hosted choice is not affected).
@@ -1051,14 +1142,6 @@ function DiscordBotSectionContent() {
       return <p className="muted" role="status">The hosted bot service is not configured on this console.</p>;
     }
     if (autoInviteStatus === "waiting-for-owner") {
-      if (confirmationPollOutcome) {
-        return (
-          <div className="settings-auto-invite-waiting" role="status">
-            <p>{confirmationPollOutcomeMessage(confirmationPollOutcome)}</p>
-            <button type="button" onClick={() => { persistConfirmationPoll(null); setAutoInviteStatus("idle"); setConfirmationPollOutcome(""); }}>Start Again</button>
-          </div>
-        );
-      }
       // Elapsed-time-aware copy so a wait that can genuinely run up to ~20
       // minutes doesn't look identical to "silently broken" (a static,
       // unchanging message would).
@@ -1079,7 +1162,7 @@ function DiscordBotSectionContent() {
               autoInviteBlockUntil (the token-safety guard) is deliberately
               NOT cleared here: that's a different concern, already covered
               by the note below. */}
-          <button type="button" onClick={() => { persistConfirmationPoll(null); setAutoInviteStatus("idle"); }}>Start Again</button>
+          <button type="button" onClick={() => resetHostedAttempt({ keepGuard: true })}>Start Again</button>
           {/* "Start Again" only resets this VISIBLE state. There is no way
               to cancel the request already staged on mentat's side, which
               can still complete if the owner confirms later. Token/role
@@ -1092,6 +1175,7 @@ function DiscordBotSectionContent() {
     }
     return (
       <div className="settings-auto-invite">
+        {attemptEnded && <p className="settings-auto-invite-ended" role="status"><span>{endedAttemptReasonText(attemptEnded.reason)}</span> <span>{endedAttemptNextStepText(attemptEnded.next)}</span></p>}
         <p className="muted">Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.</p>
         <PermissionGate action="settings:discord-bot-hosted-oauth"><button type="button" disabled={submitting || autoInviteStatus === "awaiting-popup"} onClick={() => { void handleStartAutoInvite(); }}>
           {autoInviteStatus === "awaiting-popup" ? "Connecting…" : "Connect Bot"}
@@ -1225,6 +1309,7 @@ function DiscordBotSectionContent() {
               wrong, but hosted's step 1 has no picker to fall back on
               (see above), which is exactly why this can't stay gated on
               wizardStep > 1 alone. */}
+          {hostedDisabledNotice && <p className="muted" role="status">The bot is disabled on this console. This console has no way to tell the hosted bot service. If the bot was added to your Discord server, it is still there. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.</p>}
           {choice && !(wizardStep === 1 && choice === "self-hosted") && (
             <p className="settings-wizard-current-choice">
               <strong>{choice === "hosted" ? "Hosted Bot" : "Self Hosted"}</strong>{" "}
@@ -1236,9 +1321,8 @@ function DiscordBotSectionContent() {
               3) restart. Step 1's own content depends on `choice`, not just
               `wizardStep`: nothing picked yet shows the picker; "Hosted
               bot" stays on step 1 and switches to the Discord-connection
-              flow (chooseAndAdvance() above silently mints the adapter
-              token in the background so every button here works
-              immediately); "Self Hosted" has no bot to invite, so it
+              flow (nothing is written on the console until a connection is
+              started, see chooseAndAdvance() above); "Self Hosted" has no bot to invite, so it
               advances straight to step 2. */}
           {wizardStep === 1 && choice !== "hosted" && (
             <div className="settings-wizard-step">
@@ -1250,10 +1334,7 @@ function DiscordBotSectionContent() {
           {wizardStep === 1 && choice === "hosted" && (
             <div className="settings-wizard-step">
               <p>Add bot to Discord</p>
-              {silentEnabling ? (
-                <p className="muted">Setting up your console's connection…</p>
-              ) : (
-                <>
+              <>
                   {/* The auto-invite flow covers bot-install + ownership
                       verification in a single Discord consent screen. */}
                   <p className="muted">Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.</p>
@@ -1274,8 +1355,7 @@ function DiscordBotSectionContent() {
                     {renderHostedBotConnection()}
                   </details>
                   )}
-                </>
-              )}
+              </>
               {/* "Add to Discord" and "Authorize"/Register are fully
                   independent -- an operator could register a guild without
                   ever inviting the bot to it, finish this wizard, and end
@@ -1297,8 +1377,8 @@ function DiscordBotSectionContent() {
                   {" "}I've invited the bot to this Discord server
                 </label>
               )}
-              <button disabled={!(autoInviteStatus === "waiting-for-owner" || connectedViaAutoInvite || (connectedGuildName && botInviteAcknowledged))} onClick={() => setWizardStep(2)}>Continue</button>
-              {autoInviteStatus !== "waiting-for-owner" && !connectedGuildName && !silentEnabling && <p className="muted" role="status">Continue unlocks once the bot is connected above.</p>}
+              <button disabled={!(connectedViaAutoInvite || (connectedGuildName && botInviteAcknowledged))} onClick={() => setWizardStep(2)}>Continue</button>
+              {!connectedViaAutoInvite && !connectedGuildName && <p className="muted" role="status">Continue unlocks once the bot is connected above.</p>}
               {connectedGuildName && !connectedViaAutoInvite && !botInviteAcknowledged && <p className="muted" role="status">Continue unlocks once you confirm you've invited the bot.</p>}
             </div>
           )}
@@ -1325,8 +1405,8 @@ function DiscordBotSectionContent() {
               {/* This step is worded differently from the self-hosted
                   path's "Enable Bot" below; the copy explains why, so the
                   asymmetry doesn't read as inconsistency rather than the
-                  deliberate difference it is (the adapter was already
-                  silently enabled back in step 1). */}
+                  deliberate difference it is (the adapter was enabled when
+                  the connection in step 1 was made). */}
               <p className="muted">Your bot is connected. Save these role permissions to finish setup.</p>
               <div className="action-row">
               <button onClick={() => setWizardStep(2)}>Back</button>
@@ -1397,6 +1477,7 @@ function DiscordBotSectionContent() {
             <PermissionGate action="settings:discord-bot-disable"><button className="danger" disabled={submitting || autoInvitePending} onClick={() => { void handleDisable(); }}>Disable Bot</button></PermissionGate>
           </div>
           {rolesSaved && <p className="muted" role="status">Roles saved.</p>}
+          {choice === "hosted" && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}
           {choice === "hosted" && (
             <>

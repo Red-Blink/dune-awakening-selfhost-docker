@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { createServer, request as httpRequest } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,7 +141,7 @@ function startHostedBotFakeDiscord(port, { userId = USER_ID, guilds = [{ id: HOM
 // the standalone helper's unit tests. `requests()` exposes every parsed
 // JSON body this listener has received, in order, so a test can assert
 // exactly what Core forwarded -- not just that it forwarded something.
-function startFakeMentatBackend(port, { status = 200, body = { ok: true }, statuses } = {}) {
+function startFakeMentatBackend(port, { status = 200, body = { ok: true }, statuses, delayMs = 0 } = {}) {
   let hitCount = 0;
   const requests = [];
   const server = createServer((req, res) => {
@@ -151,8 +151,10 @@ function startFakeMentatBackend(port, { status = 200, body = { ok: true }, statu
     req.on("end", () => {
       requests.push(JSON.parse(raw || "{}"));
       const responseStatus = Array.isArray(statuses) ? (statuses[hitCount - 1] ?? statuses[statuses.length - 1]) : status;
-      res.writeHead(responseStatus, { "content-type": "application/json" });
-      res.end(JSON.stringify(body));
+      setTimeout(() => {
+        res.writeHead(responseStatus, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      }, delayMs);
     });
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, hits: () => hitCount, requests: () => requests })));
@@ -913,7 +915,7 @@ test("GET .../hosted-bot/oauth/start refuses a navigation that another site star
   }
 });
 
-test("a registration the hosted service rejects refuses the token that was sent", async () => {
+test("a registration the hosted service rejects refuses the token that was sent and switches off what the setup enabled", async () => {
   const consolePort = await getFreePort();
   const discordPort = await getFreePort();
   const mentatPort = await getFreePort();
@@ -942,10 +944,156 @@ test("a registration the hosted service rejects refuses the token that was sent"
       body: { guildId: OWNED_GUILD, consoleUrl: "https://console.example.test" }
     });
     assert.equal(register.status, 502);
-    assert.match((await register.json()).error, /Regenerate Token/);
+    // The hosted setup was all that had enabled the adapter, so it is switched
+    // off again and there is no token to regenerate.
+    const { error } = await register.json();
+    assert.match(error, /setup was reset/);
+    assert.doesNotMatch(error, /Regenerate Token/);
     const [forwarded] = mentat.requests();
     const health = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${forwarded.adapterToken}` } });
-    assert.equal(health.status, 401);
+    assert.notEqual(health.status, 200, "the token that was sent must no longer work");
+    const settings = await (await api(consolePort, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    assert.equal(settings.enabled, false);
+    assert.equal(settings.tokenConfigured, false);
+    assert.equal(settings.deploymentChoice, null);
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(discordServer);
+    await closeServer(mentat.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// --- A console that never enabled the adapter: the registration does it ---
+//
+// Picking Hosted Bot in the wizard saves nothing, so the first time the adapter
+// is enabled and its token minted is the registration itself (the Manual
+// Connection's Authorize records only the hosted choice).
+
+async function chooseHostedOnly(port, session) {
+  const res = await api(port, "/api/settings/discord-bot/choice", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { deploymentChoice: "hosted" } });
+  assert.equal(res.status, 200);
+  const state = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+  assert.equal(state.enabled, false, "choosing hosted must not enable the adapter");
+  assert.equal(state.tokenConfigured, false, "choosing hosted must not mint a token");
+}
+
+async function withFreshHostedConsole(label, mentatOptions, check) {
+  const consolePort = await getFreePort();
+  const discordPort = await getFreePort();
+  const mentatPort = await getFreePort();
+  const OWNED_GUILD = "333333333333333333";
+  const tempDir = mkdtempSync(join(tmpdir(), `hosted-bot-routes-e2e-fresh-${label}-`));
+  const console_ = startConsole(consolePort, tempDir, {
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "client-id",
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "client-secret",
+    DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: `http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/oauth/callback`,
+    DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${discordPort}`,
+    MENTAT_BACKEND_REGISTER_URL: `http://127.0.0.1:${mentatPort}/api/consoles/register`
+  });
+  const discordServer = await startHostedBotFakeDiscord(discordPort, { guilds: [{ id: OWNED_GUILD, name: "Owned Alpha", owner: true }] });
+  const mentat = await startFakeMentatBackend(mentatPort, mentatOptions);
+  try {
+    await waitForHealth(consolePort);
+    const session = await loginAsOwner(consolePort);
+    await chooseHostedOnly(consolePort, session);
+    const handleCookie = await completeHostedBotOAuth(consolePort, session);
+    const register = await api(consolePort, "/api/integrations/discord/hosted-bot/register", {
+      method: "POST",
+      cookie: `${session.cookie}; hosted_bot_registration_handle=${handleCookie}`,
+      csrf: session.csrf,
+      body: { guildId: OWNED_GUILD, guildName: "Owned Alpha", consoleUrl: "https://console.example.test" }
+    });
+    const settings = async () => (await api(consolePort, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    await check({ consolePort, tempDir, register, mentat, settings });
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(discordServer);
+    await closeServer(mentat.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+test("hosted-bot/register enables the adapter and mints the token it sends when the console had not enabled it yet", async () => {
+  await withFreshHostedConsole("success", { status: 200, body: { ok: true } }, async ({ consolePort, register, mentat, settings }) => {
+    assert.equal(register.status, 200);
+    assert.deepEqual(await register.json(), { ok: true });
+    const [forwarded] = mentat.requests();
+    assert.ok(forwarded.adapterToken, "the registration must carry a real token");
+    const state = await settings();
+    assert.equal(state.enabled, true);
+    assert.equal(state.tokenConfigured, true);
+    assert.equal(state.deploymentChoice, "hosted");
+    assert.equal(state.hostedBotConnectedGuildName, "Owned Alpha");
+    const health = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${forwarded.adapterToken}` } });
+    assert.equal(health.status, 200, "the token that was sent must be the live one");
+  });
+});
+
+test("a registration the hosted service rejects leaves a console that had not enabled the adapter as it was", async () => {
+  await withFreshHostedConsole("rejected", { status: 403 }, async ({ tempDir, register, mentat, settings }) => {
+    assert.equal(register.status, 502);
+    const { error } = await register.json();
+    assert.doesNotMatch(error, /Regenerate Token/, "there is no token to regenerate: the setup was reset");
+    assert.match(error, /setup was reset/);
+    assert.equal(mentat.hits(), 1);
+    const state = await settings();
+    assert.equal(state.enabled, false, "the adapter this registration enabled must be off again");
+    assert.equal(state.tokenConfigured, false);
+    assert.equal(state.deploymentChoice, null);
+    assert.equal(state.hostedBotConnectedGuildId, null);
+    assert.equal(existsSync(join(tempDir, "runtime", "secrets", "discord-adapter-token.txt")), false, "the token must be deleted");
+  });
+});
+
+// A second registration while one is in progress (a double click, a second tab) must not
+// run: both would enable the adapter, mint and share its token, and a failure of one would
+// pull the adapter out from under the other.
+test("hosted-bot/register refuses a second registration while one is in progress, and sends the hosted service one request", async () => {
+  const consolePort = await getFreePort();
+  const discordPort = await getFreePort();
+  const mentatPort = await getFreePort();
+  const OWNED_GUILD = "333333333333333333";
+  const tempDir = mkdtempSync(join(tmpdir(), "hosted-bot-routes-e2e-register-concurrent-"));
+  const console_ = startConsole(consolePort, tempDir, {
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "client-id",
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "client-secret",
+    DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: `http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/oauth/callback`,
+    DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${discordPort}`,
+    MENTAT_BACKEND_REGISTER_URL: `http://127.0.0.1:${mentatPort}/api/consoles/register`
+  });
+  const discordServer = await startHostedBotFakeDiscord(discordPort, { guilds: [{ id: OWNED_GUILD, name: "Owned Alpha", owner: true }] });
+  const mentat = await startFakeMentatBackend(mentatPort, { status: 200, body: { ok: true }, delayMs: 1500 });
+  try {
+    await waitForHealth(consolePort);
+    const session = await loginAsOwner(consolePort);
+    await chooseHostedOnly(consolePort, session);
+    const handleCookie = await completeHostedBotOAuth(consolePort, session);
+    const send = () => api(consolePort, "/api/integrations/discord/hosted-bot/register", {
+      method: "POST",
+      cookie: `${session.cookie}; hosted_bot_registration_handle=${handleCookie}`,
+      csrf: session.csrf,
+      body: { guildId: OWNED_GUILD, guildName: "Owned Alpha", consoleUrl: "https://console.example.test" }
+    });
+    const first = send();
+    for (let i = 0; i < 100 && mentat.hits() < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(mentat.hits(), 1, "the first registration is waiting on the hosted service");
+
+    const second = await send();
+    assert.equal(second.status, 409);
+    assert.match((await second.json()).error, /already in progress/i);
+
+    const firstResult = await first;
+    assert.equal(firstResult.status, 200);
+    assert.equal(mentat.hits(), 1, "only one registration reached the hosted service");
+    const state = await (await api(consolePort, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    assert.equal(state.enabled, true);
+    assert.equal(state.hostedBotConnectedGuildName, "Owned Alpha");
+
+    // The guard is released when the registration ends: a later one gets past it (the
+    // registration handle is spent, so it fails for that reason, not with a 409).
+    const third = await send();
+    assert.notEqual(third.status, 409);
   } finally {
     await stopProcess(console_.child);
     await closeServer(discordServer);

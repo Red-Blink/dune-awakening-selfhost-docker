@@ -189,3 +189,18 @@ test("autoInviteCompletePage renders a distinct message for ok:false vs ok:true"
   const success = autoInviteCompletePage({ ok: true });
   assert.match(success, /Request sent/);
 });
+
+test("has() says whether a state is still pending, without consuming it", () => {
+  let clock = 0;
+  const store = createAutoInvitePendingStateStore({ now: () => clock, ttlMs: 10 });
+  store.issue("live");
+  assert.equal(store.has("live"), true);
+  assert.equal(store.has("live"), true, "asking does not consume it");
+  assert.equal(store.has("other"), false);
+  assert.equal(store.has(""), false);
+  clock = 11;
+  assert.equal(store.has("live"), false, "an expired state is not pending");
+  store.issue("fresh");
+  assert.equal(store.consume("fresh", "fresh").ok, true);
+  assert.equal(store.has("fresh"), false, "a consumed state is not pending");
+});

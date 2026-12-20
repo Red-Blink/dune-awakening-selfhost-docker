@@ -298,6 +298,9 @@ export const ROUTE_ACTIONS = {
   // The completion-signal poll: the same trust tier as the two routes above,
   // since it reads the status of this same in-flight connection.
   "GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status": "settings:discord-bot-hosted-oauth",
+  // Ends an attempt the page saw end without an answer (a closed popup, a wait
+  // that ran out): the same trust tier, since it replaces the same token.
+  "POST /api/integrations/discord/hosted-bot/auto-invite/abandon": "settings:discord-bot-hosted-oauth",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",
   "DELETE /api/i18n/key":                      "settings:write",
