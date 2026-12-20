@@ -476,11 +476,15 @@ substitute for. Results below are still blank pending that pass.
 **Expected**
 - **Corrected:** the manual Client ID/Redirect URI/Client Secret/Discord Server ID form described here no longer exists — Settings embeds the guided setup wizard. Since Discord OAuth is already fully active and this browser session hasn't itself done the setup OAuth round-trip, the section shows a calm **"Discord Sign-In" (active)** summary ("Discord sign-in is connected and active for this server…") rather than a form, with **"Change application credentials"** and a link to re-authenticate for updating server/role mapping. No owner field anywhere, in the wizard's map step or here — ownership is never editable.
 
-### T30 · Demotion takes effect at next sign-in
-1. While A is signed in, remove A's Admin role in Discord. A keeps clicking around.
+### T30 · Role changes reach a live session
+1. While A is signed in as Admin, change A's Admin role to Moderator in Discord. Wait 30 seconds, then reload.
+2. Give A Admin again and sign in. Wait 10 seconds, remove every console role from A in Discord, and at once try a change (for example send a broadcast or save a setting).
+3. Sign in a member as Player, remove the Player role in Discord and leave the page alone.
 
 **Expected**
-- A's current session keeps working. After A signs out and signs in again: refused (T28) or downgraded to whatever mapped role remains.
+- Step 1: A shows Role: Moderator without signing in again; Moderator-only menus remain.
+- Step 2: the change is refused (the server says "Your Discord roles no longer allow access to this console"; the web app shows its usual "session expired" message for any 401), A is back at the sign-in page, and the audit log has `auth.session.write-refused` with `reason: revoked` and the action. Nothing was changed.
+- Step 3: the session ends within about a minute (`auth.session.revoked`, reason `not_authorized`); an Admin's ends within about 30 seconds.
 
 ### T31 · Discord 2FA requirement (opt-in)
 1. With **Require Discord 2FA for** blank, an admin-role account **without** Discord 2FA signs in.

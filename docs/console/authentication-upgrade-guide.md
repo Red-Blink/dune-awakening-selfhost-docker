@@ -677,14 +677,30 @@ are read again, so a change takes effect at the next sign-in at the latest.
 * The console password sign-in is not affected.
 * The first start after updating signs existing Discord users out once, so they
   pick up the cap.
-* The cap is a backstop; live re-checking (below) ends a removed role within
-  about a minute, or within 5 minutes if Discord is unreachable.
+* The cap is a backstop; live re-checking (below) refuses a removed member's
+  next change at once and ends their session within a minute, or within
+  5 minutes if Discord is unreachable.
 
 **Live re-check.** While someone is signed in, the console also asks Discord
-every 30 seconds whether they still hold a console role. If a role was removed,
-or they left or were banned from your server, the session ends within about a
-minute (two checks in a row, so one Discord hiccup cannot sign people out); if
-they moved to a lower role they are demoted straight away.
+every 30 seconds whether they still hold a console role. If they moved to a
+lower role they are demoted straight away. If a role was removed, or they left
+or were banned from your server, an owner or admin session ends at the next
+check; a moderator or player session at the second check in a row, so one
+Discord hiccup cannot sign them out.
+
+**Before every change.** Whenever a Discord-signed-in person changes anything
+(a backup, a restore, an item grant, a restart, a setting), the console asks
+Discord again first, unless it confirmed their role in the last 5 seconds. If
+the role is gone the change is refused and they are signed out at once, so a
+removed admin cannot act in the time before the next check. If Discord cannot
+answer at that moment (it is rate limiting the console, or it is unreachable) the
+change still goes through when Discord confirmed their role within the last 60
+seconds and has not denied it since; a rate limit's retry-after is honoured, so the
+console does not ask again until it has passed. Past those 60 seconds the change is
+refused with "could not confirm your Discord roles" (the audit row says why); they
+can try again, or sign in with the console password. A role Discord says is gone is
+never covered by this: that change is refused and they are signed out.
+Viewing pages is not held up by this. A few read-only actions that the console sends as a change request (a database query, the update checks) are confirmed the same way. A change that could not be confirmed is not retried against Discord for a few seconds. Two limits to know: a change that arrives while the console is already asking Discord about that same person (a periodic check in flight) shares that answer, so a role removed a moment after that question was sent is only noticed by the next change, one round trip later (a few seconds at most); and if the bot that answers role questions (the signed hand-off) returns a fault rather than a clear "no" (a rotated secret, a clock that is off, a bad answer), the console treats it as "could not confirm": a change is refused once Discord's last confirmation is older than 60 seconds, reading pages carries on, and the session ends after 5 minutes without a good answer.
 
 * Change the interval with `DISCORD_SESSION_REVALIDATE_SECONDS` in `.env`
   (default `30`, minimum `5`). Live re-checking cannot be turned off: `0` or
