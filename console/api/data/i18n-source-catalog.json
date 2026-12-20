@@ -12252,8 +12252,8 @@
         "file": "console/web/src/App.tsx",
         "line": 491,
         "nearby": [
+          "Created with love by RedBlink ·",
           "Community Contributors",
-          "Public Server Directory",
           "Documentation",
           "Battlegroup Stopped"
         ]
@@ -17761,8 +17761,8 @@
         "nearby": [
           "Addon Update Available",
           "Created with love by RedBlink ·",
-          "Public Server Directory",
-          "Base Builder"
+          "Base Builder",
+          "Documentation"
         ]
       }
     ],
@@ -19666,7 +19666,7 @@
         "nearby": [
           "Addon Update Available",
           "Community Contributors",
-          "Public Server Directory"
+          "Base Builder"
         ]
       }
     ],
@@ -23321,7 +23321,7 @@
         "file": "console/web/src/App.tsx",
         "line": 493,
         "nearby": [
-          "Public Server Directory",
+          "Community Contributors",
           "Base Builder",
           "Battlegroup Stopped",
           "Battlegroup Restarted Successfully"
@@ -46776,18 +46776,6 @@
           "Apply the latest console update now?",
           "Auto Updates Save Failed",
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes."
-        ]
-      }
-    ],
-    "Public Server Directory": [
-      {
-        "file": "console/web/src/App.tsx",
-        "line": 489,
-        "nearby": [
-          "Created with love by RedBlink ·",
-          "Community Contributors",
-          "Base Builder",
-          "Documentation"
         ]
       }
     ],
