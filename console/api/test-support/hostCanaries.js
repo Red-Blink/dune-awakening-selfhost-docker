@@ -9,6 +9,9 @@ export const CANARY = Object.freeze({
   lanIp: "192.168.77.88",
   publicIp: "45.33.77.99",
   hostDir: "/home/canaryhost/runtime",
+  // A player's public address and an IPv6 address, as a log line of the game or a command prints them.
+  playerIp: "203.0.113.50",
+  ipv6: "2001:db8:77::99",
   email: "canary.person@example.invalid"
 });
 
@@ -24,8 +27,24 @@ const DUNE_OUTPUT = [
   `Public mode advertises ${CANARY.publicIp} while game UDP is bound on private host IP ${CANARY.lanIp}`,
   `Backup file: ${CANARY.hostDir}/backups/canary.dump`,
   `Contact: ${CANARY.email}`,
+  `Player joined from ${CANARY.playerIp} (peer ip:${CANARY.ipv6}) via [${CANARY.ipv6}]:7782`,
   ...KEPT_LINES
 ].join("\n");
+
+// A `docker` that prints the same kind of lines as the game containers' logs.
+export const DOCKER_LOG_LINES = Object.freeze([
+  `LogNet: Player login from ${CANARY.playerIp} bound to ${CANARY.lanIp}`,
+  `LogNet: peer ip:${CANARY.ipv6} mapped ::ffff:${CANARY.lanIp}`,
+  `LogInit: data in ${CANARY.hostDir}/saves; contact ${CANARY.email}`,
+  "LogServer: Overall status RUNNING"
+]);
+
+export function plantDockerStub(binDir) {
+  mkdirSync(binDir, { recursive: true });
+  const file = join(binDir, "docker");
+  writeFileSync(file, `#!/bin/sh\ncat <<'EOF'\n${DOCKER_LOG_LINES.join("\n")}\nEOF\nexit 0\n`);
+  chmodSync(file, 0o755);
+}
 
 export function plantHostFiles(tempDir) {
   const write = (relative, text, mode) => {
@@ -56,6 +75,8 @@ export function hostDetectors(tempDir) {
   return {
     lanIp: detector(CANARY.lanIp),
     publicIp: detector(CANARY.publicIp),
+    playerIp: detector(CANARY.playerIp),
+    ipv6: detector(CANARY.ipv6),
     hostDir: detector(CANARY.hostDir, tempDir),
     email: detector(CANARY.email)
   };

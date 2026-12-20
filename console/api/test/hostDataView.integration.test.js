@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { CANARY, KEPT_LINES } from "../test-support/hostCanaries.js";
+import { CANARY, KEPT_LINES, hostClassesIn } from "../test-support/hostCanaries.js";
 import { STAFF_SURFACES, startStaffConsole } from "../test-support/staffSurfaces.js";
 
 const options = { timeout: 300000 };
@@ -35,6 +35,47 @@ test("Admin, Moderator and an API key read no host detail in command output; the
         assert.deepEqual(await staff.leaks(surface, RAW_OUTPUT_ROUTES), []);
       });
     }
+
+    // The log reader and the task reader write their answers outside json(): a
+    // download, a server-sent stream, a task with no stdout field (#1799 P1).
+    for (const surface of ["admin", "moderator", "apikey"]) {
+      await t.test(`${surface} reads no host detail in log downloads and streams`, async () => {
+        const download = await staff.read(surface, "/api/logs/orchestrator/download");
+        const stream = await staff.readFor(surface, "/api/logs/orchestrator/stream");
+        const plain = await staff.read(surface, "/api/logs/orchestrator");
+        assert.equal(download.status, 200, `${surface} download: ${download.text.slice(0, 200)}`);
+        assert.equal(stream.status, 200, `${surface} stream`);
+        assert.equal(plain.status, 200, `${surface} logs`);
+        for (const [name, answer] of [["download", download], ["stream", stream], ["logs", plain]]) {
+          assert.deepEqual(hostClassesIn(answer.text, staff.patterns), [], `${surface} ${name}: ${answer.text.slice(0, 400)}`);
+          assert.match(answer.text, /LogServer: Overall status RUNNING/, `${surface} ${name} lost its kept line`);
+        }
+      });
+    }
+
+    await t.test("the Owner reads the log text unchanged", async () => {
+      const download = await staff.read("owner", "/api/logs/orchestrator/download");
+      assert.ok(download.text.includes(CANARY.playerIp) && download.text.includes(CANARY.ipv6), download.text);
+    });
+
+    await t.test("a setup task's progress, log lines and stream carry no host detail for Admin", async () => {
+      const started = await staff.post("admin", "/api/server/shutdown-protection/remove");
+      assert.equal(started.status, 202, started.text);
+      const id = started.json.task.id;
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      const answers = [
+        await staff.read("admin", `/api/setup/tasks/${id}`),
+        await staff.read("admin", "/api/setup/tasks"),
+        await staff.readFor("admin", `/api/setup/tasks/${id}/stream`, 4000)
+      ];
+      for (const answer of answers) {
+        assert.equal(answer.status, 200, answer.text.slice(0, 200));
+        assert.deepEqual(hostClassesIn(answer.text, staff.patterns), [], answer.text.slice(0, 600));
+        assert.match(answer.text, /Overall status: RUNNING/);
+      }
+      const owner = await staff.read("owner", `/api/setup/tasks/${id}`);
+      assert.ok(owner.text.includes(CANARY.playerIp), "the Owner's task read lost the planted line");
+    });
 
     // The pages parse `stdout` (ports, key=value settings, status rows): the
     // lines they read must still arrive, with the host details replaced.

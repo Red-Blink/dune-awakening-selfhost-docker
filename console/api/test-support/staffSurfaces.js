@@ -2,15 +2,21 @@
 // signed-in caller per surface: Owner, Admin, Moderator and an API key that
 // reads every namespace. `read(surface, route)` returns { status, text }.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 
 import { startDiscordConsole, OWNER_PASSWORD } from "./discordConsole.js";
-import { plantHostFiles, hostDetectors, hostClassesIn } from "./hostCanaries.js";
+import { plantDockerStub, plantHostFiles, hostDetectors, hostClassesIn } from "./hostCanaries.js";
 import { selectableNamespaces } from "../src/apiKeyScopes.js";
 
 export const STAFF_SURFACES = Object.freeze(["admin", "moderator", "apikey"]);
 
 export async function startStaffConsole() {
-  const console_ = await startDiscordConsole();
+  // A `docker` ahead of the real one on the console's PATH, so the log routes have lines to read.
+  const binDir = mkdtempSync(join(tmpdir(), "host-view-bin-"));
+  plantDockerStub(binDir);
+  const console_ = await startDiscordConsole({ env: { PATH: `${binDir}${delimiter}${process.env.PATH || ""}` } });
   try {
     plantHostFiles(console_.tempDir);
     const login = await fetch(`${console_.base}/api/auth/login`, {
@@ -22,9 +28,11 @@ export async function startStaffConsole() {
     const owner = { cookie, csrf: csrfToken };
 
     const headers = { owner: { cookie: owner.cookie } };
+    const sessions = { owner };
     for (const tier of ["admin", "moderator"]) {
       console_.discord.tier = tier;
-      headers[tier] = { cookie: (await console_.signIn()).cookie };
+      sessions[tier] = await console_.signIn();
+      headers[tier] = { cookie: sessions[tier].cookie };
     }
     const scopes = Object.fromEntries(selectableNamespaces().map((namespace) => [namespace, "read"]));
     const created = await console_.post("/api/settings/api-keys", owner, { name: "host-view", scopes });
@@ -41,6 +49,33 @@ export async function startStaffConsole() {
         return { status: 0, text: `fetch failed: ${error.message}` };
       }
     };
+    // A response read until it ends or `ms` pass (a server-sent-events stream may never end).
+    const readFor = async (surface, route, ms = 8000) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      let text = "";
+      try {
+        const response = await fetch(console_.base + route, { headers: headers[surface], redirect: "manual", signal: controller.signal });
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          text += decoder.decode(value, { stream: true });
+        }
+        return { status: response.status, text };
+      } catch {
+        return { status: 0, text };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    // A POST by a signed-in staff session (cookie and CSRF token); returns the parsed JSON.
+    const post = async (surface, route, body = {}) => {
+      const response = await console_.post(route, sessions[surface], body);
+      const text = await response.text();
+      return { status: response.status, text, json: (() => { try { return JSON.parse(text); } catch { return null; } })() };
+    };
     // Every route the surface reads, and the canary classes found in each answer.
     const leaks = async (surface, routes) => {
       const found = [];
@@ -51,9 +86,11 @@ export async function startStaffConsole() {
       }
       return found;
     };
-    return { console_, read, leaks, stop: () => console_.stop() };
+    const stop = async () => { await console_.stop(); rmSync(binDir, { recursive: true, force: true }); };
+    return { console_, patterns, read, readFor, post, leaks, stop };
   } catch (error) {
     await console_.stop();
+    rmSync(binDir, { recursive: true, force: true });
     throw error;
   }
 }
