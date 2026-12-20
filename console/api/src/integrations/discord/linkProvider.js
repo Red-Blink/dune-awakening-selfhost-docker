@@ -83,7 +83,16 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
   const expires = expiresAtMinutes(CODE_EXPIRY_MINUTES);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const candidate = generateVerificationCode();
-    if (await createPendingLink(db, discordUserId, player.player_controller_id, player.character_name, candidate, expires)) {
+    let created;
+    try {
+      created = await createPendingLink(db, discordUserId, player.player_controller_id, player.character_name, candidate, expires);
+    } catch (error) {
+      // Two requests from one user at once both insert; the pending link of the
+      // other one stands. The answer is the same as for any other request.
+      if (error?.code === "23505") return linkAcceptedReply();
+      throw error;
+    }
+    if (created) {
       code = candidate;
       break;
     }
@@ -113,14 +122,23 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
   return linkAcceptedReply();
 }
 
-export async function verifyPlayerLinkProvider(db, { discordUserId, code }) {
+export async function verifyPlayerLinkProvider(db, { discordUserId, code }, dependencies = {}) {
   if (!code || !String(code).trim()) {
     throw policyError("invalid_request", "code is required.");
+  }
+
+  // A user who has failed a few checks waits for the window to pass; the pending
+  // request is left alone while they do.
+  const throttles = dependencies.throttles || defaultLinkThrottles;
+  const failures = throttles.verify.peek(String(discordUserId));
+  if (!failures.allowed) {
+    throw policyError("verify_rate_limited", `Too many wrong codes. Try again in ${minutesText(failures.retryAfterMs)}.`, 429);
   }
 
   const pending = await consumePendingLink(db, discordUserId, String(code).trim().toUpperCase());
 
   if (!pending) {
+    throttles.verify.take(String(discordUserId));
     return { ok: false, error: "Invalid or expired verification code. Use /dune player link <character> to generate a new one." };
   }
 
