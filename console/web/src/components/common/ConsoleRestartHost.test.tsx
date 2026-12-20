@@ -25,6 +25,17 @@ describe("ConsoleRestartHost (#1786)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("neither the dialog nor the banner says everyone is signed out: a restart alone keeps sessions", async () => {
+    vi.stubGlobal("fetch", me({ allowedActions: ["settings:write"], consoleRestartPending: { since: "x", reason: "Discord sign in was enabled" } }));
+    render(<ConsoleRestartHost />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByRole("status").textContent).not.toMatch(/signed out/i);
+    expect(screen.getByRole("status").textContent).toMatch(/unavailable for about a minute/);
+    act(() => { void askToRestartConsole("Discord sign in was disabled"); });
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/signed out/i);
+    expect(screen.getByRole("dialog").textContent).toMatch(/unavailable for about a minute/);
+  });
+
   it("Restart now answers at once; Later answers later and Escape means Later", async () => {
     render(<ConsoleRestartHost />);
     let first: string | undefined; let second: string | undefined;
