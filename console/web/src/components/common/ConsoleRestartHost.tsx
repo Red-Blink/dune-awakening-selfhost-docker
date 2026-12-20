@@ -10,6 +10,17 @@ type Me = { allowedActions?: string[]; consoleRestartPending?: { since: string; 
 const POLL_MS = 30_000;
 const DISMISSED_KEY = "console-restart-banner-dismissed";
 const NOTE_MS = 10_000;
+// The reason comes from the server (or the panel that asked) as English text. The sentences
+// below are whole literals so the translation catalog sees them; an unknown reason is shown as sent.
+function reasonText(reason: string): string {
+  switch (reason) {
+    case "Discord sign in was disabled": return "Discord sign in was disabled.";
+    case "Discord sign in was enabled": return "Discord sign in was enabled.";
+    case "The Discord connection was removed": return "The Discord connection was removed.";
+    case "Discord sign in setup was finished": return "Discord sign in setup was finished.";
+    default: return /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  }
+}
 const readDismissed = () => { try { return window.sessionStorage.getItem(DISMISSED_KEY); } catch { return null; } };
 
 // The one restart window and the restart-pending banner (#1786). Mounted once,
@@ -19,7 +30,8 @@ const readDismissed = () => { try { return window.sessionStorage.getItem(DISMISS
 export function ConsoleRestartHost() {
   const offer = useSyncExternalStore(subscribeRestartWindow, currentRestartOffer);
   const pending = useSyncExternalStore(subscribeRestartWindow, currentRestartPending);
-  const [canRestart, setCanRestart] = useState(false);
+  // null until the first answer: the banner does not claim a restart is impossible before it knows.
+  const [canRestart, setCanRestart] = useState<boolean | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState("");
   const [seconds, setSeconds] = useState(RESTART_COUNTDOWN_SECONDS);
@@ -60,7 +72,7 @@ export function ConsoleRestartHost() {
   useEffect(() => {
     if (!offer) return undefined;
     setSeconds(RESTART_COUNTDOWN_SECONDS);
-    const timer = window.setInterval(() => setSeconds((left) => left - 1), 1000);
+    const timer = window.setInterval(() => setSeconds((left) => Math.max(left - 1, 0)), 1000);
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") settleRestartOffer("later"); };
     window.addEventListener("keydown", onKey);
     return () => { window.clearInterval(timer); window.removeEventListener("keydown", onKey); };
@@ -95,7 +107,8 @@ export function ConsoleRestartHost() {
 
   return <>
     {pending && !offer && dismissedSince !== pending.since && <div className="console-restart-banner" role="status">
-      <span><strong>Console restart pending.</strong> {pending.reason}. Restart the Console to apply it. Everyone is signed out for about a minute; game servers are not affected.</span>
+      <span><strong>Console restart pending.</strong> {reasonText(pending.reason)} Restart the Console to apply it. Everyone is signed out for about a minute; game servers are not affected.</span>
+      {!canRestart && !pending.restartToken && canRestart !== null && <span>This session cannot restart the Console. Run dune console restart on the server.</span>}
       {(canRestart || pending.restartToken) && <button type="button" disabled={restarting} onClick={() => { void restartFromBanner(); }}>{restarting ? "Restarting..." : "Restart now"}</button>}
       <button type="button" disabled={restarting} onClick={dismissBanner}>Dismiss</button>
       {error && <span className="error" role="alert">{error}</span>}
@@ -106,8 +119,8 @@ export function ConsoleRestartHost() {
     {offer && <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => settleRestartOffer("later")}>
       <section className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="console-restart-title" aria-describedby="console-restart-message" onMouseDown={(event) => event.stopPropagation()}>
         <div className="confirm-modal-title"><h3 id="console-restart-title">Console restart needed</h3></div>
-        <p id="console-restart-message">{offer.reason}. The Console must restart to apply it. Everyone is signed out for about a minute; game servers are not affected.</p>
-        <p aria-live="polite">{`Restarting in ${Math.max(seconds, 0)} s`}</p>
+        <p id="console-restart-message">{reasonText(offer.reason)} The Console must restart to apply it. Everyone is signed out for about a minute; game servers are not affected.</p>
+        <p aria-live="polite">{`Restarting in ${seconds} s`}</p>
         <div className="confirm-modal-actions">
           <button type="button" onClick={() => settleRestartOffer("later")}>Later</button>
           <button type="button" className="success" onClick={() => settleRestartOffer("now")}>Restart now</button>

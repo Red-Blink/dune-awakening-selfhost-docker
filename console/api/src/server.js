@@ -1667,21 +1667,32 @@ async function handleApi(req, res) {
     // Unauthenticated, so bounded like a bad API key: per address, counting failures
     // only, and the failure audit row is written once per window, not per attempt.
     const attemptKey = `restart-token:${remoteIpOf(req) || "unknown"}`;
-    const gate = restartTokenFailureLimiter.check(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
-    if (!gate.allowed) {
-      if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:throttled`)) {
-        audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token", throttled: true, afterFailures: RESTART_TOKEN_FAILURES_PER_MINUTE });
-      }
-      return json(res, 429, { error: "Too many failed restart attempts. Try again shortly." }, { "retry-after": String(gate.retryAfterSeconds) });
-    }
-    const issuedTo = consoleRestartTokens.consume(req.headers["x-console-restart-token"]);
+    const presented = req.headers["x-console-restart-token"];
+    const issuedTo = consoleRestartTokens.peek(presented);
     if (issuedTo) {
-      audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, via: "restart-token", issuedTo });
-      return consoleRestartResponse(res);
+      // A valid token is never held back by the failure limiter: someone else's wrong
+      // guesses from a shared address must not lock out the owner who holds the token.
+      // It is spent only when a restart really starts; when none can start (no
+      // Compose project) or one is already running, it stays valid for a retry.
+      const outcome = scheduleConsoleRestart(config.port);
+      if (outcome === "scheduled") consoleRestartTokens.consume(presented);
+      audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: outcome !== "unavailable", via: "restart-token", issuedTo, outcome });
+      return consoleRestartReply(res, outcome);
     }
-    restartTokenFailureLimiter.record(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+    // Not the live token. A signed-in caller with settings:write is decided by the
+    // session route below (the banner always sends the token it stored); that is not a
+    // failed guess and is never limited here. Only a caller with no usable session is
+    // refused, and only these count towards the per-address limit.
     const fallbackSession = auth.readSession(req);
     if (!fallbackSession || !evaluate(fallbackSession, "settings:write")) {
+      const gate = restartTokenFailureLimiter.check(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+      if (!gate.allowed) {
+        if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:throttled`)) {
+          audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token", throttled: true, afterFailures: RESTART_TOKEN_FAILURES_PER_MINUTE });
+        }
+        return json(res, 429, { error: "Too many failed restart attempts. Try again shortly." }, { "retry-after": String(gate.retryAfterSeconds) });
+      }
+      restartTokenFailureLimiter.record(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
       if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:invalid`)) {
         audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token" });
       }
@@ -1782,8 +1793,8 @@ async function handleApi(req, res) {
   if (path === "/api/setup/discord-restart" && req.method === "POST") {
     // Reuses the same self-recreate the web-port change uses (a detached helper
     // container rebuilds and brings this one back), so an operator can finish
-    // Discord setup without touching the host. Owner-only via the setup:write
-    // gate above.
+    // Discord setup without touching the host. Guarded by
+    // the settings:write gate above (the owner tier by default).
     audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, ...({ tier: session.tier || "owner" }) });
     return consoleRestartResponse(res);
   }
@@ -5239,9 +5250,8 @@ function scheduleConsoleRestart(port) {
   return "scheduled";
 }
 
-// Starts the restart for a route that has already authorized it, and says what happened.
-function consoleRestartResponse(res) {
-  const outcome = scheduleConsoleRestart(config.port);
+// Says what happened when a route that has already authorized a restart tried to start it.
+function consoleRestartReply(res, outcome) {
   if (outcome === "unavailable") {
     return json(res, 409, { error: "This installation cannot restart the Console from the browser (its Compose project name is not set). Restart it on the host with: dune console restart" });
   }
@@ -5252,6 +5262,11 @@ function consoleRestartResponse(res) {
       ? "A Console restart is already in progress. This page will reconnect when the new Console is ready."
       : "Rebuilding the Console. This page will reconnect when the new Console is ready."
   });
+}
+
+// Starts the restart for a session route that has already authorized it.
+function consoleRestartResponse(res) {
+  return consoleRestartReply(res, scheduleConsoleRestart(config.port));
 }
 
 function assertWebPortAvailable(port) {

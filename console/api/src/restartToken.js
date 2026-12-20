@@ -26,13 +26,18 @@ export function createRestartTokens({ ttlMs = CONSOLE_RESTART_TOKEN_TTL_MS, now 
     // A change that is pending but whose actor may not ask for the restart: nobody
     // holds a token, and an earlier one no longer works either.
     revoke: clear,
-    // Spends the token. Returns who it was issued to when valid, otherwise null.
-    consume(value) {
+    // Who the token was issued to when `value` is the live token, otherwise null.
+    // Does not spend it: a caller that could not start the restart leaves it valid.
+    peek(value) {
       if (!hash || now() > expiresAt) return null;
       const given = createHash("sha256").update(String(value || "")).digest();
       if (!timingSafeEqual(given, hash)) return null;
-      const who = issuedTo || { tier: "unknown" };
-      clear();
+      return issuedTo || { tier: "unknown" };
+    },
+    // Spends the token. Returns who it was issued to when valid, otherwise null.
+    consume(value) {
+      const who = this.peek(value);
+      if (who) clear();
       return who;
     },
     outstanding() { return Boolean(hash) && now() <= expiresAt; },
