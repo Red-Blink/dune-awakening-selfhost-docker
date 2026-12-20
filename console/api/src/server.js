@@ -1735,7 +1735,7 @@ async function handleApi(req, res) {
     }
     // Let through on the 60 s grace while Discord could not answer: leave a row (no tokens), noted at most once a minute per session.
     if (live.graced && shouldNoteWriteGraced(session.id)) {
-      audit(config, req, "auth.session.write-graced", { ok: true, tier: session.tier, action: actionForRoute(path, req.method) || null });
+      audit(config, sanitizedUrl(req, path), "auth.session.write-graced", { ok: true, tier: session.tier, action: actionForRoute(path, req.method) || null });
     }
   }
 
