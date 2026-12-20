@@ -40,7 +40,7 @@ const HOST_CHANGES = {
   "the second-factor flag": [{}, { CONSOLE_TOTP_ENABLED: "1" }],
   "the Discord client id": [{}, { DISCORD_OAUTH_CLIENT_ID: "123456789012345678" }],
   "the Discord role mapping": [{ DISCORD_CONSOLE_ADMIN_ROLE_IDS: "400000000000000002" }, { DISCORD_CONSOLE_ADMIN_ROLE_IDS: "400000000000000009" }],
-  "the Discord second-factor requirement": [{}, { DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none" }],
+  "the Discord second-factor requirement": [{ DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none" }, { DISCORD_OAUTH_REQUIRE_MFA_TIERS: "owner,admin" }],
   "the admin password": [{}, { ADMIN_PASSWORD: "a-different-generation-password" }]
 };
 for (const [name, [first, second]] of Object.entries(HOST_CHANGES)) {
