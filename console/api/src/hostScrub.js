@@ -105,8 +105,9 @@ const UNC_PATH = new RegExp(`(?<![\\w\\\\])\\\\\\\\${WINDOWS_SEG}+`, "g");
 const QUOTED_PATH = /(["'`])(?:\/|~\/|\.{1,2}[/\\]|[A-Za-z]:[\\/]|\\\\)[^"'`\n]{0,512}\1/g;
 
 export function hideHostDetails(text) {
-  return redact(String(text ?? ""))
-    .replace(URL_ANY, (url) => `${url.slice(0, url.indexOf("://") + 3)}${HIDDEN}`)
+  // URLs first: redact() rewrites a "token=..." in a query, and the result must
+  // not cut the URL short.
+  return redact(String(text ?? "").replace(URL_ANY, (url) => `${url.slice(0, url.indexOf("://") + 3)}${HIDDEN}`))
     .replace(QUOTED_PATH, (match) => `${match[0]}${HIDDEN}${match[0]}`)
     .replace(EMAIL, HIDDEN)
     .replace(UNC_PATH, HIDDEN)
