@@ -208,3 +208,40 @@ test("behind a trusted proxy the row carries the forwarded client address next t
   assert.equal(row.client, "198.51.100.7");
   assert.ok(row.remote);
 });
+
+// #1821 review: a refusal row used to store the raw request URL, query string included
+// (attacker-controlled, up to 16 KB). Like every other row it stores the path only.
+test("a refused write stores the path without the query string", async (t) => {
+  const { root, port } = await plainConsole(t);
+  const query = "x=" + "A".repeat(4000) + "&token=should-not-be-stored";
+  const res = await api(port, `/api/setup/write-config?${query}`, { body: {} });
+  assert.equal(res.status, 401);
+  const owner = await login(port, { password: PASSWORD });
+  const badCsrf = await api(port, `/api/setup/write-config?${query}`, { cookie: owner.cookie, csrf: "wrong", body: {} });
+  assert.equal(badCsrf.status, 403);
+  const refused = rowsFor(root, "request.refused");
+  assert.ok(refused.length >= 2, JSON.stringify(refused));
+  for (const row of refused) {
+    assert.equal(row.path, "/api/setup/write-config", "path only");
+    assert.ok(!JSON.stringify(row).includes("should-not-be-stored"), "no query value in the row");
+  }
+  const text = readFileSync(auditLogPath(root), "utf8");
+  assert.ok(!text.includes("AAAAAAAAAA"), "the 4000-character query is not in the audit file");
+});
+
+// After merging with the known-browser limiter: a blocked known browser is its own bucket, so its
+// 429 is audited on its own, not held back because the shared address bucket was noted first.
+test("a blocked known browser and a blocked address each leave their own rate_limited row", async (t) => {
+  const { root, port } = await plainConsole(t);
+  const signIn = await fetch(`http://127.0.0.1:${port}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: PASSWORD }) });
+  assert.equal(signIn.status, 200);
+  const device = `asc_device=${cookieFrom(signIn, "asc_device")}`;
+  const attempt = (password, cookie = "") => fetch(`http://127.0.0.1:${port}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify({ password }) });
+  let last;
+  for (let i = 0; i < 10; i += 1) last = await attempt(`stranger-${i}`);
+  assert.equal(last.status, 429, "the address is blocked");
+  for (let i = 0; i < 10; i += 1) last = await attempt(`device-${i}`, device);
+  assert.equal(last.status, 429, "the known browser is blocked on its own");
+  const blocked = rowsFor(root, "auth.login", (r) => r.detail?.reason === "rate_limited");
+  assert.equal(blocked.length, 2, "one row for the address bucket and one for the device bucket");
+});
