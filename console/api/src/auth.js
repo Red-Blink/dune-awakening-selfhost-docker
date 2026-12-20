@@ -463,6 +463,7 @@ export function json(res, status, body, headers = {}) {
         vary: "Accept-Encoding",
         ...headers
       }));
+      // host-view: choke (this is json(): bodyForHostView above)
       res.end(compressed);
       return;
     }
@@ -473,11 +474,13 @@ export function json(res, status, body, headers = {}) {
         "content-encoding": "gzip",
         vary: "Accept-Encoding",
         ...headers
+      // host-view: choke (json(): bodyForHostView above)
       }));
       res.end(compressed);
       return;
     }
   }
+  // host-view: choke (json(): bodyForHostView above)
   res.writeHead(status, withSecurityHeaders({ "content-type": "application/json; charset=utf-8", ...headers }));
   res.end(payload);
 }

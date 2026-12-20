@@ -94,6 +94,7 @@ export function createConsoleHttps({ repoRoot, host = "127.0.0.1", port, run = o
     relay = createServer((incoming, response) => {
       if (incoming.url === `/.well-known/dune-console-https/${challenge}`) {
         response.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
+        // host-view: fixed (ACME challenge)
         response.end(challenge); return;
       }
       const headers = { ...incoming.headers };
@@ -107,8 +108,10 @@ export function createConsoleHttps({ repoRoot, host = "127.0.0.1", port, run = o
         const outgoing = { ...result.headers };
         for (const name of HOP_HEADERS) delete outgoing[name];
         if (outgoing["set-cookie"]) outgoing["set-cookie"] = outgoing["set-cookie"].map((cookie) => /;\s*secure(?:;|$)/i.test(cookie) ? cookie : `${cookie}; Secure`);
+        // host-view: proxy (the console response, already scrubbed per session by json())
         response.writeHead(result.statusCode || 502, outgoing); result.pipe(response);
       });
+      // host-view: fixed (constant text)
       upstream.on("error", () => { if (!response.headersSent) response.writeHead(502); response.end("The Console is restarting. Try again shortly."); });
       incoming.on("aborted", () => upstream.destroy());
       response.on("close", () => upstream.destroy());

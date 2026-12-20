@@ -46,6 +46,7 @@ export async function serveAddonTestContent(req, res, ticket, target) {
     const html = readFileSync(target, "utf8");
     const doctype = /^\s*<!doctype\s+html\s*>/i.exec(html);
     res.writeHead(200, headers);
+    // host-view: static (addon test page)
     res.end(`<!doctype html>${DIAGNOSTICS}${doctype ? html.slice(doctype[0].length) : html}`);
     return;
   }
