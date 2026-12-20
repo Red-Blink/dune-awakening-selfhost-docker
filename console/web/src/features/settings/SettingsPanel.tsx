@@ -456,10 +456,10 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // stays disarmed while the page waits for the restart and reloads; it is
   // armed again only on a failure or a timeout.
   async function enableDiscordOAuth() {
-    const confirmed = await confirmAction(
-      "Discord sign in will be turned back on. The Console will restart and everyone will be signed out for about a minute. Game servers are not affected.",
-      { title: "Enable Discord Sign In?", confirmLabel: "Enable" }
-    );
+    // Says that a restart is needed, not that it happens at once: the restart window
+    // that follows (#1786) lets the owner choose Later, so this must not promise it.
+    const confirmMessage = "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.";
+    const confirmed = await confirmAction(confirmMessage, { title: "Enable Discord Sign In?", confirmLabel: "Enable" });
     if (!confirmed) return;
     setDiscordEnableSaving(true);
     setDiscordEnableResult({ status: "running", title: "Enabling Discord Sign In..." });
