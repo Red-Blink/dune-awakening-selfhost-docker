@@ -136,7 +136,7 @@ test("host paths of every shape are cut to the last name", () => {
 test("web paths, asset paths, dates, ports and versions are not host paths", () => {
   for (const text of [
     "GET /api/server/status 200", "open /assets/dune/logo.png", "/Game/Items/Weapons/Rifle.Rifle", "/addon-test-preview/0123456789abcdef/index.html", "redirect /auth/discord/callback",
-    "2026/12/19 10:15:30", "OK 7782/udp", "application/json", "and/or", "version 1.2.3", "https://example.com/some/long/path.html"
+    "2026/12/19 10:15:30", "OK 7782/udp", "application/json", "and/or", "version 1.2.3", "https://github.com/some/long/path.html"
   ]) assert.equal(scrubHostText(text), text);
 });
 
@@ -222,4 +222,17 @@ test("an install directory with pattern characters in its name matches only itse
   } finally {
     setHostRoots([]);
   }
+});
+
+// An adapter reply carries no session. The adapter route handler marks a reply built for an Owner
+// actor, and only that is passed raw; every other adapter body (unmarked) is scrubbed as non-Owner.
+test("a body marked as an Owner-actor adapter reply is passed raw; an unmarked one is scrubbed, whatever it claims", async () => {
+  const { markOwnerActor } = await import("../src/hostScrub.js");
+  const body = { ok: true, output: "listening on 192.168.77.88 in /home/canaryhost/runtime" };
+  assert.deepEqual(bodyForHostView(undefined, markOwnerActor(body)), body);
+  assert.equal(JSON.stringify(bodyForHostView(undefined, body)).includes("192.168.77.88"), false);
+  assert.equal(JSON.stringify(bodyForHostView({ tier: "admin" }, body)).includes("canaryhost/runtime"), false);
+  // A client cannot send the mark: it is a symbol, not text.
+  const forged = JSON.parse('{"ok":true,"output":"192.168.77.88","host-view: owner-actor":true}');
+  assert.equal(JSON.stringify(bodyForHostView(undefined, forged)).includes("192.168.77.88"), false);
 });
