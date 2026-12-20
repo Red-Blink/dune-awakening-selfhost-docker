@@ -455,3 +455,21 @@ test("a sweep and a write that arrive together share one Discord request", async
   assert.deepEqual(await writing, { ok: true });
   assert.equal(calls, 1);
 });
+
+// Risk pinned (#1781 review): a handoff that answers with a fault (a secret rotation, a clock
+// skew, a bad tier, a 401 or 404) is "the bot could not answer", so a removed user is not ended
+// by it. What bounds that: a change is refused while it lasts (503, fail closed), and the
+// session ends once staleGraceMs has passed without a good answer.
+test("a handoff fault keeps reads for at most staleGraceMs, and refuses every change meanwhile", async () => {
+  for (const reason of ["bad_signature", "stale_handoff", "invalid_tier", "http_401", "http_404"]) {
+    const { rev, sessions, r, advance, events } = rig({ staleGraceMs: 5 * 60 * 1000 });
+    r.resolveTier = async () => ({ tier: "", source: "handoff", reason });
+    advance(10000);
+    assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: false, reason: "unconfirmed" }, `${reason}: a change is refused`);
+    assert.ok(sessions.has("s1"), `${reason}: the session is kept inside the grace`);
+    advance(5 * 60 * 1000);
+    await rev.sweep();
+    assert.ok(!sessions.has("s1"), `${reason}: the session ends once the grace has passed`);
+    assert.deepEqual(events.at(-1), ["auth.session.revoked", "handoff_unreachable_grace_exceeded"], reason);
+  }
+});

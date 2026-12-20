@@ -71,6 +71,10 @@ export function createSessionRevalidator({
   // Anything that is not an explicit "no" from the bot: it could not answer, or the two sides
   // disagree about secrets, clocks, routes or payloads (a rotation or an old bot build), which
   // must not end sessions as if the role had been removed.
+  // A secret rotation or a clock skew shows up as bad_signature / stale_handoff on every session
+  // at once; ending them all on that would sign out everyone for an operator mistake. The cost is
+  // that a misconfigured or hostile handoff keeps a removed user's READS going for at most
+  // staleGraceMs; every change is refused meanwhile (confirmForWrite answers "unconfirmed").
   const handoffOutage = (reason) => ["unreachable", "malformed_response", "bad_signature", "stale_handoff", "invalid_tier"].includes(reason) || /^http_(401|404|429|5\d\d)$/.test(String(reason));
   // One strike per denial; two in a row revoke. Returns "kept" or the revoke result.
   const strike = (entry, held, reason) => {
@@ -82,6 +86,9 @@ export function createSessionRevalidator({
   // rejection, not a Discord outage) revokes at once instead of on the second check.
   // Used for owner and admin sessions in the sweep, and for every tier before a write.
   // One Discord round trip per session at a time: the sweep and a write that arrive together share it.
+  // Known window: a write that joins a check already in flight gets that check's answer, so a role
+  // removed after that check's lookups began is only seen by the next write (one round trip later,
+  // bounded by Discord's own request timeout; the next write starts a new check once this one ends).
   function checkShared(entry, options) {
     const held = tokens.get(entry.id);
     if (!held) return checkOne(entry, options);
