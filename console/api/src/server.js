@@ -9877,13 +9877,14 @@ function auditWriteRefusal(req, reason) {
   auditRefusal(req, "request.refused", reason, { status: 403 });
 }
 
-// Refusal rows an unauthenticated caller can trigger: one row per key and minute, at most 60
-// rows a minute in all, and whatever was held back is counted (`suppressed` on the next row for
+// Refusal rows: one row per key and minute, separate budgets for anonymous rows (an overall cap
+// and a per-address one) and identified rows (a session or known-browser principal, with an overall
+// and a per-principal cap), and whatever was held back is counted (`suppressed` on the next row for
 // the key, and a `request.refused.suppressed` summary row per minute), never silently dropped.
 const refusalAuditGate = createRefusalAuditGate();
 setInterval(() => {
   const held = refusalAuditGate.drain();
-  if (held.total > 0) audit(config, "/internal/refusal-audit", "request.refused.suppressed", { ok: false, count: held.total, byReason: held.byLabel });
+  if (held.total > 0) audit(config, "/internal/refusal-audit", "request.refused.suppressed", { ok: false, count: held.total, identified: held.identified, anonymous: held.anonymous, byReason: held.byLabel });
 }, 60 * 1000).unref();
 
 // One audit row for a refused request (#1792). `session` is the signed-in identity, when there is
@@ -9893,7 +9894,10 @@ setInterval(() => {
 function auditRefusal(req, action, reason, { path, session, status, bucket = "", extra = {} } = {}) {
   const who = session || req.authSession || null;
   const key = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}:${bucket}`;
-  const gate = refusalAuditGate.check(key, `${action}:${reason}`);
+  // Identified only by something a valid cookie proved: a session, or a known browser's / held
+  // session's own limiter bucket. Nothing the caller merely claims.
+  const principal = who ? `${who.userId ? "user" : "session"}:${who.userId || who.tier || "owner"}` : (/^(device|session):/.test(bucket) ? bucket : "");
+  const gate = refusalAuditGate.check(key, `${action}:${reason}`, { principal, address: remoteIpOf(req) || "" });
   if (!gate.write) return;
   const pathOnly = path || String(req.url || "").split("?")[0].slice(0, 300);
   audit(config, sanitizedUrl(req, pathOnly, who), action, { ok: false, reason, ...(status ? { status } : {}), ...(gate.suppressed ? { suppressed: gate.suppressed } : {}), ...extra });
