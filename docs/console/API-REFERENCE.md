@@ -1607,7 +1607,7 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 
 | Method | Route | Description | Capability |
 |--------|-------|-------------|------------|
-| POST | `/api/integrations/discord/players/link` | Link Discord to player. Limited per user, per user and character, and per character (429 `link_rate_limited` for the caller's own limit); every other outcome returns the same `pending` reply | `player-link:write` |
+| POST | `/api/integrations/discord/players/link` | Link Discord to player. Limited per user and per user and character, never per character across users (429 `link_rate_limited` for the caller's own limit); every other outcome returns the same `pending` reply | `player-link:write` |
 | POST | `/api/integrations/discord/players/link/verify` | Verify player link. After 5 wrong codes in 10 minutes a user gets 429 `verify_rate_limited` until the window passes (held in memory: a restart clears it; the code is 30 bits and lives 5 minutes); a correct code does not count | `player-link:write` |
 | POST | `/api/integrations/discord/players/unlink` | Unlink Discord from player | `player-link:write` |
 | POST | `/api/integrations/discord/players/me` | Get the linked player | `inventory:read` |

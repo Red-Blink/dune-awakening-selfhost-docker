@@ -108,7 +108,7 @@ The Player tier is not a zero-write tier any more (the old rule in the experimen
 `players/link` whispers a code in game to the online character named in `characterName`, so it is limited and answers uniformly:
 
 - Each Discord user may start 5 links per 10 minutes, whatever they name (every request counts). Over that the route returns 429 `link_rate_limited` with the wait in the message. This is the only refusal that is not uniform.
-- The same user can ask for the same character once per 30 seconds, and one character is whispered for at most 5 requests per 10 minutes across all users.
+- The same user can ask for the same character once per 30 seconds and at most 3 times per 10 minutes. There is no cap per character across users, because one that other users can fill would let them silence that character's own link request; several accounts can therefore whisper one character more than one account can (each is still limited as above).
 - Every other outcome returns the same body, `{ ok: true, pending: true, expiresInSeconds: 300, message }`: the character was whispered, or does not exist, matches several characters, is offline, has no active Funcom identity, was throttled, or the whisper could not be delivered (that last case is recorded in the audit log for the operator). The reply never names the character and never lists candidates. A user whose character did not receive a code simply waits out the five minutes and tries again; the bot should word its message the same way (for example "If that character is online, a code was sent in game").
 - Several users can have a pending request for the same character at the same time; each code only verifies for the user it was made for.
 

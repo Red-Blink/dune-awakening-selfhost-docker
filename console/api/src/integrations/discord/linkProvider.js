@@ -65,9 +65,12 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
   if (!userTurn.allowed) {
     throw policyError("link_rate_limited", `Too many link requests. Try again in ${minutesText(userTurn.retryAfterMs)}.`, 429);
   }
-  // Per-character limits, checked on the typed name before anything is looked up.
-  if (!throttles.pair.take(`${discordUserId}\u0000name:${nameKey}`).allowed) return linkAcceptedReply();
-  if (!throttles.target.take(`name:${nameKey}`).allowed) return linkAcceptedReply();
+  // Per-character limits, checked on the typed name before anything is looked
+  // up. Keyed by requester and character, never by character alone, so one user
+  // cannot use up another's turn (see linkThrottle.js).
+  const nameCell = `${discordUserId}\u0000name:${nameKey}`;
+  if (!throttles.pair.take(nameCell).allowed) return linkAcceptedReply();
+  if (!throttles.burst.take(nameCell).allowed) return linkAcceptedReply();
 
   const matches = await resolvePlayerByName(db, trimmedName);
   if (matches.length !== 1) return linkAcceptedReply();
@@ -76,8 +79,9 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
 
   // The same limits on the resolved character, so a different spelling of the
   // same name does not get around them.
-  if (!throttles.pair.take(`${discordUserId}\u0000id:${player.player_controller_id}`).allowed) return linkAcceptedReply();
-  if (!throttles.target.take(`id:${player.player_controller_id}`).allowed) return linkAcceptedReply();
+  const idCell = `${discordUserId}\u0000id:${player.player_controller_id}`;
+  if (!throttles.pair.take(idCell).allowed) return linkAcceptedReply();
+  if (!throttles.burst.take(idCell).allowed) return linkAcceptedReply();
 
   let code = "";
   const expires = expiresAtMinutes(CODE_EXPIRY_MINUTES);
@@ -127,20 +131,29 @@ export async function verifyPlayerLinkProvider(db, { discordUserId, code }, depe
     throw policyError("invalid_request", "code is required.");
   }
 
-  // A user who has failed a few checks waits for the window to pass; the pending
-  // request is left alone while they do.
+  // Every check is counted before it is made, so checks in flight together
+  // cannot get past the limit; a correct code is given back below. A user who
+  // has used the limit up waits for the window to pass; the pending request is
+  // left alone while they do.
   const throttles = dependencies.throttles || defaultLinkThrottles;
-  const failures = throttles.verify.peek(String(discordUserId));
-  if (!failures.allowed) {
-    throw policyError("verify_rate_limited", `Too many wrong codes. Try again in ${minutesText(failures.retryAfterMs)}.`, 429);
+  const userKey = String(discordUserId);
+  const turn = throttles.verify.take(userKey);
+  if (!turn.allowed) {
+    throw policyError("verify_rate_limited", `Too many wrong codes. Try again in ${minutesText(turn.retryAfterMs)}.`, 429);
   }
 
-  const pending = await consumePendingLink(db, discordUserId, String(code).trim().toUpperCase());
+  let pending;
+  try {
+    pending = await consumePendingLink(db, discordUserId, String(code).trim().toUpperCase());
+  } catch (error) {
+    throttles.verify.refund(userKey);
+    throw error;
+  }
 
   if (!pending) {
-    throttles.verify.take(String(discordUserId));
     return { ok: false, error: "Invalid or expired verification code. Use /dune player link <character> to generate a new one." };
   }
+  throttles.verify.refund(userKey);
 
   await discordPlayerLink(db, discordUserId, pending.player_controller_id);
   const linked = await getLinkedPlayer(db, discordUserId);

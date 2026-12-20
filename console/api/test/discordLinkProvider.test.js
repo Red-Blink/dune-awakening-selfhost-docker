@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { linkPlayerProvider, verifyPlayerLinkProvider, whoamiProvider, requireLinkedPlayer } from "../src/integrations/discord/linkProvider.js";
 import { discordPlayerLink } from "../src/duneDb.js";
-import { createLinkThrottles, LINK_PAIR_WINDOW_MS, LINK_TARGET_LIMIT, LINK_USER_LIMIT, LINK_USER_WINDOW_MS, LINK_VERIFY_FAILURE_LIMIT, LINK_VERIFY_WINDOW_MS } from "../src/integrations/discord/linkThrottle.js";
+import { createLinkThrottles, LINK_PAIR_WINDOW_MS, LINK_USER_LIMIT, LINK_USER_WINDOW_MS, LINK_VERIFY_FAILURE_LIMIT, LINK_VERIFY_WINDOW_MS } from "../src/integrations/discord/linkThrottle.js";
 
 function createLinkDb(playerOverrides = {}) {
   const state = {
@@ -211,19 +211,6 @@ test("the same user cannot whisper the same character twice in a row, even spell
   clock += LINK_PAIR_WINDOW_MS + 1;
   await linkPlayerProvider(db, {}, { discordUserId: "u1", characterName: "Chani" }, options);
   assert.equal(whispers.length, 2);
-});
-
-test("one character is whispered a bounded number of times across all users, with no sign to the caller", async () => {
-  const throttles = createLinkThrottles({ now: () => 9_000_000 });
-  const whispers = [];
-  const replies = [];
-  for (let i = 0; i < LINK_TARGET_LIMIT + 4; i += 1) {
-    replies.push(await linkPlayerProvider(createLinkDb(), {}, { discordUserId: `user-${i}`, characterName: "Chani" }, deps({
-      throttles, publishWhisper: async (_c, fields) => { whispers.push(fields); }
-    })));
-  }
-  assert.equal(whispers.length, LINK_TARGET_LIMIT);
-  for (const reply of replies) assert.deepEqual(reply, replies[0]);
 });
 
 test("linking never removes a character's existing Discord owner", async () => {
