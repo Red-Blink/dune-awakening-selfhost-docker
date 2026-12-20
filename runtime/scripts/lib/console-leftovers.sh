@@ -40,8 +40,12 @@ CONSOLE_IMAGE_REPO="${CONSOLE_IMAGE_REPO:-redblink-dune-docker-console}"
 # docker failed) is named on stderr and skipped, never silently. Returns 2 (nothing
 # printed) when the container list cannot be read, so a caller never mistakes
 # "docker failed" for "no leftovers".
+# Third argument "1": the port is only a guess (8088, nothing in the environment or .env named
+# one). Another container may then be configured with the same port for another purpose, so a
+# port match also needs it to be this Console's: image repository CONSOLE_IMAGE_REPO, compose
+# service label equal to the live name, or the live name plus "-".
 console_other_containers() {
-  local live="$1" port="${2:-}" name state image info id policy autorm role svc tok cport suffix match listing
+  local live="$1" port="${2:-}" guessed="${3:-0}" name state image info id policy autorm role svc tok cport suffix match listing
   listing="$(docker ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)" || return 2
   while IFS='|' read -r name state image; do
     [ -n "$name" ] && [ "$name" != "$live" ] || continue
@@ -62,6 +66,12 @@ console_other_containers() {
     match=0
     if [ -n "$port" ] && [ "$cport" = "$port" ]; then
       match=1
+      if [ "$guessed" = 1 ]; then
+        match=0
+        case "$image" in "$CONSOLE_IMAGE_REPO"|"$CONSOLE_IMAGE_REPO":*|"$live"|"$live":*) match=1 ;; esac
+        [ "$svc" = "$live" ] && match=1
+        [ "${name#"$live"-}" != "$name" ] && match=1
+      fi
     elif [ -z "$cport" ] && [ "${name#"$live"-}" != "$name" ] && [ "$svc" = "$live" ]; then
       suffix="${name#"$live"-}"
       case "$suffix" in
@@ -87,8 +97,8 @@ console_other_containers() {
 # container list cannot be read, so the caller must not go on. A container that
 # disappears meanwhile (a helper that finished) is not an error.
 console_quiesce_leftovers() {
-  local live="$1" port="${2:-}" name state image policy failed=0 others
-  if ! others="$(console_other_containers "$live" "$port")"; then
+  local live="$1" port="${2:-}" guessed="${3:-0}" name state image policy failed=0 others
+  if ! others="$(console_other_containers "$live" "$port" "$guessed")"; then
     echo "Refusing to replace the Console: the list of containers could not be read ('docker ps' failed), so a leftover copy that would take the web port cannot be ruled out." >&2
     return 1
   fi
@@ -142,15 +152,17 @@ console_expected_build_id() {
 # Prints the body of /api/health?build=<expected> from the first reachable address,
 # or nothing. The route answers {"ok":true,"match":true|false} and never names a
 # build id (it is unauthenticated); an older build ignores the query and answers
-# without "match".
+# without "match". The marker header tells the Console this is the restart script's own
+# check, which has a rate-limit bucket of its own (a flood of anonymous requests behind an
+# undeclared local proxy cannot use it up).
 console_health_body() {
   local port="$1" build="$3" host
   for host in 127.0.0.1 "${2:-}"; do
     [ -n "$host" ] || continue
     if command -v curl >/dev/null 2>&1; then
-      curl -fsS --max-time 3 "http://$host:$port/api/health?build=$build" 2>/dev/null && return 0
+      curl -fsS --max-time 3 -H 'x-dune-restart-check: 1' "http://$host:$port/api/health?build=$build" 2>/dev/null && return 0
     elif command -v wget >/dev/null 2>&1; then
-      wget -qO- --timeout=3 "http://$host:$port/api/health?build=$build" 2>/dev/null && return 0
+      wget -qO- --timeout=3 --header='x-dune-restart-check: 1' "http://$host:$port/api/health?build=$build" 2>/dev/null && return 0
     fi
   done
   return 1

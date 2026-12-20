@@ -407,6 +407,19 @@ const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_STA
 // hash of the public index.html, so a match answer reveals nothing a visitor cannot compute; this only bounds the work.
 const HEALTH_BUILD_CHECKS_PER_MINUTE = 120;
 const healthBuildLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Behind a local proxy the Console was not told about, every anonymous request carries the proxy's address, so a flood
+// shares the one bucket above with the restart script and could make its post-rebuild check fail falsely. The script
+// sends x-dune-restart-check from the host: a request with that header, from a loopback or private peer, and with none
+// of the headers a proxy adds, has a bucket of its own (same bound). A proxy that forwards the header but adds no
+// forwarding header of its own could still share that second bucket; it is not an authentication.
+const healthRestartCheckLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+const FORWARDING_HEADERS = ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "forwarded", "via", "cf-connecting-ip", "true-client-ip"];
+function isRestartScriptHealthCheck(req) {
+  if (req.headers["x-dune-restart-check"] !== "1") return false;
+  if (FORWARDING_HEADERS.some((name) => req.headers[name] !== undefined)) return false;
+  const peer = String(req.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+  return peer === "::1" || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(peer);
+}
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
 // AUTHENTICATED session: every requireFreshTier3Proof caller (password
 // rotation, recovery-code regeneration, TOTP enable/disable, Discord OAuth
@@ -1124,9 +1137,11 @@ async function handleApi(req, res) {
     const expected = url.searchParams.get("build");
     const body = { ok: true, app: config.appName };
     // Past the per-address bound the answer is the plain {ok:true}: liveness probes keep working, the comparison waits.
-    const healthKey = `health-build:${remoteIpOf(req) || "unknown"}`;
-    if (expected && healthBuildLimiter.check(healthKey).allowed) {
-      healthBuildLimiter.record(healthKey);
+    const ownCheck = isRestartScriptHealthCheck(req);
+    const healthLimiter = ownCheck ? healthRestartCheckLimiter : healthBuildLimiter;
+    const healthKey = ownCheck ? "health-build:restart-script" : `health-build:${remoteIpOf(req) || "unknown"}`;
+    if (expected && healthLimiter.check(healthKey).allowed) {
+      healthLimiter.record(healthKey);
       body.match = expected.length <= 64 && expected === readConsoleBuildId(config.staticDir, config.version);
     }
     return json(res, 200, body);

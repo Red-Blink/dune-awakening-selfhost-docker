@@ -1457,7 +1457,7 @@ rebuild_web_console_now() {
   local verify_port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}" verify_known=1
   [ -n "$verify_port" ] || verify_port="$(read_env_file_value ADMIN_BIND_PORT || true)"
   [ -n "$verify_port" ] || { verify_port=8088; verify_known=0; }
-  console_quiesce_leftovers "$service" "$verify_port" || return 1
+  console_quiesce_leftovers "$service" "$verify_port" "$((1 - verify_known))" || return 1
   docker rm -f "$service" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$web_compose_project" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT_DIR" docker compose -f docker-compose.web.yml up -d --force-recreate "$service"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi

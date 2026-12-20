@@ -41,6 +41,15 @@ detect_web_console_ip() {
   printf '%s' "${ip:-127.0.0.1}"
 }
 
+# Prints 1 when no port is named anywhere, so web_console_port is only the 8088 default.
+web_console_port_guessed() {
+  local port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
+  if [ -z "$port" ] && [ -f .env ]; then
+    port="$(awk -F= '/^(ADMIN_BIND_PORT|ADMIN_WEB_PORT)=/ {print $2; exit}' .env | tr -d '[:space:]"'\''' || true)"
+  fi
+  if [ -n "$port" ]; then printf 0; else printf 1; fi
+}
+
 web_console_port() {
   local port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   if [ -z "$port" ] && [ -f .env ]; then
@@ -135,7 +144,7 @@ restart_console() {
     }
   fi
   echo "Replacing Dune Docker Console container..."
-  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" || exit 1
+  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" "$(web_console_port_guessed)" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
@@ -160,7 +169,7 @@ reload_console() {
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."
-  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" || exit 1
+  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" "$(web_console_port_guessed)" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
@@ -173,7 +182,7 @@ status_console() {
   local others
   require_compose
   docker ps -a --filter "name=^/${WEB_SERVICE}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-  others="$(console_other_containers "$WEB_SERVICE" "$(web_console_port)")" || { echo "Could not list containers to look for a leftover Console copy ('docker ps' failed)." >&2; others=""; }
+  others="$(console_other_containers "$WEB_SERVICE" "$(web_console_port)" "$(web_console_port_guessed)")" || { echo "Could not list containers to look for a leftover Console copy ('docker ps' failed)." >&2; others=""; }
   printf '%s\n' "$others" | awk -F'|' 'NF >= 4 && ($4 != "no" || $2 == "running" || $2 == "restarting") { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
   print_url
 }
