@@ -183,7 +183,7 @@ console_health_body() {
 console_verify_answering_build() {
   local service="$1" port="$2" extra_host="${3:-}" rebuilt="${4:-0}" guessed="${5:-0}"
   local attempts="${DUNE_CONSOLE_VERIFY_ATTEMPTS:-45}" interval="${DUNE_CONSOLE_VERIFY_INTERVAL:-2}"
-  local tried=0 expected body answered=0 unknown=0 mismatch=0 holders guess_note=""
+  local tried=0 expected body answered=0 mismatch=0 holders guess_note=""
   [ "$guessed" = 1 ] && guess_note=" (no web port is configured, so $port is only the default and the answer may come from another service)"
   expected="$(console_expected_build_id "$service")"
   if [ -z "$expected" ]; then
@@ -199,7 +199,7 @@ console_verify_answering_build() {
           echo "Console on port $port is answering with the build just started (container $service)."
           return 0 ;;
         *'"match":false'*|*'"match": false'*) mismatch=1 ;;
-        *) unknown=1 ;;
+        *) ;;
       esac
     fi
     tried=$((tried + 1))
