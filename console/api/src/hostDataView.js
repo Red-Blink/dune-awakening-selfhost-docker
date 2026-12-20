@@ -95,8 +95,9 @@ export function sseFrameForViewer(session, frame) {
 // the text the Home page parses, with the host details already replaced by
 // bodyForHostView; the server's own address is not a field they need, so it is
 // null here rather than a notice in its place.
+// A missing session is treated as a non-Owner (it fails closed).
 export function staffServerStatusView(session, body) {
-  if (!session || seesHostDetails(session) || !body?.data?.summary || body.data.summary.serverIp == null) return body;
+  if (seesHostDetails(session) || !body?.data?.summary || body.data.summary.serverIp == null) return body;
   return { ...body, data: { ...body.data, summary: { ...body.data.summary, serverIp: null } } };
 }
 
@@ -106,11 +107,14 @@ const BACKUP_ROW_FIELDS = ["name", "backupName", "battlegroupId", "created", "cr
 
 // The backups list for a session: below the Owner the entries are reduced to the
 // fields above and the command text they were parsed from is left out. The page
-// reads `rows` and parses `stdout` only when there are none.
+// reads `rows` and parses `stdout` only when there are none. A missing session
+// is treated as a non-Owner. Every text field kept is scrubbed as well: `name`
+// is parsed as a bare file name (letters, digits, dot, dash, underscore), so it
+// cannot hold a path, but a name that looks like an address is hidden too.
 export function backupListForSession(session, body) {
-  if (!session || seesHostDetails(session) || !body) return body;
+  if (seesHostDetails(session) || !body) return body;
   const rows = Array.isArray(body.rows)
-    ? body.rows.map((row) => Object.fromEntries(BACKUP_ROW_FIELDS.filter((field) => row && field in row).map((field) => [field, row[field]])))
+    ? body.rows.map((row) => Object.fromEntries(BACKUP_ROW_FIELDS.filter((field) => row && field in row).map((field) => [field, typeof row[field] === "string" ? scrubHostText(row[field]) : row[field]])))
     : [];
   return { ...body, stdout: "", stderr: "", rows };
 }

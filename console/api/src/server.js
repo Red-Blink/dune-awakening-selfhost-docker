@@ -4159,7 +4159,7 @@ async function safeCommandJson(res, operation, payload = {}) {
 async function backupsListRoute(res) {
   const session = res.req?.authSession;
   const currentBattlegroupId = readCurrentBattlegroupId(config) || "Unknown";
-  if (config.mockMode) return json(res, 200, { ...mockCommand("backupList"), currentBattlegroupId, rows: [] });
+  if (config.mockMode) return json(res, 200, backupListForSession(session, { ...mockCommand("backupList"), currentBattlegroupId, rows: [] }));
   const result = await runDune(config, buildDuneArgs("backupList"));
   return json(res, 200, backupListForSession(session, { operation: "backupList", stdout: result.stdout, stderr: result.stderr, exitCode: result.code, currentBattlegroupId, rows: enrichBackupRows(config, parseBackupListRows(result.stdout)) }));
 }
