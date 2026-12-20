@@ -331,3 +331,12 @@ test("backup and dump file names are not host names", () => {
     for (const [view, out] of both(`2026-08-09 12:34 ${name}`)) assert.ok(out.includes(name), `${view}: ${out}`);
   }
 });
+
+test("a URL whose scheme names no network host keeps its first segment in the data view (an authenticator link)", () => {
+  const link = "otpauth://totp/Dune%20Docker%20Console:console-admin?secret=<redacted>";
+  assert.equal(scrubHostText(link), link);
+  assert.equal(scrubHostText("steam://run/12345"), "steam://run/12345");
+  assert.ok(!scrubHostText("see otpauth://totp/x?ip=203.0.113.9 now").includes("203.0.113.9"));
+  assert.ok(!scrubHostText("http://canary-panel.internal:8080/admin").includes("canary-panel"));
+  assert.ok(!scrubHostText("postgres://user:pw@db.internal:5432/dune").includes("db.internal"));
+});
