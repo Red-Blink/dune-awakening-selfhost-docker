@@ -34,7 +34,7 @@ import {
 import { broadcastProvider } from "./broadcastProvider.js";
 import { buildDuneArgs, runDockerLogs, runDune, validateServiceName } from "../../runner.js";
 import { sanitizeDiscordValue } from "./sanitize.js";
-import { infraOutputForTier } from "./infraView.js";
+import { infraOutputForTier, scrubTextForTier } from "./infraView.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
 
 const INFRA_OPERATIONS = Object.freeze({
@@ -416,7 +416,9 @@ export async function handleDiscordAdapterRoute({
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.LOGS_READ);
       const service = validateServiceName(body.service);
       const result = await dockerLogsRunner(service, { tail: 100, timeoutMs: 10000 });
-      const lines = sanitizeDiscordValue(`${result.stdout || ""}${result.stderr || ""}`)
+      // Log lines carry public and player addresses and host names: below the
+      // Owner they are scrubbed like the other raw views.
+      const lines = scrubTextForTier(sanitizeDiscordValue(`${result.stdout || ""}${result.stderr || ""}`), discordActorTier(actor, mapping))
         .split(/\r?\n/).filter(Boolean).slice(-50);
       return json(res, 200, { ok: true, service, lines });
     }
