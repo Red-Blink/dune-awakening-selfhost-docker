@@ -251,15 +251,11 @@ const ADAPTER_POST_ROUTES = [
 ].map((name) => `/api/integrations/discord/${name}`);
 const ADAPTER_GET_ROUTES = ["health", "catalog", "version", "backups/list"].map((name) => `/api/integrations/discord/${name}`);
 
-// Same known-leak shape as above; the adapter tier is `surface`.
-const ADAPTER_RAW = /\/(maintenance|map-state|servers|ports|db)$/;
-const KNOWN_ADAPTER_LEAKS = [
-  // #1776: /dune infra ports shows the private LAN address to the Player tier.
-  { surface: "player", cls: "lanIp", route: /\/ports$/, issue: 1776 },
-  { surface: "public", cls: "lanIp", route: /\/ports$/, issue: 1776 },
-  // #1801: maintenance, map-state, servers and db return raw command output.
-  ...["public", "player", "moderator", "admin"].flatMap((surface) => ["lanIp", "publicIp", "hostDir", "email"].map((cls) => ({ surface, cls, route: ADAPTER_RAW, issue: 1801 })))
-];
+// The adapter's #1776 (ports) and #1801 (maintenance, map-state, servers, db) leaks are fixed in this stack:
+// the adapter bodies go through the same deny-by-default scrub as every other body. The first run of this
+// matrix on the stack showed both known-leak checks failing "fixed", so the entries are gone and the
+// adapter tiers below are plain assertions.
+const KNOWN_ADAPTER_LEAKS = [];
 
 test("the Discord adapter commands return no canary the actor's tier should not see", options, async (t) => {
   await withIsolatedDatabase(t, { namePrefix: "leak_adapter", unavailableLabel: "the adapter leakage sweep" }, async (pool, database) => {
@@ -312,14 +308,6 @@ test("the Discord adapter commands return no canary the actor's tier should not 
           const open = leaks.filter((hit) => !KNOWN_ADAPTER_LEAKS.some((known) => known.surface === tier && known.cls === cls && known.route.test(hit.route)));
           await t.test(`adapter ${tier} sees no ${cls}`, () => {
             assert.deepEqual(open.map((hit) => `${hit.route} (${hit.status})`), []);
-          });
-        }
-        // The known leaks of each issue, one inverted check per actor tier and issue.
-        for (const issue of [...new Set(KNOWN_ADAPTER_LEAKS.filter((known) => known.surface === tier).map((known) => known.issue))]) {
-          const entries = KNOWN_ADAPTER_LEAKS.filter((known) => known.surface === tier && known.issue === issue);
-          const hits = found[tier].filter((hit) => hit.classes.some((cls) => entries.some((known) => known.cls === cls && known.route.test(hit.route))));
-          await knownLeak(t, `adapter ${tier} sees none of the host detail of the routes of #${issue}`, issue, () => {
-            assert.deepEqual(hits.map((hit) => `${hit.route} (${hit.status})`), []);
           });
         }
       }
