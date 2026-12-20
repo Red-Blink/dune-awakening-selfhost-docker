@@ -60,6 +60,20 @@ describe("ConsoleRestartHost (#1786)", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(screen.getByRole("status")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Restart now" })).toBeNull();
+    // Nothing here can restart it (no session with settings:write, no token): the banner says how it is done.
+    expect(screen.getByRole("status").textContent).toMatch(/Run dune console restart on the server/);
+  });
+
+  it("the banner does not claim the restart is impossible before the first poll has said what the session may do", async () => {
+    render(<ConsoleRestartHost />);
+    act(() => { setRestartPending({ since: "x", reason: "Discord sign in was enabled" }); });
+    expect(screen.getByRole("status").textContent).not.toMatch(/dune console restart/);
+  });
+
+  it("the banner shows a translated reason for the known reasons and keeps the sentence whole", async () => {
+    render(<ConsoleRestartHost />);
+    act(() => { setRestartPending({ since: "x", reason: "The Discord connection was removed", restartToken: "t" }); });
+    expect(screen.getByRole("status").textContent).toContain("The Discord connection was removed. Restart the Console to apply it.");
   });
 
   it("after Later with a token the banner stays on a signed-out page and restarts with the token", async () => {

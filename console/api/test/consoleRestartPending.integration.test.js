@@ -184,6 +184,44 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
     }, { mock: false });
   });
 
+  test("a valid token is not spent when the restart was already running: it can be used again", async () => {
+    await withConsole("restart-token-inflight", async ({ port, password, session }) => {
+      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      // A session restart takes the in-flight guard.
+      assert.equal((await api(port, "/api/setup/discord-restart", { cookie: session.cookie, csrf: session.csrf, body: {} })).status, 202);
+      for (let i = 0; i < 2; i += 1) {
+        const again = await restartWith(port, restartToken);
+        assert.equal(again.status, 202, `attempt ${i + 1}`);
+        assert.match((await again.json()).message, /already in progress/);
+      }
+    });
+  });
+
+  test("a valid token is not spent when the console cannot restart itself (409): it still answers 409, not 403", async () => {
+    await withConsole("restart-token-unavailable", async ({ port, password, session }) => {
+      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      for (let i = 0; i < 2; i += 1) {
+        const refused = await restartWith(port, restartToken);
+        assert.equal(refused.status, 409, `attempt ${i + 1}`);
+        assert.match((await refused.json()).error, /dune console restart/);
+      }
+    }, { mock: false });
+  });
+
+  test("wrong tokens from an address never block a valid token or a signed-in owner from that address", async () => {
+    await withConsole("restart-token-shared-address", async ({ port, password, session }) => {
+      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      const statuses = [];
+      for (let i = 0; i < 12; i += 1) statuses.push((await restartWith(port, `bad-${i}`)).status);
+      assert.equal(statuses.at(-1), 429, "the address is limited for callers with no usable proof");
+      // The holder of the real token, on the same address, still gets through.
+      assert.equal((await restartWith(port, restartToken)).status, 202);
+      // A signed-in owner whose banner sends a stale token is decided by the session, not the limiter.
+      const viaSession = await restartWith(port, "stale-token", session);
+      assert.equal(viaSession.status, 202);
+    });
+  });
+
   test("the restart token is issued only to an actor who may also call the restart route", () => {
     const source = readSource(new URL("../src/server.js", import.meta.url), "utf8");
     // Every issuing route passes its session, and the issuer checks settings:write (the restart route's own action).

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { extractUiPhrases, missingUiPhrases, collectUiContexts } from "./translation-catalog.mjs";
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 
@@ -33,4 +33,16 @@ test('source context preserves exact locations and static nearby labels without 
   const contexts=collectUiContexts(dir);
   assert.deepEqual(contexts['Admin Password'],[{file:'console/web/src/Settings.tsx',line:3,nearby:['Security','Save']}]);
   assert.ok(!JSON.stringify(contexts).includes('privateName'));
+});
+
+test("the restart window and banner text reaches the extractor as whole phrases (#1786)", () => {
+  const source = readFileSync(new URL("../src/components/common/ConsoleRestartHost.tsx", import.meta.url), "utf8");
+  const phrases = extractUiPhrases(source, "ConsoleRestartHost.tsx");
+  for (const value of [
+    "Restarting in {count0} s",
+    "Restart the Console to apply it. Everyone is signed out for about a minute; game servers are not affected.",
+    "The Console must restart to apply it. Everyone is signed out for about a minute; game servers are not affected.",
+    "Discord sign in was disabled.", "Discord sign in was enabled.", "The Discord connection was removed.", "Discord sign in setup was finished.",
+  ]) assert.ok(phrases.includes(value), value);
+  assert.ok(!phrases.some((phrase) => phrase.startsWith(".")), "no phrase starts with a full stop");
 });
