@@ -226,6 +226,8 @@ test("stripAddresses hides URL hosts and hostnames but keeps ports and ordinary 
   assert.equal(stripAddresses("http://[2001:db8::1]:8080/x"), "http://<hidden>:8080/x");
   assert.equal(stripAddresses("resolved db.internal.example.com ok"), "resolved <hidden> ok");
   assert.equal(stripAddresses("host.docker.internal:5432"), "<hidden>:5432");
+  // A contact address is the host-detail stripper's to hide, not this one's: its local part is not a host name.
+  assert.equal(stripAddresses("Contact: canary.person@example.invalid"), "Contact: canary.person@example.invalid");
   for (const kept of ["Overmap game 7777/udp", "dune-postgres is up", "see readme.md and run.sh", "Hagga_1 Current: always-on", "tick 10:20:30.123Z"]) {
     assert.equal(stripAddresses(kept), kept);
   }

@@ -47,7 +47,7 @@ const URL_HOST = /\b([a-z][a-z0-9+.-]{1,15}:\/\/)(?:[^\s/?#@]{0,256}@)?(?:\[[0-9
 // A dotted host name (db.internal.example.com). File names and versions are not
 // host names: the last label must be letters and not a common file extension.
 const LABEL = "[a-z0-9-]{1,63}";
-const HOSTNAME = new RegExp(`(?<![\\w@./-])${LABEL}(?:\\.${LABEL}){1,10}(?![a-z0-9-])`, "gi");
+const HOSTNAME = new RegExp(`(?<![\\w@./-])${LABEL}(?:\\.${LABEL}){1,10}(?![a-z0-9-])(?!@)`, "gi");
 const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "log", "md", "txt", "yml", "yaml", "sh", "py", "go", "rb",
   "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
   "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
