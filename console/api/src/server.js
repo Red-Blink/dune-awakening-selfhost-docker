@@ -510,6 +510,14 @@ function shouldNoteWriteRefusal(sessionId, at = Date.now()) {
   writeRefusalNotedAt.set(sessionId, at);
   return true;
 }
+const writeGracedNotedAt = new Map();
+function shouldNoteWriteGraced(sessionId, at = Date.now()) {
+  const last = writeGracedNotedAt.get(sessionId);
+  if (last !== undefined && at - last < 60 * 1000) return false;
+  if (writeGracedNotedAt.size > 500) writeGracedNotedAt.clear();
+  writeGracedNotedAt.set(sessionId, at);
+  return true;
+}
 function shouldNoteApiKeyAuthThrottle(failureKey, at = Date.now()) {
   const last = apiKeyAuthThrottleNotices.get(failureKey);
   if (last && at - last < API_KEY_AUTH_THROTTLE_WINDOW_MS) return false;
@@ -1724,6 +1732,10 @@ async function handleApi(req, res) {
         return json(res, 401, { error: "Your Discord roles no longer allow access to this console. Sign in again." });
       }
       return json(res, 503, { error: "The console could not confirm your Discord roles just now, so nothing was changed. Try again in a moment, or sign in with the console password." }, { "retry-after": "5" });
+    }
+    // Let through on the 60 s grace while Discord could not answer: leave a row (no tokens), noted at most once a minute per session.
+    if (live.graced && shouldNoteWriteGraced(session.id)) {
+      audit(config, req, "auth.session.write-graced", { ok: true, tier: session.tier, action: actionForRoute(path, req.method) || null });
     }
   }
 

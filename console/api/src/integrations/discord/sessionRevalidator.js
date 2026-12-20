@@ -119,8 +119,7 @@ export function createSessionRevalidator({
       // 401/403 can also be an IP ban or a missing scope, so it takes two in a row like any denial.
       if (isRevoked(error)) return strike(entry, held, "token_revoked");
       if (upstream(error) === 429) {
-        const wait = Number.isFinite(error.retryAfterMs) ? error.retryAfterMs : writeFreshMs;
-        held.retryAt = now() + Math.min(Math.max(wait, 0), retryAfterCapMs);
+        holdOff(held, error.retryAfterMs);
         logFault("discord_rate_limited", error, held.accessToken);
         return transient(entry, held, "discord_rate_limited");
       }
@@ -135,7 +134,14 @@ export function createSessionRevalidator({
       return transient(entry, held, "resolver_error");
     }
     if (!resolved?.tier) {
-      if (identity?.roleLookupFailed) return transient(entry, held, "role_lookup_failed"); // Discord outage, not a removed role
+      if (identity?.roleLookupFailed) {
+        // The member-roles call is the one most likely to be rate limited; its retry-after arrives on the identity.
+        if (identity.roleLookupRateLimited) {
+          holdOff(held, identity.roleLookupRetryAfterMs);
+          return transient(entry, held, "discord_rate_limited");
+        }
+        return transient(entry, held, "role_lookup_failed"); // Discord outage, not a removed role
+      }
       if (resolved?.source === "handoff" && handoffOutage(resolved.reason)) return transient(entry, held, "handoff_unreachable");
       const reason = resolved?.reason || "no_longer_authorized";
       return strict ? revoke(entry, reason) : strike(entry, held, reason);
@@ -148,6 +154,12 @@ export function createSessionRevalidator({
       audit("auth.session.tier-changed", { userId: entry.userId, from: entry.tier, to: resolved.tier });
     }
     return "ok";
+  }
+
+  // Do not ask Discord again for this session until it said we may (a missing retry-after counts as writeFreshMs).
+  function holdOff(held, retryAfterMs) {
+    const wait = Number.isFinite(retryAfterMs) ? retryAfterMs : writeFreshMs;
+    held.retryAt = now() + Math.min(Math.max(wait, 0), retryAfterCapMs);
   }
 
   // "transient": Discord (or the handoff) could not answer; nothing says the role is gone.
