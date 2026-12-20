@@ -289,17 +289,23 @@ above can still carry database or command text to these roles. Check a route
 before widening a moderator or player policy to include it.
 
 **Host details.** Many read routes return the output of the `dune` command as
-`stdout`, `stderr` and `exitCode`, next to the typed `data` parsed from it. Only
-the Owner's own session receives that text unchanged. Admin, Moderator, Player
-and an API key (a scoped credential, not the Owner) receive the same fields with
-IPv4 and IPv6 addresses replaced by `[address hidden]`, e-mail addresses by
-`[email hidden]`, and absolute host paths (the install directory, backup and
-data directories) cut to their last name. Loopback and "any" addresses stay. The
-fields, their order and the exit code do not change, so the pages that parse
-`stdout` keep working. The replacement is applied once, where every JSON
-response is written (`console/api/src/hostDataView.js`), so a route added later
-is covered. Rows read from the database (player and base lists, table views) are
-not rewritten.
+`stdout`, `stderr` and `exitCode`, next to the typed `data` parsed from it, and
+task results, log downloads and streams, and exports carry the same kind of
+text. Only the Owner's own session receives it unchanged. Admin, Moderator,
+Player, an API key (a scoped credential, not the Owner) and a request with no
+session receive every string (and every object key) of the body with IPv4 and
+IPv6 addresses replaced by `[address hidden]`, e-mail addresses by
+`[email hidden]`, and host paths (absolute, relative, Windows, home and the
+console's own directories) cut to their last name. Loopback and "any" addresses,
+the console's own web paths and game asset paths stay. This is deny by default:
+no field name decides whether a value is scrubbed, a value nested deeper than 24
+levels is replaced, and a missing session is treated as a non-Owner. The fields,
+their order and the exit code do not change, so the pages that parse `stdout`
+keep working. The replacement is applied where every JSON response is written
+(`console/api/src/hostDataView.js`), and the paths that write a body some other
+way (log download and stream, task stream, JSON and CSV attachments) call the
+same module; `test/responseChoke.test.js` fails for a new write that does not say
+which way it is covered.
 
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own

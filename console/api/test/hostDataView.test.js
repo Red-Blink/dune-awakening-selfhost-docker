@@ -135,7 +135,7 @@ test("host paths of every shape are cut to the last name", () => {
 
 test("web paths, asset paths, dates, ports and versions are not host paths", () => {
   for (const text of [
-    "GET /api/server/status 200", "open /assets/dune/logo.png", "/Game/Items/Weapons/Rifle.Rifle", "redirect /auth/discord/callback",
+    "GET /api/server/status 200", "open /assets/dune/logo.png", "/Game/Items/Weapons/Rifle.Rifle", "/addon-test-preview/0123456789abcdef/index.html", "redirect /auth/discord/callback",
     "2026/12/19 10:15:30", "OK 7782/udp", "application/json", "and/or", "version 1.2.3", "https://example.com/some/long/path.html"
   ]) assert.equal(scrubHostText(text), text);
 });

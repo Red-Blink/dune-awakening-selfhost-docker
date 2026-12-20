@@ -54,7 +54,7 @@ const SEG_STOP = "\\s\"'`<>|,;()\\[\\]{}";
 const INNER_SEGMENT = `[^/\\\\\\n\\r"'\`<>|;()\\[\\]{}]{0,120}[^/\\\\${SEG_STOP}]`;
 const LAST_SEGMENT = `[^${SEG_STOP}]*`;
 // Web paths of the console and game asset paths are not host paths.
-const NOT_HOST_PATH = "(?!(?:api|assets|auth|static|Game|Script|Engine)(?:/|$))";
+const NOT_HOST_PATH = "(?!(?:api|assets|auth|static|addon-test-preview|Game|Script|Engine)(?:/|$))";
 // Roots that are host paths even as a single segment ("/dune", "/proc").
 const SINGLE_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage|dune|backup|backups|app|proc|sys|dev|bin|sbin|lib|lib64|boot|snap|nix|workspace|work|code|runtime|docker|games|steam|secrets|scripts";
 const POSIX_PATH = new RegExp(
