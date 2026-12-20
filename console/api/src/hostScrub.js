@@ -337,14 +337,17 @@ const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\
 //     is HIDDEN, unless it is a known file (the last label is in FILE_EXTENSIONS), a
 //     version ("v1.2.beta": at least two numbers, then a release word such as beta or
 //     final; "163.com" and "360.cn" are hosts), or (data view) the value of a name field;
-//   - a last label that is also a real top-level domain ("ai", "app", "dev", "example",
-//     "local", "test", "info", "co", and the file types "pl", "rs", "md", "sh", "py", "cc",
-//     "so", "zip", "mov", "tf", "mk", "pm", "properties", "pid", "map", "java", "data"...)
-//     is a file only as "name.ext" with a known file name or its stem (FILE_BASENAMES:
-//     "Dockerfile.dev", ".env.example", "config.local", "package.info", "main.rs",
-//     "run.sh", "backup-2026-12-01.zip"), never alone ("mysite.dev", "srv.local",
-//     "mc.example.pl", "play.md", "nas.sh", "box.zip" are hidden). The cost: "notes.md" or
-//     "nas.sh" in free text shows "[address hidden]" below the Owner; a host that shows is a leak;
+//   - a last label that is a host suffix in daily use or names an environment ("ai", "app", "dev", "example",
+//     "local", "test", "info", "co", "default", "production", "staging", "development", "core"...) is a file only
+//     as one of the FULL names listed in FILE_FULL_NAMES ("Dockerfile.dev", ".env.example", "config.local",
+//     "package.info", ".env.production", "docker-compose.override"): "backup-nas.local", "main-pc.local",
+//     "build1.dev", "deploy.dev", "redis.default" and "db.production" are hosts, whatever the first word is;
+//   - a last label that is a file type and also a top-level domain ("pl", "rs", "md", "sh", "py", "cc", "so", "zip",
+//     "mov", "tf", "mk", "pm", "properties", "pid", "map", "java", "data"...) is a file only as "name.ext" with a
+//     known file name ("main.rs", "run.sh", "backup.zip"), or for zip, save and data a known stem with a date or a
+//     number ("backup-2026-12-01.zip", "save_3.zip"); never alone ("mc.example.pl", "play.md", "nas.sh", "box.zip"
+//     are hidden). The cost: "notes.md" or "nas.sh" in free text shows "[address hidden]" below the Owner;
+//     a host that shows is a leak;
 //   - names with digits or "-" in the last label ("v1.2.3", "x.k8s") are not host names here.
 // What it costs, stated plainly: free text and object keys that carry a name like
 // "Sand.Walker.me", "Foo.app", "Spice.Co", "player.id", "config.name" or "Rifle.Rifle" show
@@ -353,10 +356,11 @@ const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\
 // fields below: name, displayName, guildName, characterName and the like, by key), and only for a
 // value that is not otherwise an address, a path, a URL or an e-mail address (those are still
 // cut). Game asset paths ("/Game/...", "/Script/...", "/Engine/...": Package.Object) stay in
-// the data view. A name glued to "_" ("p.character_name") is a column or field path, not a
-// host, and stays when it has two labels (data view only; the adapter hides it).
+// the data view. A name glued to "_" is a column or field path, not a host, when its last label is a
+// field word ("item.is_active") or its first is a one-letter table alias ("p.character_name"); "db.corp_net"
+// is hidden (data view only; the adapter hides all of them). A game asset ends at ":" and "=".
 // Adding a file type: add it to FILE_EXTENSIONS; a word that is also a top-level domain
-// (check the IANA list) goes to AMBIGUOUS_EXTENSIONS instead, and its usual file names to FILE_BASENAMES.
+// (check the IANA list) goes to FILE_TYPE_TLDS instead (or HOST_SUFFIXES for a host suffix), and its usual file names to FILE_BASENAMES.
 const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "jsonc", "log", "mdx", "txt", "yml", "yaml", "bash", "zsh", "pyc", "go", "rb", "cpp",
   "cxx", "hpp", "hxx", "cs", "kt", "kts", "hs", "ex", "exs", "vb", "hh", "el", "jl", "php", "swift", "scala", "lua", "vue", "svelte", "dylib", "conf", "cfg", "ini",
   "toml", "sql", "psql", "pgdump", "ddl", "db", "sqlite", "sqlite3", "wal", "shm", "lock", "sock", "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "psd", "svg",
@@ -364,22 +368,39 @@ const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json",
   "dll", "bin", "min", "class", "jar", "war", "pak", "ps1", "psm1", "psd1", "bat", "cmd", "pem", "key", "crt", "csr", "cer", "tmp", "temp", "out", "err", "diff",
   "patch", "service", "timer", "socket", "mount", "automount", "slice", "scope", "swap", "path", "backup", "dump", "sav", "old", "orig", "rej", "swp", "dat", "iso",
   "img", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "uasset", "umap", "ucas", "utoc", "bson", "tfstate", "hcl", "j2", "tpl", "tmpl", "erb", "ejs", "hbs",
-  "sample", "template", "dist", "default", "defaults", "override", "production", "development", "staging", "snap", "trace", "dmp", "core", "mp3", "mp4", "webm", "wav",
+  "sample", "template", "dist", "snap", "trace", "dmp", "mp3", "mp4", "webm", "wav",
   "ogg", "woff", "woff2", "ttf", "otf", "eot", "whl", "gem", "rpm", "deb", "msi", "dmg", "apk", "ipa", "pkg", "nupkg", "gradle", "cmake", "proto", "graphql", "gql",
   "wasm", "ipynb", "rst", "adoc", "tex", "bib"]);
-// Last labels that are also top-level domains (the file types among them: "pl", "rs", "md", "sh", "zip"...): files next to a
-// known file name or its stem, and hosts everywhere else.
-const AMBIGUOUS_EXTENSIONS = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co", "md", "sh", "fish", "py", "pl", "pm", "rs", "cc", "so", "properties",
-  "pid", "zip", "map", "java", "target", "save", "data", "tf", "prod", "mov", "mk"]);
+// Two kinds of last label are not a file by themselves.
+//   HOST_SUFFIXES: words a host ends in every day (local, dev, app, ai, co, info, test, example) and words that name an
+//   environment or a namespace ("redis.default", "db.production", "app.staging", "svc.core"). Only a full name listed in
+//   FILE_FULL_NAMES is a file: a generic first word ("backup", "main", "build", "deploy") does not make "backup-nas.local",
+//   "main-pc.local", "build1.dev" or "deploy.dev" a file.
+//   FILE_TYPE_TLDS: file types that are also top-level domains (pl, rs, md, sh, zip, cc, py, so, mov, tf, mk, pm...):
+//   a file next to a known file name ("main.rs", "run.sh"), or a known stem and a date or number for an archive
+//   ("backup-2026-12-01.zip", "save_3.zip"), and a host everywhere else.
+const HOST_SUFFIXES = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co", "default", "defaults", "override", "production", "development",
+  "staging", "core"]);
+const FILE_TYPE_TLDS = new Set(["md", "sh", "fish", "py", "pl", "pm", "rs", "cc", "so", "properties", "pid", "zip", "map", "java", "target", "save", "data", "tf",
+  "prod", "mov", "mk"]);
 const FILE_BASENAMES = new Set(["dockerfile", "makefile", "env", "config", "configuration", "settings", "appsettings", "application", "docker-compose", "compose",
   "package", "package-lock", "readme", "license", "changelog", "secrets", "gameusersettings", "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint",
   "prettier", "babel", "icon", "logo", "favicon", "main", "lib", "mod", "build", "index", "setup", "run", "start", "stop", "restart", "install", "uninstall",
   "update", "upgrade", "deploy", "entrypoint", "init", "boot", "backup", "restore", "save", "saves", "world", "dump", "snapshot", "release", "script", "bundle",
   "manifest", "contributing", "security", "notice", "authors", "user-engine"]);
-// A column or field path glued to "_" ("item.is_active") that is not a host: two labels in the data view.
+// Full names (two labels) that are files although the last label is a host suffix. A name not listed here is a host.
+const FILE_FULL_NAMES = new Set([
+  ...["dockerfile", "docker-compose", "compose", "env", "config", "settings", "appsettings", "secrets", "caddyfile", "gameusersettings", "application"]
+    .flatMap((name) => ["example", "local", "dev", "test"].map((suffix) => `${name}.${suffix}`)),
+  ...["env", "config", "settings", "appsettings", "application", "docker-compose", "compose", "secrets", "gameusersettings"]
+    .flatMap((name) => ["default", "defaults", "override", "production", "development", "staging"].map((suffix) => `${name}.${suffix}`)),
+  "package.info", "icon.ai", "logo.ai", "favicon.ai"
+]);
+// A column or field path glued to "_" that is not a host (data view): a field word as the last label ("item.is_active"),
+// or a one-letter table alias ("p.character_name"). "db.corp_net" is neither: it is hidden.
 const FIELD_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
 // Game asset paths ("/Game/Items/Rifle.Rifle"): Package.Object, not host names. Data view only.
-const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/(?![^\\s\"'`<>|,;()\\[\\]{}]{0,1024}\\.\\.)[^\\s\"'`<>|,;()\\[\\]{}]{0,1024}";
+const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/(?![^\\s\"'`<>|,;:=()\\[\\]{}]{0,1024}\\.\\.)[^\\s\"'`<>|,;:=()\\[\\]{}]{0,1024}";
 const HOSTNAME_OR_ASSET = new RegExp(`(${GAME_ASSET})|${HOSTNAME.source}`, "giu");
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
@@ -392,17 +413,27 @@ function isPublicHost(host) {
 
 const NOT_A_HOST_LAST = /^\p{L}{2,24}$/u;
 
-// The stem of a label is what comes before the first dash, underscore or digit
-// ("backup-2026-12-01" is "backup", "save_3" is "save", "web-01" is "web").
-const knownBasename = (label) => FILE_BASENAMES.has(label) || FILE_BASENAMES.has(label.split(/[-_0-9]/, 1)[0]);
+// A known file name, as it is written ("backup", "main"), or for an archive a known stem with a date or a number
+// ("backup-2026-12-01", "backup20261201", "save_3"). Anything else after the stem ("backup-nas", "main-pc", "build1")
+// is a name somebody chose, and a host looks like that.
+const ARCHIVE_LABEL = /^([a-z][a-z-]{0,30}?)[-_]?([0-9]{1,8}(?:[-_][0-9]{1,8}){0,5})$/;
+const ARCHIVE_LAST = new Set(["zip", "save", "data"]);
+function knownBasename(label, last) {
+  if (FILE_BASENAMES.has(label)) return true;
+  if (!ARCHIVE_LAST.has(last)) return false;
+  const match = ARCHIVE_LABEL.exec(label);
+  return match !== null && FILE_BASENAMES.has(match[1]);
+}
 
-// A file name: a known extension, or a top-level-domain word right after a known file name (two labels only).
-// Words a host is often called ("server", "game", "app", "test", "user") are not file names here.
+// A file name: a known extension, a listed full name, or a file-type word that is also a top-level domain right after a
+// known file name (two labels only). Words a host is often called ("server", "game", "app", "test", "user") are not file names here.
 function fileShaped(labels) {
   const last = labels[labels.length - 1];
   if (FILE_EXTENSIONS.has(last)) return true;
   // Only "name.ext": with three labels or more it is a host ("app.example.dev", "backup.nas.zip").
-  return AMBIGUOUS_EXTENSIONS.has(last) && labels.length === 2 && knownBasename(labels[0]);
+  if (labels.length !== 2) return false;
+  if (HOST_SUFFIXES.has(last)) return FILE_FULL_NAMES.has(labels.join("."));
+  return FILE_TYPE_TLDS.has(last) && knownBasename(labels[0], last);
 }
 
 // "v1.2.beta", "1.0.0.final": at least two numbers, then one release word. A single number in front
@@ -421,7 +452,7 @@ function hostnameHidden(token, view, next) {
   if (!NOT_A_HOST_LAST.test(last) && !last.startsWith("xn--")) return false;
   if (versionShaped(labels)) return false;
   // "p.character_name", "item.is_active": a field path that runs on into "_", not a host.
-  if (view.identifiers && next === "_" && (labels.length <= 2 || FIELD_WORDS.has(last))) return false;
+  if (view.identifiers && next === "_" && (FIELD_WORDS.has(last) || (labels.length === 2 && labels[0].length === 1))) return false;
   return !fileShaped(labels);
 }
 
@@ -483,7 +514,13 @@ function scrubUrl(url, view, steps) {
   if (!steps.addresses) return url;
   const { host, port, userinfo, tail } = splitAuthority(rest);
   const secrets = steps.details && view.secrets;
-  if (host && !userinfo && ((view.publicHosts && isPublicHost(host.toLowerCase())) || MARKERS.has(host))) return secrets ? redact(url) : url;
+  if (host && !userinfo && MARKERS.has(host)) return secrets ? redact(url) : url;
+  if (host && !userinfo && view.publicHosts && isPublicHost(host.toLowerCase())) {
+    // The host is the Console's own link target and stays; the query and the fragment are text like any other.
+    const cut = tail.search(/[?#]/);
+    const kept = cut < 0 ? url : url.slice(0, url.length - tail.length + cut) + scrubPlain(tail.slice(cut), view, steps);
+    return secrets ? redact(kept) : kept;
+  }
   // A file: URL names a path on the host: it is cut like any other path.
   const file = scheme.toLowerCase() === "file://";
   let keptTail = scrubPlain(tail, view, { details: file && steps.details, addresses: true });
