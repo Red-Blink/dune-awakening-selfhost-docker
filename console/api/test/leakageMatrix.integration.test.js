@@ -37,8 +37,9 @@ const DUMP = Boolean(process.env.LEAK_DUMP);
 // known leak whose fix is in a pull request this branch does not contain.
 // #1797, #1799 and #1800 are in this branch's stack and are asserted for real.
 const KNOWN_LEAKS = [
-  // #1802: the sign-in state route carries the host install directory and the bound host for every signed-in tier.
-  ...["admin", "moderator", "player"].flatMap((surface) => ["hostDir", "bindHost"].map((cls) => ({ surface, cls, route: /^\/api\/auth\/state$/, issue: 1802 })))
+  // #1802: the sign-in state route carries the bound host for every signed-in tier. (Its install
+  // directory is already dropped by #1800's every-body rule, which is in this branch.)
+  ...["admin", "moderator", "player"].map((surface) => ({ surface, cls: "bindHost", route: /^\/api\/auth\/state$/, issue: 1802 }))
 ];
 
 // A known leak: the assertion that the leak is absent, run inverted. It passes
@@ -170,10 +171,14 @@ test("every tier and an API key read no canary it should not see", options, asyn
         const { text } = await getText(`${console_.base}/api/auth/state`);
         assert.doesNotMatch(text, /instanceId|"version"|buildId/);
       });
-      // #1785 (its own pull request): signed-out sign-in error pages describe the configuration and the admin steps.
-      await knownLeak(t, "a signed-out sign-in error page names no configuration or admin step", 1785, async () => {
-        const { text } = await getText(`${console_.base}/api/auth/discord/callback?code=x&state=bad`);
-        assert.doesNotMatch(text, /admin password|console logs|Settings|role ID/i);
+      // #1785 (its own pull request): a failed sign-in page tells a visitor to use the admin password and echoes the error value.
+      await knownLeak(t, "a signed-out sign-in error page names no administrator step and echoes no query value", 1785, async () => {
+        const start = await fetch(`${console_.base}/api/auth/discord/start`, { redirect: "manual" });
+        const stateCookie = start.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.includes("discord_oauth_state="));
+        const state = new URL(start.headers.get("location")).searchParams.get("state");
+        const { text } = await getText(`${console_.base}/api/auth/discord/callback?error=server_error_marker77&state=${encodeURIComponent(state)}`, { headers: { cookie: stateCookie } });
+        assert.ok(text.length > 100 && /Reference|Back To Console|Discord/i.test(text), "the page was not served");
+        assert.doesNotMatch(text, /admin password|console logs|role ID|marker77/i);
       });
       // #1802 (its own pull request): what each tier's config object holds on the sign-in state route.
       const stateConfig = {};
@@ -185,8 +190,11 @@ test("every tier and an API key read no canary it should not see", options, asyn
         if (tier === "admin") adminSession = session;
         stateConfig[tier] = JSON.parse((await getText(`${console_.base}/api/auth/state`, { headers: { cookie: session.cookie } })).text).config;
       }
-      await knownLeak(t, "the sign-in state config has no install directory or bound host for Admin, Moderator or Player", 1802, async () => {
-        for (const tier of ["admin", "moderator", "player"]) for (const key of ["repoRoot", "host"]) assert.equal(key in stateConfig[tier], false, `${tier} has ${key}`);
+      await t.test("the sign-in state config has no install directory for Admin, Moderator or Player", () => {
+        for (const tier of ["admin", "moderator", "player"]) assert.equal("repoRoot" in stateConfig[tier], false, `${tier} has repoRoot`);
+      });
+      await knownLeak(t, "the sign-in state config has no bound host for Admin, Moderator or Player", 1802, async () => {
+        for (const tier of ["admin", "moderator", "player"]) assert.equal("host" in stateConfig[tier], false, `${tier} has host`);
       });
       await knownLeak(t, "the sign-in state config has no port numbers for a Player", 1802, async () => {
         for (const key of ["port", "ports"]) assert.equal(key in stateConfig.player, false, `player has ${key}`);

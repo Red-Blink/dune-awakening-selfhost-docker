@@ -66,7 +66,8 @@ export function detectors(tempDir) {
     ipv6: new RegExp(escape(CANARY.ipv6)),
     mappedIp: new RegExp(escape(CANARY.mappedIp)),
     // The console is started bound to 127.0.0.1 (discordConsole.js): the config's `host` key.
-    bindHost: /"host"\s*:\s*"127\.0\.0\.1"/,
+    // Matched inside the config object (it starts with the app name): other bodies have a `host` column of their own.
+    bindHost: /"appName"[\s\S]{0,2000}?"host"\s*:\s*"127\.0\.0\.1"/,
     token: new RegExp(escape(CANARY.token)),
     clientSecret: new RegExp(escape(CANARY.clientSecret)),
     email: new RegExp(escape(CANARY.email)),
