@@ -664,12 +664,12 @@ they moved to a lower role they are demoted straight away.
 
 Every session carries a security generation number. The console moves it on, and a session from an older generation is refused and sent to the sign-in page, in two cases:
 
-- **Every start of the console.** A restart, an update or a rebuild ends all sessions, password and Discord alike. Sign in again afterwards. The audit log says why (`auth.sessions.ended`, reason `restart`, or `security_config_changed` when the settings below differed from the previous start, `first_start` for a new install).
-- **A security change made while the console runs.** Changing the admin password, enabling, replacing or disabling two-factor, and saving, disabling, re-enabling or forgetting Discord sign-in end every other session. The session that made the change stays signed in (an admin password change signs everyone out, the acting session included).
+- **Every start of the console.** A restart, an update (self-update included, since it restarts the console) or a rebuild ends all sessions, password and Discord alike. Sign in again afterwards. The audit log says why (`auth.sessions.ended`, reason `restart`, or `security_config_changed` when the settings below differed from the previous start, `first_start` for a new install).
+- **A security change made while the console runs.** Changing the admin password, enabling, replacing or disabling two-factor, and saving, disabling, re-enabling or forgetting Discord sign-in end every other session. The session that made the change stays signed in, but under a new session id and cookie: a copy of its old cookie stops working (an admin password change signs everyone out, the acting session included). The change is applied before the setting is saved, so if saving fails everyone, the acting session too, is signed out.
 
 The settings that count as security settings are the admin password, the session secret, the second-factor flag, and the Discord client id, client secret, redirect address, server, role mapping, second-factor requirement, owner allowlist and bot handoff. Editing any of them in `.env` on the host takes effect at the next start, which ends every session as above.
 
-The generation is kept in `runtime/generated/console-security-generation.json`. Deleting it is harmless: the next start still ends every session.
+The configuration fingerprint only decides which reason the audit row shows; the generation moves on every start regardless. The generation is kept in `runtime/generated/console-security-generation.json`. Deleting it is harmless: the next start still ends every session.
 
 ## Questions operators ask
 

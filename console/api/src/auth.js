@@ -62,8 +62,10 @@ export function createAuth(config) {
   // moves on every console start (a restart ends every session, password and Discord
   // alike) and whenever a security setting changes while the console runs
   // (bumpSecurityGeneration). It is kept in config.securityGenerationFile next to the
-  // fingerprint of the security-relevant configuration, so the start-up audit row can
-  // say whether the configuration changed. Without that file (unit tests that build
+  // fingerprint of the security-relevant configuration. The fingerprint is NOT part of
+  // enforcement: the generation already moves on every start, so a stored session never
+  // survives a restart whether or not the configuration changed. It only feeds the
+  // `reason` of the start-up audit row (restart or security_config_changed). Without that file (unit tests that build
   // createAuth directly) the generation stays 0 and sessions behave as before.
   const securityGenerationFile = config.securityGenerationFile ? String(config.securityGenerationFile) : "";
   let securityGeneration = 0;
@@ -374,14 +376,23 @@ export function createAuth(config) {
   }
 
   // A security setting changed while the console runs: every session ends, except the
-  // one that made the change (keepId), which is re-issued under the new generation so
-  // the operator is not locked out of their own change. Returns the ended session ids.
+  // one that made the change (keepId). That one is not left on its old id: it is moved
+  // to a NEW session id (and so a new cookie) under the new generation, and the old id
+  // is dead, so a copy of the old cookie taken before the change stops working. The
+  // csrf token is kept so the open page carries on. Returns the ended session ids and
+  // `kept` ({ oldId, id, cookie, expiresAt }) for the caller to set the new cookie.
   function bumpSecurityGeneration({ keepId = "" } = {}) {
     securityGeneration = nextGeneration(securityGeneration);
     const ended = [];
-    for (const [id, session] of sessions) {
+    let kept = null;
+    for (const [id, session] of [...sessions]) {
       if (id === keepId && !session.scope) {
+        const newId = randomBytes(32).toString("base64url");
+        sessions.delete(id);
+        session.id = newId;
         session.generation = securityGeneration;
+        sessions.set(newId, session);
+        kept = { oldId: id, id: newId, cookie: `${newId}.${sign(newId)}`, expiresAt: session.expiresAt };
         continue;
       }
       sessions.delete(id);
@@ -389,7 +400,7 @@ export function createAuth(config) {
     }
     writeSecurityGeneration();
     persistSessions(true);
-    return { generation: securityGeneration, ended };
+    return { generation: securityGeneration, ended, kept };
   }
 
   // Invalidate one session by id (enrollment completion, logout, rotation).
