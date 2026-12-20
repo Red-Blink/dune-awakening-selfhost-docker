@@ -3178,10 +3178,16 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.register", { ok: false, reason: "not_hosted_choice" });
       return json(res, 403, { error: "This console isn't configured for the hosted bot." });
     }
-    if (!botSettingsState.tokenConfigured) {
-      audit(config, req, "hosted-bot.register", { ok: false, reason: "no_adapter_token" });
-      return json(res, 400, { error: "Your console doesn't have an adapter token configured yet -- enable the adapter first." });
+    // One attempt at a time, shared with the auto-invite start: both enable the
+    // adapter, mint and share its token, and undo that when they fail, so a second
+    // request must not run while one is in progress (a double click, a second tab).
+    // Cleared when the response ends, whichever way this handler returns or throws.
+    if (hostedBotAutoInviteStartInFlight) {
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "already_starting" });
+      return json(res, 409, { error: "A connection attempt is already in progress. Try again in a moment." });
     }
+    hostedBotAutoInviteStartInFlight = true;
+    res.once("close", () => { hostedBotAutoInviteStartInFlight = false; });
     // The registration handle is consumed from its own HttpOnly cookie, set
     // by the callback route above -- never trusted from the request body,
     // so a caller cannot claim someone else's completed OAuth round-trip by
@@ -3215,8 +3221,43 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.register", { ok: false, reason: "guild_not_owned" });
       return json(res, 403, { error: "Could not verify you own that Discord server -- please try connecting again." });
     }
+    // The adapter is enabled, and its token minted, here: when the registration
+    // is made, not when "Hosted Bot" was picked in the wizard. Nothing is
+    // changed on the console by an attempt that never gets this far, and one
+    // that fails below is undone like the auto-invite start does.
+    const setup = { mintedToken: "", choiceChanged: false, previousChoice: botSettingsState.deploymentChoice };
+    const undoSetup = async (reason) => {
+      const reverted = await revertHostedBotSetup(config, setup);
+      if (reverted.disabled) audit(config, req, "settings.discord-bot.disabled", { reason });
+    };
+    if (!botSettingsState.tokenConfigured) {
+      let enabled;
+      try {
+        enabled = await applyDiscordBotEnableRequest(config, botSettingsState.roleIds, { deploymentChoice: "hosted", byHostedSetup: true });
+      } catch (error) {
+        res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
+        await undoSetup("register_enable_failed");
+        throw error;
+      }
+      if (enabled.tokenMinted) setup.mintedToken = enabled.token;
+      const { player, moderator, admin } = botSettingsState.roleIds;
+      audit(config, req, "settings.discord-bot.enable", { playerCount: player.length, moderatorCount: moderator.length, adminCount: admin.length, tokenMinted: enabled.tokenMinted });
+    }
     const adapterToken = readDiscordAdapterTokenForHostedBot(config);
-    await recordHostedBotTokenShared();
+    if (!adapterToken) {
+      res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "no_adapter_token" });
+      await undoSetup("register_no_adapter_token");
+      return json(res, 500, { error: "Could not prepare this console's adapter token." });
+    }
+    try {
+      await recordHostedBotTokenShared();
+    } catch (error) {
+      res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "token_share_not_recorded" });
+      await undoSetup("register_token_share_not_recorded");
+      throw error;
+    }
     let mentatResponse;
     try {
       // fetchJsonWithTimeoutAndRetry() keeps the request's abort bound alive

@@ -398,41 +398,42 @@ describe("DiscordBotSection", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("the-plaintext-token"));
   });
 
-  // Picking "Hosted bot" persists deploymentChoice AND silently mints the
-  // adapter token immediately (no separate step-3 "Enable" click for the
-  // hosted path at all -- step 3 is "Save & Restart" instead, see the
-  // dedicated test below), so /oauth/start's gate and /register's
-  // tokenConfigured precondition are both already satisfied by the time
-  // step 1's "Add bot to Discord" content renders.
-  it("persists the choice and silently mints the adapter token the moment Hosted bot is picked, with no restart or confirm dialog", async () => {
+  // Picking "Hosted bot" used to save the choice and enable the adapter with a
+  // freshly minted token before any connection existed, so an attempt that was
+  // abandoned or failed left an enabled adapter behind. Now nothing is written
+  // when it is picked: the console enables the adapter when a connection is
+  // started and puts that back when the attempt ends without a connection.
+  it("writes nothing on the console when Hosted bot is picked: no choice, no enable, no token", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
     mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
 
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/choice", { deploymentChoice: "hosted" }));
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
-      "/api/settings/discord-bot/enable",
-      expect.objectContaining({ deploymentChoice: "hosted", playerRoleIds: "", moderatorRoleIds: "", adminRoleIds: "" })
-    ));
-    // No confirm dialog and no restart countdown for this silent mint --
-    // unlike step 3's own Enable/Save & Restart actions.
-    expect(screen.queryByText(/will restart to apply this change/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Restart Now$/i })).toBeNull();
     await screen.findByText(/Add bot to Discord/i);
+    await act(async () => {});
+    expect(mockPost).not.toHaveBeenCalled();
+    // Connect Bot is usable at once: the console enables the adapter itself
+    // when the connection starts.
+    expect(screen.getByRole("button", { name: /^Connect Bot$/i })).not.toBeDisabled();
+    expect(screen.queryByText(/Setting up your console/i)).toBeNull();
+    // Locked until a bot is actually connected.
+    expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+    // The one-time token banner never appears for a token nobody was shown.
+    expect(screen.queryByText(/New Bot Token/i)).toBeNull();
   });
 
-  it("does not re-mint the token if Hosted bot is already configured (e.g. returning to step 1 via Change)", async () => {
-    mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: null } as never);
+  it("changes nothing on the console when Hosted bot is picked and the page is left", async () => {
+    mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
     mockPost.mockResolvedValue({ ok: true } as never);
-    render(<DiscordBotSection />);
+    const view = render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
-
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/choice", { deploymentChoice: "hosted" }));
     await screen.findByText(/Add bot to Discord/i);
-    expect(mockPost).not.toHaveBeenCalledWith("/api/settings/discord-bot/enable", expect.anything());
+    view.unmount();
+
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(mockApi.mock.calls.every(([path]) => path === "/api/settings/discord-bot")).toBe(true);
   });
 
   it("exposes wizard step 1's hosted/self-hosted buttons' initial unselected state to assistive tech via aria-pressed", async () => {
@@ -481,6 +482,10 @@ describe("DiscordBotSection", () => {
     await screen.findByText(/independently verified/i);
     fireEvent.click(screen.getByRole("button", { name: /^Connect$/i }));
     await waitFor(() => expect(window.location.href).toBe("/api/integrations/discord/hosted-bot/oauth/start"));
+    // The OAuth routes check the saved choice, which picking Hosted Bot no
+    // longer saves: Authorize records it, and only it, before leaving.
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/choice", { deploymentChoice: "hosted" });
     // @ts-expect-error -- test-only restoration, same reassignment pattern as above
     window.location = originalLocation;
   });
@@ -551,6 +556,29 @@ describe("DiscordBotSection", () => {
     expect(window.location.href).toBe("");
     expect(mockPost).not.toHaveBeenCalled();
 
+    // @ts-expect-error -- test-only restoration, same reassignment pattern as above
+    window.location = originalLocation;
+  });
+
+  it("stays on the page and says why when Authorize cannot record the hosted choice", async () => {
+    mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
+    mockPost.mockRejectedValue(new Error("Could not save the choice."));
+    const originalLocation = window.location;
+    // @ts-expect-error -- test-only reassignment
+    delete window.location;
+    // @ts-expect-error -- test-only reassignment
+    window.location = { ...originalLocation, href: "" };
+    render(<DiscordBotSection />);
+    await screen.findByText(/Which are you using/i);
+    fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
+    await screen.findByText(/Add bot to Discord/i);
+    fireEvent.click(screen.getByText(/Manual Connection/i));
+    fireEvent.click(screen.getByRole("button", { name: /^Authorize$/i }));
+    await screen.findByText(/independently verified/i);
+    fireEvent.click(screen.getByRole("button", { name: /^Connect$/i }));
+
+    await screen.findByText(/Could not save the choice/i);
+    expect(window.location.href).toBe("");
     // @ts-expect-error -- test-only restoration, same reassignment pattern as above
     window.location = originalLocation;
   });
@@ -671,6 +699,98 @@ describe("DiscordBotSection", () => {
 
     await waitFor(() => expect(screen.getByText(/Which are you using/i)).toBeInTheDocument(), { timeout: 5000 });
     expect(screen.queryByRole("button", { name: /Enable Bot/i })).toBeNull();
+  });
+
+  // The hosted bot service has no call that unregisters a server, so Disable
+  // Bot cannot tell it. The page says so, before and after, and names how to
+  // remove the bot.
+  describe("disabling a hosted bot", () => {
+    const enabledHosted = { enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotConnectedGuildName: "Fleetyard" };
+    const disabledState = { enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null };
+
+    it("tells the operator before and while the bot is enabled that the hosted service is not told", async () => {
+      mockApi.mockResolvedValue(enabledHosted as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.getByText(/no way to tell the hosted bot service/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      const dialog = await screen.findByText(/you'll go through setup again to re-enable it/i);
+      // Conditional: a hosted setup that was never invited has no bot in the server to remove.
+      expect(dialog.textContent).toMatch(/If the bot was added to your Discord server, it stays there until you remove it/);
+      expect(dialog.textContent).not.toMatch(/The bot stays in your Discord server/);
+      expect(dialog.textContent).toMatch(/Server Settings, then Integrations/);
+      expect(dialog.textContent).not.toMatch(/its record|keeps a record/i);
+    });
+
+    it("shows where the bot still is after a hosted bot was disabled, without calling the hosted service", async () => {
+      mockApi
+        .mockResolvedValueOnce(enabledHosted as never)
+        .mockResolvedValue(disabledState as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      await screen.findByText(/you'll go through setup again to re-enable it/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+
+      await screen.findByText(/The bot is disabled on this console\. This console has no way to tell the hosted bot service/i);
+      expect(screen.getByText(/If the bot was added to your Discord server, it is still there/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/and the bot is still in your Discord server/i);
+      // The page claims only what the console knows: no word on what the hosted service keeps.
+      expect(document.body.textContent).not.toMatch(/its record|keeps a record/i);
+      // Only the console's own disable call went out; there is no call for the
+      // hosted service to receive.
+      expect(mockPost.mock.calls.map(([path]) => path)).toEqual(["/api/settings/discord-bot/disable"]);
+    });
+
+    it("does not claim the bot is in the Discord server when a hosted setup was never connected to one", async () => {
+      mockApi.mockResolvedValue({ ...enabledHosted, hostedBotConnectedGuildName: null } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.getByText(/If the bot was added to your Discord server, it stays there/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/The bot stays in your Discord server/);
+    });
+
+    it("says nothing about the hosted service when a self-hosted bot is disabled", async () => {
+      mockApi
+        .mockResolvedValueOnce({ ...enabledHosted, deploymentChoice: "self-hosted", hostedBotConnectedGuildName: null } as never)
+        .mockResolvedValue(disabledState as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.queryByText(/no way to tell the hosted bot service/i)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      const dialog = await screen.findByText(/you'll go through setup again to re-enable it/i);
+      expect(dialog.textContent).not.toMatch(/hosted bot service/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+
+      await screen.findByText(/Which are you using/i);
+      expect(screen.queryByText(/If the bot was added to your Discord server/i)).toBeNull();
+    });
+
+    it("drops the notice once a new connection is started", async () => {
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      mockApi
+        .mockResolvedValueOnce(enabledHosted as never)
+        .mockResolvedValue(disabledState as never);
+      mockPost.mockImplementation((path: string) => {
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
+        return Promise.resolve({ ok: true });
+      });
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      await screen.findByText(/you'll go through setup again to re-enable it/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+      await screen.findByText(/The bot is disabled on this console/i);
+
+      fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Connect Bot$/i }));
+
+      await screen.findByRole("button", { name: /Connecting…/i });
+      expect(screen.queryByText(/The bot is disabled on this console/i)).toBeNull();
+    });
   });
 
   it("says that connecting shares the bot token, and that the token was replaced after switching to Self Hosted", async () => {
@@ -1552,8 +1672,8 @@ describe("DiscordBotSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
 
     // Step 3 for the hosted path: "Save Roles" (updateRoleIds), not
-    // "Enable Bot" -- the adapter was already silently
-    // enabled back in step 1.
+    // "Enable Bot" -- the adapter was enabled when the
+    // connection in step 1 was made.
     const finishButton = await screen.findByRole("button", { name: /^Save Roles$/i });
     expect(screen.queryByRole("button", { name: /Enable Bot/i })).toBeNull();
     fireEvent.click(finishButton);
