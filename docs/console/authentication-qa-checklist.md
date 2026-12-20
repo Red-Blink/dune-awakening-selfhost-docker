@@ -576,7 +576,7 @@ Needs: an install with Discord OAuth already fully configured and active (T26 do
 1. Settings → Discord → Discord Sign In (active) → **Disable Discord Sign In** (opens *Pause Discord Access*), enter the admin password, click **Disable Discord Sign In** and confirm.
 
 **Expected**
-- The console restarts (own progress state shown: "Disabling Discord Sign In..." then "Rebuilding Console..."). After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false` signed out, and `discordOAuthDisabled: true` to a signed-in session.
+- A window says the Console must restart, counts down 10 seconds, and offers **Restart now** and **Later**. At zero, or with **Restart now**, the console restarts (own progress state shown: "Disabling Discord Sign In..." then "Rebuilding Console..."). With **Later** a *Console restart pending* banner stays instead. The change ends every Discord session, so if the page is reloaded before the restart the sign-in is gone and the banner cannot restart the Console: run `dune console restart` on the server. After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false` signed out, and `discordOAuthDisabled: true` to a signed-in session.
 2. Sign in with the admin password. Settings → Discord → Discord Sign In.
 
 **Expected**
