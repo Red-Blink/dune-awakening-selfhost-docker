@@ -404,6 +404,8 @@ export function loadConfig() {
     generatedDir,
     secretsDir,
     sessionStoreFile: resolve(generatedDir, "sessions.json"),
+    // Security generation: moves on every start and on a security change, ending every session issued before it.
+    securityGenerationFile: resolve(generatedDir, "console-security-generation.json"),
     apiKeysFile: resolve(secretsDir, "api-keys.json"),
     auditLog: resolve(generatedDir, "web-admin-audit.jsonl"),
     restartHistoryFile: resolve(generatedDir, "restart-history.jsonl"),

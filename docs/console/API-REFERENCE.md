@@ -68,6 +68,11 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 An API key refused by its scopes gets `403` with `{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "<action>"}`. A path with no action gets `403` with `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`. Refusals and rate-limit responses are audited; see [API Keys: Refused requests](api-keys.md#refused-requests).
 
+Refused writes, sign-in blocks and logouts are audited too (`web-admin-audit.jsonl`). A failed sign-in is always `auth.login` with `ok: false` and a `reason` (`bad_password`, `rate_limited`, `totp_*`). A write refused for a missing session, a bad CSRF token, a missing permission or the admin-change limit is `request.refused` with `reason` and `status`. `auth.logout` names the signed-in `principal`. Every row carries `remote` (the connecting address) and, behind a trusted proxy, `client` (the forwarded address); refusal rows are written once per client, reason and minute, with separate budgets so that an attacker with many source addresses cannot hide a signed-in person's refusal: anonymous rows (no session, no known browser) are capped at 60 a minute in all and 5 a minute per address (an IPv6 /64 counts as one address), and identified rows (a valid session or known browser) at 60 a minute in all and 10 a minute per principal; a repeat row carries `suppressed` (how many were held back since the previous row), and a `request.refused.suppressed` row once a minute says how many more were held back by a cap, split into `identified` and `anonymous`. A refusal row stores the request path only, never the query string. Rows never hold a code, password or token.
+
+**Changed action name:** a failed sign-in used to be `auth.login-failed`; it is now `auth.login` with `ok: false` and `reason: bad_password`. External alert or fail2ban rules that match `auth.login-failed` must match `auth.login` rows with `ok: false` instead.
+
+
 ---
 
 ## Server Operations

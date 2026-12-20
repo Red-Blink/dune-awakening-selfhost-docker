@@ -569,6 +569,12 @@ Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for th
 **Expected**
 - **Fixed as a direct result of this UAT pass (was a real bug before this fix):** the section shows the calm **"Discord Sign-In" (active)** summary, never **"Set up Discord sign-in"** / a big **"Continue with Discord"** primary button — that combination previously read as broken or unconfigured for an integration that was demonstrably working. A **"Sign in with Discord to update server or role mapping"** link and **"Change application credentials"** remain available for reconfiguration.
 
+### T41 · A restart signs out every admin, including during self-update
+1. Sign in as the owner (password) in one browser and as an admin (Discord) in a second browser. Run `dune console restart`, or start a self-update that restarts the console.
+
+**Expected**
+- After the console is back, both browsers are sent to the sign-in page. A restart ends every session, password and Discord alike, and so does a self-update, because it restarts the console. Signing in again works. The audit log has an `auth.sessions.ended` row with reason `restart` (or `security_config_changed` when a security setting in `.env` also changed).
+
 ## Results
 
 | Case | Result | Evidence / exact text seen | Notes |

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure } from "../src/integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure, startPromptFor, oauthInteractiveCookie, clearOAuthInteractiveCookie, OAUTH_INTERACTIVE_COOKIE } from "../src/integrations/discord/oauth.js";
 import { requiredMfaTiers } from "../src/integrations/discord/roleTiers.js";
 
 function jsonResponse(payload, status = 200) {
@@ -480,4 +480,24 @@ test("mfa gate default: owner and admin once a home guild or the console authent
   assert.deepEqual(requiredMfaTiers("none", { ...home, totpEnabled: true }), []);
   assert.deepEqual(requiredMfaTiers(" None ", home), []);
   assert.deepEqual(requiredMfaTiers("moderator", home), ["moderator"], "a listed value is taken as written");
+});
+
+// ---- #1778: let the visitor choose the Discord account ----
+test("startPromptFor: silent by default, consent when asked (?interactive=1) or right after a console sign-out", () => {
+  const url = (q = "") => new URL(`http://x/api/auth/discord/start${q}`);
+  assert.deepEqual(startPromptFor(url(), new Map()), { prompt: "none", interactive: false, afterLogout: false });
+  assert.deepEqual(startPromptFor(url("?interactive=1"), new Map()), { prompt: "consent", interactive: true, afterLogout: false });
+  assert.deepEqual(startPromptFor(url("?setup=1&interactive=1"), new Map()), { prompt: "consent", interactive: true, afterLogout: false });
+  assert.deepEqual(startPromptFor(url(), new Map([[OAUTH_INTERACTIVE_COOKIE, "1"]])), { prompt: "consent", interactive: true, afterLogout: true });
+  assert.equal(startPromptFor(url("?interactive=0"), new Map([[OAUTH_INTERACTIVE_COOKIE, ""]])).prompt, "none");
+  assert.match(buildAuthorizeUrl({ clientId: "c", redirectUri: "https://x/cb", state: "s", codeChallenge: "ch", prompt: "consent" }), /[?&]prompt=consent(&|$)/);
+});
+
+test("interactive marker cookie is HttpOnly, scoped to /start, short-lived, and cleared with Max-Age=0", () => {
+  const set = oauthInteractiveCookie();
+  assert.match(set, /^discord_oauth_interactive=1; /);
+  assert.match(set, /HttpOnly/); assert.match(set, /Path=\/api\/auth\/discord\/start/); assert.match(set, /Max-Age=900/);
+  assert.doesNotMatch(set, /Secure/);
+  assert.match(oauthInteractiveCookie({ secure: true }), /; Secure$/);
+  assert.match(clearOAuthInteractiveCookie(), /Max-Age=0/);
 });

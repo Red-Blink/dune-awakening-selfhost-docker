@@ -179,6 +179,41 @@ API-key records show no address for such requests, and their per-address limits
 are shared by all visitors. If you need an address allowlist, use your own
 reverse proxy as above, or the [encrypted API](encrypted-api.md) container.
 
+### A plain router port forward (no proxy)
+
+With a plain port forward the console sees every visitor, inside your network or
+not, from the router's address, and there is no `X-Forwarded-For` header to
+trust, so `CONSOLE_TRUSTED_PROXY_IPS` cannot help. Everyone shares one limit
+bucket. To keep strangers from locking you out:
+
+- The console marks a browser that has signed in with the admin password with a
+  signed cookie (`asc_device`, HttpOnly, SameSite=Strict, sign-in routes only, 30
+  days). Sign-in attempts from that browser, or from a browser that holds an admin
+  password session, are counted on their own: other people's bad passwords cannot
+  block it. The cookie grants nothing and is not a credential; it only chooses
+  which limit bucket an attempt is counted in. It is tied to the console's
+  security generation: a restart (an update included), an admin password change
+  and any other security change retire it, and so does changing the session
+  secret. The next password sign-in sets a new one, so after an update the first
+  sign-in is counted in the shared bucket again.
+- The cookie is only marked `Secure` when the console uses secure cookies
+  (`ADMIN_SECURE_COOKIES=1`, which ships off; see below). On a
+  plain-HTTP install with secure cookies off it travels over HTTP like the session
+  cookie does, so someone who can read that traffic could copy it. It grants no
+  access, only its own eight failures per 15 minutes (see below).
+- Everyone else stays in the shared bucket: 8 failed attempts per address and 32 in
+  total per 15 minutes, as before, so guessing stays bounded. A browser that has
+  never signed in (a new phone) can still be blocked by a stranger's failures for up
+  to 15 minutes; sign in with Discord, which has its own limit, wait, or put a proxy
+  in front.
+- A known browser is limited to 8 failures per 15 minutes itself, so a stolen cookie
+  does not allow more guesses than an address does.
+- Discord sign-in is never blocked by password failures and a Discord session does
+  not change the password limit.
+
+The best fix is still a reverse proxy in front of the console with its address in
+`CONSOLE_TRUSTED_PROXY_IPS`, so each visitor has an address of their own.
+
 ## Discord sign-in requires HTTPS
 
 Discord OAuth carries a one-time state cookie across the cross-site redirect
@@ -659,6 +694,17 @@ they moved to a lower role they are demoted straight away.
   (they sign in again with a quick redirect).
 * If Discord cannot be reached, signed-in users keep working for up to
   5 minutes, then are signed out. Console-password sign-ins are not affected.
+
+## What a restart and a security change do to signed-in sessions
+
+Every session carries a security generation number. The console moves it on, and a session from an older generation is refused and sent to the sign-in page, in two cases:
+
+- **Every start of the console.** A restart, an update (self-update included, since it restarts the console) or a rebuild ends all sessions, password and Discord alike. Sign in again afterwards. The audit log says why (`auth.sessions.ended`, reason `restart`, or `security_config_changed` when the settings below differed from the previous start, `first_start` for a new install).
+- **A security change made while the console runs.** Changing the admin password, enabling, replacing or disabling two-factor, and saving, disabling, re-enabling or forgetting Discord sign-in end every other session. The session that made the change stays signed in, but under a new session id and cookie: a copy of its old cookie stops working (an admin password change signs everyone out, the acting session included). The change is applied before the setting is saved, so if saving fails everyone, the acting session too, is signed out.
+
+The settings that count as security settings are the admin password, the session secret, the second-factor flag, and the Discord client id, client secret, redirect address, server, role mapping, second-factor requirement, owner allowlist and bot handoff. Editing any of them in `.env` on the host takes effect at the next start, which ends every session as above.
+
+The configuration fingerprint only decides which reason the audit row shows; the generation moves on every start regardless. The generation is kept in `runtime/generated/console-security-generation.json`. Deleting it is harmless: the next start still ends every session.
 
 ## Questions operators ask
 
