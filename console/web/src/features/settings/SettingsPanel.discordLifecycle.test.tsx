@@ -106,6 +106,10 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     fireEvent.click(await screen.findByText("Enable Discord Sign In"));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
     expect(confirmAction.mock.calls[0][1]).toMatchObject({ title: "Enable Discord Sign In?", confirmLabel: "Enable" });
+    // It says a restart is needed, not that one will happen at once: the restart window that
+    // follows (#1786) lets the owner choose Later, so two prompts in a row must not contradict.
+    expect(confirmAction.mock.calls[0][0]).toMatch(/needs a Console restart/);
+    expect(confirmAction.mock.calls[0][0]).not.toMatch(/will restart/);
     expect(mockPost).not.toHaveBeenCalledWith("/api/settings/discord-oauth/enable", expect.anything());
     expect(vi.mocked(restartConsoleAndReload)).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
