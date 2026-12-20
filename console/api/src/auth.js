@@ -72,7 +72,11 @@ export function createAuth(config) {
   const securityBoot = { generation: 0, reason: null, ended: 0 };
   // The inputs that decide who may sign in, and how. A change to any of them while
   // the console is stopped (a host-side .env edit) shows up as a different value.
-  function securityFingerprint() {
+  // The value is written to disk, so it must not be an offline guessing oracle for the
+  // admin password or the Discord secrets: the inputs go through scrypt with a random
+  // salt that is kept beside the value, never through a fast digest keyed by a secret
+  // that may be empty. A password already stored as a scrypt hash enters as that hash.
+  function securityFingerprint(salt) {
     const stable = (value) => {
       if (Array.isArray(value)) return value.map(stable);
       if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]));
@@ -80,6 +84,7 @@ export function createAuth(config) {
     };
     const inputs = stable({
       password: config.adminPassword || "",
+      sessionSecret: config.sessionSecret || "",
       passwordEnvManaged: Boolean(config.adminPasswordEnvManaged),
       authDisabled: Boolean(config.authDisabled),
       totp: Boolean(config.consoleTotpEnabled),
@@ -97,17 +102,24 @@ export function createAuth(config) {
         handoffUrl: config.discordBotHandoffUrl || ""
       }
     });
-    return createHmac("sha256", String(config.sessionSecret || "")).update("dune-security-fingerprint-v1").update(JSON.stringify(inputs)).digest("base64url");
+    return scryptSync(JSON.stringify(inputs), Buffer.from(String(salt), "hex"), 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString("base64url");
   }
   // Monotonic and also above any generation an earlier life of this console could
   // have written, even when the file was deleted: a stored session can never match.
   const nextGeneration = (previous) => Math.max(Number(previous) + 1, now());
+  let fingerprintSalt = "";
+  const warn = typeof config.warn === "function" ? config.warn : (line) => console.warn(line);
   function writeSecurityGeneration() {
     if (!securityGenerationFile) return;
+    if (!fingerprintSalt) fingerprintSalt = randomBytes(16).toString("hex");
     try {
-      writeJsonAtomic(securityGenerationFile, { version: 1, generation: securityGeneration, fingerprint: securityFingerprint() }, 0o600);
-    } catch {
-      // Best effort: the in-memory generation still applies to this process.
+      writeJsonAtomic(securityGenerationFile, { version: 1, generation: securityGeneration, salt: fingerprintSalt, fingerprint: securityFingerprint(fingerprintSalt) }, 0o600);
+    } catch (error) {
+      // The in-memory generation still applies to this process, but the file is the
+      // only floor under later generations: if it stays stale and the clock then steps
+      // back, a later start could reuse a generation. Say so (the error code only: no
+      // path, no value).
+      try { warn(`The security generation could not be saved (${error?.code || "write error"}); a later start after a clock set-back could reuse a generation until it can be saved.`); } catch { /* logging is optional */ }
     }
   }
   if (securityGenerationFile) {
@@ -116,9 +128,12 @@ export function createAuth(config) {
       const parsed = JSON.parse(readFileSync(securityGenerationFile, "utf8"));
       if (parsed?.version === 1 && Number.isFinite(parsed.generation)) prior = parsed;
     } catch { /* first start, or an unreadable file: treated as no prior */ }
+    // Keep the salt so the same settings give the same value; a missing or odd salt
+    // starts a new one (the first start after that reports a configuration change).
+    if (prior && typeof prior.salt === "string" && /^[a-f0-9]{32}$/.test(prior.salt)) fingerprintSalt = prior.salt;
     securityGeneration = nextGeneration(prior?.generation || 0);
     securityBoot.generation = securityGeneration;
-    securityBoot.reason = !prior ? "first_start" : prior.fingerprint !== securityFingerprint() ? "security_config_changed" : "restart";
+    securityBoot.reason = !prior ? "first_start" : !fingerprintSalt || prior.fingerprint !== securityFingerprint(fingerprintSalt) ? "security_config_changed" : "restart";
     writeSecurityGeneration();
   }
 
