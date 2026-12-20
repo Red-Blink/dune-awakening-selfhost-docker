@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { bodyForHostView } from "../src/hostDataView.js";
+import { bodyForHostView, setupConfigForViewer } from "../src/hostDataView.js";
 
 const OWNER = { tier: "owner" };
 const NOT_OWNER = [{ tier: "admin" }, { tier: "moderator" }, { tier: "player" }, { tier: "owner", apiKeyId: "key-1" }];
@@ -42,4 +42,22 @@ test("a nested error in a list entry is scrubbed", () => {
   const shown = bodyForHostView({ tier: "admin" }, body);
   assert.equal(shown.results[0].error, "cannot read x.json");
   assert.equal(shown.results[1], body.results[1]);
+});
+
+test("the setup config has no install directory and no bound host address below the Owner", () => {
+  const config = { appName: "Dune", repoRoot: "/srv/dune-stack", host: "192.168.77.88", port: 8080 };
+  for (const session of [...NOT_OWNER, undefined, {}]) assert.deepEqual(setupConfigForViewer(session, config), { appName: "Dune", port: 8080 });
+  assert.equal(setupConfigForViewer(OWNER, config), config);
+});
+
+test("an install directory under another key name is cut by its value, not its key", () => {
+  const body = {
+    dir: "/srv/dune-stack/runtime", file: "/srv/dune-stack/runtime/generated/x.env", root: "/opt/dune", installDir: "/srv/dune-stack", installDirectory: "/srv/dune-stack",
+    where: { logDirectory: "/var/log/dune/game", rel: "runtime/generated/battlegroup.env" }, keep: "RUNNING", port: 8080
+  };
+  const shown = JSON.stringify(bodyForHostView({ tier: "admin" }, body));
+  for (const value of ["/srv", "/opt", "/var/log", "runtime/generated"]) assert.ok(!shown.includes(value), `${value} survived: ${shown}`);
+  assert.match(shown, /"keep":"RUNNING"/);
+  assert.match(shown, /"port":8080/);
+  assert.equal("installDir" in JSON.parse(shown), false);
 });

@@ -20,6 +20,7 @@ test("staff read no host path in setup, settings or error bodies; the Owner stil
       const { status, text } = await staff.read("owner", "/api/setup/state");
       assert.equal(status, 200);
       assert.ok(typeof JSON.parse(text).config.repoRoot === "string" && JSON.parse(text).config.repoRoot.length > 1);
+      assert.ok(typeof JSON.parse(text).config.host === "string", "the bound host address is part of the Owner's config");
     });
 
     for (const surface of STAFF_SURFACES) {
@@ -40,6 +41,7 @@ test("staff read no host path in setup, settings or error bodies; the Owner stil
           const body = JSON.parse(text);
           assert.ok(body.config.appName.length > 0, `${surface} ${route} lost appName`);
           assert.equal("repoRoot" in body.config, false, `${surface} ${route} has repoRoot`);
+          assert.equal("host" in body.config, false, `${surface} ${route} has the bound host`);
           assert.ok(body.files, `${surface} ${route} lost files`);
           answered += 1;
         }
