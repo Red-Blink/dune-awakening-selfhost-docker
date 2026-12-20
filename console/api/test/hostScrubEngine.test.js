@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ADAPTER_VIEW, DATA_VIEW, HIDDEN, MAX_DEPTH, hideAddresses, hideHostDetails, hideHostText, hideHostValue,
-  scrubHostText, scrubHostValue, scrubText, setHostRoots
+  scrubHostText, scrubHostValue, scrubText, setHostRoots, markOwnerActor, isOwnerActorBody
 } from "../src/hostScrub.js";
 
 const DATA_MARK = "[address hidden]";
@@ -305,4 +305,23 @@ test("long runs of every kind of character are scanned in bounded time, in both 
       assert.ok(elapsed < 1500, `${view} ${name}: ${Math.round(elapsed)} ms for ${input.length} characters`);
     }
   }
+});
+
+test("an Owner-actor mark is a symbol on the top-level object: not in the JSON, not copied by a spread, not forgeable from text", () => {
+  const original = { ok: true, output: "10.0.0.5" };
+  const body = markOwnerActor(original);
+  assert.equal(isOwnerActorBody(body), true);
+  assert.equal(isOwnerActorBody(original), false, "the object handed in is not marked, so a shared one cannot carry the mark to another caller");
+  assert.notEqual(body, original);
+  assert.equal(JSON.stringify(body), '{"ok":true,"output":"10.0.0.5"}');
+  assert.equal(isOwnerActorBody({ ...body }), false);
+  assert.equal(isOwnerActorBody(JSON.parse(JSON.stringify(body))), false);
+  assert.equal(isOwnerActorBody({ "host-view: owner-actor": true }), false);
+  assert.equal(isOwnerActorBody(Object.freeze({ ok: true })), false);
+  assert.equal(isOwnerActorBody(markOwnerActor(Object.freeze({ ok: true }))), true);
+  assert.equal(Array.isArray(markOwnerActor([1, 2])), true);
+  assert.equal(markOwnerActor(null), null);
+  assert.equal(markOwnerActor("text"), "text");
+  assert.equal(isOwnerActorBody(null), false);
+  assert.equal(isOwnerActorBody("text"), false);
 });
