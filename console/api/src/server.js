@@ -1672,10 +1672,10 @@ async function handleApi(req, res) {
     if (issuedTo) {
       // A valid token is never held back by the failure limiter: someone else's wrong
       // guesses from a shared address must not lock out the owner who holds the token.
-      // It is spent only when a restart really starts; when none can start (no
-      // Compose project) or one is already running, it stays valid for a retry.
-      const outcome = scheduleConsoleRestart(config.port);
-      if (outcome === "scheduled") consoleRestartTokens.consume(presented);
+      // It is spent only once the helper has really started (the callback below);
+      // when none can start (no Compose project), one is already running, or the
+      // helper fails to start, it stays valid for a retry until it expires.
+      const outcome = scheduleConsoleRestart(config.port, { onStarted: () => consoleRestartTokens.consume(presented) });
       audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: outcome !== "unavailable", via: "restart-token", issuedTo, outcome });
       return consoleRestartReply(res, outcome);
     }
@@ -5194,10 +5194,13 @@ function webConsoleDisplayHost(req) {
 
 // One rebuild helper at a time. Returns "scheduled", "in-flight" (a helper was already
 // asked for and has not failed or timed out) or "unavailable" (the host setup the helper
-// needs is missing, so nothing was started).
+// needs is missing, so nothing was started). "scheduled" only means a helper will be asked
+// for in a moment: onStarted runs once it has started (in mock mode, at once), which is when
+// a one-time restart token is spent. A helper that fails to start frees the guard and never
+// calls onStarted, so the same token can ask again.
 const CONSOLE_RESTART_INFLIGHT_MS = 10 * 60 * 1000;
 let consoleRestartInFlightUntil = 0;
-function scheduleConsoleRestart(port) {
+function scheduleConsoleRestart(port, { onStarted } = {}) {
   if (Date.now() < consoleRestartInFlightUntil) return "in-flight";
   const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
   // Mock mode (tests, demos) has no Docker to restart through: it takes the guard but starts nothing.
@@ -5206,7 +5209,10 @@ function scheduleConsoleRestart(port) {
     return "unavailable";
   }
   consoleRestartInFlightUntil = Date.now() + CONSOLE_RESTART_INFLIGHT_MS;
-  if (config.mockMode) return "scheduled";
+  if (config.mockMode) {
+    onStarted?.();
+    return "scheduled";
+  }
   setTimeout(() => {
     const helperName = `redblink-dune-console-restart-${Date.now()}`;
     const hostRepoRoot = process.env.DUNE_HOST_REPO_ROOT || config.repoRoot;
@@ -5241,10 +5247,11 @@ function scheduleConsoleRestart(port) {
       env: process.env
     });
     // A helper that could not even be started (docker missing, bad arguments) frees the
-    // guard so the operator can try again.
+    // guard so the operator can try again, and leaves the restart token unspent. `docker run -d`
+    // exits 0 once the helper container is running: that is when the token is spent.
     const startFailed = () => { consoleRestartInFlightUntil = 0; };
     child.once("error", startFailed);
-    child.once("exit", (code) => { if (code) startFailed(); });
+    child.once("exit", (code) => { if (code === 0) onStarted?.(); else startFailed(); });
     child.unref();
   }, 750);
   return "scheduled";
