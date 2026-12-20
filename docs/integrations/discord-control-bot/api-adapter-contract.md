@@ -25,7 +25,7 @@ The bot must not call broad WebUI routes directly. It must call adapter routes t
 2. Every route except `health`, `catalog` and `version` takes Discord actor context and enforces capability authorization server-side.
 3. Public-safe responses must not expose internal IPs, SSH hosts, DB URLs, tokens, raw `.env`, stack traces, host paths, or backup filesystem paths.
 4. The only writes are:
-   - Player-link bookkeeping in the console's own `dune.discord_player_links` and `dune.discord_pending_links` tables (`player-link:write`, moderator and above). Linking also whispers a verification code to the online player.
+   - Player-link bookkeeping in the console's own `dune.discord_player_links` and `dune.discord_pending_links` tables (`player-link:write`, player and above). Linking also whispers a verification code to the online player.
    - `POST /broadcast` (`broadcast:send`, admin and owner), available only when `DUNE_DISCORD_WRITES_ENABLED` is true on the console. `health` reports this as `writesEnabled`.
 5. No other game-data mutation, destructive action, credential, Docker lifecycle, backup mutation, player mutation, addon mutation or map mutation route exists.
 6. The adapter reuses existing Dune Console backend functions rather than duplicating privileged logic inside the bot.
@@ -87,12 +87,30 @@ Include an `actor` object on each route that requires one.
 | Tier | Intended Use |
 | --- | --- |
 | public | Basic non-sensitive status only. |
-| player | Status, readiness, services and infrastructure checks. |
-| moderator | Player plus population, map state, backup list, announcements, player link and linked-player inventory, storage and guild routes. |
+| player | Status, readiness, services and infrastructure checks, plus link, whoami, inventory, storage and item search for their own linked character. |
+| moderator | Player plus population, map state, backup list, announcements and guild routes. |
 | admin | Everything, including diagnostic status, logs, `ops/*` and broadcast. |
 | owner | Same capabilities as admin. |
 
 A request whose actor holds none of the configured role IDs is public. If no role IDs are configured, every actor is public.
+
+### Player tier rules
+
+The Player tier is not a zero-write tier any more (the old rule in the experimental read-only phase). The current rule:
+
+- A Player's only write is the bookkeeping of linking their own Discord user to a character (`player-link:write`). They write no game data, and they read only their own linked character's data.
+- "Own" is always resolved from the caller's Discord user id and its link, never from a request field. The optional `player` field on `players/inventory`, `players/storage`, `players/find` and `players/inventory-search` names another player and is Admin-only: **a Player or Moderator who sends it gets 403 `lookup_not_allowed`, even when it is their own character's name.** To read their own data the bot must leave the field out (a blank or null value counts as absent). Nothing is looked up before that refusal, so the answer does not depend on whether the named player exists.
+- `guilds/storage` and `guilds/find` read the caller's own guild and take no `player`. A named `player` is never ignored: a tier without `players:lookup` gets the same 403 `lookup_not_allowed`, and Admin or Owner gets 400 `target_not_supported` (use `players/storage` or `players/find` with `scope: "guild"` to look at another player).
+- Refused lookups (tier too low) and failed Admin lookups (`player_not_found`, `player_ambiguous`) are audited as `discord.player.lookup` with result `blocked`, before any player data is read. Each actor writes at most 5 refused and 10 failed rows per minute; the first row of the next minute carries `suppressedBefore` with the number left out.
+
+### Starting a link
+
+`players/link` whispers a code in game to the online character named in `characterName`, so it is limited and answers uniformly:
+
+- Each Discord user may start 5 links per 10 minutes, whatever they name (every request counts). Over that the route returns 429 `link_rate_limited` with the wait in the message. This is the only refusal that is not uniform.
+- The same user can ask for the same character once per 30 seconds and at most 3 times per 10 minutes. There is no cap per character across users, because one that other users can fill would let them silence that character's own link request; several accounts can therefore whisper one character more than one account can (each is still limited as above).
+- Every other outcome returns the same body, `{ ok: true, pending: true, expiresInSeconds: 300, message }`: the character was whispered, or does not exist, matches several characters, is offline, has no active Funcom identity, was throttled, or the whisper could not be delivered (that last case is recorded in the audit log for the operator). The reply never names the character and never lists candidates. A user whose character did not receive a code simply waits out the five minutes and tries again; the bot should word its message the same way (for example "If that character is online, a code was sent in game").
+- Several users can have a pending request for the same character at the same time; each code only verifies for the user it was made for.
 
 ## Capability Model
 
@@ -101,16 +119,17 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | Capability | Description | Minimum Tier |
 | --- | --- | --- |
 | `status:read` | Basic status | public |
-| `readiness:read` | Readiness checks, maintenance route | player |
-| `services:read` | Service list/status, `servers`, `ports`, `db`. Below owner, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden | player |
+| `readiness:read` | Readiness checks, maintenance route. Below owner, `maintenance` returns the check rows only (no host paths, addresses or contact lines) | player |
+| `services:read` | Service list/status, `servers`, `ports`, `db`. Below owner, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden. Below owner, host paths, contact addresses and secrets are hidden in all three | player |
 | `population:read` | Population summary and online count | moderator |
 | `maps:read` | Map state and announcements | moderator |
 | `backups:read` | Backup list metadata | moderator |
-| `inventory:read` | Linked player identity, inventory and item search | moderator |
-| `storage:read` | Linked player storage | moderator |
+| `inventory:read` | The caller's own linked character: identity, inventory and item search | player |
+| `storage:read` | The caller's own owned storage (`scope: guild` also needs `guild:read`) | player |
+| `players:lookup` | Read another player's inventory, storage or items by character name or player id (the `player` field), without being linked. Audited as `discord.player.lookup` | admin |
 | `guild:read` | Guild storage and search | moderator |
-| `player-link:write` | Link, verify and unlink | moderator |
-| `logs:read` | Capped, redacted service logs; diagnostic status | admin |
+| `player-link:write` | Link, verify and unlink | player |
+| `logs:read` | Capped, redacted service logs; diagnostic status. Only the Owner sees the raw lines: Admin's reply has network addresses (IPv4, IPv6, URL hosts, host names), URLs, contact addresses, secrets and host paths replaced by `<hidden>` | admin |
 | `ops:activity:read`, `ops:combat:read`, `ops:resources:read`, `ops:economy:read`, `ops:inventory:read`, `ops:soc:read`, `ops:prometheus:read` | `ops/*` routes | admin |
 | `broadcast:send` | In-game broadcast (also needs `DUNE_DISCORD_WRITES_ENABLED`) | admin |
 
@@ -121,6 +140,10 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | public | Safe in public Discord channels. | High-level status, no internal topology. |
 | moderator | Safe for moderator/admin channels. | Population and operational metadata with sensitive values removed. |
 | admin | Safe only in admin channels or ephemeral admin responses. | Capped logs and diagnostics, always redacted. |
+
+## Host details below Owner
+
+Every route that returns host text (status, diagnostic status, readiness, services, population, maintenance, map-state, logs, servers, ports, db, announcements, backup list, soc, prometheus and the broadcast result) is scrubbed for the actor's tier by the one engine in `console/api/src/hostScrub.js`: below Owner, addresses (any form), host names, URLs, host paths, contact addresses and secrets are replaced by `<hidden>`, and `ports` is rebuilt from its allowlisted rows. The database-backed routes (`ops/*` rows, `players/*`, `guilds/*`) are not run through the host-name rule of that engine, because a character name such as `john.doe` is not a host name; the Console's response choke still hides addresses, paths and contact addresses in them for every caller below Owner. A successful reply to an Owner actor carries the explicit `host-view: owner-actor` mark that tells the Console's response choke to pass it unchanged; an unmarked reply, and every error, is scrubbed as a non-Owner body.
 
 ## Adapter Routes
 
@@ -209,7 +232,7 @@ Requirements:
 
 Purpose: map, sietch, and deep desert read-only state.
 
-Capability: `maps:read`.
+Capability: `maps:read`. Below owner the reply is rebuilt to map, mode and partition counts; the raw script text (host paths, addresses, host-memory figures) is owner only.
 
 ### `POST /api/integrations/discord/backups/list`
 

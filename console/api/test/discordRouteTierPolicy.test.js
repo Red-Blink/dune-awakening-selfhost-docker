@@ -77,9 +77,9 @@ async function call(entry, tier, bodyExtra = {}) {
 
 const isDenied = (out) => out.status === 403 && out.body?.code === "not_authorized";
 
-async function lowestAllowedTier(entry, bodyExtra) {
+async function lowestAllowedTier(entry, bodyExtra, denied = isDenied) {
   for (const tier of DISCORD_ROLE_TIERS) {
-    if (!isDenied(await call(entry, tier, bodyExtra))) return tier;
+    if (!denied(await call(entry, tier, bodyExtra))) return tier;
   }
   return null;
 }
@@ -101,6 +101,13 @@ test("for every catalog command the route's enforced minimum tier equals the dec
       const diagnostic = await lowestAllowedTier(entry, { diagnostic: true });
       assert.equal(diagnostic, entry.diagnosticMinTier,
         `${entry.command} diagnostic: catalog declares ${entry.diagnosticMinTier}, the route enforces ${diagnostic}`);
+    }
+    // A param that declares its own capability (the admin-only `player`
+    // target) must be refused below its tier by the same handler.
+    for (const param of entry.params.filter((candidate) => candidate.capability)) {
+      const probe = await lowestAllowedTier(entry, { [param.bodyField]: "someone" }, (out) => isDenied(out) || out.body?.code === "lookup_not_allowed");
+      assert.equal(probe, param.minTier,
+        `${entry.command} param ${param.name}: catalog declares ${param.minTier}, the route enforces ${probe}`);
     }
     checked.push(entry.command);
   }
