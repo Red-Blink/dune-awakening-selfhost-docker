@@ -2632,6 +2632,7 @@
     "Not Saved",
     "Not Set Up",
     "Not Unlocked",
+    "Not You? Use a Different Discord Account",
     "Not allocated",
     "Not entered in this session",
     "Not every database is available. See the status of both databases below.",
@@ -4518,6 +4519,7 @@
     "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
     "Use Saved Passphrase",
     "Use Tailscale for Dune",
+    "Use a Different Discord Account",
     "Use a credit name of up to 60 plain-text characters.",
     "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.",
     "Use inherited or game defaults",
@@ -5467,7 +5469,7 @@
     ", which you own. That makes you the console": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 403,
+        "line": 412,
         "nearby": [
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
           "Connecting",
@@ -5491,7 +5493,7 @@
     "; everyone else's access comes from the roles below.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 403,
+        "line": 412,
         "nearby": [
           ", which you own. That makes you the console",
           "Owner",
@@ -5954,7 +5956,7 @@
     "(Optional)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 414,
+        "line": 423,
         "nearby": [
           "Discord Role ID",
           "Moderator Role ID",
@@ -5965,7 +5967,7 @@
     "(Recommended)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 415,
+        "line": 424,
         "nearby": [
           "Discord Role ID",
           "Player Role ID",
@@ -5988,7 +5990,7 @@
     "(Required)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 422,
         "nearby": [
           "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.",
           "Admin Role ID",
@@ -7550,7 +7552,7 @@
     "Action completed after creating a database backup.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1900,
+        "line": 1901,
         "nearby": [
           "Unset",
           "Action completed.",
@@ -7561,7 +7563,7 @@
     "Action completed.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1892,
+        "line": 1893,
         "nearby": [
           "Loading Settings",
           "Unset",
@@ -7570,7 +7572,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1901,
+        "line": 1902,
         "nearby": [
           "Action completed after creating a database backup.",
           "Not Installed"
@@ -8755,7 +8757,7 @@
     "Admin Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 422,
         "nearby": [
           "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
           "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.",
@@ -8821,7 +8823,7 @@
     "Administrator": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1575,
+        "line": 1576,
         "nearby": [
           "Open navigation",
           "Signed-in Account",
@@ -12049,7 +12051,7 @@
     "Back To Settings": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 467,
+        "line": 476,
         "nearby": [
           "Restart Console",
           "Restart From Terminal",
@@ -12072,7 +12074,7 @@
     "Back To Sign In": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 467,
+        "line": 476,
         "nearby": [
           "Restart From Terminal",
           "Back To Settings",
@@ -13526,7 +13528,7 @@
           "Dune Docker Console",
           "Dune Docker Console logo",
           "Sign In With Discord",
-          "Hide Password Form"
+          "Use a Different Discord Account"
         ]
       }
     ],
@@ -16556,7 +16558,7 @@
     "Checking Your Access": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1231,
+        "line": 1232,
         "nearby": [
           "Dune Docker Console",
           "Your access could not be loaded. Try again to continue.",
@@ -17026,7 +17028,7 @@
     "Choose Your Server": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 404,
+        "line": 413,
         "nearby": [
           "Owner",
           "; everyone else's access comes from the roles below.",
@@ -17038,7 +17040,7 @@
     "Choose…": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 405,
+        "line": 414,
         "nearby": [
           "; everyone else's access comes from the roles below.",
           "Choose Your Server",
@@ -17062,7 +17064,7 @@
     "Claimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1648,
+        "line": 1649,
         "nearby": [
           "Community links",
           "Open Public Server Listing",
@@ -17855,7 +17857,7 @@
     "Close navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "Open Home",
           "QA Preview",
@@ -18608,7 +18610,7 @@
     "Community links": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1641,
+        "line": 1642,
         "nearby": [
           "Report Issues",
           "Get Help",
@@ -19177,7 +19179,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 403,
+        "line": 412,
         "nearby": [
           "Your Server",
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
@@ -19311,7 +19313,7 @@
     "Console Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1652,
+        "line": 1653,
         "nearby": [
           "Claimed Listing",
           "Unclaimed Listing",
@@ -19320,7 +19322,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1653,
+        "line": 1654,
         "nearby": [
           "Unclaimed Listing",
           "Loading Language",
@@ -24609,7 +24611,7 @@
     "Discord Connected": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 438,
+        "line": 447,
         "nearby": [
           "Saving...",
           "Enable Discord Sign In",
@@ -24618,7 +24620,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 439,
+        "line": 448,
         "nearby": [
           "Enable Discord Sign In",
           "is connected.",
@@ -24629,7 +24631,7 @@
     "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 410,
+        "line": 419,
         "nearby": [
           "Choose…",
           "Member Access",
@@ -24641,7 +24643,7 @@
     "Discord Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 422,
         "nearby": [
           "Admin Role ID",
           "(Required)",
@@ -24651,7 +24653,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 414,
+        "line": 423,
         "nearby": [
           "Moderator Role ID",
           "(Optional)",
@@ -24661,7 +24663,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 415,
+        "line": 424,
         "nearby": [
           "Player Role ID",
           "(Recommended)",
@@ -25653,7 +25655,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1224,
+        "line": 1225,
         "nearby": [
           "Your browser login session expired.",
           "Sign in again to continue.",
@@ -25662,7 +25664,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1231,
+        "line": 1232,
         "nearby": [
           "Loading Console",
           "Your access could not be loaded. Try again to continue.",
@@ -25671,7 +25673,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1268,
+        "line": 1269,
         "nearby": [
           "Update setup values and redeploy your Dune server.",
           "Run and manage your self-hosted Dune server from the browser.",
@@ -26251,10 +26253,10 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 397,
+        "line": 406,
         "nearby": [
-          "Signed in with Discord as",
           "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
+          "Not You? Use a Different Discord Account",
           "Your Server",
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup."
         ]
@@ -26672,7 +26674,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 433,
+        "line": 442,
         "nearby": [
           "on the host.",
           "Saving...",
@@ -31055,7 +31057,7 @@
     "Get Help": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1622,
+        "line": 1623,
         "nearby": [
           "Requests",
           "Report Issues",
@@ -32264,7 +32266,7 @@
     "has owner access.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 440,
+        "line": 449,
         "nearby": [
           "Discord Connected",
           "is connected.",
@@ -32439,10 +32441,10 @@
     "Hide Password Form": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1202,
+        "line": 1203,
         "nearby": [
-          "Beyond the Dunes, Every Choice Shapes the Future",
           "Sign In With Discord",
+          "Use a Different Discord Account",
           "Use Console Password",
           "Restart the Console to enable Discord sign in."
         ]
@@ -32950,7 +32952,7 @@
     "I know this console's admin password": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 428,
+        "line": 437,
         "nearby": [
           "Recommended",
           "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.",
@@ -34498,7 +34500,7 @@
     "is connected.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 440,
+        "line": 449,
         "nearby": [
           "Discord Connected",
           "has owner access.",
@@ -35219,7 +35221,7 @@
     "Join Discord": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1668,
+        "line": 1669,
         "nearby": [
           "Console Language",
           "Loading Language",
@@ -35503,7 +35505,7 @@
     "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 429,
+        "line": 438,
         "nearby": [
           "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.",
           "I know this console's admin password",
@@ -36872,7 +36874,7 @@
     "Loading Access Control": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1758,
+        "line": 1759,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -36896,7 +36898,7 @@
     "Loading Addons": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1520,
+        "line": 1521,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -36906,7 +36908,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1718,
+        "line": 1719,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -36928,7 +36930,7 @@
     "Loading Admin Tools": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1402,
+        "line": 1403,
         "nearby": [
           "Dune Docker Console",
           "Loading Settings",
@@ -36938,7 +36940,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1710,
+        "line": 1711,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -36962,7 +36964,7 @@
     "Loading Backups": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1411,
+        "line": 1412,
         "nearby": [
           "Loading Settings",
           "Loading Admin Tools",
@@ -36972,7 +36974,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1723,
+        "line": 1724,
         "nearby": [
           "Loading Database",
           "Loading Storage",
@@ -37032,7 +37034,7 @@
     "Loading Bases": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1480,
+        "line": 1481,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -37042,7 +37044,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1705,
+        "line": 1706,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -37108,7 +37110,7 @@
     "Loading Care Package": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1517,
+        "line": 1518,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -37118,7 +37120,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1717,
+        "line": 1718,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -37130,7 +37132,7 @@
     "Loading Chat": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1526,
+        "line": 1527,
         "nearby": [
           "Loading Addons",
           "Loading Logs",
@@ -37140,7 +37142,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1743,
+        "line": 1744,
         "nearby": [
           "Loading Backups",
           "Loading Logs",
@@ -37210,7 +37212,7 @@
     "Loading Console": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1225,
+        "line": 1226,
         "nearby": [
           "Sign in again to continue.",
           "Dune Docker Console",
@@ -37245,7 +37247,7 @@
     "Loading Database": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1442,
+        "line": 1443,
         "nearby": [
           "Loading Admin Tools",
           "Loading Backups",
@@ -37255,7 +37257,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1720,
+        "line": 1721,
         "nearby": [
           "Loading Addons",
           "Loading Language",
@@ -37353,7 +37355,7 @@
     "Loading Guilds": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1477,
+        "line": 1478,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -37363,7 +37365,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1703,
+        "line": 1704,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -37410,7 +37412,7 @@
     "Loading Landsraad": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1489,
+        "line": 1490,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -37420,7 +37422,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1709,
+        "line": 1710,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -37444,7 +37446,7 @@
     "Loading Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1662,
+        "line": 1663,
         "nearby": [
           "Console Language",
           "Join Discord"
@@ -37452,7 +37454,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1719,
+        "line": 1720,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -37486,7 +37488,7 @@
     "Loading Live Map": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1493,
+        "line": 1494,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -37496,7 +37498,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1715,
+        "line": 1716,
         "nearby": [
           "Loading Admin Tools",
           "Loading Server Activity",
@@ -37508,7 +37510,7 @@
     "Loading Logs": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1523,
+        "line": 1524,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -37518,7 +37520,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1742,
+        "line": 1743,
         "nearby": [
           "Loading Storage",
           "Loading Backups",
@@ -37554,7 +37556,7 @@
     "Loading Maps": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1514,
+        "line": 1515,
         "nearby": [
           "Loading Landsraad",
           "Loading Live Map",
@@ -37564,7 +37566,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1716,
+        "line": 1717,
         "nearby": [
           "Loading Server Activity",
           "Loading Live Map",
@@ -37586,7 +37588,7 @@
     "Loading Market Board": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1486,
+        "line": 1487,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -37596,7 +37598,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1708,
+        "line": 1709,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -37685,7 +37687,7 @@
     "Loading Player Details": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1461,
+        "line": 1462,
         "nearby": [
           "Loading Database",
           "Loading Players",
@@ -37695,7 +37697,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1701,
+        "line": 1702,
         "nearby": [
           "Loading Services",
           "Loading Players",
@@ -37707,7 +37709,7 @@
     "Loading Players": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1450,
+        "line": 1451,
         "nearby": [
           "Loading Backups",
           "Loading Database",
@@ -37717,7 +37719,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1701,
+        "line": 1702,
         "nearby": [
           "Your access level has no pages enabled. Ask the Console owner to review your access.",
           "Loading Services",
@@ -37789,7 +37791,7 @@
     "Loading Server Activity": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1711,
+        "line": 1712,
         "nearby": [
           "Loading Landsraad",
           "Loading Admin Tools",
@@ -37825,7 +37827,7 @@
     "Loading Services": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1699,
+        "line": 1700,
         "nearby": [
           "No Pages Available",
           "Your access level has no pages enabled. Ask the Console owner to review your access.",
@@ -37849,7 +37851,7 @@
     "Loading Settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1386,
+        "line": 1387,
         "nearby": [
           "Run and manage your self-hosted Dune server from the browser.",
           "Dune Docker Console",
@@ -37859,7 +37861,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1759,
+        "line": 1760,
         "nearby": [
           "Loading Updates",
           "Loading Access Control",
@@ -37918,7 +37920,7 @@
     "Loading Storage": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1722,
+        "line": 1723,
         "nearby": [
           "Loading Language",
           "Loading Database",
@@ -37987,7 +37989,7 @@
     "Loading Updates": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1530,
+        "line": 1531,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -37997,7 +37999,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1744,
+        "line": 1745,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -38009,7 +38011,7 @@
     "Loading Vehicles": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1483,
+        "line": 1484,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -38019,7 +38021,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1707,
+        "line": 1708,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -39748,7 +39750,7 @@
     "Member Access": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 409,
+        "line": 418,
         "nearby": [
           "Choose Your Server",
           "Choose…",
@@ -40420,7 +40422,7 @@
     "Moderator Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 414,
+        "line": 423,
         "nearby": [
           "(Required)",
           "Discord Role ID",
@@ -42663,7 +42665,7 @@
     "No Pages Available": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1673,
+        "line": 1674,
         "nearby": [
           "Support Project",
           "Your access level has no pages enabled. Ask the Console owner to review your access.",
@@ -43667,7 +43669,7 @@
     "Not Installed": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1907,
+        "line": 1908,
         "nearby": [
           "Action completed after creating a database backup.",
           "Action completed."
@@ -43932,6 +43934,18 @@
           "Pieces ·",
           "Type",
           "All Types"
+        ]
+      }
+    ],
+    "Not You? Use a Different Discord Account": [
+      {
+        "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
+        "line": 405,
+        "nearby": [
+          "Signed in with Discord as",
+          "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
+          "Edit App",
+          "Your Server"
         ]
       }
     ],
@@ -44787,7 +44801,7 @@
     "on the host.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 429,
+        "line": 438,
         "nearby": [
           "I know this console's admin password",
           "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in",
@@ -44959,7 +44973,7 @@
     "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 401,
+        "line": 410,
         "nearby": [
           "Edit App",
           "Your Server",
@@ -45164,7 +45178,7 @@
     "Open Home": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1556,
+        "line": 1557,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -45248,7 +45262,7 @@
     "Open navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "QA Preview",
           "Close navigation",
@@ -45272,7 +45286,7 @@
     "Open Public Server Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1647,
+        "line": 1648,
         "nearby": [
           "Get Help",
           "Community links",
@@ -46009,7 +46023,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 403,
+        "line": 412,
         "nearby": [
           "Connecting",
           ", which you own. That makes you the console",
@@ -46133,7 +46147,7 @@
     "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 421,
+        "line": 430,
         "nearby": [
           "Require Discord 2FA For Owners And Admins",
           "Recommended",
@@ -48071,7 +48085,7 @@
     "Player Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 415,
+        "line": 424,
         "nearby": [
           "(Optional)",
           "Discord Role ID",
@@ -49857,7 +49871,7 @@
     "QA Preview": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1560,
+        "line": 1561,
         "nearby": [
           "Loading Updates",
           "Open Home",
@@ -50837,7 +50851,7 @@
     "Rebuilding Console. This page will reconnect when it is ready.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 443,
+        "line": 452,
         "nearby": [
           "has owner access.",
           "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.",
@@ -51043,7 +51057,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 420,
+        "line": 429,
         "nearby": [
           "Discord Role ID",
           "Require Discord 2FA For Owners And Admins",
@@ -51404,7 +51418,7 @@
     "Redeploy": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1262,
+        "line": 1263,
         "nearby": [
           "Try Again",
           "Sign Out",
@@ -53686,7 +53700,7 @@
     "Report Issues": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1621,
+        "line": 1622,
         "nearby": [
           "Sign Out",
           "Requests",
@@ -53716,7 +53730,7 @@
     "Requests": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1620,
+        "line": 1621,
         "nearby": [
           "Sign Out",
           "Report Issues",
@@ -53739,7 +53753,7 @@
     "Require Discord 2FA For Owners And Admins": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 420,
+        "line": 429,
         "nearby": [
           "(Recommended)",
           "Discord Role ID",
@@ -54351,7 +54365,7 @@
     "Restart Console": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 461,
+        "line": 470,
         "nearby": [
           "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.",
           "Rebuilding Console. This page will reconnect when it is ready.",
@@ -54383,7 +54397,7 @@
     "Restart From Terminal": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 462,
+        "line": 471,
         "nearby": [
           "Rebuilding Console. This page will reconnect when it is ready.",
           "Restart Console",
@@ -54744,7 +54758,7 @@
     "Restart the Console to enable Discord sign in.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1209,
+        "line": 1210,
         "nearby": [
           "Hide Password Form",
           "Use Console Password",
@@ -54756,7 +54770,7 @@
     "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 441,
+        "line": 450,
         "nearby": [
           "is connected.",
           "has owner access.",
@@ -56197,7 +56211,7 @@
     "Role:": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1578,
+        "line": 1579,
         "nearby": [
           "Signed-in Account",
           "Administrator",
@@ -56466,7 +56480,7 @@
     "Run and manage your self-hosted Dune server from the browser.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1267,
+        "line": 1268,
         "nearby": [
           "Redeploy",
           "Update setup values and redeploy your Dune server.",
@@ -58450,7 +58464,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 433,
+        "line": 442,
         "nearby": [
           "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in",
           "on the host.",
@@ -62586,7 +62600,7 @@
     "Sign in again to continue.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1213,
+        "line": 1214,
         "nearby": [
           "Restart the Console to enable Discord sign in.",
           "Your browser login session expired.",
@@ -62637,8 +62651,8 @@
         "nearby": [
           "Dune Docker Console logo",
           "Beyond the Dunes, Every Choice Shapes the Future",
-          "Hide Password Form",
-          "Use Console Password"
+          "Use a Different Discord Account",
+          "Hide Password Form"
         ]
       }
     ],
@@ -62657,7 +62671,7 @@
     "Sign Out": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1231,
+        "line": 1232,
         "nearby": [
           "Checking Your Access",
           "Try Again",
@@ -62667,7 +62681,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1580,
+        "line": 1581,
         "nearby": [
           "Administrator",
           "Role:",
@@ -62682,14 +62696,15 @@
         "nearby": [
           "Continue With Discord",
           "Edit App",
-          "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below."
+          "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
+          "Not You? Use a Different Discord Account"
         ]
       }
     ],
     "Signed-in Account": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1572,
+        "line": 1573,
         "nearby": [
           "Close navigation",
           "Open navigation",
@@ -65026,7 +65041,7 @@
     "Support Project": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1669,
+        "line": 1670,
         "nearby": [
           "Join Discord",
           "No Pages Available"
@@ -68290,7 +68305,7 @@
         "nearby": [
           "Edit App",
           "Signed in with Discord as",
-          "Your Server"
+          "Not You? Use a Different Discord Account"
         ]
       }
     ],
@@ -68925,7 +68940,7 @@
     "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 411,
+        "line": 420,
         "nearby": [
           "Member Access",
           "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
@@ -69629,7 +69644,7 @@
     "Try Again": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1231,
+        "line": 1232,
         "nearby": [
           "Your access could not be loaded. Try again to continue.",
           "Checking Your Access",
@@ -70179,7 +70194,7 @@
     "Unclaimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1648,
+        "line": 1649,
         "nearby": [
           "Open Public Server Listing",
           "Claimed Listing",
@@ -70926,7 +70941,7 @@
     "Unset": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1856,
+        "line": 1857,
         "nearby": [
           "Loading Access Control",
           "Loading Settings",
@@ -71274,7 +71289,7 @@
     "Update setup values and redeploy your Dune server.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1264,
+        "line": 1265,
         "nearby": [
           "Sign Out",
           "Redeploy",
@@ -71659,6 +71674,18 @@
         ]
       }
     ],
+    "Use a Different Discord Account": [
+      {
+        "file": "console/web/src/App.tsx",
+        "line": 1201,
+        "nearby": [
+          "Beyond the Dunes, Every Choice Shapes the Future",
+          "Sign In With Discord",
+          "Hide Password Form",
+          "Use Console Password"
+        ]
+      }
+    ],
     "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
@@ -71710,9 +71737,9 @@
     "Use Console Password": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1202,
+        "line": 1203,
         "nearby": [
-          "Sign In With Discord",
+          "Use a Different Discord Account",
           "Hide Password Form",
           "Restart the Console to enable Discord sign in.",
           "Your browser login session expired."
@@ -74083,7 +74110,7 @@
     "Your access could not be loaded. Try again to continue.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1231,
+        "line": 1232,
         "nearby": [
           "Loading Console",
           "Dune Docker Console",
@@ -74095,7 +74122,7 @@
     "Your access level has no pages enabled. Ask the Console owner to review your access.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1673,
+        "line": 1674,
         "nearby": [
           "Support Project",
           "No Pages Available",
@@ -74143,7 +74170,7 @@
     "Your browser login session expired.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1213,
+        "line": 1214,
         "nearby": [
           "Use Console Password",
           "Restart the Console to enable Discord sign in.",
@@ -74358,9 +74385,9 @@
     "Your Server": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 399,
+        "line": 408,
         "nearby": [
-          "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
+          "Not You? Use a Different Discord Account",
           "Edit App",
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
           "Connecting"
