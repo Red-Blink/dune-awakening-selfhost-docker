@@ -114,7 +114,7 @@ test("a write refused for a bad CSRF token or no session is audited (identity on
   const sessionRow = refused.find((r) => r.detail.reason === "no_session");
   assert.ok(csrfRow, "csrf refusal audited");
   assert.equal(csrfRow.principal?.tier, "owner");
-  assert.ok(sessionRow, "unauthenticated write audited");
+  assert.ok(sessionRow, `unauthenticated write audited: ${JSON.stringify(refused)}`);
   assert.equal(sessionRow.principal, null);
   assert.ok(sessionRow.remote);
   assertNoSecrets(root, owner.cookie, owner.csrf);

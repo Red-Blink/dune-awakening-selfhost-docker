@@ -9863,7 +9863,10 @@ function loginRateLimitKey(req) {
 // `session` names the signed-in identity for a row written before (or outside)
 // the main gate sets req.authSession, so the row carries principal and address.
 function sanitizedUrl(req, path, session) {
-  return session ? { ...req, url: path, authSession: session } : { ...req, url: path };
+  // `headers` is a prototype getter on the request, so a plain spread would drop it
+  // (and with it the forwarded-address header the row's client address is read from).
+  const copy = { ...req, url: path, headers: req.headers };
+  return session ? { ...copy, authSession: session } : copy;
 }
 
 // A refused WRITE (reads are not audited: a denied page view is not a change attempt).
@@ -9880,7 +9883,7 @@ function auditRefusal(req, action, reason, { path, session, status, extra = {} }
   const who = session || req.authSession || null;
   const noticeKey = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}`;
   if (!shouldNoteApiKeyAuthThrottle(noticeKey)) return;
-  const row = path ? sanitizedUrl(req, path, who) : (who && !req.authSession ? { ...req, authSession: who } : req);
+  const row = path ? sanitizedUrl(req, path, who) : (who && !req.authSession ? { ...req, headers: req.headers, authSession: who } : req);
   audit(config, row, action, { ok: false, reason, ...(status ? { status } : {}), ...extra });
 }
 
