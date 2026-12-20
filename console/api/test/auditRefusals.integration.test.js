@@ -15,7 +15,11 @@ import { startDiscordConsole, OWNER_PASSWORD } from "../test-support/discordCons
 const PASSWORD = "audit-refusals-test-password";
 const NEW_PASSWORD = "New-Correct-Horse-9!Battery";
 
+// The console writes audit rows in batches (about every 200 ms), so a read straight after a request
+// can miss the newest row on a loaded machine. Wait out one flush before every read.
+const settleAudit = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
 const rows = (tempDir) => {
+  settleAudit();
   const file = auditLogPath(tempDir);
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
 };
@@ -31,6 +35,7 @@ async function plainConsole(t, env = {}) {
 }
 
 function assertNoSecrets(tempDir, ...secrets) {
+  settleAudit();
   const text = readFileSync(auditLogPath(tempDir), "utf8");
   for (const secret of secrets.filter(Boolean)) assert.ok(!text.includes(secret), "audit log must not contain a credential value");
 }
