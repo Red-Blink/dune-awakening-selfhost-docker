@@ -574,10 +574,12 @@ test("the enrollment gate answers a browser navigation with a page and a script 
       assert.ok(text.includes(message), "the page carries the same message");
       assert.ok(text.includes('href="/"'), "and a link back to sign in");
       assert.ok(!text.includes("enrollmentRequired"), "and no raw JSON");
+      assert.match(page.headers.get("vary") || "", /\bAccept\b/i, "the answer depends on Accept, so caches must key on it");
       for (const accept of ["application/json", "*/*", undefined, "application/json, text/html"]) {
         const json = await get(path, accept);
         assert.equal(json.status, 403, `${path} ${accept}`);
         assert.match(json.headers.get("content-type"), /^application\/json/, `${path} ${accept}`);
+        assert.match(json.headers.get("vary") || "", /\bAccept\b/i, `${path} ${accept}`);
         assert.deepEqual(await json.json(), { enrollmentRequired: true, error: message });
       }
     }
