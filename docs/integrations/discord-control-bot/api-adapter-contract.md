@@ -141,6 +141,10 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | moderator | Safe for moderator/admin channels. | Population and operational metadata with sensitive values removed. |
 | admin | Safe only in admin channels or ephemeral admin responses. | Capped logs and diagnostics, always redacted. |
 
+## Host details below Owner
+
+Every route that returns host text (status, diagnostic status, readiness, services, population, maintenance, map-state, logs, servers, ports, db, announcements, backup list, soc, prometheus and the broadcast result) is scrubbed for the actor's tier by the one engine in `console/api/src/hostScrub.js`: below Owner, addresses (any form), host names, URLs, host paths, contact addresses and secrets are replaced by `<hidden>`, and `ports` is rebuilt from its allowlisted rows. The database-backed routes (`ops/*` rows, `players/*`, `guilds/*`) are not run through the host-name rule of that engine, because a character name such as `john.doe` is not a host name; the Console's response choke still hides addresses, paths and contact addresses in them for every caller below Owner. A successful reply to an Owner actor carries the explicit `host-view: owner-actor` mark that tells the Console's response choke to pass it unchanged; an unmarked reply, and every error, is scrubbed as a non-Owner body.
+
 ## Adapter Routes
 
 Routes below are described in detail. Routes not detailed here (`maintenance`, `announcements`, `version`, `servers`, `ports`, `db`, `ops/*`, `broadcast`, `players/*`, `guilds/*`) are listed with their command, capability and parameters by `GET /api/integrations/discord/catalog`.
