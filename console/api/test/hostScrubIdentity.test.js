@@ -7,7 +7,7 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const PINNED_SHA256 = "1dfa4b84c23b9e4c443d8cf614583c6adc6f3f99535da0e6b7dcfd04ba9363e9";
+const PINNED_SHA256 = "0e360081f4133c85671db424bcbaa3a8810b6cd2a9c3ad61bf3d0e03e9a08d6e";
 
 test("hostScrub.js is the pinned engine (the same file in both stacks)", () => {
   const text = readFileSync(new URL("../src/hostScrub.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");

@@ -340,7 +340,7 @@ const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\
 //   - a last label that is also a real top-level domain ("ai", "app", "dev", "example",
 //     "local", "test", "info", "co", and the file types "pl", "rs", "md", "sh", "py", "cc",
 //     "so", "zip", "mov", "tf", "mk", "pm", "properties", "pid", "map", "java", "data"...)
-//     is a file only next to a known file name or its stem (FILE_BASENAMES:
+//     is a file only as "name.ext" with a known file name or its stem (FILE_BASENAMES:
 //     "Dockerfile.dev", ".env.example", "config.local", "package.info", "main.rs",
 //     "run.sh", "backup-2026-12-01.zip"), never alone ("mysite.dev", "srv.local",
 //     "mc.example.pl", "play.md", "nas.sh", "box.zip" are hidden). The cost: "notes.md" or
@@ -372,14 +372,14 @@ const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json",
 const AMBIGUOUS_EXTENSIONS = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co", "md", "sh", "fish", "py", "pl", "pm", "rs", "cc", "so", "properties",
   "pid", "zip", "map", "java", "target", "save", "data", "tf", "prod", "mov", "mk"]);
 const FILE_BASENAMES = new Set(["dockerfile", "makefile", "env", "config", "configuration", "settings", "appsettings", "application", "docker-compose", "compose",
-  "package", "package-lock", "readme", "license", "changelog", "secrets", "database", "server", "game", "gameusersettings", "engine", "input", "launch", "nginx",
-  "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint", "prettier", "babel", "icon", "logo", "favicon", "image", "banner", "default", "user", "users", "app",
-  "main", "lib", "mod", "build", "index", "setup", "run", "start", "stop", "restart", "install", "uninstall", "update", "upgrade", "deploy", "entrypoint", "init", "boot",
-  "backup", "restore", "save", "saves", "world", "dump", "snapshot", "release", "test", "tests", "script", "bundle", "manifest", "contributing", "security", "notice", "authors"]);
+  "package", "package-lock", "readme", "license", "changelog", "secrets", "gameusersettings", "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint",
+  "prettier", "babel", "icon", "logo", "favicon", "main", "lib", "mod", "build", "index", "setup", "run", "start", "stop", "restart", "install", "uninstall",
+  "update", "upgrade", "deploy", "entrypoint", "init", "boot", "backup", "restore", "save", "saves", "world", "dump", "snapshot", "release", "script", "bundle",
+  "manifest", "contributing", "security", "notice", "authors"]);
 // A column or field path glued to "_" ("item.is_active") that is not a host: two labels in the data view.
 const FIELD_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
 // Game asset paths ("/Game/Items/Rifle.Rifle"): Package.Object, not host names. Data view only.
-const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/(?![^\\s\"'`<>|,;()\\[\\]{}]*\\.\\.)[^\\s\"'`<>|,;()\\[\\]{}]{0,1024}";
+const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/(?![^\\s\"'`<>|,;()\\[\\]{}]{0,1024}\\.\\.)[^\\s\"'`<>|,;()\\[\\]{}]{0,1024}";
 const HOSTNAME_OR_ASSET = new RegExp(`(${GAME_ASSET})|${HOSTNAME.source}`, "giu");
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
@@ -396,11 +396,13 @@ const NOT_A_HOST_LAST = /^\p{L}{2,24}$/u;
 // ("backup-2026-12-01" is "backup", "save_3" is "save", "web-01" is "web").
 const knownBasename = (label) => FILE_BASENAMES.has(label) || FILE_BASENAMES.has(label.split(/[-_0-9]/, 1)[0]);
 
-// A file name: a known extension, or a top-level-domain word next to a known file name.
+// A file name: a known extension, or a top-level-domain word right after a known file name (two labels only).
+// Words a host is often called ("server", "game", "app", "test", "user") are not file names here.
 function fileShaped(labels) {
   const last = labels[labels.length - 1];
   if (FILE_EXTENSIONS.has(last)) return true;
-  return AMBIGUOUS_EXTENSIONS.has(last) && (knownBasename(labels[0]) || knownBasename(labels[labels.length - 2]));
+  // Only "name.ext": with three labels or more it is a host ("app.example.dev", "backup.nas.zip").
+  return AMBIGUOUS_EXTENSIONS.has(last) && labels.length === 2 && knownBasename(labels[0]);
 }
 
 // "v1.2.beta", "1.0.0.final": at least two numbers, then one release word. A single number in front
@@ -537,7 +539,7 @@ const INNER_SEGMENT = `[^/\\\\\\n\\r"'\`<>|;()\\[\\]{}]{0,120}[^/\\\\${SEG_STOP}
 const LAST_SEGMENT = `[^${SEG_STOP}]{0,1024}`;
 // Web paths of the console and game asset paths are not host paths (data view).
 // A game asset path with a ".." anywhere in it is not one: "/Game/../home/x" walks out of the game folder.
-const NOT_HOST_PATH = `(?!(?:api|assets|auth|static|addon-test-preview)(?:/|$))(?!(?:Game|Script|Engine)(?:/|$)(?![^${SEG_STOP}]*\\.\\.))`;
+const NOT_HOST_PATH = `(?!(?:api|assets|auth|static|addon-test-preview)(?:/|$))(?!(?:Game|Script|Engine)(?:/|$)(?![^${SEG_STOP}]{0,1024}\\.\\.))`;
 // Roots that are host paths even as a single segment ("/dune", "/proc").
 const SINGLE_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage|dune|backup|backups|app|proc|sys|dev|bin|sbin|lib|lib64|boot|snap|nix|workspace|work|code|runtime|docker|games|steam|secrets|scripts";
 const POSIX_PATH = new RegExp(
