@@ -197,7 +197,7 @@ bucket. To keep strangers from locking you out:
   secret. The next password sign-in sets a new one, so after an update the first
   sign-in is counted in the shared bucket again.
 - The cookie is only marked `Secure` when the console uses secure cookies
-  (`ADMIN_SECURE_COOKIES`, on by default behind the project's HTTPS front). On a
+  (`ADMIN_SECURE_COOKIES=1`, which ships off; see below). On a
   plain-HTTP install with secure cookies off it travels over HTTP like the session
   cookie does, so someone who can read that traffic could copy it. It grants no
   access, only its own eight failures per 15 minutes (see below).
