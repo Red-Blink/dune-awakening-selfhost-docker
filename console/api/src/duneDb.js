@@ -12769,6 +12769,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
         attempted: true
       });
     }
+    destination.afterWrite();
     return {
       ok: true,
       storage: inventory,
