@@ -144,6 +144,9 @@ const READINESS_ROW = /^(OK|WAIT|FAIL)\s+([A-Za-z0-9][A-Za-z0-9_ .()#-]{0,80}?)\
 // "Hagga_1   Current: always-on   Partitions: 1   Assigned: 1 Block: host-memory ..."
 const MAP_ROW = /^([A-Za-z][A-Za-z0-9_-]{0,40})\s+Current:\s+([a-z-]{1,20})\s+Partitions:\s+(\d{1,4})\s+Assigned:\s+(\d{1,4})(\s+Block: host-memory)?(?:\s|$)/;
 
+// The verdict line `dune ready` ends with ("READY: ...", "WARMING: ...", "NOT READY: ...").
+const READINESS_VERDICT = /^(?:Overall: )?(READY|WARMING|NOT READY)(?::|\s*$)/;
+
 const finish = (lines) => stripHostDetails(stripAddresses(lines.join("\n")));
 
 // `dune ready` below Owner: the check rows (state and what was checked) and
@@ -152,10 +155,14 @@ const finish = (lines) => stripHostDetails(stripAddresses(lines.join("\n")));
 export function readinessOutputForTier(output, tier) {
   if (actorMaySeeHostDetails(tier)) return String(output ?? "");
   const rows = [];
+  let verdict = "";
   for (const line of String(output ?? "").split(/\r?\n/)) {
     const row = READINESS_ROW.exec(line);
-    if (row) rows.push(`${row[1].padEnd(4)} ${row[2].trim()}`);
+    if (row) { rows.push(`${row[1].padEnd(4)} ${row[2].trim()}`); continue; }
+    const end = READINESS_VERDICT.exec(line);
+    if (end) verdict = `Overall: ${end[1]}`;
   }
+  if (verdict) rows.push("", verdict);
   return finish(rows.length ? rows : ["No readiness details to show."]);
 }
 

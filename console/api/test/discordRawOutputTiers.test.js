@@ -30,7 +30,9 @@ const READY_OUTPUT = [
   `Public mode advertises ${CANARY.publicIp} while game UDP is bound on private host IP ${CANARY.lanIp}`,
   `Backup file: ${CANARY.hostDir}/backups/canary.dump`,
   `Contact: ${CANARY.email}`,
-  `client_secret=${CANARY.secret}`
+  `client_secret=${CANARY.secret}`,
+  "",
+  "NOT READY: one or more required checks failed."
 ].join("\n");
 
 const MAPS_OUTPUT = [
@@ -86,6 +88,7 @@ test("maintenance below Owner returns the check rows and no canary", async () =>
       assert.ok(body.output.includes(row), `${tier} should see "${row}"`);
     }
     assert.ok(!body.output.includes("fatal-looking"), `${tier} saw a hint line`);
+    assert.ok(body.output.includes("Overall: NOT READY"), `${tier} should see the verdict`);
   }
 });
 
