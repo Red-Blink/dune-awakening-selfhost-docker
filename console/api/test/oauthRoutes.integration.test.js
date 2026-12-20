@@ -427,7 +427,8 @@ test("an anonymous callback request with no valid pending state gets the generic
     const callback = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback`, { redirect: "manual" });
     assert.equal(callback.status, 400, "an anonymous request with no pending state must get the generic invalid/expired response");
     const body = await callback.text();
-    assert.match(body, /invalid or expired/i);
+    assert.match(body, /could not be completed/i);
+    assertPlainSignedOutPage(body, "expired page");
     assert.doesNotMatch(body, /bot handoff is only partially configured/i, "must not disclose internal misconfiguration state to a request with no valid pending state");
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
@@ -611,8 +612,14 @@ test("SoD: a hand-edited .env mapping one role to owner AND admin disables Disco
     const start = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/start`, { redirect: "manual" });
     assert.equal(start.status, 403, "must not even send the user to Discord");
     const body = await start.text();
-    assert.match(body, /two different access levels/);
-    assert.match(body, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\\.`));
+    // The page is generic (#1785); the role, the field names and the steps are in the audit and the log.
+    const sodRef = assertPlainSignedOutPage(body, "role-mapping page");
+    assert.doesNotMatch(body, new RegExp(ADMIN_ROLE));
+    const sodRow = readFileSync(join(tempDir, "runtime/generated/web-admin-audit.jsonl"), "utf8").trim().split("\n").map(JSON.parse)
+      .find((entry) => entry.action === "auth.signed-out-page" && entry.detail.ref === sodRef);
+    assert.match(sodRow.detail.operator, /two different access levels/);
+    assert.match(sodRow.detail.operator, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\\.`));
+    assert.ok(console.logs().includes(`[sign-in ${sodRef}]`));
     // Password sign-in is unaffected.
     const login = await fetch(`http://127.0.0.1:${consolePort}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "correct-password" }) });
     assert.equal(login.status, 200);
@@ -757,7 +764,9 @@ test("invalid Discord client credentials show an owner repair message without a 
     assert.equal((await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: { cookie: owner.cookie } })).status, 200, "the owner can return to Settings and correct the application");
     const normal = await signInWithCode(consolePort, "invalid-client");
     assert.equal(normal.status, 400);
-    assert.match(normal.body, /Console password/);
+    // A visitor who is not signed in gets the generic page: no mention of the password or the credentials.
+    assert.doesNotMatch(normal.body, /Console password|credentials/);
+    assertPlainSignedOutPage(normal.body, "discord-rejected page");
     assert.equal(normal.sessionValue, null);
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
