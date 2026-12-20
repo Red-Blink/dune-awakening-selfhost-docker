@@ -64,9 +64,13 @@ export function bodyForHostView(session, body) {
 // trees (test/setupConfigTierContract.test.js): the Owner's own session, with its two-factor
 // setup session, gets all of it; Admin, Moderator and an API key get no install directory and no
 // bound host, and keep the ports Server Control draws; a Player, an unknown tier and a request
-// with no session get neither those nor the port numbers.
+// with no session get neither those nor the port numbers. The two-factor setup session carries the
+// literal tier "enroll" (scope "enroll", or "resetup" after a recovery code) and exists only after
+// the Owner proved the password; the setup screen reads the ports from its state, so it gets the
+// whole object here, as in config.js (#1802). It is still not the Owner for any other body.
 export function setupConfigForViewer(session, config) {
   if (seesHostDetails(session) || !config || typeof config !== "object") return config;
+  if (session?.tier === "enroll" && !session.apiKeyId) return config;
   const { repoRoot, host, ...staff } = config;
   void repoRoot; void host;
   if (session?.apiKeyId || session?.tier === "admin" || session?.tier === "moderator") return staff;
