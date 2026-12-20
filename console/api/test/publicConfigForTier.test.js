@@ -12,9 +12,12 @@ const config = {
   discordOAuthConfigured: true, discordOAuthAppConfigured: true, discordOAuthDisabled: false
 };
 
-test("the Owner and the Owner's own two-factor setup session get the whole object", () => {
+test("the Owner and the Owner's own two-factor setup session (tier enroll, scope enroll or resetup) get the whole object", () => {
   assert.deepEqual(publicConfigForTier(config, "owner"), publicConfig(config));
   assert.deepEqual(publicConfigForTier(config, "enroll"), publicConfig(config));
+  for (const session of [{ tier: "enroll" }, { tier: "enroll", scope: "enroll" }, { tier: "enroll", scope: "resetup" }]) {
+    assert.deepEqual(publicConfigForSession(config, session), publicConfig(config), JSON.stringify(session));
+  }
 });
 
 test("a missing or unknown tier is the lowest tier, never the Owner", () => {
