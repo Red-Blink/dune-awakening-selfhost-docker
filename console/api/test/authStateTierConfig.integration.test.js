@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { OWNER_PASSWORD, startDiscordConsole } from "../test-support/discordConsole.js";
+import { selectableNamespaces } from "../src/apiKeyScopes.js";
 
 const options = { timeout: 120000 };
 
@@ -40,6 +41,41 @@ test("the sign-in state route returns the host install directory to the Owner on
       assert.equal("ports" in state.config, tier !== "player", `${tier}: port map presence`);
       assert.equal("port" in state.config, tier !== "player", `${tier}: port presence`);
     }
+  } finally {
+    await console_.stop();
+  }
+});
+
+test("an API key and the setup routes get the staff view of the config, not the Owner's", options, async () => {
+  const console_ = await startDiscordConsole();
+  try {
+    const login = await fetch(`${console_.base}/api/auth/login`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: OWNER_PASSWORD })
+    });
+    const cookie = login.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.startsWith("asc_session="));
+    const loginBody = await login.json();
+    assert.equal(typeof loginBody.config.repoRoot, "string", "the Owner's password sign-in still has the install directory");
+    const { csrfToken } = await (await console_.get("/api/auth/state", { cookie })).json();
+    for (const route of ["/api/setup/state", "/api/settings"]) {
+      const owner = await (await console_.get(route, { cookie })).json();
+      assert.equal(typeof owner.config.repoRoot, "string", `${route}: Owner`);
+      assert.equal(owner.config.host, "127.0.0.1", `${route}: Owner`);
+    }
+    const scopes = Object.fromEntries(selectableNamespaces().map((namespace) => [namespace, "read"]));
+    const created = await console_.post("/api/settings/api-keys", { cookie, csrf: csrfToken }, { name: "config-view", scopes });
+    assert.equal(created.status, 200);
+    const { secret } = await created.json();
+    for (const route of ["/api/setup/state", "/api/settings"]) {
+      const response = await fetch(console_.base + route, { headers: { authorization: `Bearer ${secret}` } });
+      if (response.status === 403) continue;
+      assert.equal(response.status, 200, route);
+      const text = await response.text();
+      const body = JSON.parse(text);
+      for (const key of ["repoRoot", "host"]) assert.equal(key in body.config, false, `${route}: API key config has ${key}`);
+      assert.equal(text.includes(console_.tempDir), false, `${route}: API key got a host path`);
+    }
+    const state = await fetch(`${console_.base}/api/setup/state`, { headers: { authorization: `Bearer ${secret}` } });
+    assert.equal(state.status, 200, "the key reads the setup state, so the check above is not vacuous");
   } finally {
     await console_.stop();
   }

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { publicConfig, publicConfigForTier } from "../src/config.js";
+import { publicConfig, publicConfigForSession, publicConfigForTier } from "../src/config.js";
 
 const config = {
   appName: "Console", version: "v1.0.0", qaPreviewSha: "", staticDir: "/nonexistent-static-dir",
@@ -15,7 +15,26 @@ const config = {
 test("the Owner and the Owner's own two-factor setup session get the whole object", () => {
   assert.deepEqual(publicConfigForTier(config, "owner"), publicConfig(config));
   assert.deepEqual(publicConfigForTier(config, "enroll"), publicConfig(config));
-  assert.deepEqual(publicConfigForTier(config, undefined), publicConfig(config), "a session without a tier is the Owner, as everywhere else");
+});
+
+test("a missing or unknown tier is the lowest tier, never the Owner", () => {
+  for (const tier of [undefined, null, "", "visitor", "OWNER", 7]) {
+    const view = publicConfigForTier(config, tier);
+    for (const key of ["repoRoot", "host", "port", "ports"]) assert.equal(key in view, false, `${String(tier)}: ${key}`);
+  }
+});
+
+test("an API key is not the Owner whatever tier it carries; no session is the lowest tier", () => {
+  const key = publicConfigForSession(config, { tier: "owner", apiKeyId: "key-1" });
+  assert.equal("repoRoot" in key, false);
+  assert.equal("host" in key, false);
+  assert.deepEqual(key.ports, config.ports);
+  for (const session of [undefined, null, {}]) {
+    const view = publicConfigForSession(config, session);
+    for (const k of ["repoRoot", "host", "port", "ports"]) assert.equal(k in view, false, `${JSON.stringify(session)}: ${k}`);
+  }
+  assert.deepEqual(publicConfigForSession(config, { tier: "owner" }), publicConfig(config));
+  assert.deepEqual(publicConfigForSession(config, { tier: "owner", scope: "enroll" }), publicConfig(config));
 });
 
 test("Admin and Moderator get no install directory and no host, but keep what Server Control draws", () => {
