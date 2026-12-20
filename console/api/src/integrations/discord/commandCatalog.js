@@ -65,8 +65,8 @@ export const CATALOG_VERSION = 2;
 //
 // method: the exact HTTP method routes.js's real dispatch table checks for
 // this route (`req.method === "GET"|"POST"`) -- defaults to "POST" when
-// omitted (buildCommandCatalog() below), since all but 3 live routes
-// (HEALTH, VERSION, BACKUPS_LIST) are POST; those 3 set method: "GET"
+// omitted (buildCommandCatalog() below), since all but 2 live routes
+// (HEALTH, VERSION) are POST; those 2 set method: "GET"
 // explicitly rather than every other entry repeating "POST".
 //
 // params[].bodyField: the real JSON body field name routes.js actually
@@ -173,17 +173,10 @@ export const COMMAND_METADATA = Object.freeze({
   [DISCORD_ADAPTER_ROUTES.BACKUPS_LIST]: {
     group: "data", subcommand: "backups",
     description: "List recent backup metadata (read-only).",
-    // BACKUPS_LIST has no requireDiscordCapability() call in routes.js --
-    // it is unauthenticated at the route-handler level (relies on the
-    // adapter's bearer-token auth only, checked earlier in the dispatch
-    // pipeline via requireDiscordBotToken()). Recorded as BACKUPS_READ's
-    // tier (moderator) for catalog/UX purposes since that's the capability
-    // DISCORD_CAPABILITIES.BACKUPS_READ exists to describe, but this is NOT
-    // enforced per-actor by this specific route today -- flagged here
-    // rather than silently assumed.
+    // The route takes the actor in a POST body and enforces BACKUPS_READ
+    // (moderator). A GET carries no actor, so the route refuses it.
     capability: DISCORD_CAPABILITIES.BACKUPS_READ,
-    routeEnforcesCapability: false,
-    method: "GET",
+    method: "POST",
     params: []
   },
   [DISCORD_ADAPTER_ROUTES.ANNOUNCEMENTS]: {
@@ -295,7 +288,8 @@ export const COMMAND_METADATA = Object.freeze({
     capability: DISCORD_CAPABILITIES.STORAGE_READ,
     selector: null,
     params: [
-      { name: "scope", type: "STRING", required: false, description: 'Storage scope: "owned" (default) or "guild".', choices: ["owned", "guild"] }
+      { name: "scope", type: "STRING", required: false, description: 'Storage scope: "owned" (default) or "guild".', choices: ["owned", "guild"] },
+      { name: "player", type: "STRING", required: false, description: "Admin only: look up another player by character name or player id.", capability: DISCORD_CAPABILITIES.PLAYERS_LOOKUP }
     ]
   },
   [DISCORD_ADAPTER_ROUTES.GUILD_STORAGE]: {
@@ -316,7 +310,8 @@ export const COMMAND_METADATA = Object.freeze({
     selector: null,
     params: [
       { name: "query", type: "STRING", required: true, description: "Item name to search for." },
-      { name: "scope", type: "STRING", required: false, description: 'Search scope: "owned" (default) or "guild".', choices: ["owned", "guild"] }
+      { name: "scope", type: "STRING", required: false, description: 'Search scope: "owned" (default) or "guild".', choices: ["owned", "guild"] },
+      { name: "player", type: "STRING", required: false, description: "Admin only: look up another player by character name or player id.", capability: DISCORD_CAPABILITIES.PLAYERS_LOOKUP }
     ]
   },
   [DISCORD_ADAPTER_ROUTES.GUILD_FIND]: {
@@ -343,7 +338,9 @@ export const COMMAND_METADATA = Object.freeze({
     description: "View your personal inventory.",
     capability: DISCORD_CAPABILITIES.INVENTORY_READ,
     selector: null,
-    params: []
+    params: [
+      { name: "player", type: "STRING", required: false, description: "Admin only: look up another player by character name or player id.", capability: DISCORD_CAPABILITIES.PLAYERS_LOOKUP }
+    ]
   },
   [DISCORD_ADAPTER_ROUTES.PLAYERS_INVENTORY_SEARCH]: {
     group: "player", subcommand: "inventory",
@@ -355,7 +352,8 @@ export const COMMAND_METADATA = Object.freeze({
       // upstream PR #171's review (Red-Blink). "search" is what the bot's
       // own Discord-facing option is named (commands.js); "query" is the
       // wire field the adapter route actually reads.
-      { name: "search", bodyField: "query", type: "STRING", required: false, description: "Filter by item name (optional)." }
+      { name: "search", bodyField: "query", type: "STRING", required: false, description: "Filter by item name (optional)." },
+      { name: "player", type: "STRING", required: false, description: "Admin only: look up another player by character name or player id.", capability: DISCORD_CAPABILITIES.PLAYERS_LOOKUP }
     ]
   },
   [DISCORD_ADAPTER_ROUTES.VERSION]: {
@@ -474,7 +472,14 @@ export function buildCommandCatalog(liveRoutes = DISCORD_LIVE_ADAPTER_ROUTES, me
       // explicitly overridden -- most params match their real body field
       // 1:1; PLAYERS_LINK and PLAYERS_INVENTORY_SEARCH are the two
       // documented exceptions today (see their own entries above).
-      params: (params || []).map((param) => ({ ...param, bodyField: param.bodyField || param.name }))
+      // A param that needs a capability of its own (the admin-only `player`
+      // target) carries its effective minimum tier, so a bot need not keep a
+      // private copy of this policy table.
+      params: (params || []).map((param) => ({
+        ...param,
+        bodyField: param.bodyField || param.name,
+        ...(param.capability ? { minTier: resolveMinTier(param.capability) } : {})
+      }))
     };
 
     if (!groups.has(group)) groups.set(group, new Map());
