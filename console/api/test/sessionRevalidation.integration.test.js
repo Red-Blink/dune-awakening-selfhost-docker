@@ -159,15 +159,16 @@ test("a removed admin's next change is refused at once, long before the sweep", 
 // #1784: the console's own request right after Edit Access hit a Discord 429 and was refused as
 // "unconfirmed". A rate limit must not refuse a member confirmed seconds ago; a removed role must
 // still be refused as soon as Discord answers again.
-test("a Discord 429 on the re-check does not refuse a recently confirmed admin, and a removed role is still refused after it", { timeout: 60000 }, async () => {
-  const state = { roles: [ADMIN_ROLE], guildsStatus: 200 };
+for (const limitedCall of ["guilds", "member"]) {
+test(`a Discord 429 on the ${limitedCall} call of the re-check does not refuse a recently confirmed admin, and a removed role is still refused after it`, { timeout: 60000 }, async () => {
+  const state = { roles: [ADMIN_ROLE], guildsStatus: 200, memberStatus: 200 };
   const discord = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     const json = (body, status = 200, headers = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(body)); };
     if (url.pathname === "/oauth2/token") { req.resume(); req.on("end", () => json({ access_token: "tok-r", token_type: "Bearer", expires_in: 604800 })); return; }
     if (url.pathname === "/users/@me") return json({ id: USER, username: "limited", mfa_enabled: false });
     if (url.pathname === "/users/@me/guilds") return state.guildsStatus === 429 ? json({ message: "rate limited" }, 429, { "retry-after": "1" }) : json([{ id: GUILD, name: "G", owner: false }]);
-    if (url.pathname === `/users/@me/guilds/${GUILD}/member`) return json({ user: { id: USER }, roles: state.roles });
+    if (url.pathname === `/users/@me/guilds/${GUILD}/member`) { state.memberCalls = (state.memberCalls || 0) + 1; return state.memberStatus === 429 ? json({ message: "rate limited" }, 429, { "retry-after": "1" }) : json({ user: { id: USER }, roles: state.roles }); }
     json({}, 404);
   });
   const discordPort = await getFreePort();
@@ -204,12 +205,25 @@ test("a Discord 429 on the re-check does not refuse a recently confirmed admin, 
       method: "POST", headers: { cookie, "x-csrf-token": csrfToken, "content-type": "application/json" }, body: JSON.stringify({})
     });
     await sleep(5500); // past the fresh window, so the change asks Discord
-    state.guildsStatus = 429;
+    if (limitedCall === "guilds") state.guildsStatus = 429; else state.memberStatus = 429;
+    const before = state.memberCalls || 0;
     const limited = await broadcast();
     await limited.text();
     assert.ok(![401, 503].includes(limited.status), `a rate-limited re-check does not refuse a member confirmed seconds ago (got ${limited.status})`);
+    // The change let through on the grace window leaves an audit row, and it carries no token.
+    const auditFile = join(dir, "runtime", "generated", "web-admin-audit.jsonl");
+    const graced = readFileSync(auditFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.action === "auth.session.write-graced");
+    assert.equal(graced.length, 1, "one auth.session.write-graced row");
+    assert.equal(graced[0].detail.tier, "admin");
+    assert.equal(graced[0].detail.action, "admin:broadcast");
+    assert.ok(!JSON.stringify(graced[0]).includes("tok-r"), "no token in the row");
+    if (limitedCall === "member") {
+      // retry-after (1 s) is honoured: an immediate second change asks Discord for the roles no more than once more.
+      await (await broadcast()).text();
+      assert.ok((state.memberCalls || 0) - before <= 1, "Discord was not asked again for the roles inside retry-after");
+    }
     state.roles = [];
-    state.guildsStatus = 200;
+    state.guildsStatus = 200; state.memberStatus = 200;
     await sleep(1200); // retry-after (1 s) has passed
     const refused = await broadcast();
     assert.equal(refused.status, 401, "a removed role is still refused as soon as Discord answers");
@@ -220,6 +234,7 @@ test("a Discord 429 on the re-check does not refuse a recently confirmed admin, 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+}
 
 // The revalidator's token store (`_tokens`) lives inside the spawned console process, so the
 // harness above cannot read it. These two checks read the wiring in server.js instead: a
