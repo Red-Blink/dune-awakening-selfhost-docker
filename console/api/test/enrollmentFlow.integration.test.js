@@ -432,6 +432,42 @@ test("login on a console rolled back below the state's version says upgrade, nev
   }
 });
 
+// A sign-in that fails closed on a bad second-factor file fails the same way for every
+// visitor, so a flood of attempts must not write a row, a log line and a Settings entry
+// each. The first attempt in a minute writes them; the rest get the same reference code
+// and write nothing; the next row says how many attempts it stands for.
+test("repeated sign-ins against an unreadable second-factor file write one audit row and one log line a minute", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "enroll-e2e-flood-"));
+  const genDir = join(tempDir, "runtime", "generated");
+  mkdirSync(genDir, { recursive: true });
+  writeFileSync(join(genDir, "console-second-factor.json"), JSON.stringify({
+    version: 99, epoch: 0,
+    totp: { secret: Buffer.alloc(20).toString("base64"), lastUsedCounter: -1 },
+    recoveryCodes: [],
+  }), { mode: 0o600 });
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const references = [];
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const res = await api(port, "/api/auth/login", { body: { password: PASSWORD } });
+      assert.equal(res.status, 503);
+      references.push((await res.json()).reference);
+    }
+    assert.equal(new Set(references).size, 1, "every attempt in the minute shows the same code");
+    const rows = readFileSync(join(genDir, "web-admin-audit.jsonl"), "utf8").trim().split("\n").map(JSON.parse)
+      .filter((row) => row.action === "auth.login" && row.detail?.reason === "second_factor_version");
+    assert.equal(rows.length, 1, "one audit row, not one per attempt");
+    assert.equal(rows[0].detail.ref, references[0]);
+    const lines = console.logs().split("\n").filter((line) => line.includes(`[sign-in ${references[0]}]`));
+    assert.equal(lines.length, 1, "one console line, not one per attempt");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 // Break-glass, end to end over HTTP: the operator has lost the authenticator
 // AND every recovery code, so they delete the state file on the host exactly as
 // docs/console/two-factor-recovery.md instructs, and re-enroll. The watermark is
