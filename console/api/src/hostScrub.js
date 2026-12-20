@@ -22,7 +22,11 @@
 //               URL), with a /prefix; IPv6 in every form, with a zone id and a
 //               /prefix, found anywhere in a run of hex digits and colons.
 //   host names  dotted names, and the host of every URL (user and password,
-//               port and IPv6 brackets included); file:// URLs.
+//               port and IPv6 brackets included); file:// URLs. The adapter
+//               view hides any dotted name whose last label is letters and not
+//               a file extension. The data view hides a name whose last label
+//               is a TLD: one in TLD_WORDS, any two-letter country code, a
+//               punycode or non-ASCII label (see "The tradeoff" below).
 //   contacts    e-mail addresses, found by walking out from each "@".
 //   paths       absolute, relative (./x, ../x, ~/x, a/b/c.log), home, Windows
 //               (with spaces), UNC, quoted, the Console's own directories.
@@ -140,7 +144,10 @@ const IPV4 = new RegExp(`(?<![0-9.])${PART}(?:\\.${PART}){3}(?![0-9]|\\.[0-9])(?
 // A whole address written as one number, only where the text says it is an address.
 const IPV4_INTEGER = /(?<![A-Za-z0-9_])(ip|addr|address|host|bind|listen|server)(\s{0,3}[:=]\s{0,3}|\s{1,3})(0[xX][0-9a-fA-F]{1,8}|[0-9]{8,10})(?![0-9A-Za-z.])/gi;
 // A version string reads like an address ("v1.2.3.4", "version 1.2.3.4"); only
-// those two spellings are exempt, and never an address in a private range.
+// those two spellings are exempt, never an address in a private range, and
+// never one whose first part is above 99: a version's major number is small, a
+// public address ("v203.0.113.9") is not. The tradeoff: "v34.1.2.3" is a
+// version here and could be an address.
 const VERSION_BEFORE = /(?:^|[^A-Za-z0-9])(?:[vV]|(?:version|ver|release)(?:\s|\s?[:=]\s?))$/i;
 
 // True when the text just before `offset` is a version label. A window that
@@ -149,6 +156,13 @@ function versionLabelBefore(whole, offset) {
   const from = Math.max(0, offset - 16);
   return VERSION_BEFORE.test((from === 0 ? "" : " ") + whole.slice(from, offset));
 }
+
+// Three-part private forms ("192.168.1", "172.16.5", "169.254.7"): a resolver reads
+// the last part as the low 16 bits. The 10/8 form ("10.1.2") reads as a version
+// and is left alone, and a version label spares none of these.
+const IPV4_SHORT = /(?<![0-9.])(?:192\.168|169\.254|172\.(?:1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}(?![0-9]|\.[0-9])/g;
+// "127.1" and "127.0.1" are loopback, but a bare "127.5" is a number: only after an address word.
+const IPV4_SHORT_LOOPBACK = /(?<![A-Za-z0-9_])(ip|addr|address|host|bind|listen|server)(\s{0,3}[:=]\s{0,3}|\s{1,3})(127\.[0-9]{1,3}(?:\.[0-9]{1,3})?)(?![0-9A-Za-z.])/gi;
 
 function partValue(part) {
   if (/^0[xX]/.test(part)) return parseInt(part, 16);
@@ -182,10 +196,12 @@ function scrubIpv4(text, view) {
     const values = ipv4Values(parts);
     if (!plain && !values) return match;
     if (view.keepLoopback && values && ordinaryIpv4(values)) return match;
-    if (plain && slash < 0 && values && !privateOrLocal(values) && parts.every((part) => !/^0[0-9]/.test(part))
+    if (plain && slash < 0 && values && !privateOrLocal(values) && values[0] <= 99 && parts.every((part) => !/^0[0-9]/.test(part))
       && versionLabelBefore(whole, offset)) return match;
     return view.address;
   });
+  out = out.replace(IPV4_SHORT, view.address);
+  out = out.replace(IPV4_SHORT_LOOPBACK, (match, word, separator, short) => (view.keepLoopback ? match : `${word}${separator}${view.address}`));
   if (/(?:ip|addr|address|host|bind|listen|server)/i.test(out)) {
     out = out.replace(IPV4_INTEGER, (match, word, separator, number) => (partValue(number) <= 0xFFFFFFFF
       ? `${word}${separator}${view.address}` : match));
@@ -296,18 +312,37 @@ function scrubIpv6(text, view) {
 
 // A dotted host name (db.internal.example.com). File names and versions are not
 // host names: the last label must be letters and not a common file extension,
-// and a name followed by "@" is the local part of a contact address.
-const LABEL = "[a-z0-9-]{1,63}";
-const HOSTNAME = new RegExp(`(?<![\\w@./-])${LABEL}(?:\\.${LABEL}){1,10}(?![a-z0-9-])(?!@)`, "gi");
+// and a name followed by "@" is the local part of a contact address. Labels are
+// letters (any script), digits, "-" and, except in the last one, "_" ("my_host",
+// "_dmarc"); a name is found after ".", "/", "*" or "=" too ("*.example.org",
+// "//cdn.example.com", "Domain=.example.com"), but not inside a longer word.
+const LABEL = "[\\p{L}\\p{N}_-]{1,63}";
+const LAST_LABEL = "[\\p{L}\\p{N}-]{1,63}";
+const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\\.${LAST_LABEL}(?![\\p{L}\\p{N}-])(?!@)`, "giu");
 const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "log", "md", "txt", "yml", "yaml", "sh", "py", "go", "rb",
   "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
   "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
   "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket", "backup", "dump", "sav", "save", "old",
   "orig", "dat", "data", "xz", "bz2", "rar", "iso", "img", "pdf", "lua", "uasset", "ucas", "utoc", "ddl", "psql", "pgdump", "bson"]);
-// The data view hides a dotted name only when its last label is one of these: a
-// response body is full of dotted names that are not hosts ("player.id").
-const HOST_SUFFIXES = new Set(["com", "net", "org", "io", "gg", "co", "edu", "gov", "mil", "xyz", "cloud", "tech", "eu",
-  "local", "internal", "lan", "localdomain", "intranet", "corp", "invalid", "example", "localhost", "arpa"]);
+// THE TRADEOFF (data view). A response body is full of dotted names that are not
+// hosts ("player.id", "config.name", "john.doe", "log.txt"), so the data view
+// cannot hide every dotted name. It hides a name whose LAST label is a top-level
+// domain:
+//   - any label in TLD_WORDS (generic and infrastructure names; add a new one here);
+//   - any two letters (every country code, present and future: "de", "uk", "me", "au"),
+//     except the two-letter words that field paths and code are made of (CODE_WORDS):
+//     "example.de" is hidden, "player.id" and "x.to" stay when there are only two
+//     labels; with three or more labels ("play.example.id") every country code
+//     counts, because a name that long is rarely a field path;
+//   - a punycode label ("xn--...") or any label with letters outside ASCII.
+// File extensions (FILE_EXTENSIONS) always win over a same-named country code
+// (".md", ".sh", ".py", ".so"): "readme.md" stays, and so does "dune.example.sh".
+// Not hidden, by choice: a three-letter-or-longer last label that is not in
+// TLD_WORDS ("john.doe", "Rifle.Rifle", "config.name"), and file names.
+const TLD_WORDS = new Set(["com", "net", "org", "info", "biz", "edu", "gov", "mil", "int", "io", "gg", "co", "xyz", "cloud", "tech", "eu",
+  "dev", "app", "online", "site", "shop", "club", "blog", "tv", "ai", "local", "internal", "lan", "localdomain", "intranet", "corp", "invalid",
+  "example", "localhost", "arpa"]);
+const CODE_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
 const PUBLIC_HOSTS = ["discord.com", "discordapp.com", "discord.gg", "github.com", "githubusercontent.com", "tailscale.com",
@@ -317,17 +352,29 @@ function isPublicHost(host) {
   return PUBLIC_HOSTS.some((name) => host === name || host.endsWith(`.${name}`));
 }
 
-function hostnameHidden(token, view) {
+function tldShaped(last, labels) {
+  if (FILE_EXTENSIONS.has(last) || TLD_WORDS.has(last)) return !FILE_EXTENSIONS.has(last);
+  if (last.startsWith("xn--") || /[^\x00-\x7f]/.test(last)) return /^[\p{L}\p{N}-]{2,63}$/u.test(last);
+  if (/^[a-z]{2}$/.test(last)) return labels >= 3 || !CODE_WORDS.has(last);
+  return false;
+}
+
+function hostnameHidden(token, view, next) {
   const lower = token.toLowerCase();
   if (view.publicHosts && isPublicHost(lower)) return false;
-  const last = lower.slice(lower.lastIndexOf(".") + 1);
-  if (view.hostnames === "known") return HOST_SUFFIXES.has(last);
-  return /^[a-z]{2,24}$/.test(last) && !FILE_EXTENSIONS.has(last);
+  const labels = lower.split(".");
+  const last = labels[labels.length - 1];
+  if (view.hostnames === "known") {
+    // "item.is_active": a last label that runs on into "_name" is part of an identifier, unless it is a plain TLD word.
+    if (next === "_" && !TLD_WORDS.has(last)) return false;
+    return tldShaped(last, labels.length);
+  }
+  return /^\p{L}{2,24}$/u.test(last) && !FILE_EXTENSIONS.has(last);
 }
 
 function scrubHostnames(text, view) {
   if (!text.includes(".")) return text;
-  return text.replace(HOSTNAME, (token) => (hostnameHidden(token, view) ? view.address : token));
+  return text.replace(HOSTNAME, (token, offset, whole) => (hostnameHidden(token, view, whole[offset + token.length]) ? view.address : token));
 }
 
 // scheme://anything up to a space or quote.
@@ -359,13 +406,16 @@ function splitAuthority(rest) {
 // put a name or a verb there; the data view, which keeps the rest of a URL, leaves those alone.
 const NETWORK_SCHEMES = new Set(["http", "https", "ws", "wss", "ftp", "ftps", "sftp", "ssh", "git", "smb", "ldap", "ldaps", "rtsp", "rtmp",
   "tcp", "udp", "postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis", "rediss", "amqp", "amqps", "nats", "kafka", "mqtt", "mqtts",
-  "jdbc", "file", "telnet", "vnc", "rdp"]);
+  "jdbc", "file", "telnet", "vnc", "rdp", "grpc", "grpcs", "imap", "imaps", "pop3", "pop3s", "smtp", "smtps", "nfs", "cifs", "ntp", "syslog",
+  "dns", "rsync", "scp", "zmq", "etcd", "consul", "couchdb", "memcached", "clickhouse", "influx", "cassandra", "tls", "ssl", "quic", "h2"]);
+// Any other scheme with a numeric port in its authority ("custom://worker-3:9000/x") names a network host too.
+const PORT_AUTHORITY = /^(?:[^@/?#\s]*@)?(?:\[[^\]]{1,64}\]|[^@/?#\s:]{1,255}):[0-9]{1,5}(?=[/?#]|$)/;
 
 function scrubUrl(url, view, steps) {
   const separator = url.indexOf("://");
   const scheme = url.slice(0, separator + 3);
   const rest = url.slice(separator + 3);
-  if (view.urlRest === "keep" && !NETWORK_SCHEMES.has(scheme.slice(0, -3).toLowerCase())) {
+  if (view.urlRest === "keep" && !NETWORK_SCHEMES.has(scheme.slice(0, -3).toLowerCase()) && !PORT_AUTHORITY.test(rest)) {
     return `${scheme}${scrubPlain(rest, view, { details: steps.details, addresses: steps.addresses })}`;
   }
   if (steps.details && view.urlRest === "hide") return `${scheme}${view.address}`;
@@ -431,7 +481,7 @@ const NOT_HOST_PATH = "(?!(?:api|assets|auth|static|addon-test-preview|Game|Scri
 // Roots that are host paths even as a single segment ("/dune", "/proc").
 const SINGLE_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage|dune|backup|backups|app|proc|sys|dev|bin|sbin|lib|lib64|boot|snap|nix|workspace|work|code|runtime|docker|games|steam|secrets|scripts";
 const POSIX_PATH = new RegExp(
-  `(?<![\\w.~:/\\\\$%-])(?:/(?:${SINGLE_ROOTS})(?![\\w-])(?:/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})?|/${NOT_HOST_PATH}[^/\\\\${SEG_STOP}]{1,255}/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})`,
+  `(?<![\\w.~/\\\\$%-])(?:/(?:${SINGLE_ROOTS})(?![\\w-])(?:/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})?|/${NOT_HOST_PATH}[^/\\\\${SEG_STOP}]{1,255}/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})`,
   "g"
 );
 // Adapter replies: any "/x" is a host path, and a path continues across single
@@ -447,8 +497,10 @@ const WINDOWS_PATH = new RegExp(`(?<![\\w])[A-Za-z]:[\\\\/](?:(?:${INNER_SEGMENT
 const WINDOWS_SEG = "[^\\s\"'`<>|*?,;:()\\[\\]{}]";
 const WINDOWS_RELATIVE = new RegExp(`(?<![\\w\\\\/])(?:\\.{1,2}|~)\\\\${WINDOWS_SEG}{1,1024}`, "g");
 const UNC_PATH = new RegExp(`(?<![\\w\\\\])\\\\\\\\${WINDOWS_SEG}{1,1024}`, "g");
+// "//nas/share/dir": a share written with forward slashes. "//cdn.example.com" (no share) is a host name, and "// text" a comment.
+const SLASH_UNC = new RegExp(`(?<![\\w/.~:\\\\-])//[^\\s/\\\\"'\`<>|,;()\\[\\]{}]{1,255}/${LAST_SEGMENT}`, "g");
 // "~/dune", "~user/x", "./runtime/x", "../x", and the stack's own relative layout.
-const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
+const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console|volumes?|pgdata|mounts?)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
 // "relative/path/file.log": segments, then a file name with an extension.
 const FILE_PATH = /(?<![\w./~:\\-])[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
 // A quoted path may hold spaces anywhere in it.
@@ -460,7 +512,7 @@ function scrubPaths(text, view) {
   let out = text;
   // Adapter replies: a quoted path may hold spaces anywhere, and every "/x" is a path.
   if (view.strictPaths) out = out.replace(QUOTED_PATH, (match) => `${match[0]}${pathText(match.slice(1, -1), view)}${match[0]}`);
-  out = out.replace(UNC_PATH, sub).replace(WINDOWS_PATH, sub).replace(WINDOWS_RELATIVE, sub);
+  out = out.replace(UNC_PATH, sub).replace(SLASH_UNC, sub).replace(WINDOWS_PATH, sub).replace(WINDOWS_RELATIVE, sub);
   if (view.strictPaths) out = out.replace(STRICT_RELATIVE, sub).replace(STRICT_ABSOLUTE, sub);
   return out.replace(POSIX_PATH, sub).replace(RELATIVE_PATH, sub).replace(FILE_PATH, sub);
 }
@@ -569,9 +621,10 @@ export const scrubHostValue = (value) => scrubValue(value, DATA_VIEW, BOTH);
 // The response choke scrubs every body for everyone but the Owner's browser session, and an
 // adapter reply carries no session. A reply built for an Owner ACTOR is marked here by the one
 // place that knows the actor's tier (the adapter route handler); the choke passes a marked body
-// as it is. The mark is a symbol on the top-level object, so it is not part of the JSON text and
-// no client can send it: anything unmarked is scrubbed as a non-Owner body.
-export const OWNER_ACTOR_VIEW = Symbol.for("host-view: owner-actor");
+// as it is. The mark is a private symbol (not Symbol.for, not exported) on the top-level object,
+// so it is not part of the JSON text and no client or other module can name it: anything
+// unmarked is scrubbed as a non-Owner body.
+const OWNER_ACTOR_VIEW = Symbol("host-view: owner-actor");
 
 export function markOwnerActor(body) {
   if (body === null || typeof body !== "object") return body;
@@ -582,6 +635,7 @@ export function markOwnerActor(body) {
   return marked;
 }
 
+// An OWN property is required, so an object that only inherits from a marked body is not one.
 export function isOwnerActorBody(body) {
-  return body !== null && typeof body === "object" && body[OWNER_ACTOR_VIEW] === true;
+  return body !== null && typeof body === "object" && Object.getOwnPropertyDescriptor(body, OWNER_ACTOR_VIEW)?.value === true;
 }
