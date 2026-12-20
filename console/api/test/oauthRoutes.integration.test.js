@@ -1366,7 +1366,13 @@ test("a callback already waiting on Discord cannot issue a session after Disable
 
     // Confirm Discord sign-in is genuinely, immediately off -- not just that
     // this one callback happened to lose a race.
-    const state = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`, { headers: { cookie: owner.cookie } })).json();
+    // Disable ends the old cookie and moves the acting session to a new one
+    // (#1787), so a signed-in read follows the new cookie like a browser; the
+    // disabled flag is shown to a signed-in session only (#1796).
+    const movedCookie = sessionCookieValue(disable.headers.getSetCookie() || [], "asc_session");
+    assert.ok(movedCookie, "disable moves the acting session to a new cookie");
+    const state = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`, { headers: { cookie: `asc_session=${movedCookie}` } })).json();
+    assert.equal(state.authenticated, true);
     assert.equal(state.config.discordOAuthDisabled, true);
     const signedOutState = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`)).json();
     assert.equal(signedOutState.config.discordOAuthConfigured, false);
