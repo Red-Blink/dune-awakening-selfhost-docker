@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  getFreePort, startConsole, waitForHealth, stopProcess, api, login,
+  getFreePort, startConsole, waitForHealth, stopProcess, api, login, cookieFrom,
   readGeneratedPassword, auditLogPath,
 } from "../test-support/consoleHarness.js";
 
@@ -31,6 +31,15 @@ const restartWith = (port, token, session) => fetch(`http://127.0.0.1:${port}/ap
   body: "{}",
 });
 const meOf = async (port, session) => (await api(port, "/api/auth/me", { method: "GET", cookie: session.cookie })).json();
+// #1787: a security change ends every other session and moves the acting one to a new
+// session id and cookie (the old cookie is dead). Follow the new cookie the way a browser
+// does, and keep the old one in session.previousCookie so a test can pin that it is dead.
+const secure = async (port, session, route, body) => {
+  const res = await api(port, `/api/settings/discord-oauth/${route}`, { cookie: session.cookie, csrf: session.csrf, body });
+  const next = cookieFrom(res);
+  if (next) { session.previousCookie = session.cookie; session.cookie = next; }
+  return res;
+};
 
 // Mock mode: the restart takes its in-flight guard but starts no helper container.
 // fileSecret: the Client Secret lives in its file, not in the environment (Forget refuses an
@@ -66,7 +75,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
     await withConsole("restart-token", async ({ port, tempDir, password, session }) => {
       assert.equal((await meOf(port, session)).consoleRestartPending, null);
 
-      const disabled = await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+      const disabled = await secure(port, session, "disable", { currentPassword: password });
       assert.equal(disabled.status, 200);
       const { restartToken, restartRequired } = await disabled.json();
       assert.equal(restartRequired, true);
@@ -87,9 +96,25 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
     });
   });
 
+  test("the acting session is moved to a new cookie by the change; the old cookie is dead and the token still restarts without any session (#1787)", async () => {
+    await withConsole("restart-token-rotated-session", async ({ port, password, session }) => {
+      const disabled = await secure(port, session, "disable", { currentPassword: password });
+      assert.equal(disabled.status, 200);
+      const { restartToken } = await disabled.json();
+      assert.ok(session.previousCookie && session.cookie !== session.previousCookie, "the acting session got a new cookie");
+      // The cookie taken before the change ends with the generation: neither /me nor a restart accepts it.
+      assert.equal((await api(port, "/api/auth/me", { method: "GET", cookie: session.previousCookie })).status, 401);
+      assert.equal((await restartWith(port, "stale-token", { cookie: session.previousCookie, csrf: session.csrf })).status, 403);
+      // The new cookie is the acting owner's session.
+      assert.equal((await api(port, "/api/auth/me", { method: "GET", cookie: session.cookie })).status, 200);
+      // The token needs no session at all.
+      assert.equal((await restartWith(port, restartToken)).status, 202);
+    });
+  });
+
   test("a wrong or missing token never restarts, and without a token the route still needs a session", async () => {
     await withConsole("restart-token-bad", async ({ port, tempDir, password, session }) => {
-      const disabled = await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+      const disabled = await secure(port, session, "disable", { currentPassword: password });
       const { restartToken } = await disabled.json();
 
       assert.equal((await restartWith(port, "0".repeat(64))).status, 403);
@@ -103,7 +128,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
 
   test("a refused disable (wrong password) marks nothing pending and hands out no token", async () => {
     await withConsole("restart-token-refused", async ({ port, session }) => {
-      const refused = await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: "not-the-password" } });
+      const refused = await secure(port, session, "disable", { currentPassword: "not-the-password" });
       assert.equal(refused.status, 400);
       assert.equal("restartToken" in (await refused.json()), false);
       assert.equal((await meOf(port, session)).consoleRestartPending, null);
@@ -112,15 +137,15 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
 
   test("enable and forget hand back a token, mark the restart pending, and the token restarts once", async () => {
     await withConsole("restart-token-enable-forget", async ({ port, tempDir, password, session }) => {
-      const disabled = await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+      const disabled = await secure(port, session, "disable", { currentPassword: password });
       assert.equal(disabled.status, 200);
-      const enabled = await api(port, "/api/settings/discord-oauth/enable", { cookie: session.cookie, csrf: session.csrf, body: {} });
+      const enabled = await secure(port, session, "enable", {});
       assert.equal(enabled.status, 200);
       const enableToken = (await enabled.json()).restartToken;
       assert.match(enableToken, /^[0-9a-f]{64}$/);
       assert.match((await meOf(port, session)).consoleRestartPending.reason, /enabled/i);
       // Rotation: a later save replaces the earlier token.
-      const forgotten = await api(port, "/api/settings/discord-oauth/forget", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+      const forgotten = await secure(port, session, "forget", { currentPassword: password });
       const forgetBody = await forgotten.json();
       assert.equal(forgotten.status, 200, JSON.stringify(forgetBody));
       assert.match(forgetBody.restartToken, /^[0-9a-f]{64}$/);
@@ -139,7 +164,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
 
   test("a spent or expired token falls through to a still-signed-in owner's session instead of a 403", async () => {
     await withConsole("restart-token-fallthrough", async ({ port, password, session }) => {
-      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      const { restartToken } = await (await secure(port, session, "disable", { currentPassword: password })).json();
       assert.equal((await restartWith(port, restartToken)).status, 202);
       // The banner always sends the token it stored. Spent (the same path as expired): no session -> 403.
       assert.equal((await restartWith(port, restartToken)).status, 403);
@@ -186,7 +211,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
 
   test("a valid token is not spent when the restart was already running: it can be used again", async () => {
     await withConsole("restart-token-inflight", async ({ port, password, session }) => {
-      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      const { restartToken } = await (await secure(port, session, "disable", { currentPassword: password })).json();
       // A session restart takes the in-flight guard.
       assert.equal((await api(port, "/api/setup/discord-restart", { cookie: session.cookie, csrf: session.csrf, body: {} })).status, 202);
       for (let i = 0; i < 2; i += 1) {
@@ -199,7 +224,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
 
   test("a valid token is not spent when the console cannot restart itself (409): it still answers 409, not 403", async () => {
     await withConsole("restart-token-unavailable", async ({ port, password, session }) => {
-      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      const { restartToken } = await (await secure(port, session, "disable", { currentPassword: password })).json();
       for (let i = 0; i < 2; i += 1) {
         const refused = await restartWith(port, restartToken);
         assert.equal(refused.status, 409, `attempt ${i + 1}`);
@@ -210,7 +235,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
 
   test("wrong tokens from an address never block a valid token or a signed-in owner from that address", async () => {
     await withConsole("restart-token-shared-address", async ({ port, password, session }) => {
-      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      const { restartToken } = await (await secure(port, session, "disable", { currentPassword: password })).json();
       const statuses = [];
       for (let i = 0; i < 12; i += 1) statuses.push((await restartWith(port, `bad-${i}`)).status);
       assert.equal(statuses.at(-1), 429, "the address is limited for callers with no usable proof");
@@ -251,7 +276,7 @@ describe("The restart token is spent only when the helper has started (#1786)", 
     const fake = fakeDockerEnv(1);
     try {
       await withConsole("restart-token-helper-fails", async ({ port, password, session }) => {
-        const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+        const { restartToken } = await (await secure(port, session, "disable", { currentPassword: password })).json();
         const first = await restartWith(port, restartToken);
         assert.equal(first.status, 202);
         assert.match((await first.json()).message, /Rebuilding the Console/);
@@ -269,7 +294,7 @@ describe("The restart token is spent only when the helper has started (#1786)", 
     const fake = fakeDockerEnv(0);
     try {
       await withConsole("restart-token-helper-starts", async ({ port, password, session }) => {
-        const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+        const { restartToken } = await (await secure(port, session, "disable", { currentPassword: password })).json();
         assert.equal((await restartWith(port, restartToken)).status, 202);
         await settle();
         assert.equal((await restartWith(port, restartToken)).status, 403, "spent once the helper was started");
