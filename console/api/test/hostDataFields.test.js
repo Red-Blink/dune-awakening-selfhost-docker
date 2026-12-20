@@ -46,7 +46,9 @@ test("a nested error in a list entry is scrubbed", () => {
 
 test("the setup config has no install directory and no bound host address below the Owner", () => {
   const config = { appName: "Dune", repoRoot: "/srv/dune-stack", host: "192.168.77.88", port: 8080 };
-  for (const session of [...NOT_OWNER, undefined, {}]) assert.deepEqual(setupConfigForViewer(session, config), { appName: "Dune", port: 8080 });
+  for (const session of [{ tier: "admin" }, { tier: "moderator" }, { tier: "owner", apiKeyId: "key-1" }]) assert.deepEqual(setupConfigForViewer(session, config), { appName: "Dune", port: 8080 });
+  // A Player and a request with no session get the port numbers no more than the host (#1802).
+  for (const session of [{ tier: "player" }, undefined, {}]) assert.deepEqual(setupConfigForViewer(session, config), { appName: "Dune" });
   assert.equal(setupConfigForViewer(OWNER, config), config);
 });
 
