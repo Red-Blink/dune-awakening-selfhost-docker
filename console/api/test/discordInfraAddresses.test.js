@@ -170,7 +170,7 @@ test("diagnostic status and logs are refused below admin with no data", async ()
   for (const tier of ["public", "player", "moderator"]) {
     const status = await viaRoute("status", tier, { diagnostic: true }, { statusProvider: diagnosticStatusProvider });
     assert.equal(status.status, 403, `status ${tier}`);
-    const logs = await viaRoute("logs", tier, { service: "dune-gateway" }, { dockerLogsRunner: async () => ({ stdout: `x ${PUBLIC_IP}`, stderr: "" }) });
+    const logs = await viaRoute("logs", tier, { service: "survival" }, { dockerLogsRunner: async () => ({ stdout: `x ${PUBLIC_IP}`, stderr: "" }) });
     assert.equal(logs.status, 403, `logs ${tier}`);
     for (const secret of HOST_SECRETS) assert.ok(!JSON.stringify([status.body, logs.body]).includes(secret), `${tier} saw ${secret}`);
   }
@@ -185,12 +185,12 @@ test("logs: admin gets no public, player or host addresses; owner keeps the line
     "tick 10:20:30 done"
   ].join("\n");
   const dockerLogsRunner = async () => ({ stdout, stderr: "" });
-  const admin = await viaRoute("logs", "admin", { service: "dune-gateway" }, { dockerLogsRunner });
+  const admin = await viaRoute("logs", "admin", { service: "survival" }, { dockerLogsRunner });
   assert.equal(admin.status, 200);
   const text = admin.body.lines.join("\n");
   for (const secret of [...HOST_SECRETS, "api.example.com"]) assert.ok(!text.includes(secret), `admin saw ${secret}: ${text}`);
   assert.ok(text.includes("name=Alice") && text.includes("10:20:30"), "ordinary text and clock times are kept");
-  const owner = await viaRoute("logs", "owner", { service: "dune-gateway" }, { dockerLogsRunner });
+  const owner = await viaRoute("logs", "owner", { service: "survival" }, { dockerLogsRunner });
   assert.ok(owner.body.lines.join("\n").includes(PLAYER_IP), "the owner keeps the lines");
 });
 
