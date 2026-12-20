@@ -68,6 +68,9 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 An API key refused by its scopes gets `403` with `{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "<action>"}`. A path with no action gets `403` with `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`. Refusals and rate-limit responses are audited; see [API Keys: Refused requests](api-keys.md#refused-requests).
 
+Refused writes, sign-in blocks and logouts are audited too (`web-admin-audit.jsonl`). A failed sign-in is always `auth.login` with `ok: false` and a `reason` (`bad_password`, `rate_limited`, `totp_*`). A write refused for a missing session, a bad CSRF token, a missing permission or the admin-change limit is `request.refused` with `reason` and `status`. `auth.logout` names the signed-in `principal`. Every row carries `remote` (the connecting address) and, behind a trusted proxy, `client` (the forwarded address); rows an unauthenticated caller can trigger are written once per client and reason per minute. Rows never hold a code, password or token.
+
+
 ---
 
 ## Server Operations

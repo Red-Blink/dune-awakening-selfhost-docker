@@ -1193,12 +1193,14 @@ async function handleApi(req, res) {
     // is not yet a finished login when a second factor is enrolled.
     const rate = loginLimiter.reserve(rateKey);
     if (!rate.allowed) {
+      auditRefusal(req, "auth.login", "rate_limited", { path: "/api/auth/login", status: 429 });
       return json(res, 429, { error: "Too many sign-in attempts. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     try {
       if (!config.authDisabled && !(await auth.passwordMatches(body.password))) {
         loginLimiter.recordFailure(rateKey);
-        audit(config, loginUrl, "auth.login-failed", { ok: false });
+        // One action name for every failed sign-in; the reason says why.
+        audit(config, loginUrl, "auth.login", { ok: false, reason: "bad_password" });
         return json(res, 401, { error: "Incorrect password. Please try again!" });
       }
     } finally {
@@ -1215,7 +1217,7 @@ async function handleApi(req, res) {
       const session = auth.makeSession();
       setSessionCookie(res, session, config);
       appendSetCookie(res, deviceCookies.issue(knownBrowserId, { secure: config.secureCookies })); // this browser is now a known one
-      audit(config, loginUrl, "auth.login", { ok: true });
+      audit(config, sanitizedUrl(req, "/api/auth/login", session), "auth.login", { ok: true });
       return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
     };
     // Password OK. Tier 3 (RFC §2.3/§4) offers an OPTIONAL TOTP second factor --
@@ -1368,7 +1370,8 @@ async function handleApi(req, res) {
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
     sessionRevalidator.forget(session.id); // and drop the Discord token held for it
     clearSessionCookie(res, config);
-    audit(config, req, "auth.logout");
+    // The session is already gone, so name it here: the row says who signed out.
+    audit(config, sanitizedUrl(req, "/api/auth/logout", session), "auth.logout", { ok: true });
     return json(res, 200, { ok: true });
   }
   // ---- Tier 3 mandatory-TOTP enrollment (RFC §4) ----
@@ -1431,6 +1434,7 @@ async function handleApi(req, res) {
     const confirmRateKey = `2fa-confirm:${session.id}`;
     const confirmRate = credentialProofRateLimiter.check(confirmRateKey);
     if (!confirmRate.allowed) {
+      auditRefusal(req, "auth.2fa.confirm", "rate_limited", { path: "/api/auth/2fa/confirm", session, status: 429 });
       return json(res, 429, { error: "Too many attempts. Wait a few minutes, then try again." }, { "retry-after": String(confirmRate.retryAfterSeconds) });
     }
     const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
@@ -1439,7 +1443,7 @@ async function handleApi(req, res) {
     const confirmMatch = verifyTotpMatch(session.pendingTotpSecret, code, nowSeconds());
     if (!confirmMatch.valid) {
       credentialProofRateLimiter.recordFailure(confirmRateKey);
-      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), "auth.2fa.confirm", { ok: false, reason: "invalid_code" });
+      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm", session), "auth.2fa.confirm", { ok: false, reason: "invalid_code" });
       return json(res, 401, { error: "That code was not accepted. Check your device's clock and enter the current code." });
     }
     credentialProofRateLimiter.recordSuccess(confirmRateKey);
@@ -1484,7 +1488,7 @@ async function handleApi(req, res) {
       // session; the operator signs in with the factor that actually won.
       auth.invalidateSession(session.id);
       clearSessionCookie(res, config);
-      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), "auth.2fa.confirm", { ok: false, reason: result.reason });
+      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm", session), "auth.2fa.confirm", { ok: false, reason: result.reason });
       const message = result.reason === "stale_generation"
         ? "This authenticator was already replaced from a different recovery session. Sign in with the new authenticator, or start recovery again if you no longer have it."
         : "Two-factor was already set up on this console. Sign in again with your authenticator.";
@@ -1653,6 +1657,7 @@ async function handleApi(req, res) {
     const startKey = loginRateLimitKey(req);
     const rate = oauthCallbackRateLimiter.check(startKey);
     if (!rate.allowed) {
+      auditRefusal(req, "auth.oauth.start", "rate_limited", { path: "/api/auth/discord/start", status: 429 });
       return json(res, 429, { error: "Too many sign-in attempts. Please wait a few minutes, then try again." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     const startRate = oauthStartRateLimiter.check(startKey);
@@ -1726,7 +1731,14 @@ async function handleApi(req, res) {
   }
 
   const session = bearer?.session || auth.requireAuth(req, res);
-  if (!session) return;
+  if (!session) {
+    // 401 (no session) or 403 (CSRF) from requireAuth. Reads are not audited; a refused write is.
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
+      const known = auth.readSession(req);
+      auditRefusal(req, "request.refused", known ? "csrf" : "no_session", { session: known || undefined, status: res.statusCode });
+    }
+    return;
+  }
   req.authSession = session;
   // Stashed for requireAction(), the second gate a body-dependent route runs
   // once it knows its narrower action. It carries the authenticated record
@@ -1741,6 +1753,7 @@ async function handleApi(req, res) {
   // Record an actionable denial for integrations that previously had these scopes.
   if (bearer && OWNER_BACKUP_ACTIONS.has(action)) return apiKeyDenials.refuse(req, res, json, bearer.key, action);
   if (!action || !evaluate(session, action)) {
+    auditWriteRefusal(req, "forbidden");
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
   req.authAction = action;
@@ -1748,6 +1761,7 @@ async function handleApi(req, res) {
   // the stored IAM policy. Everything listed in playerScope.js is scoped to the
   // caller in its own handler; nothing else is reachable.
   if (session.tier === "player" && !playerMayCall(req.method, path)) {
+    auditWriteRefusal(req, "forbidden");
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
   // A route that moved to another action still asks for the earlier one too
@@ -9846,8 +9860,28 @@ function loginRateLimitKey(req) {
   return clientIpOf(req) || req.socket?.remoteAddress || "unknown";
 }
 
-function sanitizedUrl(req, path) {
-  return { ...req, url: path };
+// `session` names the signed-in identity for a row written before (or outside)
+// the main gate sets req.authSession, so the row carries principal and address.
+function sanitizedUrl(req, path, session) {
+  return session ? { ...req, url: path, authSession: session } : { ...req, url: path };
+}
+
+// A refused WRITE (reads are not audited: a denied page view is not a change attempt).
+function auditWriteRefusal(req, reason) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method || "")) return;
+  auditRefusal(req, "request.refused", reason, { status: 403 });
+}
+
+// One audit row for a refused request (#1792). Rows an unauthenticated caller can
+// trigger are written once per client, reason and window, so a flood of refusals
+// cannot become an unbounded stream of synchronous writes (same rule as the API key
+// failure notice above). `session` is the signed-in identity, when there is one.
+function auditRefusal(req, action, reason, { path, session, status, extra = {} } = {}) {
+  const who = session || req.authSession || null;
+  const noticeKey = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}`;
+  if (!shouldNoteApiKeyAuthThrottle(noticeKey)) return;
+  const row = path ? sanitizedUrl(req, path, who) : (who && !req.authSession ? { ...req, authSession: who } : req);
+  audit(config, row, action, { ok: false, reason, ...(status ? { status } : {}), ...extra });
 }
 
 // Gate for the Tier 3 enrollment endpoints: requires a valid, enroll-scoped
@@ -9937,6 +9971,7 @@ async function handleOAuthCallback(req, res) {
   const rateKey = loginRateLimitKey(req);
   const rate = oauthCallbackRateLimiter.check(rateKey);
   if (!rate.allowed) {
+    auditRefusal(req, "auth.oauth.callback", "rate_limited", { path: "/api/auth/discord/callback", status: 429 });
     return html(res, 429, oauthErrorPage("Too many sign-in attempts. Please wait a few minutes, then try again.", "Too Many Attempts"), { "retry-after": String(rate.retryAfterSeconds) });
   }
   const consumed = oauthPendingStates.consume(state, cookieState);
@@ -10148,7 +10183,7 @@ async function handleOAuthCallback(req, res) {
   // the success row does too: a granted session must be attributable to who
   // actually signed in. username and source are recorded for the same reason
   // every failure branch names what it can (deniedTier, reason).
-  audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
+  audit(config, sanitizedUrl(req, "/api/auth/discord/callback", session), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
   return oauthRedirect(res, "/");
 }
 
@@ -10158,6 +10193,7 @@ function applyMutationRateLimit(req, res, scope) {
   const key = `${scope}:${sessionId}:${remoteIp}`;
   const limit = mutationRateLimiter.check(key);
   if (!limit.allowed) {
+    auditRefusal(req, "request.refused", "rate_limited", { status: 429, extra: { scope } });
     json(res, 429, { error: `Too many admin changes. Wait ${limit.retryAfterSeconds}s, then try again.` }, { "retry-after": String(limit.retryAfterSeconds) });
     return false;
   }
