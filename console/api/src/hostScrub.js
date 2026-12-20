@@ -553,3 +553,25 @@ export const hideHostValue = (value) => scrubValue(value, ADAPTER_VIEW, BOTH);
 
 export const scrubHostText = (text) => scrubText(text, DATA_VIEW, BOTH);
 export const scrubHostValue = (value) => scrubValue(value, DATA_VIEW, BOTH);
+
+// ---- the Owner's own view of an adapter reply ---------------------------------------------
+//
+// The response choke scrubs every body for everyone but the Owner's browser session, and an
+// adapter reply carries no session. A reply built for an Owner ACTOR is marked here by the one
+// place that knows the actor's tier (the adapter route handler); the choke passes a marked body
+// as it is. The mark is a symbol on the top-level object, so it is not part of the JSON text and
+// no client can send it: anything unmarked is scrubbed as a non-Owner body.
+export const OWNER_ACTOR_VIEW = Symbol.for("host-view: owner-actor");
+
+export function markOwnerActor(body) {
+  if (body === null || typeof body !== "object") return body;
+  // A marked shallow copy, never the object itself: a provider may hand out the same object to
+  // every caller, and a mark left on it would reach the next, lower-tier caller.
+  const marked = Array.isArray(body) ? [...body] : { ...body };
+  Object.defineProperty(marked, OWNER_ACTOR_VIEW, { value: true, enumerable: false, configurable: false });
+  return marked;
+}
+
+export function isOwnerActorBody(body) {
+  return body !== null && typeof body === "object" && body[OWNER_ACTOR_VIEW] === true;
+}

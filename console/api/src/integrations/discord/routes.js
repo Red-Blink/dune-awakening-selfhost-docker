@@ -34,7 +34,8 @@ import {
 import { broadcastProvider } from "./broadcastProvider.js";
 import { buildDuneArgs, runDockerLogs, runDune, validateServiceName } from "../../runner.js";
 import { sanitizeDiscordValue } from "./sanitize.js";
-import { infraOutputForTier, mapStateLinesForTier, readinessOutputForTier, scrubTextForTier } from "./infraView.js";
+import { actorMaySeeHostDetails, infraOutputForTier, mapStateLinesForTier, readinessOutputForTier, scrubTextForTier, scrubValueForTier } from "./infraView.js";
+import { markOwnerActor } from "../../hostScrub.js";
 import { refuseNamedTargetOnGuildRoute, resolveSubjectPlayer } from "./playerTarget.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
 
@@ -117,7 +118,7 @@ export function isDiscordAdapterRoute(path) {
 }
 
 export async function handleDiscordAdapterRoute({
-  req, res, path, config, readJson, json, db,
+  req, res, path, config, readJson: readRequestJson, json: sendJson, db,
   statusProvider, readinessProvider, servicesProvider, populationProvider,
   commandRunner = runDune,
   dockerLogsRunner = runDockerLogs,
@@ -127,6 +128,17 @@ export async function handleDiscordAdapterRoute({
   const safeReadinessProvider = typeof readinessProvider === "function" ? readinessProvider : () => discordReadinessProvider(config);
   const safeServicesProvider = typeof servicesProvider === "function" ? servicesProvider : () => discordServicesProvider(config);
   const safePopulationProvider = typeof populationProvider === "function" ? populationProvider : () => defaultPopulationProvider(config);
+  // The reply of an adapter route is built for the ACTOR's tier, and the response choke (which
+  // sees no session here) scrubs every body as a non-Owner body unless it is marked. The tier
+  // is read from the actor of the request; only a successful reply to an Owner actor is marked.
+  let actorTier = null;
+  const readJson = async (request) => {
+    const body = await readRequestJson(request);
+    try { actorTier = discordActorTier(validateDiscordActor(body?.actor), discordRoleMappingFromEnv()); } catch { actorTier = null; }
+    return body;
+  };
+  const json = (response, status, payload) => sendJson(response, status, status < 400 && actorTier && actorMaySeeHostDetails(actorTier) ? markOwnerActor(payload) : payload);
+  const viewFor = (value, actor, mapping) => scrubValueForTier(value, discordActorTier(actor, mapping));
   try {
     if (!discordAdapterEnabled(config)) throw policyError("adapter_disabled", "Discord adapter is disabled.", 404);
     requireDiscordBotToken(req, config);
@@ -188,11 +200,11 @@ export async function handleDiscordAdapterRoute({
     }
 
     const opsRoutes = {
-      [DISCORD_ADAPTER_ROUTES.OPS_ACTIVITY]: { capability: DISCORD_CAPABILITIES.OPS_ACTIVITY_READ, provider: opsActivityProvider },
-      [DISCORD_ADAPTER_ROUTES.OPS_COMBAT]: { capability: DISCORD_CAPABILITIES.OPS_COMBAT_READ, provider: opsCombatProvider },
-      [DISCORD_ADAPTER_ROUTES.OPS_RESOURCES]: { capability: DISCORD_CAPABILITIES.OPS_RESOURCES_READ, provider: opsResourcesProvider },
-      [DISCORD_ADAPTER_ROUTES.OPS_ECONOMY]: { capability: DISCORD_CAPABILITIES.OPS_ECONOMY_READ, provider: opsEconomyProvider },
-      [DISCORD_ADAPTER_ROUTES.OPS_INVENTORY]: { capability: DISCORD_CAPABILITIES.OPS_INVENTORY_READ, provider: opsInventoryProvider },
+      [DISCORD_ADAPTER_ROUTES.OPS_ACTIVITY]: { capability: DISCORD_CAPABILITIES.OPS_ACTIVITY_READ, provider: opsActivityProvider, scrub: false },
+      [DISCORD_ADAPTER_ROUTES.OPS_COMBAT]: { capability: DISCORD_CAPABILITIES.OPS_COMBAT_READ, provider: opsCombatProvider, scrub: false },
+      [DISCORD_ADAPTER_ROUTES.OPS_RESOURCES]: { capability: DISCORD_CAPABILITIES.OPS_RESOURCES_READ, provider: opsResourcesProvider, scrub: false },
+      [DISCORD_ADAPTER_ROUTES.OPS_ECONOMY]: { capability: DISCORD_CAPABILITIES.OPS_ECONOMY_READ, provider: opsEconomyProvider, scrub: false },
+      [DISCORD_ADAPTER_ROUTES.OPS_INVENTORY]: { capability: DISCORD_CAPABILITIES.OPS_INVENTORY_READ, provider: opsInventoryProvider, scrub: false },
       [DISCORD_ADAPTER_ROUTES.OPS_SOC]: { capability: DISCORD_CAPABILITIES.OPS_SOC_READ, provider: opsSocProvider, queryBound: false },
       [DISCORD_ADAPTER_ROUTES.OPS_PROMETHEUS]: { capability: DISCORD_CAPABILITIES.OPS_PROMETHEUS_READ, provider: opsPrometheusProvider, queryBound: false }
     };
@@ -212,7 +224,7 @@ export async function handleDiscordAdapterRoute({
         ? result
         : { ok: false, _truncated: true, _maxBytes: maxBytes, error: "OPS response exceeded the configured size limit." };
       audit(config, req, "discord.ops", { route: path, userId: actor.userId, tier: discordActorTier(actor, mapping), ok: response.ok !== false });
-      return json(res, 200, response);
+      return json(res, 200, route.scrub === false ? response : viewFor(response, actor, mapping));
     }
 
     // Broadcast route — gated behind write enablement, actor identity, and admin/owner capability.
@@ -223,16 +235,17 @@ export async function handleDiscordAdapterRoute({
       const mapping = discordRoleMappingFromEnv();
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.BROADCAST_SEND);
       const result = await broadcastProvider(config, { message: body.message });
-      return json(res, 200, result);
+      return json(res, 200, viewFor(result, actor, mapping));
     }
 
     // Announcement settings used by the companion bot's read-only status command.
     if (path === DISCORD_ADAPTER_ROUTES.ANNOUNCEMENTS && req.method === "POST") {
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
-      requireDiscordCapability(actor, discordRoleMappingFromEnv(), DISCORD_CAPABILITIES.MAPS_READ);
+      const announcementMapping = discordRoleMappingFromEnv();
+      requireDiscordCapability(actor, announcementMapping, DISCORD_CAPABILITIES.MAPS_READ);
       const announcements = await announcementsProvider(config);
-      return json(res, 200, { ok: true, announcements: sanitizeDiscordValue(announcements) });
+      return json(res, 200, { ok: true, announcements: viewFor(sanitizeDiscordValue(announcements), actor, announcementMapping) });
     }
 
     // Backup metadata only. No create, restore, delete, or filesystem paths.
@@ -246,12 +259,13 @@ export async function handleDiscordAdapterRoute({
       }
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
-      requireDiscordCapability(actor, discordRoleMappingFromEnv(), DISCORD_CAPABILITIES.BACKUPS_READ);
+      const backupsMapping = discordRoleMappingFromEnv();
+      requireDiscordCapability(actor, backupsMapping, DISCORD_CAPABILITIES.BACKUPS_READ);
       const result = await commandRunner(config, buildDuneArgs("backupList"), {
         timeoutMs: 15000,
         allowedExitCodes: [0]
       });
-      return json(res, 200, { ok: true, backups: parseBackupListRows(result.stdout || "").slice(0, 100) });
+      return json(res, 200, { ok: true, backups: viewFor(parseBackupListRows(result.stdout || "").slice(0, 100), actor, backupsMapping) });
     }
 
     const mapping = discordRoleMappingFromEnv();
@@ -448,7 +462,7 @@ export async function handleDiscordAdapterRoute({
     throw policyError("not_found", "Discord adapter route not found.", 404);
   } catch (error) {
     const response = discordAdapterErrorResponse(error);
-    return json(res, response.statusCode, response.body);
+    return sendJson(res, response.statusCode, response.body);
   }
 }
 
