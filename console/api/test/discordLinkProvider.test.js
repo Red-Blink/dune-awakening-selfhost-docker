@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { linkPlayerProvider, verifyPlayerLinkProvider, whoamiProvider, requireLinkedPlayer } from "../src/integrations/discord/linkProvider.js";
 import { discordPlayerLink } from "../src/duneDb.js";
+import { createLinkThrottles, LINK_PAIR_WINDOW_MS, LINK_TARGET_LIMIT, LINK_USER_LIMIT, LINK_USER_WINDOW_MS } from "../src/integrations/discord/linkThrottle.js";
 
 function createLinkDb(playerOverrides = {}) {
   const state = {
@@ -17,12 +18,13 @@ function createLinkDb(playerOverrides = {}) {
       ...playerOverrides
     }
   };
+  state.players = [state.player];
   const db = {
     state,
     transaction: (fn) => fn(db),
     async query(text, values = []) {
       if (text.includes("from dune.player_state ps") && text.includes("lower(ps.character_name)")) {
-        return { rows: [state.player], rowCount: 1 };
+        return { rows: state.players, rowCount: state.players.length };
       }
       if (text.includes("delete from dune.discord_pending_links") && text.includes("discord_user_id = $1 and code = $2")) {
         const matches = state.pending?.discordUserId === values[0] && state.pending?.code === values[1];
@@ -81,13 +83,17 @@ function createLinkDb(playerOverrides = {}) {
 
 const persona = { funcomId: "CarePackage#0001", hexFlsId: "A5C0DE5E12A00001" };
 
+// Every call gets its own throttles, so one test's requests never count against another's.
+function deps(extra = {}) {
+  return { throttles: createLinkThrottles(), ensurePersona: async () => persona, publishWhisper: async () => {}, onDeliveryFailure: () => {}, ...extra };
+}
+
 test("link challenge is delivered only in game and is not exposed by the API", async () => {
   const db = createLinkDb();
   let whisper = null;
-  const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, {
-    ensurePersona: async () => persona,
+  const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({
     publishWhisper: async (_config, fields) => { whisper = fields; }
-  });
+  }));
 
   assert.equal(result.ok, true);
   assert.equal(result.pending, true);
@@ -100,10 +106,9 @@ test("link challenge is delivered only in game and is not exposed by the API", a
 test("a different Discord user cannot consume another user's challenge", async () => {
   let message;
   const db = createLinkDb();
-  await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, {
-    ensurePersona: async () => persona,
+  await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({
     publishWhisper: async (_config, fields) => { message = fields.message; }
-  });
+  }));
   const code = message.match(/ACP-[A-Z0-9]+/)[0];
   const stored = db.state.pending.code;
   assert.match(stored, /^v1:[a-f0-9]{64}$/);
@@ -119,21 +124,106 @@ test("a different Discord user cannot consume another user's challenge", async (
   assert.deepEqual(db.state.link, { discordUserId: "discord-1", playerControllerId: "42" });
 });
 
-test("failed whisper delivery removes the unusable pending challenge", async () => {
+test("failed whisper delivery removes the unusable pending challenge, is recorded, and is not told to the caller", async () => {
   const db = createLinkDb();
-  await assert.rejects(() => linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, {
-    ensurePersona: async () => persona,
-    publishWhisper: async () => { throw new Error("RMQ unavailable"); }
-  }), /could not be delivered/);
+  const failures = [];
+  const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({
+    publishWhisper: async () => { throw new Error("RMQ unavailable"); },
+    onDeliveryFailure: (failure) => failures.push(failure)
+  }));
+  assert.deepEqual(result, await foundReply());
   assert.equal(db.state.pending, null);
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].result, "delivery_failed");
 });
 
 test("offline characters cannot start ownership verification", async () => {
   const db = createLinkDb({ online_status: "Offline" });
-  const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" });
-  assert.equal(result.ok, false);
-  assert.match(result.error, /must be online/);
+  let whispers = 0;
+  const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({ publishWhisper: async () => { whispers += 1; } }));
+  assert.deepEqual(result, await foundReply());
+  assert.equal(whispers, 0);
   assert.equal(db.state.pending, null);
+});
+
+// The reply a caller gets when the character was found and whispered.
+async function foundReply() {
+  return linkPlayerProvider(createLinkDb(), {}, { discordUserId: "reference-user", characterName: "Chani" }, deps());
+}
+
+test("the reply is identical whether the character exists, is ambiguous, is offline, has no identity or could not be reached", async () => {
+  const reference = await foundReply();
+  assert.equal(reference.ok, true);
+  assert.equal(reference.pending, true);
+  const serialized = JSON.stringify(reference);
+  assert.doesNotMatch(serialized, /Chani|Multiple|Funcom|identity|ambiguous|offline|not found/i);
+
+  const cases = {
+    missing: createLinkDb(),
+    ambiguous: createLinkDb(),
+    offline: createLinkDb({ online_status: "Offline" }),
+    noIdentity: createLinkDb({ funcom_id: "" }),
+    unreachable: createLinkDb()
+  };
+  cases.missing.state.players = [];
+  cases.ambiguous.state.players = [{ ...cases.ambiguous.state.player }, { ...cases.ambiguous.state.player, player_controller_id: "43", funcom_id: "Other#1" }];
+  for (const [label, db] of Object.entries(cases)) {
+    const whispers = [];
+    const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({
+      publishWhisper: async (_c, fields) => { if (label === "unreachable") throw new Error("RMQ"); whispers.push(fields); }
+    }));
+    assert.equal(JSON.stringify(result), serialized, label);
+    assert.equal(whispers.length, 0, `${label} must not whisper`);
+    assert.equal(db.state.pending, null, `${label} must leave no pending request`);
+  }
+});
+
+test("a user is limited in how many links they can start, and is told so", async () => {
+  let clock = 1_000_000;
+  const throttles = createLinkThrottles({ now: () => clock });
+  const db = createLinkDb({ online_status: "Offline" });
+  for (let i = 0; i < LINK_USER_LIMIT; i += 1) {
+    const out = await linkPlayerProvider(db, {}, { discordUserId: "spammer", characterName: `Name${i}` }, deps({ throttles }));
+    assert.equal(out.ok, true, `request ${i}`);
+  }
+  await assert.rejects(
+    () => linkPlayerProvider(db, {}, { discordUserId: "spammer", characterName: "OneMore" }, deps({ throttles })),
+    (error) => error.code === "link_rate_limited" && error.statusCode === 429 && /Try again in \d+ minutes?\./.test(error.message) && !/OneMore/.test(error.message)
+  );
+  // Another user is not affected, and the limit lifts when the window passes.
+  assert.equal((await linkPlayerProvider(db, {}, { discordUserId: "someone-else", characterName: "OneMore" }, deps({ throttles }))).ok, true);
+  clock += LINK_USER_WINDOW_MS + 1;
+  assert.equal((await linkPlayerProvider(db, {}, { discordUserId: "spammer", characterName: "OneMore" }, deps({ throttles }))).ok, true);
+});
+
+test("the same user cannot whisper the same character twice in a row, even spelled differently", async () => {
+  let clock = 5_000_000;
+  const throttles = createLinkThrottles({ now: () => clock });
+  const db = createLinkDb();
+  const whispers = [];
+  const options = deps({ throttles, publishWhisper: async (_c, fields) => { whispers.push(fields); } });
+  const reply = await linkPlayerProvider(db, {}, { discordUserId: "u1", characterName: "Chani" }, options);
+  const again = await linkPlayerProvider(db, {}, { discordUserId: "u1", characterName: " CHANI " }, options);
+  const alias = await linkPlayerProvider(db, {}, { discordUserId: "u1", characterName: "Chani the Fremen" }, options); // resolves to the same character
+  assert.equal(whispers.length, 1);
+  assert.deepEqual(again, reply);
+  assert.deepEqual(alias, reply);
+  clock += LINK_PAIR_WINDOW_MS + 1;
+  await linkPlayerProvider(db, {}, { discordUserId: "u1", characterName: "Chani" }, options);
+  assert.equal(whispers.length, 2);
+});
+
+test("one character is whispered a bounded number of times across all users, with no sign to the caller", async () => {
+  const throttles = createLinkThrottles({ now: () => 9_000_000 });
+  const whispers = [];
+  const replies = [];
+  for (let i = 0; i < LINK_TARGET_LIMIT + 4; i += 1) {
+    replies.push(await linkPlayerProvider(createLinkDb(), {}, { discordUserId: `user-${i}`, characterName: "Chani" }, deps({
+      throttles, publishWhisper: async (_c, fields) => { whispers.push(fields); }
+    })));
+  }
+  assert.equal(whispers.length, LINK_TARGET_LIMIT);
+  for (const reply of replies) assert.deepEqual(reply, replies[0]);
 });
 
 test("linking never removes a character's existing Discord owner", async () => {
@@ -156,10 +246,9 @@ test("linking never removes a character's existing Discord owner", async () => {
 test("every user-facing message names the real /dune player subcommand, not the stale /dune data one", async () => {
   const db = createLinkDb();
   let whisper = null;
-  const linkResult = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, {
-    ensurePersona: async () => persona,
+  const linkResult = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({
     publishWhisper: async (_config, fields) => { whisper = fields; }
-  });
+  }));
   assert.match(whisper.message, /\/dune player verify/);
   assert.doesNotMatch(whisper.message, /\/dune data/);
   assert.match(linkResult.message, /\/dune player verify/);

@@ -290,3 +290,92 @@ test("the catalog marks the target param Admin-only on the four routes that take
     assert.equal(entry.bodyField, "player");
   }
 });
+
+// ---- audit of failed and refused lookups, bounded per actor ----
+
+const rowsFor = (userId) => auditRows().filter((row) => row.detail.discordUserId === userId);
+
+test("a failed Admin lookup (not found, ambiguous) is audited as blocked, before any data is read", async () => {
+  const db = createDb({});
+  const missing = await call("players/inventory", "admin", { player: "Nobody At All" }, { db, userId: "failed-admin" });
+  assert.equal(missing.status, 404);
+  const ambiguous = await call("players/storage", "admin", { player: "Duncan" }, { db, userId: "failed-admin" });
+  assert.equal(ambiguous.status, 409);
+  assert.equal(db.reads.length, 0, "no player data may be read for a failed lookup");
+  const rows = rowsFor("failed-admin");
+  assert.deepEqual(rows.map((row) => row.detail.detail.reason).sort(), ["player_ambiguous", "player_not_found"]);
+  for (const row of rows) {
+    assert.equal(row.detail.result, "blocked");
+    assert.equal(row.detail.capability, "players:lookup");
+    assert.ok(/players\/(inventory|storage)$/.test(row.detail.detail.route));
+  }
+});
+
+test("failed Admin lookups write a bounded number of audit rows per minute and report the rest as a count", async () => {
+  const { FAILED_LOOKUP_ROWS_PER_MINUTE, failedLookupAuditLimiter } = await import("../src/integrations/discord/playerTarget.js");
+  failedLookupAuditLimiter.reset();
+  const attempts = FAILED_LOOKUP_ROWS_PER_MINUTE + 15;
+  for (let i = 0; i < attempts; i += 1) {
+    assert.equal((await call("players/inventory", "admin", { player: `Nobody ${i}` }, { db: createDb({}), userId: "flood-admin" })).status, 404);
+  }
+  const rows = rowsFor("flood-admin");
+  assert.equal(rows.length, FAILED_LOOKUP_ROWS_PER_MINUTE, "rows past the bound must not be written");
+  assert.equal(rows[rows.length - 1].detail.detail.furtherRowsSuppressedThisMinute, true);
+  // Another actor is not held back by this one's flood.
+  await call("players/inventory", "admin", { player: "Nobody" }, { db: createDb({}), userId: "other-admin" });
+  assert.equal(rowsFor("other-admin").length, 1);
+});
+
+test("refused lookups by a Player write a bounded number of audit rows per minute", async () => {
+  const { DENIED_LOOKUP_ROWS_PER_MINUTE, deniedLookupAuditLimiter } = await import("../src/integrations/discord/playerTarget.js");
+  deniedLookupAuditLimiter.reset();
+  for (let i = 0; i < DENIED_LOOKUP_ROWS_PER_MINUTE + 20; i += 1) {
+    const out = await call("players/inventory", "player", { player: "Stilgar" }, { db: createDb({ "denied-spammer": "42" }), userId: "denied-spammer" });
+    assert.equal(out.status, 403);
+    assert.equal(out.body.code, "lookup_not_allowed");
+  }
+  assert.equal(rowsFor("denied-spammer").length, DENIED_LOOKUP_ROWS_PER_MINUTE);
+  assert.equal(rowsFor("denied-spammer").every((row) => row.detail.result === "blocked"), true);
+});
+
+test("the audit limiter writes the first rows of a window, counts the rest and reports the count on the next window", async () => {
+  const { createAuditLimiter } = await import("../src/integrations/discord/audit.js");
+  let clock = 1000;
+  const limiter = createAuditLimiter({ limit: 2, windowMs: 60_000, now: () => clock });
+  assert.deepEqual(limiter.admit("a"), { write: true, suppressedBefore: 0, lastInWindow: false });
+  assert.deepEqual(limiter.admit("a"), { write: true, suppressedBefore: 0, lastInWindow: true });
+  assert.equal(limiter.admit("a").write, false);
+  assert.equal(limiter.admit("a").write, false);
+  assert.equal(limiter.admit("b").write, true, "keys are independent");
+  clock += 60_000;
+  assert.deepEqual(limiter.admit("a"), { write: true, suppressedBefore: 2, lastInWindow: false });
+  assert.deepEqual(limiter.admit("a"), { write: true, suppressedBefore: 0, lastInWindow: true });
+});
+
+test("guild routes refuse a named player instead of ignoring it, for every tier", async () => {
+  for (const path of ["guilds/storage", "guilds/find"]) {
+    for (const target of ["Stilgar", "43", "Chani", 43, { name: "x" }]) {
+      // Moderator cannot look players up: the same refusal as on the player routes.
+      const moderator = await call(path, "moderator", { query: "x", player: target }, { db: createDb({ "user-1": "42" }) });
+      assert.equal(moderator.status, 403, `${path} moderator ${JSON.stringify(target)}`);
+      assert.equal(moderator.body.code, "lookup_not_allowed");
+      // Admin may look players up, but not on a route that has no target.
+      const db = createDb({ "user-1": "42" });
+      const admin = await call(path, "admin", { query: "x", player: target }, { db });
+      assert.equal(admin.status, 400, `${path} admin ${JSON.stringify(target)}`);
+      assert.equal(admin.body.code, "target_not_supported");
+      assert.equal(db.reads.length + db.lookups.length, 0, "nothing may be looked up or read");
+    }
+    // A blank target is no target: the caller's own guild is served.
+    assert.equal((await call(path, "moderator", { query: "x", player: "  " }, { db: createDb({ "user-1": "42" }) })).status, 200, path);
+    assert.equal((await call(path, "moderator", { query: "x" }, { db: createDb({ "user-1": "42" }) })).status, 200, path);
+  }
+});
+
+test("a Player who passes their own character's name is refused too (the field is Admin-only, even for yourself)", async () => {
+  for (const path of ["players/inventory", "players/storage", "players/find", "players/inventory-search"]) {
+    const out = await call(path, "player", { query: "x", player: "Chani" }, { db: createDb({ "user-1": "42" }) });
+    assert.equal(out.status, 403, path);
+    assert.equal(out.body.code, "lookup_not_allowed", path);
+  }
+});
