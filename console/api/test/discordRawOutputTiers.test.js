@@ -138,7 +138,7 @@ test("servers and db below Owner hide paths, contact addresses and secrets; port
       const { status, text, body } = await call(route, tier, { stdout: INFRA_OUTPUT });
       assert.equal(status, 200, `${route} ${tier}`);
       for (const name of ["hostDir", "email", "secret"]) assert.ok(!text.includes(CANARY[name]), `${route} ${tier} saw ${name}`);
-      if (tier !== "admin") for (const name of ["publicIp", "lanIp"]) assert.ok(!text.includes(CANARY[name]), `${route} ${tier} saw ${name}`);
+      for (const name of ["publicIp", "lanIp"]) assert.ok(!text.includes(CANARY[name]), `${route} ${tier} saw ${name}`);
       if (route !== "ports") assert.ok(body.result.output.includes("shard-1 up"), `${route} ${tier} keeps the status text`);
     }
     const owner = await call(route, "owner", { stdout: INFRA_OUTPUT });
