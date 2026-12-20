@@ -9,41 +9,48 @@
 // in test-support/leakageFixture.js says which tier may see which class; a
 // canary anywhere else fails the test.
 //
-// Known leaks are listed in KNOWN_LEAKS with the issue that tracks each one.
-// Their tests are marked `todo`, so the suite stays green while they are open
-// and the test reports as passing once the leak is fixed (then delete the entry).
+// This test sits on top of the host-detail fixes of #1797, #1799 and #1800 (it is
+// stacked on that branch), so those leaks are real assertions here. A leak whose
+// fix is in another pull request is listed in KNOWN_LEAKS with its issue. Each such
+// entry runs the same assertion inverted (knownLeak below): it passes while the
+// leak is there and FAILS once the leak is gone, telling the author to delete the
+// entry, so a fix cannot merge and leave a stale "known leak" behind.
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { startDiscordConsole, OWNER_PASSWORD, GUILD_ID, ROLE_IDS } from "../test-support/discordConsole.js";
 import { auditLogPath, codeFor } from "../test-support/consoleHarness.js";
 import { databaseUrl, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { plantDockerStub } from "../test-support/hostCanaries.js";
 import { selectableNamespaces } from "../src/apiKeyScopes.js";
 import {
-  CANARY, PLAYERS, SURFACES, VISIBILITY, OWN_DISCORD_USER, classesIn, detectors, getRoutes, plantFiles, seedDatabase
+  CANARY, PLAYERS, SURFACES, VISIBILITY, OWN_DISCORD_USER, classesIn, detectors, getRoutes, plantFiles, seedDatabase, taskRoutes
 } from "../test-support/leakageFixture.js";
 
 const options = { timeout: 600000 };
 const DUMP = Boolean(process.env.LEAK_DUMP);
 
 // { surface, cls, route (RegExp), issue }. A hit that matches an entry is a
-// known leak and is excluded from the strict check.
-const RAW_OUTPUT_ROUTES = /^\/api\/(server\/(ports|doctor|readiness|services|ip-change-restart|restart-schedule|shutdown-protection)|map\/status|maps|maps\/(mode|memory|autoscaler)|sietches|sietches\/dimensions|deepdesert|updates\/auto-game|backups\/(auto|system\/auto)|admin\/(history|items|vehicles|vehicles\/structured|skill-modules))$/;
-const STATUS_AND_BACKUPS = /^\/api\/(server\/status|backups)$/;
-const HOST_PATH_ROUTES = /^\/api\/(setup\/state|settings|admin\/character-transfer-settings|admin\/items\/catalog|exchange\/market\/items\/catalog|players\/\d+\/building-unlocks|maps\/user(engine|game))$/;
-const RAW_CLASSES = ["lanIp", "publicIp", "hostDir", "email"];
-const staffRaw = (surface, route, issue) => RAW_CLASSES.map((cls) => ({ surface, cls, route, issue }));
+// known leak whose fix is in a pull request this branch does not contain.
+// #1797, #1799 and #1800 are in this branch's stack and are asserted for real.
 const KNOWN_LEAKS = [
-  // #1797: full server status and the backups list reach Moderator and Admin.
-  ...["admin", "moderator", "apikey"].flatMap((surface) => staffRaw(surface, STATUS_AND_BACKUPS, 1797)),
-  // #1799: the same raw dune output on about 25 more read routes.
-  ...["admin", "moderator", "apikey"].flatMap((surface) => staffRaw(surface, RAW_OUTPUT_ROUTES, 1799)),
-  // #1800: host install paths in setup state, settings and error bodies.
-  ...["admin", "apikey"].map((surface) => ({ surface, cls: "hostDir", route: HOST_PATH_ROUTES, issue: 1800 })),
-  // #1802: the sign-in state route carries the host install directory for every signed-in tier.
-  ...["admin", "moderator", "player"].map((surface) => ({ surface, cls: "hostDir", route: /^\/api\/auth\/state$/, issue: 1802 }))
+  // #1802: the sign-in state route carries the host install directory and the bound host for every signed-in tier.
+  ...["admin", "moderator", "player"].flatMap((surface) => ["hostDir", "bindHost"].map((cls) => ({ surface, cls, route: /^\/api\/auth\/state$/, issue: 1802 })))
 ];
+
+// A known leak: the assertion that the leak is absent, run inverted. It passes
+// while the leak is there. When the fix reaches this branch the assertion holds,
+// and this test fails with the instruction to delete the entry.
+async function knownLeak(t, name, issue, assertion) {
+  await t.test(`${name} (known leak, #${issue})`, async () => {
+    let leaks = false;
+    try { await assertion(); } catch { leaks = true; }
+    assert.ok(leaks, `#${issue} is fixed on this branch: delete its KNOWN_LEAKS / KNOWN_ADAPTER_LEAKS / KNOWN_SHAPES entry and make "${name}" a normal assertion`);
+  });
+}
 
 async function ownerSession(console_) {
   const response = await fetch(`${console_.base}/api/auth/login`, {
@@ -57,13 +64,13 @@ async function ownerSession(console_) {
 
 async function getText(url, init) {
   try {
-    const stream = url.endsWith("/stream");
-    const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(stream ? 3000 : 20000) });
+    const stream = /\/stream$/.test(new URL(url).pathname);
+    const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(stream ? 8000 : 20000) });
     if (!stream) return { status: response.status, text: await response.text() };
-    // An event stream never ends: keep what arrives in the first seconds.
+    // An event stream may never end: read it to its end, or keep what arrives in 8 seconds.
     let text = "";
     try {
-      for await (const chunk of response.body) { text += Buffer.from(chunk).toString("utf8"); if (text.length > 65536) break; }
+      for await (const chunk of response.body) { text += Buffer.from(chunk).toString("utf8"); if (text.length > 262144) break; }
     } catch { /* the timeout ends the stream */ }
     return { status: response.status, text };
   } catch (error) {
@@ -88,8 +95,12 @@ async function walk(console_, patterns, routes, headersFor) {
 test("every tier and an API key read no canary it should not see", options, async (t) => {
   await withIsolatedDatabase(t, { namePrefix: "leak_matrix", unavailableLabel: "the leakage sweep" }, async (pool, database) => {
     await seedDatabase(pool);
+    // `docker logs` is a stand-in that prints lines with a player's address, so the log routes have text to read.
+    const binDir = mkdtempSync(join(tmpdir(), "leak-bin-"));
+    plantDockerStub(binDir);
     const console_ = await startDiscordConsole({
       env: {
+        PATH: `${binDir}${delimiter}${process.env.PATH || ""}`,
         ADMIN_DATABASE_URL: databaseUrl(database),
         DISCORD_OAUTH_CLIENT_SECRET: CANARY.clientSecret,
         DUNE_DISCORD_ADAPTER_TOKEN: CANARY.token
@@ -98,10 +109,17 @@ test("every tier and an API key read no canary it should not see", options, asyn
     try {
       plantFiles(console_.tempDir);
       const patterns = detectors(console_.tempDir);
-      const routes = getRoutes();
       const found = {};
 
       const owner = await ownerSession(console_);
+      // A real setup task whose output holds the canaries (the dune script prints them), so the
+      // task routes carry text the sweep can search. Admin holds the action; Moderator and Player do not.
+      const started = await console_.post("/api/server/network-bind/fix", owner, {});
+      const startedText = await started.text();
+      assert.equal(started.status, 202, startedText);
+      const taskId = JSON.parse(startedText).task.id;
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      const routes = getRoutes(taskRoutes(taskId));
       found.owner = await (async () => { if (DUMP) console.log("LEAKDUMP == owner"); return walk(console_, patterns, routes, { cookie: owner.cookie }); })();
 
       for (const tier of ["admin", "moderator", "player"]) {
@@ -147,34 +165,59 @@ test("every tier and an API key read no canary it should not see", options, asyn
         const PUBLIC = new Set(["/api/health", "/api/auth/state", "/api/i18n/languages", "/api/i18n/translations"]);
         assert.deepEqual(anonymous.filter(({ route, status }) => !PUBLIC.has(route) && status !== 401).map(({ route, status }) => `${route} (${status})`), []);
       });
-      // #1796: the signed-out state route answers with the instance id, version and build id.
-      await t.test("a signed-out state route returns no instance id, version or build id", { todo: "#1796" }, async () => {
+      // #1796 (its own pull request): the signed-out state route answers with the instance id, version and build id.
+      await knownLeak(t, "a signed-out state route returns no instance id, version or build id", 1796, async () => {
         const { text } = await getText(`${console_.base}/api/auth/state`);
         assert.doesNotMatch(text, /instanceId|"version"|buildId/);
       });
-      // #1785: signed-out sign-in error pages describe the configuration and the admin steps.
-      await t.test("a signed-out sign-in error page names no configuration or admin step", { todo: "#1785" }, async () => {
+      // #1785 (its own pull request): signed-out sign-in error pages describe the configuration and the admin steps.
+      await knownLeak(t, "a signed-out sign-in error page names no configuration or admin step", 1785, async () => {
         const { text } = await getText(`${console_.base}/api/auth/discord/callback?code=x&state=bad`);
         assert.doesNotMatch(text, /admin password|console logs|Settings|role ID/i);
+      });
+      // #1802 (its own pull request): what each tier's config object holds on the sign-in state route.
+      const stateConfig = {};
+      let adminSession = null;
+      for (const tier of ["admin", "moderator", "player"]) {
+        console_.discord.tier = tier;
+        console_.discord.userId = OWN_DISCORD_USER;
+        const session = await console_.signIn();
+        if (tier === "admin") adminSession = session;
+        stateConfig[tier] = JSON.parse((await getText(`${console_.base}/api/auth/state`, { headers: { cookie: session.cookie } })).text).config;
+      }
+      await knownLeak(t, "the sign-in state config has no install directory or bound host for Admin, Moderator or Player", 1802, async () => {
+        for (const tier of ["admin", "moderator", "player"]) for (const key of ["repoRoot", "host"]) assert.equal(key in stateConfig[tier], false, `${tier} has ${key}`);
+      });
+      await knownLeak(t, "the sign-in state config has no port numbers for a Player", 1802, async () => {
+        for (const key of ["port", "ports"]) assert.equal(key in stateConfig.player, false, `player has ${key}`);
+      });
+      await t.test("Admin and Moderator keep the port numbers the Server Control pages draw", () => {
+        for (const tier of ["admin", "moderator"]) assert.ok(stateConfig[tier].ports && stateConfig[tier].port, tier);
+      });
+      // The setup task: the routes the Admin reads the task through carry the log lines, with the host detail out.
+      await t.test("Admin reads the setup task with its log lines (the check below is not all refusals)", async () => {
+        const { status, text } = await getText(`${console_.base}/api/setup/tasks/${taskId}`, { headers: { cookie: adminSession.cookie } });
+        assert.equal(status, 200, text);
+        assert.ok(JSON.parse(text).task.logLines.length > 0, "the task has no log lines");
+      });
+      await t.test("the planted setup task reaches the Owner and Admin, and not Moderator or Player", () => {
+        const taskHits = (surface) => found[surface].filter((hit) => hit.route === `/api/setup/tasks/${taskId}` && hit.status === 200);
+        assert.ok(taskHits("owner").length > 0, "the task output holds no canary for the Owner");
+        for (const surface of ["admin", "moderator", "player", "apikey"]) assert.equal(taskHits(surface).filter((hit) => hit.classes.length).length, 0, surface);
       });
 
       for (const surface of SURFACES) {
         for (const cls of Object.keys(VISIBILITY)) {
           if (VISIBILITY[cls].includes(surface)) continue;
           const leaks = found[surface].filter((hit) => hit.classes.includes(cls));
-          const issues = new Map();
-          const open = leaks.filter((hit) => {
-            const entry = KNOWN_LEAKS.find((known) => known.surface === surface && known.cls === cls && known.route.test(hit.route));
-            if (entry) issues.set(entry.issue, [...(issues.get(entry.issue) || []), hit]);
-            return !entry;
-          });
+          const known = KNOWN_LEAKS.filter((entry) => entry.surface === surface && entry.cls === cls);
+          const open = leaks.filter((hit) => !known.some((entry) => entry.route.test(hit.route)));
           await t.test(`${surface} sees no ${cls}`, () => {
             assert.deepEqual(open.map((hit) => `${hit.route} (${hit.status})`), []);
           });
-          // Known leaks run the same assertion marked todo: they report as failing
-          // until fixed, then as passing (delete the entry then).
-          for (const [issue, hits] of issues) {
-            await t.test(`${surface} sees no ${cls} on the routes of #${issue}`, { todo: `#${issue}` }, () => {
+          for (const entry of known) {
+            const hits = leaks.filter((hit) => entry.route.test(hit.route));
+            await knownLeak(t, `${surface} sees no ${cls} on ${entry.route}`, entry.issue, () => {
               assert.deepEqual(hits.map((hit) => `${hit.route} (${hit.status})`), []);
             });
           }
@@ -182,6 +225,7 @@ test("every tier and an API key read no canary it should not see", options, asyn
       }
     } finally {
       await console_.stop();
+      rmSync(binDir, { recursive: true, force: true });
     }
   });
 });
@@ -235,7 +279,8 @@ test("the Discord adapter commands return no canary the actor's tier should not 
           roleIds: ADAPTER_ROLES[tier] ? [ADAPTER_ROLES[tier]] : [], interactionId: "1", commandName: "/dune"
         };
         const authorization = { authorization: `Bearer ${CANARY.token}`, "content-type": "application/json" };
-        const body = JSON.stringify({ actor, query: CANARY.otherName, scope: "guild", service: "survival", characterName: CANARY.otherName });
+        // diagnostic: the status and logs commands in their full form (an Admin option; the others must not widen).
+        const body = JSON.stringify({ actor, query: CANARY.otherName, scope: "guild", service: "survival", characterName: CANARY.otherName, diagnostic: true });
         const hits = [];
         for (const route of ADAPTER_POST_ROUTES) {
           const { status, text } = await getText(console_.base + route, { method: "POST", headers: authorization, body });
@@ -256,20 +301,18 @@ test("the Discord adapter commands return no canary the actor's tier should not 
         for (const cls of Object.keys(VISIBILITY)) {
           if (cls === "token" || VISIBILITY[cls].includes(visibleAs)) continue;
           const leaks = found[tier].filter((hit) => hit.classes.includes(cls));
-          const issues = new Map();
-          const open = leaks.filter((hit) => {
-            const entry = KNOWN_ADAPTER_LEAKS.find((known) => known.surface === tier && known.cls === cls && known.route.test(hit.route));
-            if (entry) issues.set(entry.issue, [...(issues.get(entry.issue) || []), hit]);
-            return !entry;
-          });
+          const open = leaks.filter((hit) => !KNOWN_ADAPTER_LEAKS.some((known) => known.surface === tier && known.cls === cls && known.route.test(hit.route)));
           await t.test(`adapter ${tier} sees no ${cls}`, () => {
             assert.deepEqual(open.map((hit) => `${hit.route} (${hit.status})`), []);
           });
-          for (const [issue, hits] of issues) {
-            await t.test(`adapter ${tier} sees no ${cls} on the routes of #${issue}`, { todo: `#${issue}` }, () => {
-              assert.deepEqual(hits.map((hit) => `${hit.route} (${hit.status})`), []);
-            });
-          }
+        }
+        // The known leaks of each issue, one inverted check per actor tier and issue.
+        for (const issue of [...new Set(KNOWN_ADAPTER_LEAKS.filter((known) => known.surface === tier).map((known) => known.issue))]) {
+          const entries = KNOWN_ADAPTER_LEAKS.filter((known) => known.surface === tier && known.issue === issue);
+          const hits = found[tier].filter((hit) => hit.classes.some((cls) => entries.some((known) => known.cls === cls && known.route.test(hit.route))));
+          await knownLeak(t, `adapter ${tier} sees none of the host detail of the routes of #${issue}`, issue, () => {
+            assert.deepEqual(hits.map((hit) => `${hit.route} (${hit.status})`), []);
+          });
         }
       }
     } finally {

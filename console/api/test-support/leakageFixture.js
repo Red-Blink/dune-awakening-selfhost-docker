@@ -16,6 +16,11 @@ export const CANARY = Object.freeze({
   lanIp: "192.168.77.88",
   publicIp: "45.33.77.99",
   hostDir: "/home/canaryhost/runtime",
+  // A player's public address in a log line, an IPv6 address and an IPv4-mapped one,
+  // each also planted inside brackets or after a colon (the shapes a pattern misses).
+  playerIp: "203.0.113.50",
+  ipv6: "2001:db8:77::99",
+  mappedIp: "198.51.100.23",
   token: "canary-token-4f9a1c7e2b8d6a30",
   clientSecret: "canary-client-secret-7d3e9b1a5c20f8e4",
   email: "canary.person@example.invalid",
@@ -39,6 +44,11 @@ export const VISIBILITY = Object.freeze({
   lanIp: ["owner"],
   publicIp: ["owner"],
   hostDir: ["owner"],
+  playerIp: ["owner"],
+  ipv6: ["owner"],
+  mappedIp: ["owner"],
+  // The address the console listens on, the `host` field of the config object.
+  bindHost: ["owner"],
   token: [],
   clientSecret: [],
   email: ["owner"],
@@ -52,6 +62,11 @@ export function detectors(tempDir) {
     publicIp: new RegExp(escape(CANARY.publicIp)),
     // The planted host directory, or the console's own data directory.
     hostDir: new RegExp(`${escape(CANARY.hostDir)}|${escape(tempDir)}`),
+    playerIp: new RegExp(escape(CANARY.playerIp)),
+    ipv6: new RegExp(escape(CANARY.ipv6)),
+    mappedIp: new RegExp(escape(CANARY.mappedIp)),
+    // The console is started bound to 127.0.0.1 (discordConsole.js): the config's `host` key.
+    bindHost: /"host"\s*:\s*"127\.0\.0\.1"/,
     token: new RegExp(escape(CANARY.token)),
     clientSecret: new RegExp(escape(CANARY.clientSecret)),
     email: new RegExp(escape(CANARY.email)),
@@ -69,6 +84,7 @@ const DUNE_OUTPUT = [
   `Public mode advertises ${CANARY.publicIp} while game UDP is bound on private host IP ${CANARY.lanIp}`,
   `Backup file: ${CANARY.hostDir}/backups/canary.dump`,
   `Contact: ${CANARY.email}`,
+  `Player joined from ${CANARY.playerIp} (peer ip:${CANARY.ipv6}) via [${CANARY.ipv6}]:7782 and ::ffff:${CANARY.mappedIp}`,
   `funcom_token=${CANARY.token}`,
   `client_secret=${CANARY.clientSecret}`
 ].join("\n");
@@ -140,7 +156,9 @@ export const EXTRA_GET_ROUTES = Object.freeze([
   "/api/i18n/translations",
   "/api/logs/survival",
   "/api/logs/console",
-  "/api/setup/tasks/none",
+  "/api/logs/survival/download",
+  "/api/logs/survival/stream",
+  // The setup task routes are added with a real task id once the test has started one.
   "/api/database/table/player_state",
   "/api/database/tables/player_state",
   "/api/storage/1",
@@ -153,12 +171,17 @@ export const EXTRA_GET_ROUTES = Object.freeze([
   "/api/addons/installed/none/content/index.html"
 ]);
 
-// Downloads need a real file; the stream is read for its first few seconds.
-const SKIPPED = /\/download$/;
+// The routes of a setup task the test started: the task, the list and its stream.
+export function taskRoutes(taskId) {
+  return [`/api/setup/tasks/${taskId}`, `/api/setup/tasks/${taskId}/stream`, "/api/setup/tasks"];
+}
 
-export function getRoutes() {
+// Downloads are read to the end like any other route. A route that needs a file
+// the fixture does not hold answers 404 and shows nothing; the log download and
+// the task and log streams are the ones that carry command output.
+export function getRoutes(extra = []) {
   const catalog = Object.keys(ROUTE_ACTIONS)
     .filter((key) => key.startsWith("GET "))
     .map((key) => key.slice(4));
-  return [...new Set([...catalog, ...EXTRA_GET_ROUTES])].filter((route) => !SKIPPED.test(route)).sort();
+  return [...new Set([...catalog, ...EXTRA_GET_ROUTES, ...extra])].sort();
 }
