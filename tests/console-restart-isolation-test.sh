@@ -30,8 +30,12 @@ cat > "$fixture/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$TEST_STATE/docker.log"
+# The new-build check reads the build id from the started container.
+if [ "$1" = exec ]; then echo "aaaaaaaaaaaaaaaa0000  /app/web-dist/index.html"; exit 0; fi
 case "$1 ${2:-}" in
   "ps --format") cat "$TEST_STATE/running" ;;
+  # The leftover-copy scan lists every container: this fixture has no other Console copy.
+  "ps -a") ;;
   "compose -f")
     case " $* " in
       *" build "*) touch "$TEST_STATE/built" ;;
@@ -62,6 +66,12 @@ case "$1 ${2:-}" in
 esac
 MOCK
 chmod +x "$fixture/bin/docker"
+# The answering-build check asks the Console's health route; the fixture's Console answers with a match.
+cat > "$fixture/bin/curl" <<'MOCK'
+#!/usr/bin/env bash
+printf '{"ok":true,"app":"console","match":true}'
+MOCK
+chmod +x "$fixture/bin/curl"
 export PATH="$fixture/bin:$PATH"
 
 for operation in restart reload; do
