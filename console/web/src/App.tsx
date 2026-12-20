@@ -487,7 +487,7 @@ function AppFooter() {
         </span>
       </div>
       <div className="app-footer-directory">
-        <a href={DUNE_DOCKER_WEBSITE_URL} target="_blank" rel="noreferrer">Public Server Directory</a>
+        <a href={DUNE_DOCKER_WEBSITE_URL} target="_blank" rel="noreferrer" data-no-translate>DuneDocker.app</a>
         <span aria-hidden="true">·</span>
         <a href={DUNE_DOCKER_BASE_BUILDER_URL} target="_blank" rel="noreferrer">Base Builder</a>
         <span aria-hidden="true">·</span>
