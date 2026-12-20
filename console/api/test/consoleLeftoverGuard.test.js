@@ -264,13 +264,16 @@ test("a second Console instance on another port is left alone; one holding the s
     try {
       f.put(`${LIVE}-second`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18089");
       f.put(`${LIVE}2`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18090");
-      f.put("my-console", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+      f.put("my-console", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088", LIVE);
+      f.put("other-app", "running", "nginx:1", "unless-stopped", "false", "", "18088");
       // The second instances answer on their own ports, not on 18088.
       const result = f.run([command], { FORCE_ANSWER: NEW_BUILD });
       assert.equal(result.status, 0, result.stdout + result.stderr);
       assert.equal(f.read(`${LIVE}-second`), `running|${LIVE}:dev|unless-stopped`);
       assert.equal(f.read(`${LIVE}2`), `running|${LIVE}:dev|unless-stopped`);
-      assert.equal(f.read("my-console"), "exited|sha256:oldimage|no", "the container holding port 18088 is a leftover whatever its name");
+      assert.equal(f.read("my-console"), "exited|sha256:oldimage|no", "the container holding port 18088 with this Console's compose service is a leftover whatever its name");
+      assert.equal(f.read("other-app"), "running|nginx:1|unless-stopped", "another application that only has the same ADMIN_BIND_PORT value is never stopped, even when the port is known");
+      assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) .*other-app/.test(c)), false);
       assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) /.test(c) && (c.endsWith(`-second`) || c.endsWith(`${LIVE}2`))), false);
     } finally { f.cleanup(); }
   }
@@ -499,7 +502,7 @@ test("a rollback-looking name is a leftover only with this Console's port or com
 
 // When the web port is not known (no ADMIN_WEB_PORT, ADMIN_BIND_PORT or .env entry) it falls back to 8088. Another
 // container that happens to be configured with ADMIN_BIND_PORT=8088 is then not necessarily this Console's.
-test("with a guessed port, a container holding it is a leftover only if it is this Console's image, compose service or rollback name", () => {
+test("a container holding the port is a leftover only if it is this Console's image, compose service or rollback name, whether the port is known or guessed", () => {
   const f = fixture();
   try {
     f.put("other-app", "running", "nginx:1", "unless-stopped", "false", "", "8088");
@@ -507,13 +510,13 @@ test("with a guessed port, a container holding it is a leftover only if it is th
     f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "8088");
     f.put("rollback-by-service", "running", "sha256:oldimage", "unless-stopped", "false", "", "8088", LIVE);
     f.put("rollback-by-image", "running", `${LIVE}:old`, "unless-stopped", "false", "", "8088");
-    const guessed = f.sourceRun(`console_other_containers ${LIVE} 8088 1 | cut -d'|' -f1 | LC_ALL=C sort`);
-    assert.equal(guessed.status, 0, guessed.stderr);
-    assert.equal(guessed.stdout.trim(), `${LIVE}-prev\nrollback-by-image\nrollback-by-service`);
-    const known = f.sourceRun(`console_other_containers ${LIVE} 8088 0 | cut -d'|' -f1 | LC_ALL=C sort`);
-    assert.equal(known.stdout.trim(), `other-app\nother-app-2\n${LIVE}-prev\nrollback-by-image\nrollback-by-service`.split("\n").sort().join("\n"), "a known port still names every holder");
-    const bare = f.sourceRun(`console_other_containers ${LIVE} 8088 | cut -d'|' -f1 | LC_ALL=C sort`);
-    assert.equal(bare.stdout.trim(), known.stdout.trim(), "the third argument is optional");
+    const listed = f.sourceRun(`console_other_containers ${LIVE} 8088 | cut -d'|' -f1 | LC_ALL=C sort`);
+    assert.equal(listed.status, 0, listed.stderr);
+    assert.equal(listed.stdout.trim(), `${LIVE}-prev\nrollback-by-image\nrollback-by-service`);
+    const quiesce = f.sourceRun(`console_quiesce_leftovers ${LIVE} 8088`);
+    assert.equal(quiesce.status, 0, quiesce.stderr);
+    assert.equal(f.read("other-app"), "running|nginx:1|unless-stopped");
+    assert.equal(f.read("other-app-2"), "running|sha256:unrelated|unless-stopped");
   } finally { f.cleanup(); }
 });
 
@@ -530,6 +533,47 @@ test("a restart with no known port does not stop an unrelated container configur
       assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) .*other-app/.test(c)), false);
     } finally { f.cleanup(); }
   }
+});
+
+// P3 review finding: console.sh failed on a mismatch even when the port was only the 8088 default, while self-update.sh
+// only warned. Both now use console_finish_verify.
+test("a mismatching answer on a guessed port only warns in dune console restart and reload, and names no unrelated container", () => {
+  for (const command of ["restart", "reload"]) {
+    const f = fixture();
+    try {
+      writeFileSync(join(f.root, ".env"), "SOMETHING=1\n");
+      f.put("other-app", "running", "nginx:1", "unless-stopped", "false", "", "8088");
+      f.put("other-app-2", "running", "sha256:unrelated", "no", "false", "", "8088", "web");
+      const result = f.run([command], { FORCE_ANSWER: OLD_BUILD });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.match(result.stderr, /only a guess/);
+      assert.match(result.stderr, /only the default/);
+      assert.equal(result.stderr.includes("other-app"), false, "unrelated containers that merely use port 8088 are not named");
+      assert.doesNotMatch(result.stdout, /answering with the build just started/);
+    } finally { f.cleanup(); }
+  }
+});
+
+test("a mismatching answer on a configured port still fails dune console restart", () => {
+  const f = fixture();
+  try {
+    const result = f.run(["restart"], { FORCE_ANSWER: OLD_BUILD });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stderr, /only a guess|only the default/);
+  } finally { f.cleanup(); }
+});
+
+// P3 review finding: a stopped copy whose restart policy was only changed was reported as "Stopped ... was exited".
+test("a stopped copy whose restart policy was only turned off is not reported as stopped", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-prev`, "exited", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+    const result = f.run(["restart"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stdout, /Stopped leftover Console container[^\n]*was exited/);
+    assert.match(result.stdout, new RegExp(`Leftover Console container '${LIVE}-prev' \\(image sha256:oldimage\\) was already exited and is left stopped; its restart policy 'unless-stopped' is now 'no'`));
+    assert.equal(f.dockerCalls().some(c => c === `stop ${LIVE}-prev`), false);
+  } finally { f.cleanup(); }
 });
 
 test("the restart script's own build check carries the marker the Console exempts from the shared per-address bucket", () => {
