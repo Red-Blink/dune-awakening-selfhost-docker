@@ -478,7 +478,7 @@ test("an environment value that contains a space cannot forge a port match", () 
   const f = fixture();
   try {
     f.put("unrelated-service", "running", "sha256:other", "unless-stopped", "false", "", "", "", "NOTE=a ADMIN_BIND_PORT=18088");
-    f.put("real-holder", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+    f.put("real-holder", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088", LIVE);
     const result = f.run(["restart"], { FORCE_ANSWER: NEW_BUILD });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(f.read("unrelated-service"), "running|sha256:other|unless-stopped", "the forged token did not match");
