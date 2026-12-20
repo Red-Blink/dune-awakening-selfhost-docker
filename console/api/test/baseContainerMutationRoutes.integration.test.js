@@ -605,7 +605,7 @@ test("batch refusal #490 checks the whole set before the first insert even if a 
 });
 
 
-test("real HTTP: the existing Storage-only role gives to vehicle cargo and respects a queued delete", async (t) => {
+test("real HTTP: Storage give reaches vehicle cargo and respects a queued delete", async (t) => {
   await withServer(t, async ({ pool, call, repoRoot }) => {
     const vehicle = 41001;
     const component = 41010;
@@ -631,5 +631,5 @@ test("real HTTP: the existing Storage-only role gives to vehicle cargo and respe
     assert.match(refused.body.error, /pending delete queued/);
     assert.equal((await itemsIn(pool, cargo)).length, 1);
     assert.equal((await itemsIn(pool, component)).length, 0);
-  }, { keyScopes: { storage: ["storage:mutate"] } });
+  });
 });

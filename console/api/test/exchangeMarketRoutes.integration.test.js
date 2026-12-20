@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createApiKeyStore } from "../src/apiKeys.js";
 import { withConsole } from "../test-support/refiningConsole.js";
 
-test("real HTTP authorizes market controls and rejects stale editor revisions without saving", { timeout: 120000 }, async t => {
+test("real HTTP authorizes market controls", { timeout: 120000 }, async t => {
   const keys = {};
   await withConsole(t, {
     env: {
@@ -37,17 +37,40 @@ test("real HTTP authorizes market controls and rejects stale editor revisions wi
     const config = "/api/exchange/config";
     const market = "/api/exchange/market";
     const items = market + "/items";
-    for (const [key, canWrite] of [[keys.read, false], [keys.write, true]]) {
+    // Market Bot writes are owner-only in this tier model (exchange:market-write is a crown-jewel
+    // action), so an API key never reaches them, whatever its exchange scope. Config writes follow the scope.
+    for (const [key, canConfigure] of [[keys.read, false], [keys.write, true]]) {
       const filter = await call("GET", config, as(key));
       const status = await call("GET", market, as(key));
       assert.equal(filter.status, 200);
-      assert.equal(filter.body.canConfigure, canWrite);
+      assert.equal(filter.body.canConfigure, canConfigure);
       assert.equal(status.status, 200);
-      assert.equal(status.body.canWrite, canWrite);
+      assert.equal(status.body.canWrite, false);
     }
     assert.equal((await call("POST", config, as(keys.read))).status, 403);
     assert.equal((await call("POST", items, as(keys.read))).status, 403);
-    const before = await call("GET", items, as(keys.write));
+    assert.equal((await call("POST", items, as(keys.write))).status, 403);
+  });
+});
+
+test("real HTTP rejects stale market editor revisions without saving", { timeout: 120000 }, async t => {
+  await withConsole(t, {
+    prepare: async pool => {
+      await pool.query(`
+        create schema dune;
+        create table dune.actors (id bigint primary key, class text, owner_account_id bigint);
+        create table dune.items (id bigint);
+        create table dune.dune_exchange_orders (id bigint);
+        create table dune.dune_exchange_sell_orders (id bigint);
+        create table dune.dune_exchange_accesspoints (id bigint);
+      `);
+    }
+  }, async ({ port, call }) => {
+    const items = "/api/exchange/market/items";
+    const status = await call("GET", "/api/exchange/market");
+    assert.equal(status.status, 200);
+    assert.equal(status.body.canWrite, true);
+    const before = await call("GET", items);
     assert.equal(before.status, 200);
     assert.ok(before.body.revision);
     const row = before.body.rows.find(item => !item.unsafe && !item.isNew && item.price < 999999998);
@@ -55,13 +78,13 @@ test("real HTTP authorizes market controls and rejects stale editor revisions wi
     async function save(price, revision) {
       return fetch(`http://127.0.0.1:${port}${items}`, {
         method: "POST",
-        headers: { "content-type": "application/json", ...as(keys.write).headers },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ revision, overrides: { [row.templateId]: { [row.qualityLevel]: { price } } } })
       });
     }
     assert.equal((await save(row.price + 1, before.body.revision)).status, 200);
     assert.equal((await save(row.price + 2, before.body.revision)).status, 409);
-    const after = await call("GET", items, as(keys.write));
+    const after = await call("GET", items);
     assert.equal(after.status, 200);
     assert.notEqual(after.body.revision, before.body.revision);
     assert.equal(after.body.rows.find(item => item.templateId === row.templateId && item.qualityLevel === row.qualityLevel).price, row.price + 1);
