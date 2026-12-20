@@ -716,7 +716,9 @@ describe("DiscordBotSection", () => {
 
       fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
       const dialog = await screen.findByText(/you'll go through setup again to re-enable it/i);
-      expect(dialog.textContent).toMatch(/The bot stays in your Discord server/);
+      // Conditional: a hosted setup that was never invited has no bot in the server to remove.
+      expect(dialog.textContent).toMatch(/If the bot was added to your Discord server, it stays there until you remove it/);
+      expect(dialog.textContent).not.toMatch(/The bot stays in your Discord server/);
       expect(dialog.textContent).toMatch(/Server Settings, then Integrations/);
       expect(dialog.textContent).not.toMatch(/its record|keeps a record/i);
     });
@@ -733,12 +735,21 @@ describe("DiscordBotSection", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
 
       await screen.findByText(/The bot is disabled on this console\. This console has no way to tell the hosted bot service/i);
-      expect(screen.getByText(/and the bot is still in your Discord server/i)).toBeInTheDocument();
+      expect(screen.getByText(/If the bot was added to your Discord server, it is still there/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/and the bot is still in your Discord server/i);
       // The page claims only what the console knows: no word on what the hosted service keeps.
       expect(document.body.textContent).not.toMatch(/its record|keeps a record/i);
       // Only the console's own disable call went out; there is no call for the
       // hosted service to receive.
       expect(mockPost.mock.calls.map(([path]) => path)).toEqual(["/api/settings/discord-bot/disable"]);
+    });
+
+    it("does not claim the bot is in the Discord server when a hosted setup was never connected to one", async () => {
+      mockApi.mockResolvedValue({ ...enabledHosted, hostedBotConnectedGuildName: null } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.getByText(/If the bot was added to your Discord server, it stays there/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/The bot stays in your Discord server/);
     });
 
     it("says nothing about the hosted service when a self-hosted bot is disabled", async () => {
@@ -755,7 +766,7 @@ describe("DiscordBotSection", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
 
       await screen.findByText(/Which are you using/i);
-      expect(screen.queryByText(/still in your Discord server/i)).toBeNull();
+      expect(screen.queryByText(/If the bot was added to your Discord server/i)).toBeNull();
     });
 
     it("drops the notice once a new connection is started", async () => {
