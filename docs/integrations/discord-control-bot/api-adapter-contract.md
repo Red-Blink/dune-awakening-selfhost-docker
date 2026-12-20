@@ -119,8 +119,8 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | Capability | Description | Minimum Tier |
 | --- | --- | --- |
 | `status:read` | Basic status | public |
-| `readiness:read` | Readiness checks, maintenance route | player |
-| `services:read` | Service list/status, `servers`, `ports`, `db`. Below owner, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden | player |
+| `readiness:read` | Readiness checks, maintenance route. Below owner, `maintenance` returns the check rows only (no host paths, addresses or contact lines) | player |
+| `services:read` | Service list/status, `servers`, `ports`, `db`. Below owner, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden. Below owner, host paths, contact addresses and secrets are hidden in all three | player |
 | `population:read` | Population summary and online count | moderator |
 | `maps:read` | Map state and announcements | moderator |
 | `backups:read` | Backup list metadata | moderator |
@@ -228,7 +228,7 @@ Requirements:
 
 Purpose: map, sietch, and deep desert read-only state.
 
-Capability: `maps:read`.
+Capability: `maps:read`. Below owner the reply is rebuilt to map, mode and partition counts; the raw script text (host paths, addresses, host-memory figures) is owner only.
 
 ### `POST /api/integrations/discord/backups/list`
 

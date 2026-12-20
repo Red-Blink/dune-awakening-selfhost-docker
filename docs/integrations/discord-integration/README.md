@@ -124,12 +124,12 @@ the body.
 | `/api/integrations/discord/status` | POST | Public status summary; `diagnostic: true` returns detailed output | Public (diagnostic: Admin) |
 | `/api/integrations/discord/readiness` | POST | Readiness checks | Player |
 | `/api/integrations/discord/services` | POST | Service container state | Player |
-| `/api/integrations/discord/maintenance` | POST | Readiness output | Player |
-| `/api/integrations/discord/servers` | POST | Game server partitions (addresses hidden below Owner) | Player |
+| `/api/integrations/discord/maintenance` | POST | Readiness check rows (state and what was checked). Raw text, with host paths and contact lines, is Owner only | Player |
+| `/api/integrations/discord/servers` | POST | Game server partitions (addresses, host paths, contact addresses and secrets hidden below Owner) | Player |
 | `/api/integrations/discord/ports` | POST | Network port status. Player, Moderator and Admin see port, protocol and listening state only; only Owner also sees the advertised and bound addresses | Player |
-| `/api/integrations/discord/db` | POST | Database health (addresses hidden below Owner) | Player |
+| `/api/integrations/discord/db` | POST | Database health (addresses, host paths, contact addresses and secrets hidden below Owner) | Player |
 | `/api/integrations/discord/population` | POST | Player count (aggregate only) | Moderator |
-| `/api/integrations/discord/map-state` | POST | Map state | Moderator |
+| `/api/integrations/discord/map-state` | POST | Map state: map, mode and partition counts. Raw text is Owner only | Moderator |
 | `/api/integrations/discord/announcements` | POST | Player announcement settings and defaults | Moderator |
 | `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code). Rate-limited (link requests, and wrong verification codes: 5 per 10 minutes per user, held in memory so a restart clears it), and the link reply is the same whether or not the character exists, is online or was whispered, including when two requests from one user arrive at once | Player |
 | `/api/integrations/discord/players/me`, `/players/inventory`, `/players/find`, `/players/inventory-search` | POST | The caller's own linked character: identity, inventory and item search. `inventory`, `find` and `inventory-search` also take an optional `player` (character name or player id) that only Admin and Owner may send, to read another player without being linked; any other tier is refused with `lookup_not_allowed`, and each Admin lookup is audited as `discord.player.lookup` | Player (`player` target: Admin) |

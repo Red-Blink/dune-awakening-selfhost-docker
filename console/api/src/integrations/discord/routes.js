@@ -34,7 +34,7 @@ import {
 import { broadcastProvider } from "./broadcastProvider.js";
 import { buildDuneArgs, runDockerLogs, runDune, validateServiceName } from "../../runner.js";
 import { sanitizeDiscordValue } from "./sanitize.js";
-import { infraOutputForTier, scrubTextForTier } from "./infraView.js";
+import { infraOutputForTier, mapStateLinesForTier, readinessOutputForTier, scrubTextForTier } from "./infraView.js";
 import { refuseNamedTargetOnGuildRoute, resolveSubjectPlayer } from "./playerTarget.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
 
@@ -413,7 +413,10 @@ export async function handleDiscordAdapterRoute({
         timeoutMs: 15000,
         allowedExitCodes: [0, 1]
       });
-      return json(res, 200, { ok: result.code === 0, output: cappedOutput(result.stdout || result.stderr) });
+      // Below Owner the readiness text is rebuilt to its check rows only (no
+      // host paths, addresses or contact lines); the Owner keeps the raw text.
+      const output = readinessOutputForTier(result.stdout || result.stderr, discordActorTier(actor, mapping));
+      return json(res, 200, { ok: result.code === 0, output: cappedOutput(output) });
     }
 
     if (path === DISCORD_ADAPTER_ROUTES.LOGS && req.method === "POST") {
@@ -437,7 +440,8 @@ export async function handleDiscordAdapterRoute({
         timeoutMs: 15000,
         allowedExitCodes: [0]
       });
-      const output = cappedOutput(result.stdout || result.stderr);
+      const lines = mapStateLinesForTier(result.stdout || result.stderr, discordActorTier(actor, mapping));
+      const output = cappedOutput(lines.join("\n"));
       return json(res, 200, { ok: true, maps: output.split(/\r?\n/).filter(Boolean), output });
     }
 
