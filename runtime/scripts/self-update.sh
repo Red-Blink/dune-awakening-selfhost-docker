@@ -1458,11 +1458,12 @@ rebuild_web_console_now() {
   docker rm -f "$service" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$web_compose_project" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT_DIR" docker compose -f docker-compose.web.yml up -d --force-recreate "$service"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
-  local verify_rc=0 verify_port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
+  # A mismatch fails the update only when the port is known; on the 8088 guess a
+  # foreign listener must not fail a good update (it only warns).
+  local verify_port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}" verify_known=1
   [ -n "$verify_port" ] || verify_port="$(read_env_file_value ADMIN_BIND_PORT || true)"
-  console_verify_answering_build "$service" "${verify_port:-8088}" || verify_rc=$?
-  [ "$verify_rc" -eq 1 ] && return 1
-  return 0
+  [ -n "$verify_port" ] || { verify_port=8088; verify_known=0; }
+  console_finish_verify "$service" "$verify_port" "$verify_known"
 }
 
 reconcile_coriolis_coordinator_after_deploy() {

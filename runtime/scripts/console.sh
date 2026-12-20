@@ -170,7 +170,7 @@ reload_console() {
 status_console() {
   require_compose
   docker ps -a --filter "name=^/${WEB_SERVICE}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-  console_other_containers "$WEB_SERVICE" | awk -F'|' '{ printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
+  console_other_containers "$WEB_SERVICE" | awk -F'|' '$4 != "no" { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
   print_url
 }
 

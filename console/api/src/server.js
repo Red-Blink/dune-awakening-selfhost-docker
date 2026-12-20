@@ -1111,9 +1111,16 @@ async function handleApi(req, res) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
 
-  // buildId is the same value /api/auth/state publishes. `dune console restart` compares it with
-  // the build it just started, so a leftover older container that took the port cannot pass as it.
-  if (path === "/api/health") return json(res, 200, { ok: true, app: config.appName, version: config.version, buildId: readConsoleBuildId(config.staticDir, config.version) });
+  // Unauthenticated, so it names no version or build id (the signed-out auth state does not either).
+  // `dune console restart|reload` sends the build id it expects as ?build=<id> and gets back only
+  // whether this process serves that build, so a leftover older container that took the port cannot
+  // pass as the new one. Without the query, or from an older build, the answer is the plain {ok:true}.
+  if (path === "/api/health") {
+    const expected = url.searchParams.get("build");
+    const body = { ok: true, app: config.appName };
+    if (expected) body.match = expected.length <= 64 && expected === readConsoleBuildId(config.staticDir, config.version);
+    return json(res, 200, body);
+  }
   if (path === "/api/auth/state") {
     const session = auth.readSession(req);
     // Live, not baked into publicConfig: true when setup wrote a config the
