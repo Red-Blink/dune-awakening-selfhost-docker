@@ -42,28 +42,32 @@ S="$TEST_STATE"
 last="\${@: -1}"
 case "$1" in
   ps)
+    [ -n "\${FAIL_PS:-}" ] && exit 1
     for f in "$S"/*; do
       [ -e "$f" ] || continue
-      IFS='|' read -r st img pol arm lab < "$f"
+      IFS='|' read -r st img pol arm lab port < "$f"
       printf '%s|%s|%s\\n' "$(basename "$f")" "$st" "$img"
     done
     [ -n "\${VANISH_AFTER_PS:-}" ] && rm -f "$S/$VANISH_AFTER_PS" ;;
   inspect)
     [ -e "$S/$last" ] || exit 1
-    IFS='|' read -r st img pol arm lab < "$S/$last"
-    printf 'id-%s|%s|%s|%s\\n' "$last" "$pol" "\${arm:-false}" "$lab" ;;
+    IFS='|' read -r st img pol arm lab port < "$S/$last"
+    printf 'id-%s|%s|%s|%s|PATH=/usr/bin %s HOME=/root\\n' "$last" "$pol" "\${arm:-false}" "$lab" "\${port:+ADMIN_BIND_PORT=$port}" ;;
   update)
     [ -e "$S/$last" ] || exit 1
     [ "\${FAIL_UPDATE:-}" = "$last" ] && exit 1
-    IFS='|' read -r st img pol arm lab < "$S/$last"; printf '%s|%s|no|%s|%s\\n' "$st" "$img" "$arm" "$lab" > "$S/$last" ;;
+    IFS='|' read -r st img pol arm lab port < "$S/$last"; printf '%s|%s|no|%s|%s|%s\\n' "$st" "$img" "$arm" "$lab" "$port" > "$S/$last" ;;
   stop)
     [ -e "$S/$last" ] || exit 1
     [ "\${VANISH_ON_STOP:-}" = "$last" ] && { rm -f "$S/$last"; exit 1; }
     [ "\${FAIL_STOP:-}" = "$last" ] && exit 1
-    IFS='|' read -r st img pol arm lab < "$S/$last"; printf 'exited|%s|%s|%s|%s\\n' "$img" "$pol" "$arm" "$lab" > "$S/$last" ;;
+    IFS='|' read -r st img pol arm lab port < "$S/$last"; printf 'exited|%s|%s|%s|%s|%s\\n' "$img" "$pol" "$arm" "$lab" "$port" > "$S/$last" ;;
   rm) rm -f "$S/$last" ;;
   image) printf 'sha256:current\\n' ;;
-  exec) printf '%s0000  /app/web-dist/index.html\\n' "$NEW_BUILD" ;;
+  exec)
+    n=$(cat "$TEST_ANSWER.execcount" 2>/dev/null || echo 0); echo $((n + 1)) > "$TEST_ANSWER.execcount"
+    [ "$n" -lt "\${FAIL_EXEC_TIMES:-0}" ] && exit 1
+    printf '%s0000  /app/web-dist/index.html\\n' "$NEW_BUILD" ;;
   compose)
     case "$*" in
       *" up "*)
@@ -71,7 +75,7 @@ case "$1" in
         answer="$NEW_BUILD"
         for f in "$S"/*; do
           [ "$(basename "$f")" = redblink-dune-docker-console ] && continue
-          IFS='|' read -r st img pol arm lab < "$f"
+          IFS='|' read -r st img pol arm lab port < "$f"
           [ "$st" = running ] && [ "$pol" != no ] && answer="$OLD_BUILD"
         done
         [ -n "\${FORCE_ANSWER+x}" ] && answer="$FORCE_ANSWER"
@@ -94,7 +98,7 @@ elif [ "$a" = "$asked" ]; then printf '{"ok":true,"app":"console","match":true}'
 else printf '{"ok":true,"app":"console","match":false}'; fi
 `);
   chmodSync(join(bin, "curl"), 0o755);
-  const put = (name, st, img, pol, arm = "false", label = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}\n`);
+  const put = (name, st, img, pol, arm = "false", label = "", port = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}|${port}\n`);
   put(LIVE, "running", `${LIVE}:dev`, "unless-stopped");
   const run = (args, extra = {}) => spawnSync("bash", [join(scripts, "console.sh"), ...args], {
     cwd: root,
@@ -198,12 +202,78 @@ test("an older build answering the port fails the restart, naming the build and 
   } finally { f.cleanup(); }
 });
 
-test("a build that answers without a build id (an older console) fails the check", () => {
+test("an answer without a match field (an image built before this check, e.g. after `dune console reload`) only warns", () => {
   const f = fixture();
   try {
     const result = f.run(["reload"], { FORCE_ANSWER: "nobuildid" });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stderr, /cannot confirm its build/);
+    assert.doesNotMatch(result.stderr, /different build/);
+  } finally { f.cleanup(); }
+});
+
+test("a present-but-false match still fails after an earlier answer without a match", () => {
+  const f = fixture();
+  try {
+    const result = f.run(["restart"], { FORCE_ANSWER: OLD_BUILD });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /older build that cannot confirm its build id/);
+    assert.match(result.stderr, /different build/);
+  } finally { f.cleanup(); }
+});
+
+test("the new build id is read again when docker exec fails at first (a container that is still starting or restarting)", () => {
+  const f = fixture();
+  try {
+    const result = f.run(["restart"], { FORCE_ANSWER: OLD_BUILD, FAIL_EXEC_TIMES: "3" });
+    assert.equal(result.status, 1, "the check ran after the retries, so the wrong build is found:\n" + result.stdout + result.stderr);
+    assert.match(result.stderr, /different build/);
+    const never = f.run(["restart"], { FORCE_ANSWER: OLD_BUILD, FAIL_EXEC_TIMES: "99" });
+    assert.equal(never.status, 0, "unreadable id: warning only");
+    assert.match(never.stderr, /could not read the build id/);
+  } finally { f.cleanup(); }
+});
+
+test("a container list that cannot be read stops the restart before the live console is touched", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    for (const command of ["restart", "reload"]) {
+      const result = f.run([command], { FAIL_PS: "1" });
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stderr, /list of containers could not be read/);
+    }
+    assert.equal(f.dockerCalls().some(c => c === `rm -f ${LIVE}` || / up /.test(c)), false);
+    const status = f.run(["status"], { FAIL_PS: "1" });
+    assert.match(status.stderr, /Could not list containers/);
+  } finally { f.cleanup(); }
+});
+
+test("a second Console instance on another port is left alone; one holding the same port is stopped", () => {
+  for (const command of ["restart", "reload"]) {
+    const f = fixture();
+    try {
+      f.put(`${LIVE}-second`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18089");
+      f.put(`${LIVE}2`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18090");
+      f.put("my-console", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+      const result = f.run([command]);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(f.read(`${LIVE}-second`), `running|${LIVE}:dev|unless-stopped`);
+      assert.equal(f.read(`${LIVE}2`), `running|${LIVE}:dev|unless-stopped`);
+      assert.equal(f.read("my-console"), "exited|sha256:oldimage|no", "the container holding port 18088 is a leftover whatever its name");
+      assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) /.test(c) && (c.endsWith(`-second`) || c.endsWith(`${LIVE}2`))), false);
+    } finally { f.cleanup(); }
+  }
+});
+
+test("rollback suffixes -prev, -old, -rollback, -bak are matched; other suffixes without the port are not", () => {
+  const f = fixture();
+  try {
+    for (const suffix of ["prev", "old", "rollback", "bak", "prev2"]) f.put(`${LIVE}-${suffix}`, "exited", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-staging`, "exited", "sha256:oldimage", "unless-stopped");
+    const result = f.run(["restart"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    for (const suffix of ["prev", "old", "rollback", "bak", "prev2"]) assert.equal(f.read(`${LIVE}-${suffix}`), "exited|sha256:oldimage|no", suffix);
+    assert.equal(f.read(`${LIVE}-staging`), "exited|sha256:oldimage|unless-stopped");
   } finally { f.cleanup(); }
 });
 
