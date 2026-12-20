@@ -15,6 +15,12 @@ import { createHash } from "node:crypto";
 //     was confirmed in the last few seconds, and refuses the change unless Discord confirms it
 //     (a refused change is not retried against Discord for a few seconds, and a sweep and a
 //     write share one Discord round trip per session)
+//   - a change whose re-check Discord could not answer (rate limited, 5xx, network, handoff down)
+//     is let through when this session's tier was confirmed within the last `writeGraceMs` (60 s)
+//     and no denial is pending: an Owner who returned from Discord seconds ago must not be refused
+//     because Discord answered 429. Past that window it is refused as before. A definite "no" from
+//     Discord is never softened by this. A 429's retry-after is honoured: Discord is not asked again
+//     for a session until it has passed (at most `retryAfterCapMs`), by sweeps and writes alike.
 //   - Discord or the handoff unreachable (network, 5xx, handoff "unreachable") -> keep the
 //     session for up to `staleGraceMs`, then revoke. An outage must neither lock everyone out
 //     at once nor let a removed user ride it out indefinitely.
@@ -32,6 +38,10 @@ const FAULT_LOG_INTERVAL_MS = 10 * 60 * 1000;
 const LOG_TEXT_MAX = 200;
 // A Discord-confirmed tier younger than this lets a write through without asking again.
 const WRITE_FRESH_MS = 5 * 1000;
+// How long after the last Discord confirmation a change is still let through when Discord cannot answer now.
+const WRITE_GRACE_MS = 60 * 1000;
+// The longest a Discord retry-after is honoured, so one odd header cannot park a session's checks.
+const RETRY_AFTER_CAP_MS = 30 * 1000;
 // Tiers whose loss of role ends the session at the first definite answer, not the second.
 const HIGH_TIERS = new Set(["owner", "admin"]);
 
@@ -40,7 +50,7 @@ const HIGH_TIERS = new Set(["owner", "admin"]);
 const sessionLogId = (id) => createHash("sha256").update(String(id)).digest("hex").slice(0, 8);
 
 export function createSessionRevalidator({
-  auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000, writeFreshMs = WRITE_FRESH_MS,
+  auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000, writeFreshMs = WRITE_FRESH_MS, writeGraceMs = WRITE_GRACE_MS, retryAfterCapMs = RETRY_AFTER_CAP_MS,
   now = Date.now, audit = () => {}, log = (line) => console.warn(line), setTimer = setInterval, clearTimer = clearInterval
 }) {
   const tokens = new Map(); // session id -> { accessToken, lastOkAt }
@@ -74,11 +84,13 @@ export function createSessionRevalidator({
   // A secret rotation or a clock skew shows up as bad_signature / stale_handoff on every session
   // at once; ending them all on that would sign out everyone for an operator mistake. The cost is
   // that a misconfigured or hostile handoff keeps a removed user's READS going for at most
-  // staleGraceMs; every change is refused meanwhile (confirmForWrite answers "unconfirmed").
+  // staleGraceMs; a change is let through only inside the 60 s write grace after Discord's last
+  // confirmation and refused after it (confirmForWrite answers "unconfirmed").
   const handoffOutage = (reason) => ["unreachable", "malformed_response", "bad_signature", "stale_handoff", "invalid_tier"].includes(reason) || /^http_(401|404|429|5\d\d)$/.test(String(reason));
   // One strike per denial; two in a row revoke. Returns "kept" or the revoke result.
   const strike = (entry, held, reason) => {
     held.denials = (held.denials || 0) + 1;
+    held.lastCause = "token_rejected";
     return held.denials >= 2 ? revoke(entry, reason) : "kept";
   };
 
@@ -99,12 +111,19 @@ export function createSessionRevalidator({
   async function checkOne(entry, { strict = HIGH_TIERS.has(entry.tier) } = {}) {
     const held = tokens.get(entry.id);
     if (!held) return revoke(entry, "no_token_held");
+    // Discord said "slow down": do not ask again until it said we may (sweeps and writes alike).
+    if (held.retryAt && now() < held.retryAt) return transient(entry, held, "discord_rate_limited");
     let identity;
     try {
       identity = await fetchIdentity(held.accessToken);
     } catch (error) {
       // 401/403 can also be an IP ban or a missing scope, so it takes two in a row like any denial.
       if (isRevoked(error)) return strike(entry, held, "token_revoked");
+      if (upstream(error) === 429) {
+        holdOff(held, error.retryAfterMs);
+        logFault("discord_rate_limited", error, held.accessToken);
+        return transient(entry, held, "discord_rate_limited");
+      }
       logFault("discord_unreachable", error, held.accessToken);
       return transient(entry, held, "discord_unreachable");
     }
@@ -116,12 +135,21 @@ export function createSessionRevalidator({
       return transient(entry, held, "resolver_error");
     }
     if (!resolved?.tier) {
-      if (identity?.roleLookupFailed) return transient(entry, held, "role_lookup_failed"); // Discord outage, not a removed role
+      if (identity?.roleLookupFailed) {
+        // The member-roles call is the one most likely to be rate limited; its retry-after arrives on the identity.
+        if (identity.roleLookupRateLimited) {
+          holdOff(held, identity.roleLookupRetryAfterMs);
+          return transient(entry, held, "discord_rate_limited");
+        }
+        return transient(entry, held, "role_lookup_failed"); // Discord outage, not a removed role
+      }
       if (resolved?.source === "handoff" && handoffOutage(resolved.reason)) return transient(entry, held, "handoff_unreachable");
       const reason = resolved?.reason || "no_longer_authorized";
       return strict ? revoke(entry, reason) : strike(entry, held, reason);
     }
     held.denials = 0;
+    held.retryAt = 0;
+    held.lastCause = null;
     held.lastOkAt = now();
     if (resolved.tier !== entry.tier && auth.setSessionTier(entry.id, resolved.tier)) {
       audit("auth.session.tier-changed", { userId: entry.userId, from: entry.tier, to: resolved.tier });
@@ -129,9 +157,17 @@ export function createSessionRevalidator({
     return "ok";
   }
 
+  // Do not ask Discord again for this session until it said we may (a missing retry-after counts as writeFreshMs).
+  function holdOff(held, retryAfterMs) {
+    const wait = Number.isFinite(retryAfterMs) ? retryAfterMs : writeFreshMs;
+    held.retryAt = now() + Math.min(Math.max(wait, 0), retryAfterCapMs);
+  }
+
+  // "transient": Discord (or the handoff) could not answer; nothing says the role is gone.
   function transient(entry, held, reason) {
+    held.lastCause = reason;
     if (now() - held.lastOkAt > staleGraceMs) return revoke(entry, `${reason}_grace_exceeded`);
-    return "kept";
+    return "transient";
   }
 
   function revoke(entry, reason) {
@@ -211,17 +247,20 @@ export function createSessionRevalidator({
       return { ok: false, reason: "revoked" };
     }
     if (!held.denials && now() - held.lastOkAt <= writeFreshMs) return { ok: true };
+    // Discord could not answer, but it confirmed this session recently and has not denied it since.
+    const graceOk = () => !held.denials && now() - held.lastOkAt <= writeGraceMs;
     // A write that could not be confirmed does not trigger another Discord round trip for a few
     // seconds: a loop of writes must not turn into a loop of requests to Discord.
-    if (held.unconfirmedUntil && now() < held.unconfirmedUntil) return { ok: false, reason: "unconfirmed" };
+    if (held.unconfirmedUntil && now() < held.unconfirmedUntil) return { ok: false, reason: "unconfirmed", cause: held.lastCause || "unconfirmed" };
     const outcome = await checkShared(entry, { strict: true });
     // The session may have ended (sweep, sign-out, Discord sign-in disabled) while Discord was answering.
     const stillLive = tokens.has(entry.id) && (typeof auth.peekSessionById !== "function" || Boolean(auth.peekSessionById(entry.id)));
     if (outcome === "ok" && stillLive) return { ok: true };
     if (outcome === "revoked" || !stillLive) return { ok: false, reason: "revoked" };
     const after = tokens.get(entry.id);
+    if (outcome === "transient" && after && graceOk()) return { ok: true, graced: true };
     if (after) after.unconfirmedUntil = now() + writeFreshMs;
-    return { ok: false, reason: "unconfirmed" };
+    return { ok: false, reason: "unconfirmed", cause: after?.lastCause || "unconfirmed" };
   }
 
   function start() {

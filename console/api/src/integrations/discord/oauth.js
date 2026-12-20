@@ -152,6 +152,9 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
       const rejected = oauthError("oauth_upstream_error", `Discord rejected the ${label} request (HTTP ${response.status}).`, 502);
       rejected.upstreamStatus = response.status; // callers may treat 403/404 as "not a member", never as "sign-in failed"
       rejected.upstreamOperation = label;
+      // A rate limit says when to come back; callers that re-check (the session revalidator) honour it.
+      const retryAfter = Number(response.headers?.get?.("retry-after"));
+      if (Number.isFinite(retryAfter) && retryAfter >= 0) rejected.retryAfterMs = Math.round(retryAfter * 1000);
       throw rejected;
     }
     let payload;
@@ -292,6 +295,8 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
   // "not a member" and yields no roles rather than failing sign-in.
   let roleIds = [];
   let roleLookupFailed = false;
+  let roleLookupRateLimited = false; // a 429: Discord's retry-after must reach the session revalidator
+  let roleLookupRetryAfterMs;
   if (/^\d{17,19}$/.test(homeGuildId) && guildIds.includes(homeGuildId)) {
     try {
       const member = await discordJsonRequest(`${apiBaseUrl}/users/@me/guilds/${homeGuildId}/member`, {
@@ -307,10 +312,14 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
       // equally recoverable this way, so catch broadly rather than narrowing
       // the condition.
       if (![403, 404].includes(Number(error?.upstreamStatus))) roleLookupFailed = true; // outage/rate limit, not "not a member"
+      if (Number(error?.upstreamStatus) === 429) {
+        roleLookupRateLimited = true;
+        if (Number.isFinite(error?.retryAfterMs)) roleLookupRetryAfterMs = error.retryAfterMs;
+      }
       console.warn(`Discord member-role lookup failed (${error?.upstreamStatus || "network/response error"}), degrading to no roles for this sign-in: ${error instanceof Error ? error.message : "unknown error"}`);
     }
   }
-  return { userId, username, displayName, guildIds, guilds: guildList, ownedGuildIds, roleIds, mfaEnabled, ...(roleLookupFailed ? { roleLookupFailed: true } : {}) };
+  return { userId, username, displayName, guildIds, guilds: guildList, ownedGuildIds, roleIds, mfaEnabled, ...(roleLookupFailed ? { roleLookupFailed: true } : {}), ...(roleLookupRateLimited ? { roleLookupRateLimited: true, ...(roleLookupRetryAfterMs !== undefined ? { roleLookupRetryAfterMs } : {}) } : {}) };
 }
 
 // ---- Tier decision (Phase 3: signed handoff, authoritative when configured) ----
