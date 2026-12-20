@@ -187,7 +187,8 @@ test("every audit row names its client address and no row type leaks a code or s
   await login(port, { password: "bad" });
   const owner = await login(port, { password: PASSWORD });
   await api(port, "/api/auth/logout", { cookie: owner.cookie, csrf: owner.csrf });
-  const all = rows(root);
+  // Rows the console writes about itself (start-up, periodic summaries) are not requests and have no caller.
+  const all = rows(root).filter((row) => !String(row.path || "").startsWith("/internal/"));
   assert.ok(all.length >= 3);
   for (const row of all) {
     assert.ok(row.remote, `${row.action} row has a client address`);
