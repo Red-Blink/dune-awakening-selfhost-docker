@@ -375,6 +375,8 @@ function DiscordBotSectionContent() {
   // next. Shown on the wizard's first step, where an ended attempt sends the
   // operator back (see endAttempt() below).
   const [attemptEnded, setAttemptEnded] = useState<EndedAttemptState | null>(null);
+  // Set after a hosted bot is disabled: the bot is still in the Discord server.
+  const [hostedDisabledNotice, setHostedDisabledNotice] = useState(false);
   // A real backend request can still be outstanding on mentat's side even
   // after the operator clicks "Start over" (which only resets the VISIBLE
   // autoInviteStatus back to "idle" client-side; there is no cancel
@@ -641,6 +643,7 @@ function DiscordBotSectionContent() {
     setError("");
     setAutoInvitePopupBlockedUrl(null);
     setAttemptEnded(null);
+    setHostedDisabledNotice(false);
     // Clear any previous failed-attempt state before a retry. Otherwise a
     // first attempt that failed, followed by a second attempt whose popup
     // gets blocked, would render both the old failure message AND the new
@@ -735,6 +738,7 @@ function DiscordBotSectionContent() {
     updateChoice(value);
     setError("");
     if (value !== "self-hosted") return;
+    setHostedDisabledNotice(false);
     setWizardStep(2);
     try {
       noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice("self-hosted"));
@@ -935,7 +939,10 @@ function DiscordBotSectionContent() {
       const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
         setConfirmRequest({
           title: "Disable Bot",
-          message: "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
+          // Two whole strings, not one built from parts, so each is its own translatable phrase.
+          message: choice === "hosted"
+            ? "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations."
+            : "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
           confirmLabel: "Disable",
           cancelLabel: "Cancel",
           danger: true,
@@ -945,6 +952,7 @@ function DiscordBotSectionContent() {
       setConfirmRequest(null);
       if (outcome !== "confirm") return;
 
+      const wasHosted = choice === "hosted";
       await discordAdapterSettingsApi.disable();
       // disable() clears deploymentChoice server-side, but refresh()'s own
       // sync deliberately never clobbers this client-side value with a
@@ -967,6 +975,7 @@ function DiscordBotSectionContent() {
       setRevealedToken(null);
       setSharedTokenReplaced(false);
       setWizardStep(1);
+      setHostedDisabledNotice(wasHosted);
 
       await refresh();
     } catch (err) {
@@ -1300,6 +1309,7 @@ function DiscordBotSectionContent() {
               wrong, but hosted's step 1 has no picker to fall back on
               (see above), which is exactly why this can't stay gated on
               wizardStep > 1 alone. */}
+          {hostedDisabledNotice && <p className="muted" role="status">The bot is disabled on this console. This console has no way to tell the hosted bot service. If the bot was added to your Discord server, it is still there. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.</p>}
           {choice && !(wizardStep === 1 && choice === "self-hosted") && (
             <p className="settings-wizard-current-choice">
               <strong>{choice === "hosted" ? "Hosted Bot" : "Self Hosted"}</strong>{" "}
@@ -1467,6 +1477,7 @@ function DiscordBotSectionContent() {
             <PermissionGate action="settings:discord-bot-disable"><button className="danger" disabled={submitting || autoInvitePending} onClick={() => { void handleDisable(); }}>Disable Bot</button></PermissionGate>
           </div>
           {rolesSaved && <p className="muted" role="status">Roles saved.</p>}
+          {choice === "hosted" && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}
           {choice === "hosted" && (
             <>

@@ -701,6 +701,98 @@ describe("DiscordBotSection", () => {
     expect(screen.queryByRole("button", { name: /Enable Bot/i })).toBeNull();
   });
 
+  // The hosted bot service has no call that unregisters a server, so Disable
+  // Bot cannot tell it. The page says so, before and after, and names how to
+  // remove the bot.
+  describe("disabling a hosted bot", () => {
+    const enabledHosted = { enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotConnectedGuildName: "Fleetyard" };
+    const disabledState = { enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null };
+
+    it("tells the operator before and while the bot is enabled that the hosted service is not told", async () => {
+      mockApi.mockResolvedValue(enabledHosted as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.getByText(/no way to tell the hosted bot service/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      const dialog = await screen.findByText(/you'll go through setup again to re-enable it/i);
+      // Conditional: a hosted setup that was never invited has no bot in the server to remove.
+      expect(dialog.textContent).toMatch(/If the bot was added to your Discord server, it stays there until you remove it/);
+      expect(dialog.textContent).not.toMatch(/The bot stays in your Discord server/);
+      expect(dialog.textContent).toMatch(/Server Settings, then Integrations/);
+      expect(dialog.textContent).not.toMatch(/its record|keeps a record/i);
+    });
+
+    it("shows where the bot still is after a hosted bot was disabled, without calling the hosted service", async () => {
+      mockApi
+        .mockResolvedValueOnce(enabledHosted as never)
+        .mockResolvedValue(disabledState as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      await screen.findByText(/you'll go through setup again to re-enable it/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+
+      await screen.findByText(/The bot is disabled on this console\. This console has no way to tell the hosted bot service/i);
+      expect(screen.getByText(/If the bot was added to your Discord server, it is still there/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/and the bot is still in your Discord server/i);
+      // The page claims only what the console knows: no word on what the hosted service keeps.
+      expect(document.body.textContent).not.toMatch(/its record|keeps a record/i);
+      // Only the console's own disable call went out; there is no call for the
+      // hosted service to receive.
+      expect(mockPost.mock.calls.map(([path]) => path)).toEqual(["/api/settings/discord-bot/disable"]);
+    });
+
+    it("does not claim the bot is in the Discord server when a hosted setup was never connected to one", async () => {
+      mockApi.mockResolvedValue({ ...enabledHosted, hostedBotConnectedGuildName: null } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.getByText(/If the bot was added to your Discord server, it stays there/i)).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/The bot stays in your Discord server/);
+    });
+
+    it("says nothing about the hosted service when a self-hosted bot is disabled", async () => {
+      mockApi
+        .mockResolvedValueOnce({ ...enabledHosted, deploymentChoice: "self-hosted", hostedBotConnectedGuildName: null } as never)
+        .mockResolvedValue(disabledState as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      expect(screen.queryByText(/no way to tell the hosted bot service/i)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      const dialog = await screen.findByText(/you'll go through setup again to re-enable it/i);
+      expect(dialog.textContent).not.toMatch(/hosted bot service/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+
+      await screen.findByText(/Which are you using/i);
+      expect(screen.queryByText(/If the bot was added to your Discord server/i)).toBeNull();
+    });
+
+    it("drops the notice once a new connection is started", async () => {
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      mockApi
+        .mockResolvedValueOnce(enabledHosted as never)
+        .mockResolvedValue(disabledState as never);
+      mockPost.mockImplementation((path: string) => {
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
+        return Promise.resolve({ ok: true });
+      });
+      render(<DiscordBotSection />);
+      await screen.findByText("Enabled");
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      await screen.findByText(/you'll go through setup again to re-enable it/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+      await screen.findByText(/The bot is disabled on this console/i);
+
+      fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Connect Bot$/i }));
+
+      await screen.findByRole("button", { name: /Connecting…/i });
+      expect(screen.queryByText(/The bot is disabled on this console/i)).toBeNull();
+    });
+  });
+
   it("says that connecting shares the bot token, and that the token was replaced after switching to Self Hosted", async () => {
     mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
     mockPost.mockResolvedValue({ ok: true, tokenReplaced: true } as never);
