@@ -140,7 +140,10 @@ test("an unlinked Player gets the not_linked answer on every self route, and can
   assert.equal(whoami.body.linked, false);
   const link = await call("players/link", "player", { characterName: "Nobody" }, { db: createDb({}) });
   assert.equal(link.status, 200, JSON.stringify(link.body));
-  assert.equal(link.body.ok, false);
+  // An unknown character gets the same reply as a whispered one: nothing says whether it exists.
+  assert.equal(link.body.ok, true);
+  assert.equal(link.body.pending, true);
+  assert.doesNotMatch(JSON.stringify(link.body), /Nobody|not found|Check the character/i);
   assert.equal((await call("players/unlink", "player", {}, { db: createDb({}) })).status, 200);
 });
 
