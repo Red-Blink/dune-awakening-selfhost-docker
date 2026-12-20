@@ -23,10 +23,16 @@ test("the text for an attempt the console could not be told about names the cons
   assert.match(server, /The wait for the owner's confirmation starts here\.\n\s+if \(ok\) watchHostedBotAttempt\(\);/, "the timer is armed again when the sign-in returns");
   assert.match(autoInvite, new RegExp(`auto_invite_state=\\$\\{encodeURIComponent\\(value\\)\\}[^\`]*Max-Age=${Number(pending[1]) * 60}`), "the state cookie lives as long as the state");
   const longest = Number(pending[1]) + Number(ttl[1]);
+  // When the change cannot be saved at that time the console tries again after the retry delay, so the
+  // 41 minutes alone is not a bound: the text must say that it keeps trying, and how often.
+  const retry = /const HOSTED_BOT_ATTEMPT_RETRY_MS = (\d+) \* 1000;/.exec(server);
+  assert.ok(retry && retry[1] === "60", "the retry delay is 60 seconds in server.js; change the text with it");
+  assert.match(server, /watchHostedBotAttempt\(HOSTED_BOT_ATTEMPT_RETRY_MS\)/, "a failed write is retried after that delay");
   const unreported = /default: return "(This console could not be told that the attempt ended[^"]*)";/.exec(section);
   assert.ok(unreported, "the unreported text is in DiscordBotSection.tsx");
   assert.doesNotMatch(unreported[1], /shortly/, "no unbounded promise");
   assert.match(unreported[1], new RegExp(`within ${longest} minutes of when it started, or at once if the Console restarts`), "the longest an attempt can last comes from the code");
+  assert.match(unreported[1], /If it cannot save the change then, it tries again every minute until it can\./, "the retry is in the text");
   assert.doesNotMatch(unreported[1], new RegExp(`within about ${ttl[1]} minutes`), "not the first timer alone, which the return re-arms");
 });
 
