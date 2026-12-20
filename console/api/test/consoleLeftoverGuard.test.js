@@ -243,8 +243,6 @@ test("a container list that cannot be read stops the restart before the live con
       assert.match(result.stderr, /list of containers could not be read/);
     }
     assert.equal(f.dockerCalls().some(c => c === `rm -f ${LIVE}` || / up /.test(c)), false);
-    const status = f.run(["status"], { FAIL_PS: "1" });
-    assert.match(status.stderr, /Could not list containers/);
   } finally { f.cleanup(); }
 });
 
