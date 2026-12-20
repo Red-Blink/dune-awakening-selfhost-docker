@@ -1290,6 +1290,7 @@
     "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
     "Discord sign in requires HTTPS.",
     "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.",
+    "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.",
     "Discord sign-in is connected",
     "Discord's Developer Portal",
     "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
@@ -19359,7 +19360,7 @@
           "Disabling Discord Sign In...",
           "Rebuilding Console...",
           "Disable Failed",
-          "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected."
+          "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected."
         ]
       },
       {
@@ -23924,7 +23925,7 @@
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
-          "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.",
+          "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.",
           "Enable Discord Sign In?"
         ]
       }
@@ -24727,7 +24728,7 @@
         ]
       }
     ],
-    "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.": [
+    "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
         "line": 461,
@@ -26576,7 +26577,7 @@
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
         "line": 462,
         "nearby": [
-          "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.",
+          "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.",
           "Enable Discord Sign In?",
           "Enabling Discord Sign In...",
           "Rebuilding Console..."
@@ -26711,7 +26712,7 @@
         "line": 462,
         "nearby": [
           "Disable Failed",
-          "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.",
+          "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.",
           "Enable",
           "Enabling Discord Sign In..."
         ]
