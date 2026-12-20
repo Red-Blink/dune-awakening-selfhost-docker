@@ -128,7 +128,7 @@ test("a removed admin's next change is refused at once, long before the sweep", 
     const cookie = `asc_session=${cookieValue(cb.headers.getSetCookie(), "asc_session")}`;
     const { csrfToken } = await (await fetch(`${base}/api/auth/state`, { headers: { cookie } })).json();
     assert.ok(csrfToken, "signed in");
-    const broadcast = () => fetch(`${base}/api/admin/broadcast`, {
+    const broadcast = () => fetch(`${base}/api/admin/broadcast?probe=attacker-query-value`, {
       method: "POST", headers: { cookie, "x-csrf-token": csrfToken, "content-type": "application/json" }, body: JSON.stringify({})
     });
     await sleep(5500); // past the few seconds in which a fresh sign-in counts as confirmed
@@ -145,6 +145,9 @@ test("a removed admin's next change is refused at once, long before the sweep", 
     assert.equal(me.status, 401, "and the session is over");
     const auditLog = readFileSync(join(dir, "runtime", "generated", "web-admin-audit.jsonl"), "utf8");
     assert.match(auditLog, /"auth\.session\.write-refused"[^\n]*"reason":"revoked"[^\n]*"action":"admin:broadcast"/);
+    const refusedRow = auditLog.split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((r) => r.action === "auth.session.write-refused");
+    assert.equal(refusedRow.path, "/api/admin/broadcast", "the refused-write row stores the path without the query string");
+    assert.ok(!JSON.stringify(refusedRow).includes("attacker-query-value"));
   } finally {
     discord.closeAllConnections?.();
     await new Promise((r) => discord.close(() => r()));
