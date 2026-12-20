@@ -252,7 +252,8 @@ test("helper and unrelated containers on the Console image are not stopped, even
     try {
       for (const [name, policy] of HELPERS) f.put(name, "running", `${LIVE}:dev`, policy);
       f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
-      const result = f.run([command]);
+      // The helpers are not holders of the web port in this model: only the build answers.
+      const result = f.run([command], { FORCE_ANSWER: NEW_BUILD });
       assert.equal(result.status, 0, result.stdout + result.stderr);
       const calls = f.dockerCalls();
       for (const [name, policy] of HELPERS) {
@@ -269,7 +270,7 @@ test("a container with the self-update-helper label or started with --rm is neve
   try {
     f.put(`${LIVE}-helper`, "running", `${LIVE}:dev`, "unless-stopped", "false", "self-update-helper");
     f.put(`${LIVE}-tmp`, "running", `${LIVE}:dev`, "unless-stopped", "true");
-    const result = f.run(["reload"]);
+    const result = f.run(["reload"], { FORCE_ANSWER: NEW_BUILD });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) /.test(c) && /-(helper|tmp)$/.test(c)), false);
     assert.equal(f.read(`${LIVE}-helper`), `running|${LIVE}:dev|unless-stopped`);
@@ -282,7 +283,7 @@ test("the container running the script is never stopped (matched by name or by t
     const f = fixture();
     try {
       f.put(`${LIVE}-runner`, "running", `${LIVE}:dev`, "unless-stopped");
-      const result = f.run(["reload"], { HOSTNAME: hostname });
+      const result = f.run(["reload"], { HOSTNAME: hostname, FORCE_ANSWER: NEW_BUILD });
       assert.equal(result.status, 0, result.stdout + result.stderr);
       assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) /.test(c) && c.endsWith(`${LIVE}-runner`)), false, hostname);
       assert.equal(f.read(`${LIVE}-runner`), `running|${LIVE}:dev|unless-stopped`);
@@ -320,8 +321,9 @@ test("status lists only containers that could take the port: not helpers, not po
     f.put(`${LIVE}-manual`, "running", "sha256:oldimage", "no");
     f.put("dune-console-reload-1700000000", "running", `${LIVE}:dev`, "no");
     const result = f.run(["status"]);
-    assert.match(result.stdout, new RegExp(`Other Console container: ${LIVE}-prev `));
-    assert.doesNotMatch(result.stdout, /-manual|reload-/);
+    const listed = result.stdout.split("\n").filter(line => line.startsWith("Other Console container:"));
+    assert.equal(listed.length, 1, listed.join("\n"));
+    assert.match(listed[0], new RegExp(`^Other Console container: ${LIVE}-prev `));
   } finally { f.cleanup(); }
 });
 
