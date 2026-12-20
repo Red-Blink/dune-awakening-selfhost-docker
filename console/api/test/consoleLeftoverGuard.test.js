@@ -255,7 +255,8 @@ test("a second Console instance on another port is left alone; one holding the s
       f.put(`${LIVE}-second`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18089");
       f.put(`${LIVE}2`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18090");
       f.put("my-console", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
-      const result = f.run([command]);
+      // The second instances answer on their own ports, not on 18088.
+      const result = f.run([command], { FORCE_ANSWER: NEW_BUILD });
       assert.equal(result.status, 0, result.stdout + result.stderr);
       assert.equal(f.read(`${LIVE}-second`), `running|${LIVE}:dev|unless-stopped`);
       assert.equal(f.read(`${LIVE}2`), `running|${LIVE}:dev|unless-stopped`);
