@@ -24,6 +24,9 @@ export const KEPT_LINES = Object.freeze([
 ]);
 
 const DUNE_OUTPUT = [
+  "=== Dune status ===",
+  "Overall: RUNNING",
+  `Server IP: ${CANARY.publicIp}`,
   `Public mode advertises ${CANARY.publicIp} while game UDP is bound on private host IP ${CANARY.lanIp}`,
   `Backup file: ${CANARY.hostDir}/backups/canary.dump`,
   `Contact: ${CANARY.email}`,

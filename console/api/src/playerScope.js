@@ -19,6 +19,8 @@
 // Widening this list is a reviewed change: test/playerRouteAllowlist.test.js
 // pins the exact set reachable by default.
 
+import { staffServerStatusView } from "./hostDataView.js";
+
 const PLAYER_EXACT_GET_ROUTES = new Set([
   // Home: server health only. /api/server/status is reduced to a safe projection
   // (playerServerStatusView). /api/server/readiness and /api/map/status are NOT
@@ -202,7 +204,10 @@ export function ownedViewForSession(session, result) {
   return session?.tier === "player" ? redactSharedWith(result) : result;
 }
 
-// Status body for a session: players get the reduced projection.
+// Status body for a session: players get the reduced projection; Admin,
+// Moderator and API keys get the structured body without the server's own
+// address (the command text in it is cleaned where the response is written,
+// hostDataView.js); the Owner gets it unchanged.
 export function statusBodyForSession(session, body) {
-  return session?.tier === "player" ? playerServerStatusView(body) : body;
+  return session?.tier === "player" ? playerServerStatusView(body) : staffServerStatusView(session, body);
 }

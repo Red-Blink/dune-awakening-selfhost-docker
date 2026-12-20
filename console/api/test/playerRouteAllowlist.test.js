@@ -186,7 +186,11 @@ test("the server status a player gets has no raw output, addresses, containers o
   const src = fs.readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
   assert.match(src, /json\(res, 200, statusBodyForSession\(session, body\)\)/);
   const { statusBodyForSession } = await import("../src/playerScope.js");
-  assert.equal(statusBodyForSession({ tier: "admin" }, body), body, "operators keep the full status");
+  assert.equal(statusBodyForSession({ tier: "owner" }, body), body, "the owner keeps the full status");
+  const staff = statusBodyForSession({ tier: "admin" }, body);
+  assert.equal(staff.data.summary.serverIp, null, "staff do not get the server's own address");
+  assert.deepEqual({ ...staff.data, summary: { ...staff.data.summary, serverIp: body.data.summary.serverIp } }, body.data, "staff keep every other structured field");
+  assert.equal(staff.stdout, body.stdout);
   assert.ok(!JSON.stringify(statusBodyForSession({ tier: "player" }, body)).includes("1.2.3.4"));
 });
 

@@ -307,6 +307,23 @@ way (log download and stream, task stream, JSON and CSV attachments) call the
 same module; `test/responseChoke.test.js` fails for a new write that does not say
 which way it is covered.
 
+Two routes go one step further for Admin, Moderator and API keys. `GET
+/api/server/status` keeps the structured `data` and the text Home parses, but
+`data.summary.serverIp` is `null`. `GET /api/backups` lists each backup by name,
+battlegroup id, created time, size and type only, and `stdout` and `stderr` are
+empty: the page reads `rows`, and parses `stdout` only when there are none.
+
+In every response, for those same callers, the `config` object of `GET
+/api/setup/state` and `GET /api/settings` has neither `repoRoot` (the install
+directory) nor `host` (the address the console listens on), and a field named
+`repoRoot`, `installDir` or `installDirectory` is left out wherever it sits. Any
+other field that holds a host path, whatever it is called (`dir`, `file`, `root`,
+`path`, an `error` or `message` text), shows the file or directory name only,
+because the replacement works on the value and not on the field name: an error
+says which file could not be opened and not where it sits (character transfer
+settings `path`, the item catalogs, building unlocks, the user settings
+scripts).
+
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
 policy permits; tasks the console starts itself, such as a queued restart, are
