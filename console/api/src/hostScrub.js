@@ -500,7 +500,7 @@ const UNC_PATH = new RegExp(`(?<![\\w\\\\])\\\\\\\\${WINDOWS_SEG}{1,1024}`, "g")
 // "//nas/share/dir": a share written with forward slashes. "//cdn.example.com" (no share) is a host name, and "// text" a comment.
 const SLASH_UNC = new RegExp(`(?<![\\w/.~:\\\\-])//[^\\s/\\\\"'\`<>|,;()\\[\\]{}]{1,255}/${LAST_SEGMENT}`, "g");
 // "~/dune", "~user/x", "./runtime/x", "../x", and the stack's own relative layout.
-const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console|volumes?|pgdata|mounts?)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
+const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console|volumes|pgdata)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
 // "relative/path/file.log": segments, then a file name with an extension.
 const FILE_PATH = /(?<![\w./~:\\-])[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
 // A quoted path may hold spaces anywhere in it.
