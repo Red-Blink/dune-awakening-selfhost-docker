@@ -1409,3 +1409,44 @@ test("DISCORD_BOT_HANDOFF_SECRET set as a plain env var produces a startup secur
     assert.match(console.logs(), /DISCORD_BOT_HANDOFF_SECRET is set as a plain environment variable/);
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
+
+// #1778: after a console sign-out, Discord sign-in must not silently reuse the
+// browser's Discord account (prompt=none) -- it must let the visitor choose.
+test("Discord sign-in lets the visitor choose the account: ?interactive=1 and the first start after logout use prompt=consent", async () => {
+  const consolePort = await getFreePort(); const discordPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "oauth-switch-"));
+  const console = startConsole(consolePort, discordPort, tempDir);
+  const discordServer = await startFakeDiscord(discordPort);
+  try {
+    await waitForHealth(consolePort);
+    const base = `http://127.0.0.1:${consolePort}/api/auth/discord/start`;
+
+    // Default stays silent.
+    const silent = await fetch(base, { redirect: "manual" });
+    assert.equal(silent.status, 302);
+    assert.match(silent.headers.get("location"), /[?&]prompt=none(&|$)/);
+
+    // Explicit "Use a different Discord account".
+    const asked = await fetch(`${base}?interactive=1`, { redirect: "manual" });
+    assert.equal(asked.status, 302);
+    assert.match(asked.headers.get("location"), /[?&]prompt=consent(&|$)/);
+    assert.doesNotMatch(asked.headers.get("location"), /prompt=none/);
+
+    // Sign out of the console: the response sets the marker next to the cleared session cookie.
+    const owner = await passwordOwnerSession(consolePort);
+    const out = await fetch(`http://127.0.0.1:${consolePort}/api/auth/logout`, { method: "POST", headers: { cookie: owner.cookie, "x-csrf-token": owner.csrfToken } });
+    assert.equal(out.status, 200);
+    const outCookies = out.headers.getSetCookie();
+    assert.ok(outCookies.some((c) => /^asc_session=;/.test(c)), "session cookie still cleared");
+    const marker = outCookies.find((c) => c.startsWith("discord_oauth_interactive=1"));
+    assert.ok(marker, "logout sets the choose-account marker");
+
+    // The next start honours it once and clears it.
+    const afterLogout = await fetch(base, { redirect: "manual", headers: { cookie: "discord_oauth_interactive=1" } });
+    assert.equal(afterLogout.status, 302);
+    assert.match(afterLogout.headers.get("location"), /[?&]prompt=consent(&|$)/, "first sign-in after logout shows Discord's screen");
+    const startCookies = afterLogout.headers.getSetCookie();
+    assert.ok(startCookies.some((c) => c.startsWith("__Secure-discord_oauth_state=")), "state cookie still set");
+    assert.ok(startCookies.some((c) => /^discord_oauth_interactive=;.*Max-Age=0/.test(c)), "marker consumed");
+  } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
+});
