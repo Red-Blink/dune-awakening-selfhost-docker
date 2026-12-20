@@ -116,6 +116,15 @@ test("full enrollment: password login -> enroll -> TOTP login, with replay rejec
     const stateBody = await state1.json();
     assert.equal(stateBody.authenticated, true);
     assert.equal(stateBody.scope, "enroll", "/api/auth/state must expose the enrollment scope");
+    // The enrollment session is not a full session: no instance id, build id, install
+    // directory, bound host or Discord detail (#1796); its setup screen still gets the
+    // version and the port numbers.
+    assert.equal("instanceId" in stateBody, false, "no instance id for an enrollment session");
+    for (const key of ["buildId", "repoRoot", "host", "discordOAuthDisabled", "discordSetupPendingRestart"]) {
+      assert.equal(key in stateBody.config, false, `enrollment state config has no ${key}`);
+    }
+    assert.equal(typeof stateBody.config.version, "string");
+    assert.ok(stateBody.config.ports && stateBody.config.port, "the setup screen still gets the ports");
 
     // 2. The enrollment session is restricted -- a normal API is denied.
     const blocked = await api(port, "/api/auth/characters", { method: "GET", cookie: enrollCookie });
