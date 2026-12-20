@@ -16,6 +16,7 @@ import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
 import { createDeviceCookies, appendSetCookie } from "./deviceCookie.js";
+import { createRefusalAuditGate } from "./refusalAuditGate.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
@@ -1193,7 +1194,8 @@ async function handleApi(req, res) {
     // is not yet a finished login when a second factor is enrolled.
     const rate = loginLimiter.reserve(rateKey);
     if (!rate.allowed) {
-      auditRefusal(req, "auth.login", "rate_limited", { path: "/api/auth/login", status: 429 });
+      // The bucket (the known browser's own, or the shared address) is part of the throttle key.
+      auditRefusal(req, "auth.login", "rate_limited", { path: "/api/auth/login", status: 429, bucket: trustedKey || "address" });
       return json(res, 429, { error: "Too many sign-in attempts. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     try {
@@ -9875,16 +9877,26 @@ function auditWriteRefusal(req, reason) {
   auditRefusal(req, "request.refused", reason, { status: 403 });
 }
 
-// One audit row for a refused request (#1792). Rows an unauthenticated caller can
-// trigger are written once per client, reason and window, so a flood of refusals
-// cannot become an unbounded stream of synchronous writes (same rule as the API key
-// failure notice above). `session` is the signed-in identity, when there is one.
-function auditRefusal(req, action, reason, { path, session, status, extra = {} } = {}) {
+// Refusal rows an unauthenticated caller can trigger: one row per key and minute, at most 60
+// rows a minute in all, and whatever was held back is counted (`suppressed` on the next row for
+// the key, and a `request.refused.suppressed` summary row per minute), never silently dropped.
+const refusalAuditGate = createRefusalAuditGate();
+setInterval(() => {
+  const held = refusalAuditGate.drain();
+  if (held.total > 0) audit(config, "/internal/refusal-audit", "request.refused.suppressed", { ok: false, count: held.total, byReason: held.byLabel });
+}, 60 * 1000).unref();
+
+// One audit row for a refused request (#1792). `session` is the signed-in identity, when there is
+// one; `bucket` names the limiter bucket (a known browser's own, for example) so that a blocked
+// known browser is not held back because the shared address was noted first. The row stores the
+// request path only: the query string is attacker-controlled and up to 16 KB, and no other row keeps it.
+function auditRefusal(req, action, reason, { path, session, status, bucket = "", extra = {} } = {}) {
   const who = session || req.authSession || null;
-  const noticeKey = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}`;
-  if (!shouldNoteApiKeyAuthThrottle(noticeKey)) return;
-  const row = path ? sanitizedUrl(req, path, who) : (who && !req.authSession ? { ...req, headers: req.headers, authSession: who } : req);
-  audit(config, row, action, { ok: false, reason, ...(status ? { status } : {}), ...extra });
+  const key = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}:${bucket}`;
+  const gate = refusalAuditGate.check(key, `${action}:${reason}`);
+  if (!gate.write) return;
+  const pathOnly = path || String(req.url || "").split("?")[0].slice(0, 300);
+  audit(config, sanitizedUrl(req, pathOnly, who), action, { ok: false, reason, ...(status ? { status } : {}), ...(gate.suppressed ? { suppressed: gate.suppressed } : {}), ...extra });
 }
 
 // Gate for the Tier 3 enrollment endpoints: requires a valid, enroll-scoped
