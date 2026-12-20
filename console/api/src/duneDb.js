@@ -12225,6 +12225,17 @@ function requireStorageTargetNotQueued(repoRoot, actorId, target) {
   }
 }
 
+// The base routes answer a delete that was queued for the base with 409 before they open the write. The same refusal
+// from inside the write (a delete queued in between) is the same conflict, so it carries the same flag.
+function requireBaseNotQueued(repoRoot, baseId) {
+  try {
+    requireStorageTargetNotQueued(repoRoot, baseId, { kind: "placeable", baseId });
+  } catch (error) {
+    error.conflict = true;
+    throw error;
+  }
+}
+
 async function selectStorageInventory(tx, actorId, target) {
   if (target.kind === "vehicle") {
     if (!(await columnsFor(tx, "inventories")).has("inventory_type")) {
@@ -12545,8 +12556,7 @@ async function storageDestination(tx, repoRoot, actorId) {
 async function baseDestination(tx, repoRoot, baseId, placeableId, actionLabel) {
   const baseIdNumber = intParam(baseId, "base id", 1);
   const resolved = await resolveOwnedStorageContainer(tx, baseIdNumber, intParam(placeableId, "container id", 1), actionLabel);
-  const baseTarget = { kind: "placeable", baseId: baseIdNumber };
-  requireStorageTargetNotQueued(repoRoot, baseIdNumber, baseTarget);
+  requireBaseNotQueued(repoRoot, baseIdNumber);
   const inventory = {
     id: resolved.inventory_id,
     max_item_count: Number(resolved.max_item_count) || 0,
@@ -12565,7 +12575,7 @@ async function baseDestination(tx, repoRoot, baseId, placeableId, actionLabel) {
       requireKnownVolumeForCappedContainer(grant.resolvedTemplate, inventory.max_item_volume);
     },
     requireMeasurableFill: true,
-    afterWrite: () => requireStorageTargetNotQueued(repoRoot, baseIdNumber, baseTarget)
+    afterWrite: () => requireBaseNotQueued(repoRoot, baseIdNumber)
   };
 }
 
@@ -15276,8 +15286,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       throw new Error(`This container backs ${found.rows.length} separate inventories, which this action does not support yet. Please report this so it can be fixed.`);
     }
     // A base with a delete queued is frozen; the route checked before this transaction, so check again here.
-    const baseTarget = { kind: "placeable", baseId: target };
-    requireStorageTargetNotQueued(repoRoot, target, baseTarget);
+    requireBaseNotQueued(repoRoot, target);
 
     // A restricted 1.6.0 container refuses the item by hand, so nothing is
     // written; the caller names it in skippedNotAccepted.
@@ -15360,7 +15369,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       returning id, template_id, stack_size, quality_level, position_index, inventory_id`, insert.values);
     const row = inserted.rows[0];
     if (!row) throw new Error("Stored item add did not insert the item into the database.");
-    requireStorageTargetNotQueued(repoRoot, target, baseTarget);
+    requireBaseNotQueued(repoRoot, target);
 
     const label = resolvedTemplate || "Item";
     return {

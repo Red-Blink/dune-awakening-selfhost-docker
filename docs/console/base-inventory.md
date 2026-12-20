@@ -487,7 +487,7 @@ destination is resolved and locked (`baseDestination`, `storageDestination`), an
 (`writeContainerGrant`: refuse or clamp against free slots and remaining volume, split into stacks, claim slots,
 insert). Add keeps its own single-row placement and uses the same checks, volume fit and stats. A player's Give
 uses the same request check and augment stats; a backpack has its own capacity rules and keeps them. Each
-route keeps its own action, confirmation phrase, audit name, rate limit and answer. Two rules differ between the
+route keeps its own action, confirmation phrase, audit name, rate limit and answer. These rules differ between the
 two kinds of destination and are kept as they were: the Storage tab checks the item against the allowed-item rules
 before it counts slots, reads a missing stack size as "one row", and does not refuse a fill to capacity for lack of a
 measurable capacity; the base routes count slots first, read a missing stack size as one unit per stack, need a
