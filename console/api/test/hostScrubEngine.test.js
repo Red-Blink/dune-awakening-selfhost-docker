@@ -170,12 +170,16 @@ test("a decimal that is not an address is left alone", () => {
   }
 });
 
-test("a four-part version string is kept after v or the word version, and nothing else is", () => {
-  for (const kept of ["v1.2.3.4", "running v2.0.5.1 now", "version 1.2.3.4", "Version: 5.15.0.1", "ver 3.4.5.6", "release 4.5.6.7"]) {
+test("a four-part version string is kept only after an explicit v, and nothing else is", () => {
+  for (const kept of ["v1.2.3.4", "running v2.0.5.1 now", "V5.15.0.1"]) {
     for (const [view, out] of both(kept)) assert.equal(out, kept, `${view}: ${kept}`);
   }
-  for (const hidden of ["1.2.3.4", "ip 1.2.3.4", "xversion 1.2.3.4", "dev1.2.3.4", "the version is 1.2.3.4"]) {
-    for (const [view, out] of both(hidden)) assert.ok(!out.includes("1.2.3.4"), `${view}: ${hidden} -> ${out}`);
+  for (const hidden of ["1.2.3.4", "ip 1.2.3.4", "xversion 1.2.3.4", "dev1.2.3.4", "the version is 1.2.3.4", "version 1.2.3.4", "Version: 5.15.0.1", "ver 3.4.5.6", "release 4.5.6.7"]) {
+    for (const [view, out] of both(hidden)) assert.ok(!out.includes(hidden.split(" ").pop()), `${view}: ${hidden} -> ${out}`);
+  }
+  // A word in front is not a version label: a public address after "release:" or "version" is hidden.
+  for (const hidden of ["release: 51.38.1.1", "release 51.38.1.1", "version 51.38.1.1", "ver: 8.8.4.4"]) {
+    absent(hidden, ["51.38.1.1", "8.8.4.4"], "version word: ");
   }
   // No bypass: a private or loopback address stays hidden under a version label, and so does a leading-zero form.
   for (const hidden of ["v10.0.0.1", "version 192.168.1.1", "version: 172.16.0.9", "v169.254.1.1", "version 012.0.0.1", "ver 100.64.0.1"]) {
@@ -360,12 +364,12 @@ test("both views hide a dotted name unless it is a known file or a version: no l
     "mysite.dev", "mysite.app", "example.me", "cdn.example.site", "xn--bcher-kva.example.com", "host.example.рф", "play.example.nl", "srv.example.com.au",
     "play.example.id", "a.b.example.in", "nas.home", "fritz.box", "foo.test", "mc.example.games", "play.example.live", "x.example.top", "srv.example.host",
     "redis.default.svc", "x.example.pro", "a.fun", "dune.us", "dune.id", "dune.in", "dune.is", "mc.to", "x.it", "x.my", "x.at", "srv.local", "nas.lan", "box.corp",
-    "x.example.invalid", "player.id", "john.doe", "mc.zone", "x.example.network", "xn--p1ai.xn--p1ai"];
+    "x.example.invalid", "player.id", "john.doe", "mc.zone", "x.example.network", "xn--p1ai.xn--p1ai", "x.pl"];
   for (const host of hosts) {
     assert.equal(scrubHostText(`at ${host} up`), `at ${DATA_MARK} up`, host);
     assert.equal(hideHostText(`at ${host} up`), "at <hidden> up", host);
   }
-  const files = ["log.txt", "backup.tar.gz", "x.test.js", "main.rs", "main.cc", "x.pl", "lib.so", "Program.cs", "app.kt", "icon.ai", "package.info", ".env.example",
+  const files = ["log.txt", "backup.tar.gz", "x.test.js", "main.rs", "main.cc", "lib.so", "Program.cs", "app.kt", "icon.ai", "package.info", ".env.example",
     "config.local", "Dockerfile.dev", "docker-compose.override", "app.sample", "run.sh", "main.py", "readme.md", "a.b", "v1.2.3", "v1.2.beta", "1.0.0.final", "Class.c", "image.png", "icon.ico"];
   for (const kept of files) {
     for (const [view, out] of both(`see ${kept} ok`)) assert.equal(out, `see ${kept} ok`, `${view}: ${kept}`);
@@ -376,6 +380,42 @@ test("a word that is also a top-level domain is a file only beside a known file 
   for (const hidden of ["mysite.dev", "mysite.app", "srv.local", "nas.example", "foo.test", "mc.ai", "play.co", "x.info"]) {
     for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
   }
+});
+
+// A last label that is also a top-level domain ("pl", "rs", "md", "sh", "zip", "cc", "py", "so", "mov", "tf", "mk", "pm"...)
+// is a file only beside a known file name or its stem ("main.rs", "run.sh", "backup-2026-12-01.zip"); alone it is a host.
+// The cost: a file such as "nas.sh" or "notes.md" in free text is hidden below the Owner. A host that shows is a leak.
+test("a word that is both a file type and a top-level domain hides a host, and stays on a known file name", () => {
+  for (const hidden of ["mc.example.pl", "dune.cc", "play.md", "nas.sh", "box.zip", "srv.rs", "x.example.py", "my.so", "dune.tf", "mc.mov", "nas.mk", "x.example.pm",
+    "play.example.fish", "home.pid", "db.data", "a.b.map", "srv.example.java", "gate.target", "dune.save", "x.prod", "nas.properties", "box-1.zip"]) {
+    for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
+  }
+  for (const kept of ["main.rs", "lib.rs", "mod.rs", "build.rs", "run.sh", "install.sh", "start.sh", "setup.py", "main.py", "index.md", "README.md", "CHANGELOG.md",
+    "server.properties", "server.pid", "backup.zip", "backup-2026-12-01.zip", "save_3.zip", "world.save", "Main.java", "app.map", "bundle.map", "entrypoint.sh", "test.sh", "main.pl"]) {
+    for (const [view, out] of both(`see ${kept} ok`)) assert.equal(out, `see ${kept} ok`, `${view}: ${kept}`);
+  }
+  // The stem is the part before a dash, underscore or digit; a host-like stem is not one.
+  for (const hidden of ["web-01.zip", "nas2.sh", "mc_1.md"]) {
+    for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
+  }
+});
+
+// A name with a number first is a version only when the words after the numbers are release words; "163.com" is a host.
+test("a host whose first label is a number is hidden; a version with a release word stays", () => {
+  for (const hidden of ["163.com", "360.cn", "1688.com", "12.34.com", "2.example.de", "7.me", "51.38.fr", "1.2.zip", "99.example.co"]) {
+    for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
+  }
+  for (const kept of ["v1.2.beta", "1.0.0.final", "2.0.rc", "1.2.3.snapshot", "3.1.alpha", "v2.0.stable"]) {
+    for (const [view, out] of both(`see ${kept} ok`)) assert.equal(out, `see ${kept} ok`, `${view}: ${kept}`);
+  }
+});
+
+// A game asset path stays only when it is plain: a ".." segment makes it a host path walking out of the game folder.
+test("a game asset path with a parent segment is not kept", () => {
+  for (const hidden of ["/Game/../home/ron/x", "/Game/Items/../../etc/passwd", "/Script/../root/.ssh/id", "/Engine/..\\..\\x", "/Game/a/../srv.example.com/x"]) {
+    absent(`see ${hidden} ok`, ["home", "ron", "etc/passwd", "/root", ".ssh", "srv.example.com"], "asset parent: ");
+  }
+  assert.equal(scrubHostText("item /Game/Items/Rifle.Rifle ok"), "item /Game/Items/Rifle.Rifle ok");
 });
 
 test("the data view keeps a player, guild or character name in a name field, and nothing else of the rule", () => {
@@ -453,10 +493,10 @@ test("a URL with a port in its authority is a network address whatever the schem
 });
 
 test("a version label spares a four-part version, not an address with a large first part", () => {
-  for (const hidden of ["v203.0.113.9", "version 203.0.113.9", "release 198.51.100.4", "ver 100.2.3.4"]) {
+  for (const hidden of ["v203.0.113.9", "version 203.0.113.9", "release 198.51.100.4", "ver 100.2.3.4", "v100.2.3.4"]) {
     absent(hidden, ["203.0.113.9", "198.51.100.4", "100.2.3.4"], "version label: ");
   }
-  for (const kept of ["v1.2.3.4", "version 5.15.0.1", "release 4.5.6.7", "v99.1.2.3"]) {
+  for (const kept of ["v1.2.3.4", "v5.15.0.1", "v99.1.2.3"]) {
     for (const [view, out] of both(kept)) assert.equal(out, kept, `${view}: ${kept}`);
   }
 });
