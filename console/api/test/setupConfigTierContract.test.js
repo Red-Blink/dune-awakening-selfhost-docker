@@ -31,8 +31,11 @@ test("this tree has a setup config helper to check", () => {
   assert.ok(views({ tier: "owner" }).length >= 1);
 });
 
-test("the Owner and the Owner's own two-factor setup session get the whole object", () => {
-  for (const session of [{ tier: "owner" }, { tier: "owner", scope: "enroll" }]) {
+// The two-factor setup session is minted with the literal tier "enroll" (and scope "enroll", or "resetup" after
+// a recovery code), after the Owner proved the password. The setup screen reads the port numbers from the
+// state it gets (App.tsx), so this session keeps the whole object in both trees.
+test("the Owner and the Owner's own two-factor setup session, whatever its tier or scope spelling, get the whole object", () => {
+  for (const session of [{ tier: "owner" }, { tier: "owner", scope: "enroll" }, { tier: "enroll", scope: "enroll" }, { tier: "enroll", scope: "resetup" }, { tier: "enroll" }]) {
     for (const [name, view] of views(session)) assert.deepEqual(view, full, `${name} ${JSON.stringify(session)}`);
   }
 });
@@ -63,7 +66,7 @@ test("a Player, an unknown tier and no session get the name, version and flags o
 });
 
 test("the two helpers agree on every session when a tree has both", () => {
-  for (const session of [{ tier: "owner" }, { tier: "owner", scope: "enroll" }, { tier: "owner", apiKeyId: "k" }, { tier: "admin" }, { tier: "moderator" }, { tier: "player" }, {}, undefined]) {
+  for (const session of [{ tier: "owner" }, { tier: "owner", scope: "enroll" }, { tier: "enroll", scope: "enroll" }, { tier: "owner", apiKeyId: "k" }, { tier: "admin" }, { tier: "moderator" }, { tier: "player" }, {}, undefined]) {
     const found = views(session);
     if (found.length === 2) assert.deepEqual(found[0][1], found[1][1], JSON.stringify(session));
   }
