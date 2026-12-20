@@ -39,25 +39,29 @@ function fixture() {
   writeFileSync(join(bin, "docker"), `#!/bin/bash
 printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
 S="$TEST_STATE"
+last="\${@: -1}"
 case "$1" in
   ps)
     for f in "$S"/*; do
       [ -e "$f" ] || continue
-      IFS='|' read -r st img pol < "$f"
+      IFS='|' read -r st img pol arm lab < "$f"
       printf '%s|%s|%s\\n' "$(basename "$f")" "$st" "$img"
-    done ;;
+    done
+    [ -n "\${VANISH_AFTER_PS:-}" ] && rm -f "$S/$VANISH_AFTER_PS" ;;
   inspect)
-    name="\${@: -1}"
-    IFS='|' read -r st img pol < "$S/$name" 2>/dev/null && printf '%s\\n' "$pol" ;;
+    [ -e "$S/$last" ] || exit 1
+    IFS='|' read -r st img pol arm lab < "$S/$last"
+    printf 'id-%s|%s|%s|%s\\n' "$last" "$pol" "\${arm:-false}" "$lab" ;;
   update)
-    name="\${@: -1}"
-    [ "\${FAIL_UPDATE:-}" = "$name" ] && exit 1
-    IFS='|' read -r st img pol < "$S/$name"; printf '%s|%s|no\\n' "$st" "$img" > "$S/$name" ;;
+    [ -e "$S/$last" ] || exit 1
+    [ "\${FAIL_UPDATE:-}" = "$last" ] && exit 1
+    IFS='|' read -r st img pol arm lab < "$S/$last"; printf '%s|%s|no|%s|%s\\n' "$st" "$img" "$arm" "$lab" > "$S/$last" ;;
   stop)
-    name="\${@: -1}"
-    [ "\${FAIL_STOP:-}" = "$name" ] && exit 1
-    IFS='|' read -r st img pol < "$S/$name"; printf 'exited|%s|%s\\n' "$img" "$pol" > "$S/$name" ;;
-  rm) rm -f "$S/\${@: -1}" ;;
+    [ -e "$S/$last" ] || exit 1
+    [ "\${VANISH_ON_STOP:-}" = "$last" ] && { rm -f "$S/$last"; exit 1; }
+    [ "\${FAIL_STOP:-}" = "$last" ] && exit 1
+    IFS='|' read -r st img pol arm lab < "$S/$last"; printf 'exited|%s|%s|%s|%s\\n' "$img" "$pol" "$arm" "$lab" > "$S/$last" ;;
+  rm) rm -f "$S/$last" ;;
   image) printf 'sha256:current\\n' ;;
   exec) printf '%s0000  /app/web-dist/index.html\\n' "$NEW_BUILD" ;;
   compose)
@@ -67,7 +71,7 @@ case "$1" in
         answer="$NEW_BUILD"
         for f in "$S"/*; do
           [ "$(basename "$f")" = redblink-dune-docker-console ] && continue
-          IFS='|' read -r st img pol < "$f"
+          IFS='|' read -r st img pol arm lab < "$f"
           [ "$st" = running ] && [ "$pol" != no ] && answer="$OLD_BUILD"
         done
         [ -n "\${FORCE_ANSWER+x}" ] && answer="$FORCE_ANSWER"
@@ -78,25 +82,38 @@ exit 0
 `);
   chmodSync(join(bin, "docker"), 0o755);
   const answer = join(scratch, "answer");
+  const curlCalls = join(scratch, "curl-calls");
   writeFileSync(join(bin, "curl"), `#!/bin/bash
+url="\${@: -1}"
+printf '%s\\n' "$url" >> "$TEST_CURL_CALLS"
 [ -s "$TEST_ANSWER" ] || exit 7
 a="$(cat "$TEST_ANSWER")"
-if [ "$a" = nobuildid ]; then printf '{"ok":true,"app":"console"}'; else printf '{"ok":true,"app":"console","buildId":"%s"}' "$a"; fi
+asked="\${url##*build=}"
+if [ "$a" = nobuildid ]; then printf '{"ok":true,"app":"console"}'
+elif [ "$a" = "$asked" ]; then printf '{"ok":true,"app":"console","match":true}'
+else printf '{"ok":true,"app":"console","match":false}'; fi
 `);
   chmodSync(join(bin, "curl"), 0o755);
-  const put = (name, st, img, pol) => writeFileSync(join(state, name), `${st}|${img}|${pol}\n`);
+  const put = (name, st, img, pol, arm = "false", label = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}\n`);
   put(LIVE, "running", `${LIVE}:dev`, "unless-stopped");
   const run = (args, extra = {}) => spawnSync("bash", [join(scripts, "console.sh"), ...args], {
     cwd: root,
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEST_DOCKER_CALLS: calls, TEST_STATE: state, TEST_ANSWER: answer,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEST_DOCKER_CALLS: calls, TEST_STATE: state, TEST_ANSWER: answer, TEST_CURL_CALLS: curlCalls, HOSTNAME: "script-host-not-a-container",
       NEW_BUILD, OLD_BUILD, DUNE_COMPOSE_PROJECT_NAME: "fixture-project", COMPOSE_PROJECT_NAME: "fixture-project",
       ADMIN_WEB_PORT: "", ADMIN_BIND_PORT: "", DUNE_SKIP_STACK_GIT_REPAIR: "1",
       DUNE_CONSOLE_VERIFY_ATTEMPTS: "2", DUNE_CONSOLE_VERIFY_INTERVAL: "0", ...extra },
   });
-  const read = name => (existsSync(join(state, name)) ? readFileSync(join(state, name), "utf8").trim() : null);
+  const read = name => (existsSync(join(state, name)) ? readFileSync(join(state, name), "utf8").trim().split("|").slice(0, 3).join("|") : null);
+  const sourceRun = (snippet, extra = {}) => spawnSync("bash", ["-c", `. "${join(scripts, "lib/console-leftovers.sh")}"; ${snippet}`], {
+    cwd: root, encoding: "utf8",
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEST_DOCKER_CALLS: calls, TEST_STATE: state, TEST_ANSWER: answer, TEST_CURL_CALLS: curlCalls,
+      NEW_BUILD, OLD_BUILD, HOSTNAME: "script-host-not-a-container", DUNE_CONSOLE_VERIFY_ATTEMPTS: "2", DUNE_CONSOLE_VERIFY_INTERVAL: "0", ...extra },
+  });
+  const setAnswer = value => writeFileSync(answer, value);
+  const curlLog = () => (existsSync(curlCalls) ? readFileSync(curlCalls, "utf8").trim().split("\n") : []);
   const dockerCalls = () => (existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n") : []);
-  return { put, run, read, dockerCalls, names: () => readdirSync(state), cleanup() { rmSync(scratch, { recursive: true, force: true }); } };
+  return { put, run, read, sourceRun, setAnswer, curlLog, dockerCalls, names: () => readdirSync(state), cleanup() { rmSync(scratch, { recursive: true, force: true }); } };
 }
 
 for (const command of ["restart", "reload"]) {
@@ -108,7 +125,7 @@ for (const command of ["restart", "reload"]) {
       assert.equal(result.status, 0, result.stdout + result.stderr);
       assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no", "kept for rollback, stopped, restart policy off");
       assert.match(result.stdout, new RegExp(`Stopped leftover Console container '${LIVE}-prev'`));
-      assert.match(result.stdout, new RegExp(`answering with build ${NEW_BUILD}`));
+      assert.match(result.stdout, /answering with the build just started/);
       const calls = f.dockerCalls();
       const stopAt = calls.findIndex(c => c === `stop ${LIVE}-prev`);
       const rmAt = calls.findIndex(c => c === `rm -f ${LIVE}`);
@@ -173,7 +190,9 @@ test("an older build answering the port fails the restart, naming the build and 
   try {
     const result = f.run(["restart"], { FORCE_ANSWER: OLD_BUILD });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, new RegExp(`answering with build '${OLD_BUILD}', not the build just started \\(${NEW_BUILD}\\)`));
+    assert.match(result.stderr, new RegExp(`answering with a different build, not the build just started \\(${NEW_BUILD}\\)`));
+    assert.equal(result.stderr.includes(OLD_BUILD), false, "the answering build id is never shown or read from the health route");
+    assert.ok(f.curlLog().every(u => u.endsWith(`/api/health?build=${NEW_BUILD}`)), "the script sends the expected id: " + f.curlLog().join(" "));
     assert.match(result.stderr, /another process may be holding the port/);
     assert.doesNotMatch(result.stdout, /Dune Docker Console restarted\./);
   } finally { f.cleanup(); }
@@ -184,7 +203,7 @@ test("a build that answers without a build id (an older console) fails the check
   try {
     const result = f.run(["reload"], { FORCE_ANSWER: "nobuildid" });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /older build without a build id/);
+    assert.match(result.stderr, /older build that cannot confirm its build id/);
   } finally { f.cleanup(); }
 });
 
@@ -213,5 +232,110 @@ test("self-update's console rebuild stops a rollback copy before replacing the l
   const body = source.slice(start, source.indexOf("\n}\n", start));
   assert.ok(body.indexOf("console_quiesce_leftovers") > 0);
   assert.ok(body.indexOf("console_quiesce_leftovers") < body.indexOf('docker rm -f "$service"'));
-  assert.ok(body.indexOf("console_verify_answering_build") > body.indexOf("up -d --force-recreate"));
+  assert.ok(body.indexOf("console_finish_verify") > body.indexOf("up -d --force-recreate"));
+  assert.match(body, /verify_known=0/, "a guessed port is flagged so a mismatch only warns");
+});
+
+const HELPERS = [
+  ["dune-console-reload-1700000000", "no"],
+  ["dune-web-self-update-1700000000", "no"],
+  ["redblink-dune-console-restart-1700000000", "no"],
+  ["dune-system-backup", "no"],
+  ["dune-restart-schedule-run", "no"],
+  ["dune-ip-change-restart-run", "no"],
+  ["another-console-instance", "unless-stopped"],
+];
+
+test("helper and unrelated containers on the Console image are not stopped, even with a restart policy (reload and web self-update helpers run these scripts)", () => {
+  for (const command of ["restart", "reload"]) {
+    const f = fixture();
+    try {
+      for (const [name, policy] of HELPERS) f.put(name, "running", `${LIVE}:dev`, policy);
+      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+      const result = f.run([command]);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const calls = f.dockerCalls();
+      for (const [name, policy] of HELPERS) {
+        assert.equal(calls.some(c => c.split(" ").includes(name) && /^(update|stop|rm)/.test(c)), false, `${name} was touched:\n${calls.join("\n")}`);
+        assert.equal(f.read(name), `running|${LIVE}:dev|${policy}`);
+      }
+      assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no", "the real leftover is still handled");
+    } finally { f.cleanup(); }
+  }
+});
+
+test("a container with the self-update-helper label or started with --rm is never stopped", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-helper`, "running", `${LIVE}:dev`, "unless-stopped", "false", "self-update-helper");
+    f.put(`${LIVE}-tmp`, "running", `${LIVE}:dev`, "unless-stopped", "true");
+    const result = f.run(["reload"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) /.test(c) && /-(helper|tmp)$/.test(c)), false);
+    assert.equal(f.read(`${LIVE}-helper`), `running|${LIVE}:dev|unless-stopped`);
+    assert.equal(f.read(`${LIVE}-tmp`), `running|${LIVE}:dev|unless-stopped`);
+  } finally { f.cleanup(); }
+});
+
+test("the container running the script is never stopped (matched by name or by the start of its id)", () => {
+  for (const hostname of [`${LIVE}-runner`, "id-" + LIVE + "-runne"]) {
+    const f = fixture();
+    try {
+      f.put(`${LIVE}-runner`, "running", `${LIVE}:dev`, "unless-stopped");
+      const result = f.run(["reload"], { HOSTNAME: hostname });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) /.test(c) && c.endsWith(`${LIVE}-runner`)), false, hostname);
+      assert.equal(f.read(`${LIVE}-runner`), `running|${LIVE}:dev|unless-stopped`);
+    } finally { f.cleanup(); }
+  }
+});
+
+test("a Console-named container with restart policy no is left alone", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-manual`, "running", "sha256:oldimage", "no");
+    const result = f.run(["restart"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(f.dockerCalls().some(c => /^(update|stop) /.test(c)), false);
+  } finally { f.cleanup(); }
+});
+
+test("a container that disappears while the leftovers are handled does not refuse the restart", () => {
+  for (const extra of [{ VANISH_ON_STOP: `${LIVE}-prev` }, { VANISH_AFTER_PS: `${LIVE}-prev` }]) {
+    const f = fixture();
+    try {
+      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+      f.put(`${LIVE}-prev2`, "running", "sha256:oldimage2", "unless-stopped");
+      const result = f.run(["restart"], extra);
+      assert.equal(result.status, 0, JSON.stringify(extra) + result.stdout + result.stderr);
+      assert.equal(f.read(`${LIVE}-prev2`), "exited|sha256:oldimage2|no", "the others are still handled");
+    } finally { f.cleanup(); }
+  }
+});
+
+test("status lists only containers that could take the port: not helpers, not policy no", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-manual`, "running", "sha256:oldimage", "no");
+    f.put("dune-console-reload-1700000000", "running", `${LIVE}:dev`, "no");
+    const result = f.run(["status"]);
+    assert.match(result.stdout, new RegExp(`Other Console container: ${LIVE}-prev `));
+    assert.doesNotMatch(result.stdout, /-manual|reload-/);
+  } finally { f.cleanup(); }
+});
+
+test("a mismatching answer after a self-update rebuild fails only when the port is known, otherwise it warns", () => {
+  const f = fixture();
+  try {
+    f.setAnswer(OLD_BUILD);
+    const known = f.sourceRun(`console_finish_verify ${LIVE} 18088 1`);
+    assert.equal(known.status, 1, known.stdout + known.stderr);
+    assert.match(known.stderr, /different build/);
+    const guessed = f.sourceRun(`console_finish_verify ${LIVE} 8088 0`);
+    assert.equal(guessed.status, 0, guessed.stdout + guessed.stderr);
+    assert.match(guessed.stderr, /only a guess/);
+    f.setAnswer(NEW_BUILD);
+    assert.equal(f.sourceRun(`console_finish_verify ${LIVE} 18088 1`).status, 0);
+  } finally { f.cleanup(); }
 });

@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { readConsoleBuildId } from "../src/config.js";
 import { startTestConsole } from "../test-support/consoleHttp.js";
 
-// #1790: /api/health names the build that answers, so `dune console restart` can
-// tell the build it just started from an older one holding the port.
-test("/api/health reports the build id of the static build the process serves", { timeout: 30000 }, async () => {
+// #1790: `dune console restart` asks whether the answering build is the one it just started. /api/health is
+// unauthenticated, so it never names a version or build id (the signed-out auth state does not either);
+// it only answers whether the id the caller sends matches.
+test("/api/health answers only whether the sent build id matches and never names a build", { timeout: 30000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "dune-console-health-"));
   const staticDir = join(root, "dist");
   await mkdir(staticDir);
@@ -19,16 +20,23 @@ test("/api/health reports the build id of the static build the process serves", 
   });
   try {
     const base = await ready;
-    const first = await fetch(`${base}/api/health`).then(r => r.json());
-    assert.equal(first.ok, true);
-    assert.equal(first.buildId, readConsoleBuildId(staticDir));
-    assert.match(first.buildId, /^[0-9a-f]{16}$/);
-    // A different build (another index.html) reports a different id, live.
+    const id = readConsoleBuildId(staticDir);
+    assert.match(id, /^[0-9a-f]{16}$/);
+    const plain = await fetch(`${base}/api/health`).then(r => r.json());
+    assert.equal(plain.ok, true);
+    assert.equal("match" in plain, false);
+    for (const body of [plain, await fetch(`${base}/api/health?build=${id}`).then(r => r.json()), await fetch(`${base}/api/health?build=0000000000000000`).then(r => r.json())]) {
+      assert.equal("version" in body, false, "no version in the unauthenticated body");
+      assert.equal("buildId" in body, false, "no build id in the unauthenticated body");
+      assert.equal(JSON.stringify(body).includes(id), false);
+    }
+    assert.equal((await fetch(`${base}/api/health?build=${id}`).then(r => r.json())).match, true);
+    assert.equal((await fetch(`${base}/api/health?build=0000000000000000`).then(r => r.json())).match, false);
+    assert.equal((await fetch(`${base}/api/health?build=${"a".repeat(500)}`).then(r => r.json())).match, false);
+    // A different build (another index.html) is a different id, live.
     await writeFile(join(staticDir, "index.html"), '<script src="/assets/index-def456.js"></script>');
-    const second = await fetch(`${base}/api/health`).then(r => r.json());
-    assert.notEqual(second.buildId, first.buildId);
-    const state = await fetch(`${base}/api/auth/state`).then(r => r.json());
-    assert.equal(state.config.buildId, second.buildId, "health and auth state publish the same build id");
+    assert.equal((await fetch(`${base}/api/health?build=${id}`).then(r => r.json())).match, false);
+    assert.equal((await fetch(`${base}/api/health?build=${readConsoleBuildId(staticDir)}`).then(r => r.json())).match, true);
   } finally {
     await stop();
     await rm(root, { recursive: true, force: true });
