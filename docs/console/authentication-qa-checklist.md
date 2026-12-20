@@ -296,7 +296,7 @@ proxy, and do T13b last: it blocks your address for 15 minutes.)
 3. **Without finishing setup**, try to reach the console (type a console URL, or use Back).
 
 **Expected**
-- Blocked with a message like *Finish setting up two-factor authentication before using the console.*
+- Blocked with a message like *Finish setting up two-factor authentication before using the console.* A browser page (including an old Discord sign-in return opened from history) shows this on a plain page with a link back to sign in, not raw JSON.
 4. Scan the new QR (delete the old entry on the phone first), **Confirm**, save
    the **new** 10 codes, tick the box, *Continue to sign in*, then sign in with
    password + new-phone code.
@@ -517,11 +517,15 @@ substitute for. Results below are still blank pending that pass.
 **Expected**
 - Settings embeds the guided setup wizard (there is no manual Client ID / Redirect URI / Client Secret / Discord Server ID form). Because Discord sign-in is already fully active, the section shows the summary *Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.* with two actions, **Edit Access** (the Discord round-trip, to update the server or role mapping) and **Edit App** (the application credentials), rather than a form. No owner field anywhere, in the wizard's map step or here: ownership is never editable.
 
-### T30 · Demotion takes effect at next sign-in
-1. While A is signed in, remove A's Admin role in Discord. A keeps clicking around.
+### T30 · Role changes reach a live session
+1. While A is signed in as Admin, change A's Admin role to Moderator in Discord. Wait 30 seconds, then reload.
+2. Give A Admin again and sign in. Wait 10 seconds, remove every console role from A in Discord, and at once try a change (for example send a broadcast or save a setting).
+3. Sign in a member as Player, remove the Player role in Discord and leave the page alone.
 
 **Expected**
-- A's current session keeps working. After A signs out and signs in again: refused (T28) or downgraded to whatever mapped role remains.
+- Step 1: A shows Role: Moderator without signing in again; Moderator-only menus remain.
+- Step 2: the change is refused (the server says "Your Discord roles no longer allow access to this console"; the web app shows its usual "session expired" message for any 401), A is back at the sign-in page, and the audit log has `auth.session.write-refused` with `reason: revoked` and the action. Nothing was changed.
+- Step 3: the session ends within about a minute (`auth.session.revoked`, reason `not_authorized`); an Admin's ends within about 30 seconds.
 
 ### T31 · Discord 2FA requirement (opt-in)
 1. With **Require Discord 2FA for** blank, an admin-role account **without** Discord 2FA signs in.
@@ -611,6 +615,12 @@ Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for th
 
 **Expected**
 - **Fixed as a direct result of this UAT pass (was a real bug before this fix):** the section shows the calm active summary (*Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.*), never **Set Up Discord Sign In** / a big **Continue with Discord** primary button; that combination previously read as broken or unconfigured for an integration that was demonstrably working. **Edit Access** (updates the server or role mapping through Discord) and **Edit App** (application credentials) remain available for reconfiguration.
+
+### T41 · A restart signs out every admin, including during self-update
+1. Sign in as the owner (password) in one browser and as an admin (Discord) in a second browser. Run `dune console restart`, or start a self-update that restarts the console.
+
+**Expected**
+- After the console is back, both browsers are sent to the sign-in page. A restart ends every session, password and Discord alike, and so does a self-update, because it restarts the console. Signing in again works. The audit log has an `auth.sessions.ended` row with reason `restart` (or `security_config_changed` when a security setting in `.env` also changed).
 
 ## Results
 

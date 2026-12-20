@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createSessionRevalidator } from "../src/integrations/discord/sessionRevalidator.js";
 
-function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer, log, staleGraceMs } = {}) {
+function rig({ identity = async () => ({ userId: "u1" }), sessionTier = "admin", tier = async () => ({ tier: sessionTier, source: "roles" }), intervalMs = 30000, setTimer, log, staleGraceMs } = {}) {
   let clock = 1_000_000;
-  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
+  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: sessionTier, scope: null }]]);
   const events = [];
   const auth = {
     listSessions: () => [...sessions.values()],
@@ -30,8 +30,8 @@ test("an unchanged session survives sweeps", async () => {
   assert.ok(sessions.has("s1"));
 });
 
-test("a removed role (no tier) revokes on the second consecutive sweep, not the first", async () => {
-  const { rev, sessions, r, events } = rig();
+test("a moderator's removed role (no tier) revokes on the second consecutive sweep, not the first", async () => {
+  const { rev, sessions, r, events } = rig({ sessionTier: "moderator" });
   r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
   await rev.sweep();
   assert.ok(sessions.has("s1"), "one denial can be a Discord blip");
@@ -41,10 +41,10 @@ test("a removed role (no tier) revokes on the second consecutive sweep, not the 
 });
 
 test("a single blip followed by recovery resets the strike", async () => {
-  const { rev, sessions, r } = rig();
+  const { rev, sessions, r } = rig({ sessionTier: "player" });
   r.resolveTier = async () => ({ tier: "", reason: "x" });
   await rev.sweep();
-  r.resolveTier = async () => ({ tier: "admin" });
+  r.resolveTier = async () => ({ tier: "player" });
   await rev.sweep();
   r.resolveTier = async () => ({ tier: "", reason: "x" });
   await rev.sweep();
@@ -262,7 +262,8 @@ test("a token straddling character 200 of a failure message is redacted before t
 test("the token is still redacted when the failure happens after revoke() deleted it", async () => {
   const lines = [];
   const token = "TOKEN-AFTER-REVOKE-987";
-  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
+  // A moderator, so the revoke comes on the second denial (an admin's comes on the first).
+  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "moderator", scope: null }]]);
   const rev = createSessionRevalidator({
     auth: {
       listSessions: () => [...sessions.values()],
@@ -316,4 +317,256 @@ test("a resolver error is logged (with no code when it has none) on its own 10-m
   await rev.sweep();
   assert.equal(lines.length, 3);
   assert.ok(sessions.has("s1"));
+});
+
+// #1781: a removed admin must not keep acting for two sweep intervals.
+for (const sessionTier of ["admin", "owner"]) {
+  test(`an ${sessionTier}'s removed role revokes at the first sweep`, async () => {
+    const { rev, sessions, r, events } = rig({ sessionTier });
+    r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
+    await rev.sweep();
+    assert.ok(!sessions.has("s1"));
+    assert.deepEqual(events.at(-1), ["auth.session.revoked", "not_authorized"]);
+  });
+}
+
+test("an admin's rejected token still takes two sweeps (an IP ban or blip must not sign out every admin)", async () => {
+  const { rev, sessions, r } = rig();
+  r.fetchIdentity = async () => { throw Object.assign(new Error("nope"), { upstreamStatus: 401 }); };
+  await rev.sweep();
+  assert.ok(sessions.has("s1"));
+  await rev.sweep();
+  assert.ok(!sessions.has("s1"));
+});
+
+test("confirmForWrite: a tier confirmed in the last few seconds lets a write through without asking Discord", async () => {
+  const { rev, r, advance } = rig();
+  let calls = 0;
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1" }; };
+  advance(4000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+  assert.equal(calls, 0);
+  advance(2000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+  assert.equal(calls, 1, "older than the fresh window: asks Discord");
+});
+
+test("confirmForWrite: a role removed since the last sweep refuses the write and ends the session at once, for any tier", async () => {
+  for (const sessionTier of ["admin", "moderator", "player"]) {
+    const { rev, sessions, r, events, advance } = rig({ sessionTier });
+    advance(10000);
+    r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
+    assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: sessionTier }), { ok: false, reason: "revoked" });
+    assert.ok(!sessions.has("s1"), sessionTier);
+    assert.deepEqual(events.at(-1), ["auth.session.revoked", "not_authorized"]);
+  }
+});
+
+test("confirmForWrite: a demotion found before the write updates the session tier and allows the request on to the policy check", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(10000);
+  r.resolveTier = async () => ({ tier: "moderator", source: "roles" });
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+  assert.equal(sessions.get("s1").tier, "moderator");
+});
+
+test("confirmForWrite: Discord unreachable refuses the write but keeps the session, once the last confirmation is older than the grace window", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(70000);
+  r.fetchIdentity = async () => { throw new Error("ECONNRESET"); };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: false, reason: "unconfirmed", cause: "discord_unreachable" });
+  assert.ok(sessions.has("s1"));
+});
+
+test("confirmForWrite: a session with no token held is revoked", async () => {
+  const { rev, sessions } = rig();
+  rev.forget("s1");
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: false, reason: "revoked" });
+  assert.ok(!sessions.has("s1"));
+});
+
+test("confirmForWrite: concurrent writes from one session share one Discord request", async () => {
+  const { rev, r, advance } = rig();
+  advance(10000);
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  r.fetchIdentity = async () => { calls += 1; await gate; return { userId: "u1" }; };
+  const both = Promise.all([
+    rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }),
+    rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })
+  ]);
+  release();
+  assert.deepEqual(await both, [{ ok: true }, { ok: true }]);
+  assert.equal(calls, 1);
+});
+
+test("confirmForWrite: re-validation off lets writes through (no tokens are kept to check with)", async () => {
+  const { rev } = rig({ intervalMs: 0 });
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" }), { ok: true });
+});
+
+test("confirmForWrite: an unconfirmed write is not retried against Discord for a few seconds", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(70000);
+  let calls = 0;
+  r.fetchIdentity = async () => { calls += 1; throw new Error("ECONNRESET"); };
+  assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })).reason, "unconfirmed");
+  assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })).reason, "unconfirmed");
+  assert.equal(calls, 1, "the second attempt did not ask Discord");
+  advance(6000);
+  await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" });
+  assert.equal(calls, 2);
+  assert.ok(sessions.has("s1"));
+});
+
+test("confirmForWrite: a session that ends while Discord is answering does not let the write through", async () => {
+  const { rev, sessions, r, advance } = rig();
+  advance(10000);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  r.fetchIdentity = async () => { await gate; return { userId: "u1" }; };
+  const pending = rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" });
+  rev.forget("s1"); sessions.delete("s1"); // signed out / Discord sign-in disabled meanwhile
+  release();
+  assert.deepEqual(await pending, { ok: false, reason: "revoked" });
+});
+
+test("handoff faults that are not an explicit denial never end a session, even strictly", async () => {
+  for (const reason of ["bad_signature", "stale_handoff", "invalid_tier", "http_401", "http_404"]) {
+    const { rev, sessions, r } = rig();
+    r.resolveTier = async () => ({ tier: "", source: "handoff", reason });
+    await rev.sweep(); await rev.sweep();
+    assert.ok(sessions.has("s1"), reason);
+  }
+});
+
+test("a sweep and a write that arrive together share one Discord request", async () => {
+  const { rev, r, advance } = rig();
+  advance(10000);
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  r.fetchIdentity = async () => { calls += 1; await gate; return { userId: "u1" }; };
+  const sweeping = rev.sweep();
+  const writing = rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" });
+  release();
+  await sweeping;
+  assert.deepEqual(await writing, { ok: true });
+  assert.equal(calls, 1);
+});
+
+// Risk pinned (#1781 review): a handoff that answers with a fault (a secret rotation, a clock
+// skew, a bad tier, a 401 or 404) is "the bot could not answer", so a removed user is not ended
+// by it. What bounds that: a change is refused while it lasts (503, fail closed), and the
+// session ends once staleGraceMs has passed without a good answer.
+test("a handoff fault keeps reads for at most staleGraceMs, and refuses every change meanwhile", async () => {
+  for (const reason of ["bad_signature", "stale_handoff", "invalid_tier", "http_401", "http_404"]) {
+    const { rev, sessions, r, advance, events } = rig({ staleGraceMs: 5 * 60 * 1000 });
+    r.resolveTier = async () => ({ tier: "", source: "handoff", reason });
+    advance(70000); // past the 60 s grace for a change (#1784), still inside staleGraceMs
+    assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "admin" })).reason, "unconfirmed", `${reason}: a change is refused`);
+    assert.ok(sessions.has("s1"), `${reason}: the session is kept inside the grace`);
+    advance(5 * 60 * 1000);
+    await rev.sweep();
+    assert.ok(!sessions.has("s1"), `${reason}: the session ends once the grace has passed`);
+    assert.deepEqual(events.at(-1), ["auth.session.revoked", "handoff_unreachable_grace_exceeded"], reason);
+  }
+});
+
+// #1784: an Owner who has just come back from Discord (Edit Access) must not be refused because
+// Discord answered the re-check with a rate limit, while a definite "no" still ends the session.
+const rateLimited = (retryAfterMs) => Object.assign(new Error("Discord rejected the guilds request (HTTP 429)."), { upstreamStatus: 429, upstreamOperation: "guilds", ...(retryAfterMs === undefined ? {} : { retryAfterMs }) });
+
+test("confirmForWrite: a Discord 429 right after a confirmation lets an Owner's change through", async () => {
+  const { rev, sessions, r, advance } = rig({ sessionTier: "owner" });
+  advance(8000); // past the 5 s fresh window, so Discord is asked
+  r.fetchIdentity = async () => { throw rateLimited(2000); };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
+  assert.ok(sessions.has("s1"));
+});
+
+test("confirmForWrite: a 429 is not a free pass forever: past the grace window the change is refused with its cause", async () => {
+  const { rev, sessions, r, advance } = rig({ sessionTier: "owner" });
+  advance(70000);
+  r.fetchIdentity = async () => { throw rateLimited(2000); };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: false, reason: "unconfirmed", cause: "discord_rate_limited" });
+  assert.ok(sessions.has("s1"));
+});
+
+test("confirmForWrite: retry-after is honoured: no new Discord request until it has passed, writes in between ride the grace window", async () => {
+  const { rev, r, advance } = rig({ sessionTier: "owner" });
+  advance(8000);
+  let calls = 0;
+  r.fetchIdentity = async () => { calls += 1; throw rateLimited(20000); };
+  await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" });
+  advance(6000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
+  await rev.sweep();
+  assert.equal(calls, 1, "neither the write nor the sweep asked Discord again inside retry-after");
+  advance(20000);
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1" }; };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true });
+  assert.equal(calls, 2, "after retry-after Discord is asked again and confirms");
+});
+
+test("confirmForWrite: a removed role found after a 429 still ends the session at once (the grace never covers a definite no)", async () => {
+  for (const sessionTier of ["owner", "admin"]) {
+    const { rev, sessions, r, advance } = rig({ sessionTier });
+    advance(8000);
+    r.fetchIdentity = async () => { throw rateLimited(2000); };
+    assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: sessionTier })).ok, true);
+    advance(3000); // retry-after has passed, Discord answers: the role is gone
+    r.fetchIdentity = async () => ({ userId: "u1" });
+    r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
+    assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: sessionTier }), { ok: false, reason: "revoked" }, sessionTier);
+    assert.ok(!sessions.has("s1"), sessionTier);
+  }
+});
+
+test("confirmForWrite: a rejected token is not softened by the grace window", async () => {
+  const { rev, sessions, r, advance } = rig({ sessionTier: "owner" });
+  advance(8000);
+  r.fetchIdentity = async () => { throw Object.assign(new Error("HTTP 401"), { upstreamStatus: 401 }); };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: false, reason: "unconfirmed", cause: "token_rejected" });
+  advance(6000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: false, reason: "revoked" }, "second rejection in a row ends it");
+  assert.ok(!sessions.has("s1"));
+});
+
+test("confirmForWrite: a sweep that saw a denial earlier is not graced by a later outage", async () => {
+  const { rev, r, advance } = rig({ sessionTier: "moderator" });
+  r.resolveTier = async () => ({ tier: "", source: "roles", reason: "not_authorized" });
+  await rev.sweep(); // one strike on record
+  advance(8000);
+  r.fetchIdentity = async () => { throw rateLimited(1000); };
+  assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "moderator" })).ok, false);
+});
+
+// #1784 review: a 429 on the member-roles call arrives as an identity with roleLookupFailed, not as a
+// thrown error. It must still set the retry time, so neither sweeps nor writes ask Discord again early.
+test("confirmForWrite: a rate-limited member-roles lookup honours retry-after like a rate-limited identity call", async () => {
+  const { rev, r, advance } = rig({ sessionTier: "owner" });
+  advance(8000);
+  let calls = 0;
+  // The real resolver gives no tier when the member lookup failed; the identity says why.
+  r.resolveTier = async (identity) => (identity?.roleLookupFailed ? { tier: "", source: "roles", reason: "role_lookup_failed" } : { tier: "owner", source: "roles" });
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1", roleLookupFailed: true, roleLookupRateLimited: true, roleLookupRetryAfterMs: 20000 }; };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
+  advance(6000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
+  await rev.sweep();
+  assert.equal(calls, 1, "no further Discord request inside retry-after");
+  advance(20000);
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1" }; };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true });
+  assert.equal(calls, 2);
+});
+
+test("confirmForWrite: a rate-limited member-roles lookup past the grace window is refused with the rate-limit cause", async () => {
+  const { rev, r, advance } = rig({ sessionTier: "owner" });
+  advance(70000);
+  r.resolveTier = async (identity) => (identity?.roleLookupFailed ? { tier: "", source: "roles", reason: "role_lookup_failed" } : { tier: "owner", source: "roles" });
+  r.fetchIdentity = async () => ({ userId: "u1", roleLookupFailed: true, roleLookupRateLimited: true, roleLookupRetryAfterMs: 2000 });
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: false, reason: "unconfirmed", cause: "discord_rate_limited" });
 });

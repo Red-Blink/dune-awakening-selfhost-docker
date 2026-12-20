@@ -1196,6 +1196,7 @@ export function App() {
               <a className="login-discord-button login-discord-button-primary" href="/api/auth/discord/start">
                 <DiscordLogo size={19} aria-hidden="true" /> Sign In With Discord
               </a>
+              <a className="login-password-toggle login-discord-switch" href="/api/auth/discord/start?interactive=1">Use a Different Discord Account</a>
               <button type="button" className="login-password-toggle" aria-expanded={showPasswordLogin} onClick={() => setShowPasswordLogin(!showPasswordLogin)}>
                 <ShieldCheck size={14} aria-hidden="true" />{showPasswordLogin ? "Hide Password Form" : "Use Console Password"}
               </button>
