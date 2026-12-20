@@ -129,7 +129,7 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | `players:lookup` | Read another player's inventory, storage or items by character name or player id (the `player` field), without being linked. Audited as `discord.player.lookup` | admin |
 | `guild:read` | Guild storage and search | moderator |
 | `player-link:write` | Link, verify and unlink | player |
-| `logs:read` | Capped, redacted service logs; diagnostic status | admin |
+| `logs:read` | Capped, redacted service logs; diagnostic status. Only the Owner sees the raw lines: Admin's reply has network addresses (IPv4, IPv6, URL hosts, host names), URLs, contact addresses, secrets and host paths replaced by `<hidden>` | admin |
 | `ops:activity:read`, `ops:combat:read`, `ops:resources:read`, `ops:economy:read`, `ops:inventory:read`, `ops:soc:read`, `ops:prometheus:read` | `ops/*` routes | admin |
 | `broadcast:send` | In-game broadcast (also needs `DUNE_DISCORD_WRITES_ENABLED`) | admin |
 
