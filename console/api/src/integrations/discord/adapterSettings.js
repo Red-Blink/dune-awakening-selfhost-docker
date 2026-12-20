@@ -212,8 +212,8 @@ const hostedBotConnected = () => Boolean(process.env[MANAGED_ENV_KEYS.hostedBotC
 // confirmed connection, so the token it shared is replaced. An already
 // confirmed connection keeps its token.
 //
-// An adapter that only the hosted setup turned on (hosted choice, no role IDs
-// mapped, nothing connected) is switched off again, so the wizard starts over
+// An adapter that only the hosted setup turned on (recorded when it did, hosted
+// choice, no role IDs mapped, nothing connected) is switched off again, so the wizard starts over
 // at step 1 instead of showing a bot that is enabled but connected to nothing.
 // An adapter with roles mapped stays enabled: the operator set that up.
 // Returns { tokenReplaced, disabled }.
@@ -229,6 +229,9 @@ export function revokeUnconfirmedHostedBotToken(config) {
 
 function enabledOnlyByHostedSetup(config) {
   if (!discordAdapterEnabled(config)) return false;
+  // Recorded when the hosted setup turned the adapter on; an adapter that an operator
+  // enabled themselves, before choosing the hosted bot, is not undone here.
+  if (process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] !== "true") return false;
   if (normalizeDeploymentChoice(process.env[MANAGED_ENV_KEYS.deploymentChoice] || null) !== "hosted") return false;
   const { playerRoleIds, moderatorRoleIds, adminRoleIds, ownerRoleIds } = discordRoleMappingFromEnv();
   return playerRoleIds.length + moderatorRoleIds.length + adminRoleIds.length + ownerRoleIds.length === 0;
@@ -268,6 +271,9 @@ async function enableAdapterNow(config, roleIdsByTier, options) {
     // own comment for why.
     [MANAGED_ENV_KEYS.directToken, ""],
     [MANAGED_ENV_KEYS.hostedBotTokenShared, ""],
+    // Whether this enable is the hosted setup's own (options.byHostedSetup): an
+    // enable by the operator clears the record.
+    [MANAGED_ENV_KEYS.hostedBotSetupEnabled, options.byHostedSetup ? "true" : ""],
     [MANAGED_ENV_KEYS.player, (roleIdsByTier.player || []).join(",")],
     [MANAGED_ENV_KEYS.moderator, (roleIdsByTier.moderator || []).join(",")],
     [MANAGED_ENV_KEYS.admin, (roleIdsByTier.admin || []).join(",")]
@@ -305,6 +311,7 @@ async function enableAdapterNow(config, roleIdsByTier, options) {
   process.env[MANAGED_ENV_KEYS.directToken] = "";
   process.env[MANAGED_ENV_KEYS.tokenFile] = tokenFile;
   process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
+  process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = options.byHostedSetup ? "true" : "";
   process.env[MANAGED_ENV_KEYS.player] = (roleIdsByTier.player || []).join(",");
   process.env[MANAGED_ENV_KEYS.moderator] = (roleIdsByTier.moderator || []).join(",");
   process.env[MANAGED_ENV_KEYS.admin] = (roleIdsByTier.admin || []).join(",");
@@ -345,7 +352,8 @@ async function disableAdapterNow(config) {
     [MANAGED_ENV_KEYS.moderator]: "",
     [MANAGED_ENV_KEYS.admin]: "",
     [MANAGED_ENV_KEYS.deploymentChoice]: "",
-    [MANAGED_ENV_KEYS.hostedBotTokenShared]: ""
+    [MANAGED_ENV_KEYS.hostedBotTokenShared]: "",
+    [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: ""
   });
 
   // Mirror into the RUNNING process too -- see enableDiscordBotAdapter()'s
@@ -359,6 +367,7 @@ async function disableAdapterNow(config) {
   process.env[MANAGED_ENV_KEYS.admin] = "";
   process.env[MANAGED_ENV_KEYS.deploymentChoice] = "";
   process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
+  process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
 
   // Any hosted-bot registration was keyed to the token/choice just wiped
   // above -- same reasoning as regenerateDiscordBotToken().
@@ -384,6 +393,7 @@ async function revertHostedBotSetupNow(config, { mintedToken = "", choiceChanged
     unlinkSync(resolve(config.repoRoot, DEFAULT_TOKEN_FILE));
     entries[MANAGED_ENV_KEYS.enabled] = "false";
     entries[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
+    entries[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
   }
   if (choiceRestored) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizeDeploymentChoice(previousChoice) || "";
   if (disabled || choiceRestored) {
@@ -431,7 +441,12 @@ async function updateRoleIdsNow(config, roleIdsByTier, options) {
   // are no longer using the hosted bot, so the persisted "Connected to hosted
   // bot for {name}" status is cleared, and "Connect to hosted bot" can
   // reappear if they switch back to "hosted".
-  if (normalizedChoice === "self-hosted" && await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
+  if (normalizedChoice === "self-hosted") {
+    // Leaving the hosted bot makes the adapter the operator's own.
+    await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: "" });
+    process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
+    if (await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
+  }
   return { ok: true };
 }
 

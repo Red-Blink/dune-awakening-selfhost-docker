@@ -3333,7 +3333,8 @@ async function handleApi(req, res) {
       // /api/settings/discord-bot/enable route above does.
       let enabled;
       try {
-        enabled = await applyDiscordBotEnableRequest(config, currentState.roleIds);
+        // byHostedSetup: this enable is the hosted setup's own, so a failed attempt may undo it.
+        enabled = await applyDiscordBotEnableRequest(config, currentState.roleIds, { byHostedSetup: true });
       } catch (error) {
         await undoSetup();
         throw error;
@@ -3532,6 +3533,28 @@ async function handleApi(req, res) {
     if (hostedBotAutoInviteStartInFlight) {
       audit(config, req, "hosted-bot.auto-invite.abandon", { ok: false, reason: "already_starting" });
       return json(res, 409, { error: "A connection attempt is still starting. Try again in a moment." });
+    }
+    // The page may give up while the owner has in fact confirmed on the hosted side and the
+    // console has not polled yet (the grace after the popup closes, a throttled tab). Ask
+    // the hosted service first, with the confirmation id this browser was given, and never
+    // replace a token that a confirmed connection is using.
+    const confirmationId = parseCookies(req.headers.cookie || "").get("auto_invite_confirmation_id") || "";
+    if (confirmationId && hostedConfirmationStatusConfigured(config)) {
+      const hosted = await readHostedConfirmationStatus(confirmationId);
+      if (!hosted.reachable) {
+        // Unknown is not "not confirmed": leave everything as it is. The console's own time
+        // limit ends a dead attempt, and the page says so.
+        audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "status_unreachable" });
+        return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, unverified: true });
+      }
+      if (hosted.status === "confirmed") {
+        let recorded = { reason: "" };
+        if (hosted.guildId && DISCORD_SNOWFLAKE_RE.test(hosted.guildId)) recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName });
+        if (recorded.reason !== "token_replaced") {
+          audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "already_confirmed" });
+          return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
+        }
+      }
     }
     const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req);
     res.setHeader("Set-Cookie", clearAutoInviteConfirmationIdCookie(config.secureCookies));
@@ -10616,6 +10639,22 @@ function refuseHostedServiceNotConfigured(req, res, action) {
 
 function auditHostedBotTokenReplaced(req, reason) {
   audit(config, req, "settings.discord-bot.token-regenerated", { reason });
+}
+
+// Where the hosted service says an attempt stands, by the confirmation id this browser was
+// given. { reachable: false } when the service cannot say.
+async function readHostedConfirmationStatus(confirmationId) {
+  try {
+    const { response, json: body } = await fetchJsonWithTimeoutAndRetry(
+      `${config.mentatLinkConfirmationStatusUrl}?confirmationId=${encodeURIComponent(confirmationId)}`,
+      { method: "GET" },
+      { timeoutMs: 15000 }
+    );
+    if (!response.ok) return { reachable: false };
+    return { reachable: true, status: String(body?.status || "not_found"), guildId: String(body?.guildId || ""), guildName: String(body?.guildName || "") };
+  } catch {
+    return { reachable: false };
+  }
 }
 
 async function revokeAfterUnconfirmedAttempt(req) {

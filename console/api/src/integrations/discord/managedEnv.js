@@ -36,7 +36,11 @@ export const MANAGED_ENV_KEYS = Object.freeze({
   hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME",
   // "true" from the moment the current token is sent to the hosted bot
   // service until it is replaced or deleted.
-  hostedBotTokenShared: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED"
+  hostedBotTokenShared: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED",
+  // "true" when the hosted setup itself turned the adapter on (a connection attempt
+  // found it off). Only then may a failed or abandoned attempt switch it off again:
+  // an adapter that an operator enabled before choosing the hosted bot stays theirs.
+  hostedBotSetupEnabled: "DUNE_DISCORD_HOSTED_BOT_SETUP_ENABLED"
 });
 
 export const HOSTED_BOT_CLIENT_SECRET_KEY = "DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET";

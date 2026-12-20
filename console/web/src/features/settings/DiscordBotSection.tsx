@@ -118,18 +118,35 @@ const AUTO_INVITE_CHANNEL = "hosted-bot-auto-invite";
 const POPUP_CLOSED_GRACE_MS = 1500;
 
 type EndedAttempt = "denied" | "owner_changed" | "timed_out" | "failed" | "expired" | "gave_up" | "abandoned";
-const ENDED_ATTEMPT_REASON: Record<EndedAttempt, string> = {
-  denied: "The server owner denied the request on Discord.",
-  owner_changed: "This server's ownership changed on Discord since the request was sent.",
-  timed_out: "The server owner didn't respond in time.",
-  failed: "The hosted bot service could not finish the connection.",
-  expired: "The connection request expired.",
-  gave_up: "Didn't hear back in time.",
-  abandoned: "The Discord window was closed before the connection finished."
-};
+// What the console did when the attempt ended, as the console reported it:
+// "replaced" (the shared token was replaced), "reset" (there was no shared token to
+// replace), "unverified" (the hosted service could not be asked, so nothing was changed
+// yet) and "unreported" (the console could not be told).
+type EndedNextStep = "replaced" | "reset" | "unverified" | "unreported";
+type EndedAttemptState = { reason: EndedAttempt; next: EndedNextStep };
+// One literal string per case, so that each is a translatable phrase of its own and is
+// shown as its own piece of text.
+function endedAttemptReasonText(reason: EndedAttempt): string {
+  switch (reason) {
+    case "denied": return "The server owner denied the request on Discord.";
+    case "owner_changed": return "This server's ownership changed on Discord since the request was sent.";
+    case "timed_out": return "The server owner didn't respond in time.";
+    case "failed": return "The hosted bot service could not finish the connection.";
+    case "expired": return "The connection request expired.";
+    case "gave_up": return "Didn't hear back in time.";
+    default: return "The Discord window was closed before the connection finished.";
+  }
+}
 // The next step is named, and so is what an ended attempt can leave behind: the
 // hosted bot service adds the bot to the server before it connects it.
-const ENDED_ATTEMPT_NEXT_STEP = "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+function endedAttemptNextStepText(next: EndedNextStep): string {
+  switch (next) {
+    case "replaced": return "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+    case "reset": return "This setup was reset; there was no shared bot token to replace. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+    case "unverified": return "The hosted bot service could not be reached to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.";
+    default: return "This console could not be told that the attempt ended, so it will end it by itself shortly. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.";
+  }
+}
 
 type Choice = "hosted" | "self-hosted" | null;
 type Phase = "loading" | "disabled" | "enabled" | "failed";
@@ -365,7 +382,7 @@ function DiscordBotSectionContent() {
   // Why the last connection attempt ended without a connection, and what to do
   // next. Shown on the wizard's first step, where an ended attempt sends the
   // operator back (see endAttempt() below).
-  const [attemptEndedMessage, setAttemptEndedMessage] = useState("");
+  const [attemptEnded, setAttemptEnded] = useState<EndedAttemptState | null>(null);
   // A real backend request can still be outstanding on mentat's side even
   // after the operator clicks "Start over" (which only resets the VISIBLE
   // autoInviteStatus back to "idle" client-side; there is no cancel
@@ -423,7 +440,7 @@ function DiscordBotSectionContent() {
         setAutoInviteStatus("waiting-for-owner");
         setAutoInviteReclaimed(Boolean(data.result.reclaimed));
         setAutoInviteBlockUntil(Date.now() + AUTO_INVITE_BLOCK_MS);
-        setAttemptEndedMessage("");
+        setAttemptEnded(null);
         setConfirmationPollElapsedMs(0);
         // confirmationId arrives here in the popup's own broadcast. The
         // popup itself is gone ~1.2s after loading, so this is the only
@@ -512,7 +529,7 @@ function DiscordBotSectionContent() {
           setAutoInviteBlockUntil(null);
           setConnectedGuildName(result.guildName || "");
           setConnectedViaAutoInvite(true);
-          setAttemptEndedMessage("");
+          setAttemptEnded(null);
           // Don't yank the operator away from the "Advanced" fallback form
           // if they have it open.
           if (wizardStep === 1 && !advancedDetailsRef.current?.open) {
@@ -576,14 +593,27 @@ function DiscordBotSectionContent() {
     setAutoInviteStatus("idle");
     setConnectedViaAutoInvite(false);
     setAutoInvitePopupBlockedUrl(null);
-    setAttemptEndedMessage(`${ENDED_ATTEMPT_REASON[outcome]} ${ENDED_ATTEMPT_NEXT_STEP}`);
+    // An end the console saw itself has already replaced the token; for one only the
+    // page saw, what is said depends on what the console answers.
+    let next: EndedNextStep = "replaced";
     if (notifyServer) {
       try {
-        await discordHostedBotApi.abandonAutoInvite();
+        const result = await discordHostedBotApi.abandonAutoInvite();
+        if (result.confirmed) {
+          // The owner had confirmed on the hosted side before this page gave up: the console
+          // recorded the connection and replaced nothing, so this is not an ended attempt.
+          setAttemptEnded(null);
+          try { await refresh({ preserveInputs: true }); } catch { setError(LOAD_ERROR); }
+          if (!advancedDetailsRef.current?.open) setWizardStep(2);
+          return;
+        }
+        next = result.unverified ? "unverified" : result.tokenReplaced ? "replaced" : "reset";
       } catch {
         // The console ends the attempt by itself once its own time limit is up.
+        next = "unreported";
       }
     }
+    setAttemptEnded({ reason: outcome, next });
     await syncAfterEndedAttempt();
   }
 
@@ -602,7 +632,7 @@ function DiscordBotSectionContent() {
     setSubmitting(true);
     setError("");
     setAutoInvitePopupBlockedUrl(null);
-    setAttemptEndedMessage("");
+    setAttemptEnded(null);
     // Clear any previous failed-attempt state before a retry. Otherwise a
     // first attempt that failed, followed by a second attempt whose popup
     // gets blocked, would render both the old failure message AND the new
@@ -1133,7 +1163,7 @@ function DiscordBotSectionContent() {
     }
     return (
       <div className="settings-auto-invite">
-        {attemptEndedMessage && <p className="settings-auto-invite-ended" role="status">{attemptEndedMessage}</p>}
+        {attemptEnded && <p className="settings-auto-invite-ended" role="status"><span>{endedAttemptReasonText(attemptEnded.reason)}</span> <span>{endedAttemptNextStepText(attemptEnded.next)}</span></p>}
         <p className="muted">Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.</p>
         <PermissionGate action="settings:discord-bot-hosted-oauth"><button type="button" disabled={submitting || autoInviteStatus === "awaiting-popup"} onClick={() => { void handleStartAutoInvite(); }}>
           {autoInviteStatus === "awaiting-popup" ? "Connecting…" : "Connect Bot"}

@@ -63,8 +63,10 @@ export const discordHostedBotApi = {
   // Tells the console that an attempt ended without an answer (the Discord
   // window was closed, or the wait ran out), so that it replaces the token
   // the hosted bot service was given and switches off what the hosted setup
-  // had enabled. Does nothing once a connection is confirmed.
+  // had enabled. Does nothing once a connection is confirmed: when the owner had
+  // already confirmed on the hosted side the console records it (`confirmed`), and
+  // when the hosted service cannot be asked it changes nothing (`unverified`).
   abandonAutoInvite: () => {
-    return post<{ ok: boolean; tokenReplaced: boolean; disabled: boolean }>("/api/integrations/discord/hosted-bot/auto-invite/abandon", {});
+    return post<{ ok: boolean; tokenReplaced: boolean; disabled: boolean; confirmed?: boolean; unverified?: boolean }>("/api/integrations/discord/hosted-bot/auto-invite/abandon", {});
   }
 };
