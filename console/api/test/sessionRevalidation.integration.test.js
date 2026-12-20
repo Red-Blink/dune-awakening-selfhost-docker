@@ -201,7 +201,7 @@ test(`a Discord 429 on the ${limitedCall} call of the re-check does not refuse a
     const cookie = `asc_session=${cookieValue(cb.headers.getSetCookie(), "asc_session")}`;
     const { csrfToken } = await (await fetch(`${base}/api/auth/state`, { headers: { cookie } })).json();
     assert.ok(csrfToken, "signed in");
-    const broadcast = () => fetch(`${base}/api/admin/broadcast`, {
+    const broadcast = () => fetch(`${base}/api/admin/broadcast?probe=attacker-query-value`, {
       method: "POST", headers: { cookie, "x-csrf-token": csrfToken, "content-type": "application/json" }, body: JSON.stringify({})
     });
     await sleep(5500); // past the fresh window, so the change asks Discord
@@ -217,6 +217,8 @@ test(`a Discord 429 on the ${limitedCall} call of the re-check does not refuse a
     assert.equal(graced[0].detail.tier, "admin");
     assert.equal(graced[0].detail.action, "admin:broadcast");
     assert.ok(!JSON.stringify(graced[0]).includes("tok-r"), "no token in the row");
+    assert.ok(!JSON.stringify(graced[0]).includes("attacker-query-value"), "the graced-write row stores the path without the query string");
+    assert.equal(graced[0].path, "/api/admin/broadcast");
     if (limitedCall === "member") {
       // retry-after (1 s) is honoured: an immediate second change asks Discord for the roles no more than once more.
       await (await broadcast()).text();
