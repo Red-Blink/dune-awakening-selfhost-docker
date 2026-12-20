@@ -50,8 +50,8 @@ test("the data view keeps the third-party services the console links to; the ada
   assert.ok(!scrubHostText("https://user:pw@github.com/x").includes("pw"));
 });
 
-test("the data view hides dotted host names by their last label only; names that are not hosts stay", () => {
-  for (const kept of ["player.id and config.name", "Rifle.Rifle", "Foo::bar", "a.b", "readme.md", "x.test.js", "Class.method()"]) {
+test("the data view hides dotted host names by their last label; file names, versions and one-letter labels stay", () => {
+  for (const kept of ["Foo::bar", "a.b", "readme.md", "x.test.js", "v1.2.3", "node 18.17.1"]) {
     assert.equal(scrubHostText(kept), kept, kept);
   }
   for (const hidden of ["db.internal.example.com", "nas.lan", "box.corp", "srv.local", "x.example.invalid"]) {
@@ -355,17 +355,58 @@ test("a path after a colon is hidden: host:/path, user@host:/path, drive-less sc
   assert.equal(scrubHostText("at 10:15 GET:/api/server/status"), "at 10:15 GET:/api/server/status");
 });
 
-test("the data view hides a dotted name by its last label: any country code, new gTLDs, and names under them", () => {
-  for (const hidden of ["play.example.de", "dune.example.co.uk", "shop.example.dev", "my.example.app", "x.example.me", "a.b.example.fr", "example.de",
-    "mysite.dev", "mysite.app", "example.me", "cdn.example.site", "xn--bcher-kva.example.com", "host.example.рф", "play.example.nl", "srv.example.com.au", "play.example.id", "a.b.example.in"]) {
-    assert.equal(scrubHostText(`at ${hidden} up`), `at ${DATA_MARK} up`, hidden);
+test("both views hide a dotted name unless it is a known file or a version: no list of top-level domains", () => {
+  const hosts = ["play.example.de", "dune.example.co.uk", "shop.example.dev", "my.example.app", "x.example.me", "a.b.example.fr", "example.de",
+    "mysite.dev", "mysite.app", "example.me", "cdn.example.site", "xn--bcher-kva.example.com", "host.example.рф", "play.example.nl", "srv.example.com.au",
+    "play.example.id", "a.b.example.in", "nas.home", "fritz.box", "foo.test", "mc.example.games", "play.example.live", "x.example.top", "srv.example.host",
+    "redis.default.svc", "x.example.pro", "a.fun", "dune.us", "dune.id", "dune.in", "dune.is", "mc.to", "x.it", "x.my", "x.at", "srv.local", "nas.lan", "box.corp",
+    "x.example.invalid", "player.id", "john.doe", "mc.zone", "x.example.network", "xn--p1ai.xn--p1ai"];
+  for (const host of hosts) {
+    assert.equal(scrubHostText(`at ${host} up`), `at ${DATA_MARK} up`, host);
+    assert.equal(hideHostText(`at ${host} up`), "at <hidden> up", host);
   }
-  // The stated tradeoff: file names, field paths, code names, two-label names ending in a word-like country code, and
-  // person names stay (they are not hosts often enough to hide).
-  for (const kept of ["log.txt", "backup.tar.gz", "player.id", "item.is_active", "config.name", "user.to", "john.doe", "Rifle.Rifle", "x.test.js", "a.b", "Class.method()",
-    "readme.md", "run.sh", "main.py", "lib.so", "Program.cs", "app.kt", "item.state.ok", "cfg.mode.up", "game.player.xx", "a.b.pq", "v1.2.3", "ps.character_name"]) {
-    assert.equal(scrubHostText(`see ${kept} ok`), `see ${kept} ok`, kept);
+  const files = ["log.txt", "backup.tar.gz", "x.test.js", "main.rs", "main.cc", "x.pl", "lib.so", "Program.cs", "app.kt", "icon.ai", "package.info", ".env.example",
+    "config.local", "Dockerfile.dev", "docker-compose.override", "app.sample", "run.sh", "main.py", "readme.md", "a.b", "v1.2.3", "v1.2.beta", "1.0.0.final", "Class.c", "image.png", "icon.ico"];
+  for (const kept of files) {
+    for (const [view, out] of both(`see ${kept} ok`)) assert.equal(out, `see ${kept} ok`, `${view}: ${kept}`);
   }
+});
+
+test("a word that is also a top-level domain is a file only beside a known file name", () => {
+  for (const hidden of ["mysite.dev", "mysite.app", "srv.local", "nas.example", "foo.test", "mc.ai", "play.co", "x.info"]) {
+    for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
+  }
+});
+
+test("the data view keeps a player, guild or character name in a name field, and nothing else of the rule", () => {
+  const body = {
+    name: "Sand.Walker.me", displayName: "Foo.app", guildName: "Spice.Co", character_name: "Fremen.Ai", players: [{ characterName: "x.pl.us" }],
+    note: "Sand.Walker.me", host: "nas.home", label: "nas.home", name_of_host: "nas.home"
+  };
+  const shown = scrubHostValue(body);
+  assert.equal(shown.name, "Sand.Walker.me");
+  assert.equal(shown.displayName, "Foo.app");
+  assert.equal(shown.guildName, "Spice.Co");
+  assert.equal(shown.character_name, "Fremen.Ai");
+  assert.equal(shown.players[0].characterName, "x.pl.us");
+  assert.equal(shown.note, DATA_MARK, "outside a name field the name is hidden");
+  assert.equal(shown.host, DATA_MARK);
+  assert.equal(shown.label, DATA_MARK);
+  assert.equal(shown.name_of_host, DATA_MARK);
+  // A name field still gives up an address, a path, a URL, an e-mail address and a secret.
+  const inName = scrubHostValue({ name: "10.0.0.5", displayName: "/home/u/x.log", guildName: "http://nas.home/x", characterName: "a@b.example.me", username: "fe80::1" });
+  assert.equal(inName.name, DATA_MARK);
+  assert.equal(inName.displayName, "x.log");
+  assert.equal(inName.guildName, `http://${DATA_MARK}/x`);
+  assert.equal(inName.characterName, "[email hidden]");
+  assert.equal(inName.username, DATA_MARK);
+  // The adapter has no name fields: its replies hide the same name.
+  assert.equal(hideHostValue({ name: "Sand.Walker.me" }).name, "<hidden>");
+});
+
+test("a game asset path keeps its Package.Object name in the data view", () => {
+  assert.equal(scrubHostText("item /Game/Items/Weapons/Rifle.Rifle and /Script/Engine.Actor ok"), "item /Game/Items/Weapons/Rifle.Rifle and /Script/Engine.Actor ok");
+  assert.ok(!scrubHostText("item /Game/Items/Rifle.Rifle at nas.home").includes("nas.home"));
 });
 
 test("a host name is hidden whole after a dot, a slash or an underscore, and with letters outside ASCII", () => {
@@ -429,4 +470,18 @@ test("the Owner mark is private to the engine: no exported symbol, not read thro
   assert.equal(Symbol.for("host-view: owner-actor") in Object.assign({}, body), false);
   const registry = Object.defineProperty({ ok: true }, Symbol.for("host-view: owner-actor"), { value: true });
   assert.equal(isOwnerActorBody(registry), false, "a symbol from the global registry is not the mark");
+});
+
+test("a relative path after a colon (scp, rsync, mount) is hidden", () => {
+  assert.equal(scrubHostText("copy root@srv:~/dune/backups now"), "copy [email hidden]:backups now");
+  assert.equal(scrubHostText("copy srv:./runtime/x now"), `copy srv:x now`);
+  assert.equal(scrubHostText("copy srv:runtime/x.log now"), "copy srv:x.log now");
+  assert.equal(scrubHostText("copy srv:a/b/c.log now"), "copy srv:c.log now");
+  assert.equal(hideHostText("copy root@srv:~/dune/backups now"), "copy <hidden>:<hidden> now");
+  for (const text of ["srv:./runtime/x", "srv:runtime/x.log", "root@srv:~/dune/backups", "nas:../dune/saves", "srv:a/b/c.log"]) {
+    for (const needle of ["runtime", "dune", "a/b"]) assert.ok(!hideHostText(text).includes(needle), `adapter ${text} -> ${hideHostText(text)}`);
+  }
+  assert.ok(!scrubHostText("root@srv:~/dune/backups").includes("dune"));
+  // Times, ratios, web paths and a scope operator are not paths.
+  for (const kept of ["at 10:15 ok", "GET:/api/server/status", "ratio 3:4/5", "Foo::bar/baz", "id:42"]) assert.equal(scrubHostText(kept), kept, kept);
 });
