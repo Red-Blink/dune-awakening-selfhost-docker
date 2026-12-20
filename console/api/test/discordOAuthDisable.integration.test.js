@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import {
   getFreePort, startConsole, waitForHealth, stopProcess, api, login,
-  readGeneratedPassword, auditLogPath,
+  readGeneratedPassword, auditLogPath, cookieFrom,
 } from "../test-support/consoleHarness.js";
 
 // #676 §6 (Tier 1 -> 3 removal) and §7 (the zero-2FA guard). Real Eight Hats
@@ -247,11 +247,14 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
       assert.equal(saveSecret.status, 200, JSON.stringify(await saveSecret.json()));
       assert.equal(readFileSync(secretPath, "utf8").trim(), "a-rotated-secret-value", "the rotation actually took effect on disk");
 
-      const noProof = await api(port, "/api/settings/discord-oauth/forget", { cookie: session.cookie, csrf: session.csrf, body: {} });
+      // #1787: saving the secret moved the acting session to a new id.
+      const movedCookie = cookieFrom(saveSecret);
+      assert.ok(movedCookie, "the acting session is re-issued");
+      const noProof = await api(port, "/api/settings/discord-oauth/forget", { cookie: movedCookie, csrf: session.csrf, body: {} });
       assert.equal(noProof.status, 400, "forget must demand the current password, same as disable");
 
       const res = await api(port, "/api/settings/discord-oauth/forget", {
-        cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password },
+        cookie: movedCookie, csrf: session.csrf, body: { currentPassword: password },
       });
       const body = await res.json();
       assert.equal(res.status, 200, JSON.stringify(body));
@@ -490,8 +493,11 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
           cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password },
         });
         assert.equal(disableDiscord.status, 200, JSON.stringify(await disableDiscord.json()));
+        // #1787: the acting session moves to a new id; the old cookie is dead.
+        const movedCookie = cookieFrom(disableDiscord);
+        assert.ok(movedCookie, "the acting session is re-issued");
 
-        const disableTotp = await api(port, "/api/auth/2fa/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+        const disableTotp = await api(port, "/api/auth/2fa/disable", { cookie: movedCookie, csrf: session.csrf, body: { currentPassword: password } });
         const body = await disableTotp.json();
         // Falls through to requireFreshTier3Proof's own "not enrolled" 400,
         // never the zero-factor warning (409).
@@ -626,14 +632,15 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
         const password = readGeneratedPassword(tempDir);
         const session = await login(port, { password });
 
-        await api(port, "/api/settings/discord-oauth/disable", {
+        const disabled = await api(port, "/api/settings/discord-oauth/disable", {
           cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password },
         });
         const disabledCheck = await api(port, "/api/auth/discord/start", { method: "GET" });
         assert.equal(disabledCheck.status, 404);
 
+        // #1787: the acting session moved to a new id when the setting changed.
         const enable = await api(port, "/api/settings/discord-oauth/enable", {
-          cookie: session.cookie, csrf: session.csrf, body: {},
+          cookie: cookieFrom(disabled), csrf: session.csrf, body: {},
         });
         assert.equal(enable.status, 200, JSON.stringify(await enable.json()));
 
@@ -663,11 +670,11 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
         const before = await api(port, "/api/auth/discord/start?setup=1", { method: "GET", cookie: session.cookie });
         assert.equal(before.status, 302, "expected the setup-mode round-trip to be live before disabling Discord OAuth");
 
-        await api(port, "/api/settings/discord-oauth/disable", {
+        const disabled = await api(port, "/api/settings/discord-oauth/disable", {
           cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password },
         });
 
-        const after = await api(port, "/api/auth/discord/start?setup=1", { method: "GET", cookie: session.cookie });
+        const after = await api(port, "/api/auth/discord/start?setup=1", { method: "GET", cookie: cookieFrom(disabled) });
         assert.equal(after.status, 400, "the setup-mode round-trip must be cut off in-process too, not only the plain start/callback routes");
       } finally {
         await stopProcess(consoleProc.child);
@@ -698,7 +705,7 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
         assert.equal(forget.status, 200, JSON.stringify(await forget.json()));
 
         const enable = await api(port, "/api/settings/discord-oauth/enable", {
-          cookie: session.cookie, csrf: session.csrf, body: {},
+          cookie: cookieFrom(forget), csrf: session.csrf, body: {},
         });
         const enableBody = await enable.json();
         assert.equal(enable.status, 400, JSON.stringify(enableBody));
