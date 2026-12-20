@@ -178,8 +178,10 @@ Use `DISCORD_GUILD_ID` for instant registration.
 Check that your Discord role ID matches the IDs in both the bot's `.env` and
 the console's `.env` under `DISCORD_PLAYER_ROLE_IDS`,
 `DISCORD_MODERATOR_ROLE_IDS`, `DISCORD_ADMIN_ROLE_IDS` or
-`DISCORD_OWNER_ROLE_IDS`. Several commands (population, maps, player link and
-inventory) need the Moderator tier.
+`DISCORD_OWNER_ROLE_IDS`. Some commands (population, maps, backups) need the
+Moderator tier. Player link, whoami, inventory, storage and find work from the
+Player tier, for the member's own linked character only. Looking up another
+player's items needs the Admin tier.
 
 For a full troubleshooting guide, see [Troubleshooting](troubleshooting.md).
 
