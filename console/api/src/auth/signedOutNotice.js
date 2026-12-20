@@ -37,6 +37,60 @@ export const SECOND_FACTOR_PUBLIC = Object.freeze({
   second_factor_write_failed: "Sign-in is not available right now. Please contact the server administrator."
 });
 
+// The error codes the OAuth 2.0 specification and Discord can return in `?error=`.
+// The query value is chosen by whoever opens the callback URL, so anything else
+// is recorded as `oauth_error_other`: the audit log, the console log and the
+// throttle never see an attacker's text.
+const OAUTH_ERROR_CODES = new Set([
+  "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type", "invalid_scope",
+  "server_error", "temporarily_unavailable", "login_required", "consent_required", "interaction_required"
+]);
+
+export function oauthErrorReason(value) {
+  return typeof value === "string" && OAUTH_ERROR_CODES.has(value) ? `oauth_error_${value}` : "oauth_error_other";
+}
+
+// Text safe for the console log and an audit field: control characters (line
+// breaks, ANSI escapes, NUL, the Unicode line separators) become "?", and the
+// length is capped.
+export function safeLogText(value, max = 300) {
+  const text = String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "?");
+  return text.length > max ? `${text.slice(0, max)}...` : text;
+}
+
+// One logged visit per key per window. Later visits in the window are counted
+// and reuse the code of the logged one, so any code a visitor reports is in the
+// log, and a flood writes one row a minute per fault instead of one per request.
+// The table holds at most `maxKeys` keys: expired ones go first, then the oldest.
+export function createFaultThrottle({ windowMs = 60_000, maxKeys = 200 } = {}) {
+  const entries = new Map();
+  function prune(now) {
+    if (entries.size <= maxKeys) return;
+    for (const [key, entry] of entries) if (now - entry.at >= windowMs) entries.delete(key);
+    while (entries.size > maxKeys) entries.delete(entries.keys().next().value);
+  }
+  return {
+    visit(key, now = Date.now()) {
+      const entry = entries.get(key);
+      if (entry && now - entry.at < windowMs) {
+        entry.suppressed += 1;
+        return { logged: false, ref: entry.ref, suppressed: 0, commit() {} };
+      }
+      return {
+        logged: true,
+        suppressed: entry ? entry.suppressed : 0,
+        ref: "",
+        commit(ref) {
+          entries.delete(key);
+          entries.set(key, { at: now, ref, suppressed: 0 });
+          prune(now);
+        }
+      };
+    },
+    size: () => entries.size
+  };
+}
+
 const recent = [];
 const RECENT_LIMIT = 20;
 

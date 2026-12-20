@@ -38,7 +38,7 @@ import * as duneDb from "./duneDb.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { secondFactorFailureMessage, secondFactorFailureReason, secondFactorOperatorDetail } from "./auth/secondFactorFailure.js";
-import { newReferenceCode, SIGNED_OUT_PAGES, renderSignInErrorPage, rememberReference, recentReferences } from "./auth/signedOutNotice.js";
+import { createFaultThrottle, newReferenceCode, oauthErrorReason, safeLogText, SIGNED_OUT_PAGES, renderSignInErrorPage, rememberReference, recentReferences } from "./auth/signedOutNotice.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
 import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
@@ -2742,7 +2742,7 @@ async function handleApi(req, res) {
     return task(req, res, "settings", "experimentalTanksApply", await readJson(req));
   }
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
-  if (path === "/api/settings") return json(res, 200, { ...(await setupState(remoteIpOf(req))), ...((session.tier || "owner") === "owner" && !req.authApiKey ? { signInFaults: await signInFaultNotices() } : {}) });
+  if (path === "/api/settings") return json(res, 200, { ...(await setupState(remoteIpOf(req))), ...(session?.tier === "owner" && !req.authApiKey ? { signInFaults: await signInFaultNotices() } : {}) });
   if (path === "/api/i18n/translate" && req.method === "POST") return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
   if (path === "/api/i18n/key" && req.method === "POST") {
     if (!applyMutationRateLimit(req, res, "i18n.key")) return;
@@ -9884,7 +9884,7 @@ async function signInFaultNotices() {
   }
   return {
     heading: "Sign-in problems visitors are not told about",
-    recentLabel: "Reference codes shown to visitors recently (each one is in the console log and the audit log with its detail):",
+    recentLabel: "Reference codes shown to visitors recently (the audit log holds each one with its detail; the console log holds it too when the fault has detail for an administrator; a fault repeated within a minute shows the same code):",
     conditions,
     recent: recentReferences()
   };
@@ -9895,27 +9895,27 @@ async function signInFaultNotices() {
 // code. `operator` is the detail an administrator needs (identifiers, setting
 // names, steps): it goes to the audit row and the console log with the same
 // code, and to the Owner's Settings page, never to the page.
-const signedOutFaultLastLogged = new Map();
-function signedOutFaultLogged(reason, now = Date.now()) {
-  const last = signedOutFaultLastLogged.get(reason) || 0;
-  if (now - last < 60_000) return true;
-  signedOutFaultLastLogged.set(reason, now);
-  return false;
-}
-
-function signedOutPage(req, res, status, kind, reason, operator = "", extra = {}, headers = {}) {
+const signedOutFaultThrottle = createFaultThrottle();
+function signedOutPage(req, res, status, kind, reasonText, operatorText = "", extra = {}, headers = {}) {
   const page = SIGNED_OUT_PAGES[kind];
   // A rate-limited visitor has nothing to report and no row is written for it
   // (a row per refused request would let a flood grow the audit file).
   if (kind === "tooMany") return html(res, status, renderSignInErrorPage(page.message, page.title), headers);
-  const ref = newReferenceCode();
+  const reason = safeLogText(reasonText, 120);
+  const operator = safeLogText(operatorText, 600);
   const route = new URL(req.url || "", "http://localhost").pathname;
-  audit(config, sanitizedUrl(req, route), "auth.signed-out-page", { ok: false, kind, reason, ref, status, ...extra, ...(operator ? { operator } : {}) });
-  // The audit row above is written for every visit. The console log and the
-  // Settings list get the first visit of a fault each minute, so a flood of
-  // visitors to a broken sign-in cannot fill the log or push other codes out.
-  if (operator && !signedOutFaultLogged(reason)) {
-    console.warn(`[sign-in ${ref}] ${reason}: ${operator}`);
+  // The first visit of a fault each minute writes the audit row, the console
+  // log line and the Settings entry. A visit after it in the same minute is
+  // counted, shows the same code, and writes nothing: a flood of visitors to a
+  // broken sign-in cannot grow the audit file, fill the log or push other codes
+  // out of the Settings list. The next row says how many visits it stands for.
+  const visit = signedOutFaultThrottle.visit(`${kind}:${reason}`);
+  let ref = visit.ref;
+  if (visit.logged) {
+    ref = newReferenceCode();
+    visit.commit(ref);
+    audit(config, sanitizedUrl(req, route), "auth.signed-out-page", { ok: false, kind, reason, ref, status, ...extra, ...(operator ? { operator } : {}), ...(visit.suppressed ? { suppressed: visit.suppressed } : {}) });
+    if (operator) console.warn(`[sign-in ${ref}] ${reason}: ${operator}`);
     rememberReference({ ref, kind, reason });
   }
   return html(res, status, renderSignInErrorPage(page.message, page.title, ref), headers);
@@ -9995,8 +9995,9 @@ async function handleOAuthCallback(req, res) {
       return;
     }
     oauthCallbackRateLimiter.recordFailure(rateKey);
-    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: `oauth_error_${oauthError}` });
-    return signedOutPage(req, res, 403, oauthError === "access_denied" ? "cancelled" : "incomplete", `oauth_error_${oauthError}`);
+    // `?error=` is chosen by whoever opens the URL: a fixed set of codes, anything else is "other".
+    const oauthReason = oauthErrorReason(oauthError);
+    return signedOutPage(req, res, 403, oauthError === "access_denied" ? "cancelled" : "incomplete", oauthReason);
   }
   // A half-configured handoff is refused outright: the operator
   // demonstrably intended handoff-authoritative auth, so silently
