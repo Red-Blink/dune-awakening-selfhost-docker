@@ -11,7 +11,7 @@ import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { loadConfig, publicConfig, publicConfigForTier, parseAllowedIps, resolvePorts } from "./config.js";
+import { loadConfig, publicConfig, publicConfigForSession, parseAllowedIps, resolvePorts } from "./config.js";
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
@@ -1130,7 +1130,7 @@ async function handleApi(req, res) {
     // from a normal one: without it the client treated the restricted session
     // as signed in and rendered a console where every route is 403.
     const info = {
-      ...publicConfigForTier(config, session ? session.tier : "player"),
+      ...publicConfigForSession(config, session),
       discordSetupPendingRestart,
       discordOAuthConfigured: config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess,
       discordOAuthDisabled: config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess,
@@ -1183,7 +1183,7 @@ async function handleApi(req, res) {
       const session = auth.makeSession();
       setSessionCookie(res, session, config);
       audit(config, loginUrl, "auth.login", { ok: true });
-      return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
+      return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfigForSession(config, session) });
     };
     // Password OK. Tier 3 (RFC §2.3/§4) offers an OPTIONAL TOTP second factor --
     // owner-initiated from Settings (POST /api/auth/2fa/enable), never forced
@@ -1736,7 +1736,7 @@ async function handleApi(req, res) {
     guardStream(req, res, action);
   }
 
-  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read") }));
+  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read"), session: req.authSession }));
   if (path === "/api/setup/preflight" && req.method === "POST") return json(res, 200, await preflight(config));
   if (path === "/api/setup/write-config" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/setup/save-token" && req.method === "POST") return saveToken(req, res);
@@ -2733,7 +2733,7 @@ async function handleApi(req, res) {
     return task(req, res, "settings", "experimentalTanksApply", await readJson(req));
   }
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
-  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req)));
+  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req), { session: req.authSession }));
   if (path === "/api/i18n/translate" && req.method === "POST") return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
   if (path === "/api/i18n/key" && req.method === "POST") {
     if (!applyMutationRateLimit(req, res, "i18n.key")) return;
@@ -9150,13 +9150,13 @@ function readLogs(service, options) {
   return runDockerLogs(service, options);
 }
 
-async function setupState(clientIp, { includeDiscordSettings = true } = {}) {
+async function setupState(clientIp, { includeDiscordSettings = true, session } = {}) {
   const env = existsSync(resolve(config.repoRoot, ".env"));
   const token = existsSync(resolve(config.secretsDir, "funcom-token.txt"));
   const battlegroup = existsSync(resolve(config.generatedDir, "battlegroup.env"));
   const initialized = await isInitializedStackPresent();
   return {
-    config: { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready },
+    config: { ...publicConfigForSession(config, session), discordSetupApplicationReady: readDiscordSetupApplication().ready },
     // The Discord sign-in settings (server, roles, owner allowlist) are settings
     // reads; setup:read alone does not include them.
     serverConfig: includeDiscordSettings

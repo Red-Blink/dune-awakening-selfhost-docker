@@ -631,18 +631,31 @@ function getOrCreateSecret(path, bytes) {
   return value;
 }
 
-// What the sign-in state route returns to a signed-in session of a given tier
-// (#1802). The install directory and the bound host are for the Owner (and the
-// Owner's own two-factor setup session) only; the port numbers go to the staff
-// tiers whose Server Control pages draw them, and not to a player.
+// What the sign-in state, the setup state and the settings return to a session of
+// a given tier (#1802). The install directory and the bound host are for the Owner
+// (and the Owner's own two-factor setup session) only; the port numbers go to the
+// staff tiers whose Server Control pages draw them, and not to a player. A tier
+// that is missing or not one of these is the lowest one: nothing here defaults to
+// the Owner.
+const CONFIG_TIERS = new Set(["owner", "enroll", "admin", "moderator", "player"]);
+
 export function publicConfigForTier(config, tier) {
   const full = publicConfig(config);
-  const level = tier || "owner";
+  const level = CONFIG_TIERS.has(tier) ? tier : "player";
   if (level === "owner" || level === "enroll") return full;
   const { repoRoot, host, ...withoutHostDetails } = full;
   if (level === "admin" || level === "moderator") return withoutHostDetails;
   const { port, ports, ...forPlayer } = withoutHostDetails;
   return forPlayer;
+}
+
+// The same for a session object. An API key carries the owner tier so the policy
+// engine accepts it, but it is scoped automation and not the Owner: it gets the
+// staff view. No session at all is the lowest tier.
+export function publicConfigForSession(config, session) {
+  if (!session) return publicConfigForTier(config, "player");
+  if (session.apiKeyId) return publicConfigForTier(config, "admin");
+  return publicConfigForTier(config, session.tier);
 }
 
 export function publicConfig(config) {
