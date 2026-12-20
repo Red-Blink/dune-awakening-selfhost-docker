@@ -1,6 +1,6 @@
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { readFileSync as readSource } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,16 +27,29 @@ const audit = (tempDir) => (existsSync(auditLogPath(tempDir))
   : []);
 const restartWith = (port, token, session) => fetch(`http://127.0.0.1:${port}/api/setup/discord-restart`, {
   method: "POST",
-  headers: { "content-type": "application/json", "x-console-restart-token": token, ...(session ? { cookie: session.cookie, "x-csrf-token": session.csrf } : {}) },
+  headers: { "content-type": "application/json", "x-console-restart-token": token, ...(session ? { cookie: `asc_session=${session.cookie}`, "x-csrf-token": session.csrf } : {}) },
   body: "{}",
 });
 const meOf = async (port, session) => (await api(port, "/api/auth/me", { method: "GET", cookie: session.cookie })).json();
 
 // Mock mode: the restart takes its in-flight guard but starts no helper container.
-async function withConsole(name, fn, { mock = true } = {}) {
+// fileSecret: the Client Secret lives in its file, not in the environment (Forget refuses an
+// environment-managed secret), as discordOAuthDisable.integration.test.js sets it up.
+async function withConsole(name, fn, { mock = true, fileSecret = false } = {}) {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), `${name}-`));
-  const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, DUNE_COMPOSE_PROJECT_NAME: "", COMPOSE_PROJECT_NAME: "", ...(mock ? { ADMIN_MOCK_MODE: "1" } : {}) });
+  const { DISCORD_OAUTH_CLIENT_SECRET: secret, ...envWithoutSecret } = DISCORD_ENV;
+  if (fileSecret) {
+    mkdirSync(join(tempDir, "runtime", "secrets"), { recursive: true });
+    writeFileSync(join(tempDir, "runtime", "secrets", "discord-oauth-client-secret.txt"), `${secret}\n`, { mode: 0o600 });
+    writeFileSync(join(tempDir, ".env"), [
+      `DISCORD_OAUTH_CLIENT_ID=${DISCORD_ENV.DISCORD_OAUTH_CLIENT_ID}`,
+      `DISCORD_OAUTH_REDIRECT_URI="${DISCORD_ENV.DISCORD_OAUTH_REDIRECT_URI}"`,
+      `DISCORD_HOME_GUILD_ID=${DISCORD_ENV.DISCORD_HOME_GUILD_ID}`,
+      `DISCORD_CONSOLE_ADMIN_ROLE_IDS=${DISCORD_ENV.DISCORD_CONSOLE_ADMIN_ROLE_IDS}`,
+    ].join("\n") + "\n");
+  }
+  const consoleProc = startConsole(port, tempDir, { ...(fileSecret ? envWithoutSecret : DISCORD_ENV), DUNE_COMPOSE_PROJECT_NAME: "", COMPOSE_PROJECT_NAME: "", ...(mock ? { ADMIN_MOCK_MODE: "1" } : {}) });
   try {
     await waitForHealth(port, 20000, consoleProc.logs);
     const password = readGeneratedPassword(tempDir);
@@ -121,7 +134,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
       assert.equal(ok[0].detail.via, "restart-token");
       assert.equal(ok[0].detail.issuedTo.tier, "owner");
       assert.equal(JSON.stringify(ok[0]).includes(forgetBody.restartToken), false);
-    });
+    }, { fileSecret: true });
   });
 
   test("a spent or expired token falls through to a still-signed-in owner's session instead of a 403", async () => {
@@ -135,7 +148,7 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
       assert.equal(viaSession.status, 202);
       assert.equal((await viaSession.json()).ok, true);
       // A session without a CSRF token is still refused by the session path.
-      const noCsrf = await fetch(`http://127.0.0.1:${port}/api/setup/discord-restart`, { method: "POST", headers: { "content-type": "application/json", "x-console-restart-token": restartToken, cookie: session.cookie }, body: "{}" });
+      const noCsrf = await fetch(`http://127.0.0.1:${port}/api/setup/discord-restart`, { method: "POST", headers: { "content-type": "application/json", "x-console-restart-token": restartToken, cookie: `asc_session=${session.cookie}` }, body: "{}" });
       assert.equal(noCsrf.status, 403);
     });
   });
