@@ -30,10 +30,13 @@ describe("ConsoleRestartHost (#1786)", () => {
     render(<ConsoleRestartHost />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(screen.getByRole("status").textContent).not.toMatch(/signed out/i);
-    expect(screen.getByRole("status").textContent).toMatch(/unavailable for about a minute/);
+    // The restart helper rebuilds the image, so "about a minute" holds for a cached build only.
+    expect(screen.getByRole("status").textContent).toMatch(/unavailable while it restarts, usually about a minute, longer if it has to rebuild/);
+    expect(screen.getByRole("status").textContent).not.toMatch(/unavailable for about a minute/);
     act(() => { void askToRestartConsole("Discord sign in was disabled"); });
     expect(screen.getByRole("dialog").textContent).not.toMatch(/signed out/i);
-    expect(screen.getByRole("dialog").textContent).toMatch(/unavailable for about a minute/);
+    expect(screen.getByRole("dialog").textContent).toMatch(/unavailable while it restarts, usually about a minute, longer if it has to rebuild/);
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/unavailable for about a minute/);
   });
 
   it("Restart now answers at once; Later answers later and Escape means Later", async () => {
