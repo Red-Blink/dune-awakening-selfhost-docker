@@ -42,7 +42,7 @@ import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { secondFactorFailureMessage, secondFactorFailureReason } from "./auth/secondFactorFailure.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, oauthInteractiveCookie, clearOAuthInteractiveCookie, startPromptFor, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";
@@ -1372,6 +1372,9 @@ async function handleApi(req, res) {
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
     sessionRevalidator.forget(session.id); // and drop the Discord token held for it
     clearSessionCookie(res, config);
+    // #1778: make the next Discord sign-in from this browser show Discord's
+    // screen instead of silently reusing the same Discord account.
+    appendSetCookie(res, oauthInteractiveCookie({ secure: Boolean(config.secureCookies) }));
     // The session is already gone, so name it here: the row says who signed out.
     audit(config, sanitizedUrl(req, "/api/auth/logout", session), "auth.logout", { ok: true });
     return json(res, 200, { ok: true });
@@ -1633,10 +1636,11 @@ async function handleApi(req, res) {
       oauthStartRateLimiter.record(setupKey);
       const pending = oauthPendingStates.issue(undefined, { purpose: "setup", sessionId: ownerSession.id, owner: setupKey, applicationVersion: setupApplication.version });
       if (!pending) return json(res, 429, { error: "Too many Discord sign-in sessions in progress. Try again in a moment." });
-      res.setHeader("Set-Cookie", oauthStateCookie(pending.state));
-      res.writeHead(302, { Location: buildAuthorizeUrl({ clientId: setupApplication.clientId, redirectUri: setupApplication.redirectUri, state: pending.state, codeChallenge: pending.challenge, prompt: "none" }) });
+      const setupPrompt = startPromptFor(startUrl, parseCookies(req.headers.cookie || ""));
+      res.setHeader("Set-Cookie", [oauthStateCookie(pending.state), ...(setupPrompt.afterLogout ? [clearOAuthInteractiveCookie({ secure: Boolean(config.secureCookies) })] : [])]);
+      res.writeHead(302, { Location: buildAuthorizeUrl({ clientId: setupApplication.clientId, redirectUri: setupApplication.redirectUri, state: pending.state, codeChallenge: pending.challenge, prompt: setupPrompt.prompt }) });
       res.end();
-      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, purpose: "setup" });
+      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, purpose: "setup", ...(setupPrompt.interactive ? { interactive: true } : {}) });
       return;
     }
     if (!config.discordOAuthConfigured || discordOAuthSoftDisabledInProcess) {
@@ -1675,11 +1679,12 @@ async function handleApi(req, res) {
       return json(res, 429, { error: "Too many Discord sign-in sessions in progress. Try again in a moment." });
     }
     const { state, challenge } = pending;
-    res.setHeader("Set-Cookie", oauthStateCookie(state));
-    const authorizeUrl = buildAuthorizeUrl({ clientId: config.discordOAuthClientId, redirectUri: config.discordOAuthRedirectUri, state, codeChallenge: challenge, prompt: "none" });
+    const signInPrompt = startPromptFor(startUrl, parseCookies(req.headers.cookie || ""));
+    res.setHeader("Set-Cookie", [oauthStateCookie(state), ...(signInPrompt.afterLogout ? [clearOAuthInteractiveCookie({ secure: Boolean(config.secureCookies) })] : [])]);
+    const authorizeUrl = buildAuthorizeUrl({ clientId: config.discordOAuthClientId, redirectUri: config.discordOAuthRedirectUri, state, codeChallenge: challenge, prompt: signInPrompt.prompt });
     res.writeHead(302, { Location: authorizeUrl });
     res.end();
-    audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true });
+    audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, ...(signInPrompt.interactive ? { interactive: true } : {}) });
     return;
   }
   if (path === "/api/auth/discord/callback") {
