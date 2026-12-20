@@ -380,8 +380,9 @@ recovery code (T16 step 2 path), finish re-setup. *Host:* stop the console, copy
 
 ### T21 · Flag off and on again
 *Host:* `CONSOLE_TOTP_ENABLED=0`; restart.
-1. **Sign out first**: a restart does not end password sessions (they are kept across restarts), so a
-   browser that was signed in before the restart stays signed in. Then password only → signed in; Settings
+1. **Sign out first, every time**: a build that keeps password sessions across restarts leaves a browser that
+   was signed in before the restart signed in, and a build that ends every session at each start (the security
+   generation) has already signed it out; signing out first gives the same result on both. Then password only → signed in; Settings
    has no Two-Factor section.
 *Host:* `=1`; restart.
 2. Sign out again, then password + current phone code → signed in **without** any new setup.
@@ -584,7 +585,7 @@ Needs: an install with Discord OAuth already fully configured and active (T26 do
 3. Click **Enable Discord Sign In**.
 
 **Expected**
-- A confirmation titled *Enable Discord Sign In?* says that Discord sign in will be turned back on, that applying it needs a Console restart, that everyone is signed out for about a minute while it restarts, and that game servers are not affected. **Cancel** changes nothing.
+- A confirmation titled *Enable Discord Sign In?* says that Discord sign in will be turned back on, that applying it needs a Console restart, that the Console is unavailable for about a minute while it restarts, and that game servers are not affected. **Cancel** changes nothing.
 - **Enable** turns it on and opens the restart window (*Restart now* or *Later*). **Later** leaves a *Console restart pending* banner with **Restart now** and a way to dismiss it; nothing is restarted until someone restarts the Console, and dismissing the banner says that the change applies the next time the Console restarts.
 - With **Restart now**, the console restarts again; after it reconnects, the sign-in page shows **Sign in with Discord** again, with **Use the admin password instead** underneath. `/api/auth/state` reports `discordOAuthConfigured: true` signed out, and `discordOAuthDisabled: false` to a signed-in session. Signing in with Discord as the owner still works, unchanged.
 

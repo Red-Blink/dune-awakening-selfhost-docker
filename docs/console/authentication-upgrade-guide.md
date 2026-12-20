@@ -543,8 +543,10 @@ has no two-factor enabled (and names the Discord setting to fix it).
   exists for additional owners, documented in `.env.example`).
 - **Changing someone's Discord role takes effect at their next sign-in.** A
   person you demote keeps their current session until it expires or they sign
-  out. Restarting the console does **not** end sessions: they are kept across
-  restarts.
+  out. Whether a restart ends a session depends on the build: password sessions
+  are kept across restarts unless the build moves the security generation at each
+  start (then every session ends), and Discord sessions end at a restart because
+  their Discord token is held in memory only.
 - **Upgrading from an earlier build that already had Discord sign-in:** your
   existing owner list and bootstrap setting keep working unchanged. Because
   the console now reads roles, Discord asks each person to authorize the
