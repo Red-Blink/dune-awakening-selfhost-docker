@@ -1,5 +1,5 @@
-// Host-network diagnostics: addresses are for admins only; a Player (and a
-// Moderator) get ports and protocols.
+// Host-network diagnostics: addresses are for the Owner only; a Player, a
+// Moderator and an Admin get ports and protocols.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -60,8 +60,8 @@ async function infra(route, tier, stdout) {
 
 const hasIPv4 = (text) => /\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(text);
 
-test("player and moderator see ports and protocols only, never an address", async () => {
-  for (const tier of ["player", "moderator"]) {
+test("player, moderator and admin see ports and protocols only, never an address", async () => {
+  for (const tier of ["player", "moderator", "admin"]) {
     const out = await infra("ports", tier, PORTS_OUTPUT);
     assert.equal(out.status, 200, tier);
     const text = out.body.result.output;
@@ -74,8 +74,8 @@ test("player and moderator see ports and protocols only, never an address", asyn
   }
 });
 
-test("admin and owner keep the full view", async () => {
-  for (const tier of ["admin", "owner"]) {
+test("only the owner keeps the full view", async () => {
+  for (const tier of ["owner"]) {
     const out = await infra("ports", tier, PORTS_OUTPUT);
     assert.equal(out.status, 200, tier);
     assert.equal(out.body.result.output, PORTS_OUTPUT.slice(0, 4000), tier);
@@ -90,16 +90,16 @@ test("public is still refused, with no output", async () => {
   assert.equal(JSON.stringify(out.body).includes(LAN_IP), false);
 });
 
-test("servers and db output has addresses hidden below admin and kept for admin", async () => {
+test("servers and db output has addresses hidden below owner and kept for owner", async () => {
   const text = `shard-1 up ${LAN_IP}:7778\nshard-2 up fe80::1\nstarted 10:20:30`;
   for (const route of ["servers", "db"]) {
-    for (const tier of ["player", "moderator"]) {
+    for (const tier of ["player", "moderator", "admin"]) {
       const out = await infra(route, tier, text);
       assert.equal(out.status, 200);
       assert.ok(!out.body.result.output.includes(LAN_IP) && !out.body.result.output.includes("fe80"), `${route} ${tier}`);
       assert.ok(out.body.result.output.includes("10:20:30"), "a clock time is not an address");
     }
-    assert.equal((await infra(route, "admin", text)).body.result.output, text);
+    assert.equal((await infra(route, "owner", text)).body.result.output, text);
   }
 });
 
@@ -116,9 +116,9 @@ test("an address smuggled into a label is still stripped", () => {
 });
 
 test("unknown or missing tiers never get the address view", () => {
-  assert.equal(actorMaySeeAddresses("admin"), true);
+  assert.equal(actorMaySeeAddresses("admin"), false);
   assert.equal(actorMaySeeAddresses("owner"), true);
-  for (const tier of ["moderator", "player", "public", "", undefined, "root"]) assert.equal(actorMaySeeAddresses(tier), false, String(tier));
+  for (const tier of ["admin", "moderator", "player", "public", "", undefined, "root"]) assert.equal(actorMaySeeAddresses(tier), false, String(tier));
   assert.equal(hasIPv4(infraOutputForTier("ports", PORTS_OUTPUT, undefined)), false);
 });
 

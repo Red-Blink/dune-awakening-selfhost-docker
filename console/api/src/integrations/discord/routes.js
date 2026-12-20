@@ -52,7 +52,7 @@ async function handleSecureInfraRoute({ key, config, json, res, actor, commandRu
     timeoutMs: op.timeoutMs,
     allowedExitCodes: [0]
   });
-  // Addresses are for admins; below that tier the output is rebuilt (ports)
+  // Addresses are for the owner; below that tier the output is rebuilt (ports)
   // or scrubbed (servers, db) before it is capped and sent.
   const output = infraOutputForTier(op.operation, result.stdout || "", discordActorTier(actor, mapping));
   return json(res, 200, {

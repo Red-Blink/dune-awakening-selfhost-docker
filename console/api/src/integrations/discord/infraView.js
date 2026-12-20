@@ -3,7 +3,7 @@
 // `dune ports` prints the advertised IP, the host's private bind IP and the
 // addresses every listener is bound to. Those internal addresses are for
 // operators; a member only needs to know which ports and protocols the server
-// uses and whether each one is listening. Below ADDRESS_VIEW_MIN_TIER the
+// uses and whether each one is listening. Below ADDRESS_VIEW_MIN_TIER (Owner) the
 // output is rebuilt from an allowlist of two line shapes (port rows and
 // listener results) rather than redacted line by line, so a line shape this
 // file has not seen is dropped, never passed through.
@@ -11,7 +11,7 @@
 import { isIPv6 } from "node:net";
 import { DISCORD_ROLE_TIERS } from "./policy.js";
 
-export const ADDRESS_VIEW_MIN_TIER = "admin";
+export const ADDRESS_VIEW_MIN_TIER = "owner";
 
 const IPV4 = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
 // A run of hex digits and colons is only hidden when it really is an IPv6
@@ -43,7 +43,7 @@ export function portsOutputForTier(output, tier) {
     const listener = LISTENER.exec(line);
     if (listener) listeners.push(`${listener[1]}  ${listener[2].trim()} ${listener[3]} on ${listener[4]} ${listener[5]}`);
   }
-  const lines = ["Ports (server addresses are shown to admins only)"];
+  const lines = ["Ports (server addresses are shown to the owner only)"];
   if (rows.length) lines.push("", "Endpoints:", ...rows);
   if (listeners.length) lines.push("", "Listeners:", ...listeners);
   // Belt and braces: nothing above should hold an address, but if a label ever
