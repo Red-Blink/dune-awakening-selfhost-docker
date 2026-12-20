@@ -22,11 +22,11 @@
 //               URL), with a /prefix; IPv6 in every form, with a zone id and a
 //               /prefix, found anywhere in a run of hex digits and colons.
 //   host names  dotted names, and the host of every URL (user and password,
-//               port and IPv6 brackets included); file:// URLs. The adapter
-//               view hides any dotted name whose last label is letters and not
-//               a file extension. The data view hides a name whose last label
-//               is a TLD: one in TLD_WORDS, any two-letter country code, a
-//               punycode or non-ASCII label (see "The tradeoff" below).
+//               port and IPv6 brackets included); file:// URLs. BOTH views hide
+//               any dotted name whose last label is letters (any script) or
+//               punycode, unless the name is a known file (an extension on the
+//               allow-list), a version, or, in the data view only, the value
+//               of a known name field (see "The tradeoff" below).
 //   contacts    e-mail addresses, found by walking out from each "@".
 //   paths       absolute, relative (./x, ../x, ~/x, a/b/c.log), home, Windows
 //               (with spaces), UNC, quoted, the Console's own directories.
@@ -62,7 +62,9 @@ export const ADAPTER_VIEW = Object.freeze({
   pathName: false,
   strictPaths: true,
   keepLoopback: false,
-  hostnames: "any",
+  gameAssets: false,
+  nameFields: EMPTY,
+  identifiers: false,
   publicHosts: false,
   urlPort: "keep",
   urlRest: "hide",
@@ -80,7 +82,12 @@ export const DATA_VIEW = Object.freeze({
   pathName: true,
   strictPaths: false,
   keepLoopback: true,
-  hostnames: "known",
+  gameAssets: true,
+  // Keys whose string value is a player, guild or character name: the product shows them
+  // to every tier. Only the dotted-name rule is lifted there (see "The tradeoff").
+  nameFields: new Set(["name", "displayname", "charactername", "playername", "guildname", "ownername", "actorname", "leadername",
+    "membername", "username", "charname", "clanname", "nickname"]),
+  identifiers: true,
   publicHosts: true,
   urlPort: "hide",
   urlRest: "keep",
@@ -319,36 +326,51 @@ function scrubIpv6(text, view) {
 const LABEL = "[\\p{L}\\p{N}_-]{1,63}";
 const LAST_LABEL = "[\\p{L}\\p{N}-]{1,63}";
 const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\\.${LAST_LABEL}(?![\\p{L}\\p{N}-])(?!@)`, "giu");
-const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "log", "md", "txt", "yml", "yaml", "sh", "py", "go", "rb",
-  "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
-  "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
-  "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket", "backup", "dump", "sav", "save", "old",
-  "orig", "dat", "data", "xz", "bz2", "rar", "iso", "img", "pdf", "lua", "uasset", "ucas", "utoc", "ddl", "psql", "pgdump", "bson",
-  "cs", "kt", "hs", "ex", "exs", "vb", "hh", "el", "jl"]);
-// THE TRADEOFF (data view). A response body is full of dotted names that are not
-// hosts ("player.id", "config.name", "john.doe", "log.txt"), so the data view
-// cannot hide every dotted name. It hides a name whose LAST label is a top-level
-// domain:
-//   - any label in TLD_WORDS (generic and infrastructure names; add a new one here);
-//   - any country code (COUNTRY_CODES: every ISO 3166 code, plus "uk", "su", "ac" and "eu"; "de", "uk",
-//     "me", "au"), except the codes that are also words field paths and code are made of (CODE_WORDS):
-//     "example.de" is hidden, "player.id" and "x.to" stay when there are only two
-//     labels; with three or more labels ("play.example.id") every country code
-//     counts, because a name that long is rarely a field path;
-//   - a punycode label ("xn--...") or any label with letters outside ASCII.
-// File extensions (FILE_EXTENSIONS) always win over a same-named country code
-// (".md", ".sh", ".py", ".so"): "readme.md" stays, and so does "dune.example.sh".
-// Not hidden, by choice: a three-letter-or-longer last label that is not in
-// TLD_WORDS ("john.doe", "Rifle.Rifle", "config.name"), and file names.
-const TLD_WORDS = new Set(["com", "net", "org", "info", "biz", "edu", "gov", "mil", "int", "io", "gg", "co", "xyz", "cloud", "tech", "eu",
-  "dev", "app", "online", "site", "shop", "club", "blog", "tv", "ai", "local", "internal", "lan", "localdomain", "intranet", "corp", "invalid",
-  "example", "localhost", "arpa"]);
-const COUNTRY_CODES = new Set(("ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bv bw by bz ca cc cd cf cg ch ci ck cl cm cn "
-  + "co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in "
-  + "io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne "
-  + "nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj "
-  + "tk tl tm tn to tr tt tv tw tz ua ug um us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw uk su ac eu").split(" "));
-const CODE_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
+// THE TRADEOFF. Dotted names are the one place where telling a host from anything else
+// is a guess: "mc.example.games", "nas.home", "redis.default.svc" and "dune.us" are hosts,
+// "main.rs" and "Dockerfile.dev" are files, "Sand.Walker.me" is a player. Any list of
+// top-level domains is out of date the day it is written, so there is none. The rule, in
+// BOTH views, is deny by default:
+//   - a dotted name whose LAST label is letters (any script, 2 to 24 of them) or punycode
+//     is HIDDEN, unless it is a known file (the last label is in FILE_EXTENSIONS), a
+//     version ("v1.2.beta": only numbers before the last label), or (data view) the
+//     value of a name field;
+//   - a last label that is also a real top-level domain ("ai", "app", "dev", "example",
+//     "local", "test", "info", "co") is a file only next to a known file name
+//     (FILE_BASENAMES: "Dockerfile.dev", ".env.example", "config.local", "package.info"),
+//     never alone ("mysite.dev", "srv.local" are hidden);
+//   - names with digits or "-" in the last label ("v1.2.3", "x.k8s") are not host names here.
+// What it costs, stated plainly: free text and object keys that carry a name like
+// "Sand.Walker.me", "Foo.app", "Spice.Co", "player.id", "config.name" or "Rifle.Rifle" show
+// "[address hidden]" below the Owner. That is cosmetic; a host that shows is a leak. To keep the
+// product readable, the DATA view lifts only this rule for the value of a name field (NAME
+// fields below: name, displayName, guildName, characterName and the like, by key), and only for a
+// value that is not otherwise an address, a path, a URL or an e-mail address (those are still
+// cut). Game asset paths ("/Game/...", "/Script/...", "/Engine/...": Package.Object) stay in
+// the data view. A name glued to "_" ("p.character_name") is a column or field path, not a
+// host, and stays when it has two labels (data view only; the adapter hides it).
+// Adding a file type: add it to FILE_EXTENSIONS; a word that is also a top-level domain
+// goes to AMBIGUOUS_EXTENSIONS instead.
+const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "jsonc", "log", "md", "mdx", "txt", "yml", "yaml", "sh", "bash", "zsh", "fish", "py", "pyc",
+  "pl", "pm", "go", "rb", "rs", "cc", "cpp", "cxx", "hpp", "hxx", "cs", "kt", "kts", "hs", "ex", "exs", "vb", "hh", "el", "jl", "php", "swift", "scala", "lua", "vue", "svelte",
+  "so", "dylib", "conf", "cfg", "ini", "toml", "properties", "sql", "psql", "pgdump", "ddl", "db", "sqlite", "sqlite3", "wal", "shm", "lock", "pid", "sock",
+  "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "psd", "svg", "html", "htm", "css", "scss", "sass", "less", "xml", "xsd", "xsl", "rss", "csv", "tsv",
+  "tar", "gz", "tgz", "zip", "bz2", "xz", "zst", "rar", "7z", "bak", "env", "exe", "dll", "bin", "map", "min", "java", "class", "jar", "war", "pak", "ps1", "psm1", "psd1",
+  "bat", "cmd", "pem", "key", "crt", "csr", "cer", "tmp", "temp", "out", "err", "diff", "patch", "service", "timer", "socket", "target", "mount", "automount", "slice",
+  "scope", "swap", "path", "backup", "dump", "sav", "save", "old", "orig", "rej", "swp", "dat", "data", "iso", "img", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+  "lua", "uasset", "umap", "ucas", "utoc", "bson", "tf", "tfstate", "hcl", "j2", "tpl", "tmpl", "erb", "ejs", "hbs", "sample", "template", "dist", "default", "defaults",
+  "override", "prod", "production", "development", "staging", "snap", "trace", "dmp", "core", "mp3", "mp4", "mov", "webm", "wav", "ogg", "woff", "woff2", "ttf", "otf", "eot",
+  "whl", "gem", "rpm", "deb", "msi", "dmg", "apk", "ipa", "pkg", "nupkg", "gradle", "mk", "cmake", "proto", "graphql", "gql", "wasm", "ipynb", "rst", "adoc", "tex", "bib"]);
+// Last labels that are files next to a known file name and hosts everywhere else.
+const AMBIGUOUS_EXTENSIONS = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co"]);
+const FILE_BASENAMES = new Set(["dockerfile", "makefile", "env", "config", "configuration", "settings", "appsettings", "application", "docker-compose", "compose",
+  "package", "package-lock", "readme", "license", "changelog", "secrets", "database", "server", "game", "gameusersettings", "engine", "input", "launch", "nginx",
+  "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint", "prettier", "babel", "icon", "logo", "favicon", "image", "banner", "default", "user", "users", "app"]);
+// A column or field path glued to "_" ("item.is_active") that is not a host: two labels in the data view.
+const FIELD_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
+// Game asset paths ("/Game/Items/Rifle.Rifle"): Package.Object, not host names. Data view only.
+const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/[^\\s\"'`<>|,;()\\[\\]{}]{0,1024}";
+const HOSTNAME_OR_ASSET = new RegExp(`(${GAME_ASSET})|${HOSTNAME.source}`, "giu");
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
 const PUBLIC_HOSTS = ["discord.com", "discordapp.com", "discord.gg", "github.com", "githubusercontent.com", "tailscale.com",
@@ -358,11 +380,13 @@ function isPublicHost(host) {
   return PUBLIC_HOSTS.some((name) => host === name || host.endsWith(`.${name}`));
 }
 
-function tldShaped(last, labels) {
-  if (FILE_EXTENSIONS.has(last) || TLD_WORDS.has(last)) return !FILE_EXTENSIONS.has(last);
-  if (last.startsWith("xn--") || /[^\x00-\x7f]/.test(last)) return /^[\p{L}\p{N}-]{2,63}$/u.test(last);
-  if (COUNTRY_CODES.has(last)) return labels >= 3 || !CODE_WORDS.has(last);
-  return false;
+const NOT_A_HOST_LAST = /^\p{L}{2,24}$/u;
+
+// A file name: a known extension, or a top-level-domain word next to a known file name.
+function fileShaped(labels) {
+  const last = labels[labels.length - 1];
+  if (FILE_EXTENSIONS.has(last)) return true;
+  return AMBIGUOUS_EXTENSIONS.has(last) && (FILE_BASENAMES.has(labels[0]) || FILE_BASENAMES.has(labels[labels.length - 2]));
 }
 
 function hostnameHidden(token, view, next) {
@@ -370,17 +394,25 @@ function hostnameHidden(token, view, next) {
   if (view.publicHosts && isPublicHost(lower)) return false;
   const labels = lower.split(".");
   const last = labels[labels.length - 1];
-  if (view.hostnames === "known") {
-    // "item.is_active": a last label that runs on into "_name" is part of an identifier, unless it is a plain TLD word.
-    if (next === "_" && !TLD_WORDS.has(last)) return false;
-    return tldShaped(last, labels.length);
-  }
-  return /^\p{L}{2,24}$/u.test(last) && !FILE_EXTENSIONS.has(last);
+  if (!NOT_A_HOST_LAST.test(last) && !last.startsWith("xn--")) return false;
+  // "v1.2.beta", "1.0.0.final": numbers, then a word, is a version.
+  if (labels.slice(0, -1).every((label) => /^v?[0-9]{1,9}$/.test(label))) return false;
+  // "p.character_name", "item.is_active": a field path that runs on into "_", not a host.
+  if (view.identifiers && next === "_" && (labels.length <= 2 || FIELD_WORDS.has(last))) return false;
+  return !fileShaped(labels);
 }
 
-function scrubHostnames(text, view) {
-  if (!text.includes(".")) return text;
-  return text.replace(HOSTNAME, (token, offset, whole) => (hostnameHidden(token, view, whole[offset + token.length]) ? view.address : token));
+function scrubHostnames(text, view, steps) {
+  if (!text.includes(".") || steps.names) return text;
+  if (!view.gameAssets) {
+    return text.replace(HOSTNAME, (token, offset, whole) => (hostnameHidden(token, view, whole[offset + token.length]) ? view.address : token));
+  }
+  return text.replace(HOSTNAME_OR_ASSET, (token, asset, ...rest) => {
+    if (asset) return token;
+    const offset = rest[0];
+    const whole = rest[1];
+    return hostnameHidden(token, view, whole[offset + token.length]) ? view.address : token;
+  });
 }
 
 // scheme://anything up to a space or quote.
@@ -506,9 +538,11 @@ const UNC_PATH = new RegExp(`(?<![\\w\\\\])\\\\\\\\${WINDOWS_SEG}{1,1024}`, "g")
 // "//nas/share/dir": a share written with forward slashes. "//cdn.example.com" (no share) is a host name, and "// text" a comment.
 const SLASH_UNC = new RegExp(`(?<![\\w/.~:\\\\-])//[^\\s/\\\\"'\`<>|,;()\\[\\]{}]{1,255}/${LAST_SEGMENT}`, "g");
 // "~/dune", "~user/x", "./runtime/x", "../x", and the stack's own relative layout.
-const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console|volumes|pgdata)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
+// After a ":" the path is the part of "host:path" and "user@host:~/dir" (scp, rsync): a "~/", "./" or "../" prefix, or a
+// directory of the stack's layout, right behind a word character, a dot or a "-" and the colon.
+const RELATIVE_PATH = /(?<![\w./~\\-]|::)(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~\\-]|::)(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console|volumes|pgdata)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
 // "relative/path/file.log": segments, then a file name with an extension.
-const FILE_PATH = /(?<![\w./~:\\-])[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
+const FILE_PATH = /(?<![\w./~\\-]|::)[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
 // A quoted path may hold spaces anywhere in it.
 const QUOTED_PATH = /(["'`])(?:\/|~\/|\.{1,2}[/\\]|[A-Za-z]:[\\/]|\\\\)[^"'`\n]{0,512}\1/g;
 
@@ -539,7 +573,7 @@ function scrubPlain(text, view, steps) {
     out = scrubPaths(out, view);
   }
   if (steps.addresses) {
-    out = scrubHostnames(out, view);
+    out = scrubHostnames(out, view, steps);
     out = scrubIpv4(out, view);
   }
   return out;
@@ -570,6 +604,11 @@ function bytesAsText(value) {
     : Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString("utf8");
 }
 
+// A string under a known name field ("displayName", "guild_name"): the dotted-name rule is lifted for it.
+function isNameField(view, key, item) {
+  return view.nameFields.size > 0 && typeof item === "string" && view.nameFields.has(key.toLowerCase().replace(/[_\s-]/g, ""));
+}
+
 // Every string (and key) inside `value`, scrubbed. Arrays and objects are copied
 // only where something changed, so a cached body is never altered. Past
 // MAX_DEPTH the subtree is replaced. Buffers and typed arrays become scrubbed text.
@@ -589,7 +628,7 @@ export function scrubValue(value, view, steps = { addresses: true, details: true
   if (typeof value.toJSON === "function") return scrubValue(value.toJSON(), view, steps, depth + 1);
   const entries = Object.entries(value).filter(([key, item]) => !(view.dropFields.has(key) && typeof item === "string"));
   const dropped = entries.length !== Object.keys(value).length;
-  const pairs = entries.map(([key, item]) => [scrubText(key, view, steps), scrubValue(item, view, steps, depth + 1)]);
+  const pairs = entries.map(([key, item]) => [scrubText(key, view, steps), scrubValue(item, view, isNameField(view, key, item) ? { ...steps, names: true } : steps, depth + 1)]);
   if (!dropped && pairs.every(([key, item], index) => key === entries[index][0] && item === entries[index][1])) return value;
   const copy = {};
   for (const [key, item] of pairs) {
