@@ -12,11 +12,11 @@ import { selectableNamespaces } from "../src/apiKeyScopes.js";
 
 export const STAFF_SURFACES = Object.freeze(["admin", "moderator", "apikey"]);
 
-export async function startStaffConsole() {
+export async function startStaffConsole({ env = {} } = {}) {
   // A `docker` ahead of the real one on the console's PATH, so the log routes have lines to read.
   const binDir = mkdtempSync(join(tmpdir(), "host-view-bin-"));
   plantDockerStub(binDir);
-  const console_ = await startDiscordConsole({ env: { PATH: `${binDir}${delimiter}${process.env.PATH || ""}` } });
+  const console_ = await startDiscordConsole({ env: { PATH: `${binDir}${delimiter}${process.env.PATH || ""}`, ...env } });
   try {
     plantHostFiles(console_.tempDir);
     const login = await fetch(`${console_.base}/api/auth/login`, {

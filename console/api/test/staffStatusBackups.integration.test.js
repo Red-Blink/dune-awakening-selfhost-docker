@@ -53,3 +53,18 @@ test("the status and backups bodies carry no host detail for staff, and the Owne
     await staff.stop();
   }
 });
+
+test("the backups list in mock mode is reduced for staff like the real one", options, async () => {
+  const staff = await startStaffConsole({ env: { ADMIN_MOCK_MODE: "1" } });
+  try {
+    for (const surface of ["admin", "apikey"]) {
+      const { status, text } = await staff.read(surface, "/api/backups");
+      assert.equal(status, 200, text.slice(0, 200));
+      const body = JSON.parse(text);
+      assert.equal(body.stdout, "", `${surface} mock backups kept the command text`);
+      assert.equal(body.stderr, "");
+    }
+  } finally {
+    await staff.stop();
+  }
+});
