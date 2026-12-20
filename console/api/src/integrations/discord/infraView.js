@@ -23,9 +23,11 @@ const H = "[0-9a-f]{1,4}";
 const V4 = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}";
 // Full, compressed, IPv4-mapped and zone-id forms. A clock time (10:20:30) and
 // "host:port" are not IPv6 shapes, so they are left alone. A match that starts
-// with "::" must not follow a word character ("Foo::bar" is not an address).
+// with "::" must not follow a word character, and a hex run that follows a
+// letter counts only when it starts with a digit ("ip2001:db8::1" is an
+// address, "module::run" is not).
 const IPV6 = new RegExp(
-  "(?<![0-9a-f])(?:" + [
+  "(?<![0-9a-f])(?:(?<![a-z_])|(?=[0-9]))(?:" + [
     `(?:${H}:){6}${V4}`,
     `(?<!\\w)::(?:${H}:){0,5}${V4}`,
     `(?:${H}:){1,4}:(?:${H}:){0,2}${V4}`,
@@ -74,12 +76,12 @@ export function stripAddresses(text) {
     .replace(IPV4, "<hidden>");
 }
 
-// Everything below the Owner tier loses addresses, host names and host details
-// (secrets, contact addresses, host paths) from free text; the Owner's text is
-// untouched. Used by every route that returns raw command or log text.
+// Everything below the Owner tier loses addresses and host names from free
+// text; the Owner's text is untouched. Used by every route that returns raw
+// command or log text.
 export function scrubTextForTier(text, tier) {
   const value = String(text ?? "");
-  return actorMaySeeAddresses(tier) && actorMaySeeHostDetails(tier) ? value : stripHostDetails(stripAddresses(value));
+  return actorMaySeeAddresses(tier) ? value : stripAddresses(value);
 }
 
 export function scrubValueForTier(value, tier) {
