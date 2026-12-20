@@ -6433,7 +6433,7 @@ async function baseContainerItemAddRoute(req, res, path) {
     // Spread order matters: the catalog-resolved id must win over whatever
     // templateId the client sent alongside an itemName.
     const resolved = resolveCatalogItem(config.repoRoot, body, { container: true });
-    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId });
+    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId }, config.repoRoot);
     return { ...result, addSafety: safety };
   }, { baseId, placeableId });
 }
@@ -6529,7 +6529,7 @@ async function baseContainerGiveItemRoute(req, res, path) {
     // The locked destination determines the allowed item list and capacity limits.
     const resolved = resolveContainerCatalogItem(config.repoRoot, body);
     const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
-    return duneDb.giveItemToBaseContainer(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume });
+    return duneDb.giveItemToBaseContainer(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume }, config.repoRoot);
   }, { baseId, placeableId });
 }
 
@@ -6559,7 +6559,7 @@ async function baseContainerGiveItemsRoute(req, res, path) {
       const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
       return { ...item, templateId: resolved.itemId, itemVolume };
     });
-    return duneDb.giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items });
+    return duneDb.giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items }, config.repoRoot);
   }, { baseId, placeableId });
 }
 

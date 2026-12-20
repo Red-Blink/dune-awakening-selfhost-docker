@@ -12540,9 +12540,13 @@ async function storageDestination(tx, repoRoot, actorId) {
 // write made in one transaction (resolveOwnedStorageContainer), so a container that changes hands or group in between
 // cannot be written to. What is the base routes' own: the item is checked AFTER the slot count and a volume-capped
 // container needs the item's volume known; a missing stack size means one unit per stack; a fill to capacity needs a
-// measurable capacity.
-async function baseDestination(tx, baseId, placeableId, actionLabel) {
-  const resolved = await resolveOwnedStorageContainer(tx, intParam(baseId, "base id", 1), intParam(placeableId, "container id", 1), actionLabel);
+// measurable capacity. A base with a delete queued is frozen: the route checks that before it opens the write, and the
+// write checks again after its inserts so a delete queued meanwhile rolls it back.
+async function baseDestination(tx, repoRoot, baseId, placeableId, actionLabel) {
+  const baseIdNumber = intParam(baseId, "base id", 1);
+  const resolved = await resolveOwnedStorageContainer(tx, baseIdNumber, intParam(placeableId, "container id", 1), actionLabel);
+  const baseTarget = { kind: "placeable", baseId: baseIdNumber };
+  requireStorageTargetNotQueued(repoRoot, baseIdNumber, baseTarget);
   const inventory = {
     id: resolved.inventory_id,
     max_item_count: Number(resolved.max_item_count) || 0,
@@ -12561,7 +12565,7 @@ async function baseDestination(tx, baseId, placeableId, actionLabel) {
       requireKnownVolumeForCappedContainer(grant.resolvedTemplate, inventory.max_item_volume);
     },
     requireMeasurableFill: true,
-    afterWrite: () => {}
+    afterWrite: () => requireStorageTargetNotQueued(repoRoot, baseIdNumber, baseTarget)
   };
 }
 
@@ -12652,10 +12656,10 @@ export async function giveItemToStorage(db, storageId, request, repoRoot = "") {
 
 // The Bases -> Inventory Give. Ownership is resolved, the row locked and the rows written in one transaction through
 // resolveOwnedStorageContainer, which closes the gap an unlocked ownership check before the write would leave open.
-export async function giveItemToBaseContainer(db, baseId, placeableId, request = {}) {
+export async function giveItemToBaseContainer(db, baseId, placeableId, request = {}, repoRoot = "") {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const grant = prepareGrantItem(request);
-  return db.transaction(async (tx) => writeContainerGrant(tx, "give", grant, await baseDestination(tx, baseId, placeableId, "given to")));
+  return db.transaction(async (tx) => writeContainerGrant(tx, "give", grant, await baseDestination(tx, repoRoot, baseId, placeableId, "given to")));
 }
 
 // quantity 0 is the "fill to capacity" request: no specific amount, distinct from a positive quantity that may need
@@ -12670,7 +12674,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, request) {
 export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId, request = {}) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const grant = prepareGrantItem(request, { minQuantity: 0 });
-  return db.transaction(async (tx) => writeContainerGrant(tx, "fill", grant, await baseDestination(tx, baseId, placeableId, "filled into")));
+  return db.transaction(async (tx) => writeContainerGrant(tx, "fill", grant, await baseDestination(tx, repoRoot, baseId, placeableId, "filled into")));
 }
 
 // The caller holds the inventory row lock. Plan every stack against the same
@@ -12708,7 +12712,7 @@ function planContainerBatch(entries, destination, inventory, occupiedCount, curr
   });
 }
 
-export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items = [] } = {}) {
+export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items = [] } = {}, repoRoot = "") {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   if (!Array.isArray(items) || items.length === 0) throw new Error("At least one item is required");
   if (items.length > 50) throw new Error("Cannot give more than 50 distinct items in a single batch");
@@ -12724,7 +12728,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
 
   return db.transaction(async (tx) => {
     const itemColumns = await columnsFor(tx, "items");
-    const destination = await baseDestination(tx, baseId, placeableId, "given to");
+    const destination = await baseDestination(tx, repoRoot, baseId, placeableId, "given to");
     const { inventory } = destination;
 
     const currentCount = await inventoryRowCount(tx, inventory.id);
@@ -15189,7 +15193,7 @@ export async function deleteBaseContainerItem(db, baseId, placeableId, itemId, {
 export async function addBaseContainerItem(db, baseId, placeableId, {
   itemName = "", itemId = "", templateId = "",
   quantity = 1, quality = 0, augments = [], augmentQuality = 1
-} = {}) {
+} = {}, repoRoot = "") {
   await requireCapability(
     await supportsBaseContainerItemAdd(db),
     "Container item add requires dune.buildings, dune.building_instances, dune.actor_fgl_entities, dune.placeables, dune.inventories and dune.items with insertable item columns."
@@ -15258,7 +15262,6 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       from containers c
       join dune.inventories inv on inv.id = c.inventory_id
       order by c.inventory_id
-      limit 1
       for update of inv`, [target, groups, buildingTypes, typeNames, container]);
 
     const containerRow = found.rows[0];
@@ -15266,6 +15269,14 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     if (containerRow.group_key !== "storage") {
       throw new Error("Items can only be added to Storage containers. Crafting and Refining contents are read-only to protect active jobs.");
     }
+    // One destination, as for Give and Fill: a Storage container that backs two inventories is refused, not written to
+    // at the lower inventory id.
+    if (found.rows.length > 1) {
+      throw new Error(`This container backs ${found.rows.length} separate inventories, which this action does not support yet. Please report this so it can be fixed.`);
+    }
+    // A base with a delete queued is frozen; the route checked before this transaction, so check again here.
+    const baseTarget = { kind: "placeable", baseId: target };
+    requireStorageTargetNotQueued(repoRoot, target, baseTarget);
 
     // A restricted 1.6.0 container refuses the item by hand, so nothing is
     // written; the caller names it in skippedNotAccepted.
@@ -15287,12 +15298,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
 
     requireSafeListedQuantity(containerRow.building_type, resolvedTemplate, requestedQuantity, containerRow.max_item_volume);
 
-    // One inventory, resolved deterministically rather than chosen by the
-    // caller. A placeable can back more than one surviving inventory, but the
-    // only shipped type that does is a refinery, which is off the storage
-    // allowlist above -- so `limit 1` cannot silently pick the wrong one here.
-    // An optional inventoryId parameter is the extension point if that ever
-    // changes; it would need its own membership check against `containers`.
+    // One inventory, resolved deterministically rather than chosen by the caller (two inventories were refused above).
     const inventoryId = containerRow.inventory_id;
     const maxItemCount = Number(containerRow.max_item_count) || 0;
 
@@ -15353,6 +15359,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       returning id, template_id, stack_size, quality_level, position_index, inventory_id`, insert.values);
     const row = inserted.rows[0];
     if (!row) throw new Error("Stored item add did not insert the item into the database.");
+    requireStorageTargetNotQueued(repoRoot, target, baseTarget);
 
     const label = resolvedTemplate || "Item";
     return {

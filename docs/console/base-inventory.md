@@ -480,6 +480,23 @@ panel hidden and the item unselected.
 | Give several items in one call | `POST …/containers/{placeableId}/give-items` | `duneDb.giveMultipleItemsToBaseContainer()` | `GIVE ITEMS TO STORAGE` |
 | Fill with one eligible catalog item | `POST …/containers/{placeableId}/fill-item` | `duneDb.fillItemToBaseContainer()` | `FILL ITEM TO STORAGE` |
 
+**One implementation.** Give, Fill and Add into a container, whether it is picked by base and placeable
+(these routes) or by actor id (the Storage tab, a chest or a vehicle's cargo hold), run the same steps in
+`duneDb.js`: the request is checked once (`prepareGrantItem`: item, quantity, grade, augments, volume), the
+destination is resolved and locked (`baseDestination`, `storageDestination`), and Give and Fill share one write
+(`writeContainerGrant`: refuse or clamp against free slots and remaining volume, split into stacks, claim slots,
+insert). Add keeps its own single-row placement and uses the same checks, volume fit and stats. A player's Give
+uses the same request check and augment stats; a backpack has its own capacity rules and keeps them. Each
+route keeps its own action, confirmation phrase, audit name, rate limit and answer. Two rules differ between the
+two kinds of destination and are kept as they were: the Storage tab checks the item against the allowed-item rules
+before it counts slots, reads a missing stack size as "one row", and does not refuse a fill to capacity for lack of a
+measurable capacity; the base routes count slots first, read a missing stack size as one unit per stack, need a
+volume-capped container to know the item's volume, and refuse a fill to capacity without a measurable capacity.
+
+Every write into a base container re-checks inside its transaction that no delete of the base was queued since the
+route looked, and rolls back if one was (before, only the Storage-tab writes did). Add refuses a container that backs
+more than one inventory, as Give and Fill always have, instead of writing to the lowest inventory id.
+
 **Corrected 2026-08-19** (code-review follow-up, issue #347): these three
 functions used to be `giveItemToStorage()`/`giveMultipleItemsToStorage()`/
 `fillItemToStorage()` — the same functions the standalone Storage tab's own
