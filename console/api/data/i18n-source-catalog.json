@@ -4347,7 +4347,7 @@
     "This claim contains",
     "This connection attempt expired. Try again.",
     "This console could not be told that the attempt ended, so it will end it by itself shortly. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
-    "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
+    "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
     "This console now requires an authenticator app. Scan the code below with an app like Google Authenticator or Authy, then enter the 6-digit code it shows.",
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
     "This container does not accept these items, so they were skipped:",
@@ -33788,7 +33788,7 @@
         "line": 368,
         "nearby": [
           "The hosted bot service could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.",
-          "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
+          "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
           "You cancelled on Discord's consent screen. Try again whenever you're ready.",
           "Discord says you don't own this server. Only the server owner can connect it."
         ]
@@ -68223,7 +68223,7 @@
         "nearby": [
           "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
           "This setup was reset; there was no shared bot token to replace. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
-          "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
+          "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
           "idle"
         ]
       }
@@ -69388,7 +69388,7 @@
         ]
       }
     ],
-    "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.": [
+    "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
         "line": 147,
@@ -69977,7 +69977,7 @@
           "The Discord window was closed before the connection finished.",
           "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
           "The hosted bot service could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.",
-          "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again."
+          "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again."
         ]
       }
     ],
@@ -75457,7 +75457,7 @@
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
         "line": 622,
         "nearby": [
-          "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
+          "This console could not be told that the attempt ended. It ends the attempt by itself within 41 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
           "idle",
           "Discord says you don't own this server. Only the server owner can connect it.",
           "This connection attempt expired. Try again."
