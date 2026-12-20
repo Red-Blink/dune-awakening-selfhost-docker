@@ -542,3 +542,28 @@ test("confirmForWrite: a sweep that saw a denial earlier is not graced by a late
   r.fetchIdentity = async () => { throw rateLimited(1000); };
   assert.equal((await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "moderator" })).ok, false);
 });
+
+// #1784 review: a 429 on the member-roles call arrives as an identity with roleLookupFailed, not as a
+// thrown error. It must still set the retry time, so neither sweeps nor writes ask Discord again early.
+test("confirmForWrite: a rate-limited member-roles lookup honours retry-after like a rate-limited identity call", async () => {
+  const { rev, r, advance } = rig({ sessionTier: "owner" });
+  advance(8000);
+  let calls = 0;
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1", roleLookupFailed: true, roleLookupRateLimited: true, roleLookupRetryAfterMs: 20000 }; };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
+  advance(6000);
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
+  await rev.sweep();
+  assert.equal(calls, 1, "no further Discord request inside retry-after");
+  advance(20000);
+  r.fetchIdentity = async () => { calls += 1; return { userId: "u1" }; };
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true });
+  assert.equal(calls, 2);
+});
+
+test("confirmForWrite: a rate-limited member-roles lookup past the grace window is refused with the rate-limit cause", async () => {
+  const { rev, r, advance } = rig({ sessionTier: "owner" });
+  advance(70000);
+  r.fetchIdentity = async () => ({ userId: "u1", roleLookupFailed: true, roleLookupRateLimited: true, roleLookupRetryAfterMs: 2000 });
+  assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: false, reason: "unconfirmed", cause: "discord_rate_limited" });
+});
