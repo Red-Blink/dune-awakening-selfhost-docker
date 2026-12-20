@@ -22,7 +22,11 @@
 //               URL), with a /prefix; IPv6 in every form, with a zone id and a
 //               /prefix, found anywhere in a run of hex digits and colons.
 //   host names  dotted names, and the host of every URL (user and password,
-//               port and IPv6 brackets included); file:// URLs.
+//               port and IPv6 brackets included); file:// URLs. BOTH views hide
+//               any dotted name whose last label is letters (any script) or
+//               punycode, unless the name is a known file (an extension on the
+//               allow-list), a version, or, in the data view only, the value
+//               of a known name field (see "The tradeoff" below).
 //   contacts    e-mail addresses, found by walking out from each "@".
 //   paths       absolute, relative (./x, ../x, ~/x, a/b/c.log), home, Windows
 //               (with spaces), UNC, quoted, the Console's own directories.
@@ -58,7 +62,9 @@ export const ADAPTER_VIEW = Object.freeze({
   pathName: false,
   strictPaths: true,
   keepLoopback: false,
-  hostnames: "any",
+  gameAssets: false,
+  nameFields: EMPTY,
+  identifiers: false,
   publicHosts: false,
   urlPort: "keep",
   urlRest: "hide",
@@ -76,7 +82,12 @@ export const DATA_VIEW = Object.freeze({
   pathName: true,
   strictPaths: false,
   keepLoopback: true,
-  hostnames: "known",
+  gameAssets: true,
+  // Keys whose string value is a player, guild or character name: the product shows them
+  // to every tier. Only the dotted-name rule is lifted there (see "The tradeoff").
+  nameFields: new Set(["name", "displayname", "charactername", "playername", "guildname", "ownername", "actorname", "leadername",
+    "membername", "username", "charname", "clanname", "nickname"]),
+  identifiers: true,
   publicHosts: true,
   urlPort: "hide",
   urlRest: "keep",
@@ -139,16 +150,28 @@ const PART = "(?:0[xX][0-9a-fA-F]{1,8}|[0-9]{1,10})";
 const IPV4 = new RegExp(`(?<![0-9.])${PART}(?:\\.${PART}){3}(?![0-9]|\\.[0-9])(?:/(?:3[0-2]|[12]?[0-9])(?![0-9]))?`, "g");
 // A whole address written as one number, only where the text says it is an address.
 const IPV4_INTEGER = /(?<![A-Za-z0-9_])(ip|addr|address|host|bind|listen|server)(\s{0,3}[:=]\s{0,3}|\s{1,3})(0[xX][0-9a-fA-F]{1,8}|[0-9]{8,10})(?![0-9A-Za-z.])/gi;
-// A version string reads like an address ("v1.2.3.4", "version 1.2.3.4"); only
-// those two spellings are exempt, and never an address in a private range.
-const VERSION_BEFORE = /(?:^|[^A-Za-z0-9])(?:[vV]|(?:version|ver|release)(?:\s|\s?[:=]\s?))$/i;
+// A version string reads like an address ("v1.2.3.4"); only that spelling, an
+// explicit "v" right before the number, is exempt, never an address in a private
+// range, and never one whose first part is above 99: a version's major number is
+// small, a public address ("v203.0.113.9") is not. The words "version", "ver" and
+// "release" are not a label: "release: 51.38.1.1" is a public address, and a
+// version written after a word ("version 5.15.0.1") is hidden, which is cosmetic.
+// The tradeoff: "v34.1.2.3" is a version here and could be an address.
+const VERSION_BEFORE = /(?:^|[^A-Za-z0-9])[vV]$/;
 
-// True when the text just before `offset` is a version label. A window that
-// starts inside a word never counts ("xversion 1.2.3.4" is not "version").
+// True when the text just before `offset` is a "v". A window that starts inside
+// a word never counts ("dev1.2.3.4" is not "v1.2.3.4").
 function versionLabelBefore(whole, offset) {
-  const from = Math.max(0, offset - 16);
+  const from = Math.max(0, offset - 2);
   return VERSION_BEFORE.test((from === 0 ? "" : " ") + whole.slice(from, offset));
 }
+
+// Three-part private forms ("192.168.1", "172.16.5", "169.254.7"): a resolver reads
+// the last part as the low 16 bits. The 10/8 form ("10.1.2") reads as a version
+// and is left alone, and a version label spares none of these.
+const IPV4_SHORT = /(?<![0-9.])(?:192\.168|169\.254|172\.(?:1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}(?![0-9]|\.[0-9])/g;
+// "127.1" and "127.0.1" are loopback, but a bare "127.5" is a number: only after an address word.
+const IPV4_SHORT_LOOPBACK = /(?<![A-Za-z0-9_])(ip|addr|address|host|bind|listen|server)(\s{0,3}[:=]\s{0,3}|\s{1,3})(127\.[0-9]{1,3}(?:\.[0-9]{1,3})?)(?![0-9A-Za-z.])/gi;
 
 function partValue(part) {
   if (/^0[xX]/.test(part)) return parseInt(part, 16);
@@ -182,10 +205,12 @@ function scrubIpv4(text, view) {
     const values = ipv4Values(parts);
     if (!plain && !values) return match;
     if (view.keepLoopback && values && ordinaryIpv4(values)) return match;
-    if (plain && slash < 0 && values && !privateOrLocal(values) && parts.every((part) => !/^0[0-9]/.test(part))
+    if (plain && slash < 0 && values && !privateOrLocal(values) && values[0] <= 99 && parts.every((part) => !/^0[0-9]/.test(part))
       && versionLabelBefore(whole, offset)) return match;
     return view.address;
   });
+  out = out.replace(IPV4_SHORT, view.address);
+  out = out.replace(IPV4_SHORT_LOOPBACK, (match, word, separator, short) => (view.keepLoopback ? match : `${word}${separator}${view.address}`));
   if (/(?:ip|addr|address|host|bind|listen|server)/i.test(out)) {
     out = out.replace(IPV4_INTEGER, (match, word, separator, number) => (partValue(number) <= 0xFFFFFFFF
       ? `${word}${separator}${view.address}` : match));
@@ -296,18 +321,87 @@ function scrubIpv6(text, view) {
 
 // A dotted host name (db.internal.example.com). File names and versions are not
 // host names: the last label must be letters and not a common file extension,
-// and a name followed by "@" is the local part of a contact address.
-const LABEL = "[a-z0-9-]{1,63}";
-const HOSTNAME = new RegExp(`(?<![\\w@./-])${LABEL}(?:\\.${LABEL}){1,10}(?![a-z0-9-])(?!@)`, "gi");
-const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "log", "md", "txt", "yml", "yaml", "sh", "py", "go", "rb",
-  "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
-  "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
-  "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket", "backup", "dump", "sav", "save", "old",
-  "orig", "dat", "data", "xz", "bz2", "rar", "iso", "img", "pdf", "lua", "uasset", "ucas", "utoc", "ddl", "psql", "pgdump", "bson"]);
-// The data view hides a dotted name only when its last label is one of these: a
-// response body is full of dotted names that are not hosts ("player.id").
-const HOST_SUFFIXES = new Set(["com", "net", "org", "io", "gg", "co", "edu", "gov", "mil", "xyz", "cloud", "tech", "eu",
-  "local", "internal", "lan", "localdomain", "intranet", "corp", "invalid", "example", "localhost", "arpa"]);
+// and a name followed by "@" is the local part of a contact address. Labels are
+// letters (any script), digits, "-" and, except in the last one, "_" ("my_host",
+// "_dmarc"); a name is found after ".", "/", "*" or "=" too ("*.example.org",
+// "//cdn.example.com", "Domain=.example.com"), but not inside a longer word.
+const LABEL = "[\\p{L}\\p{N}_-]{1,63}";
+const LAST_LABEL = "[\\p{L}\\p{N}-]{1,63}";
+const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\\.${LAST_LABEL}(?![\\p{L}\\p{N}-])(?!@)`, "giu");
+// THE TRADEOFF. Dotted names are the one place where telling a host from anything else
+// is a guess: "mc.example.games", "nas.home", "redis.default.svc" and "dune.us" are hosts,
+// "main.rs" and "Dockerfile.dev" are files, "Sand.Walker.me" is a player. Any list of
+// top-level domains is out of date the day it is written, so there is none. The rule, in
+// BOTH views, is deny by default:
+//   - a dotted name whose LAST label is letters (any script, 2 to 24 of them) or punycode
+//     is HIDDEN, unless it is a known file (the last label is in FILE_EXTENSIONS), a
+//     version ("v1.2.beta": at least two numbers, then a release word such as beta or
+//     final; "163.com" and "360.cn" are hosts), or (data view) the value of a name field;
+//   - a last label that is a host suffix in daily use or names an environment ("ai", "app", "dev", "example",
+//     "local", "test", "info", "co", "default", "production", "staging", "development", "core"...) is a file only
+//     as one of the FULL names listed in FILE_FULL_NAMES ("Dockerfile.dev", ".env.example", "config.local",
+//     "package.info", ".env.production", "docker-compose.override"): "backup-nas.local", "main-pc.local",
+//     "build1.dev", "deploy.dev", "redis.default" and "db.production" are hosts, whatever the first word is;
+//   - a last label that is a file type and also a top-level domain ("pl", "rs", "md", "sh", "py", "cc", "so", "zip",
+//     "mov", "tf", "mk", "pm", "properties", "pid", "map", "java", "data"...) is a file only as "name.ext" with a
+//     known file name ("main.rs", "run.sh", "backup.zip"), or for zip, save and data a known stem with a date or a
+//     number ("backup-2026-12-01.zip", "save_3.zip"); never alone ("mc.example.pl", "play.md", "nas.sh", "box.zip"
+//     are hidden). The cost: "notes.md" or "nas.sh" in free text shows "[address hidden]" below the Owner;
+//     a host that shows is a leak;
+//   - names with digits or "-" in the last label ("v1.2.3", "x.k8s") are not host names here.
+// What it costs, stated plainly: free text and object keys that carry a name like
+// "Sand.Walker.me", "Foo.app", "Spice.Co", "player.id", "config.name" or "Rifle.Rifle" show
+// "[address hidden]" below the Owner. That is cosmetic; a host that shows is a leak. To keep the
+// product readable, the DATA view lifts only this rule for the value of a name field (NAME
+// fields below: name, displayName, guildName, characterName and the like, by key), and only for a
+// value that is not otherwise an address, a path, a URL or an e-mail address (those are still
+// cut). Game asset paths ("/Game/...", "/Script/...", "/Engine/...": Package.Object) stay in
+// the data view. A name glued to "_" is a column or field path, not a host, when its last label is a
+// field word ("item.is_active") or its first is a one-letter table alias ("p.character_name"); "db.corp_net"
+// is hidden (data view only; the adapter hides all of them). A game asset ends at ":" and "=".
+// Adding a file type: add it to FILE_EXTENSIONS; a word that is also a top-level domain
+// (check the IANA list) goes to FILE_TYPE_TLDS instead (or HOST_SUFFIXES for a host suffix), and its usual file names to FILE_BASENAMES.
+const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "jsonc", "log", "mdx", "txt", "yml", "yaml", "bash", "zsh", "pyc", "go", "rb", "cpp",
+  "cxx", "hpp", "hxx", "cs", "kt", "kts", "hs", "ex", "exs", "vb", "hh", "el", "jl", "php", "swift", "scala", "lua", "vue", "svelte", "dylib", "conf", "cfg", "ini",
+  "toml", "sql", "psql", "pgdump", "ddl", "db", "sqlite", "sqlite3", "wal", "shm", "lock", "sock", "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "psd", "svg",
+  "html", "htm", "css", "scss", "sass", "less", "xml", "xsd", "xsl", "rss", "csv", "tsv", "tar", "gz", "tgz", "bz2", "xz", "zst", "rar", "7z", "bak", "env", "exe",
+  "dll", "bin", "min", "class", "jar", "war", "pak", "ps1", "psm1", "psd1", "bat", "cmd", "pem", "key", "crt", "csr", "cer", "tmp", "temp", "out", "err", "diff",
+  "patch", "service", "timer", "socket", "mount", "automount", "slice", "scope", "swap", "path", "backup", "dump", "sav", "old", "orig", "rej", "swp", "dat", "iso",
+  "img", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "uasset", "umap", "ucas", "utoc", "bson", "tfstate", "hcl", "j2", "tpl", "tmpl", "erb", "ejs", "hbs",
+  "sample", "template", "dist", "snap", "trace", "dmp", "mp3", "mp4", "webm", "wav",
+  "ogg", "woff", "woff2", "ttf", "otf", "eot", "whl", "gem", "rpm", "deb", "msi", "dmg", "apk", "ipa", "pkg", "nupkg", "gradle", "cmake", "proto", "graphql", "gql",
+  "wasm", "ipynb", "rst", "adoc", "tex", "bib"]);
+// Two kinds of last label are not a file by themselves.
+//   HOST_SUFFIXES: words a host ends in every day (local, dev, app, ai, co, info, test, example) and words that name an
+//   environment or a namespace ("redis.default", "db.production", "app.staging", "svc.core"). Only a full name listed in
+//   FILE_FULL_NAMES is a file: a generic first word ("backup", "main", "build", "deploy") does not make "backup-nas.local",
+//   "main-pc.local", "build1.dev" or "deploy.dev" a file.
+//   FILE_TYPE_TLDS: file types that are also top-level domains (pl, rs, md, sh, zip, cc, py, so, mov, tf, mk, pm...):
+//   a file next to a known file name ("main.rs", "run.sh"), or a known stem and a date or number for an archive
+//   ("backup-2026-12-01.zip", "save_3.zip"), and a host everywhere else.
+const HOST_SUFFIXES = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co", "default", "defaults", "override", "production", "development",
+  "staging", "core"]);
+const FILE_TYPE_TLDS = new Set(["md", "sh", "fish", "py", "pl", "pm", "rs", "cc", "so", "properties", "pid", "zip", "map", "java", "target", "save", "data", "tf",
+  "prod", "mov", "mk"]);
+const FILE_BASENAMES = new Set(["dockerfile", "makefile", "env", "config", "configuration", "settings", "appsettings", "application", "docker-compose", "compose",
+  "package", "package-lock", "readme", "license", "changelog", "secrets", "gameusersettings", "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint",
+  "prettier", "babel", "icon", "logo", "favicon", "main", "lib", "mod", "build", "index", "setup", "run", "start", "stop", "restart", "install", "uninstall",
+  "update", "upgrade", "deploy", "entrypoint", "init", "boot", "backup", "restore", "save", "saves", "world", "dump", "snapshot", "release", "script", "bundle",
+  "manifest", "contributing", "security", "notice", "authors", "user-engine"]);
+// Full names (two labels) that are files although the last label is a host suffix. A name not listed here is a host.
+const FILE_FULL_NAMES = new Set([
+  ...["dockerfile", "docker-compose", "compose", "env", "config", "settings", "appsettings", "secrets", "caddyfile", "gameusersettings", "application"]
+    .flatMap((name) => ["example", "local", "dev", "test"].map((suffix) => `${name}.${suffix}`)),
+  ...["env", "config", "settings", "appsettings", "application", "docker-compose", "compose", "secrets", "gameusersettings"]
+    .flatMap((name) => ["default", "defaults", "override", "production", "development", "staging"].map((suffix) => `${name}.${suffix}`)),
+  "package.info", "icon.ai", "logo.ai", "favicon.ai"
+]);
+// A column or field path glued to "_" that is not a host (data view): a field word as the last label ("item.is_active"),
+// or a one-letter table alias ("p.character_name"). "db.corp_net" is neither: it is hidden.
+const FIELD_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
+// Game asset paths ("/Game/Items/Rifle.Rifle"): Package.Object, not host names. Data view only.
+const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/(?![^\\s\"'`<>|,;:=()\\[\\]{}]{0,1024}\\.\\.)[^\\s\"'`<>|,;:=()\\[\\]{}]{0,1024}";
+const HOSTNAME_OR_ASSET = new RegExp(`(${GAME_ASSET})|${HOSTNAME.source}`, "giu");
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
 const PUBLIC_HOSTS = ["discord.com", "discordapp.com", "discord.gg", "github.com", "githubusercontent.com", "tailscale.com",
@@ -317,17 +411,62 @@ function isPublicHost(host) {
   return PUBLIC_HOSTS.some((name) => host === name || host.endsWith(`.${name}`));
 }
 
-function hostnameHidden(token, view) {
-  const lower = token.toLowerCase();
-  if (view.publicHosts && isPublicHost(lower)) return false;
-  const last = lower.slice(lower.lastIndexOf(".") + 1);
-  if (view.hostnames === "known") return HOST_SUFFIXES.has(last);
-  return /^[a-z]{2,24}$/.test(last) && !FILE_EXTENSIONS.has(last);
+const NOT_A_HOST_LAST = /^\p{L}{2,24}$/u;
+
+// A known file name, as it is written ("backup", "main"), or for an archive a known stem with a date or a number
+// ("backup-2026-12-01", "backup20261201", "save_3"). Anything else after the stem ("backup-nas", "main-pc", "build1")
+// is a name somebody chose, and a host looks like that.
+const ARCHIVE_LABEL = /^([a-z][a-z-]{0,30}?)[-_]?([0-9]{1,8}(?:[-_][0-9]{1,8}){0,5})$/;
+const ARCHIVE_LAST = new Set(["zip", "save", "data"]);
+function knownBasename(label, last) {
+  if (FILE_BASENAMES.has(label)) return true;
+  if (!ARCHIVE_LAST.has(last)) return false;
+  const match = ARCHIVE_LABEL.exec(label);
+  return match !== null && FILE_BASENAMES.has(match[1]);
 }
 
-function scrubHostnames(text, view) {
-  if (!text.includes(".")) return text;
-  return text.replace(HOSTNAME, (token) => (hostnameHidden(token, view) ? view.address : token));
+// A file name: a known extension, a listed full name, or a file-type word that is also a top-level domain right after a
+// known file name (two labels only). Words a host is often called ("server", "game", "app", "test", "user") are not file names here.
+function fileShaped(labels) {
+  const last = labels[labels.length - 1];
+  if (FILE_EXTENSIONS.has(last)) return true;
+  // Only "name.ext": with three labels or more it is a host ("app.example.dev", "backup.nas.zip").
+  if (labels.length !== 2) return false;
+  if (HOST_SUFFIXES.has(last)) return FILE_FULL_NAMES.has(labels.join("."));
+  return FILE_TYPE_TLDS.has(last) && knownBasename(labels[0], last);
+}
+
+// "v1.2.beta", "1.0.0.final": at least two numbers, then one release word. A single number in front
+// is a host ("163.com", "360.cn", "1688.com"), and so is any other last label.
+const RELEASE_WORDS = new Set(["alpha", "beta", "rc", "final", "snapshot", "stable", "preview", "nightly", "canary", "pre", "release", "ga"]);
+function versionShaped(labels) {
+  const numbers = labels.slice(0, -1);
+  return numbers.length >= 2 && numbers.every((label) => /^v?[0-9]{1,9}$/.test(label)) && RELEASE_WORDS.has(labels[labels.length - 1]);
+}
+
+function hostnameHidden(token, view, next) {
+  const lower = token.toLowerCase();
+  if (view.publicHosts && isPublicHost(lower)) return false;
+  const labels = lower.split(".");
+  const last = labels[labels.length - 1];
+  if (!NOT_A_HOST_LAST.test(last) && !last.startsWith("xn--")) return false;
+  if (versionShaped(labels)) return false;
+  // "p.character_name", "item.is_active": a field path that runs on into "_", not a host.
+  if (view.identifiers && next === "_" && (FIELD_WORDS.has(last) || (labels.length === 2 && labels[0].length === 1))) return false;
+  return !fileShaped(labels);
+}
+
+function scrubHostnames(text, view, steps) {
+  if (!text.includes(".") || steps.names) return text;
+  if (!view.gameAssets) {
+    return text.replace(HOSTNAME, (token, offset, whole) => (hostnameHidden(token, view, whole[offset + token.length]) ? view.address : token));
+  }
+  return text.replace(HOSTNAME_OR_ASSET, (token, asset, ...rest) => {
+    if (asset) return token;
+    const offset = rest[0];
+    const whole = rest[1];
+    return hostnameHidden(token, view, whole[offset + token.length]) ? view.address : token;
+  });
 }
 
 // scheme://anything up to a space or quote.
@@ -359,20 +498,29 @@ function splitAuthority(rest) {
 // put a name or a verb there; the data view, which keeps the rest of a URL, leaves those alone.
 const NETWORK_SCHEMES = new Set(["http", "https", "ws", "wss", "ftp", "ftps", "sftp", "ssh", "git", "smb", "ldap", "ldaps", "rtsp", "rtmp",
   "tcp", "udp", "postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis", "rediss", "amqp", "amqps", "nats", "kafka", "mqtt", "mqtts",
-  "jdbc", "file", "telnet", "vnc", "rdp"]);
+  "jdbc", "file", "telnet", "vnc", "rdp", "grpc", "grpcs", "imap", "imaps", "pop3", "pop3s", "smtp", "smtps", "nfs", "cifs", "ntp", "syslog",
+  "dns", "rsync", "scp", "zmq", "etcd", "consul", "couchdb", "memcached", "clickhouse", "influx", "cassandra", "tls", "ssl", "quic", "h2"]);
+// Any other scheme with a numeric port in its authority ("custom://worker-3:9000/x") names a network host too.
+const PORT_AUTHORITY = /^(?:[^@/?#\s]*@)?(?:\[[^\]]{1,64}\]|[^@/?#\s:]{1,255}):[0-9]{1,5}(?=[/?#]|$)/;
 
 function scrubUrl(url, view, steps) {
   const separator = url.indexOf("://");
   const scheme = url.slice(0, separator + 3);
   const rest = url.slice(separator + 3);
-  if (view.urlRest === "keep" && !NETWORK_SCHEMES.has(scheme.slice(0, -3).toLowerCase())) {
+  if (view.urlRest === "keep" && !NETWORK_SCHEMES.has(scheme.slice(0, -3).toLowerCase()) && !PORT_AUTHORITY.test(rest)) {
     return `${scheme}${scrubPlain(rest, view, { details: steps.details, addresses: steps.addresses })}`;
   }
   if (steps.details && view.urlRest === "hide") return `${scheme}${view.address}`;
   if (!steps.addresses) return url;
   const { host, port, userinfo, tail } = splitAuthority(rest);
   const secrets = steps.details && view.secrets;
-  if (host && !userinfo && ((view.publicHosts && isPublicHost(host.toLowerCase())) || MARKERS.has(host))) return secrets ? redact(url) : url;
+  if (host && !userinfo && MARKERS.has(host)) return secrets ? redact(url) : url;
+  if (host && !userinfo && view.publicHosts && isPublicHost(host.toLowerCase())) {
+    // The host is the Console's own link target and stays; the query and the fragment are text like any other.
+    const cut = tail.search(/[?#]/);
+    const kept = cut < 0 ? url : url.slice(0, url.length - tail.length + cut) + scrubPlain(tail.slice(cut), view, steps);
+    return secrets ? redact(kept) : kept;
+  }
   // A file: URL names a path on the host: it is cut like any other path.
   const file = scheme.toLowerCase() === "file://";
   let keptTail = scrubPlain(tail, view, { details: file && steps.details, addresses: true });
@@ -427,11 +575,12 @@ const SEG_STOP = "\\s\"'`<>|,;()\\[\\]{}";
 const INNER_SEGMENT = `[^/\\\\\\n\\r"'\`<>|;()\\[\\]{}]{0,120}[^/\\\\${SEG_STOP}]`;
 const LAST_SEGMENT = `[^${SEG_STOP}]{0,1024}`;
 // Web paths of the console and game asset paths are not host paths (data view).
-const NOT_HOST_PATH = "(?!(?:api|assets|auth|static|addon-test-preview|Game|Script|Engine)(?:/|$))";
+// A game asset path with a ".." anywhere in it is not one: "/Game/../home/x" walks out of the game folder.
+const NOT_HOST_PATH = `(?!(?:api|assets|auth|static|addon-test-preview)(?:/|$))(?!(?:Game|Script|Engine)(?:/|$)(?![^${SEG_STOP}]{0,1024}\\.\\.))`;
 // Roots that are host paths even as a single segment ("/dune", "/proc").
 const SINGLE_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage|dune|backup|backups|app|proc|sys|dev|bin|sbin|lib|lib64|boot|snap|nix|workspace|work|code|runtime|docker|games|steam|secrets|scripts";
 const POSIX_PATH = new RegExp(
-  `(?<![\\w.~:/\\\\$%-])(?:/(?:${SINGLE_ROOTS})(?![\\w-])(?:/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})?|/${NOT_HOST_PATH}[^/\\\\${SEG_STOP}]{1,255}/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})`,
+  `(?<![\\w.~/\\\\$%-])(?:/(?:${SINGLE_ROOTS})(?![\\w-])(?:/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})?|/${NOT_HOST_PATH}[^/\\\\${SEG_STOP}]{1,255}/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})`,
   "g"
 );
 // Adapter replies: any "/x" is a host path, and a path continues across single
@@ -447,10 +596,14 @@ const WINDOWS_PATH = new RegExp(`(?<![\\w])[A-Za-z]:[\\\\/](?:(?:${INNER_SEGMENT
 const WINDOWS_SEG = "[^\\s\"'`<>|*?,;:()\\[\\]{}]";
 const WINDOWS_RELATIVE = new RegExp(`(?<![\\w\\\\/])(?:\\.{1,2}|~)\\\\${WINDOWS_SEG}{1,1024}`, "g");
 const UNC_PATH = new RegExp(`(?<![\\w\\\\])\\\\\\\\${WINDOWS_SEG}{1,1024}`, "g");
+// "//nas/share/dir": a share written with forward slashes. "//cdn.example.com" (no share) is a host name, and "// text" a comment.
+const SLASH_UNC = new RegExp(`(?<![\\w/.~:\\\\-])//[^\\s/\\\\"'\`<>|,;()\\[\\]{}]{1,255}/${LAST_SEGMENT}`, "g");
 // "~/dune", "~user/x", "./runtime/x", "../x", and the stack's own relative layout.
-const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
+// After a ":" the path is the part of "host:path" and "user@host:~/dir" (scp, rsync): a "~/", "./" or "../" prefix, or a
+// directory of the stack's layout, right behind a word character, a dot or a "-" and the colon.
+const RELATIVE_PATH = /(?<![\w./~\\-]|::)(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~\\-]|::)(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console|volumes|pgdata)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
 // "relative/path/file.log": segments, then a file name with an extension.
-const FILE_PATH = /(?<![\w./~:\\-])[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
+const FILE_PATH = /(?<![\w./~\\-]|::)[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
 // A quoted path may hold spaces anywhere in it.
 const QUOTED_PATH = /(["'`])(?:\/|~\/|\.{1,2}[/\\]|[A-Za-z]:[\\/]|\\\\)[^"'`\n]{0,512}\1/g;
 
@@ -460,7 +613,7 @@ function scrubPaths(text, view) {
   let out = text;
   // Adapter replies: a quoted path may hold spaces anywhere, and every "/x" is a path.
   if (view.strictPaths) out = out.replace(QUOTED_PATH, (match) => `${match[0]}${pathText(match.slice(1, -1), view)}${match[0]}`);
-  out = out.replace(UNC_PATH, sub).replace(WINDOWS_PATH, sub).replace(WINDOWS_RELATIVE, sub);
+  out = out.replace(UNC_PATH, sub).replace(SLASH_UNC, sub).replace(WINDOWS_PATH, sub).replace(WINDOWS_RELATIVE, sub);
   if (view.strictPaths) out = out.replace(STRICT_RELATIVE, sub).replace(STRICT_ABSOLUTE, sub);
   return out.replace(POSIX_PATH, sub).replace(RELATIVE_PATH, sub).replace(FILE_PATH, sub);
 }
@@ -481,7 +634,7 @@ function scrubPlain(text, view, steps) {
     out = scrubPaths(out, view);
   }
   if (steps.addresses) {
-    out = scrubHostnames(out, view);
+    out = scrubHostnames(out, view, steps);
     out = scrubIpv4(out, view);
   }
   return out;
@@ -512,6 +665,11 @@ function bytesAsText(value) {
     : Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString("utf8");
 }
 
+// A string under a known name field ("displayName", "guild_name"): the dotted-name rule is lifted for it.
+function isNameField(view, key, item) {
+  return view.nameFields.size > 0 && typeof item === "string" && view.nameFields.has(key.toLowerCase().replace(/[_\s-]/g, ""));
+}
+
 // Every string (and key) inside `value`, scrubbed. Arrays and objects are copied
 // only where something changed, so a cached body is never altered. Past
 // MAX_DEPTH the subtree is replaced. Buffers and typed arrays become scrubbed text.
@@ -531,7 +689,7 @@ export function scrubValue(value, view, steps = { addresses: true, details: true
   if (typeof value.toJSON === "function") return scrubValue(value.toJSON(), view, steps, depth + 1);
   const entries = Object.entries(value).filter(([key, item]) => !(view.dropFields.has(key) && typeof item === "string"));
   const dropped = entries.length !== Object.keys(value).length;
-  const pairs = entries.map(([key, item]) => [scrubText(key, view, steps), scrubValue(item, view, steps, depth + 1)]);
+  const pairs = entries.map(([key, item]) => [scrubText(key, view, steps), scrubValue(item, view, isNameField(view, key, item) ? { ...steps, names: true } : steps, depth + 1)]);
   if (!dropped && pairs.every(([key, item], index) => key === entries[index][0] && item === entries[index][1])) return value;
   const copy = {};
   for (const [key, item] of pairs) {
@@ -569,9 +727,10 @@ export const scrubHostValue = (value) => scrubValue(value, DATA_VIEW, BOTH);
 // The response choke scrubs every body for everyone but the Owner's browser session, and an
 // adapter reply carries no session. A reply built for an Owner ACTOR is marked here by the one
 // place that knows the actor's tier (the adapter route handler); the choke passes a marked body
-// as it is. The mark is a symbol on the top-level object, so it is not part of the JSON text and
-// no client can send it: anything unmarked is scrubbed as a non-Owner body.
-export const OWNER_ACTOR_VIEW = Symbol.for("host-view: owner-actor");
+// as it is. The mark is a private symbol (not Symbol.for, not exported) on the top-level object,
+// so it is not part of the JSON text and no client or other module can name it: anything
+// unmarked is scrubbed as a non-Owner body.
+const OWNER_ACTOR_VIEW = Symbol("host-view: owner-actor");
 
 export function markOwnerActor(body) {
   if (body === null || typeof body !== "object") return body;
@@ -582,6 +741,7 @@ export function markOwnerActor(body) {
   return marked;
 }
 
+// An OWN property is required, so an object that only inherits from a marked body is not one.
 export function isOwnerActorBody(body) {
-  return body !== null && typeof body === "object" && body[OWNER_ACTOR_VIEW] === true;
+  return body !== null && typeof body === "object" && Object.getOwnPropertyDescriptor(body, OWNER_ACTOR_VIEW)?.value === true;
 }

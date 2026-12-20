@@ -94,7 +94,7 @@ import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js
 import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
-import { backupListForSession, bodyForHostView, jsonTextForViewer, setHostRoots, sseFrameForViewer, textForViewer } from "./hostDataView.js";
+import { backupListForSession, bodyForHostView, jsonTextForViewer, setHostRoots, setupConfigForViewer, sseFrameForViewer, textForViewer } from "./hostDataView.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
 import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
@@ -1778,7 +1778,7 @@ async function handleApi(req, res) {
     guardStream(req, res, action);
   }
 
-  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read") }));
+  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read"), session: req.authSession }));
   if (path === "/api/setup/preflight" && req.method === "POST") return json(res, 200, await preflight(config));
   if (path === "/api/setup/write-config" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/setup/save-token" && req.method === "POST") return saveToken(req, res);
@@ -3523,7 +3523,7 @@ async function handleApi(req, res) {
   }
 
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
-  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req)));
+  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req), { session: req.authSession }));
   if (path === "/api/i18n/translate" && req.method === "POST") return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
   if (path === "/api/i18n/key" && req.method === "POST") {
     if (!applyMutationRateLimit(req, res, "i18n.key")) return;
@@ -9960,13 +9960,14 @@ function readLogs(service, options) {
   return runDockerLogs(service, options);
 }
 
-async function setupState(clientIp, { includeDiscordSettings = true } = {}) {
+async function setupState(clientIp, { includeDiscordSettings = true, session } = {}) {
   const env = existsSync(resolve(config.repoRoot, ".env"));
   const token = existsSync(resolve(config.secretsDir, "funcom-token.txt"));
   const battlegroup = existsSync(resolve(config.generatedDir, "battlegroup.env"));
   const initialized = await isInitializedStackPresent();
   return {
-    config: { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready },
+    // Below the Owner: no install directory and no bound host address (hostDataView.js).
+    config: setupConfigForViewer(session, { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready }),
     // The Discord sign-in settings (server, roles, owner allowlist) are settings
     // reads; setup:read alone does not include them.
     serverConfig: includeDiscordSettings
