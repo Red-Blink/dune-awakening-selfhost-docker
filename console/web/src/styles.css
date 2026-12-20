@@ -8781,6 +8781,8 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .settings-link-action, .settings-discord-manage-action { justify-self: start; width: auto; color: #d4b57e; background: rgba(198,165,110,.08); border: 1px solid #6a553a; border-radius: 6px; padding: 8px 12px; min-height: 36px; font: inherit; font-size: 13px; cursor: pointer; }
 .settings-link-action:hover, .settings-discord-manage-action:hover { background: rgba(198,165,110,.16); border-color: #c6a56e; }
 .settings-section-separator { height: 1px; width: 100%; background: var(--border-strong); margin: 2px 0; }
+/* Enable and Remove must not sit within one stray click of each other (#1789). */
+.settings-discord-remove-separator { margin: 24px 0 16px; }
 .settings-access-link { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid var(--border-strong); border-radius: 8px; }
 .settings-access-link > svg { flex: 0 0 18px; color: var(--accent-strong); margin-top: 2px; }
 .settings-access-link p { color: var(--muted); margin: 4px 0 8px; font-size: 13px; }
@@ -10760,3 +10762,7 @@ fieldset.wh-guard { margin: 0; min-width: 0; border-width: 1px 0 0; border-style
   .maps-overview-actions > button { flex: 1 1 auto; }
   .maps-search, .maps-search input { width: 100%; }
 }
+
+/* Console restart pending (#1786): stays visible until the Console has restarted. */
+.console-restart-banner { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; background: var(--surface-aj, #3a2f12); border-bottom: 1px solid var(--warning-strong, #c89b2c); }
+.console-restart-banner > span:first-child { flex: 1 1 320px; }
