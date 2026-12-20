@@ -819,7 +819,7 @@ describe("DiscordBotSection", () => {
       expect(await screen.findByRole("button", { name: /Connecting…/i })).toBeInTheDocument();
     });
 
-    it("transitions to the waiting-for-owner state when the return page reports success, and unlocks Continue without the manual flow's checkbox", async () => {
+    it("transitions to the waiting-for-owner state when the return page reports success, and keeps Continue locked until the owner confirms", async () => {
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       await reachStep1HostedBranch();
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
@@ -833,7 +833,75 @@ describe("DiscordBotSection", () => {
       // (unlike the manual flow's own, since the single consent screen already
       // covers both bot-install and ownership verification).
       expect(screen.queryByText(/I've invited the bot to this Discord server/i)).toBeNull();
-      expect(screen.getByRole("button", { name: /^Continue$/i })).not.toBeDisabled();
+      // A request that was sent is not a connection: nothing is connected yet,
+      // so the next step stays locked and says why.
+      expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+      expect(screen.getByText(/Continue unlocks once the bot is connected above/i)).toBeInTheDocument();
+    });
+
+    it("keeps Continue locked after Start Again, with the line under it saying why", async () => {
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      await reachStep1HostedBranch();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await screen.findByRole("button", { name: /Connecting…/i });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      await screen.findByText(/Request sent. check Discord to confirm the connection\./i);
+
+      fireEvent.click(screen.getByRole("button", { name: /^Start Again$/i }));
+
+      expect(screen.getByRole("button", { name: /^Connect Bot$/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+      expect(screen.getByText(/Continue unlocks once the bot is connected above/i)).toBeInTheDocument();
+    });
+
+    // The connection that was confirmed leaves its client state behind, and
+    // Disable Bot only changed the console: choosing Hosted Bot again showed
+    // "Request sent" with Continue unlocked although nothing had been sent.
+    it("starts the hosted step clean after Disable Bot: Connect Bot, no Request sent screen, Continue locked", async () => {
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      const server = { enabled: false, roleIds: { player: [] as string[], moderator: [] as string[], admin: [] as string[] }, tokenConfigured: false, deploymentChoice: null as string | null, hostedBotConnectedGuildName: null as string | null };
+      mockApi.mockImplementation((path: string) => {
+        if (String(path).includes("confirmation-status")) return Promise.resolve({ status: "confirmed", guildName: "Fleetyard" } as never);
+        return Promise.resolve({ ...server } as never);
+      });
+      mockPost.mockImplementation((path: string) => {
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
+        if (path === "/api/settings/discord-bot/role-ids") Object.assign(server, { enabled: true, tokenConfigured: true, deploymentChoice: "hosted", hostedBotConnectedGuildName: "Fleetyard" });
+        if (path === "/api/settings/discord-bot/disable") Object.assign(server, { enabled: false, tokenConfigured: false, deploymentChoice: null, hostedBotConnectedGuildName: null });
+        return Promise.resolve({ ok: true });
+      });
+      render(<DiscordBotSection />);
+      await screen.findByText(/Which are you using/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
+      await screen.findByText(/Add bot to Discord/i);
+      await act(async () => {});
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await screen.findByRole("button", { name: /Connecting…/i });
+
+      // The owner confirms: the wizard moves on, and the console is connected.
+      vi.useFakeTimers();
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      vi.useRealTimers();
+      expect(screen.getByRole("heading", { name: "Access Roles" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Save Roles$/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Save$/i }));
+      await screen.findByText("Enabled");
+
+      fireEvent.click(screen.getByRole("button", { name: /Disable Bot/i }));
+      await screen.findByText(/you'll go through setup again to re-enable it/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Disable$/i }));
+      await screen.findByText(/Which are you using/i);
+
+      fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
+      await screen.findByText(/Add bot to Discord/i);
+      expect(screen.getByRole("button", { name: /^Connect Bot$/i })).not.toBeDisabled();
+      expect(screen.queryByText(/Request sent/i)).toBeNull();
+      expect(screen.queryByText(/already connected/i)).toBeNull();
+      expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
+      expect(screen.getByText(/Continue unlocks once the bot is connected above/i)).toBeInTheDocument();
+      expect(window.localStorage.getItem(CONFIRMATION_POLL_KEY)).toBeNull();
     });
 
     // "Start over" only resets the VISIBLE state client-side -- there is no
@@ -1008,17 +1076,18 @@ describe("DiscordBotSection", () => {
     }
 
     it("sends the wizard back from step 2 to step 1 when the attempt ends while the operator is already on a later step", async () => {
-      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
-      await reachStep1HostedBranch();
-      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
-      await screen.findByRole("button", { name: /Connecting…/i });
+      // A reload in the middle of the wait restores the saved wizard step and the
+      // poll that was still running.
+      window.localStorage.setItem("arrakis.discordAdapterChoice", "hosted");
+      window.localStorage.setItem("dune-console:bot-setup-draft", JSON.stringify({ step: 2, choice: "hosted", player: "", moderator: "", admin: "" }));
+      window.localStorage.setItem(CONFIRMATION_POLL_KEY, JSON.stringify({ confirmationId: "confirmation-abc", deadline: Date.now() + 20 * 60 * 1000 }));
       mockApi.mockImplementation((path: string) => {
         if (String(path).includes("confirmation-status")) return Promise.resolve({ status: "failed" } as never);
-        return Promise.resolve({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
+        return Promise.resolve({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: "hosted" } as never);
       });
       vi.useFakeTimers();
-      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
-      fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
+      render(<DiscordBotSection />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(screen.getByRole("heading", { name: "Access Roles" })).toBeInTheDocument();
 
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
