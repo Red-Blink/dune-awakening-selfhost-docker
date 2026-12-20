@@ -128,6 +128,8 @@ Developers can start with the [Official Addon Template](https://github.com/Red-B
 - [Official Documentation](https://docs.dunedocker.app/) — Guides, feature documentation, technical references, and API documentation
 - [Discord Community](https://discord.gg/duneawakeningdocker) — Support, updates, addons, and community discussion
 - [Repository Documentation](docs/README.md) — Technical notes and references maintained alongside the source code
+- [End-to-End Guide](docs/end-to-end.md) — From a fresh host to a secured, running Console: install, sign-in, tiers, API keys, the Discord bot, restarts, backups and troubleshooting
+- [Working With OpenAI Codex](docs/codex.md) — For maintainers who use Codex: layout, test commands, safe-change rules, pull request review and example prompts
 - [Support the Project](https://ko-fi.com/redblink) — Help support development, testing, and infrastructure
 
 ## Contributing
