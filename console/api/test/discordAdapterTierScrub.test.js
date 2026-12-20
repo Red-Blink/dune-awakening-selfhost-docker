@@ -96,7 +96,8 @@ for (const route of ["readiness", "services", "population"]) {
   test(`${route}: the Owner's reply is raw and marked, the others' are not marked`, async () => {
     const owner = await call(route, "owner", {}, providers);
     assert.equal(owner.status, 200);
-    assert.ok(seen(owner.text).includes("lanIp"), `the Owner sees the planted address: ${owner.text}`);
+    // (The private LAN address is already replaced for every tier by sanitizeDiscordValue; the public address and the rest are the Owner's.)
+    assert.ok(seen(owner.text).includes("publicIp") && seen(owner.text).includes("hostDir"), `the Owner sees the planted details: ${owner.text}`);
     assert.equal(isOwnerActorBody(owner.body), true);
     for (const tier of ["player", "moderator", "admin"]) {
       const reply = await call(route, tier, {}, providers);
