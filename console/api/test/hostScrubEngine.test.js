@@ -357,13 +357,13 @@ test("a path after a colon is hidden: host:/path, user@host:/path, drive-less sc
 
 test("the data view hides a dotted name by its last label: any country code, new gTLDs, and names under them", () => {
   for (const hidden of ["play.example.de", "dune.example.co.uk", "shop.example.dev", "my.example.app", "x.example.me", "a.b.example.fr", "example.de",
-    "mysite.dev", "mysite.app", "example.me", "cdn.example.site", "xn--bcher-kva.example.com", "host.example.рф", "play.example.nl", "srv.example.com.au"]) {
+    "mysite.dev", "mysite.app", "example.me", "cdn.example.site", "xn--bcher-kva.example.com", "host.example.рф", "play.example.nl", "srv.example.com.au", "play.example.id", "a.b.example.in"]) {
     assert.equal(scrubHostText(`at ${hidden} up`), `at ${DATA_MARK} up`, hidden);
   }
   // The stated tradeoff: file names, field paths, code names, two-label names ending in a word-like country code, and
   // person names stay (they are not hosts often enough to hide).
   for (const kept of ["log.txt", "backup.tar.gz", "player.id", "item.is_active", "config.name", "user.to", "john.doe", "Rifle.Rifle", "x.test.js", "a.b", "Class.method()",
-    "readme.md", "run.sh", "main.py", "lib.so", "Program.cs", "app.kt", "v1.2.3", "ps.character_name"]) {
+    "readme.md", "run.sh", "main.py", "lib.so", "Program.cs", "app.kt", "item.state.ok", "cfg.mode.up", "game.player.xx", "a.b.pq", "v1.2.3", "ps.character_name"]) {
     assert.equal(scrubHostText(`see ${kept} ok`), `see ${kept} ok`, kept);
   }
 });

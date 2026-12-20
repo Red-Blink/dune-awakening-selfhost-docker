@@ -330,8 +330,8 @@ const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json",
 // cannot hide every dotted name. It hides a name whose LAST label is a top-level
 // domain:
 //   - any label in TLD_WORDS (generic and infrastructure names; add a new one here);
-//   - any two letters (every country code, present and future: "de", "uk", "me", "au"),
-//     except the two-letter words that field paths and code are made of (CODE_WORDS):
+//   - any country code (COUNTRY_CODES: every ISO 3166 code, plus "uk", "su", "ac" and "eu"; "de", "uk",
+//     "me", "au"), except the codes that are also words field paths and code are made of (CODE_WORDS):
 //     "example.de" is hidden, "player.id" and "x.to" stay when there are only two
 //     labels; with three or more labels ("play.example.id") every country code
 //     counts, because a name that long is rarely a field path;
@@ -343,6 +343,11 @@ const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json",
 const TLD_WORDS = new Set(["com", "net", "org", "info", "biz", "edu", "gov", "mil", "int", "io", "gg", "co", "xyz", "cloud", "tech", "eu",
   "dev", "app", "online", "site", "shop", "club", "blog", "tv", "ai", "local", "internal", "lan", "localdomain", "intranet", "corp", "invalid",
   "example", "localhost", "arpa"]);
+const COUNTRY_CODES = new Set(("ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bv bw by bz ca cc cd cf cg ch ci ck cl cm cn "
+  + "co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in "
+  + "io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne "
+  + "nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj "
+  + "tk tl tm tn to tr tt tv tw tz ua ug um us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw uk su ac eu").split(" "));
 const CODE_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
@@ -356,7 +361,7 @@ function isPublicHost(host) {
 function tldShaped(last, labels) {
   if (FILE_EXTENSIONS.has(last) || TLD_WORDS.has(last)) return !FILE_EXTENSIONS.has(last);
   if (last.startsWith("xn--") || /[^\x00-\x7f]/.test(last)) return /^[\p{L}\p{N}-]{2,63}$/u.test(last);
-  if (/^[a-z]{2}$/.test(last)) return labels >= 3 || !CODE_WORDS.has(last);
+  if (COUNTRY_CODES.has(last)) return labels >= 3 || !CODE_WORDS.has(last);
   return false;
 }
 
