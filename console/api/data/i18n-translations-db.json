@@ -110,6 +110,7 @@
     "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
     "Remove From Tailscale Account",
     "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
+    "The restart banner is hidden. The change applies the next time the Console restarts; if it cannot be restarted from here, run dune console restart on the server.",
     "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
     "Remove Both",
     "Remove From Server and Account",

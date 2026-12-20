@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import { createServer as createNetServer, isIPv4 } from "node:net";
 import { totalmem } from "node:os";
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
@@ -15,6 +15,7 @@ import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./confi
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createRestartTokens } from "./restartToken.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
@@ -1658,12 +1659,34 @@ async function handleApi(req, res) {
   // A restart asked for with the one-time token the disable/forget/enable routes
   // hand back (#1786). Runs before requireAuth because disabling Discord sign in
   // ends the Discord session that would otherwise have to ask for the restart.
+  // A token that is wrong, spent or expired is not an answer by itself: the
+  // banner always sends the token it stored, so a still-signed-in owner more than
+  // 15 minutes later must fall through to the session route below (CSRF and the
+  // settings:write gate included). Only a request with no usable session is refused here.
   if (path === "/api/setup/discord-restart" && req.method === "POST" && req.headers["x-console-restart-token"]) {
-    const accepted = consumeConsoleRestartToken(req.headers["x-console-restart-token"]);
-    audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: accepted, via: "restart-token" });
-    if (!accepted) return json(res, 403, { error: "That restart request is no longer valid. Sign in and restart the Console from Settings." });
-    scheduleConsoleRestart(config.port);
-    return json(res, 202, { ok: true, instanceId: consoleInstanceId, message: "Rebuilding the Console. This page will reconnect when the new Console is ready." });
+    // Unauthenticated, so bounded like a bad API key: per address, counting failures
+    // only, and the failure audit row is written once per window, not per attempt.
+    const attemptKey = `restart-token:${remoteIpOf(req) || "unknown"}`;
+    const gate = restartTokenFailureLimiter.check(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+    if (!gate.allowed) {
+      if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:throttled`)) {
+        audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token", throttled: true, afterFailures: RESTART_TOKEN_FAILURES_PER_MINUTE });
+      }
+      return json(res, 429, { error: "Too many failed restart attempts. Try again shortly." }, { "retry-after": String(gate.retryAfterSeconds) });
+    }
+    const issuedTo = consoleRestartTokens.consume(req.headers["x-console-restart-token"]);
+    if (issuedTo) {
+      audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, via: "restart-token", issuedTo });
+      return consoleRestartResponse(res);
+    }
+    restartTokenFailureLimiter.record(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+    const fallbackSession = auth.readSession(req);
+    if (!fallbackSession || !evaluate(fallbackSession, "settings:write")) {
+      if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:invalid`)) {
+        audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token" });
+      }
+      return json(res, 403, { error: "That restart request is no longer valid. Sign in and restart the Console from Settings." });
+    }
   }
   if (isPublicOrMeshI18nRoute(path, req.method)) {
     return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
@@ -1762,8 +1785,7 @@ async function handleApi(req, res) {
     // Discord setup without touching the host. Owner-only via the setup:write
     // gate above.
     audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, ...({ tier: session.tier || "owner" }) });
-    scheduleConsoleRestart(config.port);
-    return json(res, 202, { ok: true, instanceId: consoleInstanceId, message: "Rebuilding the Console. This page will reconnect when the new Console is ready." });
+    return consoleRestartResponse(res);
   }
   if (path === "/api/setup/discord-identity" && req.method === "GET") {
     // The wizard's server picker. Only ever the identity captured by THIS
@@ -4855,22 +4877,21 @@ let consoleRestartPending = null;
 // that proved who is asking (the fresh password check on disable and forget)
 // hand back a random token that asks for this one restart, once, for 15
 // minutes. Only its hash is kept. It can do nothing else.
-const CONSOLE_RESTART_TOKEN_TTL_MS = 15 * 60 * 1000;
-let consoleRestartTokenHash = null;
-let consoleRestartTokenExpiresAt = 0;
-function markConsoleRestartPending(reason) {
+const consoleRestartTokens = createRestartTokens();
+// Wrong tokens per address per minute before the route answers 429.
+const RESTART_TOKEN_FAILURES_PER_MINUTE = 10;
+const restartTokenFailureLimiter = createApiKeyRateLimiter({ globalMaxRequests: RESTART_TOKEN_FAILURES_PER_MINUTE * 200 });
+// Marks the restart pending for everyone who may read settings. The one-time token is
+// issued only to an actor who may also call the restart route (settings:write): an
+// operator-widened policy that gives a non-owner tier "enable-discord-oauth" must not
+// hand that tier a restart that bypasses the settings:write gate.
+function markConsoleRestartPending(reason, actorSession) {
   consoleRestartPending = { since: new Date().toISOString(), reason };
-  const token = randomBytes(32).toString("hex");
-  consoleRestartTokenHash = createHash("sha256").update(token).digest();
-  consoleRestartTokenExpiresAt = Date.now() + CONSOLE_RESTART_TOKEN_TTL_MS;
-  return token;
-}
-function consumeConsoleRestartToken(value) {
-  if (!consoleRestartTokenHash || Date.now() > consoleRestartTokenExpiresAt) return false;
-  const given = createHash("sha256").update(String(value || "")).digest();
-  if (!timingSafeEqual(given, consoleRestartTokenHash)) return false;
-  consoleRestartTokenHash = null;
-  return true;
+  if (!actorSession || !evaluate(actorSession, "settings:write")) {
+    consoleRestartTokens.revoke();
+    return undefined;
+  }
+  return consoleRestartTokens.issue({ tier: actorSession.tier, userId: actorSession.userId });
 }
 // Distinct from the flag above.
 // Forget is destructive (deletes the Client Secret file, clears guild/role
@@ -4926,7 +4947,7 @@ async function discordOAuthDisableRoute(req, res) {
   sessionRevalidator.forgetAll();
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
-  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was disabled") });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was disabled", session) });
 }
 
 async function discordOAuthEnableRoute(req, res) {
@@ -4963,7 +4984,7 @@ async function discordOAuthEnableRoute(req, res) {
   discordOAuthSoftDisabledInProcess = false;
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "0");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
-  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was enabled") });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was enabled", session) });
 }
 
 async function discordOAuthForgetRoute(req, res) {
@@ -5051,7 +5072,7 @@ async function discordOAuthForgetRoute(req, res) {
     }
   }
   audit(config, auditUrl, ACTION, { ok: true, ...actor, recoverable });
-  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("The Discord connection was removed") });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("The Discord connection was removed", session) });
 }
 
 async function apiKeyCreateRoute(req, res) {
@@ -5160,15 +5181,24 @@ function webConsoleDisplayHost(req) {
   return config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
 }
 
+// One rebuild helper at a time. Returns "scheduled", "in-flight" (a helper was already
+// asked for and has not failed or timed out) or "unavailable" (the host setup the helper
+// needs is missing, so nothing was started).
+const CONSOLE_RESTART_INFLIGHT_MS = 10 * 60 * 1000;
+let consoleRestartInFlightUntil = 0;
 function scheduleConsoleRestart(port) {
+  if (Date.now() < consoleRestartInFlightUntil) return "in-flight";
+  const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
+  // Mock mode (tests, demos) has no Docker to restart through: it takes the guard but starts nothing.
+  if (!composeProjectName && !config.mockMode) {
+    console.error("Cannot restart the Console because the main Dune Compose project name is missing.");
+    return "unavailable";
+  }
+  consoleRestartInFlightUntil = Date.now() + CONSOLE_RESTART_INFLIGHT_MS;
+  if (config.mockMode) return "scheduled";
   setTimeout(() => {
     const helperName = `redblink-dune-console-restart-${Date.now()}`;
     const hostRepoRoot = process.env.DUNE_HOST_REPO_ROOT || config.repoRoot;
-    const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
-    if (!composeProjectName) {
-      console.error("Cannot restart the Console because the main Dune Compose project name is missing.");
-      return;
-    }
     const hostUid = process.env.DUNE_HOST_UID || String(process.getuid?.() ?? 0);
     const hostGid = process.env.DUNE_HOST_GID || String(process.getgid?.() ?? 0);
     const dockerSocketGid = process.env.DOCKER_SOCKET_GID || detectDockerSocketGid();
@@ -5199,8 +5229,29 @@ function scheduleConsoleRestart(port) {
       stdio: "ignore",
       env: process.env
     });
+    // A helper that could not even be started (docker missing, bad arguments) frees the
+    // guard so the operator can try again.
+    const startFailed = () => { consoleRestartInFlightUntil = 0; };
+    child.once("error", startFailed);
+    child.once("exit", (code) => { if (code) startFailed(); });
     child.unref();
   }, 750);
+  return "scheduled";
+}
+
+// Starts the restart for a route that has already authorized it, and says what happened.
+function consoleRestartResponse(res) {
+  const outcome = scheduleConsoleRestart(config.port);
+  if (outcome === "unavailable") {
+    return json(res, 409, { error: "This installation cannot restart the Console from the browser (its Compose project name is not set). Restart it on the host with: dune console restart" });
+  }
+  return json(res, 202, {
+    ok: true,
+    instanceId: consoleInstanceId,
+    message: outcome === "in-flight"
+      ? "A Console restart is already in progress. This page will reconnect when the new Console is ready."
+      : "Rebuilding the Console. This page will reconnect when the new Console is ready."
+  });
 }
 
 function assertWebPortAvailable(port) {
@@ -9315,7 +9366,7 @@ async function discordSetupFinalize(req, res, session) {
   try { writeFileSync(resolve(config.generatedDir, "discord-setup-pending-restart"), `${guildId}\n`, { mode: 0o600 }); } catch { /* best effort */ }
   audit(config, auditUrl, "setup.discord-finalize", { ok: true, guildId, userId: captured.userId, keys: Object.keys(fields) });
   delete session.pendingDiscordSetup;
-  markConsoleRestartPending("Discord sign in setup was finished");
+  markConsoleRestartPending("Discord sign in setup was finished", null);
   return json(res, 200, { ok: true, guild: { id: guild.id, name: guild.name }, owner: { id: captured.userId, username: captured.username }, restartRequired: true });
 }
 
