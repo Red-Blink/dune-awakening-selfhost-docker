@@ -1079,6 +1079,10 @@ test("a failed attempt on an already enabled adapter replaces the token it sent 
 // --- What an attempt that ends without a connection leaves behind ---
 
 const abandonRoute = "/api/integrations/discord/hosted-bot/auto-invite/abandon";
+// The browser that started an attempt holds its state cookie until the Discord window returns, then the
+// confirmation cookie. The abandon route answers only to a browser that holds one of them.
+const withStateCookie = { method: "POST", body: {}, extraCookie: "auto_invite_state=token-state-value" };
+const withConfirmationCookie = { method: "POST", body: {}, extraCookie: "auto_invite_confirmation_id=abc123" };
 
 // The adapter as the wizard's first step leaves it, once the attempt is over:
 // off, no token, no choice, nothing marked as shared.
@@ -1130,7 +1134,7 @@ for (const status of ["denied", "owner_changed", "timed_out", "failed", "expired
 
 test("the page's report that an attempt was abandoned replaces the token and switches off what the setup enabled", async () => {
   await withSharedToken("abandon", { roles: false }, async (ctx) => {
-    const res = await ctx.call(abandonRoute, { method: "POST", body: {} });
+    const res = await ctx.call(abandonRoute, withStateCookie);
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true, disabled: true });
     await assertSetupUndone(ctx);
@@ -1144,20 +1148,61 @@ test("the page's report that an attempt was abandoned replaces the token and swi
 
 test("reporting an abandoned attempt twice changes nothing the second time", async () => {
   await withSharedToken("abandon-twice", { roles: false }, async ({ call, tempDir }) => {
-    assert.equal((await (await call(abandonRoute, { method: "POST", body: {} })).json()).tokenReplaced, true);
-    const again = await call(abandonRoute, { method: "POST", body: {} });
-    assert.equal(again.status, 200);
-    assert.deepEqual(await again.json(), { ok: true, tokenReplaced: false, disabled: false });
+    assert.equal((await (await call(abandonRoute, withStateCookie)).json()).tokenReplaced, true);
+    // The attempt is retired: the same browser asking again holds nothing live any more.
+    const again = await call(abandonRoute, withStateCookie);
+    assert.equal(again.status, 409);
     assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
   });
 });
 
+test("an attempt that was abandoned cannot be completed afterwards", async () => {
+  await withSharedToken("abandon-then-complete", { roles: false }, async ({ call }) => {
+    assert.equal((await call(abandonRoute, withStateCookie)).status, 200);
+    const late = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=true&confirmationId=abc123", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(late.status, 400);
+  });
+});
+
+// Another operator's pending attempt must not be ended by a caller that did not start it: an API key,
+// a second browser or a script holds neither attempt cookie.
+test("the abandon route refuses a caller that holds no attempt cookie and changes nothing", async () => {
+  await withSharedToken("abandon-no-cookie", { roles: false }, async ({ port, call, token, tempDir }) => {
+    for (const options of [{ method: "POST", body: {} }, { method: "POST", body: {}, extraCookie: "auto_invite_state=some-other-state" }]) {
+      const res = await call(abandonRoute, options);
+      assert.equal(res.status, 409);
+      assert.match((await res.json()).error, /this browser/);
+    }
+    assert.equal(await tokenStatus(port, token), 200, "the other operator's shared token keeps working");
+    assert.equal((await (await call("/api/settings/discord-bot")).json()).enabled, true);
+    assert.deepEqual(replacementAudits(tempDir), []);
+    const row = auditRows(tempDir).filter((entry) => entry.action === "hosted-bot.auto-invite.abandon").at(-1);
+    assert.equal(row.detail.ok, false);
+    assert.equal(row.detail.reason, "no_attempt");
+  });
+});
+
+for (const [label, confirmation] of [["no guild id", { status: "confirmed" }], ["an invalid guild id", { status: "confirmed", guildId: "not-a-guild;rm -rf" }]]) {
+  test(`abandoning while the hosted service says confirmed with ${label} changes nothing and is not reported as confirmed`, async () => {
+    await withSharedToken(`abandon-confirmed-bad-guild-${label.replaceAll(" ", "-")}`, { roles: false, confirmation }, async ({ port, call, token, tempDir }) => {
+      const res = await call(abandonRoute, withConfirmationCookie);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false, unverified: true });
+      assert.equal(await tokenStatus(port, token), 200, "a connection that may be real keeps its token");
+      const settings = await (await call("/api/settings/discord-bot")).json();
+      assert.equal(settings.enabled, true);
+      assert.ok(!settings.hostedBotConnectedGuildId, "nothing was recorded as the connected server");
+      assert.deepEqual(replacementAudits(tempDir), []);
+    });
+  });
+}
+
 test("reporting an abandoned attempt leaves a confirmed connection and its token alone", async () => {
   await withSharedToken("abandon-confirmed", { roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir }) => {
     await call(...confirmationPoll);
-    const res = await call(abandonRoute, { method: "POST", body: {} });
+    const res = await call(abandonRoute, withConfirmationCookie);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false });
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
     assert.equal(await tokenStatus(port, token), 200);
     const settings = await (await call("/api/settings/discord-bot")).json();
     assert.equal(settings.enabled, true);
@@ -1165,8 +1210,6 @@ test("reporting an abandoned attempt leaves a confirmed connection and its token
     assert.deepEqual(replacementAudits(tempDir), []);
   });
 });
-
-const withConfirmationCookie = { method: "POST", body: {}, extraCookie: "auto_invite_confirmation_id=abc123" };
 
 test("abandoning while the hosted service already has the owner's confirmation records the connection and replaces nothing", async () => {
   await withSharedToken("abandon-hosted-confirmed", { roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir, statusService }) => {
@@ -1205,7 +1248,7 @@ test("abandoning while the hosted service says the attempt is still pending ends
 
 test("an attempt that ends leaves an adapter the operator enabled themselves enabled, with a new token", async () => {
   await withSharedToken("abandon-operator-enabled", { roles: false, operatorEnabled: true }, async ({ port, call, token, tempDir }) => {
-    const res = await call(abandonRoute, { method: "POST", body: {} });
+    const res = await call(abandonRoute, withStateCookie);
     assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true, disabled: false });
     assert.equal(await tokenStatus(port, token), 401, "the shared token is replaced");
     const settings = await (await call("/api/settings/discord-bot")).json();
