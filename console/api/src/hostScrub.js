@@ -355,10 +355,19 @@ function splitAuthority(rest) {
   return { host, port, userinfo: at >= 0, tail: rest.slice(end) };
 }
 
+// Schemes whose "authority" is a host on a network. Others ("otpauth://totp/...", "steam://...")
+// put a name or a verb there; the data view, which keeps the rest of a URL, leaves those alone.
+const NETWORK_SCHEMES = new Set(["http", "https", "ws", "wss", "ftp", "ftps", "sftp", "ssh", "git", "smb", "ldap", "ldaps", "rtsp", "rtmp",
+  "tcp", "udp", "postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis", "rediss", "amqp", "amqps", "nats", "kafka", "mqtt", "mqtts",
+  "jdbc", "file", "telnet", "vnc", "rdp"]);
+
 function scrubUrl(url, view, steps) {
   const separator = url.indexOf("://");
   const scheme = url.slice(0, separator + 3);
   const rest = url.slice(separator + 3);
+  if (view.urlRest === "keep" && !NETWORK_SCHEMES.has(scheme.slice(0, -3).toLowerCase())) {
+    return `${scheme}${scrubPlain(rest, view, { details: steps.details, addresses: steps.addresses })}`;
+  }
   if (steps.details && view.urlRest === "hide") return `${scheme}${view.address}`;
   if (!steps.addresses) return url;
   const { host, port, userinfo, tail } = splitAuthority(rest);
