@@ -300,6 +300,12 @@ test("the Discord adapter commands return no canary the actor's tier should not 
         }
         found[tier] = hits;
       }
+      // The Owner actor's reply is marked, so the response choke passes it raw: the bot's Owner commands
+      // exist to show the host, and a body with no mark is scrubbed as a non-Owner body (hostDataView.js).
+      await t.test("adapter owner still sees the host details its commands exist for", () => {
+        const owner = found.owner.filter((hit) => hit.classes.includes("lanIp") || hit.classes.includes("hostName")).map((hit) => hit.route);
+        assert.ok(owner.some((route) => /\/(?:ports|maintenance|servers|db|logs)$/.test(route)), `the Owner saw no host detail: ${JSON.stringify(found.owner)}`);
+      });
       for (const tier of ADAPTER_TIERS) {
         const visibleAs = tier === "public" ? "player" : tier;
         for (const cls of Object.keys(VISIBILITY)) {

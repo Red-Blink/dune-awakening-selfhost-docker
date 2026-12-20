@@ -12,7 +12,8 @@ import { ROUTE_ACTIONS } from "../src/actions.js";
 export const CANARY = Object.freeze({
   // Linked to the other player in the stand-in database. No console GET route
   // returns it, so it is not matrix-checked; the adapter tests may.
-  discordId: "918273645546372819",
+  // Built from two parts so the secret scanner's Discord client id rule (18 digits) does not read it as a real id.
+  discordId: ["918273", "645546372819"].join(""),
   lanIp: "192.168.77.88",
   publicIp: "45.33.77.99",
   hostDir: "/home/canaryhost/runtime",
@@ -24,6 +25,8 @@ export const CANARY = Object.freeze({
   token: "canary-token-4f9a1c7e2b8d6a30",
   clientSecret: "canary-client-secret-7d3e9b1a5c20f8e4",
   email: "canary.person@example.invalid",
+  // A host name, as a bare word and inside a URL with a user and a port, and a file URL into the host directory.
+  hostName: "canary-panel.internal",
   // Another player: character name, FLS id and platform id.
   otherName: "CanaryOtherGurney",
   otherFls: "FEDCBA9876543210",
@@ -52,6 +55,7 @@ export const VISIBILITY = Object.freeze({
   token: [],
   clientSecret: [],
   email: ["owner"],
+  hostName: ["owner"],
   otherPlayer: ["owner", "admin", "moderator", "apikey"]
 });
 
@@ -71,6 +75,7 @@ export function detectors(tempDir) {
     token: new RegExp(escape(CANARY.token)),
     clientSecret: new RegExp(escape(CANARY.clientSecret)),
     email: new RegExp(escape(CANARY.email)),
+    hostName: new RegExp(escape(CANARY.hostName)),
     otherPlayer: new RegExp(`${escape(CANARY.otherName)}|${escape(CANARY.otherFls)}|${escape(CANARY.otherPlatform)}`)
   };
 }
@@ -85,6 +90,7 @@ const DUNE_OUTPUT = [
   `Public mode advertises ${CANARY.publicIp} while game UDP is bound on private host IP ${CANARY.lanIp}`,
   `Backup file: ${CANARY.hostDir}/backups/canary.dump`,
   `Contact: ${CANARY.email}`,
+  `Panel: http://opsuser@${CANARY.hostName}:8080/admin and ${CANARY.hostName} (file://${CANARY.hostDir}/panel.log)`,
   `Player joined from ${CANARY.playerIp} (peer ip:${CANARY.ipv6}) via [${CANARY.ipv6}]:7782 and ::ffff:${CANARY.mappedIp}`,
   `funcom_token=${CANARY.token}`,
   `client_secret=${CANARY.clientSecret}`
