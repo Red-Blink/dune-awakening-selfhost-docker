@@ -68,8 +68,10 @@ test("Admin, Moderator and an API key read no host detail in command output; the
         await staff.read("admin", "/api/setup/tasks"),
         await staff.readFor("admin", `/api/setup/tasks/${id}/stream`, 4000)
       ];
-      for (const answer of answers) {
-        assert.equal(answer.status, 200, answer.text.slice(0, 200));
+      for (const [index, answer] of answers.entries()) {
+        // The task stream stays open, so the read ends by timeout (status 0) with what arrived.
+        assert.equal(answer.status, index === 2 ? 0 : 200, answer.text.slice(0, 200));
+        assert.ok(answer.text.length > 0);
         assert.deepEqual(hostClassesIn(answer.text, staff.patterns), [], answer.text.slice(0, 600));
         assert.match(answer.text, /Overall status: RUNNING/);
       }
