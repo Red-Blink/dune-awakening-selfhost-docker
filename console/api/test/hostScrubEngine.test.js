@@ -325,3 +325,9 @@ test("an Owner-actor mark is a symbol on the top-level object: not in the JSON, 
   assert.equal(isOwnerActorBody(null), false);
   assert.equal(isOwnerActorBody("text"), false);
 });
+
+test("backup and dump file names are not host names", () => {
+  for (const name of ["dune-db-test-20260809-123400.backup", "world.dump", "slot1.sav", "state.old"]) {
+    for (const [view, out] of both(`2026-08-09 12:34 ${name}`)) assert.ok(out.includes(name), `${view}: ${out}`);
+  }
+});

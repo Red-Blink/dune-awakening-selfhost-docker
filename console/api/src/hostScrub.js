@@ -302,7 +302,8 @@ const HOSTNAME = new RegExp(`(?<![\\w@./-])${LABEL}(?:\\.${LABEL}){1,10}(?![a-z0
 const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "log", "md", "txt", "yml", "yaml", "sh", "py", "go", "rb",
   "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
   "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
-  "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket"]);
+  "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket", "backup", "dump", "sav", "save", "old",
+  "orig", "dat", "data", "xz", "bz2", "rar", "iso", "img", "pdf", "lua", "uasset", "ucas", "utoc", "ddl", "psql", "pgdump", "bson"]);
 // The data view hides a dotted name only when its last label is one of these: a
 // response body is full of dotted names that are not hosts ("player.id").
 const HOST_SUFFIXES = new Set(["com", "net", "org", "io", "gg", "co", "edu", "gov", "mil", "xyz", "cloud", "tech", "eu",
