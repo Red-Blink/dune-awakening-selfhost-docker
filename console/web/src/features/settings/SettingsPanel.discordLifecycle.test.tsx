@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { api, post, postForResult } from "../../api/client";
 import { SettingsPanel } from "./SettingsPanel";
-import { restartConsoleAndReload } from "../../lib/consoleRestart";
+import { offerConsoleRestart } from "../../lib/consoleRestart";
 
 // #676 §3 (tri-state Settings restructure), §6 (disable/enable/forget), §7
 // (the zero-2FA guard's UI half), §8 (contextual copy for a Discord session).
 vi.mock("../auth/DiscordSetupWizard", () => ({
   DiscordSetupWizard: () => <div data-testid="discord-setup-wizard-stub">wizard stub</div>,
 }));
-vi.mock("../../lib/consoleRestart", () => ({ restartConsoleAndReload: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../../lib/consoleRestart", () => ({ offerConsoleRestart: vi.fn().mockResolvedValue("restarted") }));
 vi.mock("../../api/client", () => ({
   api: vi.fn(), post: vi.fn(), postForResult: vi.fn(), setCsrfToken: vi.fn(),
 }));
@@ -116,7 +116,7 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     expect(confirmAction.mock.calls[0][0]).toMatch(/unavailable while it restarts, usually about a minute, longer if it has to rebuild/);
     expect(confirmAction.mock.calls[0][0]).not.toMatch(/unavailable for about a minute/);
     expect(mockPost).not.toHaveBeenCalledWith("/api/settings/discord-oauth/enable", expect.anything());
-    expect(vi.mocked(restartConsoleAndReload)).not.toHaveBeenCalled();
+    expect(vi.mocked(offerConsoleRestart)).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
   });
 
@@ -125,8 +125,19 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     mockPost.mockResolvedValue({ ok: true } as never);
     render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
     fireEvent.click(await screen.findByText("Enable Discord Sign In"));
-    await waitFor(() => expect(vi.mocked(restartConsoleAndReload)).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(vi.mocked(offerConsoleRestart)).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByRole("button", { name: "Enabling..." })).toBeDisabled());
+  });
+
+  it("Enable stays disarmed when the restart is postponed with Later, and says it is saved", async () => {
+    mockBackend({ discordOAuthDisabled: true });
+    mockPost.mockResolvedValue({ ok: true, restartToken: "tok" } as never);
+    vi.mocked(offerConsoleRestart).mockResolvedValueOnce("later");
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Enable Discord Sign In"));
+    await screen.findByText(/Saved\. Restart The Console To Apply It/i);
+    expect(screen.getByRole("button", { name: "Enabling..." })).toBeDisabled();
+    expect(vi.mocked(offerConsoleRestart).mock.calls[0][1]).toMatchObject({ reason: "Discord sign in was enabled", restartToken: "tok" });
   });
 
   it("Enable is armed again after a failed save", async () => {
@@ -286,5 +297,35 @@ describe("SettingsPanel: contextual copy for a Discord-authenticated session (#6
     fireEvent.click(await screen.findByLabelText("Expand Two Factor Authentication"));
     await screen.findByText("Enable 2FA");
     expect(screen.queryByText(/runtime\/secrets\/admin-web-password\.txt/i)).toBeNull();
+  });
+});
+
+describe("SettingsPanel: Discord changes use the shared restart window (#1786)", () => {
+  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); window.localStorage.setItem("arrakis.settingsTab", "security"); });
+
+  it("Disable hands the saved restart token to the restart window, and a Later shows it is saved", async () => {
+    mockBackend({ discordOAuthConfigured: true });
+    mockPost.mockResolvedValue({ ok: true, restartRequired: true, restartToken: "disable-token" } as never);
+    vi.mocked(offerConsoleRestart).mockResolvedValueOnce("later");
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Disable Discord Sign In"));
+    fireEvent.change(screen.getByLabelText("Current Console Password"), { target: { value: "pw" } });
+    fireEvent.click(screen.getByRole("button", { name: "Disable Discord Sign In" }));
+    await screen.findByText(/Saved\. Restart The Console To Apply It/i);
+    const [, options] = vi.mocked(offerConsoleRestart).mock.calls[0];
+    expect(options).toMatchObject({ reason: "Discord sign in was disabled", restartToken: "disable-token" });
+    expect(vi.mocked(offerConsoleRestart).mock.calls[0][0]({ discordOAuthDisabled: true })).toBe(true);
+  });
+
+  it("Forget hands the saved restart token to the restart window", async () => {
+    mockBackend({ discordOAuthDisabled: true });
+    mockPost.mockResolvedValue({ ok: true, restartRequired: true, restartToken: "forget-token" } as never);
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Remove Discord Connection"));
+    fireEvent.change(screen.getByLabelText("Current Console Password"), { target: { value: "pw" } });
+    fireEvent.change(screen.getByLabelText(/type.*forget.*to confirm/i), { target: { value: "forget" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Discord Connection" }));
+    await waitFor(() => expect(vi.mocked(offerConsoleRestart)).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(offerConsoleRestart).mock.calls[0][1]).toMatchObject({ reason: "The Discord connection was removed", restartToken: "forget-token" });
   });
 });

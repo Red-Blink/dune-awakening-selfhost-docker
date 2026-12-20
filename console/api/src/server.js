@@ -15,6 +15,7 @@ import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./confi
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createRestartTokens } from "./restartToken.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
@@ -1545,6 +1546,10 @@ async function handleApi(req, res) {
       scope: session.scope || null,
       secondFactorEnrolled,
       secondFactorUnavailable: factorStoreUnavailable,
+      // A saved change that only a console restart applies (#1786), shown to
+      // those who may read settings. In memory on purpose: the restart itself
+      // is what clears it.
+      consoleRestartPending: evaluate(session, "settings:read") ? consoleRestartPending : null,
       // What the policy engine will allow this session, so the UI can hide what
       // a 403 would refuse anyway. Enrollment-scope sessions get nothing, and so
       // does a session whose tier the policy engine does not recognise: evaluate()
@@ -1651,6 +1656,49 @@ async function handleApi(req, res) {
   if (isDiscordAdapterRoute(path)) {
     return handleDiscordAdapterRoute({ req, res, path, config, readJson, json, db });
   }
+  // A restart asked for with the one-time token the disable/forget/enable routes
+  // hand back (#1786). Runs before requireAuth because disabling Discord sign in
+  // ends the Discord session that would otherwise have to ask for the restart.
+  // A token that is wrong, spent or expired is not an answer by itself: the
+  // banner always sends the token it stored, so a still-signed-in owner more than
+  // 15 minutes later must fall through to the session route below (CSRF and the
+  // settings:write gate included). Only a request with no usable session is refused here.
+  if (path === "/api/setup/discord-restart" && req.method === "POST" && req.headers["x-console-restart-token"]) {
+    // Unauthenticated, so bounded like a bad API key: per address, counting failures
+    // only, and the failure audit row is written once per window, not per attempt.
+    const attemptKey = `restart-token:${remoteIpOf(req) || "unknown"}`;
+    const presented = req.headers["x-console-restart-token"];
+    const issuedTo = consoleRestartTokens.peek(presented);
+    if (issuedTo) {
+      // A valid token is never held back by the failure limiter: someone else's wrong
+      // guesses from a shared address must not lock out the owner who holds the token.
+      // It is spent only once the helper has really started (the callback below);
+      // when none can start (no Compose project), one is already running, or the
+      // helper fails to start, it stays valid for a retry until it expires.
+      const outcome = scheduleConsoleRestart(config.port, { onStarted: () => consoleRestartTokens.consume(presented) });
+      audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: outcome !== "unavailable", via: "restart-token", issuedTo, outcome });
+      return consoleRestartReply(res, outcome);
+    }
+    // Not the live token. A signed-in caller with settings:write is decided by the
+    // session route below (the banner always sends the token it stored); that is not a
+    // failed guess and is never limited here. Only a caller with no usable session is
+    // refused, and only these count towards the per-address limit.
+    const fallbackSession = auth.readSession(req);
+    if (!fallbackSession || !evaluate(fallbackSession, "settings:write")) {
+      const gate = restartTokenFailureLimiter.check(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+      if (!gate.allowed) {
+        if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:throttled`)) {
+          audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token", throttled: true, afterFailures: RESTART_TOKEN_FAILURES_PER_MINUTE });
+        }
+        return json(res, 429, { error: "Too many failed restart attempts. Try again shortly." }, { "retry-after": String(gate.retryAfterSeconds) });
+      }
+      restartTokenFailureLimiter.record(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+      if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:invalid`)) {
+        audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token" });
+      }
+      return json(res, 403, { error: "That restart request is no longer valid. Sign in and restart the Console from Settings." });
+    }
+  }
   if (isPublicOrMeshI18nRoute(path, req.method)) {
     return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
   }
@@ -1745,11 +1793,10 @@ async function handleApi(req, res) {
   if (path === "/api/setup/discord-restart" && req.method === "POST") {
     // Reuses the same self-recreate the web-port change uses (a detached helper
     // container rebuilds and brings this one back), so an operator can finish
-    // Discord setup without touching the host. Owner-only via the setup:write
-    // gate above.
+    // Discord setup without touching the host. Guarded by
+    // the settings:write gate above (the owner tier by default).
     audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, ...({ tier: session.tier || "owner" }) });
-    scheduleConsoleRestart(config.port);
-    return json(res, 202, { ok: true, instanceId: consoleInstanceId, message: "Rebuilding the Console. This page will reconnect when the new Console is ready." });
+    return consoleRestartResponse(res);
   }
   if (path === "/api/setup/discord-identity" && req.method === "GET") {
     // The wizard's server picker. Only ever the identity captured by THIS
@@ -4831,6 +4878,32 @@ function discordOAuthSecretFile() {
 // otherwise use the stale boot-time config to grant Discord-authenticated
 // access.
 let discordOAuthSoftDisabledInProcess = false;
+
+// "A saved change needs a console restart" (#1786). The save routes set it, so
+// it does not depend on the browser's follow-up request and every signed-in
+// administrator sees it through /api/auth/me. In memory: a restart clears it.
+let consoleRestartPending = null;
+// The follow-up restart request cannot always carry a session: disabling
+// Discord sign in ends the Discord session that made the change. So the routes
+// that proved who is asking (the fresh password check on disable and forget)
+// hand back a random token that asks for this one restart, once, for 15
+// minutes. Only its hash is kept. It can do nothing else.
+const consoleRestartTokens = createRestartTokens();
+// Wrong tokens per address per minute before the route answers 429.
+const RESTART_TOKEN_FAILURES_PER_MINUTE = 10;
+const restartTokenFailureLimiter = createApiKeyRateLimiter({ globalMaxRequests: RESTART_TOKEN_FAILURES_PER_MINUTE * 200 });
+// Marks the restart pending for everyone who may read settings. The one-time token is
+// issued only to an actor who may also call the restart route (settings:write): an
+// operator-widened policy that gives a non-owner tier "enable-discord-oauth" must not
+// hand that tier a restart that bypasses the settings:write gate.
+function markConsoleRestartPending(reason, actorSession) {
+  consoleRestartPending = { since: new Date().toISOString(), reason };
+  if (!actorSession || !evaluate(actorSession, "settings:write")) {
+    consoleRestartTokens.revoke();
+    return undefined;
+  }
+  return consoleRestartTokens.issue({ tier: actorSession.tier, userId: actorSession.userId });
+}
 // Distinct from the flag above.
 // Forget is destructive (deletes the Client Secret file, clears guild/role
 // .env fields) and Enable deliberately requires no fresh credential proof
@@ -4885,7 +4958,7 @@ async function discordOAuthDisableRoute(req, res) {
   sessionRevalidator.forgetAll();
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
-  return json(res, 200, { ok: true, restartRequired: true });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was disabled", session) });
 }
 
 async function discordOAuthEnableRoute(req, res) {
@@ -4922,7 +4995,7 @@ async function discordOAuthEnableRoute(req, res) {
   discordOAuthSoftDisabledInProcess = false;
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "0");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
-  return json(res, 200, { ok: true, restartRequired: true });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was enabled", session) });
 }
 
 async function discordOAuthForgetRoute(req, res) {
@@ -5010,7 +5083,7 @@ async function discordOAuthForgetRoute(req, res) {
     }
   }
   audit(config, auditUrl, ACTION, { ok: true, ...actor, recoverable });
-  return json(res, 200, { ok: true, restartRequired: true });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("The Discord connection was removed", session) });
 }
 
 async function apiKeyCreateRoute(req, res) {
@@ -5119,15 +5192,30 @@ function webConsoleDisplayHost(req) {
   return config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
 }
 
-function scheduleConsoleRestart(port) {
+// One rebuild helper at a time. Returns "scheduled", "in-flight" (a helper was already
+// asked for and has not failed or timed out) or "unavailable" (the host setup the helper
+// needs is missing, so nothing was started). "scheduled" only means a helper will be asked
+// for in a moment: onStarted runs once it has started (in mock mode, at once), which is when
+// a one-time restart token is spent. A helper that fails to start frees the guard and never
+// calls onStarted, so the same token can ask again.
+const CONSOLE_RESTART_INFLIGHT_MS = 10 * 60 * 1000;
+let consoleRestartInFlightUntil = 0;
+function scheduleConsoleRestart(port, { onStarted } = {}) {
+  if (Date.now() < consoleRestartInFlightUntil) return "in-flight";
+  const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
+  // Mock mode (tests, demos) has no Docker to restart through: it takes the guard but starts nothing.
+  if (!composeProjectName && !config.mockMode) {
+    console.error("Cannot restart the Console because the main Dune Compose project name is missing.");
+    return "unavailable";
+  }
+  consoleRestartInFlightUntil = Date.now() + CONSOLE_RESTART_INFLIGHT_MS;
+  if (config.mockMode) {
+    onStarted?.();
+    return "scheduled";
+  }
   setTimeout(() => {
     const helperName = `redblink-dune-console-restart-${Date.now()}`;
     const hostRepoRoot = process.env.DUNE_HOST_REPO_ROOT || config.repoRoot;
-    const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
-    if (!composeProjectName) {
-      console.error("Cannot restart the Console because the main Dune Compose project name is missing.");
-      return;
-    }
     const hostUid = process.env.DUNE_HOST_UID || String(process.getuid?.() ?? 0);
     const hostGid = process.env.DUNE_HOST_GID || String(process.getgid?.() ?? 0);
     const dockerSocketGid = process.env.DOCKER_SOCKET_GID || detectDockerSocketGid();
@@ -5158,8 +5246,34 @@ function scheduleConsoleRestart(port) {
       stdio: "ignore",
       env: process.env
     });
+    // A helper that could not even be started (docker missing, bad arguments) frees the
+    // guard so the operator can try again, and leaves the restart token unspent. `docker run -d`
+    // exits 0 once the helper container is running: that is when the token is spent.
+    const startFailed = () => { consoleRestartInFlightUntil = 0; };
+    child.once("error", startFailed);
+    child.once("exit", (code) => { if (code === 0) onStarted?.(); else startFailed(); });
     child.unref();
   }, 750);
+  return "scheduled";
+}
+
+// Says what happened when a route that has already authorized a restart tried to start it.
+function consoleRestartReply(res, outcome) {
+  if (outcome === "unavailable") {
+    return json(res, 409, { error: "This installation cannot restart the Console from the browser (its Compose project name is not set). Restart it on the host with: dune console restart" });
+  }
+  return json(res, 202, {
+    ok: true,
+    instanceId: consoleInstanceId,
+    message: outcome === "in-flight"
+      ? "A Console restart is already in progress. This page will reconnect when the new Console is ready."
+      : "Rebuilding the Console. This page will reconnect when the new Console is ready."
+  });
+}
+
+// Starts the restart for a session route that has already authorized it.
+function consoleRestartResponse(res) {
+  return consoleRestartReply(res, scheduleConsoleRestart(config.port));
 }
 
 function assertWebPortAvailable(port) {
@@ -9274,6 +9388,7 @@ async function discordSetupFinalize(req, res, session) {
   try { writeFileSync(resolve(config.generatedDir, "discord-setup-pending-restart"), `${guildId}\n`, { mode: 0o600 }); } catch { /* best effort */ }
   audit(config, auditUrl, "setup.discord-finalize", { ok: true, guildId, userId: captured.userId, keys: Object.keys(fields) });
   delete session.pendingDiscordSetup;
+  markConsoleRestartPending("Discord sign in setup was finished", null);
   return json(res, 200, { ok: true, guild: { id: guild.id, name: guild.name }, owner: { id: captured.userId, username: captured.username }, restartRequired: true });
 }
 

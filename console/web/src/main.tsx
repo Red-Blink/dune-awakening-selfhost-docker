@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ConsoleRestartHost } from "./components/common/ConsoleRestartHost";
 import "./styles.css";
 import "./interface.css";
 import "./tables.css";
@@ -22,6 +23,7 @@ async function boot() {
   createRoot(root).render(
   <React.StrictMode>
     <App />
+    <ConsoleRestartHost />
   </React.StrictMode>
 );
 }
