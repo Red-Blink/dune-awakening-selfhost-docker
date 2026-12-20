@@ -505,7 +505,10 @@ export function saveMarketItemOverrides(repoRoot, payload = {}) {
     if (EXCLUDED_NEW_ITEM_CATEGORIES.has(category)) {
       throw new Error(`${templateId} is in an excluded category (${category}) and cannot be added.`);
     }
-    nextNewItems[templateId] = normalizeNewItemRow(rawRow, templateId, catalogEntry);
+    if (!isPlainObject(rawRow)) throw new Error(`New item ${templateId} must be an object.`);
+    const existing = Object.hasOwn(nextNewItems, templateId) ? nextNewItems[templateId] : undefined;
+    const normalized = normalizeNewItemRow({ ...existing, ...rawRow }, templateId, catalogEntry);
+    nextNewItems[templateId] = { ...normalized, addedAt: existing?.addedAt || normalized.addedAt };
   }
 
   for (const rawId of Array.isArray(payload.removedNewItems) ? payload.removedNewItems : []) {

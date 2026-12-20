@@ -1,185 +1,229 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { marketBotItemsApi } from "../../api/marketBotItems";
+import { marketBotItemsApi, type MarketBotItemRow } from "../../api/marketBotItems";
 import { BotItemsTab } from "./BotItemsTab";
 
-vi.mock("../../api/marketBotItems", () => ({
-  marketBotItemsApi: {
-    list: vi.fn(),
-    catalog: vi.fn(),
-    save: vi.fn()
-  }
-}));
+vi.mock("../../api/marketBotItems", () => ({ marketBotItemsApi: { list: vi.fn(), catalog: vi.fn(), save: vi.fn() } }));
+
+function item(templateId: string, patch: Partial<MarketBotItemRow> = {}): MarketBotItemRow {
+  const price = patch.price ?? 1000;
+  return {
+    templateId, displayName: templateId, category: "weapons", qualityLevel: 0, price, listings: 2, enabled: true,
+    planPrice: price, planListings: 2, planEnabled: true, stackSize: 1, inGamePrice: price * 0.8, priceFactor: 0.8, playerPrice: null,
+    overridden: false, isNew: false, unsafe: false, ...patch
+  };
+}
+const list = (rows: MarketBotItemRow[], contentPacks = [] as { id: string; label: string; items: number; enabled: boolean }[]) =>
+  vi.mocked(marketBotItemsApi.list).mockResolvedValue({ capabilities: { exchangeMarket: true }, rows, contentPacks });
+const price = (name: string) => screen.getByRole("spinbutton", { name: `${name} Price` });
+const sell = (name: string) => screen.getByRole("checkbox", { name: `Sell ${name}` });
+const savedPayload = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  await waitFor(() => expect(marketBotItemsApi.save).toHaveBeenCalled());
+  return vi.mocked(marketBotItemsApi.save).mock.lastCall![0];
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(marketBotItemsApi.list).mockResolvedValue({
-    capabilities: { exchangeMarket: true },
-    rows: [{
-      templateId: "TestWeapon",
-      displayName: "Test Weapon",
-      category: "ranked_weapons",
-      qualityLevel: 3,
-      price: 123456789,
-      listings: 2,
-      enabled: true,
-      overridden: false,
-      isNew: false,
-      unsafe: false
-    }]
-  });
+  vi.mocked(marketBotItemsApi.save).mockResolvedValue({ overrides: {}, newItems: {} });
+  list([item("Knife"), item("Rifle", { price: 5000 }), item("Rifle", { qualityLevel: 1, price: 9000 }), item("Rifle", { qualityLevel: 2, price: 12000 })]);
 });
 
 describe("BotItemsTab", () => {
-  it("presents title-cased categories and aligned purpose-specific columns", async () => {
+  it("shows the in-game price beside the plan price and follows edits", async () => {
     render(<BotItemsTab onError={vi.fn()} />);
-
-    expect(await screen.findByText("Test Weapon")).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Ranked Weapons" })).toBeInTheDocument();
-
-    const categorySelect = screen.getByRole("combobox", { name: "Category" });
-    const categoryOption = within(categorySelect).getByRole("option", { name: "Ranked Weapons" });
-    expect(categoryOption).toHaveValue("ranked_weapons");
-
-    expect(screen.getByRole("columnheader", { name: "Price" })).toHaveClass("bot-items-col-price");
-    expect(screen.getByRole("columnheader", { name: "On" })).toHaveClass("bot-items-col-enabled");
-    expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Test Weapon Price").closest("td")).toHaveClass("bot-items-col-price");
-    expect(screen.getByLabelText("Test Weapon On").closest("td")).toHaveClass("bot-items-col-enabled");
-    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add Item" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Disable Matches" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enable Matches" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "What Enabling and Disabling Does" })).toBeInTheDocument();
-    expect(screen.getByRole("tooltip")).toHaveTextContent("It does not immediately remove existing bot listings");
-    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
+    const row = (await screen.findByText("Knife")).closest("tr")!;
+    expect(within(row).getByText("800")).toBeInTheDocument();
+    fireEvent.change(price("Knife"), { target: { value: "2000" } });
+    expect(within(row).getByText("1,600")).toBeInTheDocument();
+    expect(within(row).getByText(/Was 1,000/)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Undo Price Change for Knife" }));
+    expect(screen.queryByText(/Unsaved Change/)).not.toBeInTheDocument();
   });
 
-  it("keeps the remove action with the removable custom item", async () => {
-    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
-      capabilities: { exchangeMarket: true },
-      rows: [{
-        templateId: "CustomWeapon",
-        displayName: "Custom Weapon",
-        category: "ranked_weapons",
-        qualityLevel: 0,
-        price: 5000,
-        listings: 1,
-        enabled: true,
-        overridden: false,
-        isNew: true,
-        unsafe: false
-      }]
-    });
-
+  it("keeps the schematic's price for discounted augments and hides prices of items that are not sold", async () => {
+    list([item("Grip", { inGamePrice: 960000, priceFactor: null }), item("Polar", { content: "1.6.0" }), item("Banned", { unsafe: true, enabled: false })], [{ id: "1.6.0", label: "Polar Cap (1.6.0)", items: 1, enabled: false }]);
     render(<BotItemsTab onError={vi.fn()} />);
-
-    const itemCell = (await screen.findByText("Custom Weapon")).closest("td");
-    expect(itemCell).not.toBeNull();
-    expect(within(itemCell!).getByRole("button", { name: "Remove" })).toBeInTheDocument();
-  });
-
-  it("uses the On header checkbox for the current page and reveals sticky save actions", async () => {
-    render(<BotItemsTab onError={vi.fn()} />);
-
-    expect(await screen.findByLabelText("Test Weapon On")).toBeChecked();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Enable All Items on This Page" }));
-
-    expect(screen.getByLabelText("Test Weapon On")).not.toBeChecked();
-    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
-    expect(screen.getByLabelText("Test Weapon On")).toBeChecked();
-    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
-  });
-
-  it("filters by content pack and flags items whose pack is off", async () => {
-    const row = { category: "weapons", qualityLevel: 0, price: 100, listings: 2, enabled: true, overridden: false, isNew: false, unsafe: false };
-    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
-      capabilities: { exchangeMarket: true },
-      contentPacks: [{ id: "1.6.0", label: "Polar Cap (1.6.0)", items: 1, enabled: false }],
-      rows: [
-        { ...row, templateId: "Old", displayName: "Old Gun", content: "" },
-        { ...row, templateId: "Polar", displayName: "Polar Gun", content: "1.6.0" }
-      ]
-    });
-    render(<BotItemsTab onError={vi.fn()} />);
-
-    const polar = (await screen.findByText("Polar Gun")).closest("tr")!;
+    await screen.findByText("Grip");
+    fireEvent.change(price("Grip"), { target: { value: "5" } });
+    expect(screen.getByText("960,000")).toBeInTheDocument();
+    const polar = screen.getByText("Polar").closest("tr")!;
     expect(within(polar).getByText("Polar Cap (1.6.0) — Off")).toBeInTheDocument();
-    expect(within(screen.getByText("Old Gun").closest("tr")!).queryByText(/Polar Cap/)).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("combobox", { name: "Content" }), { target: { value: "1.6.0" } });
-    expect(screen.queryByText("Old Gun")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Disable Matches" }));
-    expect(screen.getByLabelText("Polar Gun On")).not.toBeChecked();
-    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("combobox", { name: "Content" }), { target: { value: "base" } });
-    expect(screen.getByLabelText("Old Gun On")).toBeChecked();
-    expect(screen.queryByText("Polar Gun")).not.toBeInTheDocument();
+    expect(within(polar).getByText("Not Sold")).toBeInTheDocument();
+    const banned = screen.getByText("Banned").closest("tr")!;
+    expect(within(banned).getByText("Unsafe — Excluded")).toBeInTheDocument();
+    for (const control of within(banned).getAllByRole("spinbutton")) expect(control).toBeDisabled();
+    expect(sell("Banned")).toBeDisabled();
   });
 
-  it("tags vendor-only schematics and lets them be switched on", async () => {
-    const row = { category: "schematics", qualityLevel: 1, price: 100, listings: 2, overridden: false, isNew: false, unsafe: false };
-    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
-      capabilities: { exchangeMarket: true },
-      rows: [
-        { ...row, templateId: "Vendor", displayName: "Vendor Schematic", enabled: false, vendorOnly: true },
-        { ...row, templateId: "Plain", displayName: "Plain Schematic", enabled: true }
-      ]
-    });
+  it("limits prices and listings to what the server accepts", async () => {
     render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Knife");
+    fireEvent.change(price("Knife"), { target: { value: "99999999999999999999" } });
+    fireEvent.blur(price("Knife"));
+    expect(price("Knife")).toHaveValue(999999999);
+    const listings = screen.getByRole("spinbutton", { name: "Knife Listings" });
+    fireEvent.change(listings, { target: { value: "" } });
+    expect(listings).toHaveValue(null);
+    fireEvent.blur(listings);
+    expect(listings).toHaveValue(2);
+  });
 
-    const vendor = (await screen.findByText("Vendor Schematic")).closest("tr")!;
-    expect(within(vendor).getByText("Vendor-Only")).toBeInTheDocument();
-    expect(within(screen.getByText("Plain Schematic").closest("tr")!).queryByText("Vendor-Only")).not.toBeInTheDocument();
-    const toggle = screen.getByLabelText("Vendor Schematic On");
-    expect(toggle).not.toBeChecked();
-    fireEvent.click(toggle);
-    expect(toggle).toBeChecked();
+  it("switches every grade of an item, also while a filter hides some", async () => {
+    render(<BotItemsTab onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show Grades of Rifle" }));
+    fireEvent.click(sell("Rifle Grade 1"));
+    expect(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" })).toBePartiallyChecked();
+    fireEvent.click(screen.getByRole("button", { name: /^On/ }));
+    expect(screen.getByText(/2 of 3 grades/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" })).toBePartiallyChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" }));
+    expect(screen.queryByText(/Unsaved Change/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" }));
+    expect((await savedPayload()).overrides).toEqual({ Rifle: { 0: { enabled: false }, 1: { enabled: false }, 2: { enabled: false } } });
+  });
+
+  it("never applies bulk actions to rows the filters hide", async () => {
+    render(<BotItemsTab onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Knife" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "rifle" } });
+    expect(screen.queryByRole("group", { name: "Selected Items" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select All on This Page" }));
+    expect(screen.getByText("3 Selected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turn Off" }));
+    expect((await savedPayload()).overrides).toEqual({ Rifle: { 0: { enabled: false }, 1: { enabled: false }, 2: { enabled: false } } });
+  });
+
+  it("adjusts selected prices by percent with a preview", async () => {
+    render(<BotItemsTab onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select All Grades of Rifle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adjust Prices" }));
+    const dialog = screen.getByRole("dialog", { name: "Adjust Plan Prices" });
+    expect(within(dialog).getByText("4,500")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Value"), { target: { value: "0" } });
+    expect(within(dialog).getByRole("button", { name: "Apply to Selection" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Value"), { target: { value: "50" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply to Selection" }));
+    expect((await savedPayload()).overrides).toEqual({ Rifle: { 0: { price: 2500 }, 1: { price: 4500 }, 2: { price: 6000 } } });
+  });
+
+  it("removes an override instead of storing the plan's own values", async () => {
+    list([item("Knife", { price: 700, planPrice: 1000, overridden: true })]);
+    render(<BotItemsTab onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reset Price of Knife to Plan" }));
+    expect((await savedPayload()).overrides).toEqual({ Knife: { 0: {} } });
+  });
+
+  it("reviews changes and undoes a single one", async () => {
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Knife");
+    fireEvent.change(price("Knife"), { target: { value: "1500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show Grades of Rifle" }));
+    fireEvent.click(sell("Rifle Grade 2"));
+    expect(screen.getByText("2 Unsaved Changes")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review Changes" }));
+    const dialog = screen.getByRole("dialog", { name: "Review Changes" });
+    expect(dialog).toHaveTextContent("Plan Price: 1,000 → 1,500");
+    expect(dialog).toHaveTextContent("Sell: On → Off");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Undo Changes to Knife" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(marketBotItemsApi.save).toHaveBeenCalledWith({ overrides: { Rifle: { 2: { enabled: false } } }, newItems: {}, removedNewItems: [] }));
+  });
+
+  it("adds, edits and removes custom items with complete values", async () => {
+    list([item("Knife"), item("Handmade", { isNew: true, planPrice: undefined, price: 300, stackSize: 20 }), item("Old", { isNew: true, planPrice: undefined })]);
+    vi.mocked(marketBotItemsApi.catalog).mockResolvedValue({ rows: [{ id: "Cup", itemId: "Cup", name: "Cup", category: "misc", image: "" }] });
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Handmade");
+    fireEvent.change(price("Handmade"), { target: { value: "350" } });
+    fireEvent.click(within(screen.getByText("Old").closest("tr")!).getByRole("button", { name: "Remove" }));
+    expect(screen.getByText(/Removed when you save/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Cup" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    expect(within(screen.getByText("Cup").closest("tr")!).getByText("After Saving")).toBeInTheDocument();
+    expect(await savedPayload()).toEqual({
+      overrides: {}, removedNewItems: ["Old"],
+      newItems: {
+        Cup: { name: "Cup", price: 100, listings: 1, enabled: true, qualityLevel: 0 },
+        Handmade: { name: "Handmade", price: 350, listings: 2, enabled: true, qualityLevel: 0, stackSize: 20 }
+      }
+    });
+  });
+
+  it("keeps the edits when saving fails and reports that saved changes wait for a reseed", async () => {
+    vi.mocked(marketBotItemsApi.save).mockRejectedValueOnce(new Error("disk full"));
+    const onError = vi.fn();
+    const onReseed = vi.fn();
+    const reseed = { enabled: false, nextRunAt: "", lastRunAt: "", lastRunStatus: "" };
+    const later = new Date(Date.now() + 5000).toISOString();
+    const { rerender } = render(<BotItemsTab onError={onError} reseed={reseed} onReseed={onReseed} />);
+    await screen.findByText("Knife");
+    fireEvent.click(sell("Knife"));
+    await savedPayload();
+    await waitFor(() => expect(onError).toHaveBeenLastCalledWith("disk full"));
     expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByText(/Automatic reseeds are off/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reseed Now" }));
+    expect(onReseed).toHaveBeenCalled();
+    rerender(<BotItemsTab onError={onError} reseed={{ ...reseed, lastRunAt: later, lastRunStatus: "error" }} onReseed={onReseed} />);
+    expect(screen.getByText(/Automatic reseeds are off/)).toBeInTheDocument();
+    rerender(<BotItemsTab onError={onError} reseed={{ ...reseed, lastRunAt: later, lastRunStatus: "seeded" }} onReseed={onReseed} />);
+    expect(screen.queryByText(/Automatic reseeds are off/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a row in place while its price is typed in a price-sorted table", async () => {
+    list([item("Cheap", { price: 10 }), item("Dear", { price: 900 })]);
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Cheap");
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Plan Price" }));
+    fireEvent.change(price("Dear"), { target: { value: "1" } });
+    expect(screen.getAllByRole("spinbutton", { name: / Price$/ }).map((input) => input.getAttribute("aria-label"))).toEqual(["Cheap Price", "Dear Price"]);
+  });
+
+  it("locks editing while a save is running", async () => {
+    let finish = () => undefined as void;
+    vi.mocked(marketBotItemsApi.save).mockReturnValue(new Promise((resolve) => { finish = () => resolve({ overrides: {}, newItems: {} }); }));
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Knife");
+    fireEvent.click(sell("Knife"));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(price("Knife")).toBeDisabled();
+    finish();
+    await waitFor(() => expect(price("Knife")).toBeEnabled());
+  });
+
+  it("removes only the added grade when the plan lists another grade of the item", async () => {
+    list([item("Gun", { qualityLevel: 1, price: 50 }), item("Gun", { isNew: true, planPrice: undefined })]);
+    render(<BotItemsTab onError={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Group Grades" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.change(price("Gun Grade 1"), { target: { value: "60" } });
+    expect(await savedPayload()).toEqual({ overrides: { Gun: { 1: { price: 60 } } }, newItems: {}, removedNewItems: ["Gun"] });
+  });
+
+  it("filters by status, content and vendor-only items", async () => {
+    list([item("Knife"), item("Vendor", { vendorOnly: true, enabled: false, planEnabled: false }), item("Polar", { content: "1.6.0", price: 5, planPrice: 10 })], [{ id: "1.6.0", label: "Polar Cap (1.6.0)", items: 1, enabled: true }]);
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Knife");
+    fireEvent.click(screen.getByRole("button", { name: /^Vendor-Only/ }));
+    expect(screen.queryByText("Knife")).not.toBeInTheDocument();
+    expect(sell("Vendor")).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /^Custom/ }));
+    expect(screen.getByText("Polar")).toBeInTheDocument();
+    expect(screen.queryByText("Vendor")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Content" }), { target: { value: "base" } });
+    expect(screen.queryByText("Polar")).not.toBeInTheDocument();
   });
 
   it("reloads when refreshKey changes and keeps unsaved edits", async () => {
     const { rerender } = render(<BotItemsTab onError={vi.fn()} refreshKey={0} />);
-    fireEvent.click(await screen.findByLabelText("Test Weapon On"));
-    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
-
+    await screen.findByText("Knife");
+    fireEvent.click(sell("Knife"));
     rerender(<BotItemsTab onError={vi.fn()} refreshKey={1} />);
-    expect(await screen.findByLabelText("Test Weapon On")).not.toBeChecked();
-    expect(marketBotItemsApi.list).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
-  });
-
-  it("hides the Content filter when the plan has no content packs", async () => {
-    render(<BotItemsTab onError={vi.fn()} />);
-    await screen.findByText("Test Weapon");
-    expect(screen.queryByRole("combobox", { name: "Content" })).not.toBeInTheDocument();
-  });
-
-  it("sorts every Bot Items page by the selected column and direction", async () => {
-    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
-      capabilities: { exchangeMarket: true },
-      rows: [
-        { templateId: "Zebra", displayName: "Zebra", category: "weapons", qualityLevel: 2, price: 200, listings: 2, enabled: true, overridden: false, isNew: false, unsafe: false },
-        { templateId: "Alpha", displayName: "Alpha", category: "resources", qualityLevel: 3, price: 300, listings: 3, enabled: false, overridden: false, isNew: false, unsafe: false },
-        { templateId: "Middle", displayName: "Middle", category: "armor", qualityLevel: 1, price: 100, listings: 1, enabled: true, overridden: false, isNew: false, unsafe: false }
-      ]
-    });
-    render(<BotItemsTab onError={vi.fn()} />);
-
-    await screen.findByLabelText("Alpha Price");
-    expect(screen.getAllByRole("spinbutton", { name: / Price$/ }).map((input) => input.getAttribute("aria-label"))).toEqual(["Alpha Price", "Middle Price", "Zebra Price"]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Price" }));
-    expect(screen.getAllByRole("spinbutton", { name: / Price$/ }).map((input) => input.getAttribute("aria-label"))).toEqual(["Middle Price", "Zebra Price", "Alpha Price"]);
-    expect(screen.getByRole("columnheader", { name: "Price" })).toHaveAttribute("aria-sort", "ascending");
-
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Price, currently ascending" }));
-    expect(screen.getAllByRole("spinbutton", { name: / Price$/ }).map((input) => input.getAttribute("aria-label"))).toEqual(["Alpha Price", "Zebra Price", "Middle Price"]);
-    expect(screen.getByRole("columnheader", { name: "Price" })).toHaveAttribute("aria-sort", "descending");
+    await waitFor(() => expect(marketBotItemsApi.list).toHaveBeenCalledTimes(2));
+    expect(sell("Knife")).not.toBeChecked();
   });
 });

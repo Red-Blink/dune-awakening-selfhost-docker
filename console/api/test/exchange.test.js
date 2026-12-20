@@ -1,6 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { listExchangeItems, listExchangeListings, exchangeStats, exchangeInternals } from "../src/services/exchange.js";
+import { clearExchangeCache, exchangePlayerPrices, listExchangeBoard, listExchangeItems, listExchangeListings, exchangeStats, exchangeInternals } from "../src/services/exchange.js";
 
 // Aggregated rows arrive from Postgres with bigint columns as strings; mirror that.
 const AGG_ROWS = [
@@ -192,4 +192,71 @@ test("internal helpers: coerceIdList validates, dedupes, and caps", () => {
   assert.throws(() => exchangeInternals.coerceIdList(["abc"], { throwOnInvalid: true }), /Invalid owner id/);
   assert.equal(exchangeInternals.parseTier("T6_Augment_Acuracy1"), 6);
   assert.equal(exchangeInternals.parseTier("PartialStabilizationBelt"), null);
+});
+
+const BOARD_ROWS = [
+  { template_id: "T6_Belt", quality_level: "0", player_price: "900", bot_price: "1000", player_stock: "2", bot_stock: "4", player_listings: "1", bot_listings: "2" },
+  { template_id: "T6_Belt", quality_level: "3", player_price: "2000", bot_price: "4000", player_stock: "1", bot_stock: "4", player_listings: "1", bot_listings: "2" },
+  { template_id: "Axle", quality_level: "0", player_price: null, bot_price: "50", player_stock: "0", bot_stock: "10", player_listings: "0", bot_listings: "1" },
+  { template_id: "Cup", quality_level: "0", player_price: "70", bot_price: "60", player_stock: "3", bot_stock: "1", player_listings: "2", bot_listings: "1" }
+];
+
+test("the board groups an item's grades and compares player and bot prices within one grade", async () => {
+  const result = await listExchangeBoard(fakeDb(BOARD_ROWS), {});
+  assert.equal(result.totalCount, 3);
+  const belt = result.rows.find((row) => row.template_id === "T6_Belt");
+  assert.deepEqual(belt.grades.map((grade) => grade.quality), [0, 3]);
+  assert.equal(belt.lowest_price, 900);
+  assert.equal(belt.total_stock, 11);
+  assert.equal(belt.listing_count, 6);
+  assert.equal(belt.delta, -0.5);
+  assert.equal(belt.delta_quality, 3, "the comparison names its own grade, not the cheapest one");
+  assert.equal(result.rows.find((row) => row.template_id === "Axle").delta, null);
+  assert.deepEqual(result.counts, { all: 3, player: 2, bot: 3, below: 1 });
+  assert.deepEqual(result.tiers, [{ value: 0, count: 2 }, { value: 6, count: 1 }]);
+  assert.deepEqual(result.qualities, [{ value: 0, count: 3 }, { value: 3, count: 1 }]);
+});
+
+test("the board scopes prices, stock and counts to the chosen view and filters", async () => {
+  const players = await listExchangeBoard(fakeDb(BOARD_ROWS), { view: "player", sortColumn: "lowest_price", sortDirection: "desc" });
+  assert.deepEqual(players.rows.map((row) => [row.template_id, row.lowest_price, row.total_stock, row.listing_count]), [["T6_Belt", 900, 3, 2], ["Cup", 70, 3, 2]]);
+  const below = await listExchangeBoard(fakeDb(BOARD_ROWS), { view: "below" });
+  assert.deepEqual(below.rows.map((row) => row.template_id), ["T6_Belt"]);
+  const grade = await listExchangeBoard(fakeDb(BOARD_ROWS), { quality: "3" });
+  assert.deepEqual(grade.rows.map((row) => row.lowest_price), [2000]);
+  const noTier = await listExchangeBoard(fakeDb(BOARD_ROWS), { tier: "0" });
+  assert.equal(noTier.totalCount, 2);
+  assert.equal(noTier.tiers.length, 2, "filter choices do not depend on the active filter");
+  const exact = await listExchangeBoard(fakeDb(BOARD_ROWS), { templateId: "Cup" });
+  assert.equal(exact.totalCount, 1);
+});
+
+test("items without a player and bot comparison sort last in both directions", async () => {
+  for (const sortDirection of ["asc", "desc"]) {
+    const result = await listExchangeBoard(fakeDb(BOARD_ROWS), { sortColumn: "delta", sortDirection });
+    assert.equal(result.rows.at(-1).template_id, "Axle");
+  }
+});
+
+test("the board passes bot ids and hidden sellers to the query and reports a missing schema", async () => {
+  const capture = {};
+  await listExchangeBoard(fakeDb(BOARD_ROWS, capture), { botOwnerIds: ["555", "junk"], blacklist: ["777"], includeNpcBroker: false });
+  assert.deepEqual(capture.params, [["555"], ["777"]]);
+  assert.match(capture.sql, /\(false or o\.owner_id = any/);
+  const missing = await listExchangeBoard(unsupportedDb(), {});
+  assert.equal(missing.capabilities.exchange, false);
+  assert.deepEqual(missing.rows, []);
+});
+
+test("clearing the cache makes a Market Bot run visible at once", async () => {
+  await listExchangeBoard(fakeDb(BOARD_ROWS), {});
+  assert.equal((await listExchangeBoard(fakeDb([]), {})).totalCount, 3, "cached");
+  clearExchangeCache();
+  assert.equal((await listExchangeBoard(fakeDb([]), {})).totalCount, 0);
+});
+
+test("player prices are keyed by template and grade", async () => {
+  const prices = await exchangePlayerPrices(fakeDb(BOARD_ROWS), {});
+  assert.equal(prices.get(["T6_Belt", 3].join("\0")), 2000);
+  assert.equal(prices.size, 3);
 });

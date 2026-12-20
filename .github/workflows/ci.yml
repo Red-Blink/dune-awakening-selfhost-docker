@@ -226,6 +226,8 @@ jobs:
           bash tests/event-partition-reconcile-test.sh
           tests/status-bounded-log-read-test.sh
           tests/always-on-memory-safety-test.sh
+          tests/startup-optimizations-test.sh
+          python3 runtime/scripts/test_startup_settings.py
           tests/autoscaler-browser-heal-safety-test.sh
           tests/autoscaler-igw-socket-health-test.sh
           tests/autoscaler-heal-scan-rate-limit-test.sh

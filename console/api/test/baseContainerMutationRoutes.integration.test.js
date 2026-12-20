@@ -32,6 +32,9 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { createApiKeyStore } from "../src/apiKeys.js";
+import { queueVehicleDelete } from "../src/duneDb.js";
 import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -149,10 +152,11 @@ function makeRepoRoot() {
   return repoRoot;
 }
 
-function startServer(repoRoot, database) {
+function startServer(repoRoot, database, withAuth = false) {
   return startTestConsole({
     DUNE_DOCKER_DIR: repoRoot,
-    ADMIN_AUTH_DISABLED: "1",
+    ADMIN_AUTH_DISABLED: withAuth ? "0" : "1",
+    ...(withAuth ? { ADMIN_PASSWORD: randomBytes(24).toString("base64url") } : {}),
     ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
     ...pgEnv(database)
   });
@@ -180,7 +184,7 @@ function pgEnv(database) {
   };
 }
 
-async function withServer(t, fn) {
+async function withServer(t, fn, { keyScopes } = {}) {
   return withIsolatedDatabase(t, {
     namePrefix: "dune_base_container_http",
     unavailableLabel: "the base container mutation routes HTTP integration test"
@@ -189,10 +193,16 @@ async function withServer(t, fn) {
     await pool.query(SEED);
 
     const repoRoot = makeRepoRoot();
-    const { ready, stop, getOutput } = startServer(repoRoot, database);
+    let bearer;
+    if (keyScopes) {
+      mkdirSync(join(repoRoot, "runtime/secrets"), { recursive: true });
+      const store = createApiKeyStore({ file: join(repoRoot, "runtime/secrets/api-keys.json") });
+      bearer = (await store.create({ name: "Storage fixture", scopes: keyScopes })).secret;
+    }
+    const { ready, stop, getOutput } = startServer(repoRoot, database, Boolean(keyScopes));
     try {
       const base = await ready;
-      await fn({ pool, getOutput, call: call.bind(null, base) });
+      await fn({ pool, getOutput, repoRoot, call: (method, path, body) => call(base, method, path, body, bearer) });
     } finally {
       await stop();
       rmSync(repoRoot, { recursive: true, force: true });
@@ -200,10 +210,10 @@ async function withServer(t, fn) {
   });
 }
 
-async function call(base, method, path, body) {
+async function call(base, method, path, body, bearer) {
   const response = await fetch(`${base}${path}`, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   let json;
@@ -592,4 +602,34 @@ test("batch refusal #490 checks the whole set before the first insert even if a 
     assert.equal(status, 400);
     assert.match(body.error, /Nothing was given.*(Plant Fiber|PlantFiber).*allowed/i);
   });
+});
+
+
+test("real HTTP: the existing Storage-only role gives to vehicle cargo and respects a queued delete", async (t) => {
+  await withServer(t, async ({ pool, call, repoRoot }) => {
+    const vehicle = 41001;
+    const component = 41010;
+    const cargo = 41011;
+    await pool.query("alter table dune.inventories add column inventory_type integer");
+    await pool.query("create table dune.vehicles (id bigint primary key references dune.actors(id))");
+    await pool.query("insert into dune.actors (id, map, partition_id) values ($1, 'Survival_1', 3)", [vehicle]);
+    await pool.query("insert into dune.vehicles values ($1)", [vehicle]);
+    await pool.query("insert into dune.inventories (id, actor_id, inventory_type, max_item_count, max_item_volume) values ($1, $3, null, null, null), ($2, $3, 0, 20, 2000)", [component, cargo, vehicle]);
+
+    const give = () => call("POST", `/api/storage/${vehicle}/give-item`, {
+      confirmation: "GIVE ITEM TO STORAGE", itemName: "AzuriteOre", quantity: 1
+    });
+    const granted = await give();
+    assert.equal(granted.status, 200);
+    assert.equal(String(granted.body.result.storage.id), String(cargo));
+    assert.equal((await itemsIn(pool, cargo)).length, 1);
+    assert.equal((await itemsIn(pool, component)).length, 0);
+
+    queueVehicleDelete(repoRoot, { vehicleId: vehicle });
+    const refused = await give();
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /pending delete queued/);
+    assert.equal((await itemsIn(pool, cargo)).length, 1);
+    assert.equal((await itemsIn(pool, component)).length, 0);
+  }, { keyScopes: { storage: ["storage:mutate"] } });
 });
