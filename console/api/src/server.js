@@ -279,11 +279,20 @@ export { secondFactorFailureReason };
 function secondFactorUnavailable(res, loginUrl, req, err, action = "auth.login", detail = {}) {
   // The response says what happened in one plain sentence plus a reference code;
   // the file path and the steps go to the audit and the console log under it (#1785).
-  const reference = newReferenceCode();
-  const operator = secondFactorOperatorDetail(err);
-  audit(config, loginUrl, action, { ok: false, ...detail, reason: secondFactorFailureReason(err), ref: reference, operator });
-  console.warn(`[sign-in ${reference}] ${operator}`);
-  rememberReference({ ref: reference, kind: "second_factor", reason: secondFactorFailureReason(err) });
+  // The same fault fails every attempt, so only the first one in a minute writes the audit row, the
+  // console line and the Settings entry; the rest show the same code and write nothing. The next row
+  // says how many attempts it stands for.
+  const reason = secondFactorFailureReason(err);
+  const visit = signedOutFaultThrottle.visit(`second_factor:${action}:${reason}`);
+  let reference = visit.ref;
+  if (visit.logged) {
+    reference = newReferenceCode();
+    visit.commit(reference);
+    const operator = secondFactorOperatorDetail(err);
+    audit(config, loginUrl, action, { ok: false, ...detail, reason, ref: reference, operator, ...(visit.suppressed ? { suppressed: visit.suppressed } : {}) });
+    console.warn(`[sign-in ${reference}] ${operator}`);
+    rememberReference({ ref: reference, kind: "second_factor", reason });
+  }
   return json(res, 503, { error: `${secondFactorFailureMessage(err)} Reference: ${reference}`, reference });
 }
 // Fresh proof of the Tier 3 credential from an ALREADY AUTHENTICATED session.
