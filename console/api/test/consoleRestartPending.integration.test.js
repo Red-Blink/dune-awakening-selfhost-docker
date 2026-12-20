@@ -1,6 +1,6 @@
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync, chmodSync } from "node:fs";
 import { readFileSync as readSource } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +35,7 @@ const meOf = async (port, session) => (await api(port, "/api/auth/me", { method:
 // Mock mode: the restart takes its in-flight guard but starts no helper container.
 // fileSecret: the Client Secret lives in its file, not in the environment (Forget refuses an
 // environment-managed secret), as discordOAuthDisable.integration.test.js sets it up.
-async function withConsole(name, fn, { mock = true, fileSecret = false } = {}) {
+async function withConsole(name, fn, { mock = true, fileSecret = false, extraEnv = {} } = {}) {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), `${name}-`));
   const { DISCORD_OAUTH_CLIENT_SECRET: secret, ...envWithoutSecret } = DISCORD_ENV;
@@ -49,7 +49,7 @@ async function withConsole(name, fn, { mock = true, fileSecret = false } = {}) {
       `DISCORD_CONSOLE_ADMIN_ROLE_IDS=${DISCORD_ENV.DISCORD_CONSOLE_ADMIN_ROLE_IDS}`,
     ].join("\n") + "\n");
   }
-  const consoleProc = startConsole(port, tempDir, { ...(fileSecret ? envWithoutSecret : DISCORD_ENV), DUNE_COMPOSE_PROJECT_NAME: "", COMPOSE_PROJECT_NAME: "", ...(mock ? { ADMIN_MOCK_MODE: "1" } : {}) });
+  const consoleProc = startConsole(port, tempDir, { ...(fileSecret ? envWithoutSecret : DISCORD_ENV), DUNE_COMPOSE_PROJECT_NAME: "", COMPOSE_PROJECT_NAME: "", ...(mock ? { ADMIN_MOCK_MODE: "1" } : {}), ...extraEnv });
   try {
     await waitForHealth(port, 20000, consoleProc.logs);
     const password = readGeneratedPassword(tempDir);
@@ -232,5 +232,50 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
     const body = source.slice(start, source.indexOf("\n}\n", start));
     assert.match(body, /evaluate\(actorSession, "settings:write"\)/);
     assert.match(body, /revoke\(\)/);
+  });
+});
+
+// A real (non-mock) restart spawns `docker run -d ...` for the helper. A stand-in `docker` that exits with a chosen
+// code lets the test see what the console does when the helper cannot start (1) and when it has started (0).
+function fakeDockerEnv(exitCode) {
+  const dir = mkdtempSync(join(tmpdir(), "fake-docker-"));
+  const script = join(dir, "docker");
+  writeFileSync(script, `#!/bin/sh\nexit ${exitCode}\n`);
+  chmodSync(script, 0o755);
+  return { dir, env: { PATH: `${dir}:${process.env.PATH}`, DUNE_COMPOSE_PROJECT_NAME: "fake-project" } };
+}
+const settle = () => new Promise((r) => setTimeout(r, 2500)); // the helper starts 750 ms after the answer
+
+describe("The restart token is spent only when the helper has started (#1786)", { concurrency: 1 }, () => {
+  test("a helper that cannot start frees the guard and leaves the token valid for another try", async () => {
+    const fake = fakeDockerEnv(1);
+    try {
+      await withConsole("restart-token-helper-fails", async ({ port, password, session }) => {
+        const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+        const first = await restartWith(port, restartToken);
+        assert.equal(first.status, 202);
+        assert.match((await first.json()).message, /Rebuilding the Console/);
+        await settle();
+        const again = await restartWith(port, restartToken);
+        assert.equal(again.status, 202, "the token still works after the helper failed to start");
+        assert.match((await again.json()).message, /Rebuilding the Console/, "and the guard was freed, so a new helper is asked for");
+      }, { mock: false, extraEnv: fake.env });
+    } finally {
+      rmSync(fake.dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a helper that started spends the token: it cannot be used again", async () => {
+    const fake = fakeDockerEnv(0);
+    try {
+      await withConsole("restart-token-helper-starts", async ({ port, password, session }) => {
+        const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+        assert.equal((await restartWith(port, restartToken)).status, 202);
+        await settle();
+        assert.equal((await restartWith(port, restartToken)).status, 403, "spent once the helper was started");
+      }, { mock: false, extraEnv: fake.env });
+    } finally {
+      rmSync(fake.dir, { recursive: true, force: true });
+    }
   });
 });
