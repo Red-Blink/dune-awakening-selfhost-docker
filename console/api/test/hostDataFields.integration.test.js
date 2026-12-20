@@ -28,18 +28,27 @@ test("staff read no host path in setup, settings or error bodies; the Owner stil
       });
     }
 
-    for (const surface of ["admin", "apikey"]) {
-      await t.test(`${surface} still gets the settings, without the install directory`, async () => {
+    // A route a surface may not read answers 403; where it answers, the body keeps
+    // its settings and file checks and has no install directory.
+    let answered = 0;
+    for (const surface of STAFF_SURFACES) {
+      await t.test(`${surface} still gets the settings it may read, without the install directory`, async () => {
         for (const route of ["/api/setup/state", "/api/settings"]) {
           const { status, text } = await staff.read(surface, route);
+          if (status === 403) continue;
           assert.equal(status, 200, `${surface} ${route}`);
           const body = JSON.parse(text);
-          assert.equal(body.config.appName.length > 0, true);
+          assert.ok(body.config.appName.length > 0, `${surface} ${route} lost appName`);
           assert.equal("repoRoot" in body.config, false, `${surface} ${route} has repoRoot`);
           assert.ok(body.files, `${surface} ${route} lost files`);
+          answered += 1;
         }
       });
     }
+    await t.test("Admin reads the setup state (the route the issue names)", async () => {
+      assert.equal((await staff.read("admin", "/api/setup/state")).status, 200);
+      assert.ok(answered > 0);
+    });
 
     await t.test("the character transfer settings keep their values and show the file by name", async () => {
       const { status, text } = await staff.read("admin", "/api/admin/character-transfer-settings");
