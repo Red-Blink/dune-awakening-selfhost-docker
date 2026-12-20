@@ -43,6 +43,39 @@ test("/api/health answers only whether the sent build id matches and never names
   }
 });
 
+// Behind a local proxy that the Console was not told about, every anonymous request has the proxy's address, so a flood
+// of ?build= requests uses up the one per-address bucket. The restart script's own check (it sends x-dune-restart-check
+// from the host, with no forwarding header) has a bucket of its own, so a flood cannot make the post-rebuild check fail.
+test("the restart script's build check is not starved by a flood from the shared address", { timeout: 60000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "dune-console-health-marker-"));
+  const staticDir = join(root, "dist");
+  await mkdir(staticDir);
+  await writeFile(join(staticDir, "index.html"), '<script src="/assets/index-abc123.js"></script>');
+  const { ready, stop } = startTestConsole({
+    NODE_ENV: "test", DUNE_DOCKER_DIR: root, ADMIN_MOCK_MODE: "1", ADMIN_PASSWORD: "Dummy-Console-Password-123",
+    ADMIN_AUTH_DISABLED: "0", ADMIN_ALLOWED_IPS: "", ADMIN_SECURE_COOKIES: "0", ADMIN_STATIC_DIR: staticDir
+  });
+  try {
+    const base = await ready;
+    const id = readConsoleBuildId(staticDir);
+    const ask = (headers = {}) => fetch(`${base}/api/health?build=${id}`, { headers }).then(r => r.json());
+    for (let i = 0; i < 130; i += 1) await ask();
+    assert.equal("match" in await ask(), false, "the shared bucket is used up");
+    assert.equal((await ask({ "x-dune-restart-check": "1" })).match, true, "the script's own check still gets its answer");
+    // The marker alone is not an exemption: a request that a proxy forwarded carries a forwarding header.
+    for (const forwarded of [{ "x-forwarded-for": "198.51.100.7" }, { "x-real-ip": "198.51.100.7" }, { forwarded: "for=198.51.100.7" }, { via: "1.1 proxy" }]) {
+      assert.equal("match" in await ask({ "x-dune-restart-check": "1", ...forwarded }), false, JSON.stringify(forwarded));
+    }
+    // And the script's bucket is bounded too.
+    let compared = 0;
+    for (let i = 0; i < 140; i += 1) if ("match" in await ask({ "x-dune-restart-check": "1" })) compared += 1;
+    assert.ok(compared <= 119, `the script's own bucket is bounded (${compared})`);
+  } finally {
+    await stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 // Each ?build= answer hashes index.html, and the route is unauthenticated: one address gets a bounded number of
 // those a minute. Past it the route still answers {ok:true} (a liveness probe keeps working) without `match`.
 test("/api/health bounds the build comparison per address and keeps answering liveness", { timeout: 60000 }, async () => {

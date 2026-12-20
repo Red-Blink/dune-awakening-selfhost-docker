@@ -101,6 +101,7 @@ exit 0
   writeFileSync(join(bin, "curl"), `#!/bin/bash
 url="\${@: -1}"
 printf '%s\\n' "$url" >> "$TEST_CURL_CALLS"
+printf '%s\\n' "$*" >> "$TEST_CURL_CALLS.args"
 [ -s "$TEST_ANSWER" ] || exit 7
 a="$(cat "$TEST_ANSWER")"
 asked="\${url##*build=}"
@@ -128,7 +129,7 @@ else printf '{"ok":true,"app":"console","match":false}'; fi
   const setAnswer = value => writeFileSync(answer, value);
   const curlLog = () => (existsSync(curlCalls) ? readFileSync(curlCalls, "utf8").trim().split("\n") : []);
   const dockerCalls = () => (existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n") : []);
-  return { put, run, read, sourceRun, setAnswer, curlLog, dockerCalls, names: () => readdirSync(state), cleanup() { rmSync(scratch, { recursive: true, force: true }); } };
+  return { root, put, run, read, sourceRun, setAnswer, curlLog, dockerCalls, names: () => readdirSync(state), cleanup() { rmSync(scratch, { recursive: true, force: true }); } };
 }
 
 for (const command of ["restart", "reload"]) {
@@ -493,6 +494,52 @@ test("a rollback-looking name is a leftover only with this Console's port or com
     assert.equal(f.read(`${LIVE}-old`), "running|sha256:unrelated|unless-stopped", "similar name alone is not enough");
     assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no", "the Console's own compose service label is");
     assert.equal(f.read(`${LIVE}-bak`), "running|sha256:elsewhere|unless-stopped", "another port is not a competitor");
+  } finally { f.cleanup(); }
+});
+
+// When the web port is not known (no ADMIN_WEB_PORT, ADMIN_BIND_PORT or .env entry) it falls back to 8088. Another
+// container that happens to be configured with ADMIN_BIND_PORT=8088 is then not necessarily this Console's.
+test("with a guessed port, a container holding it is a leftover only if it is this Console's image, compose service or rollback name", () => {
+  const f = fixture();
+  try {
+    f.put("other-app", "running", "nginx:1", "unless-stopped", "false", "", "8088");
+    f.put("other-app-2", "running", "sha256:unrelated", "unless-stopped", "false", "", "8088", "web");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "8088");
+    f.put("rollback-by-service", "running", "sha256:oldimage", "unless-stopped", "false", "", "8088", LIVE);
+    f.put("rollback-by-image", "running", `${LIVE}:old`, "unless-stopped", "false", "", "8088");
+    const guessed = f.sourceRun(`console_other_containers ${LIVE} 8088 1 | cut -d'|' -f1 | LC_ALL=C sort`);
+    assert.equal(guessed.status, 0, guessed.stderr);
+    assert.equal(guessed.stdout.trim(), `${LIVE}-prev\nrollback-by-image\nrollback-by-service`);
+    const known = f.sourceRun(`console_other_containers ${LIVE} 8088 0 | cut -d'|' -f1 | LC_ALL=C sort`);
+    assert.equal(known.stdout.trim(), `other-app\nother-app-2\n${LIVE}-prev\nrollback-by-image\nrollback-by-service`.split("\n").sort().join("\n"), "a known port still names every holder");
+    const bare = f.sourceRun(`console_other_containers ${LIVE} 8088 | cut -d'|' -f1 | LC_ALL=C sort`);
+    assert.equal(bare.stdout.trim(), known.stdout.trim(), "the third argument is optional");
+  } finally { f.cleanup(); }
+});
+
+test("a restart with no known port does not stop an unrelated container configured with port 8088", () => {
+  for (const command of ["restart", "reload"]) {
+    const f = fixture();
+    try {
+      writeFileSync(join(f.root, ".env"), "SOMETHING=1\n");
+      f.put(`${LIVE}`, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "8088");
+      f.put("other-app", "running", "nginx:1", "unless-stopped", "false", "", "8088");
+      const result = f.run([command], { FORCE_ANSWER: NEW_BUILD });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(f.read("other-app"), "running|nginx:1|unless-stopped", "not this Console's: left alone");
+      assert.equal(f.dockerCalls().some(c => /^(update|stop|rm) .*other-app/.test(c)), false);
+    } finally { f.cleanup(); }
+  }
+});
+
+test("the restart script's own build check carries the marker the Console exempts from the shared per-address bucket", () => {
+  const f = fixture();
+  try {
+    f.setAnswer(NEW_BUILD);
+    const result = f.sourceRun(`console_health_body 18088 "" ${NEW_BUILD}`);
+    assert.equal(result.status, 0, result.stderr);
+    const args = readFileSync(`${join(f.root, "..", "curl-calls")}.args`, "utf8");
+    assert.match(args, /x-dune-restart-check: 1/);
   } finally { f.cleanup(); }
 });
 
