@@ -15,6 +15,8 @@ import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./confi
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createDeviceCookies, appendSetCookie } from "./deviceCookie.js";
+import { createRefusalAuditGate } from "./refusalAuditGate.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
@@ -40,7 +42,7 @@ import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { secondFactorFailureMessage, secondFactorFailureReason } from "./auth/secondFactorFailure.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, oauthInteractiveCookie, clearOAuthInteractiveCookie, startPromptFor, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";
@@ -384,6 +386,14 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
 }
 const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
+// Password sign-in from a browser that has signed in before (a valid known-browser
+// cookie, deviceCookie.js) or that already holds a password session is counted here,
+// per browser, with no shared address bucket: failures from other people behind the
+// same address (a plain port forward) cannot lock it out. Anyone without such a
+// cookie stays in loginRateLimiter above, so online guessing is bounded exactly as
+// before: 8 failures per address and 32 in total per 15 minutes, 8 per cookie here.
+const knownBrowserLoginLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
+const deviceCookies = createDeviceCookies(config.sessionSecret, { generation: () => auth.securityGeneration() });
 // A SEPARATE bucket for the Discord OAuth callback/start: it is reached by
 // unauthenticated third parties (junk state, not-a-member), and must never be
 // able to spend the password-login limiter's shared __global__ budget and lock
@@ -482,6 +492,24 @@ const sessionRevalidator = createSessionRevalidator({
   intervalMs: config.discordSessionRevalidateMs,
   audit: (event, data) => audit(config, "/internal/session-revalidate", event, { ok: event !== "auth.session.revoked", ...data })
 });
+// A start always begins a new security generation, so sessions kept on disk by the
+// previous run (password and Discord alike) are not restored (#1787).
+audit(config, "/internal/security-generation", "auth.sessions.ended", { ok: true, reason: auth.securityBoot.reason || "start", generation: auth.securityBoot.generation, count: auth.securityBoot.ended });
+// A security setting changed while the console runs: end every session except the
+// acting one, which is moved to a new session id and cookie under the new generation
+// (the response carries the new Set-Cookie; the old id is dead), and say so in the
+// audit log. Called BEFORE the setting is written: if the write then fails everyone is
+// already signed out, which fails closed (pinned by a test).
+function endSessionsForSecurityChange(req, reason, keepSession, res) {
+  const { generation, ended, kept } = auth.bumpSecurityGeneration({ keepId: keepSession?.id });
+  for (const id of ended) sessionRevalidator.forget(id);
+  if (kept) {
+    sessionRevalidator.transfer(kept.oldId, kept.id);
+    if (res) setSessionCookie(res, kept, config, { maxAgeSeconds: Math.max(1, Math.ceil((kept.expiresAt - Date.now()) / 1000)) });
+  }
+  audit(config, req, "auth.sessions.ended", { ok: true, reason, generation, count: ended.length });
+  return ended.length;
+}
 if (config.discordOAuthDisabled) auth.invalidateDiscordSessions(); // persisted sessions from before the disable
 else sessionRevalidator.start();
 // True when Discord sign-in can produce ANY tier: a handoff, a role mapping, or
@@ -1165,7 +1193,12 @@ async function handleApi(req, res) {
   }
   if (path === "/api/auth/login" && req.method === "POST") {
     const loginUrl = sanitizedUrl(req, "/api/auth/login");
-    const rateKey = loginRateLimitKey(req);
+    // A known browser, or a password session already held, is counted on its own.
+    const knownBrowserId = deviceCookies.verify(req);
+    const heldSession = knownBrowserId ? null : auth.peekSession(req);
+    const trustedKey = knownBrowserId ? `device:${knownBrowserId}` : (heldSession && !heldSession.userId && !heldSession.scope ? `session:${heldSession.id}` : null);
+    const loginLimiter = trustedKey ? knownBrowserLoginLimiter : loginRateLimiter;
+    const rateKey = trustedKey || loginRateLimitKey(req);
     // Merged during the 2026-09-21 upstream rebase: the null-body guard is
     // this branch's own fix; passwordMatches() is awaited because auth.js's
     // merged version is upstream's newer async implementation (scrypt-file
@@ -1175,14 +1208,17 @@ async function handleApi(req, res) {
     // (upstream's limiter); the success counter is only reset after the whole
     // login completes (grantPasswordSession below), because a correct password
     // is not yet a finished login when a second factor is enrolled.
-    const rate = loginRateLimiter.reserve(rateKey);
+    const rate = loginLimiter.reserve(rateKey);
     if (!rate.allowed) {
+      // The bucket (the known browser's own, or the shared address) is part of the throttle key.
+      auditRefusal(req, "auth.login", "rate_limited", { path: "/api/auth/login", status: 429, bucket: trustedKey || "address" });
       return json(res, 429, { error: "Too many sign-in attempts. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     try {
       if (!config.authDisabled && !(await auth.passwordMatches(body.password))) {
-        loginRateLimiter.recordFailure(rateKey);
-        audit(config, loginUrl, "auth.login-failed", { ok: false });
+        loginLimiter.recordFailure(rateKey);
+        // One action name for every failed sign-in; the reason says why.
+        audit(config, loginUrl, "auth.login", { ok: false, reason: "bad_password" });
         return json(res, 401, { error: "Incorrect password. Please try again!" });
       }
     } finally {
@@ -1195,10 +1231,11 @@ async function handleApi(req, res) {
     // them (requireFreshTier3Proof's own header describes exactly this
     // three-copies failure mode for a smaller preamble).
     const grantPasswordSession = () => {
-      loginRateLimiter.recordSuccess(rateKey);
+      loginLimiter.recordSuccess(rateKey);
       const session = auth.makeSession();
       setSessionCookie(res, session, config);
-      audit(config, loginUrl, "auth.login", { ok: true });
+      appendSetCookie(res, deviceCookies.issue(knownBrowserId, { secure: config.secureCookies })); // this browser is now a known one
+      audit(config, sanitizedUrl(req, "/api/auth/login", session), "auth.login", { ok: true });
       return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
     };
     // Password OK. Tier 3 (RFC §2.3/§4) offers an OPTIONAL TOTP second factor --
@@ -1214,7 +1251,7 @@ async function handleApi(req, res) {
       // Corrupt or newer-version second-factor state -> fail closed, grant
       // nothing (a corrupt file must never let the password through without the
       // factor; a newer-version file must never be "fixed" by deletion).
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       return secondFactorUnavailable(res, loginUrl, req, err);
     }
     if (!configured) {
@@ -1239,7 +1276,7 @@ async function handleApi(req, res) {
       // The normal two-step UI flow is unaffected -- completing the login calls
       // recordSuccess, which clears the bucket; only 8 abandoned password-only
       // posts inside 15 minutes (never finishing a login) would trip the limit.
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       audit(config, loginUrl, "auth.login", { ok: false, reason: "totp_missing" });
       return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: "Enter your authenticator code, or use a recovery code if you have lost your device." });
     }
@@ -1254,11 +1291,11 @@ async function handleApi(req, res) {
       try {
         consumed = await secondFactor.consumeRecoveryCode(recoveryCode);
       } catch (err) {
-        loginRateLimiter.recordFailure(rateKey);
+        loginLimiter.recordFailure(rateKey);
         return secondFactorUnavailable(res, loginUrl, req, err);
       }
       if (!consumed.ok) {
-        loginRateLimiter.recordFailure(rateKey);
+        loginLimiter.recordFailure(rateKey);
         if (consumed.reason === "reset_detected") {
           // the store detected its own file had moved backward in time
           // (a restored older backup) and wiped the entire recovery-code set
@@ -1283,7 +1320,7 @@ async function handleApi(req, res) {
         audit(config, loginUrl, "auth.login", { ok: false, reason: `recovery_${consumed.reason}` });
         return json(res, 401, { recoveryFailed: true, error: "That recovery code was not accepted. Check for typos, or use a different unused code." });
       }
-      loginRateLimiter.recordSuccess(rateKey);
+      loginLimiter.recordSuccess(rateKey);
       // expectedFactorVersion snapshots the factor this resetup session is
       // allowed to replace -- see auth.js's makeSession doc and
       // secondFactorStore.js's commit() for why this must be factorVersion,
@@ -1300,11 +1337,11 @@ async function handleApi(req, res) {
     try {
       verify = await secondFactor.verifyTotpToken(totpCode, nowSeconds());
     } catch (err) {
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       return secondFactorUnavailable(res, loginUrl, req, err);
     }
     if (!verify.ok) {
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       audit(config, loginUrl, "auth.login", { ok: false, reason: `totp_${verify.reason}` });
       if (verify.reason === "recovery_pending") {
         // The old authenticator is refused while a reset is pending. The
@@ -1351,7 +1388,11 @@ async function handleApi(req, res) {
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
     sessionRevalidator.forget(session.id); // and drop the Discord token held for it
     clearSessionCookie(res, config);
-    audit(config, req, "auth.logout");
+    // #1778: make the next Discord sign-in from this browser show Discord's
+    // screen instead of silently reusing the same Discord account.
+    appendSetCookie(res, oauthInteractiveCookie({ secure: Boolean(config.secureCookies) }));
+    // The session is already gone, so name it here: the row says who signed out.
+    audit(config, sanitizedUrl(req, "/api/auth/logout", session), "auth.logout", { ok: true });
     return json(res, 200, { ok: true });
   }
   // ---- Tier 3 mandatory-TOTP enrollment (RFC §4) ----
@@ -1414,6 +1455,7 @@ async function handleApi(req, res) {
     const confirmRateKey = `2fa-confirm:${session.id}`;
     const confirmRate = credentialProofRateLimiter.check(confirmRateKey);
     if (!confirmRate.allowed) {
+      auditRefusal(req, "auth.2fa.confirm", "rate_limited", { path: "/api/auth/2fa/confirm", session, status: 429 });
       return json(res, 429, { error: "Too many attempts. Wait a few minutes, then try again." }, { "retry-after": String(confirmRate.retryAfterSeconds) });
     }
     const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
@@ -1422,7 +1464,7 @@ async function handleApi(req, res) {
     const confirmMatch = verifyTotpMatch(session.pendingTotpSecret, code, nowSeconds());
     if (!confirmMatch.valid) {
       credentialProofRateLimiter.recordFailure(confirmRateKey);
-      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), "auth.2fa.confirm", { ok: false, reason: "invalid_code" });
+      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm", session), "auth.2fa.confirm", { ok: false, reason: "invalid_code" });
       return json(res, 401, { error: "That code was not accepted. Check your device's clock and enter the current code." });
     }
     credentialProofRateLimiter.recordSuccess(confirmRateKey);
@@ -1467,7 +1509,7 @@ async function handleApi(req, res) {
       // session; the operator signs in with the factor that actually won.
       auth.invalidateSession(session.id);
       clearSessionCookie(res, config);
-      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), "auth.2fa.confirm", { ok: false, reason: result.reason });
+      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm", session), "auth.2fa.confirm", { ok: false, reason: result.reason });
       const message = result.reason === "stale_generation"
         ? "This authenticator was already replaced from a different recovery session. Sign in with the new authenticator, or start recovery again if you no longer have it."
         : "Two-factor was already set up on this console. Sign in again with your authenticator.";
@@ -1500,10 +1542,10 @@ async function handleApi(req, res) {
       auth.invalidateSession(parent.id);
       resumed = auth.makeSession(parent);
       sessionRevalidator.transfer(parent.id, resumed.id);
-      setSessionCookie(res, resumed, config);
     } else {
       clearSessionCookie(res, config);
     }
+    endSessionsForSecurityChange(sanitizedUrl(req, "/api/auth/2fa/confirm"), isResetup ? "second_factor_replaced" : "second_factor_enrolled", resumed, res); // sets the resumed session's cookie
     if (isResetup) {
       // Any OTHER outstanding recovery session is now definitely stale -- its
       // own confirm would be caught by commit()'s expectedFactorVersion check
@@ -1610,10 +1652,11 @@ async function handleApi(req, res) {
       oauthStartRateLimiter.record(setupKey);
       const pending = oauthPendingStates.issue(undefined, { purpose: "setup", sessionId: ownerSession.id, owner: setupKey, applicationVersion: setupApplication.version });
       if (!pending) return json(res, 429, { error: "Too many Discord sign-in sessions in progress. Try again in a moment." });
-      res.setHeader("Set-Cookie", oauthStateCookie(pending.state));
-      res.writeHead(302, { Location: buildAuthorizeUrl({ clientId: setupApplication.clientId, redirectUri: setupApplication.redirectUri, state: pending.state, codeChallenge: pending.challenge, prompt: "none" }) });
+      const setupPrompt = startPromptFor(startUrl, parseCookies(req.headers.cookie || ""));
+      res.setHeader("Set-Cookie", [oauthStateCookie(pending.state), ...(setupPrompt.afterLogout ? [clearOAuthInteractiveCookie({ secure: Boolean(config.secureCookies) })] : [])]);
+      res.writeHead(302, { Location: buildAuthorizeUrl({ clientId: setupApplication.clientId, redirectUri: setupApplication.redirectUri, state: pending.state, codeChallenge: pending.challenge, prompt: setupPrompt.prompt }) });
       res.end();
-      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, purpose: "setup" });
+      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, purpose: "setup", ...(setupPrompt.interactive ? { interactive: true } : {}) });
       return;
     }
     if (!config.discordOAuthConfigured || discordOAuthSoftDisabledInProcess) {
@@ -1636,6 +1679,7 @@ async function handleApi(req, res) {
     const startKey = loginRateLimitKey(req);
     const rate = oauthCallbackRateLimiter.check(startKey);
     if (!rate.allowed) {
+      auditRefusal(req, "auth.oauth.start", "rate_limited", { path: "/api/auth/discord/start", status: 429 });
       return json(res, 429, { error: "Too many sign-in attempts. Please wait a few minutes, then try again." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     const startRate = oauthStartRateLimiter.check(startKey);
@@ -1651,11 +1695,12 @@ async function handleApi(req, res) {
       return json(res, 429, { error: "Too many Discord sign-in sessions in progress. Try again in a moment." });
     }
     const { state, challenge } = pending;
-    res.setHeader("Set-Cookie", oauthStateCookie(state));
-    const authorizeUrl = buildAuthorizeUrl({ clientId: config.discordOAuthClientId, redirectUri: config.discordOAuthRedirectUri, state, codeChallenge: challenge, prompt: "none" });
+    const signInPrompt = startPromptFor(startUrl, parseCookies(req.headers.cookie || ""));
+    res.setHeader("Set-Cookie", [oauthStateCookie(state), ...(signInPrompt.afterLogout ? [clearOAuthInteractiveCookie({ secure: Boolean(config.secureCookies) })] : [])]);
+    const authorizeUrl = buildAuthorizeUrl({ clientId: config.discordOAuthClientId, redirectUri: config.discordOAuthRedirectUri, state, codeChallenge: challenge, prompt: signInPrompt.prompt });
     res.writeHead(302, { Location: authorizeUrl });
     res.end();
-    audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true });
+    audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, ...(signInPrompt.interactive ? { interactive: true } : {}) });
     return;
   }
   if (path === "/api/auth/discord/callback") {
@@ -1709,7 +1754,14 @@ async function handleApi(req, res) {
   }
 
   const session = bearer?.session || auth.requireAuth(req, res);
-  if (!session) return;
+  if (!session) {
+    // 401 (no session) or 403 (CSRF) from requireAuth. Reads are not audited; a refused write is.
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
+      const known = auth.readSession(req);
+      auditRefusal(req, "request.refused", known ? "csrf" : "no_session", { session: known || undefined, status: res.statusCode });
+    }
+    return;
+  }
   req.authSession = session;
   // Stashed for requireAction(), the second gate a body-dependent route runs
   // once it knows its narrower action. It carries the authenticated record
@@ -1746,6 +1798,7 @@ async function handleApi(req, res) {
   // Record an actionable denial for integrations that previously had these scopes.
   if (bearer && OWNER_BACKUP_ACTIONS.has(action)) return apiKeyDenials.refuse(req, res, json, bearer.key, action);
   if (!action || !evaluate(session, action)) {
+    auditWriteRefusal(req, "forbidden");
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
   req.authAction = action;
@@ -1753,6 +1806,7 @@ async function handleApi(req, res) {
   // the stored IAM policy. Everything listed in playerScope.js is scoped to the
   // caller in its own handler; nothing else is reachable.
   if (session.tier === "player" && !playerMayCall(req.method, path)) {
+    auditWriteRefusal(req, "forbidden");
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
   // A route that moved to another action still asks for the earlier one too
@@ -4489,6 +4543,7 @@ async function adminPasswordRoute(req, res) {
   // section 2.3/5): Discord and passkey sessions do not depend on the
   // password and are untouched.
   const sessionsRevoked = auth.invalidatePasswordSessions();
+  endSessionsForSecurityChange(auditUrl, "admin_password_changed"); // Discord sessions too: the acting one signs in again
   clearSessionCookie(res, config);
   audit(config, auditUrl, ACTION, { ok: true, ...actor, password: "<redacted>" });
   audit(config, auditUrl, "auth.password-changed.sessions-revoked", { ...actor, count: sessionsRevoked });
@@ -4823,6 +4878,7 @@ async function totpDisableRoute(req, res) {
   // can't silently keep operating under credentials this session just weakened
   // without ever re-proving the new state.
   const sessionsRevoked = auth.invalidatePasswordSessions(session.id);
+  endSessionsForSecurityChange(auditUrl, "second_factor_disabled", session, res);
   audit(config, auditUrl, "auth.totp-disabled.sessions-revoked", { ...actor, count: sessionsRevoked });
   return json(res, 200, { ok: true, sessionsRevoked });
 }
@@ -4921,6 +4977,7 @@ async function discordOAuthDisableRoute(req, res) {
   discordOAuthSoftDisabledInProcess = true;
   auth.invalidateDiscordSessions(); // a Discord session must not outlive "Disable Discord sign-in"
   sessionRevalidator.forgetAll();
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_disabled", session, res);
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
   return json(res, 200, { ok: true, restartRequired: true });
@@ -4958,6 +5015,7 @@ async function discordOAuthEnableRoute(req, res) {
   // Also clears the in-process override immediately, in case a disable is
   // still pending its own restart when the owner changes their mind.
   discordOAuthSoftDisabledInProcess = false;
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_enabled", session, res);
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "0");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
   return json(res, 200, { ok: true, restartRequired: true });
@@ -5007,6 +5065,7 @@ async function discordOAuthForgetRoute(req, res) {
   discordOAuthForgottenInProcess = true;
   auth.invalidateDiscordSessions();
   sessionRevalidator.forgetAll();
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_forgotten", session, res);
   // Log the pre-wipe NON-secret fields (never the secret itself)
   // so a mistaken "Forget" has a recoverable record -- the secret is the only
   // piece an operator can always regenerate from Discord's own portal; the
@@ -9310,6 +9369,7 @@ async function discordSetupFinalize(req, res, session) {
   // instead of showing the setup entry again (which loops). config reads .env
   // only at boot; boot removes this marker once discordOAuthConfigured is true.
   try { writeFileSync(resolve(config.generatedDir, "discord-setup-pending-restart"), `${guildId}\n`, { mode: 0o600 }); } catch { /* best effort */ }
+  endSessionsForSecurityChange(auditUrl, "discord_setup_changed", session, res);
   audit(config, auditUrl, "setup.discord-finalize", { ok: true, guildId, userId: captured.userId, keys: Object.keys(fields) });
   delete session.pendingDiscordSetup;
   return json(res, 200, { ok: true, guild: { id: guild.id, name: guild.name }, owner: { id: captured.userId, username: captured.username }, restartRequired: true });
@@ -9343,6 +9403,7 @@ async function saveOAuthClientSecret(req, res) {
   } catch (error) {
     return json(res, 500, { error: "Failed to save client secret." });
   }
+  endSessionsForSecurityChange(sanitizedUrl(req, "/api/setup/save-oauth-secret"), "discord_setup_changed", req.authSession, res);
   audit(config, sanitizedUrl(req, "/api/setup/save-oauth-secret"), "setup.save-oauth-secret", { secret: "<redacted>", overwrite: Boolean(body.overwrite) });
   return json(res, 200, { ok: true });
 }
@@ -9437,6 +9498,7 @@ async function writeOAuthConfig(req, res) {
     changes.push(key);
   }
   if (changes.length) await updateEnvFileValues(oauthFields);
+  if (changes.length) endSessionsForSecurityChange(req, "discord_setup_changed", req.authSession, res);
   audit(config, req, "setup.write-oauth-config", { keys: changes });
   return json(res, 200, { ok: true, changes });
 }
@@ -9843,8 +9905,45 @@ function loginRateLimitKey(req) {
   return clientIpOf(req) || req.socket?.remoteAddress || "unknown";
 }
 
-function sanitizedUrl(req, path) {
-  return { ...req, url: path };
+// `session` names the signed-in identity for a row written before (or outside)
+// the main gate sets req.authSession, so the row carries principal and address.
+function sanitizedUrl(req, path, session) {
+  // `headers` is a prototype getter on the request, so a plain spread would drop it
+  // (and with it the forwarded-address header the row's client address is read from).
+  const copy = { ...req, url: path, headers: req.headers };
+  return session ? { ...copy, authSession: session } : copy;
+}
+
+// A refused WRITE (reads are not audited: a denied page view is not a change attempt).
+function auditWriteRefusal(req, reason) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method || "")) return;
+  auditRefusal(req, "request.refused", reason, { status: 403 });
+}
+
+// Refusal rows: one row per key and minute, separate budgets for anonymous rows (an overall cap
+// and a per-address one) and identified rows (a session or known-browser principal, with an overall
+// and a per-principal cap), and whatever was held back is counted (`suppressed` on the next row for
+// the key, and a `request.refused.suppressed` summary row per minute), never silently dropped.
+const refusalAuditGate = createRefusalAuditGate();
+setInterval(() => {
+  const held = refusalAuditGate.drain();
+  if (held.total > 0) audit(config, "/internal/refusal-audit", "request.refused.suppressed", { ok: false, count: held.total, identified: held.identified, anonymous: held.anonymous, byReason: held.byLabel });
+}, 60 * 1000).unref();
+
+// One audit row for a refused request (#1792). `session` is the signed-in identity, when there is
+// one; `bucket` names the limiter bucket (a known browser's own, for example) so that a blocked
+// known browser is not held back because the shared address was noted first. The row stores the
+// request path only: the query string is attacker-controlled and up to 16 KB, and no other row keeps it.
+function auditRefusal(req, action, reason, { path, session, status, bucket = "", extra = {} } = {}) {
+  const who = session || req.authSession || null;
+  const key = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}:${bucket}`;
+  // Identified only by something a valid cookie proved: a session, or a known browser's / held
+  // session's own limiter bucket. Nothing the caller merely claims.
+  const principal = who ? `${who.userId ? "user" : "session"}:${who.userId || who.tier || "owner"}` : (/^(device|session):/.test(bucket) ? bucket : "");
+  const gate = refusalAuditGate.check(key, `${action}:${reason}`, { principal, address: remoteIpOf(req) || "" });
+  if (!gate.write) return;
+  const pathOnly = path || String(req.url || "").split("?")[0].slice(0, 300);
+  audit(config, sanitizedUrl(req, pathOnly, who), action, { ok: false, reason, ...(status ? { status } : {}), ...(gate.suppressed ? { suppressed: gate.suppressed } : {}), ...extra });
 }
 
 // Gate for the Tier 3 enrollment endpoints: requires a valid, enroll-scoped
@@ -9934,6 +10033,7 @@ async function handleOAuthCallback(req, res) {
   const rateKey = loginRateLimitKey(req);
   const rate = oauthCallbackRateLimiter.check(rateKey);
   if (!rate.allowed) {
+    auditRefusal(req, "auth.oauth.callback", "rate_limited", { path: "/api/auth/discord/callback", status: 429 });
     return html(res, 429, oauthErrorPage("Too many sign-in attempts. Please wait a few minutes, then try again.", "Too Many Attempts"), { "retry-after": String(rate.retryAfterSeconds) });
   }
   const consumed = oauthPendingStates.consume(state, cookieState);
@@ -10145,7 +10245,7 @@ async function handleOAuthCallback(req, res) {
   // the success row does too: a granted session must be attributable to who
   // actually signed in. username and source are recorded for the same reason
   // every failure branch names what it can (deniedTier, reason).
-  audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
+  audit(config, sanitizedUrl(req, "/api/auth/discord/callback", session), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
   return oauthRedirect(res, "/");
 }
 
@@ -10155,6 +10255,7 @@ function applyMutationRateLimit(req, res, scope) {
   const key = `${scope}:${sessionId}:${remoteIp}`;
   const limit = mutationRateLimiter.check(key);
   if (!limit.allowed) {
+    auditRefusal(req, "request.refused", "rate_limited", { status: 429, extra: { scope } });
     json(res, 429, { error: `Too many admin changes. Wait ${limit.retryAfterSeconds}s, then try again.` }, { "retry-after": String(limit.retryAfterSeconds) });
     return false;
   }

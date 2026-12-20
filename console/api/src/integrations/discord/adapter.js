@@ -1,5 +1,6 @@
 import { audit } from "../../audit.js";
-import { DISCORD_CAPABILITIES, normalizeDiscordActor, requireDiscordCapability } from "./policy.js";
+import { DISCORD_CAPABILITIES, discordActorTier, normalizeDiscordActor, requireDiscordCapability } from "./policy.js";
+import { scrubValueForTier } from "./infraView.js";
 import { discordAuditEvent, discordBlockedAuditEvent } from "./audit.js";
 import { discordSafeError, sanitizeDiscordPublicStatus, sanitizeDiscordValue } from "./sanitize.js";
 
@@ -168,7 +169,11 @@ export async function discordAdapterStatus({ config, actorPayload, diagnostic = 
 
   try {
     const rawStatus = typeof statusProvider === "function" ? await statusProvider({ diagnostic }) : {};
-    const result = diagnostic ? sanitizeDiscordValue(rawStatus) : sanitizeDiscordPublicStatus(rawStatus);
+    // The diagnostic view carries the raw command output; below the Owner it
+    // loses addresses, host names and host details like every other raw view.
+    const result = diagnostic
+      ? scrubValueForTier(sanitizeDiscordValue(rawStatus), discordActorTier(actor, mapping))
+      : scrubValueForTier(sanitizeDiscordPublicStatus(rawStatus), discordActorTier(actor, mapping));
     audit(config, null, "discord.status", discordAuditEvent({
       actor,
       action: "discord.status",
@@ -229,7 +234,9 @@ async function discordAdapterReadOnlyOperation({ config, actorPayload, provider,
 
   try {
     const rawResult = typeof provider === "function" ? await provider() : {};
-    const result = sanitizeDiscordValue(rawResult);
+    // Readiness, services and population carry host text (addresses, host names, paths):
+    // below the Owner they go through the same tier scrubber as every other raw view.
+    const result = scrubValueForTier(sanitizeDiscordValue(rawResult), discordActorTier(actor, mapping));
     audit(config, null, action, discordAuditEvent({
       actor,
       action,

@@ -5,8 +5,8 @@
 For current setup, routes and role tiers, see
 [discord-integration/README.md](../discord-integration/README.md) and the console-side
 [adapter contract](api-adapter-contract.md). The prototype described below had a
-read-only command surface; the current adapter also serves moderator-tier player
-link routes, admin-tier logs and `ops/*` routes, and an opt-in `/broadcast`, so the
+read-only command surface; the current adapter also serves player-tier own-character
+link and inventory routes, admin-tier logs and `ops/*` routes, and an opt-in `/broadcast`, so the
 "No Write Actions" and "future" statements below no longer describe the console.
 
 ## Purpose
@@ -37,7 +37,7 @@ Configure Discord role IDs in both the Console adapter runtime and the bot runti
 
 | Tier | Environment variable | Intended access |
 |---|---|---|
-| Player | `DISCORD_PLAYER_ROLE_IDS` | Readiness and services |
+| Player | `DISCORD_PLAYER_ROLE_IDS` | Readiness, services, and link, inventory and storage for their own character |
 | Moderator | `DISCORD_MODERATOR_ROLE_IDS` | Future population, map state, backup metadata |
 | Admin | `DISCORD_ADMIN_ROLE_IDS` | Detailed Status and future redacted logs |
 | Owner | `DISCORD_OWNER_ROLE_IDS` | Same read-only access as admin in the experimental phase |
