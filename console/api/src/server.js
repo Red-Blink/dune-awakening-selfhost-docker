@@ -11,7 +11,7 @@ import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
+import { loadConfig, publicConfig, parseAllowedIps, readConsoleBuildId, resolvePorts } from "./config.js";
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
@@ -1111,7 +1111,9 @@ async function handleApi(req, res) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
 
-  if (path === "/api/health") return json(res, 200, { ok: true, app: config.appName });
+  // buildId is the same value /api/auth/state publishes. `dune console restart` compares it with
+  // the build it just started, so a leftover older container that took the port cannot pass as it.
+  if (path === "/api/health") return json(res, 200, { ok: true, app: config.appName, version: config.version, buildId: readConsoleBuildId(config.staticDir, config.version) });
   if (path === "/api/auth/state") {
     const session = auth.readSession(req);
     // Live, not baked into publicConfig: true when setup wrote a config the

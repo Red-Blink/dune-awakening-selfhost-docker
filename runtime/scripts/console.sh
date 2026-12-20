@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 . runtime/scripts/compose-project.sh
+. runtime/scripts/lib/console-leftovers.sh
 MAIN_PROJECT_NAME="$(dune_resolve_compose_project_name "$(pwd -P)")"
 export DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME"
 
@@ -23,6 +24,8 @@ Commands:
   restart   Rebuild and restart the Dune Docker Console safely.
   reload    Recreate the Console container without rebuilding the image, so it
             picks up a changed .env. Seconds rather than minutes.
+            Both stop any leftover rollback copy of the Console (it would take
+            the web port) and check that the new build is the one answering.
   status    Show the Dune Docker Console container and URL.
 EOF
 }
@@ -100,6 +103,17 @@ require_compose() {
   fi
 }
 
+# Fails (exit 1) when a build other than the one just started answers the web port.
+# A Console that does not answer in time only warns: nothing is being served
+# silently, and a slow host should not turn a good restart into a failure.
+verify_answering_build() {
+  local rc=0
+  console_verify_answering_build "$WEB_SERVICE" "$(web_console_port)" "$(detect_web_console_ip)" || rc=$?
+  if [ "$rc" -eq 1 ]; then
+    exit 1
+  fi
+}
+
 restart_console() {
   local previous_image_id current_image_id
   require_compose
@@ -119,9 +133,11 @@ restart_console() {
     }
   fi
   echo "Replacing Dune Docker Console container..."
+  console_quiesce_leftovers "$WEB_SERVICE" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
+  verify_answering_build
   current_image_id="$(docker image inspect --format '{{.Id}}' redblink-dune-docker-console:dev 2>/dev/null || true)"
   if [ -n "$previous_image_id" ] && [ "$previous_image_id" != "$current_image_id" ]; then
     docker image rm "$previous_image_id" >/dev/null 2>&1 || true
@@ -142,9 +158,11 @@ reload_console() {
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."
+  console_quiesce_leftovers "$WEB_SERVICE" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
+  verify_answering_build
   echo "Dune Docker Console reloaded."
   print_url
 }
@@ -152,6 +170,7 @@ reload_console() {
 status_console() {
   require_compose
   docker ps -a --filter "name=^/${WEB_SERVICE}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+  console_other_containers "$WEB_SERVICE" | awk -F'|' '{ printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
   print_url
 }
 
