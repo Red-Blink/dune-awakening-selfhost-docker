@@ -2848,7 +2848,9 @@ async function handleApi(req, res) {
     // /role-ids (token-safe, idempotent), so a caller holding updates:apply
     // cannot re-mint the live token, which the owner-only
     // settings:discord-bot-regenerate-token action reserves.
-    const result = await applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice });
+    // Choosing the hosted bot while enabling is the hosted setup's own enable (recorded, so that a
+    // failed attempt may switch it off again); an adapter enabled with any other choice is the operator's.
+    const result = await applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice, byHostedSetup: body.deploymentChoice === "hosted" });
     audit(config, req, "settings.discord-bot.enable", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length, tokenMinted: result.tokenMinted });
     // Persisting (.env + token file, above) and applying are two separate
     // calls -- see POST .../restart below -- so the frontend can reveal the

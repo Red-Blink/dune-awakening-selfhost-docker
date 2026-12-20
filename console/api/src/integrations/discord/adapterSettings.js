@@ -469,7 +469,12 @@ async function setDeploymentChoiceNow(config, choice) {
   process.env[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
   // Same reasoning as updateDiscordBotRoleIds() above -- switching to
   // self-hosted invalidates any existing hosted-bot connection.
-  if (normalizedChoice === "self-hosted" && await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
+  if (normalizedChoice === "self-hosted") {
+    // Leaving the hosted bot makes the adapter the operator's own.
+    await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: "" });
+    process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
+    if (await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
+  }
   return { ok: true };
 }
 

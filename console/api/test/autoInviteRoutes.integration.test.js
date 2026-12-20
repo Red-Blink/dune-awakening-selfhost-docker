@@ -969,7 +969,11 @@ async function withSharedToken(label, { confirmation = { status: "pending" }, co
     let session = await loginAsOwner(port);
     const call = (path, options = {}) => api(port, path, { cookie: session.cookie, csrf: session.csrf, ...options });
     // An operator who turned the adapter on themselves (no roles mapped) before choosing the hosted bot.
-    if (operatorEnabled) assert.equal((await call("/api/settings/discord-bot/enable", { body: { deploymentChoice: "hosted" } })).status, 200);
+    // (Enabling with the hosted choice is the wizard's own enable; the operator enabled it as self-hosted first.)
+    if (operatorEnabled) {
+      assert.equal((await call("/api/settings/discord-bot/enable", { body: { deploymentChoice: "self-hosted" } })).status, 200);
+      assert.equal((await call("/api/settings/discord-bot/choice", { body: { deploymentChoice: "hosted" } })).status, 200);
+    }
     const restart = async () => {
       await stopProcess(console_.child);
       console_ = startConsole(port, tempDir, env, nodeArgs);
