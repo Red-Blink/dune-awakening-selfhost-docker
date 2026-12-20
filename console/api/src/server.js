@@ -459,6 +459,10 @@ const HOSTED_BOT_SETUP_RESET_MESSAGE = "The bot token that was shared with the s
 const hostedTokenReplacedMessage = ({ disabled }) => (disabled ? HOSTED_BOT_SETUP_RESET_MESSAGE : HOSTED_BOT_TOKEN_REPLACED_MESSAGE);
 // How long a connection attempt may stay unconfirmed: the 20 minutes allowed
 // for the Discord sign-in, and again for the owner's confirmation, plus a margin.
+// The timer starts when the token is shared and is armed again when the sign-in
+// returns, so the longest an attempt can last is the pending state's lifetime
+// (AUTO_INVITE_PENDING_TTL_MS, 20 minutes) plus this: 41 minutes. The text the
+// page shows says so (test/hostedBotAttemptLimitText.test.js).
 const HOSTED_BOT_ATTEMPT_TTL_MS = 21 * 60 * 1000;
 const HOSTED_BOT_ATTEMPT_RETRY_MS = 60 * 1000;
 let hostedBotAttemptTimer = null;
