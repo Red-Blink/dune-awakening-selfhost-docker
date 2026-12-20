@@ -549,6 +549,8 @@ test("confirmForWrite: a rate-limited member-roles lookup honours retry-after li
   const { rev, r, advance } = rig({ sessionTier: "owner" });
   advance(8000);
   let calls = 0;
+  // The real resolver gives no tier when the member lookup failed; the identity says why.
+  r.resolveTier = async (identity) => (identity?.roleLookupFailed ? { tier: "", source: "roles", reason: "role_lookup_failed" } : { tier: "owner", source: "roles" });
   r.fetchIdentity = async () => { calls += 1; return { userId: "u1", roleLookupFailed: true, roleLookupRateLimited: true, roleLookupRetryAfterMs: 20000 }; };
   assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: true, graced: true });
   advance(6000);
@@ -564,6 +566,7 @@ test("confirmForWrite: a rate-limited member-roles lookup honours retry-after li
 test("confirmForWrite: a rate-limited member-roles lookup past the grace window is refused with the rate-limit cause", async () => {
   const { rev, r, advance } = rig({ sessionTier: "owner" });
   advance(70000);
+  r.resolveTier = async (identity) => (identity?.roleLookupFailed ? { tier: "", source: "roles", reason: "role_lookup_failed" } : { tier: "owner", source: "roles" });
   r.fetchIdentity = async () => ({ userId: "u1", roleLookupFailed: true, roleLookupRateLimited: true, roleLookupRetryAfterMs: 2000 });
   assert.deepEqual(await rev.confirmForWrite({ id: "s1", userId: "u1", tier: "owner" }), { ok: false, reason: "unconfirmed", cause: "discord_rate_limited" });
 });
