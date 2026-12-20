@@ -59,7 +59,7 @@ test("Admin, Moderator and an API key read no host detail in command output; the
     });
 
     await t.test("a setup task's progress, log lines and stream carry no host detail for Admin", async () => {
-      const started = await staff.post("admin", "/api/server/shutdown-protection/remove");
+      const started = await staff.post("admin", "/api/server/network-bind/fix");
       assert.equal(started.status, 202, started.text);
       const id = started.json.task.id;
       await new Promise((resolve) => setTimeout(resolve, 3000));
