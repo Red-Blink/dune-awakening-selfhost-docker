@@ -112,7 +112,9 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     expect(confirmAction.mock.calls[0][0]).not.toMatch(/will restart/);
     // A restart alone does not end password sessions (they are persisted), so the text must not say everyone is signed out.
     expect(confirmAction.mock.calls[0][0]).not.toMatch(/signed out/i);
-    expect(confirmAction.mock.calls[0][0]).toMatch(/unavailable for about a minute/);
+    // The restart helper rebuilds the image, so "about a minute" holds for a cached build only.
+    expect(confirmAction.mock.calls[0][0]).toMatch(/unavailable while it restarts, usually about a minute, longer if it has to rebuild/);
+    expect(confirmAction.mock.calls[0][0]).not.toMatch(/unavailable for about a minute/);
     expect(mockPost).not.toHaveBeenCalledWith("/api/settings/discord-oauth/enable", expect.anything());
     expect(vi.mocked(restartConsoleAndReload)).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
