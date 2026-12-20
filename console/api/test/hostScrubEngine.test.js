@@ -363,7 +363,7 @@ test("the data view hides a dotted name by its last label: any country code, new
   // The stated tradeoff: file names, field paths, code names, two-label names ending in a word-like country code, and
   // person names stay (they are not hosts often enough to hide).
   for (const kept of ["log.txt", "backup.tar.gz", "player.id", "item.is_active", "config.name", "user.to", "john.doe", "Rifle.Rifle", "x.test.js", "a.b", "Class.method()",
-    "readme.md", "run.sh", "main.py", "lib.so", "v1.2.3", "ps.character_name"]) {
+    "readme.md", "run.sh", "main.py", "lib.so", "Program.cs", "app.kt", "v1.2.3", "ps.character_name"]) {
     assert.equal(scrubHostText(`see ${kept} ok`), `see ${kept} ok`, kept);
   }
 });

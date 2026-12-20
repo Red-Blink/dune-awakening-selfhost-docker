@@ -323,7 +323,8 @@ const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json",
   "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
   "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
   "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket", "backup", "dump", "sav", "save", "old",
-  "orig", "dat", "data", "xz", "bz2", "rar", "iso", "img", "pdf", "lua", "uasset", "ucas", "utoc", "ddl", "psql", "pgdump", "bson"]);
+  "orig", "dat", "data", "xz", "bz2", "rar", "iso", "img", "pdf", "lua", "uasset", "ucas", "utoc", "ddl", "psql", "pgdump", "bson",
+  "cs", "kt", "hs", "ex", "exs", "vb", "hh", "el", "jl"]);
 // THE TRADEOFF (data view). A response body is full of dotted names that are not
 // hosts ("player.id", "config.name", "john.doe", "log.txt"), so the data view
 // cannot hide every dotted name. It hides a name whose LAST label is a top-level
