@@ -40,28 +40,38 @@ function fixture() {
 printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
 S="$TEST_STATE"
 last="\${@: -1}"
+rd() { IFS='|' read -r st img pol arm lab port svc xenv < "$1"; }
+wr() { printf '%s|%s|%s|%s|%s|%s|%s|%s\\n' "$st" "$img" "$pol" "$arm" "$lab" "$port" "$svc" "$xenv" > "$1"; }
 case "$1" in
   ps)
     [ -n "\${FAIL_PS:-}" ] && exit 1
     for f in "$S"/*; do
       [ -e "$f" ] || continue
-      IFS='|' read -r st img pol arm lab port < "$f"
+      rd "$f"
       printf '%s|%s|%s\\n' "$(basename "$f")" "$st" "$img"
     done
     [ -n "\${VANISH_AFTER_PS:-}" ] && rm -f "$S/$VANISH_AFTER_PS" ;;
   inspect)
     [ -e "$S/$last" ] || exit 1
-    IFS='|' read -r st img pol arm lab port < "$S/$last"
-    printf 'id-%s|%s|%s|%s|PATH=/usr/bin %s HOME=/root\\n' "$last" "$pol" "\${arm:-false}" "$lab" "\${port:+ADMIN_BIND_PORT=$port}" ;;
+    [ "\${FAIL_INSPECT:-}" = "$last" ] && exit 1
+    rd "$S/$last"
+    case "$*" in
+      *RestartPolicy*Config.Env*) printf 'id-%s|%s|%s|%s|PATH=/usr/bin %s %s HOME=/root\\n' "$last" "$pol" "\${arm:-false}" "$lab" "\${port:+ADMIN_BIND_PORT=$port}" "$xenv" ;;
+      *RestartPolicy*) printf 'id-%s|%s|%s|%s|%s\\n' "$last" "$pol" "\${arm:-false}" "$lab" "$svc" ;;
+      *Config.Env*)
+        printf 'PATH=/usr/bin\\nHOME=/root\\n'
+        [ -n "$port" ] && printf 'ADMIN_BIND_PORT=%s\\n' "$port"
+        [ -n "$xenv" ] && printf '%s\\n' "$xenv" ;;
+    esac ;;
   update)
     [ -e "$S/$last" ] || exit 1
     [ "\${FAIL_UPDATE:-}" = "$last" ] && exit 1
-    IFS='|' read -r st img pol arm lab port < "$S/$last"; printf '%s|%s|no|%s|%s|%s\\n' "$st" "$img" "$arm" "$lab" "$port" > "$S/$last" ;;
+    rd "$S/$last"; pol=no; wr "$S/$last" ;;
   stop)
     [ -e "$S/$last" ] || exit 1
     [ "\${VANISH_ON_STOP:-}" = "$last" ] && { rm -f "$S/$last"; exit 1; }
     [ "\${FAIL_STOP:-}" = "$last" ] && exit 1
-    IFS='|' read -r st img pol arm lab port < "$S/$last"; printf 'exited|%s|%s|%s|%s|%s\\n' "$img" "$pol" "$arm" "$lab" "$port" > "$S/$last" ;;
+    rd "$S/$last"; st=exited; wr "$S/$last" ;;
   rm) rm -f "$S/$last" ;;
   image) printf 'sha256:current\\n' ;;
   exec)
@@ -71,12 +81,13 @@ case "$1" in
   compose)
     case "$*" in
       *" up "*)
-        printf 'running|redblink-dune-docker-console:dev|unless-stopped\\n' > "$S/redblink-dune-docker-console"
+        printf 'running|redblink-dune-docker-console:dev|unless-stopped|false||18088||\\n' > "$S/redblink-dune-docker-console"
         answer="$NEW_BUILD"
         for f in "$S"/*; do
           [ "$(basename "$f")" = redblink-dune-docker-console ] && continue
-          IFS='|' read -r st img pol arm lab port < "$f"
-          [ "$st" = running ] && [ "$pol" != no ] && answer="$OLD_BUILD"
+          rd "$f"
+          # Whatever its restart policy, a running container bound to the web port keeps it.
+          [ "$st" = running ] && [ "$port" = 18088 ] && answer="$OLD_BUILD"
         done
         [ -n "\${FORCE_ANSWER+x}" ] && answer="$FORCE_ANSWER"
         printf '%s' "$answer" > "$TEST_ANSWER" ;;
@@ -98,8 +109,8 @@ elif [ "$a" = "$asked" ]; then printf '{"ok":true,"app":"console","match":true}'
 else printf '{"ok":true,"app":"console","match":false}'; fi
 `);
   chmodSync(join(bin, "curl"), 0o755);
-  const put = (name, st, img, pol, arm = "false", label = "", port = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}|${port}\n`);
-  put(LIVE, "running", `${LIVE}:dev`, "unless-stopped");
+  const put = (name, st, img, pol, arm = "false", label = "", port = "", svc = "", xenv = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}|${port}|${svc}|${xenv}\n`);
+  put(LIVE, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18088");
   const run = (args, extra = {}) => spawnSync("bash", [join(scripts, "console.sh"), ...args], {
     cwd: root,
     encoding: "utf8",
@@ -124,7 +135,7 @@ for (const command of ["restart", "reload"]) {
   test(`console ${command} stops a running rollback copy so it cannot take the port, and confirms the new build answers`, () => {
     const f = fixture();
     try {
-      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
       const result = f.run([command]);
       assert.equal(result.status, 0, result.stdout + result.stderr);
       assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no", "kept for rollback, stopped, restart policy off");
@@ -142,7 +153,7 @@ for (const command of ["restart", "reload"]) {
 test("a leftover that cannot be stopped is refused before the live console is touched", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     const result = f.run(["restart"], { FAIL_STOP: `${LIVE}-prev` });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Refusing to replace the Console: leftover container 'redblink-dune-docker-console-prev'/);
@@ -156,7 +167,7 @@ test("a leftover that cannot be stopped is refused before the live console is to
 test("a leftover whose restart policy cannot be turned off is refused", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     const result = f.run(["reload"], { FAIL_UPDATE: `${LIVE}-prev` });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /restart policy 'unless-stopped' and it could not be turned off/);
@@ -167,7 +178,7 @@ test("a leftover whose restart policy cannot be turned off is refused", () => {
 test("a stopped rollback copy that would restart (policy unless-stopped) gets its restart policy removed", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-prev`, "exited", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-prev`, "exited", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     const result = f.run(["restart"]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no");
@@ -178,7 +189,7 @@ test("a stopped rollback copy that would restart (policy unless-stopped) gets it
 test("a stopped copy without a restart policy and the self-update helper container are left untouched", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-old`, "exited", "sha256:oldimage", "no");
+    f.put(`${LIVE}-old`, "exited", "sha256:oldimage", "no", "false", "", "18088");
     f.put("dune-console-self-update-1700000000", "running", `${LIVE}:dev`, "no");
     const result = f.run(["restart"]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -236,7 +247,7 @@ test("the new build id is read again when docker exec fails at first (a containe
 test("a container list that cannot be read stops the restart before the live console is touched", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     for (const command of ["restart", "reload"]) {
       const result = f.run([command], { FAIL_PS: "1" });
       assert.equal(result.status, 1, result.stdout + result.stderr);
@@ -267,7 +278,7 @@ test("a second Console instance on another port is left alone; one holding the s
 test("rollback suffixes -prev, -old, -rollback, -bak are matched; other suffixes without the port are not", () => {
   const f = fixture();
   try {
-    for (const suffix of ["prev", "old", "rollback", "bak", "prev2"]) f.put(`${LIVE}-${suffix}`, "exited", "sha256:oldimage", "unless-stopped");
+    for (const suffix of ["prev", "old", "rollback", "bak", "prev2"]) f.put(`${LIVE}-${suffix}`, "exited", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     f.put(`${LIVE}-staging`, "exited", "sha256:oldimage", "unless-stopped");
     const result = f.run(["restart"]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -288,7 +299,7 @@ test("nothing answering within the checks only warns, so a slow host is not fail
 test("status lists another Console container that could take the port", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     const result = f.run(["status"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, new RegExp(`Other Console container: ${LIVE}-prev \\(running, image sha256:oldimage\\)`));
@@ -320,7 +331,7 @@ test("helper and unrelated containers on the Console image are not stopped, even
     const f = fixture();
     try {
       for (const [name, policy] of HELPERS) f.put(name, "running", `${LIVE}:dev`, policy);
-      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
       // The helpers are not holders of the web port in this model: only the build answers.
       const result = f.run([command], { FORCE_ANSWER: NEW_BUILD });
       assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -374,8 +385,8 @@ test("a container that disappears while the leftovers are handled does not refus
   for (const extra of [{ VANISH_ON_STOP: `${LIVE}-prev` }, { VANISH_AFTER_PS: `${LIVE}-prev` }]) {
     const f = fixture();
     try {
-      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
-      f.put(`${LIVE}-prev2`, "running", "sha256:oldimage2", "unless-stopped");
+      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+      f.put(`${LIVE}-prev2`, "running", "sha256:oldimage2", "unless-stopped", "false", "", "18088");
       const result = f.run(["restart"], extra);
       assert.equal(result.status, 0, JSON.stringify(extra) + result.stdout + result.stderr);
       assert.equal(f.read(`${LIVE}-prev2`), "exited|sha256:oldimage2|no", "the others are still handled");
@@ -386,7 +397,7 @@ test("a container that disappears while the leftovers are handled does not refus
 test("status lists only containers that could take the port: not helpers, not policy no", () => {
   const f = fixture();
   try {
-    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
     f.put(`${LIVE}-manual`, "running", "sha256:oldimage", "no");
     f.put("dune-console-reload-1700000000", "running", `${LIVE}:dev`, "no");
     const result = f.run(["status"]);
@@ -408,5 +419,99 @@ test("a mismatching answer after a self-update rebuild fails only when the port 
     assert.match(guessed.stderr, /only a guess/);
     f.setAnswer(NEW_BUILD);
     assert.equal(f.sourceRun(`console_finish_verify ${LIVE} 18088 1`).status, 0);
+  } finally { f.cleanup(); }
+});
+
+// Third review round (#1790).
+test("after a rebuild, an answer without a match field fails: a leftover older build is still serving; reload (no rebuild) only warns", () => {
+  const f = fixture();
+  try {
+    const restart = f.run(["restart"], { FORCE_ANSWER: "nobuildid" });
+    assert.equal(restart.status, 1, restart.stdout + restart.stderr);
+    assert.match(restart.stderr, /answered without a build match after a rebuild/);
+    assert.doesNotMatch(restart.stdout, /Dune Docker Console restarted\./);
+    const reload = f.run(["reload"], { FORCE_ANSWER: "nobuildid" });
+    assert.equal(reload.status, 0, reload.stdout + reload.stderr);
+    assert.match(reload.stderr, /cannot confirm its build/);
+  } finally { f.cleanup(); }
+});
+
+test("self-update's rebuild treats a missing match as a failure only when the port is known; a call without the rebuilt flag only warns", () => {
+  const f = fixture();
+  try {
+    f.setAnswer("nobuildid");
+    const known = f.sourceRun(`console_finish_verify ${LIVE} 18088 1 "" 1`);
+    assert.equal(known.status, 1, known.stdout + known.stderr);
+    assert.match(known.stderr, /answered without a build match after a rebuild/);
+    const guessed = f.sourceRun(`console_finish_verify ${LIVE} 8088 0 "" 1`);
+    assert.equal(guessed.status, 0, guessed.stdout + guessed.stderr);
+    assert.match(guessed.stderr, /only a guess/);
+    const noRebuild = f.sourceRun(`console_finish_verify ${LIVE} 18088 1`);
+    assert.equal(noRebuild.status, 0, noRebuild.stdout + noRebuild.stderr);
+    assert.match(noRebuild.stderr, /cannot confirm its build/);
+  } finally { f.cleanup(); }
+  const source = readFileSync(join(repoRoot, "runtime/scripts/self-update.sh"), "utf8");
+  assert.match(source, /console_finish_verify "\$service" "\$verify_port" "\$verify_known" "" 1/, "self-update passes the rebuilt flag");
+});
+
+test("a running rollback copy with restart policy no that holds the web port is stopped too", () => {
+  for (const command of ["restart", "reload"]) {
+    const f = fixture();
+    try {
+      f.put(`${LIVE}-old`, "running", "sha256:oldimage", "no", "false", "", "18088");
+      const result = f.run([command]);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(f.read(`${LIVE}-old`), "exited|sha256:oldimage|no");
+      assert.match(result.stdout, new RegExp(`Stopped leftover Console container '${LIVE}-old'`));
+      const calls = f.dockerCalls();
+      assert.equal(calls.some(c => c === `update --restart=no ${LIVE}-old`), false, "no policy change is needed");
+      assert.ok(calls.some(c => c === `stop ${LIVE}-old`));
+    } finally { f.cleanup(); }
+  }
+});
+
+test("an environment value that contains a space cannot forge a port match", () => {
+  const f = fixture();
+  try {
+    f.put("unrelated-service", "running", "sha256:other", "unless-stopped", "false", "", "", "", "NOTE=a ADMIN_BIND_PORT=18088");
+    f.put("real-holder", "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+    const result = f.run(["restart"], { FORCE_ANSWER: NEW_BUILD });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(f.read("unrelated-service"), "running|sha256:other|unless-stopped", "the forged token did not match");
+    assert.equal(f.read("real-holder"), "exited|sha256:oldimage|no", "a real ADMIN_BIND_PORT entry still matches");
+  } finally { f.cleanup(); }
+});
+
+test("a rollback-looking name is a leftover only with this Console's port or compose service label", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-old`, "running", "sha256:unrelated", "unless-stopped");
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "", LIVE);
+    f.put(`${LIVE}-bak`, "running", "sha256:elsewhere", "unless-stopped", "false", "", "18089", LIVE);
+    const result = f.run(["restart"], { FORCE_ANSWER: NEW_BUILD });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(f.read(`${LIVE}-old`), "running|sha256:unrelated|unless-stopped", "similar name alone is not enough");
+    assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no", "the Console's own compose service label is");
+    assert.equal(f.read(`${LIVE}-bak`), "running|sha256:elsewhere|unless-stopped", "another port is not a competitor");
+  } finally { f.cleanup(); }
+});
+
+test("a container that cannot be inspected is reported, not silently skipped", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088");
+    const result = f.run(["restart"], { FAIL_INSPECT: `${LIVE}-prev`, FORCE_ANSWER: NEW_BUILD });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stderr, new RegExp(`could not inspect container '${LIVE}-prev'`));
+  } finally { f.cleanup(); }
+});
+
+test("status lists a running rollback copy with restart policy no that holds the port", () => {
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-old`, "running", "sha256:oldimage", "no", "false", "", "18088");
+    const result = f.run(["status"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, new RegExp(`Other Console container: ${LIVE}-old \\(running, image sha256:oldimage\\)`));
   } finally { f.cleanup(); }
 });
