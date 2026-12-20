@@ -77,6 +77,7 @@
     "Different Address",
     "Disconnect",
     "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
+    "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.",
     "Game Ports",
     "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
     "Hide Instructions",
