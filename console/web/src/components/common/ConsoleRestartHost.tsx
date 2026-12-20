@@ -107,7 +107,7 @@ export function ConsoleRestartHost() {
 
   return <>
     {pending && !offer && dismissedSince !== pending.since && <div className="console-restart-banner" role="status">
-      <span><strong>Console restart pending.</strong> {reasonText(pending.reason)} Restart the Console to apply it. The Console is unavailable for about a minute while it restarts; game servers are not affected.</span>
+      <span><strong>Console restart pending.</strong> {reasonText(pending.reason)} Restart the Console to apply it. The Console is unavailable while it restarts, usually about a minute, longer if it has to rebuild; game servers are not affected.</span>
       {!canRestart && !pending.restartToken && canRestart !== null && <span>This session cannot restart the Console. Run dune console restart on the server.</span>}
       {(canRestart || pending.restartToken) && <button type="button" disabled={restarting} onClick={() => { void restartFromBanner(); }}>{restarting ? "Restarting..." : "Restart now"}</button>}
       <button type="button" disabled={restarting} onClick={dismissBanner}>Dismiss</button>
@@ -119,7 +119,7 @@ export function ConsoleRestartHost() {
     {offer && <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => settleRestartOffer("later")}>
       <section className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="console-restart-title" aria-describedby="console-restart-message" onMouseDown={(event) => event.stopPropagation()}>
         <div className="confirm-modal-title"><h3 id="console-restart-title">Console restart needed</h3></div>
-        <p id="console-restart-message">{reasonText(offer.reason)} The Console must restart to apply it. The Console is unavailable for about a minute while it restarts; game servers are not affected.</p>
+        <p id="console-restart-message">{reasonText(offer.reason)} The Console must restart to apply it. The Console is unavailable while it restarts, usually about a minute, longer if it has to rebuild; game servers are not affected.</p>
         <p aria-live="polite">{`Restarting in ${seconds} s`}</p>
         <div className="confirm-modal-actions">
           <button type="button" onClick={() => settleRestartOffer("later")}>Later</button>

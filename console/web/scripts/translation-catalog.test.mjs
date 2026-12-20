@@ -40,8 +40,8 @@ test("the restart window and banner text reaches the extractor as whole phrases 
   const phrases = extractUiPhrases(source, "ConsoleRestartHost.tsx");
   for (const value of [
     "Restarting in {count0} s",
-    "Restart the Console to apply it. The Console is unavailable for about a minute while it restarts; game servers are not affected.",
-    "The Console must restart to apply it. The Console is unavailable for about a minute while it restarts; game servers are not affected.",
+    "Restart the Console to apply it. The Console is unavailable while it restarts, usually about a minute, longer if it has to rebuild; game servers are not affected.",
+    "The Console must restart to apply it. The Console is unavailable while it restarts, usually about a minute, longer if it has to rebuild; game servers are not affected.",
     "Discord sign in was disabled.", "Discord sign in was enabled.", "The Discord connection was removed.", "Discord sign in setup was finished.",
   ]) assert.ok(phrases.includes(value), value);
   assert.ok(!phrases.some((phrase) => phrase.startsWith(".")), "no phrase starts with a full stop");
