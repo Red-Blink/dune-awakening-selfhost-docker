@@ -462,7 +462,9 @@ const hostedTokenReplacedMessage = ({ disabled }) => (disabled ? HOSTED_BOT_SETU
 // The timer starts when the token is shared and is armed again when the sign-in
 // returns, so the longest an attempt can last is the pending state's lifetime
 // (AUTO_INVITE_PENDING_TTL_MS, 20 minutes) plus this: 41 minutes. The text the
-// page shows says so (test/hostedBotAttemptLimitText.test.js).
+// page shows says so (test/hostedBotAttemptLimitText.test.js). A write that fails when the timer
+// fires is tried again every HOSTED_BOT_ATTEMPT_RETRY_MS, so the 41 minutes is when the console
+// first tries; the text says it keeps trying.
 const HOSTED_BOT_ATTEMPT_TTL_MS = 21 * 60 * 1000;
 const HOSTED_BOT_ATTEMPT_RETRY_MS = 60 * 1000;
 let hostedBotAttemptTimer = null;
