@@ -27,34 +27,43 @@ const MAX_DEPTH = 8;
 const IPV4 = /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w])/g;
 const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}))(?![\w:])/gi;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const SYSTEM_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage";
+// Paths under the usual system roots, and Windows drive paths (a console started
+// on Windows hosts). The console's own install directory is handled by name below.
+const PATH_STOP = /[\s"'`<>|,;()[\]{}]/;
+const SYSTEM_PATH = /(?<![\w.~-])(?:\/(?:home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\d*|storage)(?![\w-])(?:\/[^\s"'`<>|,;()[\]{}]*)?|[A-Za-z]:[\\/][^\s"'`<>|,;()[\]{}]*)/g;
 
 let installRoots = [];
-let pathPattern = buildPathPattern(installRoots);
-
-function escapeRegExp(text) {
-  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function buildPathPattern(roots) {
-  const own = roots.map((root) => escapeRegExp(root.replace(/\/+$/, ""))).sort((a, b) => b.length - a.length);
-  const posix = [`/(?:${SYSTEM_ROOTS})`, ...own].join("|");
-  const body = "[^\\s\"'`<>|,;()\\[\\]{}]*";
-  // POSIX roots, then Windows drive paths (a console started on Windows hosts).
-  return new RegExp(`(?<![\\w.~-])(?:(?:${posix})(?![\\w-])(?:/${body})?|[A-Za-z]:[\\\\/]${body})`, "g");
-}
 
 // The console's own install directory is a host path whatever it is called.
 // Called once at start-up with the configured roots.
 export function setHostRoots(roots) {
-  installRoots = [...new Set((roots || []).filter((root) => typeof root === "string" && root.length > 3 && root.startsWith("/")))];
-  pathPattern = buildPathPattern(installRoots);
+  installRoots = [...new Set((roots || []).filter((root) => typeof root === "string" && root.length > 3 && root.startsWith("/")).map((root) => root.replace(/\/+$/, "")))]
+    .sort((a, b) => b.length - a.length);
 }
 
 function lastName(path) {
   const trimmed = path.replace(/[\\/]+$/, "");
   const name = trimmed.split(/[\\/]/).pop() || "";
   return name;
+}
+
+// `root`, and what follows it up to the end of the path, cut to the last name.
+// Plain string search, so a root with any characters in it is safe.
+function cutInstallRoot(text, root) {
+  let out = text;
+  let from = 0;
+  for (;;) {
+    const at = out.indexOf(root, from);
+    if (at < 0) return out;
+    const before = at === 0 ? "" : out[at - 1];
+    const after = out[at + root.length] ?? "";
+    if ((before && /[\w.~-]/.test(before)) || (after && /[\w-]/.test(after))) { from = at + root.length; continue; }
+    let end = at + root.length;
+    if (out[end] === "/") while (end < out.length && !PATH_STOP.test(out[end])) end += 1;
+    const name = lastName(out.slice(at, end));
+    out = out.slice(0, at) + name + out.slice(end);
+    from = at + name.length;
+  }
 }
 
 function isOrdinaryAddress(text) {
@@ -64,9 +73,10 @@ function isOrdinaryAddress(text) {
 // The text with host addresses, e-mail addresses and directories replaced.
 export function scrubHostText(text) {
   if (typeof text !== "string" || text === "") return text;
-  return text
+  const withoutRoots = installRoots.reduce(cutInstallRoot, text);
+  return withoutRoots
     .replace(EMAIL, EMAIL_NOTICE)
-    .replace(pathPattern, (path) => lastName(path))
+    .replace(SYSTEM_PATH, (path) => lastName(path))
     .replace(IPV4, (match) => (isOrdinaryAddress(match) ? match : ADDRESS_NOTICE))
     .replace(IPV6, (match) => (isOrdinaryAddress(match) ? match : ADDRESS_NOTICE));
 }

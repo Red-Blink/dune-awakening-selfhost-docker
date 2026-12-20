@@ -45,18 +45,19 @@ export function plantHostFiles(tempDir) {
   write("runtime/generated/battlegroup.env", `BATTLEGROUP_HOST=${CANARY.lanIp}\nBATTLEGROUP_PATH=${CANARY.hostDir}\n`);
 }
 
-function escape(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// One detector per class: it finds the planted value, and for the host
+// directory also the console's own data directory (it sits under the system temp
+// folder in a test). Plain substring search.
+function detector(...needles) {
+  return { test: (text) => needles.some((needle) => text.includes(needle)) };
 }
 
-// One pattern per class: the planted value, and for the host directory also the
-// console's own data directory (it sits under the system temp folder in a test).
 export function hostDetectors(tempDir) {
   return {
-    lanIp: new RegExp(escape(CANARY.lanIp)),
-    publicIp: new RegExp(escape(CANARY.publicIp)),
-    hostDir: new RegExp(`${escape(CANARY.hostDir)}|${escape(tempDir)}`),
-    email: new RegExp(escape(CANARY.email))
+    lanIp: detector(CANARY.lanIp),
+    publicIp: detector(CANARY.publicIp),
+    hostDir: detector(CANARY.hostDir, tempDir),
+    email: detector(CANARY.email)
   };
 }
 

@@ -116,3 +116,14 @@ test("fields built from the output beside it (status, rows) are scrubbed too", (
   assert.equal(shown.status.timer, "dune-backup.timer");
   assert.deepEqual(shown.rows, [{ name: "base-1.dump", path: "base-1.dump", size: "1.2 MB" }]);
 });
+
+test("an install directory with pattern characters in its name matches only itself", () => {
+  setHostRoots(["/stack/d.ne+x"]);
+  try {
+    assert.equal(scrubHostText("log in /stack/d.ne+x/runtime/out.log"), "log in out.log");
+    assert.equal(scrubHostText("log in /stack/dXnee/runtime/out.log"), "log in /stack/dXnee/runtime/out.log");
+    assert.equal(scrubHostText("see /stack/d.ne+xtra/file"), "see /stack/d.ne+xtra/file");
+  } finally {
+    setHostRoots([]);
+  }
+});
