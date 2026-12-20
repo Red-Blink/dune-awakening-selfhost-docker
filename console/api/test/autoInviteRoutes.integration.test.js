@@ -951,7 +951,7 @@ async function tokenStatus(port, token) {
 
 // roles: false leaves no role mapped, which is how the wizard's first step leaves
 // the adapter: an attempt that ends then switches it off again.
-async function withSharedToken(label, { confirmation = { status: "pending" }, nodeArgs = [], roles = true } = {}, check) {
+async function withSharedToken(label, { confirmation = { status: "pending" }, confirmationHttpStatus = 200, nodeArgs = [], roles = true, operatorEnabled = false } = {}, check) {
   const port = await getFreePort();
   const startPort = await getFreePort();
   const statusPort = await getFreePort();
@@ -963,11 +963,13 @@ async function withSharedToken(label, { confirmation = { status: "pending" }, no
   };
   let console_ = startConsole(port, tempDir, env, nodeArgs);
   const startService = await startFakeMentatLinkStart(startPort, { state: "token-state-value" });
-  const statusService = await startFakeMentatLinkConfirmationStatus(statusPort, { body: confirmation });
+  const statusService = await startFakeMentatLinkConfirmationStatus(statusPort, { status: confirmationHttpStatus, body: confirmation });
   try {
     await waitForHealth(port);
     let session = await loginAsOwner(port);
     const call = (path, options = {}) => api(port, path, { cookie: session.cookie, csrf: session.csrf, ...options });
+    // An operator who turned the adapter on themselves (no roles mapped) before choosing the hosted bot.
+    if (operatorEnabled) assert.equal((await call("/api/settings/discord-bot/enable", { body: { deploymentChoice: "hosted" } })).status, 200);
     const restart = async () => {
       await stopProcess(console_.child);
       console_ = startConsole(port, tempDir, env, nodeArgs);
@@ -978,7 +980,7 @@ async function withSharedToken(label, { confirmation = { status: "pending" }, no
     assert.equal(start.status, 200);
     const token = startService.requests()[0].adapterToken;
     assert.equal(await tokenStatus(port, token), 200, "sanity check: the shared token works while the attempt is open");
-    await check({ port, tempDir, call, token, restart });
+    await check({ port, tempDir, call, token, restart, statusService });
   } finally {
     await stopProcess(console_.child);
     await closeServer(startService.server);
@@ -1157,6 +1159,55 @@ test("reporting an abandoned attempt leaves a confirmed connection and its token
     assert.equal(settings.enabled, true);
     assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
     assert.deepEqual(replacementAudits(tempDir), []);
+  });
+});
+
+const withConfirmationCookie = { method: "POST", body: {}, extraCookie: "auto_invite_confirmation_id=abc123" };
+
+test("abandoning while the hosted service already has the owner's confirmation records the connection and replaces nothing", async () => {
+  await withSharedToken("abandon-hosted-confirmed", { roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir, statusService }) => {
+    // The page gave up (grace after the popup closed) before the console ever polled.
+    const res = await call(abandonRoute, withConfirmationCookie);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
+    assert.equal(statusService.hits(), 1, "the hosted service was asked");
+    assert.equal(await tokenStatus(port, token), 200, "the token of a confirmed connection keeps working");
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.enabled, true);
+    assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
+    assert.deepEqual(replacementAudits(tempDir), []);
+  });
+});
+
+test("abandoning while the hosted service cannot say changes nothing", async () => {
+  await withSharedToken("abandon-hosted-unreachable", { roles: false, confirmationHttpStatus: 500 }, async ({ port, call, token, tempDir }) => {
+    const res = await call(abandonRoute, withConfirmationCookie);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false, unverified: true });
+    assert.equal(await tokenStatus(port, token), 200);
+    assert.equal((await (await call("/api/settings/discord-bot")).json()).enabled, true);
+    assert.deepEqual(replacementAudits(tempDir), []);
+  });
+});
+
+test("abandoning while the hosted service says the attempt is still pending ends it", async () => {
+  await withSharedToken("abandon-hosted-pending", { roles: false }, async (ctx) => {
+    const res = await ctx.call(abandonRoute, withConfirmationCookie);
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true, disabled: true });
+    assert.equal(ctx.statusService.hits(), 1);
+    await assertSetupUndone(ctx);
+  });
+});
+
+test("an attempt that ends leaves an adapter the operator enabled themselves enabled, with a new token", async () => {
+  await withSharedToken("abandon-operator-enabled", { roles: false, operatorEnabled: true }, async ({ port, call, token, tempDir }) => {
+    const res = await call(abandonRoute, { method: "POST", body: {} });
+    assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true, disabled: false });
+    assert.equal(await tokenStatus(port, token), 401, "the shared token is replaced");
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.enabled, true, "the operator's adapter stays on");
+    assert.equal(settings.tokenConfigured, true);
+    assert.equal(auditRows(tempDir).filter((row) => row.action === "settings.discord-bot.disabled").length, 0);
   });
 });
 

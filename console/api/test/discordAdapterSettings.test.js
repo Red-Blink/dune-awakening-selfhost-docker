@@ -835,7 +835,8 @@ function clearHostedEnv() {
 async function sharedHostedSetup(roleIds = {}, choice = "hosted") {
   clearHostedEnv();
   const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-unconfirmed-")) };
-  const { token } = await enableDiscordBotAdapter(config, roleIds, { deploymentChoice: choice });
+  // byHostedSetup: the hosted setup itself turned the adapter on.
+  const { token } = await enableDiscordBotAdapter(config, roleIds, { deploymentChoice: choice, byHostedSetup: true });
   await markHostedBotTokenShared(config);
   return { config, token };
 }
@@ -870,6 +871,33 @@ test("an unconfirmed attempt does not switch off an adapter that was chosen as s
   const { config } = await sharedHostedSetup({}, "self-hosted");
   assert.deepEqual(await revokeUnconfirmedHostedBotToken(config), { tokenReplaced: true, disabled: false });
   assert.equal(readDiscordBotSettingsState(config).enabled, true);
+});
+
+test("an unconfirmed attempt does not switch off an adapter that the operator enabled before choosing the hosted bot", async () => {
+  clearHostedEnv();
+  const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-operator-enabled-")) };
+  // Enabled by the operator (no byHostedSetup), no roles mapped, then hosted chosen and the token shared.
+  await enableDiscordBotAdapter(config, {}, { deploymentChoice: "self-hosted" });
+  await setDeploymentChoice(config, "hosted");
+  await markHostedBotTokenShared(config);
+  assert.deepEqual(await revokeUnconfirmedHostedBotToken(config), { tokenReplaced: true, disabled: false });
+  assert.equal(readDiscordBotSettingsState(config).enabled, true);
+  assert.equal(readDiscordBotSettingsState(config).tokenConfigured, true);
+});
+
+test("switching to self-hosted, or an enable by the operator, ends the hosted setup's claim on the adapter", async () => {
+  for (const takeOver of [
+    (config) => setDeploymentChoice(config, "self-hosted"),
+    (config) => enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted" })
+  ]) {
+    const { config } = await sharedHostedSetup();
+    await takeOver(config);
+    await setDeploymentChoice(config, "hosted");
+    await markHostedBotTokenShared(config);
+    const result = await revokeUnconfirmedHostedBotToken(config);
+    assert.equal(result.disabled, false, String(takeOver));
+    assert.equal(readDiscordBotSettingsState(config).enabled, true);
+  }
 });
 
 test("an unconfirmed attempt does nothing once a connection is confirmed", async () => {

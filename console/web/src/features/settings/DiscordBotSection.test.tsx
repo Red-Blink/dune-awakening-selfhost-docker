@@ -1212,6 +1212,54 @@ describe("DiscordBotSection", () => {
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
+    // What the page says follows what the console answers to "the attempt was abandoned".
+    async function closePopupAndAbandon(abandonAnswer: () => Promise<unknown>) {
+      const fakePopup = { closed: false, close: vi.fn(), location: { href: "" } };
+      vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
+      await reachStep1HostedBranch();
+      mockPost.mockImplementation((path: string) => {
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
+        if (path === ABANDON) return abandonAnswer() as never;
+        return Promise.resolve({ ok: true });
+      });
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      fakePopup.closed = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(500 + 1500); });
+    }
+
+    it("says the shared token was replaced only when the console says it replaced it", async () => {
+      await closePopupAndAbandon(() => Promise.resolve({ ok: true, tokenReplaced: true, disabled: true }));
+      expect(screen.getByText(/The bot token that was shared was replaced/i)).toBeInTheDocument();
+    });
+
+    it("does not claim a replacement when the console had no shared token to replace", async () => {
+      await closePopupAndAbandon(() => Promise.resolve({ ok: true, tokenReplaced: false, disabled: false }));
+      expect(screen.queryByText(/The bot token that was shared was replaced/i)).toBeNull();
+      expect(screen.getByText(/no shared bot token to replace/i)).toBeInTheDocument();
+      expect(screen.getByText(/Select Connect Bot to try again/i)).toBeInTheDocument();
+    });
+
+    it("says that nothing was changed when the console could not ask the hosted service", async () => {
+      await closePopupAndAbandon(() => Promise.resolve({ ok: true, tokenReplaced: false, disabled: false, unverified: true }));
+      expect(screen.queryByText(/The bot token that was shared was replaced/i)).toBeNull();
+      expect(screen.getByText(/could not be reached to check whether the connection finished, so nothing was changed/i)).toBeInTheDocument();
+    });
+
+    it("does not claim a replacement when the console could not be told", async () => {
+      await closePopupAndAbandon(() => Promise.reject(new Error("offline")));
+      expect(screen.queryByText(/The bot token that was shared was replaced/i)).toBeNull();
+      expect(screen.getByText(/could not be told that the attempt ended/i)).toBeInTheDocument();
+    });
+
+    it("shows no ended attempt when the console found the owner had already confirmed", async () => {
+      await closePopupAndAbandon(() => Promise.resolve({ ok: true, tokenReplaced: false, disabled: false, confirmed: true }));
+      expect(screen.queryByText(/Select Connect Bot to try again/i)).toBeNull();
+      expect(screen.queryByText(/The Discord window was closed before the connection finished/i)).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
     it("does not end the attempt when the outcome arrives just after the popup closed itself", async () => {
       const fakePopup = { closed: false, close: vi.fn(), location: { href: "" } };
       vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
