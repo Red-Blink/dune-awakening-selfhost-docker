@@ -12,6 +12,7 @@
 // shipped plan so a CSV cannot un-block NPC-only / story items.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { writeJsonAtomic } from "../jsonStore.js";
 import { applyExchangeCategoryToSeedRow } from "./exchangeCategoryMask.js";
@@ -141,6 +142,14 @@ export function resolveActiveMarketSeedPlanPath(config, addonId = EDA_EXCHANGE_B
     if (existsSync(customPath)) return customPath;
   }
   return resolveShippedMarketSeedPlanPath(config, addonId);
+}
+
+// An editor must save against the same active plan and saved overrides it read.
+export function marketItemsRevision(config) {
+  const path = resolveActiveMarketSeedPlanPath(config);
+  const stat = path ? statSync(path, { bigint: true }) : null;
+  const stamp = stat ? [stat.ino, stat.mtimeNs, stat.ctimeNs, stat.size].map(String) : [];
+  return createHash("sha256").update(JSON.stringify([path, stamp, readMarketItemOverrides(config.repoRoot)])).digest("hex");
 }
 
 export function marketSeedPlanSummary(config) {

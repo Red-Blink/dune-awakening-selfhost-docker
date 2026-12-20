@@ -87,6 +87,7 @@ PORT_RESERVATION_FILE="runtime/generated/spawn-port-reservations.tsv"
 PORT_LOCK_FILE="runtime/generated/spawn-port-reservations.lock"
 SPAWN_SUCCESS=0
 PORTS_RESERVED=0
+PORT_LOCK_HELD=0
 PORT_RESERVATIONS_CLEANED=0
 
 if ! docker ps --format '{{.Names}}' | grep -qx dune-postgres; then
@@ -173,8 +174,9 @@ release_port_reservation() {
   local tmp
 
   [ -f "$PORT_RESERVATION_FILE" ] || return 0
-  tmp="$(mktemp)"
+  tmp="$(mktemp "$(dirname "$PORT_RESERVATION_FILE")/.spawn-ports.XXXXXX")"
   awk -F '\t' -v target="$container_name" '$1 != target { print }' "$PORT_RESERVATION_FILE" >"$tmp"
+  dune_set_host_path_owner "$tmp"
   mv "$tmp" "$PORT_RESERVATION_FILE"
 }
 
@@ -185,7 +187,7 @@ cleanup_port_reservations() {
   [ -f "$PORT_RESERVATION_FILE" ] || return 0
 
   containers="$(docker ps -a --format '{{.Names}}')"
-  tmp="$(mktemp)"
+  tmp="$(mktemp "$(dirname "$PORT_RESERVATION_FILE")/.spawn-ports.XXXXXX")"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     container_name="$(printf '%s' "$line" | cut -f1)"
@@ -193,6 +195,7 @@ cleanup_port_reservations() {
       printf '%s\n' "$line" >>"$tmp"
     fi
   done <"$PORT_RESERVATION_FILE"
+  dune_set_host_path_owner "$tmp"
   mv "$tmp" "$PORT_RESERVATION_FILE"
   PORT_RESERVATIONS_CLEANED=1
 }
@@ -230,7 +233,21 @@ spawn_cleanup() {
     return 0
   fi
   [ -n "${CONTAINER_NAME:-}" ] || return 0
-  release_port_reservation "$CONTAINER_NAME"
+  # Every reservation mutation uses the same lock, including a failed start
+  # after the initial allocation lock was released.
+  if [ "$PORT_LOCK_HELD" -eq 0 ]; then
+    exec 9>>"$PORT_LOCK_FILE"
+    flock 9
+  fi
+  local containers
+  if containers="$(docker ps -a --format '{{.Names}}')"; then
+    if ! grep -Fxq "$CONTAINER_NAME" <<<"$containers"; then
+      release_port_reservation "$CONTAINER_NAME"
+    fi
+  fi
+  flock -u 9 || true
+  exec 9>&-
+  PORT_LOCK_HELD=0
 }
 
 trap spawn_cleanup EXIT
@@ -412,13 +429,6 @@ CONTAINER_NAME="dune-server-${safe_name}"
 
 FAKE_K8S_SERVICEACCOUNT_DIR="$(fake_k8s_serviceaccount_dir "$safe_name")"
 
-ensure_runtime_state_file "$PORT_LOCK_FILE" "spawn port reservation lock"
-exec 9>"$PORT_LOCK_FILE"
-flock 9
-ensure_runtime_state_file "$PORT_RESERVATION_FILE" "spawn port reservation state"
-cleanup_port_reservations
-release_port_reservation "$CONTAINER_NAME"
-
 MEMORY="$(effective_memory_for_map "$MAP_NAME" "$PARTITION_ID")"
 mapfile -t SIETCH_RUNTIME_ARGS < <(runtime/scripts/sietches.sh runtime-args "$MAP_NAME" "$PARTITION_ID" 2>/dev/null || true)
 mapfile -t LOG_RUNTIME_ARGS < <(full_stdout_log_args)
@@ -509,6 +519,26 @@ print(count)
 PY
 }
 
+mkdir -p runtime/game/artifacts
+mkdir -p runtime/container
+purge_stale_farm_rows_for_map "$MAP_NAME"
+runtime/scripts/network-addresses.sh reconcile >/dev/null 2>&1 || true
+prepare_fake_k8s_serviceaccount "$FAKE_K8S_SERVICEACCOUNT_DIR" "funcom-seabass-$BATTLEGROUP_ID"
+ensure_host_latency_tuned
+mapfile -t MEMORY_SWAP_ARGS < <(memory_swap_docker_args "$MEMORY")
+mapfile -t GAME_CONTAINER_SECURITY_ARGS < <(game_container_security_args)
+GAME_SECRET_ENV_FILE="$(prepare_game_container_secret_file "$safe_name")"
+
+# Reserve only after the independent preparation work, and retain the lock
+# until Docker has created the container visible to reservation cleanup.
+ensure_runtime_state_file "$PORT_LOCK_FILE" "spawn port reservation lock"
+exec 9>>"$PORT_LOCK_FILE"
+flock 9
+PORT_LOCK_HELD=1
+ensure_runtime_state_file "$PORT_RESERVATION_FILE" "spawn port reservation state"
+cleanup_port_reservations
+release_port_reservation "$CONTAINER_NAME"
+
 if [ "$MAP_NAME" = "Survival_1" ]; then
   GAME_PORT="$((CLIENT_PORT_BASE + 1 + DIMENSION_INDEX))"
   if [ "$DIMENSION_INDEX" -eq 0 ]; then
@@ -541,8 +571,6 @@ else
 fi
 
 reserve_port_pair "$CONTAINER_NAME" "$GAME_PORT" "$IGW_PORT"
-flock -u 9 || true
-exec 9>&- || true
 
 echo "Spawning dedicated server:"
 echo "  map:        $MAP_NAME"
@@ -556,19 +584,9 @@ echo "  igw port:   $IGW_PORT"
 echo "  container:  $CONTAINER_NAME"
 echo
 
-mkdir -p runtime/game/artifacts
-mkdir -p runtime/container
-purge_stale_farm_rows_for_map "$MAP_NAME"
-runtime/scripts/network-addresses.sh reconcile >/dev/null 2>&1 || true
-prepare_fake_k8s_serviceaccount "$FAKE_K8S_SERVICEACCOUNT_DIR" "funcom-seabass-$BATTLEGROUP_ID"
-
 remove_existing_game_container "$CONTAINER_NAME"
 runtime/scripts/repair-map-settings-permissions.sh "$safe_name"
 python3 runtime/scripts/usersettings.py materialize "$MAP_NAME" "$PWD/runtime/game/$safe_name/Saved" "$PARTITION_ID"
-ensure_host_latency_tuned
-mapfile -t MEMORY_SWAP_ARGS < <(memory_swap_docker_args "$MEMORY")
-mapfile -t GAME_CONTAINER_SECURITY_ARGS < <(game_container_security_args)
-GAME_SECRET_ENV_FILE="$(prepare_game_container_secret_file "$safe_name")"
 
 DOCKER_RUN_ATTEMPTED=1
 docker run -d \
@@ -596,6 +614,7 @@ docker run -d \
   -e "BATTLEGROUP=$BATTLEGROUP_ID" \
   -e "BATTLEGROUP_DISPLAY_NAME=$BATTLEGROUP_ID" \
   -e "BATTLEGROUP_TITLE=$SERVER_TITLE" \
+  -e "DUNE_ENABLE_CONTAINER_SSH=${DUNE_ENABLE_CONTAINER_SSH:-1}" \
   -e "FC_CRASHREPORTER_LOGS=/home/dune/server/DuneSandbox/Saved/CrashReporterLogs" \
   -e "FuncomLiveServices__RmqTlsEnabled=true" \
   "${SIETCH_LOGIN_PASSWORD_ARGS[@]}" \
@@ -622,9 +641,13 @@ docker run -d \
   "${SIETCH_RUNTIME_ARGS[@]}" \
   "${LOG_RUNTIME_ARGS[@]}"
 
+flock -u 9 || true
+exec 9>&-
+PORT_LOCK_HELD=0
+
 prune_legacy_fake_k8s_serviceaccounts
 
-sleep 5
+sleep 1
 
 docker ps --filter "name=$CONTAINER_NAME" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
@@ -632,7 +655,7 @@ echo
 echo "Watch logs with:"
 echo "  docker logs -f $CONTAINER_NAME"
 
-if live_server_id="$(bind_partition_to_live_server "$PARTITION_ID" "$MAP_NAME" "$GAME_PORT" "$IGW_PORT" 15 2)"; then
+if live_server_id="$(bind_partition_to_live_server "$PARTITION_ID" "$MAP_NAME" "$GAME_PORT" "$IGW_PORT" 34 1)"; then
   echo "Bound partition $PARTITION_ID to warming server_id: $live_server_id"
 fi
 runtime/scripts/network-addresses.sh reconcile >/dev/null 2>&1 || true

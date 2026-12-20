@@ -6,6 +6,17 @@ import { itemRows, people, inventoryForPlayer } from '../../preview/data/shared'
 import catalog from '../../../../runtime/data/admin-items.json';
 import settingsMetadata from '../../preview/data/settingsSchema.json';
 describe('public Console preview isolation',()=>{
+ it('shows a fictional connected private network and rejects all management requests',async()=>{
+  const url=new URL('https://try.example/api/server/private-network');
+  const result=await previewApiResponse(url).json();
+  expect(result).toMatchObject({state:'connected',managed:true,ip:'100.64.0.42',
+    selected:'198.51.100.42',binding:'different',ports:{tcp:[31982,31983],udp:[7777,7810]},busy:false});
+  expect(result).not.toHaveProperty('removalProof');
+  for(const action of ['install','connect','disconnect','remove','remove-device']){
+   expect(previewApiResponse(url,'POST',{action}).status).toBe(405);
+  }
+  expect(await previewApiResponse(url).json()).toEqual(result);
+ });
  it('provides fictional combat history without a live backend',async()=>{
   const profile=sampleResponse(new URL('https://try.example/api/players/101')) as {player:{player_controller_id:string}};
   const combat=await previewApiResponse(new URL('https://try.example/api/players/combat?controllerId='+profile.player.player_controller_id)).json();
@@ -58,7 +69,7 @@ describe('public Console preview isolation',()=>{
   expect(await previewApiResponse(url).json()).toEqual(before);
  });
  it('blocks management controls while preserving navigation and viewing',()=>{
-  for(const label of ['Restart','Delete Backup','Save Settings','Install','Give Items','Teleport','Update'])expect(isManagementAction(label)).toBe(true);
+  for(const label of ['Run Buyback','Reseed Now','Hide Seller Aster Vale','Restart','Delete Backup','Save Settings','Install','Give Items','Teleport','Update'])expect(isManagementAction(label)).toBe(true);
   for(const label of ['Players','Server Control','Hagga Basin','Refresh','Inventory','German','Open navigation'])expect(isManagementAction(label)).toBe(false);
  });
  it('serves fictional player data with working search',async()=>{
@@ -69,7 +80,7 @@ describe('public Console preview isolation',()=>{
   const data=sampleResponse(new URL('https://try.example/api/players/101/'+view)) as {rows:unknown[]};
   expect(data.rows.length).toBeGreaterThan(0);
  });
- it.each(['/api/players','/api/guilds','/api/bases','/api/vehicles','/api/base-backups','/api/blueprints/community','/api/care-package/history','/api/care-package/eligible','/api/exchange/items','/api/exchange/market/items','/api/exchange/transactions','/api/maps/spicefields'])('populates %s',path=>{
+ it.each(['/api/players','/api/guilds','/api/bases','/api/vehicles','/api/base-backups','/api/blueprints/community','/api/care-package/history','/api/care-package/eligible','/api/exchange/items','/api/exchange/board','/api/exchange/market/items','/api/exchange/transactions','/api/maps/spicefields'])('populates %s',path=>{
   const data=sampleResponse(new URL('https://try.example'+path)) as {rows:unknown[]};
   expect(data.rows.length).toBeGreaterThan(0);
  });

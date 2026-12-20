@@ -1,266 +1,303 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { exchangeApi, type ExchangeItemsResponse } from "../../api/exchange";
-import { marketBotApi } from "../../api/marketBot";
+import { exchangeApi, type ExchangeBoardResponse, type ExchangeBoardRow } from "../../api/exchange";
+import { marketBotApi, type MarketBotStatus } from "../../api/marketBot";
 import { marketBotItemsApi } from "../../api/marketBotItems";
-import { ExchangePanel, _resetExchangeCacheForTests } from "./ExchangePanel";
+import { _resetBoardCacheForTests } from "./ExchangeBoardTab";
+import { ExchangePanel } from "./ExchangePanel";
 
 vi.mock("../../api/exchange", () => ({
-  exchangeApi: {
-    items: vi.fn(),
-    listings: vi.fn(),
-    stats: vi.fn(),
-    transactions: vi.fn(),
-    getConfig: vi.fn(),
-    saveConfig: vi.fn()
-  }
+  exchangeApi: { board: vi.fn(), listings: vi.fn(), transactions: vi.fn(), transactionOverview: vi.fn(), getConfig: vi.fn(), saveConfig: vi.fn() }
 }));
-
 vi.mock("../../api/marketBot", () => ({
-  marketBotApi: {
-    status: vi.fn(),
-    exchanges: vi.fn(),
-    probeBuyback: vi.fn(),
-    saveBuybackSchedule: vi.fn(),
-    saveSeedSchedule: vi.fn(),
-    runBuyback: vi.fn(),
-    runSeed: vi.fn()
-  }
+  marketBotApi: { status: vi.fn(), exchanges: vi.fn(), buybackLog: vi.fn(), runBuyback: vi.fn(), runSeed: vi.fn() }
 }));
+vi.mock("../../api/marketBotItems", () => ({ marketBotItemsApi: { list: vi.fn(), catalog: vi.fn(), save: vi.fn() } }));
 
-vi.mock("../../api/marketBotItems", () => ({
-  marketBotItemsApi: {
-    list: vi.fn(),
-    catalog: vi.fn(),
-    save: vi.fn()
-  }
-}));
+const belt: ExchangeBoardRow = {
+  template_id: "Belt", display_name: "stabilization belt", category: "ranked_weapons", tier: 6, icon: null,
+  grades: [
+    { quality: 0, lowest_price: 900, player_price: 900, bot_price: 1000, total_stock: 6, listing_count: 3 },
+    { quality: 3, lowest_price: 2000, player_price: 2000, bot_price: 4000, total_stock: 5, listing_count: 3 }
+  ],
+  lowest_price: 900, total_stock: 11, listing_count: 6, delta: -0.5, delta_quality: 3
+};
+const axle: ExchangeBoardRow = {
+  template_id: "Axle", display_name: "Axle", category: "utility", tier: null, icon: null,
+  grades: [{ quality: 0, lowest_price: 45084, player_price: null, bot_price: 45084, total_stock: 10, listing_count: 1 }],
+  lowest_price: 45084, total_stock: 10, listing_count: 1, delta: null, delta_quality: null
+};
 
-function renderPanel(overrides: Partial<Parameters<typeof ExchangePanel>[0]> = {}) {
-  const props = {
-    onError: vi.fn(),
-    confirmAction: vi.fn().mockResolvedValue(true),
-    formatMutationResult: vi.fn().mockReturnValue("Action completed."),
+function boardResponse(overrides: Partial<ExchangeBoardResponse> = {}): ExchangeBoardResponse {
+  return {
+    capabilities: { exchange: true }, rows: [belt, axle], totalCount: 2, counts: { all: 2, player: 1, bot: 2, below: 1 },
+    categories: [{ value: "utility", count: 1 }, { value: "ranked_weapons", count: 1 }], tiers: [{ value: 0, count: 1 }, { value: 6, count: 1 }], qualities: [{ value: 0, count: 2 }, { value: 3, count: 1 }],
     ...overrides
   };
+}
+
+const schedule = { enabled: true, intervalMinutes: 60, exchangeId: "1", priceMultiplier: 5, augmentMultiplier: 1, rankedArmorMultiplier: 1, rankedWeaponMultiplier: 1, source: "console" as const, lastRunDetail: "", nextRunAt: "" };
+function botStatus(): MarketBotStatus {
+  return {
+    capabilities: { exchangeMarket: true },
+    canWrite: true,
+    plan: { available: true, source: "bundled", rows: 10, panelVersion: "0.14.0", generatedAt: "" },
+    buyback: { ...schedule, buybackPercent: 60, buybackPriceBasis: "seeded", maxBuys: 500, lastRunAt: new Date(Date.now() - 5 * 60_000).toISOString(), lastRunStatus: "error" },
+    seed: { ...schedule, augmentPricing: "discounted", commodityStacks: {}, lastRunAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), lastRunStatus: "seeded", nextRunAt: new Date(Date.now() + 90 * 60_000 + 5_000).toISOString() },
+    settings: { safetyBackups: false }
+  };
+}
+
+function renderPanel(overrides: Partial<Parameters<typeof ExchangePanel>[0]> = {}) {
+  const props = { onError: vi.fn(), confirmAction: vi.fn().mockResolvedValue(true), formatMutationResult: vi.fn().mockReturnValue(""), ...overrides };
   render(<ExchangePanel {...props} />);
   return props;
 }
-
-function itemsResponse(overrides: Partial<ExchangeItemsResponse> = {}): ExchangeItemsResponse {
-  return {
-    capabilities: { exchange: true },
-    totalCount: 1,
-    totalItems: 1,
-    categories: ["utility", "weapons"],
-    rows: [
-      {
-        template_id: "PartialStabilizationBelt",
-        quality_level: 0,
-        display_name: "partial stabilization belt",
-        category: "ranked_weapons",
-        tier: null,
-        lowest_price: 45084,
-        total_stock: 4,
-        npc_stock: 0,
-        listing_count: 4,
-        icon: null
-      }
-    ],
-    ...overrides
-  };
-}
+const lastBoardCall = () => vi.mocked(exchangeApi.board).mock.lastCall?.[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  _resetExchangeCacheForTests();
-  vi.mocked(exchangeApi.getConfig).mockResolvedValue({ includeNpcBroker: true, botOwnerIds: [], blacklistedOwnerIds: [] });
-  vi.mocked(exchangeApi.listings).mockResolvedValue({ capabilities: { exchange: true }, rows: [] });
+  window.localStorage.clear();
+  _resetBoardCacheForTests();
+  vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse());
+  vi.mocked(exchangeApi.listings).mockResolvedValue({ capabilities: { exchange: true }, rows: [
+    { order_id: "1", template_id: "Belt", owner_id: "48210", owner_type: "player", owner_name: "Halfmoondee", price: 900, stock: 1, quality: 0 },
+    { order_id: "2", template_id: "Belt", owner_id: "75", owner_type: "bot", owner_name: "Revy", price: 1000, stock: 5, quality: 0 }
+  ] });
   vi.mocked(exchangeApi.transactions).mockResolvedValue({ capabilities: { exchangeHistory: true }, rows: [], totalCount: 0, summary: { events: 0, units: "0", solari: "0", firstCapturedAt: null }, retentionDays: 0 });
-  // Default: no exchange:market permission — the Market Bot button stays hidden.
+  vi.mocked(exchangeApi.transactionOverview).mockResolvedValue({ capabilities: { exchangeHistory: true }, unit: "day", buckets: [], previous: null, topItems: [], parties: { all: 0, player: 0, bot: 0, npc: 0 }, exchangeIds: [] });
+  vi.mocked(exchangeApi.getConfig).mockResolvedValue({ canConfigure: true, includeNpcBroker: false, botOwnerIds: ["5"], blacklistedOwnerIds: ["7"] });
+  // Default: no exchange:market permission.
   vi.mocked(marketBotApi.status).mockRejectedValue(new Error("Forbidden"));
-  vi.mocked(marketBotItemsApi.list).mockResolvedValue({
-    capabilities: { exchangeMarket: true },
-    rows: [{
-      templateId: "TestWeapon",
-      displayName: "Test Weapon",
-      category: "ranked_weapons",
-      qualityLevel: 0,
-      price: 100,
-      listings: 1,
-      enabled: true,
-      overridden: false,
-      isNew: false,
-      unsafe: false
-    }]
-  });
+  vi.mocked(marketBotItemsApi.list).mockResolvedValue({ capabilities: { exchangeMarket: true }, rows: [
+    { templateId: "Belt", displayName: "Stabilization Belt", category: "ranked_weapons", qualityLevel: 0, price: 100, listings: 1, enabled: true, overridden: false, isNew: false, unsafe: false },
+    { templateId: "BeltClip", displayName: "Stabilization Belt Clip", category: "utility", qualityLevel: 0, price: 100, listings: 1, enabled: true, overridden: false, isNew: false, unsafe: false }
+  ] });
 });
 
-describe("ExchangePanel", () => {
-  it("renders an aggregated item row with name and lowest price", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
+describe("ExchangePanel board", () => {
+  it("shows one row per item and names the grade a comparison belongs to", async () => {
     renderPanel();
-
-    expect(await screen.findByText("Partial Stabilization Belt")).toBeInTheDocument();
-    expect(screen.getByText("45,084")).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Ranked Weapons" })).toBeInTheDocument();
+    const row = (await screen.findByText("Stabilization Belt")).closest("tr")!;
+    expect(within(row).getByText("Ranked Weapons · Tier 6")).toBeInTheDocument();
+    expect(within(row).getByText("50% below bot").parentElement).toHaveTextContent("Grade 3");
+    expect(within(screen.getByText("Axle").closest("tr")!).getByText("Bot only")).toBeInTheDocument();
+    expect(lastBoardCall()).toMatchObject({ view: "all", sortColumn: "display_name", sortDirection: "asc", page: 0 });
   });
 
-  it("defaults the owner filter to all listings", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
+  it("filters by tile, category, tier and grade and clears them together", async () => {
     renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ owner: "all" }));
+    await screen.findByText("Axle");
+    fireEvent.click(screen.getByRole("button", { name: /Players Below Bot Price/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Category" }), { target: { value: "utility" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Tier" }), { target: { value: "0" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "3" } });
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ view: "below", category: "utility", tier: "0", quality: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ view: "all", category: "", tier: "", quality: "" }));
   });
 
-  it("refetches when the owner filter changes", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
+  it("searches while typing, sorts by column and pages", async () => {
+    vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse({ totalCount: 120 }));
     renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    fireEvent.change(screen.getByRole("combobox", { name: /Show/ }), { target: { value: "bot" } });
-
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ owner: "bot" })));
+    await screen.findByText("Axle");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ page: 1 }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: " belt " } });
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ q: "belt", page: 0 }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Best Price" }));
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ sortColumn: "lowest_price", sortDirection: "desc" }));
+    expect(screen.getByRole("columnheader", { name: "Best Price" })).toHaveAttribute("aria-sort", "descending");
   });
 
-  it("populates the category options and refetches on category change", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
+  it("returns to the last page when later pages disappear", async () => {
+    vi.mocked(exchangeApi.board).mockResolvedValueOnce(boardResponse({ totalCount: 120 })).mockResolvedValue(boardResponse({ totalCount: 2 }));
     renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    const categorySelect = screen.getByRole("combobox", { name: /Category/ });
-    expect(within(categorySelect).getByRole("option", { name: "Weapons" })).toHaveValue("weapons");
-    fireEvent.change(categorySelect, { target: { value: "utility" } });
-
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ category: "utility" })));
+    await screen.findByText("Axle");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ page: 0 }));
+    expect(vi.mocked(exchangeApi.board).mock.calls.some(([params]) => params?.page === 1)).toBe(true);
   });
 
-  it("clears the category when the owner filter changes", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
+  it("opens item details on the cheapest grade, switches grades and closes with Escape", async () => {
     renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    fireEvent.change(screen.getByRole("combobox", { name: /Category/ }), { target: { value: "utility" } });
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ category: "utility" })));
-
-    fireEvent.change(screen.getByRole("combobox", { name: /Show/ }), { target: { value: "bot" } });
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ owner: "bot", category: "" })));
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
+    const details = screen.getByRole("complementary", { name: "Item Details" });
+    expect(await within(details).findByText("Halfmoondee")).toBeInTheDocument();
+    expect(exchangeApi.listings).toHaveBeenLastCalledWith("Belt", 0, "all");
+    expect(exchangeApi.transactions).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: "Belt", quality: 0, hours: 720 }));
+    fireEvent.click(within(details).getByRole("button", { name: /Grade 3/ }));
+    await waitFor(() => expect(exchangeApi.listings).toHaveBeenLastCalledWith("Belt", 3, "all"));
+    const opener = screen.getByRole("button", { name: "Show Details for Stabilization Belt" });
+    opener.focus();
+    fireEvent.keyDown(opener, { key: "ArrowDown" });
+    expect(screen.getByRole("button", { name: "Show Details for Axle" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Axle" })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("complementary", { name: "Item Details" })).not.toBeInTheDocument();
   });
 
-  it("submits the search term", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
-    renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    fireEvent.change(screen.getByPlaceholderText("Search Item Name, Category, or Template"), { target: { value: "belt" } });
-    fireEvent.click(screen.getByText("Search"));
-
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ q: "belt" })));
-  });
-
-  it("advances to the next page", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse({ totalCount: 120, totalItems: 120 }));
-    renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    await waitFor(() => expect(screen.getByText("Next")).not.toBeDisabled());
-    fireEvent.click(screen.getByText("Next"));
-
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ page: 1 })));
-  });
-
-  it("sorts by a column when its header is clicked", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
-    renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    fireEvent.click(screen.getByRole("columnheader", { name: /Lowest Price/ }));
-
-    await waitFor(() => expect(vi.mocked(exchangeApi.items)).toHaveBeenCalledWith(expect.objectContaining({ sortColumn: "lowest_price", sortDirection: "asc" })));
-  });
-
-  it("opens the config overlay from the gear button", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
-    renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    fireEvent.click(screen.getByLabelText("Configure bots and blacklist"));
-
-    expect(await screen.findByText("Exchange Filter Settings")).toBeInTheDocument();
-    expect(vi.mocked(exchangeApi.getConfig)).toHaveBeenCalled();
-  });
-
-  it("loads listings on demand when a row is expanded", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
-    vi.mocked(exchangeApi.listings).mockResolvedValue({
-      capabilities: { exchange: true },
-      rows: [{ order_id: "1", template_id: "PartialStabilizationBelt", owner_type: "player", owner_name: "Halfmoondee", price: 45084, stock: 1, quality: 0 }]
-    });
-    renderPanel();
-
-    fireEvent.click(await screen.findByLabelText("Show listings for Partial Stabilization Belt"));
-
-    expect(await screen.findByText("Halfmoondee")).toBeInTheDocument();
-    expect(screen.getByText("Player")).toBeInTheDocument();
-    // Drill-down respects the current owner filter (default: all).
-    expect(vi.mocked(exchangeApi.listings)).toHaveBeenCalledWith("PartialStabilizationBelt", 0, "all");
+  it("hides a seller after confirmation and keeps the other filter settings", async () => {
+    vi.mocked(exchangeApi.saveConfig).mockImplementation(async (config) => config);
+    const { confirmAction } = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
+    expect(await screen.findByText("Revy")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide Seller Revy" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide Seller Halfmoondee" }));
+    await waitFor(() => expect(exchangeApi.saveConfig).toHaveBeenCalledWith({ includeNpcBroker: false, botOwnerIds: ["5"], blacklistedOwnerIds: ["7", "48210"] }));
+    expect(confirmAction).toHaveBeenCalledTimes(1);
   });
 
   it("shows the unsupported reason when the schema lacks exchange tables", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue({
-      capabilities: { exchange: false },
-      totalCount: 0,
-      totalItems: 0,
-      categories: [],
-      rows: [],
-      reason: "Unsupported by detected schema. Missing required table(s): dune.dune_exchange_orders"
-    });
+    vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse({ capabilities: { exchange: false }, rows: [], reason: "Missing required table(s): dune.dune_exchange_orders" }));
     renderPanel();
-
     expect(await screen.findByText(/Missing required table/)).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search Item Name, Category, or Template")).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 
-  it("shows the Market Bot button only when the market status endpoint is reachable", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
-    vi.mocked(marketBotApi.status).mockResolvedValue({
-      capabilities: { exchangeMarket: true },
-      plan: { available: true, source: "bundled", rows: 10, panelVersion: "0.14.0", generatedAt: "" },
-      buyback: { enabled: false, intervalMinutes: 30, exchangeId: "", priceMultiplier: 5, augmentMultiplier: 1, rankedArmorMultiplier: 1, rankedWeaponMultiplier: 1, buybackPercent: 60, buybackPriceBasis: "seeded", maxBuys: 500, source: "console", lastRunAt: "", lastRunStatus: "", lastRunDetail: "", nextRunAt: "" },
-      seed: { enabled: false, intervalMinutes: 15, exchangeId: "", priceMultiplier: 5, augmentMultiplier: 1, rankedArmorMultiplier: 1, rankedWeaponMultiplier: 1, augmentPricing: "discounted", source: "console", lastRunAt: "", lastRunStatus: "", lastRunDetail: "", nextRunAt: "", commodityStacks: {} }
-    });
+  it("starts with a loading state and says when no grade is sold by both sides", async () => {
+    const mixed = { ...axle, grades: [axle.grades[0], { ...axle.grades[0], quality: 2, player_price: 5, bot_price: null }] };
+    vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse({ rows: [mixed] }));
     renderPanel();
-
-    expect(await screen.findByLabelText("Market Bot settings")).toBeInTheDocument();
+    expect(screen.getByText("Loading Market Board")).toBeInTheDocument();
+    expect(await screen.findByText("No shared grade")).toBeInTheDocument();
   });
 
-  it("hides the Market Bot button when the status endpoint rejects (no exchange:market permission)", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
+  it("catches up when the browser tab returns after the refresh interval", async () => {
     renderPanel();
-
-    await screen.findByText("Partial Stabilization Belt");
-    expect(screen.queryByLabelText("Market Bot settings")).not.toBeInTheDocument();
+    await screen.findByText("Axle");
+    const loads = vi.mocked(exchangeApi.board).mock.calls.length;
+    fireEvent(document, new Event("visibilitychange"));
+    expect(vi.mocked(exchangeApi.board).mock.calls.length).toBe(loads);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6 * 60_000);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(vi.mocked(exchangeApi.board).mock.calls.length).toBe(loads + 1);
+    now.mockRestore();
   });
 
-  it("confirms before leaving Bot Items with unsaved changes", async () => {
-    vi.mocked(exchangeApi.items).mockResolvedValue(itemsResponse());
-    const confirmAction = vi.fn().mockResolvedValue(false);
+  it("offers a retry when the board cannot be loaded", async () => {
+    vi.mocked(exchangeApi.board).mockRejectedValueOnce(new Error("database offline"));
+    const { onError } = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+    expect(onError).toHaveBeenCalledWith("database offline");
+    expect(await screen.findByText("Axle")).toBeInTheDocument();
+  });
+});
+
+describe("ExchangePanel Market Bot", () => {
+  it("shows bot controls only when the market status endpoint is reachable", async () => {
+    renderPanel();
+    await screen.findByText("Axle");
+    expect(screen.queryByRole("button", { name: "Market Bot Settings" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Market Bot Status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Seller Filters" })).toBeInTheDocument();
+  });
+
+  it("reports schedules, failed runs and missing backups", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
+    renderPanel();
+    const strip = await screen.findByLabelText("Market Bot Status");
+    expect(within(strip).getByText("In 1 h 30 min")).toBeInTheDocument();
+    expect(within(strip).getByText("Failed 5 min ago")).toBeInTheDocument();
+    expect(within(strip).getByText("No restore point")).toBeInTheDocument();
+  });
+
+  it("runs a reseed only after confirmation and reloads the board", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
+    vi.mocked(marketBotApi.runSeed).mockResolvedValue({ status: "seeded", listingCount: "7362", exchangeId: "1", backupSkipped: true });
+    const confirmAction = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
     renderPanel({ confirmAction });
+    fireEvent.click(await screen.findByRole("button", { name: "Reseed Now" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining("safety backups are off"), expect.objectContaining({ danger: true })));
+    expect(marketBotApi.runSeed).not.toHaveBeenCalled();
+    const loads = vi.mocked(exchangeApi.board).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Reseed Now" }));
+    expect(await screen.findByText(/Reseed finished: 7362 listings on exchange 1\. No safety backup was taken\./)).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(exchangeApi.board).mock.calls.length).toBeGreaterThan(loads));
+  });
+});
 
-    await screen.findByText("Partial Stabilization Belt");
+describe("ExchangePanel read-only permissions", () => {
+  it("retains market information and hides or disables actions that require write access", async () => {
+    vi.mocked(exchangeApi.getConfig).mockResolvedValue({ canConfigure: false, includeNpcBroker: true, botOwnerIds: [], blacklistedOwnerIds: [] });
+    vi.mocked(marketBotApi.status).mockResolvedValue({ ...botStatus(), canWrite: false });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
+    await screen.findByText("Halfmoondee");
+    expect(screen.getByRole("region", { name: "Market Bot Status" })).toBeInTheDocument();
+    for (const name of ["Hide Seller Halfmoondee", "Edit Bot Price", "Run Buyback", "Reseed Now"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole("button", { name: "View Transactions" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Market Bot Settings" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Seller Filters" }));
+    const settings = await screen.findByRole("dialog", { name: "Exchange Filter Settings" });
+    expect(within(settings).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(within(settings).getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("tab", { name: "Bot Items" }));
-    fireEvent.click(await screen.findByLabelText("Test Weapon On"));
-    fireEvent.click(screen.getByRole("tab", { name: "Exchange" }));
+    expect(await screen.findByRole("checkbox", { name: "Sell Stabilization Belt" })).toBeDisabled();
+    expect(screen.getByRole("spinbutton", { name: "Stabilization Belt Price" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Add Item" })).not.toBeInTheDocument();
+    expect(marketBotItemsApi.save).not.toHaveBeenCalled();
+  });
+});
 
-    await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(
-      "You have unsaved Bot Item changes. Leave this tab and discard them?",
-      expect.objectContaining({ confirmLabel: "Discard and Leave" })
-    ));
-    expect(screen.getByText("Test Weapon")).toBeInTheDocument();
+describe("ExchangePanel failed runs", () => {
+  it("keeps the error of a failed run on screen", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
+    vi.mocked(marketBotApi.runBuyback).mockRejectedValue(new Error("backup failed"));
+    const { onError } = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Run Buyback" }));
+    await waitFor(() => expect(marketBotApi.status).toHaveBeenCalledTimes(2));
+    expect(onError).toHaveBeenLastCalledWith("backup failed");
+    // One failed status request must not take the controls away.
+    vi.mocked(marketBotApi.status).mockRejectedValue(new Error("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "Run Buyback" }));
+    await waitFor(() => expect(marketBotApi.status).toHaveBeenCalledTimes(3));
+    expect(screen.getByRole("button", { name: "Market Bot Settings" })).toBeInTheDocument();
+  });
+});
 
-    confirmAction.mockResolvedValueOnce(true);
+describe("ExchangePanel tabs", () => {
+  it("opens an item from Transactions once and lets its details stay closed", async () => {
+    const sale = { id: "1", capturedAt: "2026-12-18T10:00:00.000Z", eventKind: "insert" as const, orderId: "5", sourceOrderId: null, originalOrderId: null, completionType: 1, units: "1", cumulativeUnits: "1", templateId: "Belt", displayName: "Stabilization Belt", category: "utility", icon: null, unitPrice: "5", qualityLevel: 0, durabilityCurrent: null, durabilityMaximum: null, ownerId: "1", ownerName: "Aster", partyType: "player" as const, exchangeId: "1" };
+    vi.mocked(exchangeApi.transactions).mockResolvedValue({ capabilities: { exchangeHistory: true }, rows: [sale], totalCount: 1, summary: { events: 1, units: "1", solari: "5", firstCapturedAt: null }, retentionDays: 0 });
+    renderPanel();
+    await screen.findByText("Axle");
+    fireEvent.click(screen.getByRole("tab", { name: "Transactions" }));
+    const pane = screen.getByRole("tabpanel", { name: "Transactions" });
+    fireEvent.click(await within(pane).findByRole("button", { name: "Show Details for Stabilization Belt" }));
+    fireEvent.click(within(pane).getByRole("button", { name: "Open in Exchange" }));
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ templateId: "Belt" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close Details" }));
+    const calls = vi.mocked(exchangeApi.board).mock.calls.length;
+    fireEvent.click(within(screen.getByRole("tabpanel", { name: "Exchange" })).getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(vi.mocked(exchangeApi.board).mock.calls.length).toBe(calls + 1));
+    expect(screen.queryByRole("button", { name: "Close Details" })).not.toBeInTheDocument();
+  });
+
+  it("keeps unsaved Bot Items while other tabs are open", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
+    renderPanel();
+    await screen.findByText("Axle");
+    fireEvent.click(screen.getByRole("tab", { name: "Bot Items" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Sell Stabilization Belt" }));
     fireEvent.click(screen.getByRole("tab", { name: "Exchange" }));
-    expect(await screen.findByText("Partial Stabilization Belt")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Bot Items.*1 Unsaved/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Bot Items/ }));
+    expect(screen.getByRole("checkbox", { name: "Sell Stabilization Belt" })).not.toBeChecked();
+    expect(marketBotItemsApi.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries the exact item from the board to Bot Items and Transactions", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Bot Price" }));
+    expect(await screen.findByRole("checkbox", { name: "Sell Stabilization Belt" })).toBeInTheDocument();
+    expect(screen.queryByText("Stabilization Belt Clip")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Exchange" }));
+    fireEvent.click(screen.getByRole("button", { name: "View Transactions" }));
+    await waitFor(() => expect(exchangeApi.transactionOverview).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: "Belt", hours: 720, q: "" })));
   });
 });

@@ -874,9 +874,11 @@ read.
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/exchange/items` | List active CHOAM exchange sell orders aggregated by item + grade (paginated): lowest price, total stock, listing count | `q?`, `page?`, `pageSize?`, `sortColumn?`, `sortDirection?`, `owner?`, `category?` |
+| GET | `/api/exchange/board` | Market Board rows: one per item with its grades, player and bot prices, and the choices for the filters (paginated) | `q?`, `templateId?`, `page?`, `pageSize?`, `sortColumn?` (`display_name`\|`lowest_price`\|`delta`\|`total_stock`\|`listing_count`), `sortDirection?`, `view?` (`all`\|`player`\|`bot`\|`below`), `category?`, `tier?` (`0` includes items without a tier), `quality?` |
 | GET | `/api/exchange/listings` | List the individual sell orders for one item, each with a resolved seller | `templateId`, `quality?`, `owner?` |
 | GET | `/api/exchange/stats` | Aggregate totals (total, bot, player listings; unique items) | None |
-| GET | `/api/exchange/transactions` | Paginated completed-order activity captured from this Console release forward, plus filtered event/unit/value totals | `q?`, `page?`, `pageSize?`, `hours?` (`0`\|`24`\|`168`\|`720`\|`2160`), `party?` (`all`\|`player`\|`bot`\|`npc`), `exchangeId?` |
+| GET | `/api/exchange/transactions` | Paginated completed-order activity captured from this Console release forward, plus filtered event/unit/value totals | `q?`, `page?`, `pageSize?`, `hours?` (`0`\|`24`\|`168`\|`720`\|`2160`), `party?` (`all`\|`player`\|`bot`\|`npc`), `exchangeId?`, `templateId?`, `ownerId?`, `quality?`, `since?`, `until?` (ISO times within `hours`), `export?=1` (one bounded snapshot of up to 10,000 filtered rows; normal paging remains capped at 200 rows) |
+| GET | `/api/exchange/transactions/overview` | Sales over time, the previous period, the five best-selling items, and party counts for the same filters | `q?`, `hours?`, `party?`, `exchangeId?`, `templateId?`, `ownerId?`, `since?`, `until?`, `timeZone?` (IANA name, default `UTC`) |
 | GET | `/api/exchange/config` | Read the console-local bot/blacklist filter config | None |
 | POST | `/api/exchange/config` | Save the bot/blacklist filter config (audited, rate-limited) | body: `includeNpcBroker?` (default true), `botOwnerIds?[]`, `blacklistedOwnerIds?[]` (numeric id strings, max 1000 each; an omitted list is saved as empty) |
 
@@ -904,9 +906,16 @@ the game's own tier that `/api/admin/items/catalog` can carry. Because `display_
 enrichment (a short-TTL cache of the enriched aggregate keeps interactive paging
 cheap).
 
+`GET /api/exchange/board` folds the same orders into one row per item. `delta` is the
+lowest player price relative to the bot price (`-0.2` = 20% below the bot) and never
+compares different grades; `delta_quality` names the grade it belongs to. `counts` holds
+the number of items in each `view` for the current filters. `categories`, `tiers`, and
+`qualities` list every choice with its item count, independent of the active filters.
+Unlike `/items`, `tier` is the catalog's own tier, with the id prefix as fallback.
+
 `GET /api/exchange/listings` requires `templateId`; `quality` and `owner` are
 optional. Each row carries `owner_type` (`player`|`bot`) and a resolved `owner_name`
-(via `actors.owner_account_id → player_state.character_name`, falling back to the
+(`owner_id` is the id used by the filter config; the name comes via `actors.owner_account_id → player_state.character_name`, falling back to the
 actor class; NPC/broker orders show the in-game broker), plus `price`, `stock`, and
 `quality`.
 
@@ -916,6 +925,11 @@ new fulfilled rows and positive `stack_size` update deltas without changing the
 game row; ordinary recorder errors are handled inside the trigger. Quantities,
 prices, values, and ids that originate as PostgreSQL `bigint` are returned as
 decimal strings. `capabilities.exchangeHistory` reports schema support.
+
+`GET /api/exchange/transactions/overview` returns `buckets` per hour (`hours=24`), day,
+week, or month in `timeZone`, including empty ones. `since` and `until` of a bucket can be
+passed back to the list to show its sales; in the overview they narrow only `topItems`.
+`previous` is null until recording covers the whole period before the current one.
 
 `POST /api/exchange/config` is the only user-triggered write in the board surface
 and persists **only** the console-local `runtime/generated/exchange-config.json`
@@ -944,9 +958,9 @@ blacklist behaves.
 | POST | `/api/exchange/market/plans/active` | Set the active seed plan used by reseed and buyback | body: `planId` (`bundled` or a custom plan id) |
 | POST | `/api/exchange/market/plans/name` | Rename a custom seed plan | body: `planId`, `name` |
 | POST | `/api/exchange/market/plans/save-as` | Save a plan (including `bundled`) plus the Items editor's edits as a new named custom plan. Does not change the active plan. Rejects a name already in use. Requires `exchange:market-write`. Rate-limited. | body: `planId`, `name` |
-| GET | `/api/exchange/market/items` | Merged, display-ready bot item catalog (bundled plan rows + admin-added new items), annotated with `overridden`/`isNew`/`unsafe`/`content`/`vendorOnly` per row, plus `contentPacks` | None |
+| GET | `/api/exchange/market/items` | Merged, display-ready bot item catalog (bundled plan rows + admin-added new items), annotated with `overridden`/`isNew`/`unsafe`/`content`/`vendorOnly` per row, the plan's own values (`planPrice`, `planListings`, `planEnabled`), `inGamePrice` (what the next reseed would ask), `priceFactor` (in-game price per unit of `price`; null when the price follows the item's schematic), and `playerPrice` (lowest live player price or null), plus `contentPacks` and an editor `revision` | None |
 | GET | `/api/exchange/market/items/catalog` | Item picker for "add item": `admin-items.json` filtered to allowed categories and unsafe-id-free | query: `q?`, `category?` |
-| POST | `/api/exchange/market/items` | Save per-item overrides/new items/removals in one batch (audited, rate-limited). Requires `exchange:market-write`. | body: `overrides?` (object of templateId → qualityLevel `0`-`5` → `{enabled?, price? (1-999999999), listings? (integer 1-99)}`; an empty patch removes the override), `newItems?` (object of templateId → `{name?, price (1-999999999), listings (integer 1-99), enabled?, qualityLevel? (0-5), stackSize?}`; ids already in the bundled plan are rejected), `removedNewItems?` (array of templateId) |
+| POST | `/api/exchange/market/items` | Save per-item overrides/new items/removals in one batch (audited, rate-limited). Requires `exchange:market-write`. | body: `overrides?` (object of templateId → qualityLevel `0`-`5` → `{enabled?, price? (1-999999999), listings? (integer 1-99)}`; an empty patch removes the override), `newItems?` (object of templateId → `{name?, price (1-999999999), listings (integer 1-99), enabled?, qualityLevel? (0-5), stackSize?}`; ids already in the bundled plan are rejected), `removedNewItems?` (array of templateId), `revision?` (from the catalog response; stale revisions return HTTP 409 without saving) |
 
 The three category multipliers (`augmentMultiplier`, `rankedArmorMultiplier`,
 `rankedWeaponMultiplier`) accept 1–5 (up to two decimals, default 1 = no change)

@@ -66,9 +66,9 @@ const EXCHANGES = {
   ]
 };
 
-function renderOverlay() {
+function renderOverlay(canWrite = true) {
   const props = { onClose: vi.fn(), onError: vi.fn(), confirmAction: vi.fn().mockResolvedValue(true) };
-  render(<MarketBotOverlay {...props} />);
+  render(<MarketBotOverlay {...props} canWrite={canWrite} />);
   return props;
 }
 
@@ -90,6 +90,24 @@ beforeEach(() => {
 });
 
 describe("MarketBotOverlay", () => {
+  it("allows read-only plan and activity access without offering writes", async () => {
+    renderOverlay(false);
+    await screen.findByText(/2,910 rows · v0\.14\.0/);
+    expect(screen.getByRole("button", { name: "Download CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Probe Eligibility" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save Buyback Schedule" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run Sweep Now" })).toBeDisabled();
+    expect(screen.getByLabelText("Back Up the Database Before Every Write")).toBeDisabled();
+    expect(screen.getByLabelText("Upload CSV")).toBeDisabled();
+    await selectTab("Reseed");
+    expect(screen.getByRole("button", { name: "Save Reseed Schedule" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run Reseed Now" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove NPC Listings" })).toBeDisabled();
+    await selectTab("Activity");
+    expect(screen.getByRole("button", { name: "Clear Log" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Refresh Log (Dry-Run)" })).toBeDisabled();
+  });
+
   it("loads status and exchanges with organized settings tabs", async () => {
     renderOverlay();
 

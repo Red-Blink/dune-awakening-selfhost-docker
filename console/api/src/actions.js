@@ -253,9 +253,11 @@ export const ROUTE_ACTIONS = {
 
   // --- Exchange (Market Board) — read-only board + console-local filter config ---
   "GET /api/exchange/items":                   "exchange:read",
+  "GET /api/exchange/board":                   "exchange:read",
   "GET /api/exchange/listings":                "exchange:read",
   "GET /api/exchange/stats":                   "exchange:read",
   "GET /api/exchange/transactions":            "exchange:read",
+  "GET /api/exchange/transactions/overview":   "exchange:read",
   "GET /api/exchange/config":                  "exchange:read",
   "POST /api/exchange/config":                 "exchange:write-config",
 

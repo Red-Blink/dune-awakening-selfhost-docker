@@ -38,7 +38,7 @@ import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { secondFactorFailureMessage, secondFactorFailureReason } from "./auth/secondFactorFailure.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";
-import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { itemImagePath, buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
@@ -104,16 +104,17 @@ import { resolveMapCombatState } from "./services/mapCombatState.js";
 import { addonGrantCapacityCheck, grantAddonItem } from "./addonItemGrants.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
-import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
+import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule, createListedMarketUnitPrice, createListedPriceFactor } from "./addonJobs.js";
 import { createCommunityStats } from "./services/communityStats.js";
 import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySettings, readGameBuild } from "./services/publicDirectory.js";
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
-import { exchangeStats, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
-import { ensureExchangeHistory, listExchangeTransactions } from "./services/exchangeHistory.js";
+import { clearExchangeCache, exchangePlayerPrices, exchangeStats, listExchangeBoard, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
+import { ensureExchangeHistory, exchangeTransactionOverview, listExchangeTransactions } from "./services/exchangeHistory.js";
+import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
-import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
 import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, readAutoRefillWaterState, setBaseAutoRefillWater, setCargoAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
@@ -2242,7 +2243,6 @@ async function handleApi(req, res) {
   if (path === "/api/maps/choam-terminals" && req.method === "DELETE") return mapsChoamTerminalRemoveRoute(req, res);
   if (path === "/api/maps/choam-terminals") return dbJson(res, () => choamTerminalOverview(db));
   if (path === "/api/exchange/items") return dbJson(res, () => {
-    const exchangeConfig = readExchangeConfig(config.repoRoot);
     return listExchangeItems(db, {
       q: url.searchParams.get("q") || "",
       page: url.searchParams.get("page") || 0,
@@ -2251,26 +2251,38 @@ async function handleApi(req, res) {
       sortDirection: url.searchParams.get("sortDirection") || "asc",
       owner: url.searchParams.get("owner") || "all",
       category: url.searchParams.get("category") || "",
-      botOwnerIds: exchangeConfig.botOwnerIds,
-      blacklist: exchangeConfig.blacklistedOwnerIds,
-      includeNpcBroker: exchangeConfig.includeNpcBroker,
+      ...exchangeOwnerFilters(),
+      repoRoot: config.repoRoot
+    });
+  });
+  if (path === "/api/exchange/board") return dbJson(res, () => {
+    const query = Object.fromEntries(["q", "templateId", "page", "pageSize", "sortColumn", "sortDirection", "view", "category", "tier", "quality"]
+      .filter((name) => url.searchParams.has(name)).map((name) => [name, url.searchParams.get(name)]));
+    return listExchangeBoard(db, {
+      ...query,
+      ...exchangeOwnerFilters(),
       repoRoot: config.repoRoot
     });
   });
   if (path === "/api/exchange/listings") return dbJson(res, () => {
-    const exchangeConfig = readExchangeConfig(config.repoRoot);
     return listExchangeListings(db, {
       templateId: url.searchParams.get("templateId") || "",
       qualityLevel: url.searchParams.get("quality") || "",
       owner: url.searchParams.get("owner") || "all",
-      botOwnerIds: exchangeConfig.botOwnerIds,
-      blacklist: exchangeConfig.blacklistedOwnerIds,
-      includeNpcBroker: exchangeConfig.includeNpcBroker
+      ...exchangeOwnerFilters()
     });
   });
   if (path === "/api/exchange/stats") return dbJson(res, () => {
-    const exchangeConfig = readExchangeConfig(config.repoRoot);
-    return exchangeStats(db, { botOwnerIds: exchangeConfig.botOwnerIds, blacklist: exchangeConfig.blacklistedOwnerIds, includeNpcBroker: exchangeConfig.includeNpcBroker });
+    return exchangeStats(db, exchangeOwnerFilters());
+  });
+  if (path === "/api/exchange/transactions/overview") return dbJson(res, () => {
+    const query = Object.fromEntries(["q", "hours", "party", "exchangeId", "templateId", "ownerId", "since", "until", "timeZone"]
+      .filter((name) => url.searchParams.has(name)).map((name) => [name, url.searchParams.get(name)]));
+    return exchangeTransactionOverview(db, {
+      ...query,
+      ...exchangeOwnerFilters(),
+      repoRoot: config.repoRoot
+    });
   });
   if (path === "/api/exchange/transactions") return dbJson(res, () => {
     const interval = url.searchParams.has("from") || url.searchParams.has("to") || url.searchParams.has("account") ? {
@@ -2281,7 +2293,6 @@ async function handleApi(req, res) {
     if (interval && (!serverActivityAccess(req.authSession) || req.authApiKey)) {
       throw Object.assign(new Error("Your account does not have permission to access this resource."), { statusCode: 403 });
     }
-    const exchangeConfig = readExchangeConfig(config.repoRoot);
     return listExchangeTransactions(db, {
       q: url.searchParams.get("q") || "",
       page: url.searchParams.get("page") || 0,
@@ -2289,15 +2300,20 @@ async function handleApi(req, res) {
       hours: url.searchParams.get("hours") || 168,
       party: url.searchParams.get("party") || "all",
       exchangeId: url.searchParams.get("exchangeId") || "",
+      templateId: url.searchParams.get("templateId") || "",
+      ownerId: url.searchParams.get("ownerId") || "",
+      quality: url.searchParams.get("quality") || "",
+      since: url.searchParams.get("since") || "",
+      until: url.searchParams.get("until") || "",
       interval,
-      botOwnerIds: exchangeConfig.botOwnerIds,
-      blacklist: exchangeConfig.blacklistedOwnerIds,
+      exportMode: url.searchParams.get("export") === "1",
+      ...exchangeOwnerFilters(),
       repoRoot: config.repoRoot
     });
   });
-  if (path === "/api/exchange/config" && req.method === "GET") return json(res, 200, readExchangeConfig(config.repoRoot));
+  if (path === "/api/exchange/config" && req.method === "GET") return json(res, 200, { ...readExchangeConfig(config.repoRoot), canConfigure: principalMay(req, "exchange:write-config") });
   if (path === "/api/exchange/config" && req.method === "POST") return exchangeConfigSaveRoute(req, res);
-  if (path === "/api/exchange/market" && req.method === "GET") return dbJson(res, () => marketBotStatus(config, db));
+  if (path === "/api/exchange/market" && req.method === "GET") return dbJson(res, async () => ({ ...await marketBotStatus(config, db), canWrite: principalMay(req, "exchange:market-write") }));
   if (path === "/api/exchange/market/exchanges" && req.method === "GET") return dbJson(res, () => listMarketExchanges(db));
   if (path === "/api/exchange/market/buyback/probe" && req.method === "POST") return marketBuybackProbeRoute(req, res);
   if (path === "/api/exchange/market/buyback/log" && req.method === "GET") return marketBuybackLogRoute(req, res);
@@ -3688,6 +3704,7 @@ async function marketRunNowRoute(req, res, job) {
   if (!applyMutationRateLimit(req, res, `exchange.market.${job}.run`)) return;
   try {
     const result = await addonJobScheduler.runNow({ trigger: "console", job });
+    clearExchangeCache();
     audit(config, req, "exchange.market", { op: `${job}-run`, status: result.status, purchased: result.purchased, listingCount: result.listingCount, ok: true });
     return json(res, 200, result);
   } catch (error) {
@@ -3706,6 +3723,7 @@ async function marketUnseedRoute(req, res) {
   if (!applyMutationRateLimit(req, res, "exchange.market.seed.clear")) return;
   try {
     const result = await addonJobScheduler.runNow({ trigger: "console", job: "unseed", exchangeId: body?.exchangeId });
+    clearExchangeCache();
     audit(config, req, "exchange.market", { op: "seed-clear", status: result.status, removedListings: result.removedListings, exchangeId: result.exchangeId, ok: true });
     return json(res, 200, result);
   } catch (error) {
@@ -3811,12 +3829,17 @@ async function marketSeedPlanSaveAsRoute(req, res) {
   }
 }
 
+function exchangeOwnerFilters() {
+  const { botOwnerIds, blacklistedOwnerIds, includeNpcBroker } = readExchangeConfig(config.repoRoot);
+  return { botOwnerIds, blacklist: blacklistedOwnerIds, includeNpcBroker };
+}
+
 // Merged, display-ready view of the bot's item catalog: the bundled plan's
 // rows plus any admin-added newItems, annotated with override/unsafe state.
 // Unlike the seed/buyback merge (which drops unsafe/disabled rows so the bot
 // never lists them), this view keeps every row visible so an admin can see
 // and re-enable a disabled item.
-function buildBotItemRows(plan, overrides, unsafeIds, metadata) {
+function buildBotItemRows(plan, overrides, unsafeIds, metadata, pricing) {
   const overrideMap = overrides.overrides || {};
   const unsafeSet = new Set(unsafeIds);
   const rows = plan.rows.map((row) => {
@@ -3830,6 +3853,11 @@ function buildBotItemRows(plan, overrides, unsafeIds, metadata) {
       price: o?.price ?? row.price,
       listings: o?.listings ?? row.listings,
       enabled: isRowEnabled(overrideMap, row),
+      planPrice: row.price,
+      planListings: row.listings,
+      planEnabled: row.enabled !== false,
+      stackSize: row.stackSize,
+      ...pricing({ ...row, price: o?.price ?? row.price }),
       overridden: Boolean(o),
       isNew: false,
       unsafe: unsafeSet.has(row.templateId)
@@ -3846,6 +3874,8 @@ function buildBotItemRows(plan, overrides, unsafeIds, metadata) {
       price: item.price,
       listings: item.listings,
       enabled: item.enabled !== false,
+      stackSize: item.stackSize,
+      ...pricing({ templateId, kind: item.kind, qualityLevel: item.qualityLevel, categoryMask: item.categoryMask, price: item.price }),
       overridden: false,
       isNew: true,
       unsafe: unsafeSet.has(templateId)
@@ -3860,18 +3890,32 @@ async function marketItemsListRoute(res) {
     if (!status.capabilities.exchangeMarket) {
       return json(res, 200, { capabilities: { exchangeMarket: false }, rows: [], reason: status.reason });
     }
+    const revision = marketItemsRevision(config);
     const plan = loadMarketSeedPlan(config);
     const overrides = readMarketItemOverrides(config.repoRoot);
     const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
     const contentByTemplate = readContentByTemplate(config.repoRoot);
     const vendorOnly = new Set(readVendorOnlyTemplateIds(config.repoRoot));
-    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata())
+    // Price rows exactly like a reseed would: same merged plan, same schedule.
+    const seedSchedule = readSeedSchedule(config);
+    const seedPlan = mergeMarketSeedPlanWithOverrides(plan, overrides, readExcludedTemplateIds(config));
+    const unitPrice = createListedMarketUnitPrice(seedPlan, seedSchedule);
+    const priceFactor = createListedPriceFactor(seedPlan, seedSchedule);
+    const pricing = (row) => ({ inGamePrice: unitPrice(row), priceFactor: priceFactor(row) });
+    // The live comparison is optional: the editor must open without it.
+    const playerPrices = await exchangePlayerPrices(db, {
+      ...exchangeOwnerFilters(),
+      repoRoot: config.repoRoot
+    }).catch(() => new Map());
+    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata(), pricing)
       .map((row) => ({
         ...row,
+        icon: itemImagePath(config.repoRoot, row.templateId),
+        playerPrice: playerPrices.get(`${row.templateId}\0${row.qualityLevel}`) ?? null,
         content: contentByTemplate.get(row.templateId) || "",
         ...(vendorOnly.has(row.templateId) ? { vendorOnly: true } : {})
       }));
-    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, contentPacks: marketContentPackStatus(config) });
+    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, revision, contentPacks: marketContentPackStatus(config) });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -3897,6 +3941,9 @@ async function marketItemsSaveRoute(req, res) {
   const overrideCount = Object.keys(body?.overrides || {}).length;
   const newItemCount = Object.keys(body?.newItems || {}).length;
   try {
+    if (body?.revision !== undefined && body.revision !== marketItemsRevision(config)) {
+      return json(res, 409, { error: "The market plan or saved items changed. Review or discard your unsaved changes and reload the current items." });
+    }
     const result = saveMarketItemOverrides(config.repoRoot, body && typeof body === "object" ? body : {});
     audit(config, req, "exchange.market", { op: "items-save", overrideCount, newItemCount, ok: true });
     return json(res, 200, result);
@@ -6115,7 +6162,7 @@ async function storageGiveItemRoute(req, res, path) {
     // Only items the catalog actually has a volume for (raw/refined
     // resources, components) gain the new volume enforcement.
     const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
-    return duneDb.giveItemToStorage(db, storageId, { ...body, templateId: resolved.itemId, itemVolume });
+    return duneDb.giveItemToStorage(db, storageId, { ...body, templateId: resolved.itemId, itemVolume }, config.repoRoot);
   }, { storageId });
 }
 

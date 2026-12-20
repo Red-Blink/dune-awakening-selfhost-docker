@@ -98,10 +98,19 @@ table[data-layout].playerAdmin_specializationTable .playerAdmin_actionCell butto
 table[data-layout].community-blueprint-table td > small { font-size: .8125rem; overflow-wrap: normal; }
 table[data-layout].community-blueprint-table .community-blueprint-actions { gap: .375rem; }
 table[data-layout].community-blueprint-table .community-blueprint-actions button { padding-inline: .625rem; }
-table[data-layout].bot-items-table .bot-items-page-toggle { flex-direction: row; gap: .5rem; }
-table[data-layout].bot-items-table :is(.bot-items-col-price,.bot-items-col-stock,.bot-items-col-enabled) { text-align: center; }
-table[data-layout].bot-items-table input[type="number"] { text-align: center; width: 100%; }
-table[data-layout].bot-items-table input[type="checkbox"] { width: 1.125rem; height: 1.125rem; vertical-align: middle; accent-color: var(--accent); }
+
+/* Market Board: the item column carries a picture and needs the most room. */
+table[data-layout="table"].market-table > thead > tr > .market-item-column { width: 32%; }
+table[data-layout="table"].market-table > thead > tr > .market-select { width: 2.5rem; }
+table[data-layout="table"].market-table > thead > tr > .market-time { width: 5rem; }
+table[data-layout="table"].market-table > thead > tr > .market-sell { width: 5rem; }
+table[data-layout="table"].market-table > thead > tr > .market-party { width: 18%; }
+table[data-layout].market-table .market-number { text-align: end; }
+table[data-layout].market-listings > tbody > tr > td:not([colspan]) { padding: .375rem; font-size: .8125rem; }
+table[data-layout].market-listings > thead > tr > th:first-child { width: 42%; }
+table[data-layout].market-listings > thead > tr > th:last-child { width: 2.5rem; }
+table[data-layout]:not([data-layout="table"]).market-table :is(.market-number,.market-sell) { text-align: start; }
+table[data-layout]:not([data-layout="table"]).market-table > tbody > tr > td:has(.market-item,.market-child-name) { grid-column: 1 / -1; }
 
 /* Backup operations need three full targets even with long, unbroken IDs. */
 .data-table:has(.backup-table-actions) {
@@ -280,14 +289,6 @@ table[data-layout="table"].maps-overview-table > thead > tr {
   & > th:nth-child(4) { width: 28%; }
   & > th:nth-child(5) { width: 11%; }
 }
-table[data-layout="table"].bot-items-table > thead > tr {
-  & > th:nth-child(1) { width: 36%; }
-  & > th:nth-child(2) { width: 15%; }
-  & > th:nth-child(3) { width: 12%; }
-  & > th:nth-child(4) { width: 16%; }
-  & > th:nth-child(5) { width: 11%; }
-  & > th:nth-child(6) { width: 10%; }
-}
 table[data-layout="table"].choam-terminals-table > thead > tr {
   & > th:nth-child(1) { width: 16%; }
   & > th:nth-child(2) { width: 14%; }
@@ -422,11 +423,10 @@ table[data-layout="narrow"] {
   & > tbody > tr > td:is([data-column="fls_id"], [data-column="item_name"], [data-column="itemId"], [data-column="itemKey"], [data-column="researchName"], [data-column="coordinates"], .playerAdmin_journeyName) { grid-column: 1 / -1; }
   & > thead > tr { padding: .375rem; }
 }
-table[data-layout]:not([data-layout="table"]):is(.playerAdmin_specializationTable,.choam-terminals-table,.maps-overview-table,.community-blueprint-table,.bot-items-table) > tbody > tr > td:last-child,
+table[data-layout]:not([data-layout="table"]):is(.playerAdmin_specializationTable,.choam-terminals-table,.maps-overview-table,.community-blueprint-table) > tbody > tr > td:last-child,
 table[data-layout="narrow"].playerAdmin_specializationTable > tbody > tr > td:first-child,
 table[data-layout]:not([data-layout="table"]).playerAdmin_specializationTable > tbody > tr > td:nth-child(5),
-table[data-layout]:not([data-layout="table"]).maps-overview-table > tbody > tr > td:is(:first-child,:nth-child(4)),
-table[data-layout]:not([data-layout="table"]).bot-items-table > tbody > tr > td:first-child {
+table[data-layout]:not([data-layout="table"]).maps-overview-table > tbody > tr > td:is(:first-child,:nth-child(4)) {
   grid-column: 1 / -1;
   text-align: start;
 }

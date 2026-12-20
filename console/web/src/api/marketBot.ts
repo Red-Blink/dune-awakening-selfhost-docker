@@ -62,6 +62,7 @@ export type MarketSeedSchedule = MarketCategoryMultipliers & {
 };
 
 export type MarketBotStatus = {
+  canWrite?: boolean;
   capabilities: { exchangeMarket?: boolean } & Record<string, unknown>;
   plan: { available: boolean; source: "addon" | "bundled" | "custom" | null; rows: number; panelVersion: string; generatedAt: string; id?: string; name?: string };
   plans?: { activePlanId: string; items: MarketSeedPlanInfo[] };

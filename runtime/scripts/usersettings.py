@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import stat
 import sys
 import tempfile
 from base64 import b64decode
@@ -22,7 +23,7 @@ LANDSRAAD_RESTART_MARKER_PATH = Path(os.environ.get("DUNE_LANDSRAAD_RESTART_MARK
 PRIVATE_SETTINGS_MODE = 0o600
 
 
-def lock_gameplay_profile(operation):
+def lock_gameplay_profile(operation, *, mode=fcntl.LOCK_EX):
     @wraps(operation)
     def locked(*args, **kwargs):
         # Lock a separate inode because writing the profile replaces the file.
@@ -31,12 +32,16 @@ def lock_gameplay_profile(operation):
         fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, PRIVATE_SETTINGS_MODE)
         try:
             apply_host_ownership(lock_path)
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            fcntl.flock(fd, mode)
             return operation(*args, **kwargs)
         finally:
             os.close(fd)
 
     return locked
+
+
+def lock_gameplay_profile_shared(operation):
+    return lock_gameplay_profile(operation, mode=fcntl.LOCK_SH)
 
 
 def configured_host_owner() -> tuple[int, int] | None:
@@ -1029,6 +1034,24 @@ def load_config() -> dict:
 
 def atomic_write_text(path: Path, content: str, mode: int = PRIVATE_SETTINGS_MODE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Identical files need no write or fsync. Use the file descriptor so
+    # permission corrections never follow a symlink or modify a hard link.
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as current:
+            info = os.fstat(current.fileno())
+            if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and current.read() == content.encode("utf-8"):
+                latest = path.lstat()
+                if (latest.st_dev, latest.st_ino) == (info.st_dev, info.st_ino):
+                    if stat.S_IMODE(info.st_mode) != mode:
+                        os.fchmod(current.fileno(), mode)
+                    if os.geteuid() == 0:
+                        owner = configured_host_owner()
+                        if owner is not None and (info.st_uid, info.st_gid) != owner:
+                            os.fchown(current.fileno(), *owner)
+                    return
+    except OSError:
+        pass
     try:
         # NamedTemporaryFile creates with 0600, so password-bearing content is
         # never briefly exposed between creation and chmod.
@@ -1930,55 +1953,61 @@ def read_ini_array_key_present(path: Path, section: str, keys: set[str]) -> bool
     return False
 
 
-def update_ini_key(path: Path, section: str, key: str, value: str, append_prefix: str = "") -> None:
+def apply_ini_key_to_lines(lines: list[str], section: str, key: str, value: str, append_prefix: str = "") -> None:
+    current_section = None
+    section_start = None
+    section_end = None
+    target_index = None
+    target_key = f"{append_prefix}{key}"
+
+    for index, raw in enumerate(lines):
+        stripped = raw.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if current_section == section and section_end is None:
+                section_end = index
+            current_section = stripped[1:-1]
+            if current_section == section:
+                section_start = index
+            continue
+        if current_section == section and "=" in stripped and not stripped.startswith((";", "#")):
+            left = stripped.split("=", 1)[0].strip()
+            if left == target_key or (not append_prefix and left == key):
+                target_index = index
+
+    if current_section == section and section_end is None:
+        section_end = len(lines)
+
+    new_line = f"{target_key}={value}"
+    if target_index is not None:
+        lines[target_index] = new_line
+    elif section_start is not None:
+        insert_at = section_end if section_end is not None else len(lines)
+        lines.insert(insert_at, new_line)
+    else:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend([f"[{section}]", new_line])
+
+
+def update_ini_keys(path: Path, updates: list[tuple[str, str, str, str]]) -> None:
+    if not updates:
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = path.with_suffix(path.suffix + ".lock")
     lock_path.touch(exist_ok=True)
-    import fcntl
-
     with lock_path.open("r+") as lock_file:
         fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
         if path.exists():
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         else:
             lines = []
-
-        current_section = None
-        section_start = None
-        section_end = None
-        target_index = None
-        target_key = f"{append_prefix}{key}"
-
-        for index, raw in enumerate(lines):
-            stripped = raw.strip()
-            if stripped.startswith("[") and stripped.endswith("]"):
-                if current_section == section and section_end is None:
-                    section_end = index
-                current_section = stripped[1:-1]
-                if current_section == section:
-                    section_start = index
-                continue
-            if current_section == section and "=" in stripped and not stripped.startswith((";", "#")):
-                left = stripped.split("=", 1)[0].strip()
-                if left == target_key or (not append_prefix and left == key):
-                    target_index = index
-
-        if current_section == section and section_end is None:
-            section_end = len(lines)
-
-        new_line = f"{target_key}={value}"
-        if target_index is not None:
-            lines[target_index] = new_line
-        elif section_start is not None:
-            insert_at = section_end if section_end is not None else len(lines)
-            lines.insert(insert_at, new_line)
-        else:
-            if lines and lines[-1].strip():
-                lines.append("")
-            lines.extend([f"[{section}]", new_line])
-
+        for section, key, value, append_prefix in updates:
+            apply_ini_key_to_lines(lines, section, key, value, append_prefix)
         atomic_write_text(path, "\n".join(lines) + "\n")
 
+
+def update_ini_key(path: Path, section: str, key: str, value: str, append_prefix: str = "") -> None:
+    update_ini_keys(path, [(section, key, value, append_prefix)])
 
 def remove_ini_array_key(path: Path, section: str, key: str) -> None:
     if not path.exists():
@@ -3215,11 +3244,11 @@ def write_server_custom_settings(saved_dir: Path, profile: dict, map_name: str, 
     path = saved_dir / "Config" / "LinuxServer" / "ServerCustomSettings.ini"
     new_file = not path.exists()
     values = server_custom_values(profile, target_map, target_partition, include_materialized=True)
-    update_ini_key(path, SERVER_CUSTOM_SETTINGS_SECTION, "DifficultyLevel", "Custom")
+    updates = [(SERVER_CUSTOM_SETTINGS_SECTION, "DifficultyLevel", "Custom", "")]
     _, hours = landsraad_schedule(profile)
     hours = landsraad_hours(profile, target_map, target_partition) or hours
     if hours is not None:
-        update_ini_key(path, SERVER_CUSTOM_SETTINGS_SECTION, LANDSRAAD_HOURS, hours)
+        updates.append((SERVER_CUSTOM_SETTINGS_SECTION, LANDSRAAD_HOURS, hours, ""))
     for field_id, (section, key, _default) in enabled_server_custom_fields().items():
         _value, configured = server_custom_profile_value(profile, field_id, target_map, target_partition)
         if field_id == "building_restriction_limits_enabled" and not configured:
@@ -3230,7 +3259,8 @@ def write_server_custom_settings(saved_dir: Path, profile: dict, map_name: str, 
             configured = (values[field_id] == "True"
                           and read_ini_value(path, section, key) is None)
         if new_file or configured:
-            update_ini_key(path, section, key, values[field_id])
+            updates.append((section, key, values[field_id], ""))
+    update_ini_keys(path, updates)
 
 
 def safe_runtime_dir_name(map_name: str, partition_id: str) -> str:
@@ -4244,18 +4274,31 @@ def materialize_current_runtime_files() -> int:
     return 0
 
 
-@lock_gameplay_profile
+@lock_gameplay_profile_shared
 def materialize(map_name: str, saved_dir: str, partition_id: str | None = None) -> int:
-    profile = read_profile()
-    target_map = canonical_map(map_name)
-    user_settings_dir = Path(saved_dir) / "UserSettings"
-    user_settings_dir.mkdir(parents=True, exist_ok=True)
-    engine_path = user_settings_dir / "UserEngine.ini"
-    game_path = user_settings_dir / "UserGame.ini"
-    write_compiled_userengine(engine_path, profile, target_map, str(partition_id) if partition_id else None)
-    write_compiled_usergame(game_path, profile, target_map, str(partition_id) if partition_id else None)
-    write_server_custom_settings(Path(saved_dir), profile, target_map, str(partition_id) if partition_id else None)
-    return 0
+    # Full materialize-current and profile changes retain the exclusive
+    # profile lock. Separate map launches can share the profile snapshot,
+    # provided only one launch writes a given Saved directory at a time.
+    target = Path(saved_dir).resolve()
+    target.mkdir(parents=True, exist_ok=True)
+    lock_path = target / ".dune-materialize.lock"
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, PRIVATE_SETTINGS_MODE)
+    try:
+        apply_host_ownership(lock_path)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        profile = read_profile()
+        target_map = canonical_map(map_name)
+        user_settings_dir = target / "UserSettings"
+        user_settings_dir.mkdir(parents=True, exist_ok=True)
+        engine_path = user_settings_dir / "UserEngine.ini"
+        game_path = user_settings_dir / "UserGame.ini"
+        write_compiled_userengine(engine_path, profile, target_map, str(partition_id) if partition_id else None)
+        write_compiled_usergame(game_path, profile, target_map, str(partition_id) if partition_id else None)
+        write_server_custom_settings(target, profile, target_map, str(partition_id) if partition_id else None)
+        return 0
+    finally:
+        os.close(fd)
+
 
 
 # ─── Partition combat-state resolver ────────────────────────────────────────
