@@ -1718,7 +1718,7 @@ async function handleApi(req, res) {
     if (!live.ok) {
       // "unconfirmed" can repeat as fast as a client retries, so it is noted at most once a minute per session.
       if (live.reason === "revoked" || shouldNoteWriteRefusal(session.id)) {
-        audit(config, req, "auth.session.write-refused", { ok: false, reason: live.reason, tier: session.tier, action: actionForRoute(path, req.method) || null });
+        audit(config, sanitizedUrl(req, path), "auth.session.write-refused", { ok: false, reason: live.reason, tier: session.tier, action: actionForRoute(path, req.method) || null });
       }
       if (live.reason === "revoked") {
         return json(res, 401, { error: "Your Discord roles no longer allow access to this console. Sign in again." });
