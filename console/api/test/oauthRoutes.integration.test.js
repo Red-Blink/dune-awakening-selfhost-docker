@@ -611,8 +611,14 @@ test("SoD: the settings API refuses to save a mapping that gives one role two ti
     await waitForHealth(consolePort);
     const login = await fetch(`http://127.0.0.1:${consolePort}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "correct-password" }) });
     const { csrfToken } = await login.json();
-    const cookie = `asc_session=${sessionCookieValue(login.headers.getSetCookie(), "asc_session")}`;
-    const post = (payload) => fetch(`http://127.0.0.1:${consolePort}/api/setup/write-oauth-config`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-csrf-token": csrfToken }, body: JSON.stringify(payload) });
+    let cookie = `asc_session=${sessionCookieValue(login.headers.getSetCookie(), "asc_session")}`;
+    // #1787: a saved change moves the acting session to a new id; follow the new cookie.
+    const post = async (payload) => {
+      const res = await fetch(`http://127.0.0.1:${consolePort}/api/setup/write-oauth-config`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-csrf-token": csrfToken }, body: JSON.stringify(payload) });
+      const moved = sessionCookieValue(res.headers.getSetCookie(), "asc_session");
+      if (moved) cookie = `asc_session=${moved}`;
+      return res;
+    };
 
     // Same role submitted for owner and admin in one request.
     const same = await post({ DISCORD_CONSOLE_MODERATOR_ROLE_IDS: ADMIN_ROLE, DISCORD_CONSOLE_ADMIN_ROLE_IDS: ADMIN_ROLE });
