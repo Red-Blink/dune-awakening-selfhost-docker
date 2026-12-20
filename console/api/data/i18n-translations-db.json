@@ -113,7 +113,7 @@
     "The bot token that was shared was replaced and this setup was reset. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
     "The connection request expired.",
     "The Discord window was closed before the connection finished.",
-    "The hosted bot service could not be reached to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.",
+    "The hosted bot service could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.",
     "The hosted bot service could not finish the connection.",
     "The server owner denied the request on Discord.",
     "The server owner didn't respond in time.",

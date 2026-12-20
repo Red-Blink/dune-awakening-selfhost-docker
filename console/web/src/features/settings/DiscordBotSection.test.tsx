@@ -1244,7 +1244,7 @@ describe("DiscordBotSection", () => {
     it("says that nothing was changed when the console could not ask the hosted service", async () => {
       await closePopupAndAbandon(() => Promise.resolve({ ok: true, tokenReplaced: false, disabled: false, unverified: true }));
       expect(screen.queryByText(/The bot token that was shared was replaced/i)).toBeNull();
-      expect(screen.getByText(/could not be reached to check whether the connection finished, so nothing was changed/i)).toBeInTheDocument();
+      expect(screen.getByText(/could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed/i)).toBeInTheDocument();
     });
 
     it("does not claim a replacement when the console could not be told", async () => {

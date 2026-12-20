@@ -3536,11 +3536,21 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.auto-invite.abandon", { ok: false, reason: "already_starting" });
       return json(res, 409, { error: "A connection attempt is still starting. Try again in a moment." });
     }
+    // Only the browser that started the attempt may end it: it holds the state cookie until the
+    // Discord window returns and the confirmation cookie after. A caller with neither (an API key,
+    // a second browser, a script) could otherwise replace the token and switch the adapter off in
+    // the middle of another operator's pending attempt.
+    const attemptCookies = parseCookies(req.headers.cookie || "");
+    const confirmationId = attemptCookies.get("auto_invite_confirmation_id") || "";
+    const stateCookie = attemptCookies.get("auto_invite_state") || "";
+    if (!confirmationId && !hostedBotAutoInvitePendingStates.has(stateCookie)) {
+      audit(config, req, "hosted-bot.auto-invite.abandon", { ok: false, reason: "no_attempt" });
+      return json(res, 409, { error: "No connection attempt is in progress from this browser, so there is nothing to end here." });
+    }
     // The page may give up while the owner has in fact confirmed on the hosted side and the
     // console has not polled yet (the grace after the popup closes, a throttled tab). Ask
     // the hosted service first, with the confirmation id this browser was given, and never
     // replace a token that a confirmed connection is using.
-    const confirmationId = parseCookies(req.headers.cookie || "").get("auto_invite_confirmation_id") || "";
     if (confirmationId && hostedConfirmationStatusConfigured(config)) {
       const hosted = await readHostedConfirmationStatus(confirmationId);
       if (!hosted.reachable) {
@@ -3550,8 +3560,13 @@ async function handleApi(req, res) {
         return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, unverified: true });
       }
       if (hosted.status === "confirmed") {
-        let recorded = { reason: "" };
-        if (hosted.guildId && DISCORD_SNOWFLAKE_RE.test(hosted.guildId)) recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName });
+        // Confirmed, but without a guild id this console can use: it cannot record the connection,
+        // and the token may belong to a real one. Not "not confirmed" either, so change nothing.
+        if (!hosted.guildId || !DISCORD_SNOWFLAKE_RE.test(hosted.guildId)) {
+          audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "confirmed_without_usable_guild" });
+          return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, unverified: true });
+        }
+        const recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName });
         if (recorded.reason !== "token_replaced") {
           audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "already_confirmed" });
           return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
@@ -3559,7 +3574,9 @@ async function handleApi(req, res) {
       }
     }
     const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req);
-    res.setHeader("Set-Cookie", clearAutoInviteConfirmationIdCookie(config.secureCookies));
+    // The attempt is over: a Discord window that returns later must not complete it.
+    if (stateCookie) hostedBotAutoInvitePendingStates.consume(stateCookie, stateCookie);
+    res.setHeader("Set-Cookie", [clearAutoInviteConfirmationIdCookie(config.secureCookies), clearAutoInviteStateCookie(config.secureCookies)]);
     // The audit log redacts any field named after a token, hence "replaced".
     audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: tokenReplaced, disabled });
     return json(res, 200, { ok: true, tokenReplaced, disabled });

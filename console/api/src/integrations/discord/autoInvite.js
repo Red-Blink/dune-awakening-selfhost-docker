@@ -124,7 +124,14 @@ export function createAutoInvitePendingStateStore({
     return { ok: true };
   }
 
-  return { issue, consume, size: () => pending.size };
+  // Whether the state is still pending (issued, not consumed, not expired). Does not consume it.
+  function has(state, timestamp = now()) {
+    if (typeof state !== "string" || state.length === 0 || state.length > 128) return false;
+    const entry = pending.get(state);
+    return Boolean(entry) && !entry.used && timestamp - entry.createdAt <= ttlMs;
+  }
+
+  return { issue, consume, has, size: () => pending.size };
 }
 
 // Distinct cookie name/path from hostedBotOAuthStateCookie() (the manual
