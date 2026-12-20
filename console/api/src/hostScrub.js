@@ -375,7 +375,7 @@ const FILE_BASENAMES = new Set(["dockerfile", "makefile", "env", "config", "conf
   "package", "package-lock", "readme", "license", "changelog", "secrets", "gameusersettings", "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint",
   "prettier", "babel", "icon", "logo", "favicon", "main", "lib", "mod", "build", "index", "setup", "run", "start", "stop", "restart", "install", "uninstall",
   "update", "upgrade", "deploy", "entrypoint", "init", "boot", "backup", "restore", "save", "saves", "world", "dump", "snapshot", "release", "script", "bundle",
-  "manifest", "contributing", "security", "notice", "authors"]);
+  "manifest", "contributing", "security", "notice", "authors", "user-engine"]);
 // A column or field path glued to "_" ("item.is_active") that is not a host: two labels in the data view.
 const FIELD_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
 // Game asset paths ("/Game/Items/Rifle.Rifle"): Package.Object, not host names. Data view only.
