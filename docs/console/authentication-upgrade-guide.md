@@ -660,6 +660,17 @@ they moved to a lower role they are demoted straight away.
 * If Discord cannot be reached, signed-in users keep working for up to
   5 minutes, then are signed out. Console-password sign-ins are not affected.
 
+## What a restart and a security change do to signed-in sessions
+
+Every session carries a security generation number. The console moves it on, and a session from an older generation is refused and sent to the sign-in page, in two cases:
+
+- **Every start of the console.** A restart, an update or a rebuild ends all sessions, password and Discord alike. Sign in again afterwards. The audit log says why (`auth.sessions.ended`, reason `restart`, or `security_config_changed` when the settings below differed from the previous start, `first_start` for a new install).
+- **A security change made while the console runs.** Changing the admin password, enabling, replacing or disabling two-factor, and saving, disabling, re-enabling or forgetting Discord sign-in end every other session. The session that made the change stays signed in (an admin password change signs everyone out, the acting session included).
+
+The settings that count as security settings are the admin password, the session secret, the second-factor flag, and the Discord client id, client secret, redirect address, server, role mapping, second-factor requirement, owner allowlist and bot handoff. Editing any of them in `.env` on the host takes effect at the next start, which ends every session as above.
+
+The generation is kept in `runtime/generated/console-security-generation.json`. Deleting it is harmless: the next start still ends every session.
+
 ## Questions operators ask
 
 **Several people sign in to my console. Do they each get their own

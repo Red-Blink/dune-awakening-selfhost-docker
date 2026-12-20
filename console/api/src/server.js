@@ -482,6 +482,17 @@ const sessionRevalidator = createSessionRevalidator({
   intervalMs: config.discordSessionRevalidateMs,
   audit: (event, data) => audit(config, "/internal/session-revalidate", event, { ok: event !== "auth.session.revoked", ...data })
 });
+// A start always begins a new security generation, so sessions kept on disk by the
+// previous run (password and Discord alike) are not restored (#1787).
+audit(config, "/internal/security-generation", "auth.sessions.ended", { ok: true, reason: auth.securityBoot.reason || "start", generation: auth.securityBoot.generation, count: auth.securityBoot.ended });
+// A security setting changed while the console runs: end every session except the
+// acting one, which carries on under the new generation, and say so in the audit log.
+function endSessionsForSecurityChange(req, reason, keepSession) {
+  const { generation, ended } = auth.bumpSecurityGeneration({ keepId: keepSession?.id });
+  for (const id of ended) sessionRevalidator.forget(id);
+  audit(config, req, "auth.sessions.ended", { ok: true, reason, generation, count: ended.length });
+  return ended.length;
+}
 if (config.discordOAuthDisabled) auth.invalidateDiscordSessions(); // persisted sessions from before the disable
 else sessionRevalidator.start();
 // True when Discord sign-in can produce ANY tier: a handoff, a role mapping, or
@@ -1488,6 +1499,7 @@ async function handleApi(req, res) {
     } else {
       clearSessionCookie(res, config);
     }
+    endSessionsForSecurityChange(sanitizedUrl(req, "/api/auth/2fa/confirm"), isResetup ? "second_factor_replaced" : "second_factor_enrolled", resumed);
     if (isResetup) {
       // Any OTHER outstanding recovery session is now definitely stale -- its
       // own confirm would be caught by commit()'s expectedFactorVersion check
@@ -4451,6 +4463,7 @@ async function adminPasswordRoute(req, res) {
   // section 2.3/5): Discord and passkey sessions do not depend on the
   // password and are untouched.
   const sessionsRevoked = auth.invalidatePasswordSessions();
+  endSessionsForSecurityChange(auditUrl, "admin_password_changed"); // Discord sessions too: the acting one signs in again
   clearSessionCookie(res, config);
   audit(config, auditUrl, ACTION, { ok: true, ...actor, password: "<redacted>" });
   audit(config, auditUrl, "auth.password-changed.sessions-revoked", { ...actor, count: sessionsRevoked });
@@ -4785,6 +4798,7 @@ async function totpDisableRoute(req, res) {
   // can't silently keep operating under credentials this session just weakened
   // without ever re-proving the new state.
   const sessionsRevoked = auth.invalidatePasswordSessions(session.id);
+  endSessionsForSecurityChange(auditUrl, "second_factor_disabled", session);
   audit(config, auditUrl, "auth.totp-disabled.sessions-revoked", { ...actor, count: sessionsRevoked });
   return json(res, 200, { ok: true, sessionsRevoked });
 }
@@ -4883,6 +4897,7 @@ async function discordOAuthDisableRoute(req, res) {
   discordOAuthSoftDisabledInProcess = true;
   auth.invalidateDiscordSessions(); // a Discord session must not outlive "Disable Discord sign-in"
   sessionRevalidator.forgetAll();
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_disabled", session);
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
   return json(res, 200, { ok: true, restartRequired: true });
@@ -4920,6 +4935,7 @@ async function discordOAuthEnableRoute(req, res) {
   // Also clears the in-process override immediately, in case a disable is
   // still pending its own restart when the owner changes their mind.
   discordOAuthSoftDisabledInProcess = false;
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_enabled", session);
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "0");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
   return json(res, 200, { ok: true, restartRequired: true });
@@ -4969,6 +4985,7 @@ async function discordOAuthForgetRoute(req, res) {
   discordOAuthForgottenInProcess = true;
   auth.invalidateDiscordSessions();
   sessionRevalidator.forgetAll();
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_forgotten", session);
   // Log the pre-wipe NON-secret fields (never the secret itself)
   // so a mistaken "Forget" has a recoverable record -- the secret is the only
   // piece an operator can always regenerate from Discord's own portal; the
@@ -9272,6 +9289,7 @@ async function discordSetupFinalize(req, res, session) {
   // instead of showing the setup entry again (which loops). config reads .env
   // only at boot; boot removes this marker once discordOAuthConfigured is true.
   try { writeFileSync(resolve(config.generatedDir, "discord-setup-pending-restart"), `${guildId}\n`, { mode: 0o600 }); } catch { /* best effort */ }
+  endSessionsForSecurityChange(auditUrl, "discord_setup_changed", session);
   audit(config, auditUrl, "setup.discord-finalize", { ok: true, guildId, userId: captured.userId, keys: Object.keys(fields) });
   delete session.pendingDiscordSetup;
   return json(res, 200, { ok: true, guild: { id: guild.id, name: guild.name }, owner: { id: captured.userId, username: captured.username }, restartRequired: true });
@@ -9305,6 +9323,7 @@ async function saveOAuthClientSecret(req, res) {
   } catch (error) {
     return json(res, 500, { error: "Failed to save client secret." });
   }
+  endSessionsForSecurityChange(sanitizedUrl(req, "/api/setup/save-oauth-secret"), "discord_setup_changed", req.authSession);
   audit(config, sanitizedUrl(req, "/api/setup/save-oauth-secret"), "setup.save-oauth-secret", { secret: "<redacted>", overwrite: Boolean(body.overwrite) });
   return json(res, 200, { ok: true });
 }
@@ -9399,6 +9418,7 @@ async function writeOAuthConfig(req, res) {
     changes.push(key);
   }
   if (changes.length) await updateEnvFileValues(oauthFields);
+  if (changes.length) endSessionsForSecurityChange(req, "discord_setup_changed", req.authSession);
   audit(config, req, "setup.write-oauth-config", { keys: changes });
   return json(res, 200, { ok: true, changes });
 }
