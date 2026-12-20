@@ -131,10 +131,10 @@ the body.
 | `/api/integrations/discord/population` | POST | Player count (aggregate only) | Moderator |
 | `/api/integrations/discord/map-state` | POST | Map state | Moderator |
 | `/api/integrations/discord/announcements` | POST | Player announcement settings and defaults | Moderator |
-| `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code) | Player |
+| `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code). Rate-limited, and the link reply is the same whether or not the character exists, is online or was whispered | Player |
 | `/api/integrations/discord/players/me`, `/players/inventory`, `/players/find`, `/players/inventory-search` | POST | The caller's own linked character: identity, inventory and item search. `inventory`, `find` and `inventory-search` also take an optional `player` (character name or player id) that only Admin and Owner may send, to read another player without being linked; any other tier is refused with `lookup_not_allowed`, and each Admin lookup is audited as `discord.player.lookup` | Player (`player` target: Admin) |
 | `/api/integrations/discord/players/storage` | POST | Owned storage of the caller's linked character (same optional `player` target, Admin only). `scope: guild` needs the guild tier | Player (guild scope: Moderator) |
-| `/api/integrations/discord/guilds/storage`, `/guilds/find` | POST | Guild storage and search for the linked player | Moderator |
+| `/api/integrations/discord/guilds/storage`, `/guilds/find` | POST | Guild storage and search for the linked player. These take no `player`; a named one is refused (403 `lookup_not_allowed` below Admin, 400 `target_not_supported` for Admin and Owner) | Moderator |
 | `/api/integrations/discord/logs` | POST | Capped, redacted service logs | Admin |
 | `/api/integrations/discord/ops/activity`, `/ops/combat`, `/ops/resources`, `/ops/economy`, `/ops/inventory`, `/ops/soc`, `/ops/prometheus` | POST | Operational summaries | Admin |
 | `/api/integrations/discord/broadcast` | POST | In-game broadcast (needs `DUNE_DISCORD_WRITES_ENABLED`) | Admin |

@@ -8,7 +8,9 @@ import {
   deletePendingLink,
   consumePendingLink
 } from "../../duneDb.js";
+import { audit } from "../../audit.js";
 import { policyError } from "./policy.js";
+import { defaultLinkThrottles } from "./linkThrottle.js";
 import { publishCarePackageWhisper } from "../../rmq.js";
 import { ensureCarePackageServerPersona } from "../../carePackage.js";
 
@@ -28,29 +30,54 @@ function expiresAtMinutes(minutes) {
   return new Date(Date.now() + minutes * 60 * 1000).toISOString();
 }
 
+// The answer to every link request that is not refused for the caller's own
+// rate: the character was found and whispered, or it was not found, was
+// ambiguous, was offline, had no identity, or was itself rate-limited. The text
+// and fields are identical, so the reply cannot be used to learn which.
+const LINK_ACCEPTED_REPLY = Object.freeze({
+  ok: true,
+  pending: true,
+  expiresInSeconds: CODE_EXPIRY_MINUTES * 60,
+  message: "If that character is online, a private verification code was sent to them in game. Use /dune player verify followed by that code within five minutes."
+});
+
+function linkAcceptedReply() {
+  return { ...LINK_ACCEPTED_REPLY };
+}
+
+function minutesText(ms) {
+  const minutes = Math.max(1, Math.ceil(ms / 60000));
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
 export async function linkPlayerProvider(db, config, { discordUserId, characterName }, dependencies = {}) {
   if (!characterName || !String(characterName).trim()) {
     throw policyError("invalid_request", "characterName is required.");
   }
 
+  const throttles = dependencies.throttles || defaultLinkThrottles;
   const trimmedName = String(characterName).trim();
+  const nameKey = trimmedName.toLowerCase().slice(0, 128);
+
+  // The caller's own rate. Every request counts, found or not, so it also bounds
+  // how many names one user can try. This is the only refusal that is not uniform.
+  const userTurn = throttles.user.take(String(discordUserId));
+  if (!userTurn.allowed) {
+    throw policyError("link_rate_limited", `Too many link requests. Try again in ${minutesText(userTurn.retryAfterMs)}.`, 429);
+  }
+  // Per-character limits, checked on the typed name before anything is looked up.
+  if (!throttles.pair.take(`${discordUserId}\u0000name:${nameKey}`).allowed) return linkAcceptedReply();
+  if (!throttles.target.take(`name:${nameKey}`).allowed) return linkAcceptedReply();
+
   const matches = await resolvePlayerByName(db, trimmedName);
-
-  if (matches.length === 0) {
-    return { ok: false, error: "Check the character name. The character must be online to receive the private verification code." };
-  }
-  if (matches.length > 1) {
-    const names = matches.map((r) => r.character_name).join(", ");
-    return { ok: false, error: `Multiple players found: ${names}. Be more specific.`, candidates: matches.map(({ character_name }) => ({ character_name })) };
-  }
-
+  if (matches.length !== 1) return linkAcceptedReply();
   const player = matches[0];
-  if (player.online_status !== "Online") {
-    return { ok: false, error: "Check the character name. The character must be online to receive the private verification code." };
-  }
-  if (!player.funcom_id) {
-    return { ok: false, error: `No active Funcom identity was found for ${player.character_name}. Reconnect in game and try again.` };
-  }
+  if (player.online_status !== "Online" || !player.funcom_id) return linkAcceptedReply();
+
+  // The same limits on the resolved character, so a different spelling of the
+  // same name does not get around them.
+  if (!throttles.pair.take(`${discordUserId}\u0000id:${player.player_controller_id}`).allowed) return linkAcceptedReply();
+  if (!throttles.target.take(`id:${player.player_controller_id}`).allowed) return linkAcceptedReply();
 
   let code = "";
   const expires = expiresAtMinutes(CODE_EXPIRY_MINUTES);
@@ -61,9 +88,7 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
       break;
     }
   }
-  if (!code) {
-    return { ok: false, error: `A verification request is already pending for ${player.character_name}. Wait five minutes and try again.` };
-  }
+  if (!code) return linkAcceptedReply();
 
   const publishWhisper = dependencies.publishWhisper || publishCarePackageWhisper;
   const ensurePersona = dependencies.ensurePersona || ensureCarePackageServerPersona;
@@ -79,16 +104,13 @@ export async function linkPlayerProvider(db, config, { discordUserId, characterN
     });
   } catch (error) {
     await deletePendingLink(db, discordUserId, code);
-    throw policyError("verification_delivery_failed", "The in-game verification whisper could not be delivered. Try again while the character is online.", 503);
+    // The caller is not told: a delivery error would confirm the character exists
+    // and is online. The failure is recorded for the operator instead.
+    (dependencies.onDeliveryFailure || ((failure) => audit(config, null, "discord.player.link", failure)))({
+      result: "delivery_failed", discordUserId: String(discordUserId), playerControllerId: String(player.player_controller_id)
+    });
   }
-
-  return {
-    ok: true,
-    pending: true,
-    characterName: player.character_name,
-    expiresInSeconds: CODE_EXPIRY_MINUTES * 60,
-    message: "A private verification code was sent in game. Use /dune player verify followed by that code within five minutes."
-  };
+  return linkAcceptedReply();
 }
 
 export async function verifyPlayerLinkProvider(db, { discordUserId, code }) {

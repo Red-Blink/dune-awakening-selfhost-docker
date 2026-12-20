@@ -35,7 +35,7 @@ import { broadcastProvider } from "./broadcastProvider.js";
 import { buildDuneArgs, runDockerLogs, runDune, validateServiceName } from "../../runner.js";
 import { sanitizeDiscordValue } from "./sanitize.js";
 import { infraOutputForTier, scrubTextForTier } from "./infraView.js";
-import { resolveSubjectPlayer } from "./playerTarget.js";
+import { refuseNamedTargetOnGuildRoute, resolveSubjectPlayer } from "./playerTarget.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
 
 const INFRA_OPERATIONS = Object.freeze({
@@ -363,6 +363,7 @@ export async function handleDiscordAdapterRoute({
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.GUILD_READ);
+      refuseNamedTargetOnGuildRoute({ config, req, actor, mapping, target: body.player, route: path });
       const linked = await requireLinkedPlayer(db, actor.userId);
       return json(res, 200, await playerStorageProvider(db, {
         playerControllerId: linked.player_controller_id,
@@ -375,6 +376,7 @@ export async function handleDiscordAdapterRoute({
       const body = await readJson(req);
       const actor = validateDiscordActor(body.actor);
       requireDiscordCapability(actor, mapping, DISCORD_CAPABILITIES.GUILD_READ);
+      refuseNamedTargetOnGuildRoute({ config, req, actor, mapping, target: body.player, route: path });
       const linked = await requireLinkedPlayer(db, actor.userId);
       return json(res, 200, await itemSearchProvider(db, {
         playerControllerId: linked.player_controller_id,

@@ -18089,16 +18089,13 @@ export async function migrateDiscordAdapterSchema(db) {
       where older.discord_user_id = newer.discord_user_id
         and (older.created_at, older.code) < (newer.created_at, newer.code)`);
     await tx.query(`
-      delete from dune.discord_pending_links older
-      using dune.discord_pending_links newer
-      where older.player_controller_id = newer.player_controller_id
-        and (older.created_at, older.code) < (newer.created_at, newer.code)`);
-    await tx.query(`
       create unique index if not exists discord_pending_links_discord_user_id_uidx
       on dune.discord_pending_links (discord_user_id)`);
-    await tx.query(`
-      create unique index if not exists discord_pending_links_player_controller_id_uidx
-      on dune.discord_pending_links (player_controller_id)`);
+    // One pending request per Discord user, but several users may hold one for
+    // the same character: a pending request must not stop the character's own
+    // user (or anyone else) from linking. Earlier builds kept a unique index on
+    // the character here, which let one user's pending request block another's.
+    await tx.query("drop index if exists dune.discord_pending_links_player_controller_id_uidx");
   };
   if (typeof db.transaction === "function") return db.transaction(migrate);
   return migrate(db);

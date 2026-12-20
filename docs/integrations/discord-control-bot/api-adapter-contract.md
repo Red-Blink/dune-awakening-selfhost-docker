@@ -94,6 +94,24 @@ Include an `actor` object on each route that requires one.
 
 A request whose actor holds none of the configured role IDs is public. If no role IDs are configured, every actor is public.
 
+### Player tier rules
+
+The Player tier is not a zero-write tier any more (the old rule in the experimental read-only phase). The current rule:
+
+- A Player's only write is the bookkeeping of linking their own Discord user to a character (`player-link:write`). They write no game data, and they read only their own linked character's data.
+- "Own" is always resolved from the caller's Discord user id and its link, never from a request field. The optional `player` field on `players/inventory`, `players/storage`, `players/find` and `players/inventory-search` names another player and is Admin-only: **a Player or Moderator who sends it gets 403 `lookup_not_allowed`, even when it is their own character's name.** To read their own data the bot must leave the field out (a blank or null value counts as absent). Nothing is looked up before that refusal, so the answer does not depend on whether the named player exists.
+- `guilds/storage` and `guilds/find` read the caller's own guild and take no `player`. A named `player` is never ignored: a tier without `players:lookup` gets the same 403 `lookup_not_allowed`, and Admin or Owner gets 400 `target_not_supported` (use `players/storage` or `players/find` with `scope: "guild"` to look at another player).
+- Refused lookups (tier too low) and failed Admin lookups (`player_not_found`, `player_ambiguous`) are audited as `discord.player.lookup` with result `blocked`, before any player data is read. Each actor writes at most 5 refused and 10 failed rows per minute; the first row of the next minute carries `suppressedBefore` with the number left out.
+
+### Starting a link
+
+`players/link` whispers a code in game to the online character named in `characterName`, so it is limited and answers uniformly:
+
+- Each Discord user may start 5 links per 10 minutes, whatever they name (every request counts). Over that the route returns 429 `link_rate_limited` with the wait in the message. This is the only refusal that is not uniform.
+- The same user can ask for the same character once per 30 seconds, and one character is whispered for at most 5 requests per 10 minutes across all users.
+- Every other outcome returns the same body, `{ ok: true, pending: true, expiresInSeconds: 300, message }`: the character was whispered, or does not exist, matches several characters, is offline, has no active Funcom identity, was throttled, or the whisper could not be delivered (that last case is recorded in the audit log for the operator). The reply never names the character and never lists candidates. A user whose character did not receive a code simply waits out the five minutes and tries again; the bot should word its message the same way (for example "If that character is online, a code was sent in game").
+- Several users can have a pending request for the same character at the same time; each code only verifies for the user it was made for.
+
 ## Capability Model
 
 Defined in `console/api/src/integrations/discord/policy.js`.
