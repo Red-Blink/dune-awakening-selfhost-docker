@@ -13,11 +13,19 @@ import { parseCookies } from "./auth.js";
 // attempt is counted in. The id is random and signed with the session secret, so
 // an attacker cannot mint one, and a stolen cookie is still limited to its own
 // eight failures per 15 minutes.
+//
+// It lives 30 days (the owner signs in again about monthly anyway, and a lost or stolen
+// browser profile stops mattering sooner) and it is bound to the console's security
+// generation (#1787): the generation is part of what is signed, so a restart, a password
+// change, a second-factor change or any other security change retires every cookie, and
+// the next password sign-in issues a fresh one.
 export const DEVICE_COOKIE_NAME = "asc_device";
-const MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+export const DEVICE_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const MAX_AGE_SECONDS = DEVICE_COOKIE_MAX_AGE_SECONDS;
 
-export function createDeviceCookies(secret) {
-  const sign = (id) => createHmac("sha256", String(secret || "")).update("dune-known-browser-v1").update(id).digest("base64url");
+// `generation` returns the current security generation (auth.securityGeneration).
+export function createDeviceCookies(secret, { generation = () => 0 } = {}) {
+  const sign = (id) => createHmac("sha256", String(secret || "")).update("dune-known-browser-v2").update(String(generation())).update("|").update(id).digest("base64url");
 
   // The id carried by a valid cookie, or null.
   function verify(req) {

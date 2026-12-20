@@ -392,7 +392,7 @@ const loginRateLimiter = createLoginRateLimiter();
 // cookie stays in loginRateLimiter above, so online guessing is bounded exactly as
 // before: 8 failures per address and 32 in total per 15 minutes, 8 per cookie here.
 const knownBrowserLoginLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
-const deviceCookies = createDeviceCookies(config.sessionSecret);
+const deviceCookies = createDeviceCookies(config.sessionSecret, { generation: () => auth.securityGeneration() });
 // A SEPARATE bucket for the Discord OAuth callback/start: it is reached by
 // unauthenticated third parties (junk state, not-a-member), and must never be
 // able to spend the password-login limiter's shared __global__ budget and lock

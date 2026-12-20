@@ -187,11 +187,20 @@ trust, so `CONSOLE_TRUSTED_PROXY_IPS` cannot help. Everyone shares one limit
 bucket. To keep strangers from locking you out:
 
 - The console marks a browser that has signed in with the admin password with a
-  signed cookie (`asc_device`, HttpOnly, SameSite=Strict, sign-in routes only, 180
+  signed cookie (`asc_device`, HttpOnly, SameSite=Strict, sign-in routes only, 30
   days). Sign-in attempts from that browser, or from a browser that holds an admin
   password session, are counted on their own: other people's bad passwords cannot
   block it. The cookie grants nothing and is not a credential; it only chooses
-  which limit bucket an attempt is counted in. Changing the session secret retires it.
+  which limit bucket an attempt is counted in. It is tied to the console's
+  security generation: a restart (an update included), an admin password change
+  and any other security change retire it, and so does changing the session
+  secret. The next password sign-in sets a new one, so after an update the first
+  sign-in is counted in the shared bucket again.
+- The cookie is only marked `Secure` when the console uses secure cookies
+  (`ADMIN_SECURE_COOKIES`, on by default behind the project's HTTPS front). On a
+  plain-HTTP install with secure cookies off it travels over HTTP like the session
+  cookie does, so someone who can read that traffic could copy it. It grants no
+  access, only its own eight failures per 15 minutes (see below).
 - Everyone else stays in the shared bucket: 8 failed attempts per address and 32 in
   total per 15 minutes, as before, so guessing stays bounded. A browser that has
   never signed in (a new phone) can still be blocked by a stranger's failures for up
