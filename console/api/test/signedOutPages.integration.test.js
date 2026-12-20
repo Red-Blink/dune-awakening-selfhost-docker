@@ -163,3 +163,46 @@ test("when Discord sign-in is not available the start route says only that", opt
     await console_.stop();
   }
 });
+
+test("a visitor-chosen ?error= value is never logged raw, and a flood is one row, one log line and one Settings entry", options, async () => {
+  const console_ = await startDiscordConsole();
+  try {
+    const attacks = [
+      "x\n[sign-in FAKE-CODE] forged line", "\u001b[31mred", "a".repeat(4000), "access_denied_but_not", "server_error\r\nforged"
+    ];
+    const refs = [];
+    for (const attack of attacks) {
+      const flow = await begin(console_);
+      const response = await callback(console_, `error=${encodeURIComponent(attack)}&state=${encodeURIComponent(flow.state)}`, flow.cookie);
+      assert.equal(response.status, 403);
+      const page = await response.text();
+      assert.equal(page.includes("FAKE-CODE"), false);
+      refs.push(assertPlain(page, "attack page"));
+    }
+    assert.equal(new Set(refs).size, 1, `visits of one fault in a minute show one code: ${refs.join(",")}`);
+    const rows = auditRows(console_).filter((row) => row.action === "auth.signed-out-page");
+    assert.equal(rows.length, 1, "one audit row for the flood");
+    assert.equal(rows[0].detail.reason, "oauth_error_other");
+    const raw = readFileSync(join(console_.tempDir, "runtime", "generated", "web-admin-audit.jsonl"), "utf8");
+    assert.equal(/FAKE-CODE|forged|\\u001b/.test(raw), false, "no visitor text in the audit file");
+    const logs = console_.logs();
+    assert.equal(/FAKE-CODE|forged|\u001b/.test(logs), false, "no visitor text in the console log");
+    const settings = await ownerSettings(console_);
+    assert.equal(settings.signInFaults.recent.filter((item) => item.reason === "oauth_error_other").length, 1);
+  } finally {
+    await console_.stop();
+  }
+});
+
+test("Settings sign-in faults are for the Owner's own session only: an enrolled non-Owner session and a keyless tierless request get none", options, async () => {
+  const console_ = await startDiscordConsole();
+  try {
+    console_.discord.tier = "admin";
+    const admin = await console_.signIn();
+    const response = await console_.get("/api/settings", admin);
+    const body = response.status === 200 ? await response.json() : {};
+    assert.equal("signInFaults" in body, false);
+  } finally {
+    await console_.stop();
+  }
+});

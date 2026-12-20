@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  createFaultThrottle, oauthErrorReason, safeLogText,
   SECOND_FACTOR_PUBLIC, SIGNED_OUT_PAGES, newReferenceCode, recentReferences, rememberReference,
   renderSignInErrorPage, resetRecentReferencesForTests
 } from "../src/auth/signedOutNotice.js";
@@ -96,4 +97,43 @@ test("the server builds signed-out pages only through the registry", () => {
   for (const kind of kinds) assert.ok(SIGNED_OUT_PAGES[kind], `unknown page kind ${kind}`);
   // Nothing hand-writes a signed-out sentence any more.
   assert.doesNotMatch(source, /sign in with the admin password|Sign in with the admin password|check the console logs for the missing value/);
+});
+
+test("an oauth error code from the query string is mapped to a fixed set, anything else is `other`", () => {
+  assert.equal(oauthErrorReason("access_denied"), "oauth_error_access_denied");
+  assert.equal(oauthErrorReason("server_error"), "oauth_error_server_error");
+  for (const value of ["", "x", "ACCESS_DENIED", "access_denied\n", "a".repeat(10000), "\u001b[31mred", "line\nforged [sign-in AAAA-BBBB] ok", undefined, null, 5]) {
+    assert.equal(oauthErrorReason(value), "oauth_error_other", JSON.stringify(value));
+  }
+});
+
+test("log text has no control characters and a bounded length", () => {
+  const shown = safeLogText("a\nb\r\u001b[31mc\u0000d\u2028e\u0085f");
+  assert.equal(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(shown), false, shown);
+  assert.equal(shown, "a?b??[31mc?d?e?f");
+  assert.equal(safeLogText("x".repeat(1000), 300).length, 303);
+  assert.equal(safeLogText(undefined), "");
+});
+
+test("the fault throttle logs one visit a window per key, counts the rest and reuses the code", () => {
+  const throttle = createFaultThrottle({ windowMs: 1000, maxKeys: 5 });
+  const first = throttle.visit("a", 0);
+  assert.equal(first.logged, true);
+  first.commit("AAAA-BBBB");
+  for (const at of [10, 500, 999]) {
+    const next = throttle.visit("a", at);
+    assert.equal(next.logged, false);
+    assert.equal(next.ref, "AAAA-BBBB");
+  }
+  const after = throttle.visit("a", 1000);
+  assert.equal(after.logged, true);
+  assert.equal(after.suppressed, 3, "the next row says how many visits it stands for");
+  assert.equal(throttle.visit("other", 5).logged, true);
+});
+
+test("the fault throttle never holds more than its cap, whatever the keys are", () => {
+  const throttle = createFaultThrottle({ windowMs: 60_000, maxKeys: 50 });
+  for (let i = 0; i < 5000; i += 1) throttle.visit(`k${i}`, i).commit(`R${i}`);
+  assert.ok(throttle.size() <= 50, `size ${throttle.size()}`);
+  assert.equal(throttle.visit("k4999", 5001).logged, false, "the newest keys are kept");
 });
