@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { linkPlayerProvider, verifyPlayerLinkProvider, whoamiProvider, requireLinkedPlayer } from "../src/integrations/discord/linkProvider.js";
 import { discordPlayerLink } from "../src/duneDb.js";
-import { createLinkThrottles, LINK_PAIR_WINDOW_MS, LINK_TARGET_LIMIT, LINK_USER_LIMIT, LINK_USER_WINDOW_MS } from "../src/integrations/discord/linkThrottle.js";
+import { createLinkThrottles, LINK_PAIR_WINDOW_MS, LINK_TARGET_LIMIT, LINK_USER_LIMIT, LINK_USER_WINDOW_MS, LINK_VERIFY_FAILURE_LIMIT, LINK_VERIFY_WINDOW_MS } from "../src/integrations/discord/linkThrottle.js";
 
 function createLinkDb(playerOverrides = {}) {
   const state = {
@@ -274,4 +274,62 @@ test("every user-facing message names the real /dune player subcommand, not the 
     () => requireLinkedPlayer(unlinkedDb, "discord-2"),
     (error) => /\/dune player link/.test(error.message) && !/\/dune data/.test(error.message)
   );
+});
+
+// The one unique index on a pending link is the Discord user: two requests from the same user at once
+// both delete nothing and both insert, and the second insert is a unique violation.
+test("a concurrent link request from the same user answers like any other and does not raise", async () => {
+  const db = createLinkDb();
+  const unique = Object.assign(new Error("duplicate key value violates unique constraint \"discord_pending_links_discord_user_id_uidx\""), { code: "23505" });
+  const original = db.query.bind(db);
+  db.query = async (text, values) => {
+    if (text.includes("insert into dune.discord_pending_links")) throw unique;
+    return original(text, values);
+  };
+  let whispers = 0;
+  const reference = await foundReply();
+  const result = await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({ publishWhisper: async () => { whispers += 1; } }));
+  assert.equal(JSON.stringify(result), JSON.stringify(reference));
+  assert.equal(whispers, 0);
+  // Any other database failure is still an error, not a quiet reply.
+  db.query = async (text, values) => {
+    if (text.includes("insert into dune.discord_pending_links")) throw Object.assign(new Error("connection lost"), { code: "57P01" });
+    return original(text, values);
+  };
+  await assert.rejects(() => linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps()), /connection lost/);
+});
+
+test("link verify stops after a few wrong codes, for that user only, until the window passes", async () => {
+  let clock = 9_000_000;
+  const throttles = createLinkThrottles({ now: () => clock });
+  const db = createLinkDb();
+  let message;
+  await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({ throttles, publishWhisper: async (_c, fields) => { message = fields.message; } }));
+  const code = message.match(/ACP-[A-Z0-9]+/)[0];
+  const guess = (n) => `ACP-${String(n).padStart(6, "0").replace(/0/g, "A").replace(/1/g, "B")}`;
+  for (let i = 0; i < LINK_VERIFY_FAILURE_LIMIT; i += 1) {
+    const out = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code: guess(i) }, { throttles });
+    assert.equal(out.ok, false, `wrong code ${i}`);
+  }
+  // The right code no longer counts while the cap holds, and the pending request is not consumed.
+  await assert.rejects(
+    () => verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code }, { throttles }),
+    (error) => error.code === "verify_rate_limited" && error.statusCode === 429 && /Try again in \d+ minutes?\./.test(error.message)
+  );
+  assert.ok(db.state.pending, "the pending request is still there");
+  // Another user is not affected.
+  assert.equal((await verifyPlayerLinkProvider(db, { discordUserId: "discord-2", code }, { throttles })).ok, false);
+  clock += LINK_VERIFY_WINDOW_MS + 1;
+  assert.equal((await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code }, { throttles })).ok, true);
+});
+
+test("a correct verify does not count against the cap", async () => {
+  const throttles = createLinkThrottles();
+  const db = createLinkDb();
+  let message;
+  for (let round = 0; round < LINK_VERIFY_FAILURE_LIMIT + 2; round += 1) {
+    await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({ publishWhisper: async (_c, fields) => { message = fields.message; } }));
+    const out = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code: message.match(/ACP-[A-Z0-9]+/)[0] }, { throttles });
+    assert.equal(out.ok, true, `round ${round}`);
+  }
 });
