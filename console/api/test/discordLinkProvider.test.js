@@ -333,3 +333,61 @@ test("a correct verify does not count against the cap", async () => {
     assert.equal(out.ok, true, `round ${round}`);
   }
 });
+
+// Third-round review: the cap must hold for requests that are in flight together.
+test("N concurrent wrong codes cannot exceed the verify cap", async () => {
+  const throttles = createLinkThrottles({ now: () => 12_000_000 });
+  const db = createLinkDb();
+  let consumes = 0;
+  const original = db.query.bind(db);
+  db.query = async (text, values) => {
+    if (text.includes("delete from dune.discord_pending_links") && text.includes("expires_at > now()")) {
+      consumes += 1;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return original(text, values);
+  };
+  const attempts = await Promise.allSettled(Array.from({ length: 40 }, (_, i) =>
+    verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code: `ACP-WRONG${i}` }, { throttles })));
+  assert.ok(consumes <= LINK_VERIFY_FAILURE_LIMIT, `${consumes} codes were checked against a cap of ${LINK_VERIFY_FAILURE_LIMIT}`);
+  const limited = attempts.filter((a) => a.status === "rejected" && a.reason.code === "verify_rate_limited");
+  assert.equal(limited.length, 40 - LINK_VERIFY_FAILURE_LIMIT);
+});
+
+test("a correct code is refunded, so concurrent successes and a wrong guess do not exhaust the cap", async () => {
+  const throttles = createLinkThrottles({ now: () => 12_000_000 });
+  const db = createLinkDb();
+  let message;
+  await linkPlayerProvider(db, {}, { discordUserId: "discord-1", characterName: "Chani" }, deps({ throttles, publishWhisper: async (_c, fields) => { message = fields.message; } }));
+  const code = message.match(/ACP-[A-Z0-9]+/)[0];
+  const first = await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code }, { throttles });
+  assert.equal(first.ok, true);
+  for (let i = 0; i < LINK_VERIFY_FAILURE_LIMIT; i += 1) {
+    assert.equal((await verifyPlayerLinkProvider(db, { discordUserId: "discord-1", code: `ACP-NOPE${i}` }, { throttles })).ok, false, `wrong ${i}`);
+  }
+});
+
+test("other users cannot lock a character's own link by naming it", async () => {
+  const throttles = createLinkThrottles({ now: () => 13_000_000 });
+  const whispers = [];
+  const options = deps({ throttles, publishWhisper: async (_c, fields) => { whispers.push(fields); } });
+  for (let i = 0; i < 12; i += 1) {
+    await linkPlayerProvider(createLinkDb(), {}, { discordUserId: `attacker-${i}`, characterName: "Chani" }, options);
+  }
+  const before = whispers.length;
+  const reply = await linkPlayerProvider(createLinkDb(), {}, { discordUserId: "victim", characterName: "Chani" }, options);
+  assert.equal(reply.ok, true);
+  assert.equal(whispers.length, before + 1, "the character's own link request must still be whispered");
+});
+
+test("one user is still capped per character over the window, whatever they wait between requests", async () => {
+  let clock = 14_000_000;
+  const throttles = createLinkThrottles({ now: () => clock });
+  const whispers = [];
+  const options = deps({ throttles, publishWhisper: async (_c, fields) => { whispers.push(fields); } });
+  for (let i = 0; i < 4; i += 1) {
+    await linkPlayerProvider(createLinkDb(), {}, { discordUserId: "u1", characterName: "Chani" }, options);
+    clock += 31 * 1000;
+  }
+  assert.equal(whispers.length, 3);
+});
