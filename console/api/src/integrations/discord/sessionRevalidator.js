@@ -84,7 +84,8 @@ export function createSessionRevalidator({
   // A secret rotation or a clock skew shows up as bad_signature / stale_handoff on every session
   // at once; ending them all on that would sign out everyone for an operator mistake. The cost is
   // that a misconfigured or hostile handoff keeps a removed user's READS going for at most
-  // staleGraceMs; every change is refused meanwhile (confirmForWrite answers "unconfirmed").
+  // staleGraceMs; a change is let through only inside the 60 s write grace after Discord's last
+  // confirmation and refused after it (confirmForWrite answers "unconfirmed").
   const handoffOutage = (reason) => ["unreachable", "malformed_response", "bad_signature", "stale_handoff", "invalid_tier"].includes(reason) || /^http_(401|404|429|5\d\d)$/.test(String(reason));
   // One strike per denial; two in a row revoke. Returns "kept" or the revoke result.
   const strike = (entry, held, reason) => {
