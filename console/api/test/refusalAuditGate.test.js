@@ -26,8 +26,8 @@ test("a flood of distinct keys (many IPv6 addresses) writes at most the cap per 
   let written = 0;
   for (let i = 0; i < 1000; i += 1) if (gate.check(`refused:auth.login:rate_limited:2001:db8::${i}:-`, "auth.login:rate_limited").write) written += 1;
   assert.equal(written, 5, "no more than maxRowsPerWindow rows in a window");
-  assert.deepEqual(gate.drain(), { total: 995, byLabel: { "auth.login:rate_limited": 995 } }, "nothing is silently lost");
-  assert.deepEqual(gate.drain(), { total: 0, byLabel: {} }, "drained");
+  assert.deepEqual(gate.drain(), { total: 995, byLabel: { "auth.login:rate_limited": 995 }, identified: 0, anonymous: 995 }, "nothing is silently lost");
+  assert.deepEqual(gate.drain(), { total: 0, byLabel: {}, identified: 0, anonymous: 0 }, "drained");
   advance(60001);
   assert.equal(gate.check("another", "request.refused:no_session").write, true, "the cap resets with the window");
 });
