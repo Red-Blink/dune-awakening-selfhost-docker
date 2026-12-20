@@ -611,8 +611,14 @@ test("SoD: the settings API refuses to save a mapping that gives one role two ti
     await waitForHealth(consolePort);
     const login = await fetch(`http://127.0.0.1:${consolePort}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "correct-password" }) });
     const { csrfToken } = await login.json();
-    const cookie = `asc_session=${sessionCookieValue(login.headers.getSetCookie(), "asc_session")}`;
-    const post = (payload) => fetch(`http://127.0.0.1:${consolePort}/api/setup/write-oauth-config`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-csrf-token": csrfToken }, body: JSON.stringify(payload) });
+    let cookie = `asc_session=${sessionCookieValue(login.headers.getSetCookie(), "asc_session")}`;
+    // #1787: a saved change moves the acting session to a new id; follow the new cookie.
+    const post = async (payload) => {
+      const res = await fetch(`http://127.0.0.1:${consolePort}/api/setup/write-oauth-config`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-csrf-token": csrfToken }, body: JSON.stringify(payload) });
+      const moved = sessionCookieValue(res.headers.getSetCookie(), "asc_session");
+      if (moved) cookie = `asc_session=${moved}`;
+      return res;
+    };
 
     // Same role submitted for owner and admin in one request.
     const same = await post({ DISCORD_CONSOLE_MODERATOR_ROLE_IDS: ADMIN_ROLE, DISCORD_CONSOLE_ADMIN_ROLE_IDS: ADMIN_ROLE });
@@ -817,6 +823,10 @@ test("guided setup: anonymous cannot start; the owner round-trip mints no sessio
     assert.equal(r.status, 200, okText);
     const ok = JSON.parse(okText);
     assert.equal(ok.guild.name, "Fleetyard"); assert.equal(ok.owner.id, USER_ID); assert.equal(ok.restartRequired, true);
+    // #1787: the owner session moves to a new id when a security setting changes; the old cookie is dead.
+    const movedCookie = sessionCookieValue(r.headers.getSetCookie(), "asc_session");
+    assert.ok(movedCookie, "finalize re-issues the owner session");
+    H.cookie = `asc_session=${movedCookie}`;
     // The sign-in page now reports "configured -- restart pending" (not the
     // setup entry), so an operator between finalize and restart is not looped.
     const afterState = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`)).json();
@@ -911,7 +921,13 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     const stateBefore = await (await fetch(`${base}/api/auth/state`, { headers })).json();
     assert.ok(stateBefore.instanceId);
     assert.equal(stateBefore.config.discordOAuthAppConfigured, false);
-    const post = (path, body) => fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+    // #1787: a security change moves the acting session to a new id; follow the new cookie.
+    const post = async (path, body) => {
+      const res = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+      const moved = sessionCookieValue(res.headers.getSetCookie(), "asc_session");
+      if (moved) { owner.cookie = `asc_session=${moved}`; headers.cookie = owner.cookie; }
+      return res;
+    };
     const save = await post("/api/setup/write-oauth-config", {
       DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`
     });
@@ -1062,7 +1078,13 @@ test("guided setup's silent->interactive retry uses the SAVED setup application,
     const base = `http://127.0.0.1:${consolePort}`;
     const owner = await passwordOwnerSession(consolePort);
     const headers = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
-    const post = (path, body) => fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+    // #1787: a security change moves the acting session to a new id; follow the new cookie.
+    const post = async (path, body) => {
+      const res = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+      const moved = sessionCookieValue(res.headers.getSetCookie(), "asc_session");
+      if (moved) { owner.cookie = `asc_session=${moved}`; headers.cookie = owner.cookie; }
+      return res;
+    };
     // Saved, not restarted: config.discordOAuthClientId stays "" (the boot
     // value) the whole test, exactly the gap the old retry code fell into.
     await post("/api/setup/write-oauth-config", {
@@ -1385,5 +1407,46 @@ test("DISCORD_BOT_HANDOFF_SECRET set as a plain env var produces a startup secur
   try {
     await waitForHealth(consolePort);
     assert.match(console.logs(), /DISCORD_BOT_HANDOFF_SECRET is set as a plain environment variable/);
+  } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
+});
+
+// #1778: after a console sign-out, Discord sign-in must not silently reuse the
+// browser's Discord account (prompt=none) -- it must let the visitor choose.
+test("Discord sign-in lets the visitor choose the account: ?interactive=1 and the first start after logout use prompt=consent", async () => {
+  const consolePort = await getFreePort(); const discordPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "oauth-switch-"));
+  const console = startConsole(consolePort, discordPort, tempDir);
+  const discordServer = await startFakeDiscord(discordPort);
+  try {
+    await waitForHealth(consolePort);
+    const base = `http://127.0.0.1:${consolePort}/api/auth/discord/start`;
+
+    // Default stays silent.
+    const silent = await fetch(base, { redirect: "manual" });
+    assert.equal(silent.status, 302);
+    assert.match(silent.headers.get("location"), /[?&]prompt=none(&|$)/);
+
+    // Explicit "Use a different Discord account".
+    const asked = await fetch(`${base}?interactive=1`, { redirect: "manual" });
+    assert.equal(asked.status, 302);
+    assert.match(asked.headers.get("location"), /[?&]prompt=consent(&|$)/);
+    assert.doesNotMatch(asked.headers.get("location"), /prompt=none/);
+
+    // Sign out of the console: the response sets the marker next to the cleared session cookie.
+    const owner = await passwordOwnerSession(consolePort);
+    const out = await fetch(`http://127.0.0.1:${consolePort}/api/auth/logout`, { method: "POST", headers: { cookie: owner.cookie, "x-csrf-token": owner.csrfToken } });
+    assert.equal(out.status, 200);
+    const outCookies = out.headers.getSetCookie();
+    assert.ok(outCookies.some((c) => /^asc_session=;/.test(c)), "session cookie still cleared");
+    const marker = outCookies.find((c) => c.startsWith("discord_oauth_interactive=1"));
+    assert.ok(marker, "logout sets the choose-account marker");
+
+    // The next start honours it once and clears it.
+    const afterLogout = await fetch(base, { redirect: "manual", headers: { cookie: "discord_oauth_interactive=1" } });
+    assert.equal(afterLogout.status, 302);
+    assert.match(afterLogout.headers.get("location"), /[?&]prompt=consent(&|$)/, "first sign-in after logout shows Discord's screen");
+    const startCookies = afterLogout.headers.getSetCookie();
+    assert.ok(startCookies.some((c) => c.startsWith("__Secure-discord_oauth_state=")), "state cookie still set");
+    assert.ok(startCookies.some((c) => /^discord_oauth_interactive=;.*Max-Age=0/.test(c)), "marker consumed");
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });

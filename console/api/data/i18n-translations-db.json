@@ -4759,6 +4759,8 @@
     "Updates third-party code running in the console process.",
     "Use An Existing HTTPS Connection",
     "Use Console Password",
+    "Use a Different Discord Account",
+    "Not You? Use a Different Discord Account",
     "Waiting For HTTPS",
     "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
     "You just signed in with Discord for the first time on this console. Since your password login also has two-factor authentication turned on, you may want to review whether you still need both.",

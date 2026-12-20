@@ -56,6 +56,87 @@ export function createAuth(config) {
   }
   const pastAbsoluteExpiry = (session) => Number.isFinite(session.absoluteExpiresAt) && session.absoluteExpiresAt < now();
   const sessionStoreFile = config.sessionStoreFile ? String(config.sessionStoreFile) : "";
+
+  // Security generation (#1787). Every session carries the generation it was issued
+  // under; a session from another generation is refused and removed. The generation
+  // moves on every console start (a restart ends every session, password and Discord
+  // alike) and whenever a security setting changes while the console runs
+  // (bumpSecurityGeneration). It is kept in config.securityGenerationFile next to the
+  // fingerprint of the security-relevant configuration. The fingerprint is NOT part of
+  // enforcement: the generation already moves on every start, so a stored session never
+  // survives a restart whether or not the configuration changed. It only feeds the
+  // `reason` of the start-up audit row (restart or security_config_changed). Without that file (unit tests that build
+  // createAuth directly) the generation stays 0 and sessions behave as before.
+  const securityGenerationFile = config.securityGenerationFile ? String(config.securityGenerationFile) : "";
+  let securityGeneration = 0;
+  const securityBoot = { generation: 0, reason: null, ended: 0 };
+  // The inputs that decide who may sign in, and how. A change to any of them while
+  // the console is stopped (a host-side .env edit) shows up as a different value.
+  // The value is written to disk, so it must not be an offline guessing oracle for the
+  // admin password or the Discord secrets: the inputs go through scrypt with a random
+  // salt that is kept beside the value, never through a fast digest keyed by a secret
+  // that may be empty. A password already stored as a scrypt hash enters as that hash.
+  function securityFingerprint(salt) {
+    const stable = (value) => {
+      if (Array.isArray(value)) return value.map(stable);
+      if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]));
+      return value ?? null;
+    };
+    const inputs = stable({
+      password: config.adminPassword || "",
+      sessionSecret: config.sessionSecret || "",
+      passwordEnvManaged: Boolean(config.adminPasswordEnvManaged),
+      authDisabled: Boolean(config.authDisabled),
+      totp: Boolean(config.consoleTotpEnabled),
+      discord: {
+        disabled: Boolean(config.discordOAuthDisabled),
+        clientId: config.discordOAuthClientId || "",
+        clientSecret: config.discordOAuthClientSecret || "",
+        redirectUri: config.discordOAuthRedirectUri || "",
+        homeGuildId: config.discordHomeGuildId || "",
+        roleTiers: config.discordConsoleRoleTiers || null,
+        requireMfaTiers: config.discordOAuthRequireMfaTiers || null,
+        ownerAllowlist: config.discordOAuthOwnerAllowlist || [],
+        ownerBootstrap: Boolean(config.discordOAuthAllowOwnerBootstrap),
+        handoffSecret: config.discordBotHandoffSecret || "",
+        handoffUrl: config.discordBotHandoffUrl || ""
+      }
+    });
+    return scryptSync(JSON.stringify(inputs), Buffer.from(String(salt), "hex"), 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString("base64url");
+  }
+  // Monotonic and also above any generation an earlier life of this console could
+  // have written, even when the file was deleted: a stored session can never match.
+  const nextGeneration = (previous) => Math.max(Number(previous) + 1, now());
+  let fingerprintSalt = "";
+  const warn = typeof config.warn === "function" ? config.warn : (line) => console.warn(line);
+  function writeSecurityGeneration() {
+    if (!securityGenerationFile) return;
+    if (!fingerprintSalt) fingerprintSalt = randomBytes(16).toString("hex");
+    try {
+      writeJsonAtomic(securityGenerationFile, { version: 1, generation: securityGeneration, salt: fingerprintSalt, fingerprint: securityFingerprint(fingerprintSalt) }, 0o600);
+    } catch (error) {
+      // The in-memory generation still applies to this process, but the file is the
+      // only floor under later generations: if it stays stale and the clock then steps
+      // back, a later start could reuse a generation. Say so (the error code only: no
+      // path, no value).
+      try { warn(`The security generation could not be saved (${error?.code || "write error"}); a later start after a clock set-back could reuse a generation until it can be saved.`); } catch { /* logging is optional */ }
+    }
+  }
+  if (securityGenerationFile) {
+    let prior = null;
+    try {
+      const parsed = JSON.parse(readFileSync(securityGenerationFile, "utf8"));
+      if (parsed?.version === 1 && Number.isFinite(parsed.generation)) prior = parsed;
+    } catch { /* first start, or an unreadable file: treated as no prior */ }
+    // Keep the salt so the same settings give the same value; a missing or odd salt
+    // starts a new one (the first start after that reports a configuration change).
+    if (prior && typeof prior.salt === "string" && /^[a-f0-9]{32}$/.test(prior.salt)) fingerprintSalt = prior.salt;
+    securityGeneration = nextGeneration(prior?.generation || 0);
+    securityBoot.generation = securityGeneration;
+    securityBoot.reason = !prior ? "first_start" : !fingerprintSalt || prior.fingerprint !== securityFingerprint(fingerprintSalt) ? "security_config_changed" : "restart";
+    writeSecurityGeneration();
+  }
+
   let lastPersistAt = 0;
   let persistenceCredential, persistenceSecret, persistenceKey;
 
@@ -90,7 +171,7 @@ export function createAuth(config) {
   }
 
   function sessionMac(entry) {
-    return createHmac("sha256", sessionPersistenceKey()).update(JSON.stringify([entry.id, entry.csrf, entry.expiresAt, entry.tier || "owner", entry.userId || "", entry.username || "", entry.guildId || "", Boolean(config.adminPasswordEnvManaged), ...(entry.displayName ? [String(entry.displayName)] : []), ...(entry.absoluteExpiresAt ? ["abs", Number(entry.absoluteExpiresAt)] : [])])).digest("base64url");
+    return createHmac("sha256", sessionPersistenceKey()).update(JSON.stringify([entry.id, entry.csrf, entry.expiresAt, entry.tier || "owner", entry.userId || "", entry.username || "", entry.guildId || "", Boolean(config.adminPasswordEnvManaged), ...(entry.displayName ? [String(entry.displayName)] : []), ...(entry.absoluteExpiresAt ? ["abs", Number(entry.absoluteExpiresAt)] : []), ...(entry.generation ? ["gen", Number(entry.generation)] : [])])).digest("base64url");
   }
 
   function qaGrantKey() {
@@ -146,6 +227,8 @@ export function createAuth(config) {
         const expiresAt = Number(entry.expiresAt);
         if (!Number.isFinite(expiresAt) || expiresAt < currentNow) continue;
         if (!entry.mac || !constantTimeStringEqual(sessionMac(entry), entry.mac)) continue;
+        // Issued under another security generation (a restart or a security change since).
+        if (Number(entry.generation || 0) !== securityGeneration) { securityBoot.ended += 1; continue; }
         // A Discord-derived session written before the absolute cap existed has no
         // cap to enforce: drop it so the user re-signs in once and gets one.
         const absoluteExpiresAt = Number(entry.absoluteExpiresAt);
@@ -160,6 +243,7 @@ export function createAuth(config) {
           username: entry.username || "",
           displayName: entry.displayName || entry.username || "",
           guildId: entry.guildId || "",
+          generation: securityGeneration,
           qaGrant: typeof entry.qaGrant === "string" && entry.qaGrant.length <= 512 ? entry.qaGrant : undefined,
           ...(Number.isFinite(absoluteExpiresAt) ? { absoluteExpiresAt } : {})
         });
@@ -195,8 +279,9 @@ export function createAuth(config) {
           ...(session.displayName ? { displayName: session.displayName } : {}),
           guildId: session.guildId || "",
           ...(session.absoluteExpiresAt ? { absoluteExpiresAt: session.absoluteExpiresAt } : {}),
+          ...(securityGeneration ? { generation: securityGeneration } : {}),
           qaGrant: session.qaGrant,
-          mac: sessionMac(session)
+          mac: sessionMac({ ...session, generation: securityGeneration })
         });
       }
       writeJsonAtomic(sessionStoreFile, { version: 2, sessions: active }, 0o600);
@@ -226,7 +311,7 @@ export function createAuth(config) {
     const csrf = randomBytes(24).toString("base64url");
     const expiresAt = now() + ttlMs;
     const absoluteExpiresAt = carriedAbsoluteExpiresAt || absoluteExpiryFor(userId, scope);
-    const session = { id, csrf, expiresAt, tier, userId, username, displayName, guildId, scope, renewable, expectedFactorVersion, ...(absoluteExpiresAt ? { absoluteExpiresAt } : {}) };
+    const session = { id, csrf, expiresAt, tier, userId, username, displayName, guildId, scope, renewable, expectedFactorVersion, generation: securityGeneration, ...(absoluteExpiresAt ? { absoluteExpiresAt } : {}) };
     sessions.set(id, session);
     if (!scope) persistSessions(true);
     return { ...session, cookie: `${id}.${sign(id)}` };
@@ -239,7 +324,7 @@ export function createAuth(config) {
     const [id, sig] = raw.split(".");
     if (!id || !sig || !constantTimeStringEqual(sign(id), sig)) return null;
     const session = sessions.get(id);
-    if (!session || session.expiresAt < now() || pastAbsoluteExpiry(session)) {
+    if (!session || session.expiresAt < now() || pastAbsoluteExpiry(session) || session.generation !== securityGeneration) {
       if (sessions.delete(id)) persistSessions(true);
       return null;
     }
@@ -253,7 +338,7 @@ export function createAuth(config) {
   // callback). Expiry is honored exactly as readSession does.
   function readSessionById(id) {
     const session = sessions.get(id);
-    if (!session || session.expiresAt < now() || pastAbsoluteExpiry(session)) return null;
+    if (!session || session.expiresAt < now() || pastAbsoluteExpiry(session) || session.generation !== securityGeneration) return null;
     return session;
   }
 
@@ -261,7 +346,7 @@ export function createAuth(config) {
   function listSessions() {
     const out = [];
     for (const session of sessions.values()) {
-      if (session.expiresAt < now() || pastAbsoluteExpiry(session)) continue; // dead entries are pruned lazily; never re-check them
+      if (session.expiresAt < now() || pastAbsoluteExpiry(session) || session.generation !== securityGeneration) continue; // dead entries are pruned lazily; never re-check them
       out.push({ id: session.id, userId: session.userId || "", tier: session.tier, scope: session.scope || null });
     }
     return out;
@@ -302,7 +387,35 @@ export function createAuth(config) {
 
   function peekSessionById(id) {
     const session = sessions.get(id);
-    return session && session.expiresAt >= now() && !pastAbsoluteExpiry(session) ? session : null;
+    return session && session.expiresAt >= now() && !pastAbsoluteExpiry(session) && session.generation === securityGeneration ? session : null;
+  }
+
+  // A security setting changed while the console runs: every session ends, except the
+  // one that made the change (keepId). That one is not left on its old id: it is moved
+  // to a NEW session id (and so a new cookie) under the new generation, and the old id
+  // is dead, so a copy of the old cookie taken before the change stops working. The
+  // csrf token is kept so the open page carries on. Returns the ended session ids and
+  // `kept` ({ oldId, id, cookie, expiresAt }) for the caller to set the new cookie.
+  function bumpSecurityGeneration({ keepId = "" } = {}) {
+    securityGeneration = nextGeneration(securityGeneration);
+    const ended = [];
+    let kept = null;
+    for (const [id, session] of [...sessions]) {
+      if (id === keepId && !session.scope) {
+        const newId = randomBytes(32).toString("base64url");
+        sessions.delete(id);
+        session.id = newId;
+        session.generation = securityGeneration;
+        sessions.set(newId, session);
+        kept = { oldId: id, id: newId, cookie: `${newId}.${sign(newId)}`, expiresAt: session.expiresAt };
+        continue;
+      }
+      sessions.delete(id);
+      ended.push(id);
+    }
+    writeSecurityGeneration();
+    persistSessions(true);
+    return { generation: securityGeneration, ended, kept };
   }
 
   // Invalidate one session by id (enrollment completion, logout, rotation).
@@ -414,7 +527,7 @@ export function createAuth(config) {
     return session;
   }
 
-  return { endBrowserSessions, makeSession, readSession, peekSessionById, readSessionById, revokeSession, peekSession, listSessions, setSessionTier, invalidateDiscordSessions, passwordMatches, requireAuth, invalidateSession, invalidatePasswordSessions, invalidateResetupSessions, readQaGrant, writeQaGrant };
+  return { securityBoot, securityGeneration: () => securityGeneration, bumpSecurityGeneration, endBrowserSessions, makeSession, readSession, peekSessionById, readSessionById, revokeSession, peekSession, listSessions, setSessionTier, invalidateDiscordSessions, passwordMatches, requireAuth, invalidateSession, invalidatePasswordSessions, invalidateResetupSessions, readQaGrant, writeQaGrant };
 }
 
 export function setSessionCookie(res, session, config = {}, { maxAgeSeconds = 43200 } = {}) {
