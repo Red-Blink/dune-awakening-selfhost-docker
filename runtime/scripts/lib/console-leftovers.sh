@@ -22,8 +22,12 @@ CONSOLE_IMAGE_REPO="${CONSOLE_IMAGE_REPO:-redblink-dune-docker-console}"
 
 # Prints "name|state|image|policy" for every container other than the live one that
 # is a leftover competing for the Console's web port. A container is one only when
-#   - it holds the same web port: one environment entry of its own is exactly
-#     ADMIN_BIND_PORT=<port> (only when the port is given), or
+#   - it holds the same web port (one environment entry of its own is exactly
+#     ADMIN_BIND_PORT=<port>; only when the port is given) AND it is this Console's: its
+#     image repository is CONSOLE_IMAGE_REPO (or the live name), its compose service label
+#     is the live name, or its name is the live name plus "-". The port alone is never
+#     enough, known or guessed, so another application that merely uses the same
+#     ADMIN_BIND_PORT value is never stopped; or
 #   - it names no port at all, its name is the live name plus a rollback suffix
 #     ("-prev", "-previous", "-old", "-rollback", "-bak", "-backup", optionally
 #     followed by a number or "-", "_" or "." and more), and it is this Console's
@@ -40,12 +44,8 @@ CONSOLE_IMAGE_REPO="${CONSOLE_IMAGE_REPO:-redblink-dune-docker-console}"
 # docker failed) is named on stderr and skipped, never silently. Returns 2 (nothing
 # printed) when the container list cannot be read, so a caller never mistakes
 # "docker failed" for "no leftovers".
-# Third argument "1": the port is only a guess (8088, nothing in the environment or .env named
-# one). Another container may then be configured with the same port for another purpose, so a
-# port match also needs it to be this Console's: image repository CONSOLE_IMAGE_REPO, compose
-# service label equal to the live name, or the live name plus "-".
 console_other_containers() {
-  local live="$1" port="${2:-}" guessed="${3:-0}" name state image info id policy autorm role svc tok cport suffix match listing
+  local live="$1" port="${2:-}" name state image info id policy autorm role svc tok cport suffix match listing
   listing="$(docker ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)" || return 2
   while IFS='|' read -r name state image; do
     [ -n "$name" ] && [ "$name" != "$live" ] || continue
@@ -65,13 +65,9 @@ console_other_containers() {
     done < <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$name" 2>/dev/null || true)
     match=0
     if [ -n "$port" ] && [ "$cport" = "$port" ]; then
-      match=1
-      if [ "$guessed" = 1 ]; then
-        match=0
-        case "$image" in "$CONSOLE_IMAGE_REPO"|"$CONSOLE_IMAGE_REPO":*|"$live"|"$live":*) match=1 ;; esac
-        [ "$svc" = "$live" ] && match=1
-        [ "${name#"$live"-}" != "$name" ] && match=1
-      fi
+      case "$image" in "$CONSOLE_IMAGE_REPO"|"$CONSOLE_IMAGE_REPO":*|"$live"|"$live":*) match=1 ;; esac
+      [ "$svc" = "$live" ] && match=1
+      [ "${name#"$live"-}" != "$name" ] && match=1
     elif [ -z "$cport" ] && [ "${name#"$live"-}" != "$name" ] && [ "$svc" = "$live" ]; then
       suffix="${name#"$live"-}"
       case "$suffix" in
@@ -97,8 +93,8 @@ console_other_containers() {
 # container list cannot be read, so the caller must not go on. A container that
 # disappears meanwhile (a helper that finished) is not an error.
 console_quiesce_leftovers() {
-  local live="$1" port="${2:-}" guessed="${3:-0}" name state image policy failed=0 others
-  if ! others="$(console_other_containers "$live" "$port" "$guessed")"; then
+  local live="$1" port="${2:-}" name state image policy failed=0 others
+  if ! others="$(console_other_containers "$live" "$port")"; then
     echo "Refusing to replace the Console: the list of containers could not be read ('docker ps' failed), so a leftover copy that would take the web port cannot be ruled out." >&2
     return 1
   fi
@@ -125,7 +121,12 @@ console_quiesce_leftovers() {
         fi
         ;;
     esac
-    echo "Stopped leftover Console container '$name' (image $image, was $state, restart policy '${policy:-no}') so it cannot take the web port; its restart policy is now 'no'. It is kept as a rollback copy: remove it with 'docker rm $name' when it is no longer needed."
+    case "$state" in
+      running|restarting|paused)
+        echo "Stopped leftover Console container '$name' (image $image, was $state, restart policy '${policy:-no}') so it cannot take the web port; its restart policy is now 'no'. It is kept as a rollback copy: remove it with 'docker rm $name' when it is no longer needed." ;;
+      *)
+        echo "Leftover Console container '$name' (image $image) was already $state and is left stopped; its restart policy '${policy:-no}' is now 'no', so it cannot start again and take the web port. It is kept as a rollback copy: remove it with 'docker rm $name' when it is no longer needed." ;;
+    esac
   done <<<"$others"
   return "$failed"
 }
@@ -168,7 +169,7 @@ console_health_body() {
   return 1
 }
 
-# console_verify_answering_build <live container> <port> [extra host] [rebuilt: 1|0]
+# console_verify_answering_build <live container> <port> [extra host] [rebuilt: 1|0] [port guessed: 1|0]
 # Returns 0 when the build answering the port is the new one, 1 when the answer says
 # it is another build ("match":false; message on stderr names the likely holders), or
 # when the image was just rebuilt (<rebuilt> is 1) and the answer has no "match" field,
@@ -180,9 +181,10 @@ console_health_body() {
 # it comes from an older build that still holds the port. A present-but-false match
 # always fails.
 console_verify_answering_build() {
-  local service="$1" port="$2" extra_host="${3:-}" rebuilt="${4:-0}"
+  local service="$1" port="$2" extra_host="${3:-}" rebuilt="${4:-0}" guessed="${5:-0}"
   local attempts="${DUNE_CONSOLE_VERIFY_ATTEMPTS:-45}" interval="${DUNE_CONSOLE_VERIFY_INTERVAL:-2}"
-  local tried=0 expected body answered=0 unknown=0 mismatch=0 holders
+  local tried=0 expected body answered=0 unknown=0 mismatch=0 holders guess_note=""
+  [ "$guessed" = 1 ] && guess_note=" (no web port is configured, so $port is only the default and the answer may come from another service)"
   expected="$(console_expected_build_id "$service")"
   if [ -z "$expected" ]; then
     echo "Warning: could not read the build id of the new Console container, so the answering build was not checked. Check 'dune console status' and 'docker logs $service'." >&2
@@ -208,7 +210,7 @@ console_verify_answering_build() {
     holders="$(console_other_containers "$service" "$port" 2>/dev/null | awk -F'|' '$2 == "running" || $2 == "restarting" { printf " %s", $1 }' || true)"
     if [ "$mismatch" = 1 ]; then
       {
-        echo "The Console on port $port is answering with a different build, not the build just started ($expected)."
+        echo "The Console on port $port is answering with a different build, not the build just started ($expected)$guess_note."
         if [ -n "$holders" ]; then
           echo "Another Console container is probably holding the port:${holders}. Stop it ('docker stop <name>') and run 'dune console reload'."
         else
@@ -219,7 +221,7 @@ console_verify_answering_build() {
     fi
     if [ "$rebuilt" = 1 ]; then
       {
-        echo "The Console on port $port answered without a build match after a rebuild, so an older build (a leftover container or another process) is still answering, not the build just started ($expected)."
+        echo "The Console on port $port answered without a build match after a rebuild, so an older build (a leftover container or another process) is still answering, not the build just started ($expected)$guess_note."
         if [ -n "$holders" ]; then
           echo "Another Console container is probably holding the port:${holders}. Stop it ('docker stop <name>') and run 'dune console reload'."
         else
@@ -239,12 +241,12 @@ console_verify_answering_build() {
 }
 
 # console_finish_verify <live container> <port> <port known: 1|0> [extra host] [rebuilt: 1|0]
-# For callers that must not fail a good replacement on a guess: a mismatch (1) is
-# an error only when the port is known; on a guessed port it is a warning, because
-# another service may own that port while the new Console answers on its real one.
+# The one entry point for dune console and self-update, so both treat a guess the same way:
+# a mismatch (1) is an error only when the port is known; on a guessed port it is a warning,
+# because another service may own that port while the new Console answers on its real one.
 console_finish_verify() {
   local service="$1" port="$2" known="$3" rc=0
-  console_verify_answering_build "$service" "$port" "${4:-}" "${5:-0}" || rc=$?
+  console_verify_answering_build "$service" "$port" "${4:-}" "${5:-0}" "$((1 - known))" || rc=$?
   if [ "$rc" -eq 1 ] && [ "$known" != 1 ]; then
     echo "Warning: the web port was not configured, so $port was only a guess; the answering build was not treated as an error. Check 'dune console status'." >&2
     return 0
