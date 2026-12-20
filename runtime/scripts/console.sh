@@ -133,7 +133,7 @@ restart_console() {
     }
   fi
   echo "Replacing Dune Docker Console container..."
-  console_quiesce_leftovers "$WEB_SERVICE" || exit 1
+  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
@@ -158,7 +158,7 @@ reload_console() {
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."
-  console_quiesce_leftovers "$WEB_SERVICE" || exit 1
+  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
@@ -168,9 +168,11 @@ reload_console() {
 }
 
 status_console() {
+  local others
   require_compose
   docker ps -a --filter "name=^/${WEB_SERVICE}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-  console_other_containers "$WEB_SERVICE" | awk -F'|' '$4 != "no" { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
+  others="$(console_other_containers "$WEB_SERVICE" "$(web_console_port)")" || { echo "Could not list containers to look for a leftover Console copy ('docker ps' failed)." >&2; others=""; }
+  printf '%s\n' "$others" | awk -F'|' 'NF >= 4 && $4 != "no" { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
   print_url
 }
 

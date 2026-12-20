@@ -21,24 +21,46 @@
 CONSOLE_IMAGE_REPO="${CONSOLE_IMAGE_REPO:-redblink-dune-docker-console}"
 
 # Prints "name|state|image|policy" for every container other than the live one that
-# is a Console container by NAME (it starts with the live name or the Console image
-# repo name; the image alone is not enough, because the UI-triggered helpers, the
-# backup, restart-schedule and ip-change helpers and any second instance all run the
-# same image). Never listed: a container that is a self-update helper (label
-# io.github.red-blink.dune-selfhost.role=self-update-helper, or started with --rm,
-# or named like one), and the container running this script ($HOSTNAME is its name
-# or the start of its id), because stopping either would abort the very restart.
-# A container that disappears while it is being looked at is skipped.
+# is a leftover competing for the Console's web port. A container is one only when
+#   - its name is the live name plus a rollback suffix ("-prev", "-previous", "-old",
+#     "-rollback", "-bak", "-backup", optionally followed by a number or "-", "_" or
+#     "." and more), or
+#   - it holds the same web port: its ADMIN_BIND_PORT environment equals <port>
+#     (only when the port is given).
+# Anything else is left alone, including a legitimate second Console instance on
+# another port, the UI-triggered helpers, the backup, restart-schedule and ip-change
+# helpers (they run the same image). Never listed either: a container that is a
+# self-update helper (label io.github.red-blink.dune-selfhost.role=self-update-helper,
+# or started with --rm, or named like one), and the container running this script
+# ($HOSTNAME is its name or the start of its id), because stopping either would
+# abort the very restart. A container that disappears while it is being looked at is
+# skipped. Returns 2 (nothing printed) when the container list cannot be read, so a
+# caller never mistakes "docker failed" for "no leftovers".
 console_other_containers() {
-  local live="$1" name state image info id policy autorm role
+  local live="$1" port="${2:-}" name state image info id policy autorm role envs tok cport suffix match listing
+  listing="$(docker ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)" || return 2
   while IFS='|' read -r name state image; do
     [ -n "$name" ] && [ "$name" != "$live" ] || continue
     case "$name" in
       dune-console-self-update-*|dune-console-reload-*|dune-web-self-update-*) continue ;;
     esac
-    [ "${name#"$live"}" != "$name" ] || [ "${name#"$CONSOLE_IMAGE_REPO"}" != "$name" ] || continue
-    info="$(docker inspect --format '{{.Id}}|{{.HostConfig.RestartPolicy.Name}}|{{.HostConfig.AutoRemove}}|{{index .Config.Labels "io.github.red-blink.dune-selfhost.role"}}' "$name" 2>/dev/null)" || continue
-    IFS='|' read -r id policy autorm role <<<"$info"
+    match=0
+    if [ "${name#"$live"-}" != "$name" ]; then
+      suffix="${name#"$live"-}"
+      case "$suffix" in
+        prev|prev[-_.0-9]*|previous|previous[-_.0-9]*|old|old[-_.0-9]*|rollback|rollback[-_.0-9]*|bak|bak[-_.0-9]*|backup|backup[-_.0-9]*) match=1 ;;
+      esac
+    fi
+    info="$(docker inspect --format '{{.Id}}|{{.HostConfig.RestartPolicy.Name}}|{{.HostConfig.AutoRemove}}|{{index .Config.Labels "io.github.red-blink.dune-selfhost.role"}}|{{range .Config.Env}}{{.}} {{end}}' "$name" 2>/dev/null)" || continue
+    IFS='|' read -r id policy autorm role envs <<<"$info"
+    if [ "$match" = 0 ] && [ -n "$port" ]; then
+      cport=""
+      for tok in $envs; do
+        case "$tok" in ADMIN_BIND_PORT=*) cport="${tok#ADMIN_BIND_PORT=}" ;; esac
+      done
+      [ "$cport" = "$port" ] && match=1
+    fi
+    [ "$match" = 1 ] || continue
     [ "$role" = self-update-helper ] && continue
     [ "$autorm" = true ] && continue
     if [ -n "${HOSTNAME:-}" ]; then
@@ -46,15 +68,21 @@ console_other_containers() {
       case "$id" in "$HOSTNAME"*) continue ;; esac
     fi
     printf '%s|%s|%s|%s\n' "$name" "$state" "$image" "${policy:-no}"
-  done < <(docker ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)
+  done <<<"$listing"
+  return 0
 }
 
-# Takes every other Console container that has a restart policy out of the race for
-# the web port. A container with policy "no" is left alone. Returns 1 (and says why)
-# when one cannot be stopped, so the caller must not go on. A container that
-# disappears meanwhile (a helper that finished) is not an error.
+# Takes every leftover (see console_other_containers) that has a restart policy out
+# of the race for the web port. A container with policy "no" is left alone. Returns 1
+# (and says why) when one cannot be stopped or the container list cannot be read, so
+# the caller must not go on. A container that disappears meanwhile (a helper that
+# finished) is not an error.
 console_quiesce_leftovers() {
-  local live="$1" name state image policy failed=0
+  local live="$1" port="${2:-}" name state image policy failed=0 others
+  if ! others="$(console_other_containers "$live" "$port")"; then
+    echo "Refusing to replace the Console: the list of containers could not be read ('docker ps' failed), so a leftover copy that would take the web port cannot be ruled out." >&2
+    return 1
+  fi
   while IFS='|' read -r name state image policy; do
     [ -n "$name" ] || continue
     case "${policy:-no}" in no) continue ;; esac
@@ -75,7 +103,7 @@ console_quiesce_leftovers() {
         ;;
     esac
     echo "Stopped leftover Console container '$name' (image $image, was $state, restart policy '$policy') so it cannot take the web port; its restart policy is now 'no'. It is kept as a rollback copy: remove it with 'docker rm $name' when it is no longer needed."
-  done < <(console_other_containers "$live")
+  done <<<"$others"
   return "$failed"
 }
 
@@ -83,9 +111,19 @@ console_quiesce_leftovers() {
 # index.html (readConsoleBuildId in console/api/src/config.js). Read it from the
 # freshly started container's own files.
 console_expected_build_id() {
-  local service="$1" digest
-  digest="$(docker exec "$service" sh -c 'sha256sum "${ADMIN_STATIC_DIR:-/app/web-dist}/index.html"' 2>/dev/null | awk '{print $1; exit}' || true)"
+  local service="$1" digest="" try=0
+  local attempts="${DUNE_CONSOLE_BUILD_ID_ATTEMPTS:-5}" interval="${DUNE_CONSOLE_VERIFY_INTERVAL:-2}"
+  # docker exec fails while the container is still starting or restarting (a crash
+  # loop), so ask a few times before giving up.
+  while :; do
+    digest="$(docker exec "$service" sh -c 'sha256sum "${ADMIN_STATIC_DIR:-/app/web-dist}/index.html"' 2>/dev/null | awk '{print $1; exit}' || true)"
+    [ -n "$digest" ] && break
+    try=$((try + 1))
+    [ "$try" -ge "$attempts" ] && break
+    sleep "$interval"
+  done
   [ -n "$digest" ] && printf '%s' "${digest:0:16}"
+  return 0
 }
 
 # Prints the body of /api/health?build=<expected> from the first reachable address,
@@ -106,16 +144,20 @@ console_health_body() {
 }
 
 # console_verify_answering_build <live container> <port> [extra host]
-# Returns 0 when the build answering the port is the new one, 1 when another build
-# answers (message on stderr names the likely holders), 2 when nothing answered or
-# the new build id could not be read (warning only: nothing is served silently).
+# Returns 0 when the build answering the port is the new one, 1 when the answer says
+# it is another build ("match":false; message on stderr names the likely holders),
+# 2 when the check could not be made (warning only): nothing answered, the new build
+# id could not be read, or the answer has no "match" field. The last case is a
+# correct container running an image built before this check existed (for example
+# `dune console reload`, which does not rebuild the image): it is unknown, not
+# wrong. A present-but-false match always fails.
 console_verify_answering_build() {
   local service="$1" port="$2" extra_host="${3:-}"
   local attempts="${DUNE_CONSOLE_VERIFY_ATTEMPTS:-45}" interval="${DUNE_CONSOLE_VERIFY_INTERVAL:-2}"
-  local tried=0 expected body answered=0 older=0 holders
+  local tried=0 expected body answered=0 unknown=0 mismatch=0 holders
   expected="$(console_expected_build_id "$service")"
   if [ -z "$expected" ]; then
-    echo "Warning: could not read the build id of the new Console container, so the answering build was not checked." >&2
+    echo "Warning: could not read the build id of the new Console container, so the answering build was not checked. Check 'dune console status' and 'docker logs $service'." >&2
     return 2
   fi
   while :; do
@@ -126,8 +168,8 @@ console_verify_answering_build() {
         *'"match":true'*|*'"match": true'*)
           echo "Console on port $port is answering with the build just started (container $service)."
           return 0 ;;
-        *'"match":false'*|*'"match": false'*) older=0 ;;
-        *) older=1 ;;
+        *'"match":false'*|*'"match": false'*) mismatch=1 ;;
+        *) unknown=1 ;;
       esac
     fi
     tried=$((tried + 1))
@@ -135,20 +177,23 @@ console_verify_answering_build() {
     sleep "$interval"
   done
   if [ "$answered" = 1 ]; then
-    holders="$(console_other_containers "$service" | awk -F'|' '$2 == "running" || $2 == "restarting" { printf " %s", $1 }')"
-    {
-      if [ "$older" = 1 ]; then
-        echo "The Console on port $port is answering with an older build that cannot confirm its build id, not the build just started ($expected)."
-      else
+    holders="$(console_other_containers "$service" "$port" 2>/dev/null | awk -F'|' '$2 == "running" || $2 == "restarting" { printf " %s", $1 }' || true)"
+    if [ "$mismatch" = 1 ]; then
+      {
         echo "The Console on port $port is answering with a different build, not the build just started ($expected)."
-      fi
-      if [ -n "$holders" ]; then
-        echo "Another Console container is probably holding the port:${holders}. Stop it ('docker stop <name>') and run 'dune console reload'."
-      else
-        echo "No other Console container is running, so another process may be holding the port. Check with 'ss -ltnp' and stop it, then run 'dune console reload'."
-      fi
+        if [ -n "$holders" ]; then
+          echo "Another Console container is probably holding the port:${holders}. Stop it ('docker stop <name>') and run 'dune console reload'."
+        else
+          echo "No other Console container is running, so another process may be holding the port. Check with 'ss -ltnp' and stop it, then run 'dune console reload'."
+        fi
+      } >&2
+      return 1
+    fi
+    {
+      echo "Warning: the Console on port $port answered but cannot confirm its build (the answer has no build match; an image built before this check does that), so the answering build was not confirmed."
+      [ -n "$holders" ] && echo "If it is the wrong build, another Console container may be holding the port:${holders}."
     } >&2
-    return 1
+    return 2
   fi
   echo "Warning: the Console did not answer on port $port after $attempts checks, so the answering build was not confirmed. Check 'dune console status' and 'docker logs $service'." >&2
   return 2
