@@ -179,6 +179,32 @@ API-key records show no address for such requests, and their per-address limits
 are shared by all visitors. If you need an address allowlist, use your own
 reverse proxy as above, or the [encrypted API](encrypted-api.md) container.
 
+### A plain router port forward (no proxy)
+
+With a plain port forward the console sees every visitor, inside your network or
+not, from the router's address, and there is no `X-Forwarded-For` header to
+trust, so `CONSOLE_TRUSTED_PROXY_IPS` cannot help. Everyone shares one limit
+bucket. To keep strangers from locking you out:
+
+- The console marks a browser that has signed in with the admin password with a
+  signed cookie (`asc_device`, HttpOnly, SameSite=Strict, sign-in routes only, 180
+  days). Sign-in attempts from that browser, or from a browser that holds an admin
+  password session, are counted on their own: other people's bad passwords cannot
+  block it. The cookie grants nothing and is not a credential; it only chooses
+  which limit bucket an attempt is counted in. Changing the session secret retires it.
+- Everyone else stays in the shared bucket: 8 failed attempts per address and 32 in
+  total per 15 minutes, as before, so guessing stays bounded. A browser that has
+  never signed in (a new phone) can still be blocked by a stranger's failures for up
+  to 15 minutes; sign in with Discord, which has its own limit, wait, or put a proxy
+  in front.
+- A known browser is limited to 8 failures per 15 minutes itself, so a stolen cookie
+  does not allow more guesses than an address does.
+- Discord sign-in is never blocked by password failures and a Discord session does
+  not change the password limit.
+
+The best fix is still a reverse proxy in front of the console with its address in
+`CONSOLE_TRUSTED_PROXY_IPS`, so each visitor has an address of their own.
+
 ## Discord sign-in requires HTTPS
 
 Discord OAuth carries a one-time state cookie across the cross-site redirect

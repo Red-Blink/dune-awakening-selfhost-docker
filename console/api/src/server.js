@@ -15,6 +15,7 @@ import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./confi
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createDeviceCookies, appendSetCookie } from "./deviceCookie.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
@@ -384,6 +385,14 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
 }
 const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
+// Password sign-in from a browser that has signed in before (a valid known-browser
+// cookie, deviceCookie.js) or that already holds a password session is counted here,
+// per browser, with no shared address bucket: failures from other people behind the
+// same address (a plain port forward) cannot lock it out. Anyone without such a
+// cookie stays in loginRateLimiter above, so online guessing is bounded exactly as
+// before: 8 failures per address and 32 in total per 15 minutes, 8 per cookie here.
+const knownBrowserLoginLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
+const deviceCookies = createDeviceCookies(config.sessionSecret);
 // A SEPARATE bucket for the Discord OAuth callback/start: it is reached by
 // unauthenticated third parties (junk state, not-a-member), and must never be
 // able to spend the password-login limiter's shared __global__ budget and lock
@@ -1167,7 +1176,12 @@ async function handleApi(req, res) {
   }
   if (path === "/api/auth/login" && req.method === "POST") {
     const loginUrl = sanitizedUrl(req, "/api/auth/login");
-    const rateKey = loginRateLimitKey(req);
+    // A known browser, or a password session already held, is counted on its own.
+    const knownBrowserId = deviceCookies.verify(req);
+    const heldSession = knownBrowserId ? null : auth.peekSession(req);
+    const trustedKey = knownBrowserId ? `device:${knownBrowserId}` : (heldSession && !heldSession.userId && !heldSession.scope ? `session:${heldSession.id}` : null);
+    const loginLimiter = trustedKey ? knownBrowserLoginLimiter : loginRateLimiter;
+    const rateKey = trustedKey || loginRateLimitKey(req);
     // Merged during the 2026-09-21 upstream rebase: the null-body guard is
     // this branch's own fix; passwordMatches() is awaited because auth.js's
     // merged version is upstream's newer async implementation (scrypt-file
@@ -1177,13 +1191,13 @@ async function handleApi(req, res) {
     // (upstream's limiter); the success counter is only reset after the whole
     // login completes (grantPasswordSession below), because a correct password
     // is not yet a finished login when a second factor is enrolled.
-    const rate = loginRateLimiter.reserve(rateKey);
+    const rate = loginLimiter.reserve(rateKey);
     if (!rate.allowed) {
       return json(res, 429, { error: "Too many sign-in attempts. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     try {
       if (!config.authDisabled && !(await auth.passwordMatches(body.password))) {
-        loginRateLimiter.recordFailure(rateKey);
+        loginLimiter.recordFailure(rateKey);
         audit(config, loginUrl, "auth.login-failed", { ok: false });
         return json(res, 401, { error: "Incorrect password. Please try again!" });
       }
@@ -1197,9 +1211,10 @@ async function handleApi(req, res) {
     // them (requireFreshTier3Proof's own header describes exactly this
     // three-copies failure mode for a smaller preamble).
     const grantPasswordSession = () => {
-      loginRateLimiter.recordSuccess(rateKey);
+      loginLimiter.recordSuccess(rateKey);
       const session = auth.makeSession();
       setSessionCookie(res, session, config);
+      appendSetCookie(res, deviceCookies.issue(knownBrowserId, { secure: config.secureCookies })); // this browser is now a known one
       audit(config, loginUrl, "auth.login", { ok: true });
       return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
     };
@@ -1216,7 +1231,7 @@ async function handleApi(req, res) {
       // Corrupt or newer-version second-factor state -> fail closed, grant
       // nothing (a corrupt file must never let the password through without the
       // factor; a newer-version file must never be "fixed" by deletion).
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       return secondFactorUnavailable(res, loginUrl, req, err);
     }
     if (!configured) {
@@ -1241,7 +1256,7 @@ async function handleApi(req, res) {
       // The normal two-step UI flow is unaffected -- completing the login calls
       // recordSuccess, which clears the bucket; only 8 abandoned password-only
       // posts inside 15 minutes (never finishing a login) would trip the limit.
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       audit(config, loginUrl, "auth.login", { ok: false, reason: "totp_missing" });
       return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: "Enter your authenticator code, or use a recovery code if you have lost your device." });
     }
@@ -1256,11 +1271,11 @@ async function handleApi(req, res) {
       try {
         consumed = await secondFactor.consumeRecoveryCode(recoveryCode);
       } catch (err) {
-        loginRateLimiter.recordFailure(rateKey);
+        loginLimiter.recordFailure(rateKey);
         return secondFactorUnavailable(res, loginUrl, req, err);
       }
       if (!consumed.ok) {
-        loginRateLimiter.recordFailure(rateKey);
+        loginLimiter.recordFailure(rateKey);
         if (consumed.reason === "reset_detected") {
           // the store detected its own file had moved backward in time
           // (a restored older backup) and wiped the entire recovery-code set
@@ -1285,7 +1300,7 @@ async function handleApi(req, res) {
         audit(config, loginUrl, "auth.login", { ok: false, reason: `recovery_${consumed.reason}` });
         return json(res, 401, { recoveryFailed: true, error: "That recovery code was not accepted. Check for typos, or use a different unused code." });
       }
-      loginRateLimiter.recordSuccess(rateKey);
+      loginLimiter.recordSuccess(rateKey);
       // expectedFactorVersion snapshots the factor this resetup session is
       // allowed to replace -- see auth.js's makeSession doc and
       // secondFactorStore.js's commit() for why this must be factorVersion,
@@ -1302,11 +1317,11 @@ async function handleApi(req, res) {
     try {
       verify = await secondFactor.verifyTotpToken(totpCode, nowSeconds());
     } catch (err) {
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       return secondFactorUnavailable(res, loginUrl, req, err);
     }
     if (!verify.ok) {
-      loginRateLimiter.recordFailure(rateKey);
+      loginLimiter.recordFailure(rateKey);
       audit(config, loginUrl, "auth.login", { ok: false, reason: `totp_${verify.reason}` });
       if (verify.reason === "recovery_pending") {
         // The old authenticator is refused while a reset is pending. The
