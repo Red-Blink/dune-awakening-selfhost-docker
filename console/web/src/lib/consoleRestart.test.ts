@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, post } from "../api/client";
+import { ApiError, post, setCsrfToken } from "../api/client";
 import { offerConsoleRestart, restartConsoleAndReload } from "./consoleRestart";
 
 vi.mock("../api/client", async (original) => ({ ...await original<typeof import("../api/client")>(), post: vi.fn() }));
@@ -89,26 +89,30 @@ describe("Console restart window offer (#1786)", () => {
     unregister();
   });
 
-  it("with a restart token the request carries no session: it is sent with the token header, not through post()", async () => {
+  it("with a restart token the request goes out with the token header and the session's CSRF header, not through post()", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(state("old"))
-      .mockResolvedValueOnce({ ok: true, status: 202, json: async () => ({ ok: true }) })
+      .mockResolvedValueOnce({ ok: true, status: 202, text: async () => JSON.stringify({ ok: true }) })
       .mockResolvedValue(state("new"));
     vi.stubGlobal("fetch", fetch);
+    setCsrfToken("csrf-1");
     const done = restartConsoleAndReload(() => true, { restartToken: "tok" });
     await vi.advanceTimersByTimeAsync(2000);
     await done;
+    setCsrfToken(null);
     expect(post).not.toHaveBeenCalled();
     const [url, init] = fetch.mock.calls[1];
     expect(url).toBe("/api/setup/discord-restart");
-    expect(init.headers["x-console-restart-token"]).toBe("tok");
+    expect(init.method).toBe("POST");
+    expect(init.headers.get("x-console-restart-token")).toBe("tok");
+    expect(init.headers.get("x-csrf-token")).toBe("csrf-1");
     expect(replace).toHaveBeenCalledWith("/");
   });
 
   it("a rejected token is shown and nothing is polled", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(state("old"))
-      .mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ error: "That restart request is no longer valid." }) });
+      .mockResolvedValueOnce({ ok: false, status: 403, text: async () => JSON.stringify({ error: "That restart request is no longer valid." }) });
     vi.stubGlobal("fetch", fetch);
     await expect(restartConsoleAndReload(() => true, { restartToken: "stale" })).rejects.toThrow("no longer valid");
     expect(replace).not.toHaveBeenCalled();

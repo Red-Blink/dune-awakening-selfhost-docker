@@ -1,6 +1,7 @@
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { readFileSync as readSource } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -24,13 +25,18 @@ const DISCORD_ENV = {
 const audit = (tempDir) => (existsSync(auditLogPath(tempDir))
   ? readFileSync(auditLogPath(tempDir), "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
   : []);
-const restartWith = (port, token) => fetch(`http://127.0.0.1:${port}/api/setup/discord-restart`, { method: "POST", headers: { "content-type": "application/json", "x-console-restart-token": token }, body: "{}" });
+const restartWith = (port, token, session) => fetch(`http://127.0.0.1:${port}/api/setup/discord-restart`, {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-console-restart-token": token, ...(session ? { cookie: session.cookie, "x-csrf-token": session.csrf } : {}) },
+  body: "{}",
+});
 const meOf = async (port, session) => (await api(port, "/api/auth/me", { method: "GET", cookie: session.cookie })).json();
 
-async function withConsole(name, fn) {
+// Mock mode: the restart takes its in-flight guard but starts no helper container.
+async function withConsole(name, fn, { mock = true } = {}) {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), `${name}-`));
-  const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, DUNE_COMPOSE_PROJECT_NAME: "", COMPOSE_PROJECT_NAME: "" });
+  const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, DUNE_COMPOSE_PROJECT_NAME: "", COMPOSE_PROJECT_NAME: "", ...(mock ? { ADMIN_MOCK_MODE: "1" } : {}) });
   try {
     await waitForHealth(port, 20000, consoleProc.logs);
     const password = readGeneratedPassword(tempDir);
@@ -89,5 +95,91 @@ describe("Console restart pending and the restart token (#1786)", { concurrency:
       assert.equal("restartToken" in (await refused.json()), false);
       assert.equal((await meOf(port, session)).consoleRestartPending, null);
     });
+  });
+
+  test("enable and forget hand back a token, mark the restart pending, and the token restarts once", async () => {
+    await withConsole("restart-token-enable-forget", async ({ port, tempDir, password, session }) => {
+      const disabled = await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+      assert.equal(disabled.status, 200);
+      const enabled = await api(port, "/api/settings/discord-oauth/enable", { cookie: session.cookie, csrf: session.csrf, body: {} });
+      assert.equal(enabled.status, 200);
+      const enableToken = (await enabled.json()).restartToken;
+      assert.match(enableToken, /^[0-9a-f]{64}$/);
+      assert.match((await meOf(port, session)).consoleRestartPending.reason, /enabled/i);
+      // Rotation: a later save replaces the earlier token.
+      const forgotten = await api(port, "/api/settings/discord-oauth/forget", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } });
+      const forgetBody = await forgotten.json();
+      assert.equal(forgotten.status, 200, JSON.stringify(forgetBody));
+      assert.match(forgetBody.restartToken, /^[0-9a-f]{64}$/);
+      assert.notEqual(forgetBody.restartToken, enableToken);
+      assert.match((await meOf(port, session)).consoleRestartPending.reason, /removed/i);
+      assert.equal((await restartWith(port, enableToken)).status, 403, "the replaced token is dead");
+      assert.equal((await restartWith(port, forgetBody.restartToken)).status, 202);
+      // The success row names who was issued the token, never the token itself.
+      const ok = audit(tempDir).filter((row) => row.action === "setup.discord-restart" && row.detail.ok === true);
+      assert.equal(ok.length, 1);
+      assert.equal(ok[0].detail.via, "restart-token");
+      assert.equal(ok[0].detail.issuedTo.tier, "owner");
+      assert.equal(JSON.stringify(ok[0]).includes(forgetBody.restartToken), false);
+    });
+  });
+
+  test("a spent or expired token falls through to a still-signed-in owner's session instead of a 403", async () => {
+    await withConsole("restart-token-fallthrough", async ({ port, password, session }) => {
+      const { restartToken } = await (await api(port, "/api/settings/discord-oauth/disable", { cookie: session.cookie, csrf: session.csrf, body: { currentPassword: password } })).json();
+      assert.equal((await restartWith(port, restartToken)).status, 202);
+      // The banner always sends the token it stored. Spent (the same path as expired): no session -> 403.
+      assert.equal((await restartWith(port, restartToken)).status, 403);
+      // With the owner's session it is the session that decides.
+      const viaSession = await restartWith(port, restartToken, session);
+      assert.equal(viaSession.status, 202);
+      assert.equal((await viaSession.json()).ok, true);
+      // A session without a CSRF token is still refused by the session path.
+      const noCsrf = await fetch(`http://127.0.0.1:${port}/api/setup/discord-restart`, { method: "POST", headers: { "content-type": "application/json", "x-console-restart-token": restartToken, cookie: session.cookie }, body: "{}" });
+      assert.equal(noCsrf.status, 403);
+    });
+  });
+
+  test("wrong tokens are rate limited per address and the failure audit is written once, not per attempt", async () => {
+    await withConsole("restart-token-flood", async ({ port, tempDir }) => {
+      const statuses = [];
+      for (let i = 0; i < 14; i += 1) statuses.push((await restartWith(port, `bad-${i}`)).status);
+      assert.deepEqual(statuses.slice(0, 10), Array(10).fill(403));
+      assert.deepEqual(statuses.slice(10), Array(4).fill(429));
+      const rows = audit(tempDir).filter((row) => row.action === "setup.discord-restart");
+      assert.ok(rows.length <= 2, `one invalid row and one throttled row at most, got ${rows.length}`);
+      assert.ok(rows.some((row) => row.detail.throttled === true));
+    });
+  });
+
+  test("a second restart request while one is in flight does not start another helper", async () => {
+    await withConsole("restart-in-flight", async ({ port, session }) => {
+      const first = await api(port, "/api/setup/discord-restart", { cookie: session.cookie, csrf: session.csrf, body: {} });
+      assert.equal(first.status, 202);
+      assert.match((await first.json()).message, /Rebuilding the Console/);
+      const second = await api(port, "/api/setup/discord-restart", { cookie: session.cookie, csrf: session.csrf, body: {} });
+      assert.equal(second.status, 202);
+      assert.match((await second.json()).message, /already in progress/);
+    });
+  });
+
+  test("a console that cannot start the helper says so (409) instead of reporting a restart that never happens", async () => {
+    await withConsole("restart-unavailable", async ({ port, session }) => {
+      const refused = await api(port, "/api/setup/discord-restart", { cookie: session.cookie, csrf: session.csrf, body: {} });
+      assert.equal(refused.status, 409);
+      assert.match((await refused.json()).error, /dune console restart/);
+    }, { mock: false });
+  });
+
+  test("the restart token is issued only to an actor who may also call the restart route", () => {
+    const source = readSource(new URL("../src/server.js", import.meta.url), "utf8");
+    // Every issuing route passes its session, and the issuer checks settings:write (the restart route's own action).
+    for (const reason of ["Discord sign in was disabled", "Discord sign in was enabled", "The Discord connection was removed"]) {
+      assert.ok(source.includes(`markConsoleRestartPending("${reason}", session)`), reason);
+    }
+    const start = source.indexOf("function markConsoleRestartPending");
+    const body = source.slice(start, source.indexOf("\n}\n", start));
+    assert.match(body, /evaluate\(actorSession, "settings:write"\)/);
+    assert.match(body, /revoke\(\)/);
   });
 });

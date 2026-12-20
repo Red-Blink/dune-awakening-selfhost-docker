@@ -80,4 +80,43 @@ describe("ConsoleRestartHost (#1786)", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("the banner can be dismissed with a message, stays hidden across polls, and a new pending change shows it again", async () => {
+    window.sessionStorage.clear();
+    vi.stubGlobal("fetch", me({ allowedActions: ["settings:write"], consoleRestartPending: { since: "2026-12-19T10:00:00Z", reason: "Discord sign in was enabled" } }));
+    render(<ConsoleRestartHost />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("button", { name: "Restart now" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(/banner is hidden.*dune console restart/i);
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(window.sessionStorage.getItem("console-restart-banner-dismissed")).toBe("2026-12-19T10:00:00Z");
+    vi.stubGlobal("fetch", me({ allowedActions: ["settings:write"], consoleRestartPending: { since: "2026-12-19T11:00:00Z", reason: "Discord sign in was disabled" } }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(screen.getByRole("status").textContent).toMatch(/Console restart pending.*disabled/);
+  });
+
+  it("a restart the server refuses shows its message and the banner can still be dismissed", async () => {
+    window.sessionStorage.clear();
+    vi.stubGlobal("fetch", me({ allowedActions: ["settings:write"], consoleRestartPending: { since: "s1", reason: "Discord sign in was enabled" } }));
+    vi.mocked(restartConsoleAndReload).mockRejectedValueOnce(new Error("This installation cannot restart the Console from the browser."));
+    render(<ConsoleRestartHost />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    fireEvent.click(screen.getByRole("button", { name: "Restart now" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByRole("alert").textContent).toMatch(/cannot restart the Console from the browser/);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("dismissing before the first poll still hides the banner once the server reports the same change", async () => {
+    window.sessionStorage.clear();
+    render(<ConsoleRestartHost />);
+    act(() => { setRestartPending({ since: "local-time", reason: "Discord sign in was enabled" }); });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    vi.stubGlobal("fetch", me({ allowedActions: ["settings:write"], consoleRestartPending: { since: "server-time", reason: "Discord sign in was enabled" } }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000 + 10_000); });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
