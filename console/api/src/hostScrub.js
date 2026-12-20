@@ -150,17 +150,19 @@ const PART = "(?:0[xX][0-9a-fA-F]{1,8}|[0-9]{1,10})";
 const IPV4 = new RegExp(`(?<![0-9.])${PART}(?:\\.${PART}){3}(?![0-9]|\\.[0-9])(?:/(?:3[0-2]|[12]?[0-9])(?![0-9]))?`, "g");
 // A whole address written as one number, only where the text says it is an address.
 const IPV4_INTEGER = /(?<![A-Za-z0-9_])(ip|addr|address|host|bind|listen|server)(\s{0,3}[:=]\s{0,3}|\s{1,3})(0[xX][0-9a-fA-F]{1,8}|[0-9]{8,10})(?![0-9A-Za-z.])/gi;
-// A version string reads like an address ("v1.2.3.4", "version 1.2.3.4"); only
-// those two spellings are exempt, never an address in a private range, and
-// never one whose first part is above 99: a version's major number is small, a
-// public address ("v203.0.113.9") is not. The tradeoff: "v34.1.2.3" is a
-// version here and could be an address.
-const VERSION_BEFORE = /(?:^|[^A-Za-z0-9])(?:[vV]|(?:version|ver|release)(?:\s|\s?[:=]\s?))$/i;
+// A version string reads like an address ("v1.2.3.4"); only that spelling, an
+// explicit "v" right before the number, is exempt, never an address in a private
+// range, and never one whose first part is above 99: a version's major number is
+// small, a public address ("v203.0.113.9") is not. The words "version", "ver" and
+// "release" are not a label: "release: 51.38.1.1" is a public address, and a
+// version written after a word ("version 5.15.0.1") is hidden, which is cosmetic.
+// The tradeoff: "v34.1.2.3" is a version here and could be an address.
+const VERSION_BEFORE = /(?:^|[^A-Za-z0-9])[vV]$/;
 
-// True when the text just before `offset` is a version label. A window that
-// starts inside a word never counts ("xversion 1.2.3.4" is not "version").
+// True when the text just before `offset` is a "v". A window that starts inside
+// a word never counts ("dev1.2.3.4" is not "v1.2.3.4").
 function versionLabelBefore(whole, offset) {
-  const from = Math.max(0, offset - 16);
+  const from = Math.max(0, offset - 2);
   return VERSION_BEFORE.test((from === 0 ? "" : " ") + whole.slice(from, offset));
 }
 
@@ -333,12 +335,16 @@ const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\
 // BOTH views, is deny by default:
 //   - a dotted name whose LAST label is letters (any script, 2 to 24 of them) or punycode
 //     is HIDDEN, unless it is a known file (the last label is in FILE_EXTENSIONS), a
-//     version ("v1.2.beta": only numbers before the last label), or (data view) the
-//     value of a name field;
+//     version ("v1.2.beta": at least two numbers, then a release word such as beta or
+//     final; "163.com" and "360.cn" are hosts), or (data view) the value of a name field;
 //   - a last label that is also a real top-level domain ("ai", "app", "dev", "example",
-//     "local", "test", "info", "co") is a file only next to a known file name
-//     (FILE_BASENAMES: "Dockerfile.dev", ".env.example", "config.local", "package.info"),
-//     never alone ("mysite.dev", "srv.local" are hidden);
+//     "local", "test", "info", "co", and the file types "pl", "rs", "md", "sh", "py", "cc",
+//     "so", "zip", "mov", "tf", "mk", "pm", "properties", "pid", "map", "java", "data"...)
+//     is a file only next to a known file name or its stem (FILE_BASENAMES:
+//     "Dockerfile.dev", ".env.example", "config.local", "package.info", "main.rs",
+//     "run.sh", "backup-2026-12-01.zip"), never alone ("mysite.dev", "srv.local",
+//     "mc.example.pl", "play.md", "nas.sh", "box.zip" are hidden). The cost: "notes.md" or
+//     "nas.sh" in free text shows "[address hidden]" below the Owner; a host that shows is a leak;
 //   - names with digits or "-" in the last label ("v1.2.3", "x.k8s") are not host names here.
 // What it costs, stated plainly: free text and object keys that carry a name like
 // "Sand.Walker.me", "Foo.app", "Spice.Co", "player.id", "config.name" or "Rifle.Rifle" show
@@ -350,26 +356,30 @@ const HOSTNAME = new RegExp(`(?<![\\p{L}\\p{N}_@-])${LABEL}(?:\\.${LABEL}){0,9}\
 // the data view. A name glued to "_" ("p.character_name") is a column or field path, not a
 // host, and stays when it has two labels (data view only; the adapter hides it).
 // Adding a file type: add it to FILE_EXTENSIONS; a word that is also a top-level domain
-// goes to AMBIGUOUS_EXTENSIONS instead.
-const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "jsonc", "log", "md", "mdx", "txt", "yml", "yaml", "sh", "bash", "zsh", "fish", "py", "pyc",
-  "pl", "pm", "go", "rb", "rs", "cc", "cpp", "cxx", "hpp", "hxx", "cs", "kt", "kts", "hs", "ex", "exs", "vb", "hh", "el", "jl", "php", "swift", "scala", "lua", "vue", "svelte",
-  "so", "dylib", "conf", "cfg", "ini", "toml", "properties", "sql", "psql", "pgdump", "ddl", "db", "sqlite", "sqlite3", "wal", "shm", "lock", "pid", "sock",
-  "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "psd", "svg", "html", "htm", "css", "scss", "sass", "less", "xml", "xsd", "xsl", "rss", "csv", "tsv",
-  "tar", "gz", "tgz", "zip", "bz2", "xz", "zst", "rar", "7z", "bak", "env", "exe", "dll", "bin", "map", "min", "java", "class", "jar", "war", "pak", "ps1", "psm1", "psd1",
-  "bat", "cmd", "pem", "key", "crt", "csr", "cer", "tmp", "temp", "out", "err", "diff", "patch", "service", "timer", "socket", "target", "mount", "automount", "slice",
-  "scope", "swap", "path", "backup", "dump", "sav", "save", "old", "orig", "rej", "swp", "dat", "data", "iso", "img", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
-  "lua", "uasset", "umap", "ucas", "utoc", "bson", "tf", "tfstate", "hcl", "j2", "tpl", "tmpl", "erb", "ejs", "hbs", "sample", "template", "dist", "default", "defaults",
-  "override", "prod", "production", "development", "staging", "snap", "trace", "dmp", "core", "mp3", "mp4", "mov", "webm", "wav", "ogg", "woff", "woff2", "ttf", "otf", "eot",
-  "whl", "gem", "rpm", "deb", "msi", "dmg", "apk", "ipa", "pkg", "nupkg", "gradle", "mk", "cmake", "proto", "graphql", "gql", "wasm", "ipynb", "rst", "adoc", "tex", "bib"]);
-// Last labels that are files next to a known file name and hosts everywhere else.
-const AMBIGUOUS_EXTENSIONS = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co"]);
+// (check the IANA list) goes to AMBIGUOUS_EXTENSIONS instead, and its usual file names to FILE_BASENAMES.
+const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "jsonc", "log", "mdx", "txt", "yml", "yaml", "bash", "zsh", "pyc", "go", "rb", "cpp",
+  "cxx", "hpp", "hxx", "cs", "kt", "kts", "hs", "ex", "exs", "vb", "hh", "el", "jl", "php", "swift", "scala", "lua", "vue", "svelte", "dylib", "conf", "cfg", "ini",
+  "toml", "sql", "psql", "pgdump", "ddl", "db", "sqlite", "sqlite3", "wal", "shm", "lock", "sock", "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "psd", "svg",
+  "html", "htm", "css", "scss", "sass", "less", "xml", "xsd", "xsl", "rss", "csv", "tsv", "tar", "gz", "tgz", "bz2", "xz", "zst", "rar", "7z", "bak", "env", "exe",
+  "dll", "bin", "min", "class", "jar", "war", "pak", "ps1", "psm1", "psd1", "bat", "cmd", "pem", "key", "crt", "csr", "cer", "tmp", "temp", "out", "err", "diff",
+  "patch", "service", "timer", "socket", "mount", "automount", "slice", "scope", "swap", "path", "backup", "dump", "sav", "old", "orig", "rej", "swp", "dat", "iso",
+  "img", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "uasset", "umap", "ucas", "utoc", "bson", "tfstate", "hcl", "j2", "tpl", "tmpl", "erb", "ejs", "hbs",
+  "sample", "template", "dist", "default", "defaults", "override", "production", "development", "staging", "snap", "trace", "dmp", "core", "mp3", "mp4", "webm", "wav",
+  "ogg", "woff", "woff2", "ttf", "otf", "eot", "whl", "gem", "rpm", "deb", "msi", "dmg", "apk", "ipa", "pkg", "nupkg", "gradle", "cmake", "proto", "graphql", "gql",
+  "wasm", "ipynb", "rst", "adoc", "tex", "bib"]);
+// Last labels that are also top-level domains (the file types among them: "pl", "rs", "md", "sh", "zip"...): files next to a
+// known file name or its stem, and hosts everywhere else.
+const AMBIGUOUS_EXTENSIONS = new Set(["ai", "app", "dev", "example", "local", "test", "info", "co", "md", "sh", "fish", "py", "pl", "pm", "rs", "cc", "so", "properties",
+  "pid", "zip", "map", "java", "target", "save", "data", "tf", "prod", "mov", "mk"]);
 const FILE_BASENAMES = new Set(["dockerfile", "makefile", "env", "config", "configuration", "settings", "appsettings", "application", "docker-compose", "compose",
   "package", "package-lock", "readme", "license", "changelog", "secrets", "database", "server", "game", "gameusersettings", "engine", "input", "launch", "nginx",
-  "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint", "prettier", "babel", "icon", "logo", "favicon", "image", "banner", "default", "user", "users", "app"]);
+  "caddyfile", "vite", "webpack", "tsconfig", "jest", "eslint", "prettier", "babel", "icon", "logo", "favicon", "image", "banner", "default", "user", "users", "app",
+  "main", "lib", "mod", "build", "index", "setup", "run", "start", "stop", "restart", "install", "uninstall", "update", "upgrade", "deploy", "entrypoint", "init", "boot",
+  "backup", "restore", "save", "saves", "world", "dump", "snapshot", "release", "test", "tests", "script", "bundle", "manifest", "contributing", "security", "notice", "authors"]);
 // A column or field path glued to "_" ("item.is_active") that is not a host: two labels in the data view.
 const FIELD_WORDS = new Set(["id", "is", "in", "to", "as", "at", "by", "no", "my", "it", "do", "so", "on", "or", "be", "we", "up", "us", "if", "of", "an", "am"]);
 // Game asset paths ("/Game/Items/Rifle.Rifle"): Package.Object, not host names. Data view only.
-const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/[^\\s\"'`<>|,;()\\[\\]{}]{0,1024}";
+const GAME_ASSET = "\\/(?:Game|Script|Engine)\\/(?![^\\s\"'`<>|,;()\\[\\]{}]*\\.\\.)[^\\s\"'`<>|,;()\\[\\]{}]{0,1024}";
 const HOSTNAME_OR_ASSET = new RegExp(`(${GAME_ASSET})|${HOSTNAME.source}`, "giu");
 // Third-party services the Console itself names or links to: not host details.
 // Only the data view keeps them; an adapter reply never does.
@@ -382,11 +392,23 @@ function isPublicHost(host) {
 
 const NOT_A_HOST_LAST = /^\p{L}{2,24}$/u;
 
+// The stem of a label is what comes before the first dash, underscore or digit
+// ("backup-2026-12-01" is "backup", "save_3" is "save", "web-01" is "web").
+const knownBasename = (label) => FILE_BASENAMES.has(label) || FILE_BASENAMES.has(label.split(/[-_0-9]/, 1)[0]);
+
 // A file name: a known extension, or a top-level-domain word next to a known file name.
 function fileShaped(labels) {
   const last = labels[labels.length - 1];
   if (FILE_EXTENSIONS.has(last)) return true;
-  return AMBIGUOUS_EXTENSIONS.has(last) && (FILE_BASENAMES.has(labels[0]) || FILE_BASENAMES.has(labels[labels.length - 2]));
+  return AMBIGUOUS_EXTENSIONS.has(last) && (knownBasename(labels[0]) || knownBasename(labels[labels.length - 2]));
+}
+
+// "v1.2.beta", "1.0.0.final": at least two numbers, then one release word. A single number in front
+// is a host ("163.com", "360.cn", "1688.com"), and so is any other last label.
+const RELEASE_WORDS = new Set(["alpha", "beta", "rc", "final", "snapshot", "stable", "preview", "nightly", "canary", "pre", "release", "ga"]);
+function versionShaped(labels) {
+  const numbers = labels.slice(0, -1);
+  return numbers.length >= 2 && numbers.every((label) => /^v?[0-9]{1,9}$/.test(label)) && RELEASE_WORDS.has(labels[labels.length - 1]);
 }
 
 function hostnameHidden(token, view, next) {
@@ -395,8 +417,7 @@ function hostnameHidden(token, view, next) {
   const labels = lower.split(".");
   const last = labels[labels.length - 1];
   if (!NOT_A_HOST_LAST.test(last) && !last.startsWith("xn--")) return false;
-  // "v1.2.beta", "1.0.0.final": numbers, then a word, is a version.
-  if (labels.slice(0, -1).every((label) => /^v?[0-9]{1,9}$/.test(label))) return false;
+  if (versionShaped(labels)) return false;
   // "p.character_name", "item.is_active": a field path that runs on into "_", not a host.
   if (view.identifiers && next === "_" && (labels.length <= 2 || FIELD_WORDS.has(last))) return false;
   return !fileShaped(labels);
@@ -515,7 +536,8 @@ const SEG_STOP = "\\s\"'`<>|,;()\\[\\]{}";
 const INNER_SEGMENT = `[^/\\\\\\n\\r"'\`<>|;()\\[\\]{}]{0,120}[^/\\\\${SEG_STOP}]`;
 const LAST_SEGMENT = `[^${SEG_STOP}]{0,1024}`;
 // Web paths of the console and game asset paths are not host paths (data view).
-const NOT_HOST_PATH = "(?!(?:api|assets|auth|static|addon-test-preview|Game|Script|Engine)(?:/|$))";
+// A game asset path with a ".." anywhere in it is not one: "/Game/../home/x" walks out of the game folder.
+const NOT_HOST_PATH = `(?!(?:api|assets|auth|static|addon-test-preview)(?:/|$))(?!(?:Game|Script|Engine)(?:/|$)(?![^${SEG_STOP}]*\\.\\.))`;
 // Roots that are host paths even as a single segment ("/dune", "/proc").
 const SINGLE_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage|dune|backup|backups|app|proc|sys|dev|bin|sbin|lib|lib64|boot|snap|nix|workspace|work|code|runtime|docker|games|steam|secrets|scripts";
 const POSIX_PATH = new RegExp(
