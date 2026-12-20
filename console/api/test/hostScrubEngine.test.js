@@ -312,6 +312,24 @@ test("long runs of every kind of character are scanned in bounded time, in both 
   }
 });
 
+// The game asset look-ahead is bounded: a long run of asset roots with no delimiter is not quadratic.
+test("a megabyte of game asset roots, with and without a parent segment, is scrubbed in time", () => {
+  const inputs = {
+    roots: "/Game/".repeat(1024 * 1024 / 6),
+    rootsParent: "/Game/a".repeat(1024 * 1024 / 7),
+    rootsThenParent: `${"/Game/".repeat(1024 * 1024 / 6 - 1)}/../x`,
+    scripts: "/Script/Engine".repeat(1024 * 1024 / 14)
+  };
+  for (const [name, input] of Object.entries(inputs)) {
+    for (const [view, run] of [["adapter", hideHostText], ["data", scrubHostText]]) {
+      const started = performance.now();
+      run(input);
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed < 3000, `${view} ${name}: ${Math.round(elapsed)} ms for ${input.length} characters`);
+    }
+  }
+});
+
 test("an Owner-actor mark is a symbol on the top-level object: not in the JSON, not copied by a spread, not forgeable from text", () => {
   const original = { ok: true, output: "10.0.0.5" };
   const body = markOwnerActor(original);
@@ -391,8 +409,14 @@ test("a word that is both a file type and a top-level domain hides a host, and s
     for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
   }
   for (const kept of ["main.rs", "lib.rs", "mod.rs", "build.rs", "run.sh", "install.sh", "start.sh", "setup.py", "main.py", "index.md", "README.md", "CHANGELOG.md",
-    "server.properties", "server.pid", "backup.zip", "backup-2026-12-01.zip", "save_3.zip", "world.save", "Main.java", "app.map", "bundle.map", "entrypoint.sh", "test.sh", "main.pl"]) {
+    "application.properties", "config.pid", "backup.zip", "backup-2026-12-01.zip", "save_3.zip", "world.save", "Main.java", "main.map", "bundle.map", "entrypoint.sh", "main.pl", "dockerfile.dev", "makefile.mk", "package.info", "env.example", "config.local"]) {
     for (const [view, out] of both(`see ${kept} ok`)) assert.equal(out, `see ${kept} ok`, `${view}: ${kept}`);
+  }
+  // A host-like first word is not a file name, and a name with three or more labels is a host
+  // whatever its first label is: only "name.ext" can be a file for a last label that is also a domain.
+  for (const hidden of ["server.local", "test.local", "app.example.dev", "game.example.pl", "build.corp.ai", "backup.nas.zip", "run.sh.example.pl", "user.example.app",
+    "server.dev", "game.pl", "user.md", "app.cc", "nginx.local"]) {
+    for (const [view, out] of both(`at ${hidden} up`)) assert.ok(!out.includes(hidden), `${view}: ${hidden} -> ${out}`);
   }
   // The stem is the part before a dash, underscore or digit; a host-like stem is not one.
   for (const hidden of ["web-01.zip", "nas2.sh", "mc_1.md"]) {
