@@ -95,7 +95,7 @@ test("a database error is withheld inside a successful response", options, async
       const response = await read(position, await as(tier));
       assert.equal(response.status, 200, `${tier}: ${response.text}`);
       assert.equal(response.body.error, GENERIC_ERROR_MESSAGE, `${tier}: ${response.text}`);
-      assert.equal(response.body.reason, "dune.actors transform composite columns were not available");
+      assert.equal(response.body.reason, "The actors table transform composite columns were not available");
     }
     const moderator = await as("moderator");
     const prefix = "Player marker transform query is unsupported by this schema: ";

@@ -6,6 +6,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 **Format:** HTTP Method | Route | Description | Parameters
 
+**Host details in responses:** command output (`stdout`, `stderr`, `exitCode`, the typed `data` parsed from them), task results, log downloads and streams, and exports are sent unchanged only to the Owner's browser session. For Admin, Moderator, Player, every API key and a request with no session, IP addresses are replaced by `[address hidden]`, e-mail addresses by `[email hidden]`, and host paths are cut to their last name, in every string and key of the body; the field names and the exit code are unchanged. For those callers `data.summary.serverIp` of `GET /api/server/status` is `null`, and `GET /api/backups` returns each backup as name, battlegroup id, created time, size and type with empty `stdout` and `stderr`. See [console-iam.md](../console-iam.md).
+
 ---
 
 ## Table of Contents

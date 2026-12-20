@@ -4032,7 +4032,7 @@ export async function playerPosition(db, id, { errorText = errorMessageOf } = {}
       where id = $1 and transform is not null`, [actorId]);
     return { capabilities: { position: true }, position: result.rows[0] || null };
   } catch (error) {
-    return { capabilities: { position: false }, reason: "dune.actors transform composite columns were not available", error: errorText(error) };
+    return { capabilities: { position: false }, reason: "The actors table transform composite columns were not available", error: errorText(error) };
   }
 }
 

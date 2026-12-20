@@ -288,6 +288,42 @@ background workers, task output), command output, log lines and routes not named
 above can still carry database or command text to these roles. Check a route
 before widening a moderator or player policy to include it.
 
+**Host details.** Many read routes return the output of the `dune` command as
+`stdout`, `stderr` and `exitCode`, next to the typed `data` parsed from it, and
+task results, log downloads and streams, and exports carry the same kind of
+text. Only the Owner's own session receives it unchanged. Admin, Moderator,
+Player, an API key (a scoped credential, not the Owner) and a request with no
+session receive every string (and every object key) of the body with IPv4 and
+IPv6 addresses replaced by `[address hidden]`, e-mail addresses by
+`[email hidden]`, and host paths (absolute, relative, Windows, home and the
+console's own directories) cut to their last name. Loopback and "any" addresses,
+the console's own web paths and game asset paths stay. This is deny by default:
+no field name decides whether a value is scrubbed, a value nested deeper than 24
+levels is replaced, and a missing session is treated as a non-Owner. The fields,
+their order and the exit code do not change, so the pages that parse `stdout`
+keep working. The replacement is applied where every JSON response is written
+(`console/api/src/hostDataView.js`), and the paths that write a body some other
+way (log download and stream, task stream, JSON and CSV attachments) call the
+same module; `test/responseChoke.test.js` fails for a new write that does not say
+which way it is covered.
+
+Two routes go one step further for Admin, Moderator and API keys. `GET
+/api/server/status` keeps the structured `data` and the text Home parses, but
+`data.summary.serverIp` is `null`. `GET /api/backups` lists each backup by name,
+battlegroup id, created time, size and type only, and `stdout` and `stderr` are
+empty: the page reads `rows`, and parses `stdout` only when there are none.
+
+In every response, for those same callers, the `config` object of `GET
+/api/setup/state` and `GET /api/settings` has neither `repoRoot` (the install
+directory) nor `host` (the address the console listens on), and a field named
+`repoRoot`, `installDir` or `installDirectory` is left out wherever it sits. Any
+other field that holds a host path, whatever it is called (`dir`, `file`, `root`,
+`path`, an `error` or `message` text), shows the file or directory name only,
+because the replacement works on the value and not on the field name: an error
+says which file could not be opened and not where it sits (character transfer
+settings `path`, the item catalogs, building unlocks, the user settings
+scripts).
+
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
 policy permits; tasks the console starts itself, such as a queued restart, are

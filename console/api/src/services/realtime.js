@@ -175,12 +175,14 @@ export function createRealtime({
     stream(req, res, { principal, allowPlayers, stillAllowed }) {
       if (baseError) {
         res.writeHead(baseError.status, withSecurityHeaders({ "content-type": "application/json; charset=utf-8" }));
+        // host-view: fixed (constant agent-URL error text)
         res.end(JSON.stringify({ available: false, error: baseError.message }));
         return;
       }
       const mine = open.get(principal) || 0;
       if (total >= maxStreams || mine >= maxStreamsPerPrincipal) {
         res.writeHead(429, withSecurityHeaders({ "content-type": "application/json; charset=utf-8", "retry-after": "30" }));
+        // host-view: fixed (constant text)
         res.end(JSON.stringify({ error: "Too many open Realtime Data streams. Close another viewer and try again." }));
         return;
       }
@@ -217,6 +219,7 @@ export function createRealtime({
 
       function send(text) {
         if (finished) return;
+        // host-view: public (game object positions, scoped by realtime.js)
         res.write(text);
         if (res.writableLength > MAX_BUFFERED_BYTES) finish(); // the client stopped reading
       }
@@ -258,6 +261,7 @@ export function createRealtime({
           response.resume();
           if (!res.headersSent) {
             res.writeHead(503, withSecurityHeaders({ "content-type": "application/json; charset=utf-8" }));
+            // host-view: fixed (constant text)
             res.end(JSON.stringify({ error: "Realtime Data is not available right now." }));
           }
           return finish();
@@ -289,6 +293,7 @@ export function createRealtime({
       upstream.on("error", () => {
         if (!res.headersSent) {
           res.writeHead(503, withSecurityHeaders({ "content-type": "application/json; charset=utf-8" }));
+          // host-view: fixed (constant text)
           res.end(JSON.stringify({ error: "Realtime Data is not available: the MapViewer3D position agent is not running on this host." }));
         }
         finish();

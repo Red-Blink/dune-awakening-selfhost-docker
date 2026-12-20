@@ -94,6 +94,7 @@ import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js
 import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
+import { backupListForSession, bodyForHostView, jsonTextForViewer, setHostRoots, setupConfigForViewer, sseFrameForViewer, textForViewer } from "./hostDataView.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
 import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
@@ -156,6 +157,7 @@ import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEna
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
+setHostRoots([config.repoRoot, config.generatedDir, config.secretsDir, config.staticDir, config.duneScript, config.spiceLocationsFile]);
 const consoleInstanceId = randomUUID();
 const privateNetwork = createPrivateNetwork(config, serverLocalIps);
 const consoleAccess = createConsoleAccess({
@@ -745,6 +747,7 @@ const server = createServer(async (req, res) => {
   req.trustedClientAddress = tlsClientAddress(req, config.repoRoot);
   if (req.trustedClientAddress === null) {
     res.writeHead(403, { "content-type": "application/json" });
+    // host-view: fixed (constant text)
     res.end(JSON.stringify({ error: "Invalid encrypted API forwarding identity." }));
     return;
   }
@@ -755,6 +758,7 @@ const server = createServer(async (req, res) => {
     const remoteIp = clientIpOf(req);
     if (!config.allowedIps.includes(remoteIp)) {
       res.writeHead(403, { "content-type": "application/json" });
+      // host-view: fixed (constant text)
       res.end(JSON.stringify({ error: "Access denied: IP not in ADMIN_ALLOWED_IPS" }));
       return;
     }
@@ -1774,7 +1778,7 @@ async function handleApi(req, res) {
     guardStream(req, res, action);
   }
 
-  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read") }));
+  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read"), session: req.authSession }));
   if (path === "/api/setup/preflight" && req.method === "POST") return json(res, 200, await preflight(config));
   if (path === "/api/setup/write-config" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/setup/save-token" && req.method === "POST") return saveToken(req, res);
@@ -3519,7 +3523,7 @@ async function handleApi(req, res) {
   }
 
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
-  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req)));
+  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req), { session: req.authSession }));
   if (path === "/api/i18n/translate" && req.method === "POST") return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
   if (path === "/api/i18n/key" && req.method === "POST") {
     if (!applyMutationRateLimit(req, res, "i18n.key")) return;
@@ -3984,6 +3988,7 @@ function addonContentRoute(req, res, path) {
     "x-frame-options": "SAMEORIGIN",
     "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; frame-ancestors 'self'; sandbox allow-scripts"
   }));
+  // host-view: static (installed addon files, no host output)
   createReadStream(target).pipe(res);
 }
 
@@ -4152,10 +4157,11 @@ async function safeCommandJson(res, operation, payload = {}) {
 }
 
 async function backupsListRoute(res) {
+  const session = res.req?.authSession;
   const currentBattlegroupId = readCurrentBattlegroupId(config) || "Unknown";
-  if (config.mockMode) return json(res, 200, { ...mockCommand("backupList"), currentBattlegroupId, rows: [] });
+  if (config.mockMode) return json(res, 200, backupListForSession(session, { ...mockCommand("backupList"), currentBattlegroupId, rows: [] }));
   const result = await runDune(config, buildDuneArgs("backupList"));
-  return json(res, 200, { operation: "backupList", stdout: result.stdout, stderr: result.stderr, exitCode: result.code, currentBattlegroupId, rows: enrichBackupRows(config, parseBackupListRows(result.stdout)) });
+  return json(res, 200, backupListForSession(session, { operation: "backupList", stdout: result.stdout, stderr: result.stderr, exitCode: result.code, currentBattlegroupId, rows: enrichBackupRows(config, parseBackupListRows(result.stdout)) }));
 }
 
 async function externalBackupImportRoute(req, res) {
@@ -4477,6 +4483,7 @@ async function sendSystemBackupArchive(req, res, name) {
       "content-length": statSync(archivePath).size,
       "content-disposition": `attachment; filename="${name.replace(/"/g, "")}"`
     }));
+    // host-view: binary (backup archive, exact grant required)
     createReadStream(archivePath).pipe(res);
     return;
   }
@@ -4491,6 +4498,7 @@ async function sendSystemBackupArchive(req, res, name) {
     "content-disposition": `attachment; filename="${name.replace(/"/g, "")}.tar"`
   }));
   for (const member of members) {
+    // host-view: binary (backup archive, exact grant required)
     res.write(createTarHeader(member.name, member.size));
     // The declared Content-Length was computed from stat(); if the file is not
     // the size it claimed, stop rather than finish a tar that does not match its
@@ -4498,11 +4506,14 @@ async function sendSystemBackupArchive(req, res, name) {
     let written = 0;
     const source = createReadStream(member.path);
     source.on("data", (chunk) => { written += chunk.length; });
+    // host-view: binary (backup archive, exact grant required)
     await pipeline(source, res, { end: false });
     if (written !== member.size) return res.destroy();
     const padding = tarPadding(member.size);
+    // host-view: binary (backup archive, exact grant required)
     if (padding) res.write(Buffer.alloc(padding, 0));
   }
+  // host-view: binary (backup archive, exact grant required)
   res.end(Buffer.alloc(TAR_TRAILER_BYTES, 0));
 }
 
@@ -4529,6 +4540,7 @@ async function backupDownloadRoute(req, res, backupName) {
   gzip.on("error", () => {});
   let currentSource = null;
   let outError = null;
+  // host-view: binary (backup archive, exact grant required)
   const outPromise = pipeline(gzip, res).catch((error) => {
     outError = error;
     if (currentSource && !currentSource.destroyed) currentSource.destroy(error);
@@ -4916,7 +4928,8 @@ function marketSeedPlanCsvDownloadRoute(req, res, url) {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${filename}"`
     }));
-    res.end(result.csv);
+    // host-view: scrubbed
+    res.end(textForViewer(req.authSession, result.csv));
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -5146,7 +5159,8 @@ async function databaseExport(req, res) {
     "content-type": "application/json; charset=utf-8",
     "content-disposition": "attachment; filename=\"query-export.json\""
   });
-  res.end(content);
+  // host-view: scrubbed
+  res.end(jsonTextForViewer(req.authSession, content));
 }
 
 async function databaseRowUpdate(req, res, path) {
@@ -6112,7 +6126,8 @@ async function exportJson(res, filename, fn) {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, "_")}"`
     });
-    res.end(JSON.stringify(data, null, 2));
+    // host-view: scrubbed
+    res.end(JSON.stringify(bodyForHostView(res.req?.authSession, data), null, 2));
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
     json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...publicMark(error) });
@@ -7653,7 +7668,8 @@ function writeJsonAttachment(res, data, filename) {
     "content-type": "application/json; charset=utf-8",
     "content-disposition": `attachment; filename="${filename}"`
   });
-  res.end(JSON.stringify(data));
+  // host-view: scrubbed
+  res.end(JSON.stringify(bodyForHostView(res.req?.authSession, data)));
 }
 
 async function blueprintExportRoute(req, res, path) {
@@ -8980,7 +8996,7 @@ async function blueprintBulkExportRoute(req, res) {
       let suffix = 2;
       while (usedNames.has(filename.toLowerCase())) filename = `${baseName}_${suffix++}.json`;
       usedNames.add(filename.toLowerCase());
-      entries.push({ name: filename, content: Buffer.from(`${JSON.stringify(data, null, 2)}\n`, "utf8") });
+      entries.push({ name: filename, content: Buffer.from(`${JSON.stringify(bodyForHostView(req.authSession, data), null, 2)}\n`, "utf8") });
     }
 
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/T/, "-").slice(0, 15);
@@ -8990,6 +9006,7 @@ async function blueprintBulkExportRoute(req, res) {
       "content-length": String(archive.length),
       "content-disposition": `attachment; filename="blueprints-${stamp}.zip"`
     }));
+    // host-view: scrubbed (entries built with bodyForHostView above)
     res.end(archive);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
@@ -9064,6 +9081,7 @@ async function sendBaseBackupFile(req, res, exporter, suffix, auditDetail) {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="${stem}_base-backup_${suffix}.json"`
     });
+    // host-view: verbatim (base backup file; must restore as exported; exact grant required)
     return res.end(text);
   } catch (error) {
     audit(config, req, "base-backups.export", { ...auditDetail, result: "failed", code: error?.code || "error" });
@@ -9301,6 +9319,7 @@ async function communityBlueprintPreviewRoute(res, path) {
       "content-type": preview.contentType,
       "x-content-type-options": "nosniff"
     }));
+    // host-view: public (preview image bytes)
     return res.end(preview.bytes);
   } catch (error) {
     return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded."), ...publicMark(error) });
@@ -9868,8 +9887,10 @@ function taskRoute(req, res, path) {
   if (!taskObj || !mayReadTask(req, taskObj)) return json(res, 404, { error: "Task not found" });
   if (parts[5] === "stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-    res.write(`data: ${JSON.stringify(publicTask(taskObj))}\n\n`);
-    const unsubscribe = tasks.subscribe(id, (data) => res.write(data));
+    // host-view: scrubbed
+    res.write(sseFrameForViewer(req.authSession, `data: ${JSON.stringify(publicTask(taskObj))}\n\n`));
+    // host-view: scrubbed
+    const unsubscribe = tasks.subscribe(id, (data) => res.write(sseFrameForViewer(req.authSession, data)));
     req.on("close", unsubscribe);
     return;
   }
@@ -9887,7 +9908,8 @@ async function logsRoute(req, res, path) {
         "content-type": "text/plain; charset=utf-8",
         "content-disposition": `attachment; filename="${filename}"`
       });
-      res.end(result.stdout || result.stderr || "");
+      // host-view: scrubbed
+      res.end(textForViewer(req.authSession, result.stdout || result.stderr || ""));
     } catch (error) {
       json(res, 500, { error: redact(error.stdout || error?.message || "Unexpected error.") });
     }
@@ -9905,11 +9927,13 @@ async function logsRoute(req, res, path) {
         captureOutput: false,
         signal: controller.signal,
         onLine: (line) => {
-          if (!res.destroyed) res.write(`data: ${JSON.stringify({ line })}\n\n`);
+          // host-view: scrubbed
+          if (!res.destroyed) res.write(`data: ${JSON.stringify({ line: textForViewer(req.authSession, line) })}\n\n`);
         }
       });
     } catch (error) {
-      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: errorTextForViewer(req.authSession, error) })}\n\n`);
+      // host-view: scrubbed
+      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: textForViewer(req.authSession, errorTextForViewer(req.authSession, error)) })}\n\n`);
     } finally {
       res.off("close", disconnected);
       if (!res.destroyed && !res.writableEnded) res.end();
@@ -9936,13 +9960,14 @@ function readLogs(service, options) {
   return runDockerLogs(service, options);
 }
 
-async function setupState(clientIp, { includeDiscordSettings = true } = {}) {
+async function setupState(clientIp, { includeDiscordSettings = true, session } = {}) {
   const env = existsSync(resolve(config.repoRoot, ".env"));
   const token = existsSync(resolve(config.secretsDir, "funcom-token.txt"));
   const battlegroup = existsSync(resolve(config.generatedDir, "battlegroup.env"));
   const initialized = await isInitializedStackPresent();
   return {
-    config: { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready },
+    // Below the Owner: no install directory and no bound host address (hostDataView.js).
+    config: setupConfigForViewer(session, { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready }),
     // The Discord sign-in settings (server, roles, owner allowlist) are settings
     // reads; setup:read alone does not include them.
     serverConfig: includeDiscordSettings
@@ -10740,6 +10765,7 @@ function oauthErrorPage(message, title = "Discord Could Not Connect") {
 // for this one caller.
 function html(res, status, body, headers = {}) {
   res.writeHead(status, withSecurityHeaders({ "content-type": "text/html; charset=utf-8", ...headers }));
+  // host-view: fixed (OAuth error page text built from constants)
   res.end(body);
 }
 
