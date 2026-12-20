@@ -6,7 +6,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import * as configModule from "../src/config.js";
-import * as hostView from "../src/hostDataView.js";
+
+// hostDataView.js exists only in the tree of the host view change.
+const hostView = await import("../src/hostDataView.js").catch(() => ({}));
 
 const raw = {
   appName: "Console", version: "v1.0.0", qaPreviewSha: "", staticDir: "/nonexistent-static-dir",

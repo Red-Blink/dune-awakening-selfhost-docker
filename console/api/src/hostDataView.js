@@ -59,13 +59,20 @@ export function bodyForHostView(session, body) {
   return scrubValue(body);
 }
 
-// The config object of the setup state for `session`: below the Owner it has
-// no install directory and no bound host address.
+// The config object of the setup state, the sign-in state and the settings for `session`. The
+// same table as publicConfigForSession in config.js (#1802), checked by one test that runs in both
+// trees (test/setupConfigTierContract.test.js): the Owner's own session, with its two-factor
+// setup session, gets all of it; Admin, Moderator and an API key get no install directory and no
+// bound host, and keep the ports Server Control draws; a Player, an unknown tier and a request
+// with no session get neither those nor the port numbers.
 export function setupConfigForViewer(session, config) {
   if (seesHostDetails(session) || !config || typeof config !== "object") return config;
-  const { repoRoot, host, ...rest } = config;
+  const { repoRoot, host, ...staff } = config;
   void repoRoot; void host;
-  return rest;
+  if (session?.apiKeyId || session?.tier === "admin" || session?.tier === "moderator") return staff;
+  const { port, ports, ...forPlayer } = staff;
+  void port; void ports;
+  return forPlayer;
 }
 
 // Plain text (a log download, a CSV, one log line of a stream).
