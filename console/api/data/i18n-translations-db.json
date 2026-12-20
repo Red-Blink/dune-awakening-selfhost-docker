@@ -110,6 +110,8 @@
     "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
     "Remove From Tailscale Account",
     "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
+    "Restart the Console to apply it. The Console is unavailable for about a minute while it restarts; game servers are not affected.",
+    "The Console must restart to apply it. The Console is unavailable for about a minute while it restarts; game servers are not affected.",
     "The restart banner is hidden. The change applies the next time the Console restarts; if it cannot be restarted from here, run dune console restart on the server.",
     "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
     "Remove Both",
