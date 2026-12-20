@@ -110,6 +110,9 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
     // follows (#1786) lets the owner choose Later, so two prompts in a row must not contradict.
     expect(confirmAction.mock.calls[0][0]).toMatch(/needs a Console restart/);
     expect(confirmAction.mock.calls[0][0]).not.toMatch(/will restart/);
+    // A restart alone does not end password sessions (they are persisted), so the text must not say everyone is signed out.
+    expect(confirmAction.mock.calls[0][0]).not.toMatch(/signed out/i);
+    expect(confirmAction.mock.calls[0][0]).toMatch(/unavailable for about a minute/);
     expect(mockPost).not.toHaveBeenCalledWith("/api/settings/discord-oauth/enable", expect.anything());
     expect(vi.mocked(restartConsoleAndReload)).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Enable Discord Sign In" })).not.toBeDisabled();
