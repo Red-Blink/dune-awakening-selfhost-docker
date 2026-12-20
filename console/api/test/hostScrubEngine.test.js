@@ -7,6 +7,7 @@ import {
   ADAPTER_VIEW, DATA_VIEW, HIDDEN, MAX_DEPTH, hideAddresses, hideHostDetails, hideHostText, hideHostValue,
   scrubHostText, scrubHostValue, scrubText, setHostRoots, markOwnerActor, isOwnerActorBody
 } from "../src/hostScrub.js";
+import * as engine from "../src/hostScrub.js";
 
 const DATA_MARK = "[address hidden]";
 const both = (text) => [["adapter", hideHostText(text)], ["data", scrubHostText(text)]];
@@ -339,4 +340,93 @@ test("a URL whose scheme names no network host keeps its first segment in the da
   assert.ok(!scrubHostText("see otpauth://totp/x?ip=203.0.113.9 now").includes("203.0.113.9"));
   assert.ok(!scrubHostText("http://canary-panel.internal:8080/admin").includes("canary-panel"));
   assert.ok(!scrubHostText("postgres://user:pw@db.internal:5432/dune").includes("db.internal"));
+});
+
+// ---- third review round: paths after a colon, host names by rule, leading characters, short forms -------------------
+
+test("a path after a colon is hidden: host:/path, user@host:/path, drive-less scp and mount forms", () => {
+  assert.equal(scrubHostText("mount 10.0.0.5:/export/dune now"), `mount ${DATA_MARK}:dune now`);
+  assert.equal(scrubHostText("copy root@srv.local:/opt/dune/backups now"), "copy [email hidden]:backups now");
+  absent("nas:/volume1/dune/saves", ["volume1", "/dune"]);
+  absent("10.0.0.5:/export/dune", ["/export", "export/dune"]);
+  assert.equal(hideHostText("mount 10.0.0.5:/export/dune now"), "mount <hidden>:<hidden> now");
+  assert.equal(hideHostText("copy root@srv.local:/opt/dune/backups now"), "copy <hidden>:<hidden> now");
+  // A time or a web path after a colon is not a host path.
+  assert.equal(scrubHostText("at 10:15 GET:/api/server/status"), "at 10:15 GET:/api/server/status");
+});
+
+test("the data view hides a dotted name by its last label: any country code, new gTLDs, and names under them", () => {
+  for (const hidden of ["play.example.de", "dune.example.co.uk", "shop.example.dev", "my.example.app", "x.example.me", "a.b.example.fr", "example.de",
+    "mysite.dev", "mysite.app", "example.me", "cdn.example.site", "xn--bcher-kva.example.com", "host.example.рф", "play.example.nl", "srv.example.com.au"]) {
+    assert.equal(scrubHostText(`at ${hidden} up`), `at ${DATA_MARK} up`, hidden);
+  }
+  // The stated tradeoff: file names, field paths, code names, two-label names ending in a word-like country code, and
+  // person names stay (they are not hosts often enough to hide).
+  for (const kept of ["log.txt", "backup.tar.gz", "player.id", "item.is_active", "config.name", "user.to", "john.doe", "Rifle.Rifle", "x.test.js", "a.b", "Class.method()",
+    "readme.md", "run.sh", "main.py", "lib.so", "v1.2.3", "ps.character_name"]) {
+    assert.equal(scrubHostText(`see ${kept} ok`), `see ${kept} ok`, kept);
+  }
+});
+
+test("a host name is hidden whole after a dot, a slash or an underscore, and with letters outside ASCII", () => {
+  const cases = {
+    "cert *.play.example.org ok": `cert *.${DATA_MARK} ok`,
+    "Domain=.example.com": `Domain=.${DATA_MARK}`,
+    "src //cdn.example.com ok": `src //${DATA_MARK} ok`,
+    "see my_host.example.com ok": `see ${DATA_MARK} ok`,
+    "see bücher.example.com ok": `see ${DATA_MARK} ok`,
+    "see _dmarc.example.com ok": `see ${DATA_MARK} ok`,
+    "see app.example.com_backup ok": `see ${DATA_MARK}_backup ok`
+  };
+  for (const [text, expected] of Object.entries(cases)) {
+    assert.equal(scrubHostText(text), expected, text);
+    for (const fragment of ["example", "bücher", "my_host", "cdn", "_dmarc"]) assert.ok(!hideHostText(text).includes(fragment), `adapter ${text} -> ${hideHostText(text)}`);
+  }
+});
+
+test("short address forms and a share without a scheme are hidden", () => {
+  assert.equal(hideHostText("ping 192.168.1 now"), "ping <hidden> now");
+  assert.equal(scrubHostText("ping 192.168.1 now"), `ping ${DATA_MARK} now`);
+  for (const text of ["gw 172.16.5 up", "gw 169.254.7 up", "version 192.168.1", "host 127.1 up", "bind 127.0.1 up"]) {
+    assert.ok(!hideHostText(text).match(/\d+\.\d+/), `adapter ${text} -> ${hideHostText(text)}`);
+  }
+  assert.equal(scrubHostText("host 127.1 up"), "host 127.1 up", "the data view keeps loopback");
+  // Numbers and versions that look similar stay.
+  for (const kept of ["took 127.5 ms", "v10.1.2", "10.1.2", "node 18.17.1", "Chrome/127.0.6533", "ratio 12.5", "1.2.3", "load 0.52 0.58 0.59"]) {
+    for (const [view, out] of both(kept)) assert.equal(out, kept, `${view}: ${kept}`);
+  }
+  assert.equal(scrubHostText("share //nas/share/dune now"), "share dune now");
+  assert.equal(hideHostText("share //nas/share/dune now"), "share <hidden> now");
+  assert.equal(scrubHostText("// a comment and http://x.example.com/y"), `// a comment and http://${DATA_MARK}/y`);
+  assert.equal(scrubHostText("see volumes/pg/data now"), "see data now");
+  assert.equal(hideHostText("see volumes/pg/data now"), "see <hidden> now");
+  absent("mounted pgdata/base/16384", ["pgdata/base"]);
+});
+
+test("a URL with a port in its authority is a network address whatever the scheme", () => {
+  for (const url of ["grpc://dune-host:50051", "grpcs://dune-host:50051/svc.Method", "imaps://mail-box:993", "custom://worker-3:9000/x"]) {
+    assert.ok(!scrubHostText(`call ${url} now`).includes("dune-host") && !scrubHostText(`call ${url} now`).includes("mail-box") && !scrubHostText(`call ${url} now`).includes("worker-3"), url);
+    assert.ok(!hideHostText(`call ${url} now`).includes("dune-host"), url);
+  }
+  assert.equal(scrubHostText("steam://run/12345"), "steam://run/12345");
+});
+
+test("a version label spares a four-part version, not an address with a large first part", () => {
+  for (const hidden of ["v203.0.113.9", "version 203.0.113.9", "release 198.51.100.4", "ver 100.2.3.4"]) {
+    absent(hidden, ["203.0.113.9", "198.51.100.4", "100.2.3.4"], "version label: ");
+  }
+  for (const kept of ["v1.2.3.4", "version 5.15.0.1", "release 4.5.6.7", "v99.1.2.3"]) {
+    for (const [view, out] of both(kept)) assert.equal(out, kept, `${view}: ${kept}`);
+  }
+});
+
+test("the Owner mark is private to the engine: no exported symbol, not read through the prototype", () => {
+  assert.equal("OWNER_ACTOR_VIEW" in engine, false);
+  const body = markOwnerActor({ ok: true });
+  assert.equal(isOwnerActorBody(Object.create(body)), false);
+  assert.equal(isOwnerActorBody(Object.setPrototypeOf({ ok: true }, body)), false);
+  assert.equal(isOwnerActorBody(markOwnerActor({ ok: true })), true);
+  assert.equal(Symbol.for("host-view: owner-actor") in Object.assign({}, body), false);
+  const registry = Object.defineProperty({ ok: true }, Symbol.for("host-view: owner-actor"), { value: true });
+  assert.equal(isOwnerActorBody(registry), false, "a symbol from the global registry is not the mark");
 });
