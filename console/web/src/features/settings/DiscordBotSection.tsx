@@ -941,7 +941,7 @@ function DiscordBotSectionContent() {
           title: "Disable Bot",
           // Two whole strings, not one built from parts, so each is its own translatable phrase.
           message: choice === "hosted"
-            ? "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. The bot stays in your Discord server until you remove it there: Server Settings, then Integrations."
+            ? "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations."
             : "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
           confirmLabel: "Disable",
           cancelLabel: "Cancel",
@@ -1309,7 +1309,7 @@ function DiscordBotSectionContent() {
               wrong, but hosted's step 1 has no picker to fall back on
               (see above), which is exactly why this can't stay gated on
               wizardStep > 1 alone. */}
-          {hostedDisabledNotice && <p className="muted" role="status">The bot is disabled on this console. This console has no way to tell the hosted bot service, and the bot is still in your Discord server. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.</p>}
+          {hostedDisabledNotice && <p className="muted" role="status">The bot is disabled on this console. This console has no way to tell the hosted bot service. If the bot was added to your Discord server, it is still there. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.</p>}
           {choice && !(wizardStep === 1 && choice === "self-hosted") && (
             <p className="settings-wizard-current-choice">
               <strong>{choice === "hosted" ? "Hosted Bot" : "Self Hosted"}</strong>{" "}
@@ -1477,7 +1477,7 @@ function DiscordBotSectionContent() {
             <PermissionGate action="settings:discord-bot-disable"><button className="danger" disabled={submitting || autoInvitePending} onClick={() => { void handleDisable(); }}>Disable Bot</button></PermissionGate>
           </div>
           {rolesSaved && <p className="muted" role="status">Roles saved.</p>}
-          {choice === "hosted" && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. The bot stays in your Discord server until you remove it there: Server Settings, then Integrations.</p>}
+          {choice === "hosted" && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}
           {choice === "hosted" && (
             <>
