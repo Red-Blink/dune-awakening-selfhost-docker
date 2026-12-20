@@ -1,0 +1,577 @@
+// Hiding host details in text and data: the one engine, used by every caller.
+//
+// Command output, log lines and response bodies carry things only the Owner may
+// see: network addresses and host names, paths, contact addresses and secrets.
+// This file finds them and replaces them. It is pure text in, text out (and
+// value in, value out); the callers decide who gets the raw text:
+//
+//   src/integrations/discord/infraView.js   the Discord adapter, by the actor's tier
+//   src/hostDataView.js                     every response body of the Console, by the session
+//
+// A caller picks a VIEW, which only chooses how a match is written (the marker,
+// a path cut to its last name or hidden whole) and a few exceptions that belong
+// to one surface (loopback addresses and the Console's own web paths stay in a
+// response body, nothing stays in an adapter reply). The rules are the same.
+//
+//   ADAPTER VIEW   hideAddresses, hideHostDetails, hideHostText, hideHostValue
+//   DATA VIEW      scrubHostText, scrubHostValue, setHostRoots
+//
+// What is found (every rule is pinned by test/hostScrubEngine.test.js):
+//   addresses   IPv4 in every written form (dotted decimal, leading zeros and
+//               octal, 0x hex, decimal and hex integers after "ip"/"host" or in a
+//               URL), with a /prefix; IPv6 in every form, with a zone id and a
+//               /prefix, found anywhere in a run of hex digits and colons.
+//   host names  dotted names, and the host of every URL (user and password,
+//               port and IPv6 brackets included); file:// URLs.
+//   contacts    e-mail addresses, found by walking out from each "@".
+//   paths       absolute, relative (./x, ../x, ~/x, a/b/c.log), home, Windows
+//               (with spaces), UNC, quoted, the Console's own directories.
+//   secrets     through redact().
+//
+// Design rules:
+//   - Deny by default for values: every string and every object key is scrubbed;
+//     a value nested deeper than MAX_DEPTH is replaced, not passed through;
+//     Buffers and typed arrays are decoded and scrubbed, not copied as numbers.
+//   - Explicit boundaries (look-behind and look-ahead on named classes), never \b.
+//   - Every quantifier is bounded and nothing re-scans a long run from each
+//     start, so a megabyte of one character is scanned once.
+//   - When unsure, hide: a false hide costs a few characters, a miss leaks. The
+//     exceptions (versions, clock times, ports, file names) are written out.
+//
+// This file is shared by two pull request stacks and must stay byte-identical in
+// both; test/hostScrubEngine.test.js is shared the same way.
+
+import { isIPv6 } from "node:net";
+import { redact } from "./redact.js";
+
+export const HIDDEN = "<hidden>";
+export const MAX_DEPTH = 24;
+
+const EMPTY = Object.freeze(new Set());
+
+export const ADAPTER_VIEW = Object.freeze({
+  name: "adapter",
+  address: HIDDEN,
+  email: HIDDEN,
+  path: HIDDEN,
+  depth: HIDDEN,
+  pathName: false,
+  strictPaths: true,
+  keepLoopback: false,
+  hostnames: "any",
+  publicHosts: false,
+  urlPort: "keep",
+  urlRest: "hide",
+  secrets: true,
+  dropFields: EMPTY
+});
+
+// The marker texts of the data view are read by pages and tests: do not change them.
+export const DATA_VIEW = Object.freeze({
+  name: "data",
+  address: "[address hidden]",
+  email: "[email hidden]",
+  path: "",
+  depth: "[hidden]",
+  pathName: true,
+  strictPaths: false,
+  keepLoopback: true,
+  hostnames: "known",
+  publicHosts: true,
+  urlPort: "hide",
+  urlRest: "keep",
+  secrets: true,
+  // Fields that only name where the console is installed: a caller below the
+  // Owner does not receive them at all, whatever the value.
+  dropFields: new Set(["repoRoot", "installDir", "installDirectory"])
+});
+
+// ---- small helpers ----------------------------------------------------------
+
+const isDigitCode = (code) => code >= 48 && code <= 57;
+const isHexCode = (code) => (code >= 48 && code <= 57) || (code >= 97 && code <= 102) || (code >= 65 && code <= 70);
+
+function lastName(path) {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  return trimmed.split(/[\\/]/).pop() || "";
+}
+
+const pathText = (path, view) => (view.pathName ? lastName(path) : view.path);
+
+// ---- registered directories --------------------------------------------------
+
+let installRoots = [];
+
+// The console's own directories are host paths whatever they are called. Called
+// once at start-up with the configured roots (absolute paths, any characters).
+export function setHostRoots(roots) {
+  installRoots = [...new Set((roots || [])
+    .filter((root) => typeof root === "string" && root.length > 3 && /^(?:\/|[A-Za-z]:[\\/])/.test(root))
+    .map((root) => root.replace(/[\\/]+$/, "")))]
+    .sort((a, b) => b.length - a.length);
+}
+
+// `root`, and what follows it up to the end of the path, replaced. Plain string
+// search, so a root with any characters in it is safe.
+function cutInstallRoot(text, root, view) {
+  let out = text;
+  let from = 0;
+  for (;;) {
+    const at = out.indexOf(root, from);
+    if (at < 0) return out;
+    const before = at === 0 ? "" : out[at - 1];
+    const after = out[at + root.length] ?? "";
+    if ((before && /[\w.~-]/.test(before)) || (after && /[\w-]/.test(after))) { from = at + root.length; continue; }
+    let end = at + root.length;
+    if (out[end] === "/" || out[end] === "\\") while (end < out.length && !/[\s"'`<>|,;()[\]{}]/.test(out[end])) end += 1;
+    const replacement = pathText(out.slice(at, end), view);
+    out = out.slice(0, at) + replacement + out.slice(end);
+    from = at + replacement.length;
+  }
+}
+
+// ---- IPv4 -------------------------------------------------------------------
+
+// Four dotted parts, each decimal (leading zeros are octal to a resolver), or 0x
+// hex; an optional /prefix. Look-around instead of \b, so an address glued to a
+// letter or an underscore is found; "1.2.3.4.5" and "2026.12.19" are not addresses.
+const PART = "(?:0[xX][0-9a-fA-F]{1,8}|[0-9]{1,10})";
+const IPV4 = new RegExp(`(?<![0-9.])${PART}(?:\\.${PART}){3}(?![0-9]|\\.[0-9])(?:/(?:3[0-2]|[12]?[0-9])(?![0-9]))?`, "g");
+// A whole address written as one number, only where the text says it is an address.
+const IPV4_INTEGER = /(?<![A-Za-z0-9_])(ip|addr|address|host|bind|listen|server)(\s{0,3}[:=]\s{0,3}|\s{1,3})(0[xX][0-9a-fA-F]{1,8}|[0-9]{8,10})(?![0-9A-Za-z.])/gi;
+// A version string reads like an address ("v1.2.3.4", "version 1.2.3.4"); only
+// those two spellings are exempt, and never an address in a private range.
+const VERSION_BEFORE = /(?:^|[^A-Za-z0-9])(?:[vV]|(?:version|ver|release)(?:\s|\s?[:=]\s?))$/i;
+
+// True when the text just before `offset` is a version label. A window that
+// starts inside a word never counts ("xversion 1.2.3.4" is not "version").
+function versionLabelBefore(whole, offset) {
+  const from = Math.max(0, offset - 16);
+  return VERSION_BEFORE.test((from === 0 ? "" : " ") + whole.slice(from, offset));
+}
+
+function partValue(part) {
+  if (/^0[xX]/.test(part)) return parseInt(part, 16);
+  if (/^0[0-7]+$/.test(part)) return parseInt(part, 8);
+  return parseInt(part, 10);
+}
+
+function ipv4Values(parts) {
+  const values = parts.map(partValue);
+  return values.every((value) => Number.isFinite(value) && value >= 0 && value <= 255) ? values : null;
+}
+
+function privateOrLocal(values) {
+  const [a, b] = values;
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+function ordinaryIpv4(values) {
+  return values[0] === 127 || values.every((value) => value === 0);
+}
+
+function scrubIpv4(text, view) {
+  if (!/[0-9]/.test(text)) return text;
+  let out = text.replace(IPV4, (match, offset, whole) => {
+    const slash = match.indexOf("/");
+    const parts = (slash < 0 ? match : match.slice(0, slash)).split(".");
+    // Up to three plain digits per part is always an address, even above 255
+    // (when unsure, hide); longer or hex parts must also be valid bytes.
+    const plain = parts.every((part) => /^[0-9]{1,3}$/.test(part));
+    const values = ipv4Values(parts);
+    if (!plain && !values) return match;
+    if (view.keepLoopback && values && ordinaryIpv4(values)) return match;
+    if (plain && slash < 0 && values && !privateOrLocal(values) && parts.every((part) => !/^0[0-9]/.test(part))
+      && versionLabelBefore(whole, offset)) return match;
+    return view.address;
+  });
+  if (/(?:ip|addr|address|host|bind|listen|server)/i.test(out)) {
+    out = out.replace(IPV4_INTEGER, (match, word, separator, number) => (partValue(number) <= 0xFFFFFFFF
+      ? `${word}${separator}${view.address}` : match));
+  }
+  return out;
+}
+
+// ---- IPv6 -------------------------------------------------------------------
+
+// `a.b.c.d` at text[i], one to three digits per part: its end, or -1.
+function ipv4TailEnd(text, i, limit) {
+  let j = i;
+  for (let part = 0; part < 4; part += 1) {
+    const start = j;
+    while (j < limit && j - start < 3 && isDigitCode(text.charCodeAt(j))) j += 1;
+    if (j === start) return -1;
+    if (part < 3) {
+      if (text[j] !== ".") return -1;
+      j += 1;
+    }
+  }
+  return j < limit && isDigitCode(text.charCodeAt(j)) ? -1 : j;
+}
+
+// The places an address that starts at `start` could end, in order: after each
+// group, after "::", after a dotted IPv4 tail. Nothing here decides validity;
+// node's own parser does that, on at most a few candidates per start.
+function ipv6Ends(text, start, limit) {
+  const ends = [];
+  let i = start;
+  let groups = 0;
+  let compressed = false;
+  if (text[i] === ":") {
+    if (text[i + 1] !== ":") return ends;
+    compressed = true;
+    i += 2;
+    ends.push(i);
+  }
+  for (;;) {
+    let j = i;
+    while (j < limit && j - i < 4 && isHexCode(text.charCodeAt(j))) j += 1;
+    if (j === i) break;
+    if (text[j] === ".") {
+      const tail = ipv4TailEnd(text, i, limit);
+      if (tail > 0) { ends.push(tail); break; }
+    }
+    groups += 1;
+    ends.push(j);
+    i = j;
+    if (groups >= 8 || j >= limit) break;
+    if (text[i] !== ":") break;
+    if (text[i + 1] === ":") {
+      if (compressed) break;
+      compressed = true;
+      i += 2;
+      ends.push(i);
+    } else {
+      i += 1;
+    }
+  }
+  return ends;
+}
+
+const ZONE = /^%[0-9A-Za-z._~-]{1,32}/;
+const IPV6_PREFIX = /^\/(?:12[0-8]|1[01][0-9]|[1-9]?[0-9])(?![0-9])/;
+
+// Every IPv6 address in `text`, wherever it sits: after a letter, a colon, a
+// dot, a bracket, in the middle of a run of hex digits. Each colon is tried as
+// the start of at most one candidate.
+function scrubIpv6(text, view) {
+  if (!text.includes(":")) return text;
+  let out = "";
+  let copied = 0;
+  let pos = 0;
+  const length = text.length;
+  while (pos < length) {
+    const colon = text.indexOf(":", pos);
+    if (colon < 0) break;
+    pos = colon + 1;
+    let start = colon;
+    while (start > copied && colon - start < 4 && isHexCode(text.charCodeAt(start - 1))) start -= 1;
+    if (text[start] === ":" && text[start + 1] !== ":") continue;
+    const limit = Math.min(length, start + 46);
+    const ends = ipv6Ends(text, start, limit);
+    for (let index = ends.length - 1; index >= 0; index -= 1) {
+      const candidate = text.slice(start, ends[index]);
+      if (candidate.length < 3 || !/[0-9]/.test(candidate) || !isIPv6(candidate)) continue;
+      let end = ends[index];
+      // "v6:2001:db8:..." read from the "6" is nine groups long: the address starts
+      // at the next colon, so a candidate the text carries on past is not one.
+      if (text[end] === ":" && isHexCode(text.charCodeAt(end + 1))) break;
+      const rest = text.slice(end, end + 40);
+      const zone = ZONE.exec(rest);
+      if (zone) end += zone[0].length;
+      const prefix = IPV6_PREFIX.exec(text.slice(end, end + 5));
+      if (prefix) end += prefix[0].length;
+      if (view.keepLoopback && (candidate === "::1" || candidate === "::") && end === ends[index]) { pos = end; break; }
+      out += text.slice(copied, start) + view.address;
+      copied = end;
+      pos = end;
+      break;
+    }
+  }
+  return copied === 0 ? text : out + text.slice(copied);
+}
+
+// ---- host names and URLs ------------------------------------------------------
+
+// A dotted host name (db.internal.example.com). File names and versions are not
+// host names: the last label must be letters and not a common file extension,
+// and a name followed by "@" is the local part of a contact address.
+const LABEL = "[a-z0-9-]{1,63}";
+const HOSTNAME = new RegExp(`(?<![\\w@./-])${LABEL}(?:\\.${LABEL}){1,10}(?![a-z0-9-])(?!@)`, "gi");
+const FILE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "log", "md", "txt", "yml", "yaml", "sh", "py", "go", "rb",
+  "so", "conf", "cfg", "ini", "toml", "sql", "db", "sqlite", "lock", "pid", "sock", "png", "jpg", "jpeg", "gif", "svg", "html", "css", "xml",
+  "csv", "tar", "gz", "zip", "tgz", "bak", "env", "exe", "dll", "bin", "map", "java", "class", "jar", "pak", "ps1", "bat", "cmd", "pem",
+  "key", "crt", "csr", "tmp", "out", "err", "diff", "patch", "service", "timer", "socket"]);
+// The data view hides a dotted name only when its last label is one of these: a
+// response body is full of dotted names that are not hosts ("player.id").
+const HOST_SUFFIXES = new Set(["com", "net", "org", "io", "gg", "co", "edu", "gov", "mil", "xyz", "cloud", "tech", "eu",
+  "local", "internal", "lan", "localdomain", "intranet", "corp", "invalid", "example", "localhost", "arpa"]);
+// Third-party services the Console itself names or links to: not host details.
+// Only the data view keeps them; an adapter reply never does.
+const PUBLIC_HOSTS = ["discord.com", "discordapp.com", "discord.gg", "github.com", "githubusercontent.com", "tailscale.com",
+  "steampowered.com", "steamcommunity.com", "funcom.com", "docker.com", "docker.io", "ghcr.io", "npmjs.com", "nodejs.org"];
+
+function isPublicHost(host) {
+  return PUBLIC_HOSTS.some((name) => host === name || host.endsWith(`.${name}`));
+}
+
+function hostnameHidden(token, view) {
+  const lower = token.toLowerCase();
+  if (view.publicHosts && isPublicHost(lower)) return false;
+  const last = lower.slice(lower.lastIndexOf(".") + 1);
+  if (view.hostnames === "known") return HOST_SUFFIXES.has(last);
+  return /^[a-z]{2,24}$/.test(last) && !FILE_EXTENSIONS.has(last);
+}
+
+function scrubHostnames(text, view) {
+  if (!text.includes(".")) return text;
+  return text.replace(HOSTNAME, (token) => (hostnameHidden(token, view) ? view.address : token));
+}
+
+// scheme://anything up to a space or quote.
+// A marker already written into the text belongs to the URL ("http://<hidden>").
+const URL_ANY = /(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{1,15}:\/\/(?:<hidden>|\[address hidden\]|[^\s"'`<>]){0,2048}/g;
+const MARKERS = new Set(["<hidden>", "[address hidden]"]);
+const URL_TRAILING = /[.,;:!?)\]}]+$/;
+
+// The authority of a URL: user and password, host, port.
+function splitAuthority(rest) {
+  const stop = rest.search(/[/?#]/);
+  const end = stop < 0 ? rest.length : stop;
+  const at = rest.slice(0, end).lastIndexOf("@");
+  const hostPort = rest.slice(at + 1, end);
+  let host = hostPort;
+  let port = "";
+  const bracket = /^\[[^\]]{0,64}\]/.exec(hostPort);
+  if (bracket) {
+    host = bracket[0];
+    port = hostPort.slice(host.length);
+  } else {
+    const colon = hostPort.lastIndexOf(":");
+    if (colon >= 0 && /^:[0-9]{0,5}$/.test(hostPort.slice(colon))) { host = hostPort.slice(0, colon); port = hostPort.slice(colon); }
+  }
+  return { host, port, userinfo: at >= 0, tail: rest.slice(end) };
+}
+
+function scrubUrl(url, view, steps) {
+  const separator = url.indexOf("://");
+  const scheme = url.slice(0, separator + 3);
+  const rest = url.slice(separator + 3);
+  if (steps.details && view.urlRest === "hide") return `${scheme}${view.address}`;
+  if (!steps.addresses) return url;
+  const { host, port, userinfo, tail } = splitAuthority(rest);
+  const secrets = steps.details && view.secrets;
+  if (host && !userinfo && ((view.publicHosts && isPublicHost(host.toLowerCase())) || MARKERS.has(host))) return secrets ? redact(url) : url;
+  // A file: URL names a path on the host: it is cut like any other path.
+  const file = scheme.toLowerCase() === "file://";
+  let keptTail = scrubPlain(tail, view, { details: file && steps.details, addresses: true });
+  if (secrets && !file) keptTail = redact(keptTail);
+  const keptPort = view.urlPort === "keep" ? port : "";
+  return `${scheme}${host || userinfo ? view.address : ""}${keptPort}${keptTail}`;
+}
+
+// ---- contact addresses ----------------------------------------------------------
+
+const EMAIL_LOCAL = /[\p{L}\p{N}._%+'=&*/!#$?^`{|}~-]/u;
+const EMAIL_DOMAIN = /[\p{L}\p{N}.-]/u;
+
+// E-mail addresses, found by walking out from each "@" (bounded, linear): Unicode
+// letters in the local part, a quoted local part, and a domain with no dot
+// ("user@localhost"). No pattern backtracks over a long run of word characters.
+function scrubEmails(text, view) {
+  if (!text.includes("@")) return text;
+  let out = "";
+  let copied = 0;
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf("@", from);
+    if (at < 0) break;
+    from = at + 1;
+    let right = at + 1;
+    while (right < text.length && right - at <= 255 && EMAIL_DOMAIN.test(text[right])) right += 1;
+    while (right > at + 1 && /[.-]/.test(text[right - 1])) right -= 1;
+    if (right === at + 1) continue;
+    let left = at;
+    if (text[at - 1] === '"') {
+      const open = text.lastIndexOf('"', at - 2);
+      if (open >= 0 && open >= copied && at - open <= 66 && !/[\r\n]/.test(text.slice(open, at))) left = open;
+    }
+    if (left === at) {
+      while (left > copied && at - left < 254 && EMAIL_LOCAL.test(text[left - 1])) left -= 1;
+      if (left === at) continue;
+    }
+    out += text.slice(copied, left) + view.email;
+    copied = right;
+    from = right;
+  }
+  return copied === 0 ? text : out + text.slice(copied);
+}
+
+// ---- paths ------------------------------------------------------------------------
+
+// Any absolute or relative path, without whitespace in its last segment. Segments
+// before the last may hold single spaces ("/home/my user/dune"), but never end
+// with one, so "see /home/x then /var/y" is two paths.
+const SEG_STOP = "\\s\"'`<>|,;()\\[\\]{}";
+const INNER_SEGMENT = `[^/\\\\\\n\\r"'\`<>|;()\\[\\]{}]{0,120}[^/\\\\${SEG_STOP}]`;
+const LAST_SEGMENT = `[^${SEG_STOP}]{0,1024}`;
+// Web paths of the console and game asset paths are not host paths (data view).
+const NOT_HOST_PATH = "(?!(?:api|assets|auth|static|addon-test-preview|Game|Script|Engine)(?:/|$))";
+// Roots that are host paths even as a single segment ("/dune", "/proc").
+const SINGLE_ROOTS = "home|root|opt|srv|var|mnt|media|data|tmp|usr|etc|run|Users|volume\\d*|storage|dune|backup|backups|app|proc|sys|dev|bin|sbin|lib|lib64|boot|snap|nix|workspace|work|code|runtime|docker|games|steam|secrets|scripts";
+const POSIX_PATH = new RegExp(
+  `(?<![\\w.~:/\\\\$%-])(?:/(?:${SINGLE_ROOTS})(?![\\w-])(?:/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})?|/${NOT_HOST_PATH}[^/\\\\${SEG_STOP}]{1,255}/(?:(?:${INNER_SEGMENT})/){0,64}${LAST_SEGMENT})`,
+  "g"
+);
+// Adapter replies: any "/x" is a host path, and a path continues across single
+// spaces while the next word itself holds a separator ("/home/a b/c/d" is one
+// path, "/tmp/x and more" is not). Never extended into a port row ("7777/udp").
+const STRICT_SEG = "(?:[^\\s\"'`<>|*?,;:()\\[\\]{}\\\\]|\\\\ )";
+const STRICT_CONTINUE = `(?: (?=[^\\s]{0,256}[\\/\\\\])(?!\\d{1,5}\\/(?:udp|tcp)\\b)${STRICT_SEG}{1,1024}){0,64}`;
+const STRICT_ABSOLUTE = new RegExp(`(?<![\\w/.~\\\\-])\\/(?!\\/)${STRICT_SEG}{1,1024}${STRICT_CONTINUE}`, "g");
+const STRICT_RELATIVE = new RegExp(`(?<![\\w/.~\\\\-])(?:\\.{1,2}|~[A-Za-z0-9._-]{0,32})\\/${STRICT_SEG}{1,1024}${STRICT_CONTINUE}`, "g");
+// "C:\Program Files\Dune\x" (spaces in the folders), "C:/Users/x".
+const WINDOWS_PATH = new RegExp(`(?<![\\w])[A-Za-z]:[\\\\/](?:(?:${INNER_SEGMENT})[\\\\/]){0,64}${LAST_SEGMENT}`, "g");
+// "..\x" and "~\x", and UNC "\\server\share\x".
+const WINDOWS_SEG = "[^\\s\"'`<>|*?,;:()\\[\\]{}]";
+const WINDOWS_RELATIVE = new RegExp(`(?<![\\w\\\\/])(?:\\.{1,2}|~)\\\\${WINDOWS_SEG}{1,1024}`, "g");
+const UNC_PATH = new RegExp(`(?<![\\w\\\\])\\\\\\\\${WINDOWS_SEG}{1,1024}`, "g");
+// "~/dune", "~user/x", "./runtime/x", "../x", and the stack's own relative layout.
+const RELATIVE_PATH = /(?<![\w./~:\\-])(?:~[A-Za-z0-9._-]{0,32}|\.{1,2})\/[^\s"'`<>|,;()[\]{}]{1,1024}|(?<![\w./~:\\-])(?:runtime|scripts|secrets|generated|backups?|config|logs?|data|console)\/[^\s"'`<>|,;()[\]{}]{1,1024}/g;
+// "relative/path/file.log": segments, then a file name with an extension.
+const FILE_PATH = /(?<![\w./~:\\-])[\w.-]{1,255}(?:\/[\w.-]{1,255}){1,64}\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/.-])/g;
+// A quoted path may hold spaces anywhere in it.
+const QUOTED_PATH = /(["'`])(?:\/|~\/|\.{1,2}[/\\]|[A-Za-z]:[\\/]|\\\\)[^"'`\n]{0,512}\1/g;
+
+function scrubPaths(text, view) {
+  if (!text.includes("/") && !text.includes("\\")) return text;
+  const sub = (path) => pathText(path, view);
+  let out = text;
+  // Adapter replies: a quoted path may hold spaces anywhere, and every "/x" is a path.
+  if (view.strictPaths) out = out.replace(QUOTED_PATH, (match) => `${match[0]}${pathText(match.slice(1, -1), view)}${match[0]}`);
+  out = out.replace(UNC_PATH, sub).replace(WINDOWS_PATH, sub).replace(WINDOWS_RELATIVE, sub);
+  if (view.strictPaths) out = out.replace(STRICT_RELATIVE, sub).replace(STRICT_ABSOLUTE, sub);
+  return out.replace(POSIX_PATH, sub).replace(RELATIVE_PATH, sub).replace(FILE_PATH, sub);
+}
+
+// ---- the pipeline -------------------------------------------------------------------
+
+// A text piece with no URL in it. IPv6 addresses first (a "/64" after one is
+// theirs, not a path), then directories, contact addresses and paths (a path is
+// cut whole before an address inside it is looked at), then host names and IPv4.
+function scrubPlain(text, view, steps) {
+  if (text === "") return text;
+  let out = text;
+  if (steps.addresses) out = scrubIpv6(out, view);
+  if (steps.details) {
+    if (view.secrets) out = redact(out);
+    if (installRoots.length) out = installRoots.reduce((acc, root) => cutInstallRoot(acc, root, view), out);
+    out = scrubEmails(out, view);
+    out = scrubPaths(out, view);
+  }
+  if (steps.addresses) {
+    out = scrubHostnames(out, view);
+    out = scrubIpv4(out, view);
+  }
+  return out;
+}
+
+// `steps` says what to do: { addresses, details }. URLs are cut out first and
+// written by scrubUrl, so a path rule never reads into a URL and a secret in a
+// query cannot cut the URL short.
+export function scrubText(text, view, steps = { addresses: true, details: true }) {
+  if (typeof text !== "string" || text === "") return text;
+  if (!text.includes("://")) return scrubPlain(text, view, steps);
+  let out = "";
+  let copied = 0;
+  for (const match of text.matchAll(URL_ANY)) {
+    const trailing = URL_TRAILING.exec(match[0]);
+    const url = trailing ? match[0].slice(0, trailing.index) : match[0];
+    out += scrubPlain(text.slice(copied, match.index), view, steps) + scrubUrl(url, view, steps);
+    copied = match.index + url.length;
+  }
+  return out + scrubPlain(text.slice(copied), view, steps);
+}
+
+// ---- values -----------------------------------------------------------------------------
+
+function bytesAsText(value) {
+  return value instanceof ArrayBuffer
+    ? Buffer.from(value).toString("utf8")
+    : Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString("utf8");
+}
+
+// Every string (and key) inside `value`, scrubbed. Arrays and objects are copied
+// only where something changed, so a cached body is never altered. Past
+// MAX_DEPTH the subtree is replaced. Buffers and typed arrays become scrubbed text.
+export function scrubValue(value, view, steps = { addresses: true, details: true }, depth = 0) {
+  if (typeof value === "string") return scrubText(value, view, steps);
+  if (!value || typeof value !== "object") return value;
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return scrubText(bytesAsText(value), view, steps);
+  if (depth >= MAX_DEPTH) return view.depth;
+  if (Array.isArray(value)) {
+    let copy = null;
+    value.forEach((item, index) => {
+      const next = scrubValue(item, view, steps, depth + 1);
+      if (next !== item) { copy ||= value.slice(); copy[index] = next; }
+    });
+    return copy || value;
+  }
+  if (typeof value.toJSON === "function") return scrubValue(value.toJSON(), view, steps, depth + 1);
+  const entries = Object.entries(value).filter(([key, item]) => !(view.dropFields.has(key) && typeof item === "string"));
+  const dropped = entries.length !== Object.keys(value).length;
+  const pairs = entries.map(([key, item]) => [scrubText(key, view, steps), scrubValue(item, view, steps, depth + 1)]);
+  if (!dropped && pairs.every(([key, item], index) => key === entries[index][0] && item === entries[index][1])) return value;
+  const copy = {};
+  for (const [key, item] of pairs) {
+    // Two keys that scrub to the same name must not overwrite each other, and a
+    // key called "__proto__" is data, not a prototype.
+    let target = key;
+    for (let n = 2; Object.hasOwn(copy, target); n += 1) target = `${key}#${n}`;
+    Object.defineProperty(copy, target, { value: item, enumerable: true, writable: true, configurable: true });
+  }
+  return copy;
+}
+
+// ---- the adapter's names ----------------------------------------------------------------------
+
+const ADDRESSES = Object.freeze({ addresses: true, details: false });
+const DETAILS = Object.freeze({ addresses: false, details: true });
+const BOTH = Object.freeze({ addresses: true, details: true });
+
+// IPv4, IPv6 in every written form, URL hosts (and any credentials in them) and
+// dotted host names. Ports, clock times, versions and file names are kept.
+export const hideAddresses = (text) => scrubText(String(text ?? ""), ADAPTER_VIEW, ADDRESSES);
+// Secrets (through redact), URLs (everything after the scheme), contact addresses
+// and paths (absolute, "./x", "../x", "~/x", drive letters, UNC, quoted paths).
+export const hideHostDetails = (text) => scrubText(String(text ?? ""), ADAPTER_VIEW, DETAILS);
+export const hideHostText = (text) => scrubText(String(text ?? ""), ADAPTER_VIEW, BOTH);
+export const hideHostValue = (value) => scrubValue(value, ADAPTER_VIEW, BOTH);
+
+// ---- the data view's names ------------------------------------------------------------------------
+
+export const scrubHostText = (text) => scrubText(text, DATA_VIEW, BOTH);
+export const scrubHostValue = (value) => scrubValue(value, DATA_VIEW, BOTH);
+
+// ---- the Owner's own view of an adapter reply ---------------------------------------------
+//
+// The response choke scrubs every body for everyone but the Owner's browser session, and an
+// adapter reply carries no session. A reply built for an Owner ACTOR is marked here by the one
+// place that knows the actor's tier (the adapter route handler); the choke passes a marked body
+// as it is. The mark is a symbol on the top-level object, so it is not part of the JSON text and
+// no client can send it: anything unmarked is scrubbed as a non-Owner body.
+export const OWNER_ACTOR_VIEW = Symbol.for("host-view: owner-actor");
+
+export function markOwnerActor(body) {
+  if (body === null || typeof body !== "object") return body;
+  // A marked shallow copy, never the object itself: a provider may hand out the same object to
+  // every caller, and a mark left on it would reach the next, lower-tier caller.
+  const marked = Array.isArray(body) ? [...body] : { ...body };
+  Object.defineProperty(marked, OWNER_ACTOR_VIEW, { value: true, enumerable: false, configurable: false });
+  return marked;
+}
+
+export function isOwnerActorBody(body) {
+  return body !== null && typeof body === "object" && body[OWNER_ACTOR_VIEW] === true;
+}
