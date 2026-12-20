@@ -571,6 +571,26 @@ function DiscordBotSectionContent() {
     return () => { stopped = true; window.clearInterval(interval); };
   }, [autoInviteStatus, wizardStep]);
 
+  // Forgets everything this page holds about one hosted connection attempt, so
+  // that the next one starts from "Connect Bot" with Continue locked. Without
+  // it a finished attempt's state outlives it: a connection that was confirmed
+  // keeps showing "Request sent" and an unlocked Continue after Disable Bot.
+  // keepGuard leaves the token-safety guard (autoInviteBlockUntil) as it is:
+  // "Start Again" resets this screen, but the request already sent can still
+  // complete (see the note under that button).
+  function resetHostedAttempt({ keepGuard = false }: { keepGuard?: boolean } = {}) {
+    persistConfirmationPoll(null);
+    if (!keepGuard) setAutoInviteBlockUntil(null);
+    setAutoInviteStatus("idle");
+    setAutoInviteReclaimed(false);
+    setAutoInviteFailureReason("");
+    setAutoInvitePopupBlockedUrl(null);
+    autoInvitePopupRef.current = null;
+    setConfirmationPollElapsedMs(0);
+    setAttemptEnded(null);
+    setConnectedViaAutoInvite(false);
+  }
+
   // The page's side of an attempt that ended without a confirmed connection.
   // The console has replaced the shared token and switched off an adapter that
   // only this setup had turned on; this reloads that state and sends the wizard
@@ -588,11 +608,7 @@ function DiscordBotSectionContent() {
   // side, not answered in time, or abandoned (the Discord window was closed).
   // notifyServer is for the ends the console cannot see by itself.
   async function endAttempt(outcome: EndedAttempt, { notifyServer }: { notifyServer: boolean }) {
-    persistConfirmationPoll(null);
-    setAutoInviteBlockUntil(null);
-    setAutoInviteStatus("idle");
-    setConnectedViaAutoInvite(false);
-    setAutoInvitePopupBlockedUrl(null);
+    resetHostedAttempt();
     // An end the console saw itself has already replaced the token; for one only the
     // page saw, what is said depends on what the console answers.
     let next: EndedNextStep = "replaced";
@@ -796,6 +812,10 @@ function DiscordBotSectionContent() {
     // bot for {name}" using a stale local value forever, with the Connect
     // button permanently hidden behind it.
     setConnectedGuildName(nextState.hostedBotConnectedGuildName || null);
+    // A connection the console no longer has (token regenerated, bot disabled,
+    // another tab) must not keep the "connected through Connect Bot" mark that
+    // unlocks Continue.
+    if (!nextState.hostedBotConnectedGuildName) setConnectedViaAutoInvite(false);
     // On a failed-attempt Retry, don't clobber role IDs the operator already
     // typed with the (still-disabled) server's stale values. Only a genuine
     // fresh mount-time load, or a refresh after a confirmed success, should
@@ -973,6 +993,18 @@ function DiscordBotSectionContent() {
       // genuinely starting over at the picker, even though the adapter
       // really is back to never-configured.
       updateChoice(null);
+      // Back to "never configured" means the hosted step too: the connection
+      // that was just disabled must not leave "Request sent", an unlocked
+      // Continue, a connected server or a later wizard step behind.
+      resetHostedAttempt();
+      setConnectedGuildName(null);
+      setOwnedGuilds(null);
+      setPickedGuild(null);
+      setBotInviteAcknowledged(false);
+      setBotInviteWindowClosed(false);
+      setRevealedToken(null);
+      setSharedTokenReplaced(false);
+      setWizardStep(1);
 
       await refresh();
     } catch (err) {
@@ -1150,7 +1182,7 @@ function DiscordBotSectionContent() {
               autoInviteBlockUntil (the token-safety guard) is deliberately
               NOT cleared here: that's a different concern, already covered
               by the note below. */}
-          <button type="button" onClick={() => { persistConfirmationPoll(null); setAutoInviteStatus("idle"); }}>Start Again</button>
+          <button type="button" onClick={() => resetHostedAttempt({ keepGuard: true })}>Start Again</button>
           {/* "Start Again" only resets this VISIBLE state. There is no way
               to cancel the request already staged on mentat's side, which
               can still complete if the owner confirms later. Token/role
@@ -1369,8 +1401,8 @@ function DiscordBotSectionContent() {
                   {" "}I've invited the bot to this Discord server
                 </label>
               )}
-              <button disabled={!(autoInviteStatus === "waiting-for-owner" || connectedViaAutoInvite || (connectedGuildName && botInviteAcknowledged))} onClick={() => setWizardStep(2)}>Continue</button>
-              {autoInviteStatus !== "waiting-for-owner" && !connectedGuildName && !silentEnabling && <p className="muted" role="status">Continue unlocks once the bot is connected above.</p>}
+              <button disabled={!(connectedViaAutoInvite || (connectedGuildName && botInviteAcknowledged))} onClick={() => setWizardStep(2)}>Continue</button>
+              {!connectedViaAutoInvite && !connectedGuildName && !silentEnabling && <p className="muted" role="status">Continue unlocks once the bot is connected above.</p>}
               {connectedGuildName && !connectedViaAutoInvite && !botInviteAcknowledged && <p className="muted" role="status">Continue unlocks once you confirm you've invited the bot.</p>}
             </div>
           )}
