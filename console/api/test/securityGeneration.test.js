@@ -78,21 +78,38 @@ test("a stored session cannot be moved to the current generation by editing the 
   assert.equal(boot({}).readSession(request(session)), null, "the stored MAC covers the generation");
 });
 
-test("bumping the generation ends every session but the acting one, which carries on", (t) => {
+test("bumping the generation ends every session but the acting one, which moves to a new id and cookie", (t) => {
   const { boot } = setup(t);
   const auth = boot();
   const actor = auth.makeSession();
   const other = auth.makeSession();
   const discord = auth.makeSession({ tier: "owner", userId: "example-user", username: "example" });
   const before = auth.securityGeneration();
-  const { generation, ended } = auth.bumpSecurityGeneration({ keepId: actor.id });
+  const { generation, ended, kept } = auth.bumpSecurityGeneration({ keepId: actor.id });
   assert.ok(generation > before);
   assert.deepEqual(ended.sort(), [other.id, discord.id].sort());
-  assert.ok(auth.readSession(request(actor)), "the session that made the change is not locked out");
+  assert.ok(kept && kept.id !== actor.id && kept.cookie !== actor.cookie, "a new session id and cookie are issued");
+  assert.equal(kept.oldId, actor.id);
+  assert.equal(auth.readSession(request(actor)), null, "the old cookie is dead");
+  const carried = auth.readSession(request(kept));
+  assert.ok(carried, "the session that made the change is not locked out");
+  assert.equal(carried.csrf, actor.csrf, "the open page keeps its csrf token");
   assert.equal(auth.readSession(request(other)), null);
   assert.equal(auth.readSession(request(discord)), null);
   // The kept session carries the new generation into the store; the next start ends it.
-  assert.equal(boot().readSession(request(actor)), null);
+  assert.equal(boot().readSession(request(kept)), null);
+});
+
+test("a persisted session is refused after a restart even when the clock steps backward", (t) => {
+  let clock = 1_900_000_000_000;
+  const { boot } = setup(t, { now: () => clock });
+  const first = boot();
+  const session = first.makeSession();
+  const firstGeneration = first.securityGeneration();
+  clock -= 30 * 24 * 3600 * 1000; // the host clock is set back a month
+  const second = boot();
+  assert.ok(second.securityGeneration() > firstGeneration, "the generation never goes backwards");
+  assert.equal(second.readSession(request(session)), null);
 });
 
 test("without a generation file sessions behave as before (unit-test configurations)", (t) => {

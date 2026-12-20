@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { api, auditLogPath, getFreePort, login, startConsole, stopProcess, waitForHealth } from "../test-support/consoleHarness.js";
+import { api, auditLogPath, cookieFrom, getFreePort, login, startConsole, stopProcess, waitForHealth } from "../test-support/consoleHarness.js";
 import { OWNER_PASSWORD, startDiscordConsole } from "../test-support/discordConsole.js";
 
 // #1787 through a real console: a restart, a host-side security change followed by a
@@ -59,7 +59,7 @@ test("a changed session secret file also refuses the old session", async (t) => 
   assert.equal(await isSignedIn(port, session.cookie), false);
 });
 
-test("disabling and re-enabling Discord sign-in ends the other password and Discord sessions but not the acting one", async (t) => {
+test("disabling and re-enabling Discord sign-in ends the other sessions and moves the acting one to a new session id", async (t) => {
   const d = await startDiscordConsole();
   t.after(() => d.stop());
   const port = Number(new URL(d.base).port);
@@ -71,16 +71,41 @@ test("disabling and re-enabling Discord sign-in ends the other password and Disc
 
   const disable = await d.post("/api/settings/discord-oauth/disable", { cookie: asCookie(acting), csrf: acting.csrf }, { currentPassword: OWNER_PASSWORD });
   assert.equal(disable.status, 200, await disable.clone().text());
-  assert.equal(await isSignedIn(port, acting.cookie), true, "the acting session is re-issued, not signed out");
+  const reissued = cookieFrom(disable);
+  assert.ok(reissued && reissued !== acting.cookie, "the response sets a new session cookie");
+  assert.equal(await isSignedIn(port, acting.cookie), false, "the old session id is dead");
+  assert.equal(await isSignedIn(port, reissued), true, "the acting session carries on under the new id");
   assert.equal(await isSignedIn(port, other.cookie), false, "another password session ends");
   assert.equal((await d.get("/api/auth/me", discord)).status, 401, "the Discord session ends");
 
   const second = await login(port, { password: OWNER_PASSWORD });
-  const enable = await d.post("/api/settings/discord-oauth/enable", { cookie: asCookie(acting), csrf: acting.csrf }, {});
+  const enable = await d.post("/api/settings/discord-oauth/enable", { cookie: `asc_session=${reissued}`, csrf: acting.csrf }, {});
   assert.equal(enable.status, 200, await enable.clone().text());
-  assert.equal(await isSignedIn(port, acting.cookie), true);
+  const again = cookieFrom(enable);
+  assert.ok(again && again !== reissued);
+  assert.equal(await isSignedIn(port, reissued), false);
+  assert.equal(await isSignedIn(port, again), true);
   assert.equal(await isSignedIn(port, second.cookie), false, "re-enabling ends the other sessions too");
 
-  const reasons = auditRows(d.tempDir).filter((r) => r.action === "auth.sessions.ended").map((r) => r.detail.reason);
+  const ended = auditRows(d.tempDir).filter((r) => r.action === "auth.sessions.ended");
+  const reasons = ended.map((r) => r.detail.reason);
   assert.ok(reasons.includes("discord_sign_in_disabled") && reasons.includes("discord_sign_in_enabled"), reasons.join());
+  assert.equal(reasons.filter((r) => r === "discord_sign_in_disabled").length, 1, "one bump per request");
+  assert.equal(reasons.filter((r) => r === "discord_sign_in_enabled").length, 1, "one bump per request");
+});
+
+test("a failed settings write after the bump leaves every session ended (fails closed, pinned)", async (t) => {
+  const d = await startDiscordConsole();
+  t.after(() => d.stop());
+  const port = Number(new URL(d.base).port);
+  const acting = await login(port, { password: OWNER_PASSWORD });
+  const other = await login(port, { password: OWNER_PASSWORD });
+  // The settings file cannot be written: .env is a directory.
+  mkdirSync(join(d.tempDir, ".env"));
+  const disable = await d.post("/api/settings/discord-oauth/disable", { cookie: `asc_session=${acting.cookie}`, csrf: acting.csrf }, { currentPassword: OWNER_PASSWORD });
+  assert.ok(disable.status >= 500, `the write failed: ${disable.status}`);
+  // The bump runs before the write, so everyone is signed out, the acting session included
+  // (its new cookie was never delivered because the request failed). Accepted: fails closed.
+  assert.equal(await isSignedIn(port, other.cookie), false);
+  assert.equal(await isSignedIn(port, acting.cookie), false);
 });
