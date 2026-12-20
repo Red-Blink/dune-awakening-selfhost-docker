@@ -104,11 +104,13 @@ require_compose() {
 }
 
 # Fails (exit 1) when a build other than the one just started answers the web port.
-# A Console that does not answer in time only warns: nothing is being served
+# $1 is 1 when the image was just rebuilt: then an answer that cannot confirm its build
+# is a failure too (an older build is still serving). Without a rebuild (reload) it only
+# warns. A Console that does not answer in time only warns: nothing is being served
 # silently, and a slow host should not turn a good restart into a failure.
 verify_answering_build() {
   local rc=0
-  console_verify_answering_build "$WEB_SERVICE" "$(web_console_port)" "$(detect_web_console_ip)" || rc=$?
+  console_verify_answering_build "$WEB_SERVICE" "$(web_console_port)" "$(detect_web_console_ip)" "${1:-0}" || rc=$?
   if [ "$rc" -eq 1 ]; then
     exit 1
   fi
@@ -137,7 +139,7 @@ restart_console() {
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
-  verify_answering_build
+  verify_answering_build 1
   current_image_id="$(docker image inspect --format '{{.Id}}' redblink-dune-docker-console:dev 2>/dev/null || true)"
   if [ -n "$previous_image_id" ] && [ "$previous_image_id" != "$current_image_id" ]; then
     docker image rm "$previous_image_id" >/dev/null 2>&1 || true
@@ -172,7 +174,7 @@ status_console() {
   require_compose
   docker ps -a --filter "name=^/${WEB_SERVICE}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
   others="$(console_other_containers "$WEB_SERVICE" "$(web_console_port)")" || { echo "Could not list containers to look for a leftover Console copy ('docker ps' failed)." >&2; others=""; }
-  printf '%s\n' "$others" | awk -F'|' 'NF >= 4 && $4 != "no" { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
+  printf '%s\n' "$others" | awk -F'|' 'NF >= 4 && ($4 != "no" || $2 == "running" || $2 == "restarting") { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
   print_url
 }
 

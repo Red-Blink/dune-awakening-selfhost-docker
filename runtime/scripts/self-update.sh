@@ -1461,9 +1461,10 @@ rebuild_web_console_now() {
   docker rm -f "$service" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$web_compose_project" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT_DIR" docker compose -f docker-compose.web.yml up -d --force-recreate "$service"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
-  # A mismatch fails the update only when the port is known; on the 8088 guess a
-  # foreign listener must not fail a good update (it only warns).
-  console_finish_verify "$service" "$verify_port" "$verify_known"
+  # The image was just rebuilt, so the answer must confirm the build (rebuilt flag 1): a
+  # mismatch or an answer without a match fails the update only when the port is known; on
+  # the 8088 guess a foreign listener must not fail a good update (it only warns).
+  console_finish_verify "$service" "$verify_port" "$verify_known" "" 1
 }
 
 reconcile_coriolis_coordinator_after_deploy() {

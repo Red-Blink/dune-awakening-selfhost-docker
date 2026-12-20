@@ -402,6 +402,11 @@ const oauthCallbackRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Inf
 // for a loop that tries to flood the pending-state table.
 const OAUTH_START_PER_MINUTE = 20;
 const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_START_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Each /api/health?build= answer hashes index.html and the route is unauthenticated, so one address gets this many
+// comparisons a minute (the restart script asks about once every two seconds for under two minutes). The build id is the
+// hash of the public index.html, so a match answer reveals nothing a visitor cannot compute; this only bounds the work.
+const HEALTH_BUILD_CHECKS_PER_MINUTE = 120;
+const healthBuildLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
 // AUTHENTICATED session: every requireFreshTier3Proof caller (password
 // rotation, recovery-code regeneration, TOTP enable/disable, Discord OAuth
@@ -1118,7 +1123,12 @@ async function handleApi(req, res) {
   if (path === "/api/health") {
     const expected = url.searchParams.get("build");
     const body = { ok: true, app: config.appName };
-    if (expected) body.match = expected.length <= 64 && expected === readConsoleBuildId(config.staticDir, config.version);
+    // Past the per-address bound the answer is the plain {ok:true}: liveness probes keep working, the comparison waits.
+    const healthKey = `health-build:${remoteIpOf(req) || "unknown"}`;
+    if (expected && healthBuildLimiter.check(healthKey).allowed) {
+      healthBuildLimiter.record(healthKey);
+      body.match = expected.length <= 64 && expected === readConsoleBuildId(config.staticDir, config.version);
+    }
     return json(res, 200, body);
   }
   if (path === "/api/auth/state") {
