@@ -118,6 +118,7 @@
     "The server owner denied the request on Discord.",
     "The server owner didn't respond in time.",
     "This console could not be told that the attempt ended, so it will end it by itself shortly. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
+    "This console could not be told that the attempt ended. It ends the attempt by itself within about 21 minutes of when it started, or at once if the Console restarts. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
     "This server's ownership changed on Discord since the request was sent.",
     "This setup was reset; there was no shared bot token to replace. The bot may already be in your Discord server: remove it there under Server Settings, Integrations if you don't want it. Select Connect Bot to try again.",
     "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
