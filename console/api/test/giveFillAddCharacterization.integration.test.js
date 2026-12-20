@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { fileURLToPath } from "node:url";
 import {
   addBaseContainerItem,
   fillItemToBaseContainer,
@@ -21,7 +20,8 @@ import { BUILDING_ACTOR, CHEST, REFINERY, withBaseContainerDatabase } from "../t
 // moved onto one shared implementation, so a difference between the two is a change of behaviour that the change has
 // to account for. Each record holds the answer (or the refusal) with row ids left out, and the rows the container
 // holds afterwards (template, stack size, slot, quality, per-unit volume, a hash of the stats).
-const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+// No repo root: these answers do not depend on a delete queue (the refusal tests cover that).
+const REPO_ROOT = "";
 const GOLDEN = new URL("./fixtures/giveFillAddCharacterization.json", import.meta.url);
 const CHEST_INVENTORY = CHEST * 10;
 const REFINERY_INVENTORY = REFINERY * 10;
@@ -49,6 +49,7 @@ const SCENARIOS = [
   { name: "item id given as itemId", set: { count: 45, volume: 0 }, req: { itemId: "ScrapMetal", itemVolume: 0.15, quantity: 5 } },
   { name: "room for two more rows only", set: { count: 4, volume: 0, residents: RESIDENTS }, req: { ...SCRAP, quantity: 1200 } },
   { name: "no slot left", set: { count: 2, volume: 0, residents: RESIDENTS }, req: { ...SCRAP, quantity: 5 } },
+  { name: "no slot left and an id that only a typed container takes", set: { count: 2, volume: 0, residents: RESIDENTS }, req: { templateId: "B1C4_Unique_Consumable", quantity: 1 } },
   { name: "no slot left and an id the catalog does not carry", set: { count: 2, volume: 0, residents: RESIDENTS }, req: { templateId: "TotallyUncataloguedTestItem", quantity: 1 } },
   { name: "no slot left and no catalogued volume in a volume-capped container", set: { count: 2, volume: 1000, residents: RESIDENTS }, req: { templateId: NO_VOLUME_ITEM, itemVolume: 0, quantity: 1 } },
   { name: "volume for 20 units left", set: { count: 45, volume: RESIDENT_VOLUME + 3, residents: RESIDENTS }, req: { ...SCRAP, quantity: 100 } },

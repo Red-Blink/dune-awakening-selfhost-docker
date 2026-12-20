@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   addBaseContainerItem,
   fillItemToBaseContainer,
@@ -21,7 +20,6 @@ import { BUILDING_ACTOR, ENTITY_ID, CHEST, withBaseContainerDatabase } from "../
 //     writes checked again inside the transaction. Every base-container write now does, and rolls back.
 //  2. A container that backs two inventories has no single destination. Give and Fill refuse it; Add used to pick the
 //     lower inventory id and write there.
-const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CHEST_INVENTORY = CHEST * 10;
 const TWO_INVENTORY_CHEST = CHEST + 30;
 const SCRAP = { templateId: "ScrapMetal", quantity: 5, itemVolume: 0.15 };
@@ -49,10 +47,10 @@ const allRows = async (pool) => Number((await pool.query("select count(*) as n f
 
 // The base-container writes: each takes the repo root last (Fill takes it first, as it always has).
 const WRITES = [
-  ["Give", (db, container, root) => giveItemToBaseContainer(db, BUILDING_ACTOR, container, SCRAP, root)],
-  ["Give several", (db, container, root) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, container, { items: [SCRAP] }, root)],
-  ["Fill", (db, container, root) => fillItemToBaseContainer(db, root, BUILDING_ACTOR, container, SCRAP)],
-  ["Add", (db, container, root) => addBaseContainerItem(db, BUILDING_ACTOR, container, { templateId: "ScrapMetal", quantity: 5 }, root)]
+  ["Give", (db, container, root, req = SCRAP) => giveItemToBaseContainer(db, BUILDING_ACTOR, container, req, root)],
+  ["Give several", (db, container, root, req = SCRAP) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, container, { items: [req] }, root)],
+  ["Fill", (db, container, root, req = SCRAP) => fillItemToBaseContainer(db, root, BUILDING_ACTOR, container, req)],
+  ["Add", (db, container, root, req = SCRAP) => addBaseContainerItem(db, BUILDING_ACTOR, container, { templateId: req.templateId, quantity: req.quantity }, root)]
 ];
 
 for (const [name, run] of WRITES) {
@@ -61,7 +59,7 @@ for (const [name, run] of WRITES) {
     await withDatabase(t, async (pool) => {
       queueBaseDelete(root, { baseId: BUILDING_ACTOR });
       const before = await allRows(pool);
-      await assert.rejects(() => run(pgTransactionalDb(pool), CHEST, root), /pending delete queued/);
+      await assert.rejects(() => run(pgTransactionalDb(pool), CHEST, root), (error) => /pending delete queued/.test(error.message) && error.conflict === true);
       assert.equal(await allRows(pool), before);
     });
   });
@@ -81,7 +79,7 @@ for (const [name, run] of WRITES) {
         }))
       };
       const before = await allRows(pool);
-      await assert.rejects(() => run(db, CHEST, root), /pending delete queued/);
+      await assert.rejects(() => run(db, CHEST, root), (error) => /pending delete queued/.test(error.message) && error.conflict === true);
       assert.equal(await allRows(pool), before, "the write was rolled back");
     });
   });
@@ -100,8 +98,22 @@ for (const [name, run] of WRITES) {
   test(`real PostgreSQL: base ${name} refuses a container that backs two inventories and writes nothing`, async (t) => {
     await withDatabase(t, async (pool) => {
       const before = await allRows(pool);
-      await assert.rejects(() => run(pgTransactionalDb(pool), TWO_INVENTORY_CHEST, REPO_ROOT), /separate inventories/);
+      await assert.rejects(() => run(pgTransactionalDb(pool), TWO_INVENTORY_CHEST, ""), /separate inventories/);
       assert.equal(await allRows(pool), before, "nothing was written to either inventory");
+    });
+  });
+}
+
+// The refusal comes before anything else the write would say: on a base with a delete queued, an item that is not on the
+// container's list is refused for the queued delete, not answered "not given" with ok.
+for (const [name, run] of WRITES.filter(([label]) => label !== "Give several")) {
+  test(`real PostgreSQL: base ${name} checks the queued delete before the container's item list`, async (t) => {
+    const root = isolatedRepoRoot(t);
+    await withDatabase(t, async (pool) => {
+      await pool.query("update dune.placeables set building_type = 'C4OreContainer_Placeable' where id = $1", [CHEST]);
+      queueBaseDelete(root, { baseId: BUILDING_ACTOR });
+      const off = (db, container, repoRoot) => run(db, container, repoRoot, { templateId: "SpiceSand", itemVolume: 0.15, quantity: 1 });
+      await assert.rejects(() => off(pgTransactionalDb(pool), CHEST, root), /pending delete queued/);
     });
   });
 }

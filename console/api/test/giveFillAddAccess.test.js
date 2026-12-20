@@ -31,6 +31,11 @@ test("each existing Give, Fill and Add route resolves to the action it always ha
 test("the shared implementation adds no action and no route", () => {
   const known = allKnownActions();
   assert.deepEqual([...known].filter((action) => /unified/.test(action)), [], "no unified-* action exists");
+  // The actions that let a principal put an item somewhere are exactly these; sharing the code adds none.
+  assert.deepEqual(
+    [...known].filter((action) => /^(bases|storage|players):(add-item|give-item|fill-item|mutate)/.test(action)).sort(),
+    ["bases:add-item", "bases:fill-item", "bases:give-item", "players:give-item", "storage:mutate"]
+  );
   // There is no Storage Fill route and no /api/give route on main; sharing the logic does not add either.
   assert.equal(readFileSync(new URL("../src/server.js", import.meta.url), "utf8").includes("storageFillItemRoute"), false, "no Storage fill-item route");
   assert.equal(readFileSync(new URL("../src/server.js", import.meta.url), "utf8").includes('path === "/api/give"'), false, "no /api/give route");
