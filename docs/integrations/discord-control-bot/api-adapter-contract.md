@@ -119,8 +119,8 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | Capability | Description | Minimum Tier |
 | --- | --- | --- |
 | `status:read` | Basic status | public |
-| `readiness:read` | Readiness checks, maintenance route | player |
-| `services:read` | Service list/status, `servers`, `ports`, `db`. Below owner, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden | player |
+| `readiness:read` | Readiness checks, maintenance route. Below owner, `maintenance` returns the check rows only (no host paths, addresses or contact lines) | player |
+| `services:read` | Service list/status, `servers`, `ports`, `db`. Below owner, `ports` returns ports, protocols and listening state only (no addresses) and `servers` and `db` have addresses hidden. Below owner, host paths, contact addresses and secrets are hidden in all three | player |
 | `population:read` | Population summary and online count | moderator |
 | `maps:read` | Map state and announcements | moderator |
 | `backups:read` | Backup list metadata | moderator |
@@ -129,7 +129,7 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | `players:lookup` | Read another player's inventory, storage or items by character name or player id (the `player` field), without being linked. Audited as `discord.player.lookup` | admin |
 | `guild:read` | Guild storage and search | moderator |
 | `player-link:write` | Link, verify and unlink | player |
-| `logs:read` | Capped, redacted service logs; diagnostic status | admin |
+| `logs:read` | Capped, redacted service logs; diagnostic status. Only the Owner sees the raw lines: Admin's reply has network addresses (IPv4, IPv6, URL hosts, host names), URLs, contact addresses, secrets and host paths replaced by `<hidden>` | admin |
 | `ops:activity:read`, `ops:combat:read`, `ops:resources:read`, `ops:economy:read`, `ops:inventory:read`, `ops:soc:read`, `ops:prometheus:read` | `ops/*` routes | admin |
 | `broadcast:send` | In-game broadcast (also needs `DUNE_DISCORD_WRITES_ENABLED`) | admin |
 
@@ -140,6 +140,10 @@ Defined in `console/api/src/integrations/discord/policy.js`.
 | public | Safe in public Discord channels. | High-level status, no internal topology. |
 | moderator | Safe for moderator/admin channels. | Population and operational metadata with sensitive values removed. |
 | admin | Safe only in admin channels or ephemeral admin responses. | Capped logs and diagnostics, always redacted. |
+
+## Host details below Owner
+
+Every route that returns host text (status, diagnostic status, readiness, services, population, maintenance, map-state, logs, servers, ports, db, announcements, backup list, soc, prometheus and the broadcast result) is scrubbed for the actor's tier by the one engine in `console/api/src/hostScrub.js`: below Owner, addresses (any form), host names, URLs, host paths, contact addresses and secrets are replaced by `<hidden>`, and `ports` is rebuilt from its allowlisted rows. The database-backed routes (`ops/*` rows, `players/*`, `guilds/*`) are not run through the host-name rule of that engine, because a character name such as `john.doe` is not a host name; the Console's response choke still hides addresses, paths and contact addresses in them for every caller below Owner. A successful reply to an Owner actor carries the explicit `host-view: owner-actor` mark that tells the Console's response choke to pass it unchanged; an unmarked reply, and every error, is scrubbed as a non-Owner body.
 
 ## Adapter Routes
 
@@ -228,7 +232,7 @@ Requirements:
 
 Purpose: map, sietch, and deep desert read-only state.
 
-Capability: `maps:read`.
+Capability: `maps:read`. Below owner the reply is rebuilt to map, mode and partition counts; the raw script text (host paths, addresses, host-memory figures) is owner only.
 
 ### `POST /api/integrations/discord/backups/list`
 

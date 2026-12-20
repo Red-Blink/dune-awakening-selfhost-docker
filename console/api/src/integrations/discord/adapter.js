@@ -173,7 +173,7 @@ export async function discordAdapterStatus({ config, actorPayload, diagnostic = 
     // loses addresses, host names and host details like every other raw view.
     const result = diagnostic
       ? scrubValueForTier(sanitizeDiscordValue(rawStatus), discordActorTier(actor, mapping))
-      : sanitizeDiscordPublicStatus(rawStatus);
+      : scrubValueForTier(sanitizeDiscordPublicStatus(rawStatus), discordActorTier(actor, mapping));
     audit(config, null, "discord.status", discordAuditEvent({
       actor,
       action: "discord.status",
@@ -234,7 +234,9 @@ async function discordAdapterReadOnlyOperation({ config, actorPayload, provider,
 
   try {
     const rawResult = typeof provider === "function" ? await provider() : {};
-    const result = sanitizeDiscordValue(rawResult);
+    // Readiness, services and population carry host text (addresses, host names, paths):
+    // below the Owner they go through the same tier scrubber as every other raw view.
+    const result = scrubValueForTier(sanitizeDiscordValue(rawResult), discordActorTier(actor, mapping));
     audit(config, null, action, discordAuditEvent({
       actor,
       action,
