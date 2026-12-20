@@ -451,14 +451,14 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
 
   // No fresh proof required -- re-enabling only restores an
   // existing login option, it can never strand the acting session.
-  // It still asks first (#1789): it restarts the Console and signs everyone
-  // out, so one stray click must not start it. After a good save the button
+  // It still asks first (#1789): it restarts the Console, which is unavailable
+  // for about a minute, so one stray click must not start it. After a good save the button
   // stays disarmed while the page waits for the restart and reloads; it is
   // armed again only on a failure or a timeout.
   async function enableDiscordOAuth() {
     // Says that a restart is needed, not that it happens at once: the restart window
     // that follows (#1786) lets the owner choose Later, so this must not promise it.
-    const confirmMessage = "Discord sign in will be turned back on. Applying it needs a Console restart, and everyone is signed out for about a minute while it restarts. Game servers are not affected.";
+    const confirmMessage = "Discord sign in will be turned back on. Applying it needs a Console restart, and the Console is unavailable for about a minute while it restarts. Game servers are not affected.";
     const confirmed = await confirmAction(confirmMessage, { title: "Enable Discord Sign In?", confirmLabel: "Enable" });
     if (!confirmed) return;
     setDiscordEnableSaving(true);
