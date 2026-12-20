@@ -4681,6 +4681,7 @@
     "XP Change",
     "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
     "Yes",
+    "You can turn on &ldquo;Require Discord 2FA For Owners And Admins&rdquo; under Discord → Discord Sign In → Edit Access to keep two-factor protection on your Discord login.",
     "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
     "You have the option to enter and use your own personal DeepL API key here if you own one. Otherwise, please leave this setting untouched — the console already includes a pre-populated 53-language database, automatic fallback translation, and Dune-Docker peer synchronization.",
     "You have unsaved Landsraad changes.",
