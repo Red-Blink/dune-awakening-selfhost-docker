@@ -121,3 +121,64 @@ test("eight bad passwords from one address do not stop a Discord sign-in, and a 
   const guess = await post(port, { password: OWNER_PASSWORD }, discord.cookie);
   assert.equal(guess.status, 429, "holding a Discord session does not bypass the password limit");
 });
+
+// #1824 review: a device bucket and the shared per-address bucket are separate. A known
+// browser's success must never relieve the address bucket, or the owner could keep a
+// stranger's lockout from ever tripping (or reset it for them).
+test("a known browser's success does not reset or relieve the shared per-address bucket", async (t) => {
+  const { port } = await plain(t);
+  const owner = await ownerSignsInOnce(port);
+  assert.equal((await strangerFails(port, 7)).status, 401, "seven strangers' failures are counted against the address");
+  assert.equal((await post(port, { password: PASSWORD }, owner.device)).status, 200, "the known browser signs in");
+  assert.equal((await post(port, { password: PASSWORD }, owner.device)).status, 200, "and again");
+  // One more stranger failure is the eighth for the address: it must trip now. Had the known
+  // browser's successes reset or relieved the address bucket, this would still be allowed.
+  assert.equal((await post(port, { password: "wrong-8" })).status, 401);
+  assert.equal((await post(port, { password: PASSWORD })).status, 429, "the address bucket tripped on its eighth failure");
+});
+
+test("a known browser's failures never count against the shared per-address bucket", async (t) => {
+  const { port } = await plain(t);
+  const owner = await ownerSignsInOnce(port);
+  for (let i = 0; i < 7; i += 1) assert.equal((await post(port, { password: `wrong-${i}` }, owner.device)).status, 401);
+  assert.equal((await post(port, { password: PASSWORD })).status, 200, "a stranger is not blocked by the device's failures");
+});
+
+test("a stolen known-browser cookie yields at most its own eight failures per window, and nothing more from other buckets", async (t) => {
+  const { port } = await plain(t);
+  const owner = await ownerSignsInOnce(port);
+  const stolen = owner.device; // the attacker holds the cookie but not the password
+  let accepted = 0;
+  let blockedAt = 0;
+  for (let i = 0; i < 20; i += 1) {
+    const res = await post(port, { password: `guess-${i}` }, stolen);
+    if (res.status === 401) accepted += 1; else if (res.status === 429 && !blockedAt) blockedAt = i + 1;
+  }
+  assert.equal(accepted, 8, "eight guesses and no more per 15 minutes");
+  assert.equal(blockedAt, 9, "blocked from the ninth");
+  assert.equal((await post(port, { password: PASSWORD }, stolen)).status, 429, "even the right password is refused for the blocked cookie");
+  // Another browser (its own bucket) and the address bucket are untouched by the stolen cookie's failures.
+  assert.equal((await post(port, { password: PASSWORD })).status, 200);
+});
+
+test("a restart retires every known-browser cookie: the old one no longer sits outside a lockout", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "shared-address-restart-"));
+  const port = await getFreePort();
+  let proc = startConsole(port, dir, { ADMIN_PASSWORD: PASSWORD });
+  t.after(async () => { await stopProcess(proc.child); rmSync(dir, { recursive: true, force: true }); });
+  await waitForHealth(port, 20000, proc.logs);
+  const owner = await ownerSignsInOnce(port);
+  await stopProcess(proc.child);
+  proc = startConsole(port, dir, { ADMIN_PASSWORD: PASSWORD });
+  await waitForHealth(port, 20000, proc.logs);
+  assert.equal((await strangerFails(port, 9)).status, 429);
+  assert.equal((await post(port, { password: PASSWORD }, owner.device)).status, 429, "the cookie from before the restart is not a known browser any more");
+});
+
+test("the known-browser cookie lasts 30 days and is only Secure when the console uses secure cookies", async (t) => {
+  const { port } = await plain(t);
+  const owner = await ownerSignsInOnce(port);
+  const cookie = owner.setCookie.find((c) => c.startsWith("asc_device="));
+  assert.match(cookie, /Max-Age=2592000(;|$)/);
+  assert.doesNotMatch(cookie, /Secure/, "the test console runs with secure cookies off");
+});
