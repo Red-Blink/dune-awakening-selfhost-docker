@@ -336,14 +336,6 @@ function DiscordBotSectionContent() {
   const [oauthConfigured, setOAuthConfigured] = useState(false);
   const [oauthSaving, setOAuthSaving] = useState(false);
   const [oauthSaveResult, setOAuthSaveResult] = useState("");
-  // "Add bot to Discord" is step 1, ahead of role config and the restart,
-  // but registering a guild with mentat requires the console's own adapter
-  // token to already exist (tokenConfigured). Picking "Hosted bot" silently
-  // mints that token in the background (enable() does this without
-  // restarting). This just gates step 1's Discord-connection UI behind that
-  // finishing, instead of asking the operator to click a separate "Enable"
-  // first.
-  const [silentEnabling, setSilentEnabling] = useState(false);
   // The fully-automated auto-invite flow, shipped ALONGSIDE
   // renderHostedBotConnection() below (the manual registration flow with its
   // own independent Discord Application).
@@ -724,60 +716,30 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Picking a choice on the wizard's first step records it and, for
-  // self-hosted, advances straight to role config. The choice buttons in
-  // the ongoing-management view (phase === "enabled") use plain
-  // updateChoice() instead, since that view isn't part of the step-1..3
-  // wizard at all.
+  // Picking a choice on the wizard's first step advances self-hosted straight to
+  // role config, and records that choice on the console.
+  // The choice buttons in the ongoing-management view (phase === "enabled")
+  // use plain updateChoice() instead, since that view isn't part of the
+  // step-1..3 wizard at all.
   //
   // "Hosted bot" STAYS on step 1: step 1's own content switches from the
   // picker to "Add bot to Discord" (see the render below), giving the step
-  // order add bot -> configure roles -> restart. Persists deploymentChoice
-  // server-side immediately (the hosted-bot OAuth routes' gate needs it)
-  // and silently mints the adapter token in the background (Register
-  // needs tokenConfigured; see enable()'s own comment for why this
-  // doesn't trigger a restart) so every button in step 1's Discord-connect
-  // flow is immediately usable, with no separate "Enable" click first.
+  // order add bot -> configure roles -> restart. Picking it writes nothing on
+  // the console. The adapter is enabled, and its token minted and shared, when
+  // a connection is started (Connect Bot on the server, and Register for the
+  // Manual Connection) and put back if that attempt ends without a confirmed
+  // connection; so picking Hosted Bot and leaving the page changes nothing. The
+  // Manual Connection's own Authorize records the choice before it leaves for
+  // Discord (handleConnectToHostedBot), since its OAuth routes check it.
   async function chooseAndAdvance(value: Choice) {
     updateChoice(value);
-    if (value === "self-hosted") {
-      setWizardStep(2);
-    }
     setError("");
+    if (value !== "self-hosted") return;
+    setWizardStep(2);
     try {
-      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted"));
-      if (value === "hosted" && !state?.tokenConfigured) {
-        setSilentEnabling(true);
-        // Deliberately does NOT call setRevealedToken(): that would surface
-        // the full "copy this now, it will never be shown again"
-        // one-time-secret banner the instant the operator clicked a picker
-        // button, alarming and unexplained, with none of the self-hosted
-        // path's own handoff panel telling them why. The hosted path never
-        // needs the operator to manually handle this token at all (mentat's
-        // own registration call forwards it server-side), so it is
-        // discarded here rather than revealed, unlike every other mint in
-        // this file.
-        await discordAdapterSettingsApi.enable({
-          playerRoleIds: "",
-          moderatorRoleIds: "",
-          adminRoleIds: "",
-          deploymentChoice: "hosted"
-        });
-        // Deliberately NOT calling refresh() here. The server genuinely
-        // does report enabled: true now, and refresh() unconditionally
-        // sets phase to match (see its own comment below), which would
-        // drop straight to the post-setup management view before the
-        // operator has even seen step 1's "Add bot to Discord" content.
-        // Patch just the one field this step actually needs. The rest
-        // of the wizard's state (oauthConfigured, connectedGuildName,
-        // ownedGuilds) already came from the real mount-time refresh()
-        // and this silent enable doesn't touch any of it.
-        setState((prev) => (prev ? { ...prev, enabled: true, tokenConfigured: true } : prev));
-      }
+      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice("self-hosted"));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSilentEnabling(false);
     }
   }
 
@@ -1114,6 +1076,15 @@ function DiscordBotSectionContent() {
       });
       setConfirmRequest(null);
       if (outcome !== "confirm") return;
+      // The OAuth routes the next page loads check the saved choice, and picking
+      // Hosted Bot no longer saves it. Only the choice is written here: the
+      // adapter is enabled when the registration is made.
+      try {
+        noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice("hosted"));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        return;
+      }
       window.location.href = discordHostedBotApi.startOAuthUrl();
     } finally {
       setSubmitting(false);
@@ -1340,9 +1311,8 @@ function DiscordBotSectionContent() {
               3) restart. Step 1's own content depends on `choice`, not just
               `wizardStep`: nothing picked yet shows the picker; "Hosted
               bot" stays on step 1 and switches to the Discord-connection
-              flow (chooseAndAdvance() above silently mints the adapter
-              token in the background so every button here works
-              immediately); "Self Hosted" has no bot to invite, so it
+              flow (nothing is written on the console until a connection is
+              started, see chooseAndAdvance() above); "Self Hosted" has no bot to invite, so it
               advances straight to step 2. */}
           {wizardStep === 1 && choice !== "hosted" && (
             <div className="settings-wizard-step">
@@ -1354,10 +1324,7 @@ function DiscordBotSectionContent() {
           {wizardStep === 1 && choice === "hosted" && (
             <div className="settings-wizard-step">
               <p>Add bot to Discord</p>
-              {silentEnabling ? (
-                <p className="muted">Setting up your console's connection…</p>
-              ) : (
-                <>
+              <>
                   {/* The auto-invite flow covers bot-install + ownership
                       verification in a single Discord consent screen. */}
                   <p className="muted">Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.</p>
@@ -1378,8 +1345,7 @@ function DiscordBotSectionContent() {
                     {renderHostedBotConnection()}
                   </details>
                   )}
-                </>
-              )}
+              </>
               {/* "Add to Discord" and "Authorize"/Register are fully
                   independent -- an operator could register a guild without
                   ever inviting the bot to it, finish this wizard, and end
@@ -1402,7 +1368,7 @@ function DiscordBotSectionContent() {
                 </label>
               )}
               <button disabled={!(connectedViaAutoInvite || (connectedGuildName && botInviteAcknowledged))} onClick={() => setWizardStep(2)}>Continue</button>
-              {!connectedViaAutoInvite && !connectedGuildName && !silentEnabling && <p className="muted" role="status">Continue unlocks once the bot is connected above.</p>}
+              {!connectedViaAutoInvite && !connectedGuildName && <p className="muted" role="status">Continue unlocks once the bot is connected above.</p>}
               {connectedGuildName && !connectedViaAutoInvite && !botInviteAcknowledged && <p className="muted" role="status">Continue unlocks once you confirm you've invited the bot.</p>}
             </div>
           )}
@@ -1429,8 +1395,8 @@ function DiscordBotSectionContent() {
               {/* This step is worded differently from the self-hosted
                   path's "Enable Bot" below; the copy explains why, so the
                   asymmetry doesn't read as inconsistency rather than the
-                  deliberate difference it is (the adapter was already
-                  silently enabled back in step 1). */}
+                  deliberate difference it is (the adapter was enabled when
+                  the connection in step 1 was made). */}
               <p className="muted">Your bot is connected. Save these role permissions to finish setup.</p>
               <div className="action-row">
               <button onClick={() => setWizardStep(2)}>Back</button>
