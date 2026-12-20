@@ -1377,7 +1377,12 @@ async function handleApi(req, res) {
     const enrollSession = auth.readSession(req);
     if (enrollSession && SETUP_SCOPES.has(enrollSession.scope)) {
       if (!ENROLL_ALLOWED.has(path)) {
-        return json(res, 403, { enrollmentRequired: true, error: "Finish setting up two-factor authentication before using the console." });
+        const enrollmentMessage = "Finish setting up two-factor authentication before using the console.";
+        // A browser navigation (for example a stale Discord sign-in return opened from history while
+        // a re-setup is open) gets a readable page, not raw JSON; a script request keeps the JSON.
+        // The answer depends on Accept, so a shared cache must key on it.
+        if (acceptsHtmlPage(req)) return html(res, 403, oauthErrorPage(enrollmentMessage, "Finish Two-Factor Setup"), { vary: "Accept" });
+        return json(res, 403, { enrollmentRequired: true, error: enrollmentMessage }, { vary: "Accept, Accept-Encoding" });
       }
     }
   }
@@ -9982,6 +9987,22 @@ function requireEnrollmentSession(req, res) {
 function oauthRedirect(res, location) {
   res.writeHead(303, withSecurityHeaders({ location }));
   res.end();
+}
+
+// True for a browser navigation: the request names text/html with a quality above zero and does not
+// rank JSON ahead of it. `text/html;q=0` means "not acceptable", so it is not a page request.
+// fetch() and curl send */* or application/json and so keep getting JSON.
+function acceptsHtmlPage(req) {
+  const entries = String(req.headers?.accept || "").split(",").map((part, index) => {
+    const [type, ...params] = part.trim().split(";").map((piece) => piece.trim());
+    const q = params.map((p) => /^q\s*=\s*([0-9.]+)$/i.exec(p)).find(Boolean);
+    const quality = q ? Number(q[1]) : 1;
+    return { type: type.toLowerCase(), quality: Number.isFinite(quality) ? quality : 1, index };
+  });
+  const html = entries.find((entry) => entry.type === "text/html" && entry.quality > 0);
+  if (!html) return false;
+  const json = entries.find((entry) => entry.type === "application/json" && entry.quality > 0);
+  return !json || html.quality > json.quality || (html.quality === json.quality && html.index < json.index);
 }
 
 // The callback is reached by a top-level browser navigation (Discord
