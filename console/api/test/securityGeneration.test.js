@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuth } from "../src/auth.js";
@@ -119,4 +119,41 @@ test("without a generation file sessions behave as before (unit-test configurati
   const session = first.makeSession();
   assert.ok(createAuth(plain).readSession(request(session)));
   assert.equal(existsSync(config.securityGenerationFile), false);
+});
+
+test("the stored fingerprint is salted: the same settings in two files do not give the same value, so it is no offline guessing oracle for the admin password", (t) => {
+  const first = setup(t, { sessionSecret: "" });
+  const second = setup(t, { sessionSecret: "" });
+  first.boot();
+  second.boot();
+  const a = JSON.parse(readFileSync(first.config.securityGenerationFile, "utf8"));
+  const b = JSON.parse(readFileSync(second.config.securityGenerationFile, "utf8"));
+  assert.ok(a.fingerprint && b.fingerprint);
+  assert.notEqual(a.fingerprint, b.fingerprint, "a fixed, unsalted digest of the password could be guessed offline");
+  assert.ok(a.salt && b.salt && a.salt !== b.salt);
+  const raw = readFileSync(first.config.securityGenerationFile, "utf8");
+  assert.equal(raw.includes("generation-password"), false);
+});
+
+test("with an empty session secret a restart still reports restart and a password change still reports a configuration change", (t) => {
+  const { boot } = setup(t, { sessionSecret: "" });
+  boot();
+  assert.equal(boot().securityBoot.reason, "restart");
+  assert.equal(boot({ adminPassword: "a-new-generation-password" }).securityBoot.reason, "security_config_changed");
+});
+
+test("a failed generation write is logged without secrets and the generation still applies in memory", (t) => {
+  const warnings = [];
+  const { config, dir } = setup(t, { warn: (line) => warnings.push(String(line)) });
+  mkdirSync(config.securityGenerationFile); // a directory where the file should be: the atomic rename fails
+  const auth = createAuth(config);
+  assert.ok(auth.securityGeneration() > 0, "the in-memory generation applies");
+  const session = auth.makeSession();
+  assert.ok(auth.readSession(request(session)));
+  assert.equal(warnings.length >= 1, true, "the write failure is logged");
+  const text = warnings.join("\n");
+  assert.match(text, /security generation/i);
+  assert.equal(text.includes(config.adminPassword), false);
+  assert.equal(text.includes(config.sessionSecret), false);
+  assert.equal(text.includes(dir), false, "no path in the log line");
 });
