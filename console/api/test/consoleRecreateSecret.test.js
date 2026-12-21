@@ -23,7 +23,7 @@ function installation({ secretsLibrary = true, migrated = true, legacySecret = n
   const scripts = join(root, "runtime/scripts");
   const bin = join(scratch, "bin");
   const library = secretsLibrary ? ["lib/console-secrets-env.sh"] : [];
-  for (const name of ["dune", "console.sh", "compose-project.sh", ...library, "lib/secrets.sh", "lib/secrets_aead.py"]) {
+  for (const name of ["dune", "console.sh", "compose-project.sh", "lib/console-leftovers.sh", ...library, "lib/secrets.sh", "lib/secrets_aead.py"]) {
     mkdirSync(dirname(join(scripts, name)), { recursive: true });
     copyFileSync(join(repoRoot, "runtime/scripts", name), join(scripts, name));
     chmodSync(join(scripts, name), 0o755);

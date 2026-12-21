@@ -513,6 +513,7 @@ async function updateToRelease({ targetHasSecretsLibrary }) {
     "runtime/scripts/compose-project.sh",
     "runtime/scripts/read-settings.sh",
     "runtime/scripts/http-rate-limit.py",
+    "runtime/scripts/lib/console-leftovers.sh",
     "runtime/scripts/lib/secrets.sh",
     "runtime/scripts/lib/secrets_aead.py"
   ];
@@ -856,7 +857,7 @@ test("the rebuild helper records the update as succeeded and keeps the run's sta
   mkdirSync(statusDir, { recursive: true });
   mkdirSync(fakeBin);
   for (const file of ["self-update.sh", "compose-project.sh", "http-rate-limit.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", file), join(root, "runtime", "scripts", file));
-  for (const file of ["console-secrets-env.sh", "secrets.sh", "secrets_aead.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", "lib", file), join(root, "runtime", "scripts", "lib", file));
+  for (const file of ["console-leftovers.sh", "console-secrets-env.sh", "secrets.sh", "secrets_aead.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", "lib", file), join(root, "runtime", "scripts", "lib", file));
   writeFileSync(join(root, "VERSION"), "v0.0.1\n");
   writeFileSync(join(root, "docker-compose.web.yml"), "services: {}\n");
   writeFileSync(join(fakeBin, "docker"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
