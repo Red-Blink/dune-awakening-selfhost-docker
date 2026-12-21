@@ -116,6 +116,15 @@ test("full enrollment: password login -> enroll -> TOTP login, with replay rejec
     const stateBody = await state1.json();
     assert.equal(stateBody.authenticated, true);
     assert.equal(stateBody.scope, "enroll", "/api/auth/state must expose the enrollment scope");
+    // The enrollment session is not a full session: no instance id, build id, install
+    // directory, bound host or Discord detail (#1796); its setup screen still gets the
+    // version and the port numbers.
+    assert.equal("instanceId" in stateBody, false, "no instance id for an enrollment session");
+    for (const key of ["buildId", "repoRoot", "host", "discordOAuthDisabled", "discordSetupPendingRestart"]) {
+      assert.equal(key in stateBody.config, false, `enrollment state config has no ${key}`);
+    }
+    assert.equal(typeof stateBody.config.version, "string");
+    assert.ok(stateBody.config.ports && stateBody.config.port, "the setup screen still gets the ports");
 
     // 2. The enrollment session is restricted -- a normal API is denied.
     const blocked = await api(port, "/api/auth/characters", { method: "GET", cookie: enrollCookie });
@@ -408,12 +417,60 @@ test("login on a console rolled back below the state's version says upgrade, nev
     const res = await api(port, "/api/auth/login", { body: { password: PASSWORD } });
     assert.equal(res.status, 503, "a state file from a newer console must fail closed");
     assert.ok(!cookieFrom(res), "no session cookie on the fail-closed path");
-    const { error } = await res.json();
-    assert.match(error, /NEWER console version/, "the operator must be told the console is behind, not the state");
-    assert.match(error, /upgrade the console/i);
+    const { error, reference } = await res.json();
+    // The visitor is told what it means (the console is behind, nothing to delete)
+    // without the file's path or the steps (#1785); those are in the log and the audit.
+    assert.match(error, /upgraded to a newer version/, "the visitor must be told the console is behind, not the state");
+    assert.match(error, /Nothing needs to be deleted/);
     assert.doesNotMatch(error, /remove it to re-enroll/,
       "this message must never carry the corrupt-file 'delete it' remedy -- the state here is valid");
+    assert.doesNotMatch(error, /runtime\/|console-second-factor|\.json/, "no file path before sign-in");
+    assert.match(reference, /^[A-Z]{4}-[A-Z]{4}$/);
+    assert.ok(error.includes(`Reference: ${reference}`));
+    const audited = readFileSync(join(genDir, "web-admin-audit.jsonl"), "utf8").trim().split("\n").map(JSON.parse)
+      .find((row) => row.detail?.ref === reference);
+    assert.ok(audited, "the audit log holds a row under the reference code");
+    assert.equal(audited.detail.reason, "second_factor_version");
+    assert.match(audited.detail.operator, /NEWER console version/);
+    assert.match(audited.detail.operator, /Do not delete runtime\/generated\/console-second-factor\.json/);
+    assert.match(console.logs(), new RegExp(`\\[sign-in ${reference}\\] .*NEWER console version`), "the console log holds the detail under the same code");
     assert.ok(existsSync(statePath), "the console must not have deleted or rewritten valid state");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// A sign-in that fails closed on a bad second-factor file fails the same way for every
+// visitor, so a flood of attempts must not write a row, a log line and a Settings entry
+// each. The first attempt in a minute writes them; the rest get the same reference code
+// and write nothing; the next row says how many attempts it stands for.
+test("repeated sign-ins against an unreadable second-factor file write one audit row and one log line a minute", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "enroll-e2e-flood-"));
+  const genDir = join(tempDir, "runtime", "generated");
+  mkdirSync(genDir, { recursive: true });
+  writeFileSync(join(genDir, "console-second-factor.json"), JSON.stringify({
+    version: 99, epoch: 0,
+    totp: { secret: Buffer.alloc(20).toString("base64"), lastUsedCounter: -1 },
+    recoveryCodes: [],
+  }), { mode: 0o600 });
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const references = [];
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const res = await api(port, "/api/auth/login", { body: { password: PASSWORD } });
+      assert.equal(res.status, 503);
+      references.push((await res.json()).reference);
+    }
+    assert.equal(new Set(references).size, 1, "every attempt in the minute shows the same code");
+    const rows = readFileSync(join(genDir, "web-admin-audit.jsonl"), "utf8").trim().split("\n").map(JSON.parse)
+      .filter((row) => row.action === "auth.login" && row.detail?.reason === "second_factor_version");
+    assert.equal(rows.length, 1, "one audit row, not one per attempt");
+    assert.equal(rows[0].detail.ref, references[0]);
+    const lines = console.logs().split("\n").filter((line) => line.includes(`[sign-in ${references[0]}]`));
+    assert.equal(lines.length, 1, "one console line, not one per attempt");
   } finally {
     await stopProcess(console.child);
     rmSync(tempDir, { recursive: true, force: true });
@@ -545,6 +602,44 @@ test("POST /api/auth/2fa/confirm is rate-limited per session (review finding: un
     }
     assert.ok(limited, "a 12-attempt burst of wrong codes against one enrollment session must be rate-limited");
     assert.ok(Number(limited.retryAfter) > 0, "429 must carry retry-after");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// #1788: a stale sign-in return during two-factor re-setup showed raw JSON.
+test("the enrollment gate answers a browser navigation with a page and a script request with JSON", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "enroll-page-"));
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const enable = await beginEnrollment(port);
+    assert.equal(enable.status, 200);
+    const cookie = cookieFrom(enable);
+    assert.ok(cookie);
+    const get = (path, accept) => fetch(`http://127.0.0.1:${port}${path}`, {
+      headers: { cookie: `asc_session=${cookie}`, ...(accept ? { accept } : {}) }, redirect: "manual"
+    });
+    const message = "Finish setting up two-factor authentication before using the console.";
+    for (const path of ["/api/auth/discord/callback?code=x&state=y", "/api/auth/characters"]) {
+      const page = await get(path, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+      assert.equal(page.status, 403, path);
+      assert.match(page.headers.get("content-type"), /^text\/html/);
+      const text = await page.text();
+      assert.ok(text.includes(message), "the page carries the same message");
+      assert.ok(text.includes('href="/"'), "and a link back to sign in");
+      assert.ok(!text.includes("enrollmentRequired"), "and no raw JSON");
+      assert.match(page.headers.get("vary") || "", /\bAccept\b/i, "the answer depends on Accept, so caches must key on it");
+      for (const accept of ["application/json", "*/*", undefined, "application/json, text/html", "text/html;q=0", "text/html; q=0.0, */*", "text/html;q=0, application/json", "text/html;q=0.5, application/json"]) {
+        const json = await get(path, accept);
+        assert.equal(json.status, 403, `${path} ${accept}`);
+        assert.match(json.headers.get("content-type"), /^application\/json/, `${path} ${accept}`);
+        assert.match(json.headers.get("vary") || "", /\bAccept\b/i, `${path} ${accept}`);
+        assert.deepEqual(await json.json(), { enrollmentRequired: true, error: message });
+      }
+    }
   } finally {
     await stopProcess(console.child);
     rmSync(tempDir, { recursive: true, force: true });

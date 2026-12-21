@@ -16,6 +16,7 @@
 
 import { resolveRoleTier, higherTier, mfaGateReason } from "./roleTiers.js";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import { SIGNED_OUT_PAGES } from "../../auth/signedOutNotice.js";
 
 export const DISCORD_OAUTH_BASE_URL = "https://discord.com/api/v10";
 export const DISCORD_OAUTH_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
@@ -152,6 +153,9 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
       const rejected = oauthError("oauth_upstream_error", `Discord rejected the ${label} request (HTTP ${response.status}).`, 502);
       rejected.upstreamStatus = response.status; // callers may treat 403/404 as "not a member", never as "sign-in failed"
       rejected.upstreamOperation = label;
+      // A rate limit says when to come back; callers that re-check (the session revalidator) honour it.
+      const retryAfter = Number(response.headers?.get?.("retry-after"));
+      if (Number.isFinite(retryAfter) && retryAfter >= 0) rejected.retryAfterMs = Math.round(retryAfter * 1000);
       throw rejected;
     }
     let payload;
@@ -176,26 +180,36 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
 // Callback failures are browser pages, not gateway failures. In particular,
 // a rejected application credential must not become a 502 that a tunnel can
 // replace with its own error page. Never expose a raw provider body or token.
+// `setup` failures are shown to the Owner who started the setup flow, so they keep the
+// admin steps. Every other failure is shown to a visitor who is not signed in (#1785):
+// its title and message are the generic ones, and the cause is in `operator`, which
+// the caller writes to the console log and the audit log under a reference code.
 export function oauthCallbackFailure(error, { setup = false } = {}) {
+  const generic = { kind: "incomplete", title: SIGNED_OUT_PAGES.incomplete.title, message: SIGNED_OUT_PAGES.incomplete.message };
   if (error?.code === "oauth_upstream_error" && error.upstreamOperation === "token" && error.upstreamStatus === 401) {
+    const operator = "Discord did not accept the saved application credentials. In Settings, open Discord Sign In and choose Change Application Credentials. Copy the Client ID and the current Client Secret from the same Discord application, save them, and restart the Console before trying again.";
     return {
       status: 400,
       reason: "discord_client_rejected",
-      title: "Discord Application Needs Updating",
-      message: setup
-        ? "Discord did not accept the saved application credentials. In Settings, open Discord Sign In and choose Change Application Credentials. Copy the Client ID and the current Client Secret from the same Discord application, save them, and restart the Console before trying again."
-        : "Discord sign in is unavailable because the application credentials need updating. Use your Console password or contact your server administrator."
+      operator,
+      ...(setup ? { title: "Discord Application Needs Updating", message: operator } : generic)
     };
   }
   if (error?.code === "oauth_upstream_error" && error.upstreamOperation === "token" && error.upstreamStatus === 400) {
-    return { status: 400, reason: "discord_authorization_rejected", title: "Discord Declined The Request", message: "Discord could not accept this authorization request. Return to the Console and start again. If this continues, check the application's credentials and redirect address." };
+    const operator = "Discord could not accept the authorization request. If this continues, check the application's credentials and redirect address.";
+    return {
+      status: 400,
+      reason: "discord_authorization_rejected",
+      operator,
+      ...(setup ? { title: "Discord Declined The Request", message: "Discord could not accept this authorization request. Return to the Console and start again. If this continues, check the application's credentials and redirect address." } : generic)
+    };
   }
   const status = Number(error?.statusCode);
   return {
     status: status >= 500 && status <= 599 ? 503 : status >= 400 && status < 500 ? status : 400,
     reason: typeof error?.code === "string" ? error.code : "oauth_error",
-    title: "Discord Could Not Connect",
-    message: status >= 500 ? "Discord could not complete this connection. Try again shortly, or use your Console password." : "Discord sign in could not be completed. Return to the Console and try again."
+    operator: "",
+    ...(setup ? { title: "Discord Could Not Connect", message: status >= 500 ? "Discord could not complete this connection. Try again shortly." : "Discord sign in could not be completed. Return to the Console and try again." } : generic)
   };
 }
 
@@ -292,6 +306,8 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
   // "not a member" and yields no roles rather than failing sign-in.
   let roleIds = [];
   let roleLookupFailed = false;
+  let roleLookupRateLimited = false; // a 429: Discord's retry-after must reach the session revalidator
+  let roleLookupRetryAfterMs;
   if (/^\d{17,19}$/.test(homeGuildId) && guildIds.includes(homeGuildId)) {
     try {
       const member = await discordJsonRequest(`${apiBaseUrl}/users/@me/guilds/${homeGuildId}/member`, {
@@ -307,10 +323,14 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
       // equally recoverable this way, so catch broadly rather than narrowing
       // the condition.
       if (![403, 404].includes(Number(error?.upstreamStatus))) roleLookupFailed = true; // outage/rate limit, not "not a member"
+      if (Number(error?.upstreamStatus) === 429) {
+        roleLookupRateLimited = true;
+        if (Number.isFinite(error?.retryAfterMs)) roleLookupRetryAfterMs = error.retryAfterMs;
+      }
       console.warn(`Discord member-role lookup failed (${error?.upstreamStatus || "network/response error"}), degrading to no roles for this sign-in: ${error instanceof Error ? error.message : "unknown error"}`);
     }
   }
-  return { userId, username, displayName, guildIds, guilds: guildList, ownedGuildIds, roleIds, mfaEnabled, ...(roleLookupFailed ? { roleLookupFailed: true } : {}) };
+  return { userId, username, displayName, guildIds, guilds: guildList, ownedGuildIds, roleIds, mfaEnabled, ...(roleLookupFailed ? { roleLookupFailed: true } : {}), ...(roleLookupRateLimited ? { roleLookupRateLimited: true, ...(roleLookupRetryAfterMs !== undefined ? { roleLookupRetryAfterMs } : {}) } : {}) };
 }
 
 // ---- Tier decision (Phase 3: signed handoff, authoritative when configured) ----
@@ -422,6 +442,29 @@ export function oauthStateCookie(value) {
   // ADMIN_SECURE_COOKIES=0, the shipped default) made browsers drop the cookie
   // and broke every Discord sign-in.
   return `${OAUTH_STATE_COOKIE}=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=600; Secure`;
+}
+
+// "Choose the account" marker (#1778). /start normally asks Discord for
+// prompt=none, which silently reuses whatever Discord account the browser is
+// signed in to -- so after a console sign-out the next Discord sign-in came
+// straight back as the same account, with no way to pick another. Logout sets
+// this short-lived marker; /start (and an explicit ?interactive=1) then asks
+// for prompt=consent so Discord shows its screen, with the account and its
+// own "Not you?" switch. Path-scoped to the start route, consumed on use.
+// SameSite=Lax is enough: /start is always a same-site top-level navigation.
+export const OAUTH_INTERACTIVE_COOKIE = "discord_oauth_interactive";
+export function oauthInteractiveCookie({ secure = false } = {}) {
+  return `${OAUTH_INTERACTIVE_COOKIE}=1; HttpOnly; SameSite=Lax; Path=/api/auth/discord/start; Max-Age=900${secure ? "; Secure" : ""}`;
+}
+export function clearOAuthInteractiveCookie({ secure = false } = {}) {
+  return `${OAUTH_INTERACTIVE_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/auth/discord/start; Max-Age=0${secure ? "; Secure" : ""}`;
+}
+// prompt for /start: "consent" when the visitor asked to choose the account
+// (?interactive=1) or just signed out of the console; otherwise "none".
+export function startPromptFor(startUrl, cookies) {
+  const asked = startUrl.searchParams.get("interactive") === "1";
+  const afterLogout = cookies.get(OAUTH_INTERACTIVE_COOKIE) === "1";
+  return { prompt: asked || afterLogout ? "consent" : "none", interactive: asked || afterLogout, afterLogout };
 }
 
 export function clearOAuthStateCookie() {

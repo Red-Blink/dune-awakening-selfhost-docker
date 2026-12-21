@@ -26,7 +26,7 @@ Discord User → Slash Command → Bot RBAC → Confirmation (if destructive)
 
 2. **Two-phase confirmation** — Destructive operations use `write/preview` (validate authority + return impact preview) → user confirmation → `write/execute` (consume nonce + perform action). Nonce binds user identity, operation type, and parameters. 60s expiry prevents replay.
 
-3. **Tier ladder** — Console capability tiers mapped to Discord roles via existing `discordActorTier()`:
+3. **Tier ladder** — Console capability tiers mapped to Discord roles via existing `discordActorTier()`. (Current rule for the adapter as shipped: the lowest real tier is now `player`, which links its own character and reads its own data and nothing else; see "Player tier rules" in [the adapter contract](integrations/discord-control-bot/api-adapter-contract.md). The "RO only" row below is the original design.)
 
 | Discord Role | Capability Tier | Can do |
 |-------------|----------------|--------|

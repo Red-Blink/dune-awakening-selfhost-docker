@@ -43,6 +43,16 @@ export function PermissionFields({ writeAction, children }: { writeAction: strin
   return <fieldset className="permission-fields" disabled={!access.can(writeAction)}>{children}</fieldset>;
 }
 
+// What each Admin Tools tab needs (any one of the actions). The tab bar and the page-level
+// entry in PAGE_ACTIONS below are both derived from this one table, so a tab is shown
+// exactly when something on it can be used, and the page is hidden when no tab can be.
+export const ADMIN_TOOLS_TAB_ACTIONS = {
+  live: ["players:kick-all", "players:give-item", "admin:motd:read", "admin:broadcast", "admin:map-chat", "admin:announcements:read", "admin:player-login-messages:read"],
+  schedule: ["server:write-config", "server:write-credentials", "server:restart"],
+  transfer: ["admin:transfer-settings:read"],
+  history: ["admin:history:read"]
+} as const;
+
 export const PAGE_ACTIONS = {
   Home: ["server:read"],
   "Server Control": ["server:start", "server:stop", "server:restart", "server:restart-service", "server:write-config", "server:write-credentials", "server:network-fix", "server:storage-cleanup", "setup:write"],
@@ -53,7 +63,7 @@ export const PAGE_ACTIONS = {
   Vehicles: ["vehicles:read"],
   Exchange: ["exchange:read"],
   Landsraad: ["landsraad:read"],
-  "Admin Tools": ["players:kick-all", "players:give-item", "admin:broadcast", "admin:map-chat", "admin:motd:read", "admin:announcements:read", "admin:player-login-messages:read", "admin:transfer-settings:read", "admin:history:read", "server:write-config", "server:write-credentials"],
+  "Admin Tools": Object.values(ADMIN_TOOLS_TAB_ACTIONS).flat(),
   "Server Activity": ["admin:activity:read"],
   "Live Map": ["maps:read"],
   Maps: ["maps:read"],

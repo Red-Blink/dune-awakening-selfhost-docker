@@ -17,10 +17,11 @@ collapsible sections they already were — nothing merges into a single wrapping
 and Login Password's header gains a **"(fallback)"** suffix, since Discord
 OAuth is now the primary sign-in method. Both stay fully functional and are
 still expanded/collapsed the same way as any other section. Discord OAuth itself
-also gained three new controls once configured: **Disable Discord Sign-In**
-(soft, reversible — your application's settings are kept), **Re-enable**, and
-a secondary **"Forget this configuration entirely"** (destructive — deletes
-the Client Secret and every saved field; requires typing "forget" to confirm).
+also gained three new controls once configured: **Disable Discord Sign In**
+(soft, reversible — your application and role settings are kept), **Enable
+Discord Sign In** (shown while it is disabled), and a secondary **Remove Discord
+Connection** (destructive — deletes the Client Secret and every saved field;
+requires typing "forget" to confirm).
 Disabling Two-Factor Authentication while Discord OAuth is configured but
 doesn't itself require Discord's own two-factor for your role now shows an
 extra confirmation step, warning that you'd otherwise be left with no
@@ -179,6 +180,41 @@ API-key records show no address for such requests, and their per-address limits
 are shared by all visitors. If you need an address allowlist, use your own
 reverse proxy as above, or the [encrypted API](encrypted-api.md) container.
 
+### A plain router port forward (no proxy)
+
+With a plain port forward the console sees every visitor, inside your network or
+not, from the router's address, and there is no `X-Forwarded-For` header to
+trust, so `CONSOLE_TRUSTED_PROXY_IPS` cannot help. Everyone shares one limit
+bucket. To keep strangers from locking you out:
+
+- The console marks a browser that has signed in with the admin password with a
+  signed cookie (`asc_device`, HttpOnly, SameSite=Strict, sign-in routes only, 30
+  days). Sign-in attempts from that browser, or from a browser that holds an admin
+  password session, are counted on their own: other people's bad passwords cannot
+  block it. The cookie grants nothing and is not a credential; it only chooses
+  which limit bucket an attempt is counted in. It is tied to the console's
+  security generation: a restart (an update included), an admin password change
+  and any other security change retire it, and so does changing the session
+  secret. The next password sign-in sets a new one, so after an update the first
+  sign-in is counted in the shared bucket again.
+- The cookie is only marked `Secure` when the console uses secure cookies
+  (`ADMIN_SECURE_COOKIES=1`, which ships off; see below). On a
+  plain-HTTP install with secure cookies off it travels over HTTP like the session
+  cookie does, so someone who can read that traffic could copy it. It grants no
+  access, only its own eight failures per 15 minutes (see below).
+- Everyone else stays in the shared bucket: 8 failed attempts per address and 32 in
+  total per 15 minutes, as before, so guessing stays bounded. A browser that has
+  never signed in (a new phone) can still be blocked by a stranger's failures for up
+  to 15 minutes; sign in with Discord, which has its own limit, wait, or put a proxy
+  in front.
+- A known browser is limited to 8 failures per 15 minutes itself, so a stolen cookie
+  does not allow more guesses than an address does.
+- Discord sign-in is never blocked by password failures and a Discord session does
+  not change the password limit.
+
+The best fix is still a reverse proxy in front of the console with its address in
+`CONSOLE_TRUSTED_PROXY_IPS`, so each visitor has an address of their own.
+
 ## Discord sign-in requires HTTPS
 
 Discord OAuth carries a one-time state cookie across the cross-site redirect
@@ -323,13 +359,18 @@ Settings section isn't there at all, that's the real problem: confirm you ran
 If it prints nothing, the compose file in your checkout predates this feature —
 update it.
 
-**After updating, sign-in says my two-factor state was written by a newer
-console.** You have rolled the console back to an older version than the one
-that last ran. Your state is fine; **do not delete it**. Update the console
-forward again and sign in normally.
+**Sign-in says it is not available and the console needs to be upgraded to
+a newer version.** The sign-in message gives no file name and ends with a
+reference code. The same code is in the console log and the audit log with the
+full text: the two-factor state was written by a newer console, so you have
+rolled the console back to an older version than the one that last ran. Your
+state is fine; **do not delete it**. Update the console forward again and sign
+in normally. (The Owner's Settings page lists the same fault once signed in.)
 
-**Sign-in says the two-factor state is unreadable.** The state file itself is
-damaged. Restore `runtime/generated/console-second-factor.json` from a backup,
+**Sign-in says it is not available right now, with a reference code.** Find the
+code in the console log or the audit log (`auth.login` row, `ref` field): the
+text under it says whether the two-factor state is unreadable or could not be
+saved. If it is unreadable, the state file itself is damaged. Restore `runtime/generated/console-second-factor.json` from a backup,
 or — if you have no backup — remove it and enable two-factor again from
 Settings, exactly as in Step 3.
 
@@ -454,13 +495,13 @@ unset and use the file (Settings writes it for you on first save).
 The setup screen shows you the exact redirect URI to register (with a copy
 button) if you have not done it yet. The first-run sign-in flow never asks for
 the client ID or secret — the application is deployment config. (Once set up,
-**Settings → Discord → Discord Sign-In** does expose a Client ID and Client Secret field,
+**Settings → Discord → Discord Sign In** does expose the application credentials (Client ID and Client Secret) under **Edit App**,
 for rotation; see below.)
 
 **Rotating the Discord client secret.** If the secret ever leaks (in `.env`, a
 screenshot, a paste), reset it in the Discord Developer Portal, then put the new
 value on the console — either replace `runtime/secrets/discord-oauth-client-secret.txt`
-(mode 0600) on the host, or paste it into **Settings → Discord → Discord Sign-In → Client
+(mode 0600) on the host, or paste it into **Settings → Discord → Discord Sign In → Edit App → Client
 Secret**. **A restart is required**: the console reads the secret only at
 startup, so run `dune console restart` (or the in-app restart) after replacing
 it, or token exchanges keep using the old secret and you will believe the
@@ -468,7 +509,7 @@ rotation took effect when it has not.
 
 **Then, the guided part** (the console owner, in a browser):
 
-1. Sign in with the admin password, then open **Settings → Discord → Discord Sign-In**.
+1. Sign in with the admin password, then open **Settings → Discord → Discord Sign In**.
    Only the authenticated console owner can connect Discord. Setup is managed
    here, rather than on the sign-in page.
 2. Click **Continue with Discord**. Discord asks you to authorize the
@@ -500,11 +541,11 @@ Signing in with Discord never asks for the console password; the two are
 independent methods, not a password-plus-Discord combination.
 
 You can change the role mapping or the two-factor option later under
-**Settings → Discord → Discord Sign-In**, or run the guided setup again from there.
+**Settings → Discord → Discord Sign In**, or run the guided setup again from there.
 
 ### Managing access afterwards
 
-- **Settings → Discord → Discord Sign-In** — change which Discord role maps to Admin,
+- **Settings → Discord → Discord Sign In** — change which Discord role maps to Admin,
   Moderator or Player, or the two-factor requirement, after setup. (There is no
   owner field: the owner is always the Discord server's owner.) Changes take a
   `dune console restart` to load.
@@ -542,7 +583,10 @@ has no two-factor enabled (and names the Discord setting to fix it).
   exists for additional owners, documented in `.env.example`).
 - **Changing someone's Discord role takes effect at their next sign-in.** A
   person you demote keeps their current session until it expires or they sign
-  out; restart the console to end every session at once.
+  out. Whether a restart ends a session depends on the build: password sessions
+  are kept across restarts unless the build moves the security generation at each
+  start (then every session ends), and Discord sessions end at a restart because
+  their Discord token is held in memory only.
 - **Upgrading from an earlier build that already had Discord sign-in:** your
   existing owner list and bootstrap setting keep working unchanged. Because
   the console now reads roles, Discord asks each person to authorize the
@@ -642,14 +686,30 @@ are read again, so a change takes effect at the next sign-in at the latest.
 * The console password sign-in is not affected.
 * The first start after updating signs existing Discord users out once, so they
   pick up the cap.
-* The cap is a backstop; live re-checking (below) ends a removed role within
-  about a minute, or within 5 minutes if Discord is unreachable.
+* The cap is a backstop; live re-checking (below) refuses a removed member's
+  next change at once and ends their session within a minute, or within
+  5 minutes if Discord is unreachable.
 
 **Live re-check.** While someone is signed in, the console also asks Discord
-every 30 seconds whether they still hold a console role. If a role was removed,
-or they left or were banned from your server, the session ends within about a
-minute (two checks in a row, so one Discord hiccup cannot sign people out); if
-they moved to a lower role they are demoted straight away.
+every 30 seconds whether they still hold a console role. If they moved to a
+lower role they are demoted straight away. If a role was removed, or they left
+or were banned from your server, an owner or admin session ends at the next
+check; a moderator or player session at the second check in a row, so one
+Discord hiccup cannot sign them out.
+
+**Before every change.** Whenever a Discord-signed-in person changes anything
+(a backup, a restore, an item grant, a restart, a setting), the console asks
+Discord again first, unless it confirmed their role in the last 5 seconds. If
+the role is gone the change is refused and they are signed out at once, so a
+removed admin cannot act in the time before the next check. If Discord cannot
+answer at that moment (it is rate limiting the console, or it is unreachable) the
+change still goes through when Discord confirmed their role within the last 60
+seconds and has not denied it since; a rate limit's retry-after is honoured, so the
+console does not ask again until it has passed. Past those 60 seconds the change is
+refused with "could not confirm your Discord roles" (the audit row says why); they
+can try again, or sign in with the console password. A role Discord says is gone is
+never covered by this: that change is refused and they are signed out.
+Viewing pages is not held up by this. A few read-only actions that the console sends as a change request (a database query, the update checks) are confirmed the same way. A change that could not be confirmed is not retried against Discord for a few seconds. Two limits to know: a change that arrives while the console is already asking Discord about that same person (a periodic check in flight) shares that answer, so a role removed a moment after that question was sent is only noticed by the next change, one round trip later (a few seconds at most); and if the bot that answers role questions (the signed hand-off) returns a fault rather than a clear "no" (a rotated secret, a clock that is off, a bad answer), the console treats it as "could not confirm": a change is refused once Discord's last confirmation is older than 60 seconds, reading pages carries on, and the session ends after 5 minutes without a good answer.
 
 * Change the interval with `DISCORD_SESSION_REVALIDATE_SECONDS` in `.env`
   (default `30`, minimum `5`). Live re-checking cannot be turned off: `0` or
@@ -659,6 +719,17 @@ they moved to a lower role they are demoted straight away.
   (they sign in again with a quick redirect).
 * If Discord cannot be reached, signed-in users keep working for up to
   5 minutes, then are signed out. Console-password sign-ins are not affected.
+
+## What a restart and a security change do to signed-in sessions
+
+Every session carries a security generation number. The console moves it on, and a session from an older generation is refused and sent to the sign-in page, in two cases:
+
+- **Every start of the console.** A restart, an update (self-update included, since it restarts the console) or a rebuild ends all sessions, password and Discord alike. Sign in again afterwards. The audit log says why (`auth.sessions.ended`, reason `restart`, or `security_config_changed` when the settings below differed from the previous start, `first_start` for a new install).
+- **A security change made while the console runs.** Changing the admin password, enabling, replacing or disabling two-factor, and saving, disabling, re-enabling or forgetting Discord sign-in end every other session. The session that made the change stays signed in, but under a new session id and cookie: a copy of its old cookie stops working (an admin password change signs everyone out, the acting session included). The change is applied before the setting is saved, so if saving fails everyone, the acting session too, is signed out.
+
+The settings that count as security settings are the admin password, the session secret, the second-factor flag, and the Discord client id, client secret, redirect address, server, role mapping, second-factor requirement, owner allowlist and bot handoff. Editing any of them in `.env` on the host takes effect at the next start, which ends every session as above.
+
+The configuration fingerprint only decides which reason the audit row shows; the generation moves on every start regardless. The generation is kept in `runtime/generated/console-security-generation.json`. Deleting it is harmless: the next start still ends every session.
 
 ## Questions operators ask
 
