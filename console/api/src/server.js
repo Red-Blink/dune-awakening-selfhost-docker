@@ -1750,7 +1750,7 @@ async function handleApi(req, res) {
       // CSRF token, so a navigation started by another site is refused.
       if (isCrossSiteNavigation(req)) {
         audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, purpose: "setup", reason: "cross_site_navigation" });
-        return html(res, 403, oauthErrorPage("Start this connection from the console's Settings page."));
+        return signedOutPage(req, res, 403, "crossSite", "cross_site_navigation", "Start this connection from the console's Settings page.");
       }
       // This setup-mode branch is a third gate point (alongside the plain
       // start and callback routes below) and must check the in-process
@@ -3283,7 +3283,7 @@ async function handleApi(req, res) {
     // and TTL-bound, and Discord ownership is re-checked downstream.
     if (isCrossSiteNavigation(req)) {
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/start"), "hosted-bot.oauth.start", { ok: false, reason: "cross_site_navigation" });
-      return html(res, 403, oauthErrorPage("Start this connection from the console's Settings page."));
+      return signedOutPage(req, res, 403, "crossSite", "cross_site_navigation", "Start this connection from the console's Settings page.");
     }
     // Fail-closed, cheapest check first, like /register: a console that has
     // never opted into the hosted deployment must never start a Discord
@@ -3294,16 +3294,16 @@ async function handleApi(req, res) {
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/start"), "hosted-bot.oauth.start", { ok: false, reason: "not_hosted_choice" });
       // This route is reached by a top-level browser navigation, not an AJAX
       // call, so every failure in this handler (and in /oauth/callback below)
-      // renders oauthErrorPage() as HTML; a bare JSON body would replace the
+      // renders a signed-out error page as HTML; a bare JSON body would replace the
       // whole console UI with raw text.
-      return html(res, 403, oauthErrorPage("This console isn't configured for the hosted bot."));
+      return signedOutPage(req, res, 403, "notTurnedOn", "not_hosted_choice", "This console isn't configured for the hosted bot.");
     }
     if (!config.discordHostedBotOAuthClientId || !config.discordHostedBotOAuthClientSecret || !config.discordHostedBotOAuthRedirectUri) {
       // Console sign-in and the hosted-bot connection are unrelated, so this
       // points at the hosted bot's own Discord Application credentials
       // (Settings -> Discord Bot, see config.js's comment on
       // discordHostedBotOAuthClientId), not Settings -> Discord OAuth.
-      return html(res, 200, oauthErrorPage("Connecting to the hosted bot isn't configured for this console yet. Go to Settings -> Discord Bot and fill in a Discord Application's Client ID, Client Secret, and Redirect URI for the hosted bot connection, then try connecting to the hosted bot again."));
+      return signedOutPage(req, res, 200, "notSetUp", "hosted_bot_oauth_not_configured", "Connecting to the hosted bot isn't configured for this console yet. Go to Settings -> Discord Bot and fill in a Discord Application's Client ID, Client Secret, and Redirect URI for the hosted bot connection, then try connecting to the hosted bot again.");
     }
     // PKCE + server-side pending-state record: mirrors console-login's own
     // oauthPendingStates.issue() -> { state, challenge } on a second,
@@ -3334,7 +3334,7 @@ async function handleApi(req, res) {
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: false, reason: "not_hosted_choice" });
       // Same reasoning as /oauth/start above: this is a top-level browser
       // navigation target, so its failure response is HTML, not bare JSON.
-      return html(res, 403, oauthErrorPage("This console isn't configured for the hosted bot."));
+      return signedOutPage(req, res, 403, "notTurnedOn", "not_hosted_choice", "This console isn't configured for the hosted bot.");
     }
     const callbackUrl = new URL(req.url || "", "http://localhost");
     const code = callbackUrl.searchParams.get("code") || "";
@@ -3350,7 +3350,7 @@ async function handleApi(req, res) {
       // remaining Max-Age serves no purpose.
       res.setHeader("Set-Cookie", clearHostedBotOAuthStateCookie());
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: false, reason: consumedState.reason });
-      return html(res, 400, oauthErrorPage("This request was invalid or expired. Go back to Settings and try connecting to the hosted bot again."));
+      return signedOutPage(req, res, 400, "requestExpired", safeLogText(consumedState.reason || "state_rejected", 60), "This request was invalid or expired. Go back to Settings and try connecting to the hosted bot again.");
     }
     let token;
     let owned;
@@ -3369,7 +3369,7 @@ async function handleApi(req, res) {
       // remains to clear.
       res.setHeader("Set-Cookie", clearHostedBotOAuthStateCookie());
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: false, reason: error.code || "oauth_error" });
-      return html(res, 400, oauthErrorPage("Connecting to Discord failed. Go back to Settings and try again."));
+      return signedOutPage(req, res, 400, "connectFailed", safeLogText(error.code || "oauth_error", 60), "Connecting to Discord failed. Go back to Settings and try again.");
     }
     const pending = hostedBotPendingRegistrations.issue({
       accessToken: token.access_token,
@@ -3380,7 +3380,7 @@ async function handleApi(req, res) {
       // Clear the state cookie, as above.
       res.setHeader("Set-Cookie", clearHostedBotOAuthStateCookie());
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: false, reason: "too_many_pending" });
-      return html(res, 429, oauthErrorPage("Too many connection attempts in progress. Try again in a moment."));
+      return signedOutPage(req, res, 429, "busy", "too_many_pending", "Too many connection attempts in progress. Try again in a moment.");
     }
     res.setHeader("Set-Cookie", [hostedBotRegistrationHandleCookie(pending.handle, config.secureCookies), clearHostedBotOAuthStateCookie()]);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: true, ownedGuildCount: owned.guilds.length });
@@ -11495,7 +11495,7 @@ async function handleOAuthCallback(req, res) {
     if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
       oauthCallbackRateLimiter.recordFailure(rateKey);
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_not_owner" });
-      return html(res, 403, oauthErrorPage("Only the console owner can set up Discord sign-in. Sign in as the owner and start Discord setup again.", "Not Allowed"));
+      return signedOutPage(req, res, 403, "setupNotAllowed", "owner_session_not_owner", "Only the console owner can set up Discord sign-in. Sign in as the owner and start Discord setup again.");
     }
     ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });

@@ -26,7 +26,15 @@ export const SIGNED_OUT_PAGES = Object.freeze({
   tooMany: { title: "Too Many Attempts", message: "Too many sign-in attempts. Please wait a few minutes, then try again." },
   cancelled: { title: "Discord Sign In Cancelled", message: "Discord sign-in was cancelled. Return to the console to try again." },
   twoFactor: { title: "Two Factor Required", message: "Your Discord account needs two-factor authentication turned on before it can be used here. Turn it on in Discord, then try again." },
-  notAuthorized: { title: "Not Authorized", message: "Discord sign-in succeeded, but this account is not authorized to sign in to this console. If you believe it should be, contact this server's administrator." }
+  notAuthorized: { title: "Not Authorized", message: "Discord sign-in succeeded, but this account is not authorized to sign in to this console. If you believe it should be, contact this server's administrator." },
+  // The Discord connection pages an operator reaches by a browser navigation: the same one plain sentence each, the cause in the log.
+  crossSite: { title: "Discord Could Not Connect", message: "This page must be opened from the console. Return to the console and try again." },
+  notTurnedOn: { title: "Discord Could Not Connect", message: "This connection is not turned on for this console." },
+  notSetUp: { title: "Discord Could Not Connect", message: "This connection is not set up for this console yet. Finish its setup in the console, then try again." },
+  requestExpired: { title: "Discord Could Not Connect", message: "This request was invalid or expired. Return to the console and try again." },
+  connectFailed: { title: "Discord Could Not Connect", message: "Connecting to Discord failed. Return to the console and try again." },
+  busy: { title: "Discord Could Not Connect", message: "Too many connection attempts are in progress. Try again in a moment." },
+  setupNotAllowed: { title: "Not Allowed", message: "This account is not allowed to set up Discord. Return to the console and try again." }
 });
 
 // Public text of the two-factor refusals at sign-in. The newer-version case
