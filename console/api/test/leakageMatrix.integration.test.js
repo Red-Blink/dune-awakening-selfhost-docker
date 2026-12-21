@@ -30,6 +30,11 @@ import { auditLogPath, codeFor } from "../test-support/consoleHarness.js";
 import { databaseUrl, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import { plantDockerStub } from "../test-support/hostCanaries.js";
 import { knownLeak } from "../test-support/knownLeak.js";
+
+// A leak whose fix has merged: the probe lists the problems it finds and there must be none.
+async function plainAssertion(t, name, probe) {
+  await t.test(name, async () => { assert.deepEqual(await probe(), []); });
+}
 import { selectableNamespaces } from "../src/apiKeyScopes.js";
 import {
   CANARY, PLAYERS, SURFACES, VISIBILITY, OWN_DISCORD_USER, classesIn, detectors, getRoutes, plantFiles, seedDatabase, taskRoutes
@@ -42,9 +47,7 @@ const DUMP = Boolean(process.env.LEAK_DUMP);
 // known leak whose fix is in a pull request this branch does not contain.
 // #1797, #1799 and #1800 are in this branch's stack and are asserted for real.
 const KNOWN_LEAKS = [
-  // #1802: the sign-in state route carries the bound host for every signed-in tier. (Its install
-  // directory is already dropped by #1800's every-body rule, which is in this branch.)
-  ...["admin", "moderator", "player"].map((surface) => ({ surface, cls: "bindHost", route: /^\/api\/auth\/state$/, issue: 1802 }))
+  // Empty: #1802 (the bound host on the sign-in state route) is fixed in this tree, so its rows are plain assertions now.
 ];
 
 async function ownerSession(console_) {
@@ -161,21 +164,21 @@ test("every tier and an API key read no canary it should not see", options, asyn
         assert.deepEqual(anonymous.filter(({ route, status }) => !PUBLIC.has(route) && status !== 401).map(({ route, status }) => `${route} (${status})`), []);
       });
       // #1796 (its own pull request): the signed-out state route answers with the instance id, version and build id.
-      await knownLeak(t, "a signed-out state route returns no instance id, version or build id", 1796, async () => {
+      await plainAssertion(t, "a signed-out state route returns no instance id, version or build id", async () => {
         const { status, text } = await getText(`${console_.base}/api/auth/state`);
         assert.equal(status, 200, "the signed-out state route was not served");
         assert.equal(typeof JSON.parse(text), "object", "the state route did not answer with a JSON body");
         return [...text.matchAll(/instanceId|"version"|buildId/g)].map((match) => `${match[0]} in the signed-out state body`);
-      }, /instanceId|"version"|buildId/);
+      });
       // #1785 (its own pull request): a failed sign-in page tells a visitor to use the admin password and echoes the error value.
-      await knownLeak(t, "a signed-out sign-in error page names no administrator step and echoes no query value", 1785, async () => {
+      await plainAssertion(t, "a signed-out sign-in error page names no administrator step and echoes no query value", async () => {
         const start = await fetch(`${console_.base}/api/auth/discord/start`, { redirect: "manual" });
         const stateCookie = start.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.includes("discord_oauth_state="));
         const state = new URL(start.headers.get("location")).searchParams.get("state");
         const { text } = await getText(`${console_.base}/api/auth/discord/callback?error=server_error_marker77&state=${encodeURIComponent(state)}`, { headers: { cookie: stateCookie } });
         assert.ok(text.length > 100 && /Reference|Back To Console|Discord/i.test(text), "the page was not served");
         return [...text.matchAll(/admin password|console logs|role ID|marker77/gi)].map((match) => `"${match[0]}" on the sign-in error page`);
-      }, /admin password|console logs|role ID|marker77/i);
+      });
       // #1802 (its own pull request): what each tier's config object holds on the sign-in state route.
       const stateConfig = {};
       let adminSession = null;
@@ -189,12 +192,12 @@ test("every tier and an API key read no canary it should not see", options, asyn
       await t.test("the sign-in state config has no install directory for Admin, Moderator or Player", () => {
         for (const tier of ["admin", "moderator", "player"]) assert.equal("repoRoot" in stateConfig[tier], false, `${tier} has repoRoot`);
       });
-      await knownLeak(t, "the sign-in state config has no bound host for Admin, Moderator or Player", 1802, async () => {
+      await plainAssertion(t, "the sign-in state config has no bound host for Admin, Moderator or Player", async () => {
         return ["admin", "moderator", "player"].filter((tier) => "host" in stateConfig[tier]).map((tier) => `${tier} has host`);
-      }, /has host$/);
-      await knownLeak(t, "the sign-in state config has no port numbers for a Player", 1802, async () => {
+      });
+      await plainAssertion(t, "the sign-in state config has no port numbers for a Player", async () => {
         return ["port", "ports"].filter((key) => key in stateConfig.player).map((key) => `player has ${key}`);
-      }, /^player has ports?$/);
+      });
       await t.test("Admin and Moderator keep the port numbers the Server Control pages draw", () => {
         for (const tier of ["admin", "moderator"]) assert.ok(stateConfig[tier].ports && stateConfig[tier].port, tier);
       });
@@ -296,14 +299,11 @@ test("the Discord adapter commands return no canary the actor's tier should not 
       }
       // The Owner actor's reply is marked by the adapter (#1801), so the response choke passes it raw:
       // the bot's Owner commands exist to show the host. A body with no mark is scrubbed as a non-Owner
-      // body (hostDataView.js). The adapter that sets the mark is in the adapter stack (#1801), not in
-      // this one, so here the Owner's reply is still scrubbed and this runs inverted; it fails, telling
-      // the author to make it a plain assertion, in a tree that holds both (the two stacks merged).
-      await knownLeak(t, "adapter owner still sees the host details its commands exist for", 1801, () => {
+      // body (hostDataView.js). Both stacks are in this tree, so this is a plain assertion.
+      await t.test("adapter owner still sees the host details its commands exist for", () => {
         const owner = found.owner.filter((hit) => hit.classes.includes("lanIp") || hit.classes.includes("hostName")).map((hit) => hit.route);
-        const sees = owner.some((route) => /\/(?:ports|maintenance|servers|db|logs)$/.test(route));
-        return sees ? [] : [`the Owner saw no host detail: ${JSON.stringify(found.owner)}`];
-      }, /^the Owner saw no host detail/);
+        assert.ok(owner.some((route) => /\/(?:ports|maintenance|servers|db|logs)$/.test(route)), `the Owner saw no host detail: ${JSON.stringify(found.owner)}`);
+      });
       for (const tier of ADAPTER_TIERS) {
         const visibleAs = tier === "public" ? "player" : tier;
         for (const cls of Object.keys(VISIBILITY)) {
