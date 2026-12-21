@@ -33,8 +33,7 @@ export const SIGNED_OUT_PAGES = Object.freeze({
   notSetUp: { title: "Discord Could Not Connect", message: "This connection is not set up for this console yet. Finish its setup in the console, then try again." },
   requestExpired: { title: "Discord Could Not Connect", message: "This request was invalid or expired. Return to the console and try again." },
   connectFailed: { title: "Discord Could Not Connect", message: "Connecting to Discord failed. Return to the console and try again." },
-  busy: { title: "Discord Could Not Connect", message: "Too many connection attempts are in progress. Try again in a moment." },
-  setupNotAllowed: { title: "Not Allowed", message: "This account is not allowed to set up Discord. Return to the console and try again." }
+  busy: { title: "Discord Could Not Connect", message: "Too many connection attempts are in progress. Try again in a moment." }
 });
 
 // Public text of the two-factor refusals at sign-in. The newer-version case

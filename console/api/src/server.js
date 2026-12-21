@@ -11249,6 +11249,12 @@ function acceptsHtmlPage(req) {
 // Only the setup flow, which the Owner started, still uses this directly with
 // its own text. Every page a visitor who is not signed in can reach goes
 // through signedOutPage() below, so one place decides the wording (#1785).
+// The Owner's own Discord setup flow is the one place a page may say what to do in the Console's own words:
+// it is reached from a session that proved to be the Owner, so it is not a signed-out page.
+function ownerSetupErrorPage(res, status, message, title) {
+  return html(res, status, oauthErrorPage(message, title));
+}
+
 function oauthErrorPage(message, title = "Discord Could Not Connect", ref = "") {
   return renderSignInErrorPage(message, title, ref);
 }
@@ -11466,7 +11472,7 @@ async function handleOAuthCallback(req, res) {
     });
     // Setup failures go to the Owner who started the flow and keep their steps;
     // every other failure is a visitor who is not signed in.
-    if (isSetupCallback) return html(res, failure.status, oauthErrorPage(failure.message, failure.title));
+    if (isSetupCallback) return ownerSetupErrorPage(res, failure.status, failure.message, failure.title);
     return signedOutPage(req, res, failure.status, failure.kind, failure.reason, failure.operator);
   }
   if (consumed.purpose === "setup") {
@@ -11495,7 +11501,7 @@ async function handleOAuthCallback(req, res) {
     if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
       oauthCallbackRateLimiter.recordFailure(rateKey);
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_not_owner" });
-      return signedOutPage(req, res, 403, "setupNotAllowed", "owner_session_not_owner", "Only the console owner can set up Discord sign-in. Sign in as the owner and start Discord setup again.");
+      return ownerSetupErrorPage(res, 403, "Only the console owner can set up Discord sign-in. Sign in as the owner and start Discord setup again.", "Not Allowed");
     }
     ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });
