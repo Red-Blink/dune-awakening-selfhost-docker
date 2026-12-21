@@ -677,26 +677,33 @@ async function parkWrites(pool, { atCommit }) {
 
 const withinMs = (promise, ms) => Promise.race([promise.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), ms))]);
 
-test("real HTTP: a base container write answers 409, not 400, and inserts nothing when a delete is queued while it writes", async (t) => {
-  await withServer(t, async ({ pool, call, repoRoot }) => {
-    const parking = await parkWrites(pool, { atCommit: false });
-    try {
-      const before = (await itemsIn(pool, CHEST * 10)).length;
-      const pending = call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
-        confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 5
-      });
-      assert.equal(await parking.parked(), true, "the write is parked inside its transaction");
-      queueBaseDelete(repoRoot, { baseId: BUILDING_ACTOR });
-      await parking.release();
-      const { status, body } = await pending;
-      assert.equal(status, 409, JSON.stringify(body));
-      assert.match(body.error, /pending delete queued/);
-      assert.equal((await itemsIn(pool, CHEST * 10)).length, before, "the transaction rolled back");
-    } finally {
-      await parking.release();
-    }
+const QUEUED_WHILE_WRITING = [
+  ["give-item", "GIVE ITEM TO STORAGE", { itemId: "AzuriteOre", quantity: 5 }],
+  ["give-items", "GIVE ITEMS TO STORAGE", { items: [{ itemId: "AzuriteOre", quantity: 5 }, { itemId: "PlantFiber", quantity: 5 }] }],
+  ["fill-item", "FILL ITEM TO STORAGE", { itemId: "AzuriteOre", quantity: 5 }],
+  ["items", "ADD ITEM TO CONTAINER", { itemId: "AzuriteOre", quantity: 5 }]
+];
+
+for (const [route, confirmation, payload] of QUEUED_WHILE_WRITING) {
+  test(`real HTTP: ${route} answers 409, not 400, and inserts nothing when a delete is queued while it writes`, async (t) => {
+    await withServer(t, async ({ pool, call, repoRoot }) => {
+      const parking = await parkWrites(pool, { atCommit: false });
+      try {
+        const before = (await itemsIn(pool, CHEST * 10)).length;
+        const pending = call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/${route}`, { confirmation, ...payload });
+        assert.equal(await parking.parked(), true, "the write is parked inside its transaction");
+        queueBaseDelete(repoRoot, { baseId: BUILDING_ACTOR });
+        await parking.release();
+        const { status, body } = await pending;
+        assert.equal(status, 409, JSON.stringify(body));
+        assert.match(body.error, /pending delete queued/);
+        assert.equal((await itemsIn(pool, CHEST * 10)).length, before, "the transaction rolled back");
+      } finally {
+        await parking.release();
+      }
+    });
   });
-});
+}
 
 test("real HTTP: a delete of the base waits for a write that has passed its last check, so the write cannot commit into a queued delete", async (t) => {
   await withServer(t, async ({ pool, call, repoRoot }) => {
