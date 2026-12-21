@@ -16,6 +16,7 @@
 
 import { resolveRoleTier, higherTier, mfaGateReason } from "./roleTiers.js";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import { SIGNED_OUT_PAGES } from "../../auth/signedOutNotice.js";
 
 export const DISCORD_OAUTH_BASE_URL = "https://discord.com/api/v10";
 export const DISCORD_OAUTH_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
@@ -179,26 +180,36 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
 // Callback failures are browser pages, not gateway failures. In particular,
 // a rejected application credential must not become a 502 that a tunnel can
 // replace with its own error page. Never expose a raw provider body or token.
+// `setup` failures are shown to the Owner who started the setup flow, so they keep the
+// admin steps. Every other failure is shown to a visitor who is not signed in (#1785):
+// its title and message are the generic ones, and the cause is in `operator`, which
+// the caller writes to the console log and the audit log under a reference code.
 export function oauthCallbackFailure(error, { setup = false } = {}) {
+  const generic = { kind: "incomplete", title: SIGNED_OUT_PAGES.incomplete.title, message: SIGNED_OUT_PAGES.incomplete.message };
   if (error?.code === "oauth_upstream_error" && error.upstreamOperation === "token" && error.upstreamStatus === 401) {
+    const operator = "Discord did not accept the saved application credentials. In Settings, open Discord Sign In and choose Change Application Credentials. Copy the Client ID and the current Client Secret from the same Discord application, save them, and restart the Console before trying again.";
     return {
       status: 400,
       reason: "discord_client_rejected",
-      title: "Discord Application Needs Updating",
-      message: setup
-        ? "Discord did not accept the saved application credentials. In Settings, open Discord Sign In and choose Change Application Credentials. Copy the Client ID and the current Client Secret from the same Discord application, save them, and restart the Console before trying again."
-        : "Discord sign in is unavailable because the application credentials need updating. Use your Console password or contact your server administrator."
+      operator,
+      ...(setup ? { title: "Discord Application Needs Updating", message: operator } : generic)
     };
   }
   if (error?.code === "oauth_upstream_error" && error.upstreamOperation === "token" && error.upstreamStatus === 400) {
-    return { status: 400, reason: "discord_authorization_rejected", title: "Discord Declined The Request", message: "Discord could not accept this authorization request. Return to the Console and start again. If this continues, check the application's credentials and redirect address." };
+    const operator = "Discord could not accept the authorization request. If this continues, check the application's credentials and redirect address.";
+    return {
+      status: 400,
+      reason: "discord_authorization_rejected",
+      operator,
+      ...(setup ? { title: "Discord Declined The Request", message: "Discord could not accept this authorization request. Return to the Console and start again. If this continues, check the application's credentials and redirect address." } : generic)
+    };
   }
   const status = Number(error?.statusCode);
   return {
     status: status >= 500 && status <= 599 ? 503 : status >= 400 && status < 500 ? status : 400,
     reason: typeof error?.code === "string" ? error.code : "oauth_error",
-    title: "Discord Could Not Connect",
-    message: status >= 500 ? "Discord could not complete this connection. Try again shortly, or use your Console password." : "Discord sign in could not be completed. Return to the Console and try again."
+    operator: "",
+    ...(setup ? { title: "Discord Could Not Connect", message: status >= 500 ? "Discord could not complete this connection. Try again shortly." : "Discord sign in could not be completed. Return to the Console and try again." } : generic)
   };
 }
 
