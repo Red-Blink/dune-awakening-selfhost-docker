@@ -7103,9 +7103,10 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   } catch (error) {
     // A refusal because the game keeps the entry locked is a conflict with the game's own state (409 with a machine-readable
     // code), not a malformed request (400).
-    const status = error.unsupported ? 501 : error.conflict ? 409 : error.httpStatus === 503 ? 503 : 400;
+    const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    // A refusal that says the state could not be read (the base delete's re-check) answers 503, as the check before that route does.
+    return json(res, error.httpStatus === 503 ? 503 : status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 
