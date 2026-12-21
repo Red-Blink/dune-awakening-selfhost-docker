@@ -7,6 +7,7 @@ import {
   addBaseContainerItem,
   fillItemToBaseContainer,
   giveItemToBaseContainer,
+  giveItemToStorage,
   giveMultipleItemsToBaseContainer,
   queueBaseDelete
 } from "../src/duneDb.js";
@@ -117,3 +118,26 @@ for (const [name, run] of WRITES.filter(([label]) => label !== "Give several")) 
     });
   });
 }
+
+// V2 round 2, N5: the Storage tab looks up the base of a container before it opens the write (to track it). A lookup that
+// fails for a reason of its own (a dropped connection) says so; it is not reported as "the container changed".
+test("real PostgreSQL: Storage give into a base chest reports a failed base lookup as itself and writes nothing", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const original = pgTransactionalDb(pool);
+    let failed = false;
+    const db = {
+      query: async (sql, params) => {
+        if (!failed && /dune\.placeables p/.test(sql)) {
+          failed = true;
+          throw new Error("terminating connection due to a test failure");
+        }
+        return original.query(sql, params);
+      },
+      transaction: original.transaction.bind(original)
+    };
+    const before = await allRows(pool);
+    await assert.rejects(() => giveItemToStorage(db, CHEST, SCRAP, ""), /terminating connection due to a test failure/);
+    assert.equal(failed, true, "the lookup ran and failed");
+    assert.equal(await allRows(pool), before, "nothing was written");
+  });
+});

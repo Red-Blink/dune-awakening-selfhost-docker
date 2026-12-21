@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { trackBaseWrite, waitForBaseWrites } from "../src/duneDb.js";
+import { trackBaseWrite, waitForBaseWrites, waitForBaseWritesAndRecheck } from "../src/duneDb.js";
 
 // The in-flight registry behind a base delete's wait (review of PR 512, finding 2). A write to a base container is
 // tracked from before its transaction opens until it has committed or rolled back; a delete of that base waits for the
@@ -102,4 +102,60 @@ test("a fractional base id waits on the base the delete queue would use", async 
   assert.equal(await settled(waitForBaseWrites(9111.5)), false);
   hold.open();
   await write;
+});
+
+// V2 round 2, N1, N2, N3: the delete's sequence is "wait for writes, re-check the base, repeat until a wait finds nothing in
+// flight", under one deadline. Each test fails if the repeat (the second wait) is taken out.
+test("with nothing in flight the base is re-checked once and the sequence ends", async () => {
+  let checks = 0;
+  await waitForBaseWritesAndRecheck(9120, async () => { checks += 1; });
+  assert.equal(checks, 1);
+});
+
+test("a write that registers during the re-check is waited for, and the base is re-checked after it", async () => {
+  const hold = gate();
+  let checks = 0;
+  let write;
+  const sequence = waitForBaseWritesAndRecheck(9121, async () => {
+    checks += 1;
+    if (checks === 1) write = trackBaseWrite(9121, () => hold.promise);
+  });
+  assert.equal(await settled(sequence), false, "the write that started during the re-check is still running");
+  hold.open();
+  await write;
+  await sequence;
+  assert.equal(checks, 2, "re-checked again after that write");
+});
+
+test("a base that becomes unfit during the second wait is refused by the second re-check", async () => {
+  const hold = gate();
+  let checks = 0;
+  const sequence = waitForBaseWritesAndRecheck(9122, async () => {
+    checks += 1;
+    if (checks === 1) trackBaseWrite(9122, () => hold.promise);
+    else throw Object.assign(new Error("picked up into a backup"), { conflict: true });
+  });
+  assert.equal(await settled(sequence), false);
+  hold.open();
+  await assert.rejects(sequence, /picked up into a backup/);
+});
+
+test("both waits share one deadline", async () => {
+  const hold = gate();
+  const started = Date.now();
+  await assert.rejects(waitForBaseWritesAndRecheck(9123, async () => {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    trackBaseWrite(9123, () => hold.promise);
+  }, { timeoutMs: 400 }), (error) => error.conflict === true && /still in progress/.test(error.message));
+  assert.ok(Date.now() - started < 560, `refused after ${Date.now() - started} ms; separate deadlines would take about 650`);
+  hold.open();
+});
+
+test("a failed re-check ends the sequence at once and leaves the record alone", async () => {
+  const hold = gate();
+  const write = trackBaseWrite(9124, () => hold.promise);
+  await assert.rejects(waitForBaseWritesAndRecheck(9124, async () => { throw new Error("cannot verify"); }, { timeoutMs: 50 }), /still in progress|cannot verify/);
+  hold.open();
+  await write;
+  assert.equal(await settled(waitForBaseWrites(9124)), true);
 });

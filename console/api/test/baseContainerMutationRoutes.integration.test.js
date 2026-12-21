@@ -748,7 +748,10 @@ test("real HTTP: a delete of the base waits for a Storage-tab give-item into a c
       const written = await write;
       assert.equal(written.status, 200, JSON.stringify(written.body));
       assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "AzuriteOre"), true);
-      await del;
+      const deleted = await del;
+      assert.doesNotMatch(String(deleted.body?.error || ""), /still in progress/);
+      assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "the failed or finished delete left no queue entry");
+      assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1, "the base is still there");
     } finally {
       await parking.release();
     }
@@ -774,6 +777,32 @@ test("real HTTP: a base picked up into a backup while the delete waits for a wri
       const refused = await del;
       assert.equal(refused.status, 409, JSON.stringify(refused.body));
       assert.match(refused.body.error, /picked up into a backup/);
+      assert.deepEqual(listQueuedBaseDeletes(repoRoot), []);
+      assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1);
+    } finally {
+      await parking.release();
+    }
+  });
+});
+
+// V2 round 2, N4: a re-check that cannot be answered ends the delete the way the check before the route does (503), not as a
+// 400 from inside the mutation. Nothing is queued or deleted.
+test("real HTTP: a delete whose base cannot be re-checked after the wait answers 503 and queues nothing", async (t) => {
+  await withServer(t, async ({ pool, call, repoRoot }) => {
+    await pool.query("create table dune.base_backup_linked_actors (actor_id bigint primary key)");
+    const parking = await parkWrites(pool, { atCommit: true });
+    try {
+      const write = call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+        confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 5
+      });
+      assert.equal(await parking.parked(), true);
+      const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
+      assert.equal(await withinMs(del, 300), false, "the delete is waiting");
+      await pool.query("alter table dune.base_backup_linked_actors rename column actor_id to actor_gone");
+      await parking.release();
+      assert.equal((await write).status, 200);
+      const refused = await del;
+      assert.equal(refused.status, 503, JSON.stringify(refused.body));
       assert.deepEqual(listQueuedBaseDeletes(repoRoot), []);
       assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1);
     } finally {
