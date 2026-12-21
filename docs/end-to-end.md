@@ -255,13 +255,15 @@ Owner:
   log. Owner and Admin see it unchanged, and so does an API key (see
   [Console IAM](console-iam.md)).
 
-**Not scrubbed in this build.** Many read routes return the output of the `dune`
-command as `stdout`, `stderr` and `exitCode`, and task results, log downloads,
-exports and backup lists carry similar text. That text can name the host. The
-Console does not yet pass its own response bodies through the scrubbing engine, so
-an Admin, a Moderator and an API key receive it as the backend wrote it, on the
-routes they may call. Give Admin and Moderator roles and API keys only to people and
-tools you trust with the host's addresses and paths.
+**Console responses.** Many read routes return the output of the `dune` command as
+`stdout`, `stderr` and `exitCode`, and task results, log downloads, exports and backup
+lists carry similar text. In this build the Console passes its own response bodies
+through the same scrubbing engine for everyone except the Owner's own session (an
+Admin, a Moderator, a Player and an API key), so host
+addresses, directories and contact addresses are hidden there too (ports stay
+visible). Only the Owner receives the text as the backend wrote it. Give API keys
+only to tools you trust with the rest of the console's data. (On the #202 branch alone
+this response-side scrubbing is not present.)
 
 **The Discord adapter.** Replies are built for the actor's tier. Only an Owner
 actor receives raw text. Below Owner the shared scrubbing engine
