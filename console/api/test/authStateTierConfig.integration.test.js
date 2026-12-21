@@ -85,7 +85,7 @@ test("the Owner keeps the whole config on the login reply and the setup routes; 
 });
 
 test("the sign-in state route gives no host details to a signed-out, setup-scope, revoked or unknown session cookie", options, async () => {
-  const console_ = await startDiscordConsole();
+  const console_ = await startDiscordConsole({ env: { CONSOLE_TOTP_ENABLED: "1" } });
   try {
     const hostDetails = (text) => text.includes(console_.tempDir) || /"repoRoot"|"host":\s*"127\.0\.0\.1"/.test(text);
     const cookieOf = (response, name) => response.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.startsWith(`${name}=`));
