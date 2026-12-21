@@ -152,6 +152,9 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
       const rejected = oauthError("oauth_upstream_error", `Discord rejected the ${label} request (HTTP ${response.status}).`, 502);
       rejected.upstreamStatus = response.status; // callers may treat 403/404 as "not a member", never as "sign-in failed"
       rejected.upstreamOperation = label;
+      // A rate limit says when to come back; callers that re-check (the session revalidator) honour it.
+      const retryAfter = Number(response.headers?.get?.("retry-after"));
+      if (Number.isFinite(retryAfter) && retryAfter >= 0) rejected.retryAfterMs = Math.round(retryAfter * 1000);
       throw rejected;
     }
     let payload;
@@ -292,6 +295,8 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
   // "not a member" and yields no roles rather than failing sign-in.
   let roleIds = [];
   let roleLookupFailed = false;
+  let roleLookupRateLimited = false; // a 429: Discord's retry-after must reach the session revalidator
+  let roleLookupRetryAfterMs;
   if (/^\d{17,19}$/.test(homeGuildId) && guildIds.includes(homeGuildId)) {
     try {
       const member = await discordJsonRequest(`${apiBaseUrl}/users/@me/guilds/${homeGuildId}/member`, {
@@ -307,10 +312,14 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
       // equally recoverable this way, so catch broadly rather than narrowing
       // the condition.
       if (![403, 404].includes(Number(error?.upstreamStatus))) roleLookupFailed = true; // outage/rate limit, not "not a member"
+      if (Number(error?.upstreamStatus) === 429) {
+        roleLookupRateLimited = true;
+        if (Number.isFinite(error?.retryAfterMs)) roleLookupRetryAfterMs = error.retryAfterMs;
+      }
       console.warn(`Discord member-role lookup failed (${error?.upstreamStatus || "network/response error"}), degrading to no roles for this sign-in: ${error instanceof Error ? error.message : "unknown error"}`);
     }
   }
-  return { userId, username, displayName, guildIds, guilds: guildList, ownedGuildIds, roleIds, mfaEnabled, ...(roleLookupFailed ? { roleLookupFailed: true } : {}) };
+  return { userId, username, displayName, guildIds, guilds: guildList, ownedGuildIds, roleIds, mfaEnabled, ...(roleLookupFailed ? { roleLookupFailed: true } : {}), ...(roleLookupRateLimited ? { roleLookupRateLimited: true, ...(roleLookupRetryAfterMs !== undefined ? { roleLookupRetryAfterMs } : {}) } : {}) };
 }
 
 // ---- Tier decision (Phase 3: signed handoff, authoritative when configured) ----
@@ -422,6 +431,29 @@ export function oauthStateCookie(value) {
   // ADMIN_SECURE_COOKIES=0, the shipped default) made browsers drop the cookie
   // and broke every Discord sign-in.
   return `${OAUTH_STATE_COOKIE}=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=600; Secure`;
+}
+
+// "Choose the account" marker (#1778). /start normally asks Discord for
+// prompt=none, which silently reuses whatever Discord account the browser is
+// signed in to -- so after a console sign-out the next Discord sign-in came
+// straight back as the same account, with no way to pick another. Logout sets
+// this short-lived marker; /start (and an explicit ?interactive=1) then asks
+// for prompt=consent so Discord shows its screen, with the account and its
+// own "Not you?" switch. Path-scoped to the start route, consumed on use.
+// SameSite=Lax is enough: /start is always a same-site top-level navigation.
+export const OAUTH_INTERACTIVE_COOKIE = "discord_oauth_interactive";
+export function oauthInteractiveCookie({ secure = false } = {}) {
+  return `${OAUTH_INTERACTIVE_COOKIE}=1; HttpOnly; SameSite=Lax; Path=/api/auth/discord/start; Max-Age=900${secure ? "; Secure" : ""}`;
+}
+export function clearOAuthInteractiveCookie({ secure = false } = {}) {
+  return `${OAUTH_INTERACTIVE_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/auth/discord/start; Max-Age=0${secure ? "; Secure" : ""}`;
+}
+// prompt for /start: "consent" when the visitor asked to choose the account
+// (?interactive=1) or just signed out of the console; otherwise "none".
+export function startPromptFor(startUrl, cookies) {
+  const asked = startUrl.searchParams.get("interactive") === "1";
+  const afterLogout = cookies.get(OAUTH_INTERACTIVE_COOKIE) === "1";
+  return { prompt: asked || afterLogout ? "consent" : "none", interactive: asked || afterLogout, afterLogout };
 }
 
 export function clearOAuthStateCookie() {

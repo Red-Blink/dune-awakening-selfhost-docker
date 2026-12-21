@@ -86,7 +86,7 @@ Run Parts 1 and 2 in order — this is the path every upgrading operator takes. 
 
 **Expected**
 - Sign-in page looks the same: one password field and one Sign In button.
-  Discord setup is available to the owner under **Settings → Discord → Discord Sign-In**.
+  Discord setup is available to the owner under **Settings → Discord → Discord Sign In**.
 
 ### T04 · Settings starts enrollment in a popup
 1. Sign in normally. Open Settings → Account Security → Two-Factor Authentication.
@@ -198,13 +198,37 @@ break-glass reset, see T17) and `dune console restart`, so setup runs again.
 - Rejected (a code works once). Wait for the next code → signed in.
 
 ### T13 · Too many wrong attempts
-1. Sign out. Password + a wrong code, **8 times** in a row.
+Two separate limits apply; test both. (Use a fresh browser that is not behind a
+proxy, and do T13b last: it blocks your address for 15 minutes.)
+
+**T13a · Authenticator-code lock (per account)**
+1. Sign out. Password + a wrong code, **5 times** in a row.
 
 **Expected**
-- On or before the 8th attempt: a message that there were too many attempts
-  and to wait a few minutes. Correct password + correct code is **also**
-  refused during this time.
-2. Wait 15 minutes (or as documented). Password + current code.
+- On the 5th wrong code, and for any attempt during the lock: *Too many
+  incorrect authenticator codes. Wait 30 seconds, then try again. A recovery
+  code also works.* Correct password + correct code is **also** refused during
+  the lock.
+2. Wait the 30 seconds. Password + a wrong code once more.
+
+**Expected**
+- Locked again, now for 1 minute. Each further wrong code doubles the wait, up
+  to 15 minutes.
+3. After the wait, password + current code.
+
+**Expected**
+- Signed in; the count is cleared. (The count survives a console restart, and
+  recovery codes are not affected by the lock.)
+
+**T13b · Per-address sign-in limit**
+1. Sign out. Enter a wrong password **8 times** in a row from the same address
+   (wrong codes and abandoned password-only attempts also count).
+
+**Expected**
+- On the 8th failure the console answers *Too many sign-in attempts. Try again
+  shortly.* Correct credentials are **also** refused from this address during
+  the block.
+2. Wait 15 minutes. Password (+ current code).
 
 **Expected**
 - Signed in.
@@ -272,7 +296,7 @@ break-glass reset, see T17) and `dune console restart`, so setup runs again.
 3. **Without finishing setup**, try to reach the console (type a console URL, or use Back).
 
 **Expected**
-- Blocked with a message like *Finish setting up two-factor authentication before using the console.*
+- Blocked with a message like *Finish setting up two-factor authentication before using the console.* A browser page (including an old Discord sign-in return opened from history) shows this on a plain page with a link back to sign in, not raw JSON.
 4. Scan the new QR (delete the old entry on the phone first), **Confirm**, save
    the **new** 10 codes, tick the box, *Continue to sign in*, then sign in with
    password + new-phone code.
@@ -307,7 +331,9 @@ break-glass reset, see T17) and `dune console restart`, so setup runs again.
 rm runtime/generated/console-second-factor.json     # leave the .watermark file alone
 dune console restart
 ```
-1. Password → setup screen (as T04). Complete setup: scan, confirm, **save the 10 codes**, sign in.
+1. Password → you are signed in directly: with no state file nothing is enrolled, so there is no setup screen
+   (the upgrade guide says the same). Enable two-factor again from Settings as in T04, complete setup (scan,
+   confirm, **save the 10 codes**), and sign in.
 2. Sign out. *Lost access to your authenticator?* → password + one of the codes you just saved.
 
 **Expected**
@@ -354,18 +380,33 @@ recovery code (T16 step 2 path), finish re-setup. *Host:* stop the console, copy
 
 ### T21 · Flag off and on again
 *Host:* `CONSOLE_TOTP_ENABLED=0`; restart.
-1. Password only → signed in; Settings has no Two-Factor section.
+1. **Sign out first, every time**: a build that keeps password sessions across restarts leaves a browser that
+   was signed in before the restart signed in, and a build that ends every session at each start (the security
+   generation) has already signed it out; signing out first gives the same result on both. Then password only → signed in; Settings
+   has no Two-Factor section.
 *Host:* `=1`; restart.
-2. Password + current phone code → signed in **without** any new setup.
+2. Sign out again, then password + current phone code → signed in **without** any new setup.
 
 ### T22 · Behind a reverse proxy (only if one exists)
+**Needs a real reverse proxy that adds the client address in an `X-Forwarded-For`
+header** (nginx with `proxy_add_x_forwarded_for`, Caddy, a cloud load balancer).
+A plain port forward (router NAT, an SSH tunnel, a TCP relay) adds no header, so
+the console sees the forwarder's address for every device and the "set" case
+below cannot be shown: record T22 as **Blocked** in that setup.
+
+This tests the **per-address** sign-in limit (T13b), not the per-account code
+lock of T13a, which locks every device regardless of the proxy setting.
+
 *Host:* with `CONSOLE_TRUSTED_PROXY_IPS` **unset**, from two different client
-devices behind the proxy, make wrong-code attempts on device A until locked.
+devices behind the proxy, enter wrong passwords on device A until blocked
+(8 failures).
 
-**Expected (unset)**: device B is also locked (shared address).
-*Host:* set `CONSOLE_TRUSTED_PROXY_IPS=<proxy IP>`; restart; repeat.
+**Expected (unset)**: device B is also blocked (shared address): *Too many
+sign-in attempts. Try again shortly.*
+*Host:* set `CONSOLE_TRUSTED_PROXY_IPS=<proxy IP>`; restart; wait out the block (15 minutes) or restart again;
+repeat.
 
-**Expected (set)**: device B is **not** locked by A's attempts.
+**Expected (set)**: device B is **not** blocked by A's attempts.
 
 ### T23 · Keyboard and small screen
 1. Repeat T04→T09 using **keyboard only** (Tab/Enter).
@@ -421,7 +462,7 @@ substitute for. Results below are still blank pending that pass.
 
 **Expected**
 - Normal console opens without starting Discord setup. Nothing goes to Discord yet.
-2. Open **Settings → Discord → Discord Sign-In**.
+2. Open **Settings → Discord → Discord Sign In**.
 
 **Expected**
 - The embedded setup wizard shows **Continue with Discord** when the application is already configured.
@@ -471,16 +512,20 @@ substitute for. Results below are still blank pending that pass.
 
 **Expected**
 - Owner: Settings visible; `/api/auth/me` says `tier: owner`. This holds even if your account also has the admin role.
-3. Settings → Discord → Discord Sign-In.
+3. Settings → Discord → Discord Sign In.
 
 **Expected**
-- **Corrected:** the manual Client ID/Redirect URI/Client Secret/Discord Server ID form described here no longer exists — Settings embeds the guided setup wizard. Since Discord OAuth is already fully active and this browser session hasn't itself done the setup OAuth round-trip, the section shows a calm **"Discord Sign-In" (active)** summary ("Discord sign-in is connected and active for this server…") rather than a form, with **"Change application credentials"** and a link to re-authenticate for updating server/role mapping. No owner field anywhere, in the wizard's map step or here — ownership is never editable.
+- Settings embeds the guided setup wizard (there is no manual Client ID / Redirect URI / Client Secret / Discord Server ID form). Because Discord sign-in is already fully active, the section shows the summary *Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.* with two actions, **Edit Access** (the Discord round-trip, to update the server or role mapping) and **Edit App** (the application credentials), rather than a form. No owner field anywhere, in the wizard's map step or here: ownership is never editable.
 
-### T30 · Demotion takes effect at next sign-in
-1. While A is signed in, remove A's Admin role in Discord. A keeps clicking around.
+### T30 · Role changes reach a live session
+1. While A is signed in as Admin, change A's Admin role to Moderator in Discord. Wait 30 seconds, then reload.
+2. Give A Admin again and sign in. Wait 10 seconds, remove every console role from A in Discord, and at once try a change (for example send a broadcast or save a setting).
+3. Sign in a member as Player, remove the Player role in Discord and leave the page alone.
 
 **Expected**
-- A's current session keeps working. After A signs out and signs in again: refused (T28) or downgraded to whatever mapped role remains.
+- Step 1: A shows Role: Moderator without signing in again; Moderator-only menus remain.
+- Step 2: the change is refused (the server says "Your Discord roles no longer allow access to this console"; the web app shows its usual "session expired" message for any 401), A is back at the sign-in page, and the audit log has `auth.session.write-refused` with `reason: revoked` and the action. Nothing was changed.
+- Step 3: the session ends within about a minute (`auth.session.revoked`, reason `not_authorized`); an Admin's ends within about 30 seconds.
 
 ### T31 · Discord 2FA requirement (opt-in)
 1. With **Require Discord 2FA for** blank, an admin-role account **without** Discord 2FA signs in.
@@ -494,7 +539,7 @@ substitute for. Results below are still blank pending that pass.
 **Expected**: admitted as Admin.
 
 ### T32 · Server chosen, no roles mapped
-1. Settings → Discord → Discord Sign-In: clear all three role fields, save, restart. Account A (admin role) signs in with Discord.
+1. Settings → Discord → Discord Sign In: clear all three role fields, save, restart. Account A (admin role) signs in with Discord.
 
 **Expected**
 - Refused: *…not authorized to sign in…* (no mapped role). The server owner still signs in as Owner. Restore the mapping afterwards.
@@ -512,14 +557,14 @@ substitute for. Results below are still blank pending that pass.
 - Discord shows the authorization screen again (one extra permission: roles in a server). After Authorize, sign-in proceeds. Existing owner list / bootstrap behaviour unchanged.
 
 ### T35 · Separation of duties — one role, one tier
-1. Settings → Discord → Discord Sign-In: put the **same** role ID in *Admin Role* and *Moderator Role*.
+1. Settings → Discord → Discord Sign In: put the **same** role ID in *Admin Role* and *Moderator Role*.
 
 **Expected**
-- An inline message: *Each Discord role can map to only one access level — Admin Role ID and Moderator Role ID both contain <id>. Owner is never a role…*; **Save Discord OAuth** is disabled.
+- The wizard does not warn while you type. On clicking **Enable Discord Sign In** (with the server chosen and *I know this console's admin password* ticked) the message appears, and nothing is saved: *Each Discord role can map to only one access level. Admin Role ID and Moderator Role ID both contain <id>.*
 2. *Host:* edit `.env` by hand so `DISCORD_CONSOLE_MODERATOR_ROLE_IDS` equals `DISCORD_CONSOLE_ADMIN_ROLE_IDS`; `dune console restart`. Click **Sign in with Discord**.
 
 **Expected**
-- Refused immediately (no Discord round-trip) with *…gives one Discord role two different access levels (Admin Role ID and Moderator Role ID both contain <id>)…* naming Settings. Password sign-in still works.
+- Refused immediately (no Discord round-trip) on a page titled *Discord Sign In Is Off*: *Discord sign-in is disabled because this console's role mapping gives one Discord role two different access levels. Admin Role ID and Moderator Role ID both contain <id>.* It points to Settings, then Discord Sign In. Password sign-in still works.
 3. *Host:* restore the mapping; restart.
 
 ### T36 · Ownership follows Discord
@@ -533,18 +578,20 @@ substitute for. Results below are still blank pending that pass.
 Needs: an install with Discord OAuth already fully configured and active (T26 done). All four cases below were run live against a real dev deployment (not a mocked/local run) — see Results for the exact evidence.
 
 ### T37 · Disable, verify the cutoff, re-enable
-1. Settings → Discord → Discord Sign-In (active) → **Disable Discord Sign-In**, enter the admin password, confirm.
+1. Settings → Discord → Discord Sign In (active) → **Disable Discord Sign In** (opens *Pause Discord Access*), enter the admin password, click **Disable Discord Sign In** and confirm.
 
 **Expected**
-- The console restarts (own progress state shown: "Disabling…" then "Restarting the console…"). After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false, discordOAuthDisabled: true`.
-2. Sign in with the admin password. Settings → Discord → Discord Sign-In.
+- A window says the Console must restart, counts down 10 seconds, and offers **Restart now** and **Later**. At zero, or with **Restart now**, the console restarts (own progress state shown: "Disabling Discord Sign In..." then "Rebuilding Console..."). With **Later** a *Console restart pending* banner stays instead. The change ends every Discord session, so if the page is reloaded before the restart the sign-in is gone and the banner cannot restart the Console: run `dune console restart` on the server. After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false` signed out, and `discordOAuthDisabled: true` to a signed-in session.
+2. Sign in with the admin password. Settings → Discord → Discord Sign In.
 
 **Expected**
-- A compact **"Discord Sign-In (disabled)"** banner: *"Your Discord application's settings are kept, not deleted — re-enable any time."*, a **Re-enable Discord Sign-In** button, and a secondary **"Forget this configuration entirely"** link (collapsed).
-3. Click **Re-enable Discord Sign-In**.
+- A compact banner headed **Discord Sign In** with a **Disabled** status badge: *"Your application and access roles are saved. Enable Discord sign in whenever you are ready."*, an **Enable Discord Sign In** button, and a secondary **Remove Discord Connection** link (collapsed).
+3. Click **Enable Discord Sign In**.
 
 **Expected**
-- The console restarts again; after it reconnects, the sign-in page shows **Sign in with Discord** again, with **Use the admin password instead** underneath. `/api/auth/state` reports `discordOAuthConfigured: true, discordOAuthDisabled: false`. Signing in with Discord as the owner still works, unchanged.
+- A confirmation titled *Enable Discord Sign In?* says that Discord sign in will be turned back on, that applying it needs a Console restart, that the Console is unavailable while it restarts (usually about a minute, longer if it has to rebuild), and that game servers are not affected. **Cancel** changes nothing.
+- **Enable** turns it on and opens the restart window (*Restart now* or *Later*). **Later** leaves a *Console restart pending* banner with **Restart now** and a way to dismiss it; nothing is restarted until someone restarts the Console, and dismissing the banner says that the change applies the next time the Console restarts.
+- With **Restart now**, the console restarts again; after it reconnects, the sign-in page shows **Sign in with Discord** again, with **Use the admin password instead** underneath. `/api/auth/state` reports `discordOAuthConfigured: true` signed out, and `discordOAuthDisabled: false` to a signed-in session. Signing in with Discord as the owner still works, unchanged.
 
 ### T38 · Zero-2FA guard: both branches
 Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for this test.
@@ -555,19 +602,25 @@ Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for th
 2. Change **Require Discord 2FA for** to exclude the acting tier (or clear it), restart, then try disabling TOTP again with TOTP re-enrolled.
 
 **Expected**
-- A 409 warning inline: *"Disabling this will leave your console with no two-factor authentication anywhere — Discord sign-in doesn't require Discord's own two-factor for your role."*, with a pointer back to the Discord OAuth section's MFA-requirement toggle, and a **"Disable anyway"** button that proceeds only on a second, explicit click.
+- A 409 warning inline: *"Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role."*, followed by *You can turn on "Require Discord 2FA For Owners And Admins" under Discord → Discord Sign In → Edit Access to keep two-factor protection on your Discord login.* (the checkbox is on the role-mapping step that **Edit Access** opens), and a **"Disable anyway"** button that proceeds only on a second, explicit click.
 
 ### T39 · Forget: the destructive path
-1. Settings → Discord → Discord Sign-In (active or disabled) → **"Forget this configuration entirely"** → type `forget` to confirm, enter the admin password (+ authenticator code if TOTP is enrolled).
+1. Settings → Discord → Discord Sign In (disabled; the link is not offered while sign-in is active) → **Remove Discord Connection** → type `forget` to confirm, enter the admin password (+ authenticator code if TOTP is enrolled).
 
 **Expected**
 - The confirm button stays disabled until `forget` is typed exactly. After confirming: the console restarts; afterward the sign-in page shows password-only, exactly as if Discord OAuth had never been configured — the Client Secret file is gone from disk and every Discord OAuth `.env` field is cleared (guild ID, role mappings, MFA requirement). Re-running T26 from Settings is the way to configure it again.
 
 ### T40 · Already-active summary, wrong session
-1. As an admin who signed in with the console **password** (never did the wizard's own OAuth round-trip this session), open Settings → Discord → Discord Sign-In on an install where Discord sign-in is already fully configured and active.
+1. As an admin who signed in with the console **password** (never did the wizard's own OAuth round-trip this session), open Settings → Discord → Discord Sign In on an install where Discord sign-in is already fully configured and active.
 
 **Expected**
-- **Fixed as a direct result of this UAT pass (was a real bug before this fix):** the section shows the calm **"Discord Sign-In" (active)** summary, never **"Set up Discord sign-in"** / a big **"Continue with Discord"** primary button — that combination previously read as broken or unconfigured for an integration that was demonstrably working. A **"Sign in with Discord to update server or role mapping"** link and **"Change application credentials"** remain available for reconfiguration.
+- **Fixed as a direct result of this UAT pass (was a real bug before this fix):** the section shows the calm active summary (*Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.*), never **Set Up Discord Sign In** / a big **Continue with Discord** primary button; that combination previously read as broken or unconfigured for an integration that was demonstrably working. **Edit Access** (updates the server or role mapping through Discord) and **Edit App** (application credentials) remain available for reconfiguration.
+
+### T41 · A restart signs out every admin, including during self-update
+1. Sign in as the owner (password) in one browser and as an admin (Discord) in a second browser. Run `dune console restart`, or start a self-update that restarts the console.
+
+**Expected**
+- After the console is back, both browsers are sent to the sign-in page. A restart ends every session, password and Discord alike, and so does a self-update, because it restarts the console. Signing in again works. The audit log has an `auth.sessions.ended` row with reason `restart` (or `security_config_changed` when a security setting in `.env` also changed).
 
 ## Results
 
