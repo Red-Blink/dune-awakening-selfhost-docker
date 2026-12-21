@@ -630,6 +630,10 @@ evidence needed to distinguish native game pauses from stack activity.
 - [Discord Community](https://discord.gg/duneawakeningdocker) — support and discussion.
 - [`docs/README.md`](README.md) — the full documentation index, including
   every feature/security/incident document referenced above.
+- [`docs/end-to-end.md`](end-to-end.md) — the end-to-end guide: install,
+  first sign-in, Discord sign-in and the authenticator, tiers, API keys, the
+  Discord bot, restarts, backups, limits and troubleshooting in one path.
+- [`docs/codex.md`](codex.md) — for maintainers who use OpenAI Codex.
 - GitHub Issues on this repository — bug reports and documentation gaps.
 
 ---
@@ -638,3 +642,5 @@ evidence needed to distinguish native game pauses from stack activity.
 
 - [`docs/architecture/SYSTEM-OVERVIEW.md`](architecture/SYSTEM-OVERVIEW.md) — engineering architecture reference.
 - [`docs/README.md`](README.md) — full documentation index.
+- [`docs/end-to-end.md`](end-to-end.md) — end-to-end guide from install to a secured Console.
+- [`docs/codex.md`](codex.md) — working with OpenAI Codex on this repository.
