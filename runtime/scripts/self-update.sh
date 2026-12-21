@@ -1450,9 +1450,21 @@ rebuild_web_console_now() {
   # Missing/Failed snapshot, and retain it until the next manual refresh.
   reconcile_coriolis_coordinator_after_deploy
   self_update_running restarting 94 "Restarting the updated web console."
+  # A leftover rollback copy of the Console must not take the web port from the
+  # new build (#1790): stop it first, then confirm which build answers.
+  # shellcheck source=runtime/scripts/lib/console-leftovers.sh
+  . runtime/scripts/lib/console-leftovers.sh
+  local verify_port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}" verify_known=1
+  [ -n "$verify_port" ] || verify_port="$(read_env_file_value ADMIN_BIND_PORT || true)"
+  [ -n "$verify_port" ] || { verify_port=8088; verify_known=0; }
+  console_quiesce_leftovers "$service" "$verify_port" || return 1
   docker rm -f "$service" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$web_compose_project" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT_DIR" docker compose -f docker-compose.web.yml up -d --force-recreate "$service"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
+  # The image was just rebuilt, so the answer must confirm the build (rebuilt flag 1): a
+  # mismatch or an answer without a match fails the update only when the port is known; on
+  # the 8088 guess a foreign listener must not fail a good update (it only warns).
+  console_finish_verify "$service" "$verify_port" "$verify_known" "" 1
 }
 
 reconcile_coriolis_coordinator_after_deploy() {

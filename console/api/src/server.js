@@ -11,7 +11,8 @@ import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { loadConfig, publicConfig, publicConfigForSession, parseAllowedIps, resolvePorts } from "./config.js";
+import { isRestartScriptHealthCheck } from "./restartHealthCheck.js";
+import { loadConfig, publicConfig, publicConfigForSession, parseAllowedIps, readConsoleBuildId, resolvePorts } from "./config.js";
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
 import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
@@ -429,6 +430,16 @@ const oauthCallbackRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Inf
 // for a loop that tries to flood the pending-state table.
 const OAUTH_START_PER_MINUTE = 20;
 const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_START_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Each /api/health?build= answer hashes index.html and the route is unauthenticated, so one address gets this many
+// comparisons a minute (the restart script asks about once every two seconds for under two minutes). The build id is the
+// hash of the public index.html, so a match answer reveals nothing a visitor cannot compute; this only bounds the work.
+const HEALTH_BUILD_CHECKS_PER_MINUTE = 120;
+const healthBuildLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Behind a local proxy the Console was not told about, every anonymous request carries the proxy's address, so a flood
+// shares the one bucket above with the restart script and could make its post-rebuild check fail falsely. The script
+// sends x-dune-restart-check from the host: a request with that header, from a strict loopback peer, and with none of
+// the headers a proxy adds, has a bucket of its own (same bound; see restartHealthCheck.js).
+const healthRestartCheckLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
 // AUTHENTICATED session: every requireFreshTier3Proof caller (password
 // rotation, recovery-code regeneration, TOTP enable/disable, Discord OAuth
@@ -1174,7 +1185,23 @@ async function handleApi(req, res) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
 
-  if (path === "/api/health") return json(res, 200, { ok: true, app: config.appName });
+  // Unauthenticated, so it names no version or build id (the signed-out auth state does not either).
+  // `dune console restart|reload` sends the build id it expects as ?build=<id> and gets back only
+  // whether this process serves that build, so a leftover older container that took the port cannot
+  // pass as the new one. Without the query, or from an older build, the answer is the plain {ok:true}.
+  if (path === "/api/health") {
+    const expected = url.searchParams.get("build");
+    const body = { ok: true, app: config.appName };
+    // Past the per-address bound the answer is the plain {ok:true}: liveness probes keep working, the comparison waits.
+    const ownCheck = isRestartScriptHealthCheck(req);
+    const healthLimiter = ownCheck ? healthRestartCheckLimiter : healthBuildLimiter;
+    const healthKey = ownCheck ? "health-build:restart-script" : `health-build:${remoteIpOf(req) || "unknown"}`;
+    if (expected && healthLimiter.check(healthKey).allowed) {
+      healthLimiter.record(healthKey);
+      body.match = expected.length <= 64 && expected === readConsoleBuildId(config.staticDir, config.version);
+    }
+    return json(res, 200, body);
+  }
   if (path === "/api/auth/state") {
     const session = auth.readSession(req);
     // Live, not baked into publicConfig: true when setup wrote a config the
