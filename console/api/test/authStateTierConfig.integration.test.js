@@ -83,3 +83,33 @@ test("the Owner keeps the whole config on the login reply and the setup routes; 
     await console_.stop();
   }
 });
+
+test("a signed-out request, a wrong password and a refused callback still get the config without the install directory", options, async () => {
+  const console_ = await startDiscordConsole();
+  try {
+    const hostDetails = (text) => text.includes(console_.tempDir) || /"repoRoot"|"host":\s*"127\.0\.0\.1"/.test(text);
+    const signedOut = await console_.get("/api/auth/state");
+    assert.equal(signedOut.status, 200);
+    const signedOutText = await signedOut.text();
+    assert.equal(hostDetails(signedOutText), false, "signed-out state has no host details");
+    assert.equal(JSON.parse(signedOutText).authenticated, false);
+
+    const wrong = await fetch(`${console_.base}/api/auth/login`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: `${OWNER_PASSWORD}-wrong` })
+    });
+    assert.equal(wrong.status, 401);
+    const wrongText = await wrong.text();
+    assert.equal(hostDetails(wrongText), false, "a wrong password gets no config");
+    assert.equal(wrong.headers.getSetCookie().some((value) => value.startsWith("asc_session=") && !/Max-Age=0|Expires=Thu, 01 Jan 1970/.test(value)), false, "no session is issued");
+
+    const start = await fetch(`${console_.base}/api/auth/discord/start`, { redirect: "manual" });
+    const stateCookie = start.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.includes("discord_oauth_state="));
+    const state = new URL(start.headers.get("location")).searchParams.get("state");
+    const refused = await fetch(`${console_.base}/api/auth/discord/callback?error=access_denied&state=${encodeURIComponent(state)}`, { headers: { cookie: stateCookie }, redirect: "manual" });
+    const refusedText = await refused.text();
+    assert.equal(hostDetails(refusedText), false, "a refused callback shows no host details");
+    assert.equal(refused.headers.getSetCookie().some((value) => value.startsWith("asc_session=") && !/Max-Age=0|Expires=Thu, 01 Jan 1970/.test(value)), false, "a refused callback issues no session");
+  } finally {
+    await console_.stop();
+  }
+});
