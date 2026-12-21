@@ -739,7 +739,8 @@ for (const [route, confirmation] of [["give-item", "GIVE ITEM TO STORAGE"], ["fi
       const parking = await parkWrites(pool, { atCommit: true });
       try {
         const write = call("POST", `/api/storage/${CHEST}/${route}`, { confirmation, itemName: "AzuriteOre", quantity: 5 });
-        assert.equal(await parking.parked(), true, "the write is parked at COMMIT, after its queue check passed");
+        const early = await Promise.race([write, parking.parked().then(() => null)]);
+        assert.equal(early, null, `the write answered before it reached COMMIT: ${JSON.stringify(early)}`);
         const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
         assert.equal(await withinMs(del, 750), false, "the delete does not answer, and so does not queue, while that write is still uncommitted");
         assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "nothing is queued yet");
