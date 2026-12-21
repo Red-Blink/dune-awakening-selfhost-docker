@@ -116,6 +116,15 @@ test("full enrollment: password login -> enroll -> TOTP login, with replay rejec
     const stateBody = await state1.json();
     assert.equal(stateBody.authenticated, true);
     assert.equal(stateBody.scope, "enroll", "/api/auth/state must expose the enrollment scope");
+    // The enrollment session is not a full session: no instance id, build id, install
+    // directory, bound host or Discord detail (#1796); its setup screen still gets the
+    // version and the port numbers.
+    assert.equal("instanceId" in stateBody, false, "no instance id for an enrollment session");
+    for (const key of ["buildId", "repoRoot", "host", "discordOAuthDisabled", "discordSetupPendingRestart"]) {
+      assert.equal(key in stateBody.config, false, `enrollment state config has no ${key}`);
+    }
+    assert.equal(typeof stateBody.config.version, "string");
+    assert.ok(stateBody.config.ports && stateBody.config.port, "the setup screen still gets the ports");
 
     // 2. The enrollment session is restricted -- a normal API is denied.
     const blocked = await api(port, "/api/auth/characters", { method: "GET", cookie: enrollCookie });
@@ -593,6 +602,44 @@ test("POST /api/auth/2fa/confirm is rate-limited per session (review finding: un
     }
     assert.ok(limited, "a 12-attempt burst of wrong codes against one enrollment session must be rate-limited");
     assert.ok(Number(limited.retryAfter) > 0, "429 must carry retry-after");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// #1788: a stale sign-in return during two-factor re-setup showed raw JSON.
+test("the enrollment gate answers a browser navigation with a page and a script request with JSON", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "enroll-page-"));
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const enable = await beginEnrollment(port);
+    assert.equal(enable.status, 200);
+    const cookie = cookieFrom(enable);
+    assert.ok(cookie);
+    const get = (path, accept) => fetch(`http://127.0.0.1:${port}${path}`, {
+      headers: { cookie: `asc_session=${cookie}`, ...(accept ? { accept } : {}) }, redirect: "manual"
+    });
+    const message = "Finish setting up two-factor authentication before using the console.";
+    for (const path of ["/api/auth/discord/callback?code=x&state=y", "/api/auth/characters"]) {
+      const page = await get(path, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+      assert.equal(page.status, 403, path);
+      assert.match(page.headers.get("content-type"), /^text\/html/);
+      const text = await page.text();
+      assert.ok(text.includes(message), "the page carries the same message");
+      assert.ok(text.includes('href="/"'), "and a link back to sign in");
+      assert.ok(!text.includes("enrollmentRequired"), "and no raw JSON");
+      assert.match(page.headers.get("vary") || "", /\bAccept\b/i, "the answer depends on Accept, so caches must key on it");
+      for (const accept of ["application/json", "*/*", undefined, "application/json, text/html", "text/html;q=0", "text/html; q=0.0, */*", "text/html;q=0, application/json", "text/html;q=0.5, application/json"]) {
+        const json = await get(path, accept);
+        assert.equal(json.status, 403, `${path} ${accept}`);
+        assert.match(json.headers.get("content-type"), /^application\/json/, `${path} ${accept}`);
+        assert.match(json.headers.get("vary") || "", /\bAccept\b/i, `${path} ${accept}`);
+        assert.deepEqual(await json.json(), { enrollmentRequired: true, error: message });
+      }
+    }
   } finally {
     await stopProcess(console.child);
     rmSync(tempDir, { recursive: true, force: true });

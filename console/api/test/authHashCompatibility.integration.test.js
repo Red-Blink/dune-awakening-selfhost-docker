@@ -48,9 +48,8 @@ test("HTTP login accepts an existing scrypt password file", { timeout: 30000 }, 
     assert.equal(state.status, 200);
     assert.equal((await state.json()).authenticated, true);
     const guest = await fetch(base + "/api/auth/state");
-    // A signed-out caller sees the app identity and whether Discord sign-in is
-    // offered (the login page needs it) -- nothing else.
-    assert.deepEqual(Object.keys((await guest.json()).config).sort(), ["appName", "buildId", "discordOAuthConfigured", "discordOAuthDisabled", "discordSetupPendingRestart", "version"]);
+    // A signed-out caller sees what the login page draws -- nothing else (#1796).
+    assert.deepEqual(Object.keys((await guest.json()).config).sort(), ["appName", "discordOAuthConfigured", "passwordSignInEnabled"]);
     const signIn = async (value) => {
       const response = await fetch(base + "/api/auth/login", {
         method: "POST", headers: { "content-type": "application/json" },

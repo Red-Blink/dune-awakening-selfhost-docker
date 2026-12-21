@@ -19,6 +19,9 @@ export const DISCORD_CAPABILITIES = Object.freeze({
   OPS_SOC_READ: "ops:soc:read",
   OPS_PROMETHEUS_READ: "ops:prometheus:read",
   PLAYER_LINK_WRITE: "player-link:write",
+  // Read another player's inventory, storage or items by name or id. The only
+  // cross-player read; Admin and above.
+  PLAYERS_LOOKUP: "players:lookup",
   BROADCAST_SEND: "broadcast:send"
 });
 
@@ -34,16 +37,17 @@ export const EXPERIMENTAL_READ_ONLY_CAPABILITIES = Object.freeze(
 const CAPABILITY_BY_TIER = Object.freeze({
   public: new Set([DISCORD_CAPABILITIES.STATUS_READ]),
   // Renamed from "observer" -- terminology consistency with the console's own
-  // session tier naming (policy.js's OBSOLETE_TIERS folded its own, separate
-  // "observer" console tier into "player" earlier; this is the Discord
-  // adapter's independent tier space adopting the same name for its lowest
-  // real tier). Capability set is UNCHANGED -- this remains a zero-write
-  // tier, per docs/rw-architecture.md Section 0's permanent invariant that
-  // covers "any future Discord-side equivalent" of the console's player tier.
+  // session tier naming. A Player links their own character and reads their
+  // own inventory and storage (as the bot's documentation says); the routes
+  // always resolve "own" from the caller's link, never from a request field.
+  // players:lookup, the read of anyone else's data, is Admin and above.
   player: new Set([
     DISCORD_CAPABILITIES.STATUS_READ,
     DISCORD_CAPABILITIES.READINESS_READ,
-    DISCORD_CAPABILITIES.SERVICES_READ
+    DISCORD_CAPABILITIES.SERVICES_READ,
+    DISCORD_CAPABILITIES.INVENTORY_READ,
+    DISCORD_CAPABILITIES.STORAGE_READ,
+    DISCORD_CAPABILITIES.PLAYER_LINK_WRITE
   ]),
   moderator: new Set([
     DISCORD_CAPABILITIES.STATUS_READ,

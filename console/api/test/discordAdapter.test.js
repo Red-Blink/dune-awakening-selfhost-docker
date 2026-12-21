@@ -292,7 +292,7 @@ test("adapter routes respond through mounted HTTP server path", async () => {
       return { code: 0, stdout: "2026-08-09 12:34 dune-db-test-20260809-123400.backup\n", stderr: "" };
     }
     if (args.join(" ") === "maps list") {
-      return { code: 0, stdout: "Hagga Basin  running\nDeep Desert  running\n", stderr: "" };
+      return { code: 0, stdout: "Hagga_1  Current: always-on  Partitions: 1  Assigned: 1\nDeepDesert_1  Current: dynamic  Partitions: 1  Assigned: 0\n", stderr: "" };
     }
     if (args.join(" ") === "ready") {
       return { code: 0, stdout: "Overall: READY\n", stderr: "" };
@@ -374,9 +374,9 @@ test("adapter routes respond through mounted HTTP server path", async () => {
 
           const mapState = await (await fetch(`${base}/api/integrations/discord/map-state`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-moderator"]) }) })).json();
           assert.equal(mapState.ok, true);
-          assert.deepEqual(mapState.maps, ["Hagga Basin  running", "Deep Desert  running"]);
+          assert.deepEqual(mapState.maps, ["Hagga_1  Current: always-on  Partitions: 1  Assigned: 1", "DeepDesert_1  Current: dynamic  Partitions: 1  Assigned: 0"]);
 
-          const backups = await (await fetch(`${base}/api/integrations/discord/backups/list`, { headers: auth })).json();
+          const backups = await (await fetch(`${base}/api/integrations/discord/backups/list`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-moderator"]) }) })).json();
           assert.equal(backups.ok, true);
           assert.equal(backups.backups[0].name, "dune-db-test-20260809-123400.backup");
 

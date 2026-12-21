@@ -229,7 +229,11 @@ describe("TOTP opt-in: enable and disable", { concurrency: 4 }, () => {
 
       // The acting session survives (it just proved fresh credentials);
       // the sibling, which never re-proved anything, does not.
-      const actorStill = await api(port, "/api/auth/state", { method: "GET", cookie: actor.cookie });
+      // #1787: it carries on under a new session id; the old cookie is dead.
+      const movedCookie = cookieFrom(disableRes);
+      assert.ok(movedCookie && movedCookie !== actor.cookie, "the acting session is re-issued");
+      assert.equal((await (await api(port, "/api/auth/state", { method: "GET", cookie: actor.cookie })).json()).authenticated, false, "the old cookie is dead");
+      const actorStill = await api(port, "/api/auth/state", { method: "GET", cookie: movedCookie });
       assert.equal((await actorStill.json()).authenticated, true, "the acting session survives its own disable call");
       const siblingStill = await api(port, "/api/auth/state", { method: "GET", cookie: sibling.cookie });
       assert.equal((await siblingStill.json()).authenticated, false, "a sibling password/TOTP session is revoked when 2FA is disabled");
