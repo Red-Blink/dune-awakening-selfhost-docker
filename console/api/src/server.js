@@ -5454,7 +5454,11 @@ async function baseDeleteRoute(req, res, path) {
     // (30 s at most, then 409) so nothing commits into a delete queued after that check. Nothing is queued yet, so a
     // refusal here leaves nothing to undo.
     await duneDb.waitForBaseWrites(baseId);
-    // Reserve the lock synchronously, before the first await: baseDeletePending
+    // The wait can take seconds, so judge the base after it: a base picked up into a backup meanwhile is refused.
+    if (await baseBackedUp(baseId)) throw Object.assign(new Error(BASE_BACKED_UP_MESSAGE), { conflict: true });
+    // A write that started during that check is waited for too. Nothing awaits between this wait and the queue write below.
+    await duneDb.waitForBaseWrites(baseId);
+    // Reserve the lock with no await between the last wait and this line: baseDeletePending
     // is a file read, and every other mutation route checks it before doing
     // any of its own work, so a request for this same base landing between
     // "resolve write-safety" and "record the queue entry" below would

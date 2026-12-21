@@ -12240,10 +12240,12 @@ function requireBaseNotQueued(repoRoot, baseId) {
 // still find the write committing. So a write to a base container is tracked from before its transaction opens until it has
 // committed or rolled back, and the base delete route waits for the writes tracked at that moment before it queues. A write
 // that starts after the delete is queued is refused by the checks above. One Console process owns the queue, so this
-// registry is in memory; it covers the base container Give, Give several, Fill and Add, and nothing else.
+// registry is in memory; it covers the base container Give, Give several, Fill and Add, and the Storage tab's Give and Fill
+// into a container at a base (trackStorageWrite), and nothing else.
 const baseWritesInFlight = new Map();
 const BASE_WRITE_WAIT_MS = 30_000;
-const baseWriteKey = (baseId) => String(Number(baseId));
+// The same whole number the delete queue keeps (Math.floor), so a fractional id waits on the base it would queue.
+const baseWriteKey = (baseId) => String(Math.floor(Number(baseId)));
 
 export function trackBaseWrite(baseId, run) {
   const key = baseWriteKey(baseId);
@@ -12283,6 +12285,22 @@ export async function waitForBaseWrites(baseId, { timeoutMs = BASE_WRITE_WAIT_MS
       throw error;
     }
   }
+}
+
+// The Storage tab's Give and Fill take an actor id; for a container at a base the base is only known from the database.
+// Look it up before the transaction opens, track the write under that base, and have the transaction refuse (nothing
+// written) if it resolves the container to a different base than the one tracked. A vehicle, or an id that does not resolve,
+// is not tracked and the transaction gives its own answer.
+async function trackStorageWrite(db, actorId, run) {
+  let baseId = null;
+  try {
+    const target = await requireStorageTabTarget(db, actorId);
+    if (target.kind === "placeable") baseId = String(target.baseId);
+  } catch {
+    // The transaction repeats this lookup and refuses with the real reason.
+  }
+  if (baseId === null) return run(null);
+  return trackBaseWrite(baseId, () => run(baseId));
 }
 
 async function selectStorageInventory(tx, actorId, target) {
@@ -12575,8 +12593,12 @@ async function clampToRemainingVolume(tx, inventory, unitVolume, quantity, templ
 // What is the Storage tab's own: an item is checked against the allowed-item rules BEFORE the slot count; a missing stack
 // size keeps the single-row behaviour; a fill to capacity is not refused for lack of a measurable capacity; and the write
 // is refused, and rolled back, if a delete of the base or vehicle was queued meanwhile.
-async function storageDestination(tx, repoRoot, actorId) {
+async function storageDestination(tx, repoRoot, actorId, trackedBaseId = null) {
   const storageTarget = await requireStorageTabTarget(tx, actorId);
+  const resolvedBaseId = storageTarget.kind === "placeable" ? String(storageTarget.baseId) : null;
+  if (resolvedBaseId !== trackedBaseId) {
+    throw new Error("This storage container changed while the write started. Nothing was written. Try again.");
+  }
   requireStorageTargetNotQueued(repoRoot, actorId, storageTarget);
   const inventory = await selectStorageInventory(tx, actorId, storageTarget);
   const buildingType = await storageBuildingType(tx, inventory.actor_id);
@@ -12710,7 +12732,7 @@ export async function giveItemToStorage(db, storageId, request, repoRoot = "") {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
   const grant = prepareGrantItem(request);
-  return db.transaction(async (tx) => writeContainerGrant(tx, "give", grant, await storageDestination(tx, repoRoot, target)));
+  return trackStorageWrite(db, target, (baseId) => db.transaction(async (tx) => writeContainerGrant(tx, "give", grant, await storageDestination(tx, repoRoot, target, baseId))));
 }
 
 // The Bases -> Inventory Give. Ownership is resolved, the row locked and the rows written in one transaction through
@@ -12727,7 +12749,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, request) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
   const grant = prepareGrantItem(request, { minQuantity: 0 });
-  return db.transaction(async (tx) => writeContainerGrant(tx, "fill", grant, await storageDestination(tx, repoRoot, target)));
+  return trackStorageWrite(db, target, (baseId) => db.transaction(async (tx) => writeContainerGrant(tx, "fill", grant, await storageDestination(tx, repoRoot, target, baseId))));
 }
 
 export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId, request = {}) {

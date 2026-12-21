@@ -499,15 +499,21 @@ more than one inventory, as Give and Fill always have, instead of writing to the
 
 **What "a base with a delete queued is frozen" covers, and what it does not.** The check inside the transaction cannot be
 the last word, because a delete could still be queued between that check and the commit. So the Console also keeps a
-record, in memory, of every Give, Give several, Fill and Add on a container of a base from before its transaction opens
-until it has committed or rolled back, and `DELETE /api/bases/{baseId}` waits for the ones in flight for that base before
-it queues anything. The result is one order: a write that has passed its last check commits before the delete is queued,
-and a write that starts after the delete is queued is refused with `409`. If a write is still running after 30 seconds the
-delete answers `409` ("A write to this base is still in progress") and queues nothing; repeat it. What this does not cover:
+record, in memory, of every Give, Give several, Fill and Add on a container of a base, and of the Storage tab's Give into
+a container at a base, from before its transaction opens until the Console has finished with it (committed, rolled back,
+or given up on after the database timeout). `DELETE /api/bases/{baseId}` waits for the writes recorded for that base,
+looks at the base again (a base picked up into a backup meanwhile is refused with `409`), and only then queues. The result is
+one order for these writes: a write that has passed its last check commits before the delete is queued, and a write that
+starts after the delete is queued is refused. If a write is still running after 30 seconds the delete answers `409`
+("A write to this base is still in progress") and queues nothing; repeat it. A write that is stuck in the database for
+longer than the database timeout (about 15 seconds per statement) is given up on by the Console while the database may
+still finish it, so for that rare case the order is not guaranteed. What this does not cover:
 
 - other writes to a base (refills, permission and child-access edits, land-claim edits, deleting items) keep only the
   check before they start, as before;
 - the Storage tab's writes to a vehicle's cargo keep their own check after the inserts, as before;
+- the Storage tab's refusal for a queued delete still answers `400`, as before; the base routes answer `409` for the same
+  text;
 - the record lives in one Console process. The Console is one process and owns the delete queue, so that is the whole
   system today; a second process sharing the same queue file would not see it;
 - a delete that is queued while the map is live is applied later by the restart flush, which never waits for a write: it runs
