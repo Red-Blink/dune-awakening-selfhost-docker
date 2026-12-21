@@ -99,7 +99,7 @@ import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js
 import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
-import { backupListForSession, bodyForHostView, jsonTextForViewer, setHostRoots, setupConfigForViewer, sseFrameForViewer, textForViewer } from "./hostDataView.js";
+import { backupListForSession, bodyForHostView, jsonTextForViewer, setHostRoots, sseFrameForViewer, textForViewer } from "./hostDataView.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
 import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
@@ -11470,8 +11470,9 @@ async function handleOAuthCallback(req, res) {
       upstreamStatus: error.upstreamStatus,
       upstreamOperation: error.upstreamOperation
     });
-    // Setup failures go to the Owner who started the flow and keep their steps;
-    // every other failure is a visitor who is not signed in.
+    // A setup failure is reached with the one-time state and cookie the Owner's own /start issued (the
+    // Owner's session is not re-read here), so it keeps its steps; every other failure is a visitor who
+    // is not signed in.
     if (isSetupCallback) return ownerSetupErrorPage(res, failure.status, failure.message, failure.title);
     return signedOutPage(req, res, failure.status, failure.kind, failure.reason, failure.operator);
   }
@@ -11498,6 +11499,7 @@ async function handleOAuthCallback(req, res) {
     }
     // The session that started the round-trip must still be an owner session:
     // its tier could have changed since /start, and only an owner may receive this.
+    // This page is reached when that session is not the Owner's any more; it shows fixed text only.
     if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
       oauthCallbackRateLimiter.recordFailure(rateKey);
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_not_owner" });

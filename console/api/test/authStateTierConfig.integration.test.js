@@ -84,31 +84,47 @@ test("the Owner keeps the whole config on the login reply and the setup routes; 
   }
 });
 
-test("a signed-out request, a wrong password and a refused callback still get the config without the install directory", options, async () => {
+test("the sign-in state route gives no host details to a signed-out, setup-scope, revoked or unknown session cookie", options, async () => {
   const console_ = await startDiscordConsole();
   try {
     const hostDetails = (text) => text.includes(console_.tempDir) || /"repoRoot"|"host":\s*"127\.0\.0\.1"/.test(text);
-    const signedOut = await console_.get("/api/auth/state");
-    assert.equal(signedOut.status, 200);
-    const signedOutText = await signedOut.text();
-    assert.equal(hostDetails(signedOutText), false, "signed-out state has no host details");
-    assert.equal(JSON.parse(signedOutText).authenticated, false);
+    const cookieOf = (response, name) => response.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.startsWith(`${name}=`));
+    const stateFor = async (label, cookie) => {
+      const response = await console_.get("/api/auth/state", cookie ? { cookie } : undefined);
+      assert.equal(response.status, 200, label);
+      const text = await response.text();
+      assert.equal(hostDetails(text), false, `${label}: no host details anywhere in the body`);
+      for (const key of ["repoRoot", "host", "tempDir"]) assert.equal(text.includes(`"${key}"`), false, `${label}: no ${key}`);
+      return JSON.parse(text);
+    };
 
-    const wrong = await fetch(`${console_.base}/api/auth/login`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: `${OWNER_PASSWORD}-wrong` })
+    // No cookie.
+    assert.equal((await stateFor("signed out")).authenticated, false);
+
+    // An unknown or expired cookie value is the signed-out view.
+    assert.equal((await stateFor("unknown cookie", "asc_session=not-a-session-this-console-issued")).authenticated, false);
+
+    // A password sign-in, then a sign-out: the revoked cookie is the signed-out view.
+    const login = await fetch(`${console_.base}/api/auth/login`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: OWNER_PASSWORD })
     });
-    assert.equal(wrong.status, 401);
-    const wrongText = await wrong.text();
-    assert.equal(hostDetails(wrongText), false, "a wrong password gets no config");
-    assert.equal(wrong.headers.getSetCookie().some((value) => value.startsWith("asc_session=") && !/Max-Age=0|Expires=Thu, 01 Jan 1970/.test(value)), false, "no session is issued");
+    assert.equal(login.status, 200);
+    const ownerCookie = cookieOf(login, "asc_session");
+    const { csrfToken } = await (await console_.get("/api/auth/state", { cookie: ownerCookie })).json();
 
-    const start = await fetch(`${console_.base}/api/auth/discord/start`, { redirect: "manual" });
-    const stateCookie = start.headers.getSetCookie().map((value) => value.split(";")[0]).find((pair) => pair.includes("discord_oauth_state="));
-    const state = new URL(start.headers.get("location")).searchParams.get("state");
-    const refused = await fetch(`${console_.base}/api/auth/discord/callback?error=access_denied&state=${encodeURIComponent(state)}`, { headers: { cookie: stateCookie }, redirect: "manual" });
-    const refusedText = await refused.text();
-    assert.equal(hostDetails(refusedText), false, "a refused callback shows no host details");
-    assert.equal(refused.headers.getSetCookie().some((value) => value.startsWith("asc_session=") && !/Max-Age=0|Expires=Thu, 01 Jan 1970/.test(value)), false, "a refused callback issues no session");
+    // An enrollment-scope session (minted by the Owner's two-factor enable) is a restricted session: it
+    // reads the state but never the install directory or the bound host.
+    const enable = await console_.post("/api/auth/2fa/enable", { cookie: ownerCookie, csrf: csrfToken }, { currentPassword: OWNER_PASSWORD });
+    assert.equal(enable.status, 200);
+    const enrollCookie = cookieOf(enable, "asc_session");
+    assert.ok(enrollCookie, "an enrollment cookie was issued");
+    const enrolled = await stateFor("enroll scope", enrollCookie);
+    assert.equal(enrolled.authenticated, true);
+    assert.equal(enrolled.scope, "enroll");
+
+    const logout = await console_.post("/api/auth/logout", { cookie: ownerCookie, csrf: csrfToken });
+    assert.equal(logout.status, 200);
+    assert.equal((await stateFor("revoked cookie", ownerCookie)).authenticated, false);
   } finally {
     await console_.stop();
   }

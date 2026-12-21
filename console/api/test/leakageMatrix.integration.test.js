@@ -9,16 +9,11 @@
 // in test-support/leakageFixture.js says which tier may see which class; a
 // canary anywhere else fails the test.
 //
-// This test sits on top of the host-detail fixes of #1797, #1799 and #1800 (it is
-// stacked on that branch), so those leaks are real assertions here. A leak whose
-// fix is in another pull request is listed in KNOWN_LEAKS with its issue. Each such
-// entry runs a probe that lists the problem (test-support/knownLeak.js): it passes
-// while the leak is there, for the recorded reason, and FAILS by name once the leak
-// is gone, naming the pull request that deletes the entry (FIXED_BY there), so a fix
-// cannot merge and leave a stale "known leak" behind. A probe that throws fails the
-// entry: a broken fixture is not a leak. At merge these entries flip, each in its
-// own pull request: #1796 (#1811), #1785 (#1817), #1802 (#1813) and the adapter Owner
-// entry (#1801, #1818).
+// The host-detail fixes of #1797, #1799, #1800, #1796, #1785, #1802 and #1801 are all in this
+// tree, so each is a plain assertion here. KNOWN_LEAKS is empty; a leak whose fix is in another
+// pull request is listed there with its issue, and its probe (test-support/knownLeak.js) passes
+// while the leak is there and FAILS by name once it is gone, so a fix cannot merge and leave a
+// stale entry behind.
 import test from "node:test";
 import assert from "node:assert/strict";
 
