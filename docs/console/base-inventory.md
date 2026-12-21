@@ -502,7 +502,9 @@ the last word, because a delete could still be queued between that check and the
 record, in memory, of every Give, Give several, Fill and Add on a container of a base, and of the Storage tab's Give into
 a container at a base, from before its transaction opens until the Console has finished with it (committed, rolled back,
 or given up on after the database timeout). `DELETE /api/bases/{baseId}` waits for the writes recorded for that base,
-looks at the base again (a base picked up into a backup meanwhile is refused with `409`), and only then queues. The result is
+looks at the base again (a base picked up into a backup meanwhile is refused with `409`; a base whose state cannot be read
+is refused with `503`), repeats both if another write started meanwhile, and only then queues. The whole sequence has one
+30 second limit. The result is
 one order for these writes: a write that has passed its last check commits before the delete is queued, and a write that
 starts after the delete is queued is refused. If a write is still running after 30 seconds the delete answers `409`
 ("A write to this base is still in progress") and queues nothing; repeat it. A write that is stuck in the database for

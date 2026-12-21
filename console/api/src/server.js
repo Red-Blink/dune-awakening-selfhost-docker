@@ -5453,11 +5453,17 @@ async function baseDeleteRoute(req, res, path) {
     // A Give, Fill or Add on a container of this base that has passed its last queue check commits first: wait for it
     // (30 s at most, then 409) so nothing commits into a delete queued after that check. Nothing is queued yet, so a
     // refusal here leaves nothing to undo.
-    await duneDb.waitForBaseWrites(baseId);
-    // The wait can take seconds, so judge the base after it: a base picked up into a backup meanwhile is refused.
-    if (await baseBackedUp(baseId)) throw Object.assign(new Error(BASE_BACKED_UP_MESSAGE), { conflict: true });
-    // A write that started during that check is waited for too. Nothing awaits between this wait and the queue write below.
-    await duneDb.waitForBaseWrites(baseId);
+    await duneDb.waitForBaseWritesAndRecheck(baseId, async () => {
+      // The wait can take seconds, so the base is judged after it, and again after any write that started meanwhile: a base
+      // picked up into a backup is refused (409), a base whose state cannot be read is refused the way the check before this
+      // route is (503). Nothing awaits between the last of these and the queue write below.
+      try {
+        if (await baseBackedUp(baseId)) throw Object.assign(new Error(BASE_BACKED_UP_MESSAGE), { conflict: true });
+      } catch (error) {
+        if (error.statusCode === 503) error.httpStatus = 503;
+        throw error;
+      }
+    });
     // Reserve the lock with no await between the last wait and this line: baseDeletePending
     // is a file read, and every other mutation route checks it before doing
     // any of its own work, so a request for this same base landing between
@@ -7097,7 +7103,7 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   } catch (error) {
     // A refusal because the game keeps the entry locked is a conflict with the game's own state (409 with a machine-readable
     // code), not a malformed request (400).
-    const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
+    const status = error.unsupported ? 501 : error.conflict ? 409 : error.httpStatus === 503 ? 503 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
     return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }

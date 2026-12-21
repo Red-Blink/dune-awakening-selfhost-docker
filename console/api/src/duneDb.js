@@ -12192,7 +12192,11 @@ function notAcceptedEntry(buildingType, templateId, typeName = "") {
 
 // Only built Storage containers whose claim resolves to a base, or vehicles,
 // are valid targets for the actor-based Storage give and fill routes.
-async function requireStorageTabTarget(tx, actorId) {
+class StorageTargetRefusal extends Error {}
+
+// lock: false is for the lookup made before the write's transaction opens (trackStorageWrite); inside the transaction the
+// rows are locked (for share) as before.
+async function requireStorageTabTarget(tx, actorId, { lock = true } = {}) {
   if (await tableExists(tx, "placeables")) {
     const placeable = await tx.query(`
       select b.id as base_id from dune.placeables p
@@ -12202,16 +12206,16 @@ async function requireStorageTabTarget(tx, actorId) {
       join dune.buildings b on b.id = bi.building_id
       where p.id = $1 and lower(p.building_type) = any($2::text[])
         and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id <> 0
-      for share of p`, [actorId, storageBuildingTypeKeys()]);
+      ${lock ? "for share of p" : ""}`, [actorId, storageBuildingTypeKeys()]);
     const baseIds = [...new Set(placeable.rows.map((row) => String(row.base_id)))];
-    if (baseIds.length > 1) throw new Error("This storage container belongs to more than one base. Nothing was written.");
+    if (baseIds.length > 1) throw new StorageTargetRefusal("This storage container belongs to more than one base. Nothing was written.");
     if (baseIds.length === 1) return { kind: "placeable", baseId: baseIds[0] };
   }
   if (await tableExists(tx, "vehicles")) {
-    const vehicle = await tx.query("select 1 from dune.vehicles where id = $1 limit 1 for share", [actorId]);
+    const vehicle = await tx.query(`select 1 from dune.vehicles where id = $1 limit 1 ${lock ? "for share" : ""}`, [actorId]);
     if (vehicle.rows.length > 0) return { kind: "vehicle" };
   }
-  throw new Error("Select a Storage container at a base or a vehicle. Nothing was written.");
+  throw new StorageTargetRefusal("Select a Storage container at a base or a vehicle. Nothing was written.");
 }
 
 function requireStorageTargetNotQueued(repoRoot, actorId, target) {
@@ -12287,16 +12291,30 @@ export async function waitForBaseWrites(baseId, { timeoutMs = BASE_WRITE_WAIT_MS
   }
 }
 
+// The base delete route's sequence, under one deadline (timeoutMs in total, not per step): wait for the writes in flight,
+// re-check the base (recheck throws to refuse), and repeat if a write started during the re-check. It ends only after a
+// re-check that no write was in flight for, so nothing awaits between the last re-check and the caller's queue write.
+export async function waitForBaseWritesAndRecheck(baseId, recheck, { timeoutMs = BASE_WRITE_WAIT_MS } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    await waitForBaseWrites(baseId, { timeoutMs: Math.max(0, deadline - Date.now()) });
+    await recheck();
+    if (!baseWritesInFlight.get(baseWriteKey(baseId))?.size) return;
+  }
+}
+
 // The Storage tab's Give and Fill take an actor id; for a container at a base the base is only known from the database.
 // Look it up before the transaction opens, track the write under that base, and have the transaction refuse (nothing
-// written) if it resolves the container to a different base than the one tracked. A vehicle, or an id that does not resolve,
-// is not tracked and the transaction gives its own answer.
+// written) if it resolves the container to a different base than the one tracked. A vehicle, or an id that is not a Storage
+// container, is not tracked and the transaction gives its own answer; any other failure of the lookup (a database error)
+// is the answer.
 async function trackStorageWrite(db, actorId, run) {
   let baseId = null;
   try {
-    const target = await requireStorageTabTarget(db, actorId);
+    const target = await requireStorageTabTarget(db, actorId, { lock: false });
     if (target.kind === "placeable") baseId = String(target.baseId);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof StorageTargetRefusal)) throw error;
     // The transaction repeats this lookup and refuses with the real reason.
   }
   if (baseId === null) return run(null);
