@@ -720,7 +720,62 @@ test("real HTTP: a delete of the base waits for a write that has passed its last
       const written = await write;
       assert.equal(written.status, 200, JSON.stringify(written.body));
       assert.equal((await itemsIn(pool, CHEST * 10)).filter((row) => ["AzuriteOre", "PlantFiber"].includes(row.template_id)).length, 2);
-      await del;
+      const deleted = await del;
+      // The delete went on after the write: it is not the 30 second refusal, and a delete that fails in this test host
+      // (no backup tool) leaves nothing queued and the base in place.
+      assert.doesNotMatch(String(deleted.body?.error || ""), /still in progress/);
+      assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "the failed or finished delete left no queue entry");
+      assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1, "the base is still there");
+    } finally {
+      await parking.release();
+    }
+  });
+});
+
+// V2 review of the fix head, M2: the Storage tab's Give and Fill into a chest at a base are base container writes too.
+for (const [route, confirmation] of [["give-item", "GIVE ITEM TO STORAGE"], ["fill-item", "FILL ITEM TO STORAGE"]]) {
+  test(`real HTTP: a delete of the base waits for a Storage-tab ${route} into a chest at that base that is parked at COMMIT`, async (t) => {
+    await withServer(t, async ({ pool, call, repoRoot }) => {
+      const parking = await parkWrites(pool, { atCommit: true });
+      try {
+        const write = call("POST", `/api/storage/${CHEST}/${route}`, { confirmation, itemName: "AzuriteOre", quantity: 5 });
+        assert.equal(await parking.parked(), true, "the write is parked at COMMIT, after its queue check passed");
+        const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
+        assert.equal(await withinMs(del, 750), false, "the delete does not answer, and so does not queue, while that write is still uncommitted");
+        assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "nothing is queued yet");
+        await parking.release();
+        const written = await write;
+        assert.equal(written.status, 200, JSON.stringify(written.body));
+        assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "AzuriteOre"), true);
+        await del;
+      } finally {
+        await parking.release();
+      }
+    });
+  });
+}
+
+// V2 review, L2: the delete acts on a base state checked after the wait, not before it.
+test("real HTTP: a base picked up into a backup while the delete waits for a write is not deleted", async (t) => {
+  await withServer(t, async ({ pool, call, repoRoot }) => {
+    await pool.query("create table dune.base_backup_linked_actors (actor_id bigint primary key)");
+    const parking = await parkWrites(pool, { atCommit: true });
+    try {
+      const write = call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+        confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 5
+      });
+      assert.equal(await parking.parked(), true);
+      const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
+      assert.equal(await withinMs(del, 300), false, "the delete is waiting");
+      await pool.query("delete from dune.permission_actor where actor_id = $1", [CLAIM_ACTOR]);
+      await pool.query("insert into dune.base_backup_linked_actors values ($1)", [CLAIM_ACTOR]);
+      await parking.release();
+      assert.equal((await write).status, 200);
+      const refused = await del;
+      assert.equal(refused.status, 409, JSON.stringify(refused.body));
+      assert.match(refused.body.error, /picked up into a backup/);
+      assert.deepEqual(listQueuedBaseDeletes(repoRoot), []);
+      assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1);
     } finally {
       await parking.release();
     }

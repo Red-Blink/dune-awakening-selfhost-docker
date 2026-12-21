@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDb } from "../src/db.js";
+import { ResearchLockedError } from "../src/duneDb/researchLock.js";
 import { withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
 // Review of PR 512, finding 1. The production transaction adapter hands the caller a sanitized copy of whatever its
@@ -32,6 +33,11 @@ test("real PostgreSQL: the transaction adapter keeps an application conflict and
         await tx.query("insert into public.conflict_probe values (1)");
         await tx.query("insert into public.conflict_probe values (1)");
       }), (error) => error.conflict === undefined && error.code === undefined, "a database error carries neither the flag nor its SQLSTATE");
+
+      // The research-unlock routes throw this from inside their transaction. Through the real adapter it used to lose its
+      // flag and code (400); it keeps both now (409 with research_locked_by_game, as docs/console/API-REFERENCE.md says).
+      await assert.rejects(db.transaction(async () => { throw new ResearchLockedError("The game keeps this entry locked."); }),
+        (error) => error.conflict === true && error.code === "research_locked_by_game");
 
       await assert.rejects(db.transaction(async () => { throw new Error("plain failure"); }), (error) => error.conflict === undefined && /plain failure/.test(error.message));
     } finally {

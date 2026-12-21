@@ -79,3 +79,27 @@ test("a write that outlasts the cap makes the wait refuse with a conflict, and t
   await write;
   assert.equal(await settled(waitForBaseWrites(9109)), true);
 });
+
+// V2 review, M3: a write that registers while the delete waits is waited for too (the loop, not one snapshot).
+test("a write that starts while the wait is running is waited for as well", async () => {
+  const first = gate();
+  const second = gate();
+  const a = trackBaseWrite(9110, () => first.promise);
+  const waiting = waitForBaseWrites(9110);
+  const b = trackBaseWrite(9110, () => second.promise);
+  first.open();
+  await a;
+  assert.equal(await settled(waiting), false, "the second write is still running");
+  second.open();
+  await b;
+  assert.equal(await settled(waiting), true);
+});
+
+// V2 review, L4: the same base under the queue's own normalisation of the id.
+test("a fractional base id waits on the base the delete queue would use", async () => {
+  const hold = gate();
+  const write = trackBaseWrite(9111, () => hold.promise);
+  assert.equal(await settled(waitForBaseWrites(9111.5)), false);
+  hold.open();
+  await write;
+});
