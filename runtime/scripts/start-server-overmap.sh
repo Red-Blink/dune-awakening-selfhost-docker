@@ -124,6 +124,7 @@ docker run -d \
   -e "BATTLEGROUP=$BATTLEGROUP_ID" \
   -e "BATTLEGROUP_DISPLAY_NAME=$BATTLEGROUP_ID" \
   -e "BATTLEGROUP_TITLE=$SERVER_TITLE" \
+  -e "DUNE_ENABLE_CONTAINER_SSH=${DUNE_ENABLE_CONTAINER_SSH:-1}" \
   -e "FC_CRASHREPORTER_LOGS=/home/dune/server/DuneSandbox/Saved/CrashReporterLogs" \
   -e "FuncomLiveServices__RmqTlsEnabled=true" \
   "${SIETCH_LOGIN_PASSWORD_ARGS[@]}" \
@@ -152,9 +153,9 @@ docker run -d \
 
 prune_legacy_fake_k8s_serviceaccounts
 
-sleep 20
+sleep 2
 
-if live_server_id="$(bind_partition_to_live_server "$PARTITION_ID" Overmap "$GAME_PORT" "$IGW_PORT" 20 2)"; then
+if live_server_id="$(bind_partition_to_live_server "$PARTITION_ID" Overmap "$GAME_PORT" "$IGW_PORT" 58 1)"; then
   echo "Bound Overmap partition $PARTITION_ID to server_id: $live_server_id"
 fi
 runtime/scripts/network-addresses.sh reconcile >/dev/null 2>&1 || true

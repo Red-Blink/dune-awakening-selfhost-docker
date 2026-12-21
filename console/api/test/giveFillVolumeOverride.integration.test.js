@@ -22,6 +22,7 @@ test("real PostgreSQL: giving an uncatalogued item stores volume_override as SQL
       create table dune.inventories (
         id bigint primary key,
         actor_id bigint not null,
+        inventory_type integer not null,
         max_item_count integer not null,
         max_item_volume real not null default 0
       );
@@ -37,7 +38,7 @@ test("real PostgreSQL: giving an uncatalogued item stores volume_override as SQL
       );
       create table dune.vehicles(id bigint primary key);
       insert into dune.vehicles values (5001);
-      insert into dune.inventories (id, actor_id, max_item_count) values (701, 5001, 10);
+      insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (701, 5001, 0, 10);
     `);
 
     const db = pgTransactionalDb(pool);
@@ -62,6 +63,7 @@ test("real PostgreSQL: giving an item WITH a declared volume stores that per-uni
       create table dune.inventories (
         id bigint primary key,
         actor_id bigint not null,
+        inventory_type integer not null,
         max_item_count integer not null,
         max_item_volume real not null default 0
       );
@@ -77,7 +79,7 @@ test("real PostgreSQL: giving an item WITH a declared volume stores that per-uni
       );
       create table dune.vehicles(id bigint primary key);
       insert into dune.vehicles values (5001);
-      insert into dune.inventories (id, actor_id, max_item_count) values (701, 5001, 10);
+      insert into dune.inventories (id, actor_id, inventory_type, max_item_count) values (701, 5001, 0, 10);
     `);
 
     const db = pgTransactionalDb(pool);

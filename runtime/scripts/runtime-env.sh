@@ -589,33 +589,52 @@ resolve_rmq_admin_host() {
 
 ensure_host_latency_tuned() {
   local stamp="runtime/generated/host-latency-tune.stamp"
+  local lock="runtime/generated/host-latency-tune.lock"
   local interval="${DUNE_HOST_LATENCY_TUNE_INTERVAL_SECONDS:-300}"
-  local now last elapsed latency_log
+  local now last elapsed latency_log lock_fd
 
   [ "${DUNE_HOST_LATENCY_TUNE:-1}" = "1" ] || return 0
   [ -x runtime/scripts/host-latency-tune.sh ] || return 0
   mkdir -p runtime/generated
 
+  if ! exec {lock_fd}>>"$lock"; then
+    echo "WARN could not open host latency tuning lock; continuing startup." >&2
+    return 0
+  fi
+  dune_set_host_path_owner "$lock"
+  # A concurrent map can proceed while a single worker tunes the host.
+  if ! flock -n "$lock_fd"; then
+    exec {lock_fd}>&-
+    return 0
+  fi
   now="$(date +%s)"
   last="$(cat "$stamp" 2>/dev/null || true)"
   if [ -n "$last" ] && [ "$last" -gt 0 ] 2>/dev/null; then
     elapsed=$((now - last))
-    [ "$elapsed" -lt "$interval" ] && return 0
+    if [ "$elapsed" -lt "$interval" ]; then
+      exec {lock_fd}>&-
+      return 0
+    fi
   fi
 
   latency_log="$(mktemp "${TMPDIR:-/tmp}/dune-host-latency-tune.XXXXXX.log")" || {
     echo "WARN could not create a temporary host latency tuning log; continuing startup." >&2
+    exec {lock_fd}>&-
     return 0
   }
   if timeout --kill-after=2s "${DUNE_HOST_LATENCY_TUNE_TIMEOUT_SECONDS:-30}s" runtime/scripts/host-latency-tune.sh >"$latency_log" 2>&1; then
     rm -f "$latency_log"
-    printf '%s\n' "$now" >"$stamp"
-    dune_set_host_path_owner "$stamp"
   else
     dune_set_host_path_owner "$latency_log"
     echo "WARN host latency tuning did not complete; continuing startup. See $latency_log" >&2
   fi
+  # Record attempts as well as successes to avoid repeated expensive retries.
+  if printf '%s\n' "$now" >"$stamp"; then
+    dune_set_host_path_owner "$stamp"
+  fi
+  exec {lock_fd}>&-
 }
+
 
 game_external_address_override_env_args() {
   local mode advertised_ip

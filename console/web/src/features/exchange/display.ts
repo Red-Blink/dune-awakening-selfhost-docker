@@ -24,3 +24,7 @@ export function exchangeDisplayLabel(value: unknown, humanizeSeparators = false)
   const label = humanizeSeparators ? text.replace(/[_-]+/g, " ") : text;
   return label.replace(/(^|[\s-])(\p{L})/gu, (_match, prefix: string, letter: string) => `${prefix}${letter.toLocaleUpperCase()}`);
 }
+
+export function itemMeta(category: string, tier?: number | null) {
+  return [exchangeDisplayLabel(category, true), tier ? `Tier ${tier}` : ""].filter(Boolean).join(" · ");
+}

@@ -16,6 +16,7 @@ source runtime/scripts/lib/postgres.sh
 
 # shellcheck source=runtime/scripts/lib/polar-worlds.sh
 source runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/startup-jobs.sh
 
 STATE_FILE="${DUNE_MAP_MODES_FILE:-runtime/generated/map-runtime-modes.json}"
 STATE_VERSION=3
@@ -52,18 +53,13 @@ STARTUP_PARALLELISM="$(positive_int_or_default "${DUNE_ALWAYS_ON_STARTUP_PARALLE
 RECONCILE_PARALLELISM="$(positive_int_or_default "${DUNE_ALWAYS_ON_RECONCILE_PARALLELISM:-$STARTUP_PARALLELISM}" "$STARTUP_PARALLELISM")"
 MAX_SPAWNS_PER_RECONCILE="$(positive_int_or_default "${DUNE_ALWAYS_ON_RECONCILE_MAX_SPAWNS:-1}" 1)"
 MAX_WARMING_SERVERS="$(positive_int_or_default "${DUNE_ALWAYS_ON_RECONCILE_MAX_WARMING:-$STARTUP_PARALLELISM}" "$STARTUP_PARALLELISM")"
-HOST_SAFE_PARALLELISM="$(runtime/scripts/host-memory-safety.sh recommended-parallelism 2>/dev/null || echo 1)"
-if [ "${DUNE_ALWAYS_ON_HOST_MEMORY_SAFETY:-1}" != "0" ]; then
-  if [ "$STARTUP_PARALLELISM" -gt "$HOST_SAFE_PARALLELISM" ]; then
-    STARTUP_PARALLELISM="$HOST_SAFE_PARALLELISM"
-  fi
-  if [ "$RECONCILE_PARALLELISM" -gt "$HOST_SAFE_PARALLELISM" ]; then
-    RECONCILE_PARALLELISM="$HOST_SAFE_PARALLELISM"
-  fi
-  if [ "$MAX_WARMING_SERVERS" -gt "$HOST_SAFE_PARALLELISM" ]; then
-    MAX_WARMING_SERVERS="$HOST_SAFE_PARALLELISM"
-  fi
-fi
+HOST_SAFE_PARALLELISM="$STARTUP_PARALLELISM"
+[ "$RECONCILE_PARALLELISM" -le "$HOST_SAFE_PARALLELISM" ] || HOST_SAFE_PARALLELISM="$RECONCILE_PARALLELISM"
+[ "$MAX_WARMING_SERVERS" -le "$HOST_SAFE_PARALLELISM" ] || HOST_SAFE_PARALLELISM="$MAX_WARMING_SERVERS"
+HOST_SAFE_PARALLELISM="$(runtime/scripts/host-memory-safety.sh startup-parallelism "$HOST_SAFE_PARALLELISM" 2>/dev/null || echo 1)"
+[ "$STARTUP_PARALLELISM" -le "$HOST_SAFE_PARALLELISM" ] || STARTUP_PARALLELISM="$HOST_SAFE_PARALLELISM"
+[ "$RECONCILE_PARALLELISM" -le "$HOST_SAFE_PARALLELISM" ] || RECONCILE_PARALLELISM="$HOST_SAFE_PARALLELISM"
+[ "$MAX_WARMING_SERVERS" -le "$HOST_SAFE_PARALLELISM" ] || MAX_WARMING_SERVERS="$HOST_SAFE_PARALLELISM"
 if [ -n "${DUNE_ALWAYS_ON_RECONCILE_MIN_SPAWN_INTERVAL_SECONDS+x}" ]; then
   MIN_SPAWN_INTERVAL_SECONDS="$(nonnegative_int_or_default "$DUNE_ALWAYS_ON_RECONCILE_MIN_SPAWN_INTERVAL_SECONDS" 30)"
 elif [ "$STARTUP_PARALLELISM" -gt 1 ]; then
@@ -332,7 +328,7 @@ set_mode() {
 
   echo "Map mode saved: $canonical -> $mode"
   if [ "$mode" = "always-on" ]; then
-    reconcile_map "$canonical"
+    with_reconcile_lock "$canonical"
   elif [ "$mode" = "disabled" ]; then
     echo "Map is disabled. It will not be deployed by autoscaler demand or normal spawn commands."
     despawn_map "$canonical"
@@ -472,27 +468,31 @@ recent_spawn_blocking() {
 }
 
 warming_always_on_count() {
-  local rows map partition_id server_id container logs warming=0
+  local rows map partition_id server_id container logs pending running warming=0
 
   rows="$(dune_psql -At -F '|' -c "
-    select wp.map, wp.partition_id, wp.server_id
+    select wp.map, wp.partition_id, coalesce(wp.server_id, '')
     from dune.world_partition wp
     left join dune.farm_state fs on fs.server_id = wp.server_id
-    where coalesce(wp.server_id, '') <> ''
-      and wp.map not in ('Survival_1', 'Overmap')
-      and coalesce(fs.alive, false) = true
+    where wp.map not in ('Survival_1', 'Overmap')
       and coalesce(fs.ready, false) = false
     order by wp.partition_id;
   " 2>/dev/null || true)"
 
+  running="$(docker ps --format '{{.Names}}')" || return 1
   while IFS='|' read -r map partition_id server_id; do
-    [ -n "${map:-}" ] && [ -n "${partition_id:-}" ] && [ -n "${server_id:-}" ] || continue
+    [ -n "${map:-}" ] && [ -n "${partition_id:-}" ] || continue
+    # Parent-owned launch jobs are counted separately, including ones that
+    # have not appeared in world_partition yet.
+    for pending in "${startup_job_partitions[@]}"; do
+      [ "$pending" != "$partition_id" ] || continue 2
+    done
     container="$(container_name_for_map_partition "$map" "$partition_id")"
 
     # farm_state.ready can remain false after any world server is travel-ready.
     # Count only a live container that has not logged readiness; stale database
     # assignments and log-confirmed ready servers must not block the next map.
-    docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null | grep -qx true || continue
+    grep -Fxq "$container" <<<"$running" || continue
     logs="$(timeout --kill-after=2s 12s docker logs --tail 4000 "$container" 2>&1 || true)"
     if awk -v identity="partition $partition_id, server $server_id," '
       index($0, "Server farm is READY") && index($0, identity) { found=1; exit }
@@ -520,13 +520,14 @@ run_spawn_server() {
 spawn_gate_allows() {
   local map="$1"
   local partition_id="$2"
-  local warming
+  local warming pending
+  pending="$(startup_pending_memory)"
 
   if [ -n "${DUNE_HOST_MEMORY_WAIT_STATE_DIR:-}" ]; then
-    if ! runtime/scripts/host-memory-safety.sh check-map-throttled "$map" "$partition_id"; then
+    if ! DUNE_STARTUP_PENDING_MEMORY_GIB="$pending" runtime/scripts/host-memory-safety.sh check-map-throttled "$map" "$partition_id"; then
       return 1
     fi
-  elif ! runtime/scripts/host-memory-safety.sh check-map "$map" "$partition_id"; then
+  elif ! DUNE_STARTUP_PENDING_MEMORY_GIB="$pending" runtime/scripts/host-memory-safety.sh check-map "$map" "$partition_id"; then
     return 1
   fi
 
@@ -535,8 +536,11 @@ spawn_gate_allows() {
     return 1
   fi
 
-  warming="$(warming_always_on_count)"
-  if [ "${warming:-0}" -ge "${MAX_WARMING_SERVERS:-1}" ] 2>/dev/null; then
+  warming="$(warming_always_on_count)" || return 1
+  # Pending jobs may not be visible in Docker or farm_state yet. Count
+  # them conservatively alongside observed warming servers.
+  warming=$((${warming:-0} + ${#startup_job_pids[@]}))
+  if [ "$warming" -ge "${MAX_WARMING_SERVERS:-1}" ]; then
     echo "WAIT always-on map=$map partition=$partition_id warming=${warming} max=${MAX_WARMING_SERVERS}"
     return 1
   fi
@@ -638,75 +642,67 @@ reconcile_map() {
         continue
       fi
       echo "REPAIR always-on map=$map partition=$partition_id restarting unassigned container=$container"
-      spawn_gate_allows "$map" "$partition_id" || continue
-      if run_spawn_server "$partition_id" --force; then
-        reconcile_state_set last_spawn_at "$(date +%s)"
+      if schedule_reconcile_spawn "$map" "$partition_id" --force; then
         spawned=$((spawned + 1))
-      else
-        echo "WARN always-on map=$map partition=$partition_id spawn failed or timed out"
       fi
       [ "$spawned" -lt "$MAX_SPAWNS_PER_RECONCILE" ] || break
       continue
     fi
-    spawn_gate_allows "$map" "$partition_id" || continue
-    echo "SPAWN always-on map=$map partition=$partition_id"
-    if run_spawn_server "$partition_id"; then
-      reconcile_state_set last_spawn_at "$(date +%s)"
+    if schedule_reconcile_spawn "$map" "$partition_id"; then
       spawned=$((spawned + 1))
-    else
-      echo "WARN always-on map=$map partition=$partition_id spawn failed or timed out"
     fi
     [ "$spawned" -lt "$MAX_SPAWNS_PER_RECONCILE" ] || break
   done <<< "$rows"
 }
 
-reconcile_job_pids=()
-
-wait_for_reconcile_slot() {
-  local first_pid
-
-  while [ "${#reconcile_job_pids[@]}" -ge "$RECONCILE_PARALLELISM" ]; do
-    first_pid="${reconcile_job_pids[0]}"
-    wait "$first_pid" || true
-    reconcile_job_pids=("${reconcile_job_pids[@]:1}")
-  done
+wait_for_reconcile_job() {
+  startup_wait_job
+  if [ "$startup_finished_status" -ne 0 ]; then
+    echo "WARN always-on partition=$startup_finished_partition spawn failed or timed out"
+  fi
 }
 
-wait_for_reconcile_jobs() {
-  local pid
-
-  for pid in "${reconcile_job_pids[@]}"; do
-    wait "$pid" || true
+schedule_reconcile_spawn() {
+  local map="$1" partition_id="$2" memory
+  shift 2
+  while [ "${#startup_job_pids[@]}" -ge "$RECONCILE_PARALLELISM" ]; do
+    wait_for_reconcile_job
   done
-  reconcile_job_pids=()
+  # If the pending jobs reserve the remaining capacity, wait for one to
+  # finish and reassess; never use a nested per-map job pool.
+  while ! spawn_gate_allows "$map" "$partition_id"; do
+    [ "${#startup_job_pids[@]}" -gt 0 ] || return 1
+    wait_for_reconcile_job
+  done
+  echo "SPAWN always-on map=$map partition=$partition_id"
+  if [ "$RECONCILE_PARALLELISM" -le 1 ]; then
+    if run_spawn_server "$partition_id" "$@" 8>&-; then
+      reconcile_state_set last_spawn_at "$(date +%s)"
+      return 0
+    fi
+    echo "WARN always-on map=$map partition=$partition_id spawn failed or timed out"
+    return 1
+  fi
+  memory="$(runtime/scripts/host-memory-safety.sh requested-gib "$map" "$partition_id")" || return 1
+  # Reserve the cooldown before the child begins, rather than after all
+  # siblings have passed their checks.
+  reconcile_state_set last_spawn_at "$(date +%s)" || return 1
+  startup_start_job "$partition_id" "$memory" run_spawn_server "$partition_id" "$@"
 }
 
 reconcile_maps() {
   local map
-
-  if [ "$#" -eq 0 ]; then
-    return 0
+  [ "$#" -gt 0 ] || return 0
+  if [ "$RECONCILE_PARALLELISM" -gt 1 ]; then
+    echo "Reconciling always-on maps with parallelism=${RECONCILE_PARALLELISM}, max-warming=${MAX_WARMING_SERVERS}, min-spawn-interval=${MIN_SPAWN_INTERVAL_SECONDS}s"
   fi
-
-  if [ "$RECONCILE_PARALLELISM" -le 1 ]; then
-    for map in "$@"; do
-      [ -n "$map" ] || continue
-      reconcile_map "$map"
-    done
-    return 0
-  fi
-
-  echo "Reconciling always-on maps with parallelism=${RECONCILE_PARALLELISM}, max-warming=${MAX_WARMING_SERVERS}, min-spawn-interval=${MIN_SPAWN_INTERVAL_SECONDS}s"
-  reconcile_job_pids=()
   for map in "$@"; do
     [ -n "$map" ] || continue
-    wait_for_reconcile_slot
-    (
-      reconcile_map "$map"
-    ) &
-    reconcile_job_pids+=("$!")
+    reconcile_map "$map"
   done
-  wait_for_reconcile_jobs
+  while [ "${#startup_job_pids[@]}" -gt 0 ]; do
+    wait_for_reconcile_job
+  done
 }
 
 despawn_map() {
@@ -837,6 +833,7 @@ reconcile_selected() {
 }
 
 with_reconcile_lock() {
+  local STARTUP_POOL_LOCK_FD=8
   mkdir -p "$(dirname "$RECONCILE_LOCK_FILE")"
   exec 8>"$RECONCILE_LOCK_FILE"
   if ! flock -n 8; then

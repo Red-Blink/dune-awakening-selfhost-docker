@@ -123,6 +123,13 @@ write_meminfo $((30 * 1024 * 1024)) $((8 * 1024 * 1024)) 0
     runtime/scripts/host-memory-safety.sh check-map DeepDesert_1 31
 )
 
+# Pending jobs reserve their full configured RAM until reaped, even before
+# the container is visible to the live host-memory snapshot.
+if (cd "$repo_root" && DUNE_HOST_MEMORY_MEMINFO_FILE="$meminfo" DUNE_MEMORY_PARTITION_31=2g DUNE_STARTUP_PENDING_MEMORY_GIB=3 runtime/scripts/host-memory-safety.sh check-map DeepDesert_1 31) >/dev/null 2>&1; then
+  echo "Pending launch memory exceeded the available budget." >&2
+  exit 1
+fi
+
 # Operators can deliberately lower the physical-RAM reserve for an existing
 # Always-On layout without disabling protection or treating swap as RAM.
 write_meminfo $((39 * 1024 * 1024)) $((5500 * 1024)) $((23 * 1024 * 1024))
@@ -143,7 +150,8 @@ grep -Fq 'host-memory safety is disabled' <<<"$output"
 
 # Stale farm_state.ready flags must not consume the warm-up slot after a map's
 # live container has logged its definitive ready signal.
-grep -Fq "docker inspect -f '{{.State.Running}}'" "$repo_root/runtime/scripts/map-modes.sh"
+grep -Fq "docker ps --format '{{.Names}}'" "$repo_root/runtime/scripts/map-modes.sh"
+grep -Fq 'grep -Fxq "$container" <<<"$running" || continue' "$repo_root/runtime/scripts/map-modes.sh"
 grep -Fq 'index($0, "Server farm is READY")' "$repo_root/runtime/scripts/map-modes.sh"
 grep -Fq 'partition $partition_id, server $server_id,' "$repo_root/runtime/scripts/map-modes.sh"
 

@@ -209,6 +209,31 @@ test("saveMarketItemOverrides only accepts new items that resolve in admin-items
   });
 });
 
+test("a price-only update of an existing custom item preserves its seed metadata and creation time", () => {
+  withRepo(repo => {
+    seedPlanFile(repo);
+    mkdirSync(join(repo, "runtime/data"), { recursive: true });
+    writeFileSync(join(repo, "runtime/data/admin-items.json"), JSON.stringify([{ id: "FixtureCustom", name: "Fixture Custom", category: "weapons" }]));
+    const original = saveMarketItemOverrides(repo, { newItems: { FixtureCustom: {
+      price: 100, listings: 2, kind: "commodity", stackSize: 7, durabilityMax: 180, durabilityCur: 145,
+      qualityLevel: 3, categoryMask: 42, categoryDepth: 2, enabled: true
+    } } }).newItems.FixtureCustom;
+    const updated = saveMarketItemOverrides(repo, { newItems: { FixtureCustom: { name: "Fixture Custom", price: 200, listings: 2, qualityLevel: 3, stackSize: 7, enabled: true } } });
+    assert.deepEqual(updated.newItems.FixtureCustom, { ...original, price: 200 });
+    assert.deepEqual(readMarketItemOverrides(repo).newItems.FixtureCustom, updated.newItems.FixtureCustom);
+    const seeded = mergeMarketSeedPlanWithOverrides({ rows: [] }, updated).rows.find(row => row.templateId === "FixtureCustom");
+    assert.equal(seeded.kind, "commodity");
+    assert.equal(seeded.stackSize, 7);
+    assert.equal(seeded.price, 200);
+    assert.equal(seeded.qualityLevel, 3);
+    assert.deepEqual(JSON.parse(seeded.itemStats).FItemStackAndDurabilityStats[1], {
+      CurrentDurability: 145, MaxDurability: 180, DecayedMaxDurability: 180
+    });
+    assert.throws(() => saveMarketItemOverrides(repo, { newItems: { FixtureCustom: { price: -1 } } }), /price/);
+    assert.deepEqual(readMarketItemOverrides(repo).newItems.FixtureCustom, updated.newItems.FixtureCustom);
+  });
+});
+
 test("saveMarketItemOverrides remaps Treadwheel vehicle masks on new items", () => {
   withRepo((repo) => {
     seedPlanFile(repo);

@@ -11,7 +11,7 @@ import { useConsoleAccess } from "../../lib/consoleAccess";
 // `needs` lists the console actions of which the signed-in session must hold at least one for
 // the tab to be shown (the effective policy the server sent with /api/auth/me, see
 // lib/consoleAccess.tsx). A tab without `needs` is always shown.
-export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[]; needs?: readonly string[] };
+export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[]; needs?: readonly string[]; badge?: string };
 
 function readStoredTab(storageKey: string, tabs: PageTab[]) {
   try {
@@ -52,8 +52,8 @@ export function PageTabBar({ tabs, active, onSelect, label, idPrefix, panelId }:
   panelId?: string;
 }) {
   return <nav className="page-tabs" role="tablist" aria-label={label} onKeyDown={moveOptionFocus}>
-    {tabs.map(({ id, label: tabLabel, icon: Icon }) => <button type="button" key={id} role="tab" tabIndex={active === id ? 0 : -1} id={`${idPrefix}-${id}`}
+    {tabs.map(({ id, label: tabLabel, icon: Icon, badge }) => <button type="button" key={id} role="tab" tabIndex={active === id ? 0 : -1} id={`${idPrefix}-${id}`}
       aria-selected={active === id} aria-controls={panelId} className={active === id ? "active" : ""}
-      onClick={() => onSelect(id)}><Icon size={16} aria-hidden="true" /><span>{tabLabel}</span></button>)}
+      onClick={() => onSelect(id)}><Icon size={16} aria-hidden="true" /><span>{tabLabel}</span>{badge && <span className="page-tab-badge">{badge}</span>}</button>)}
   </nav>;
 }
