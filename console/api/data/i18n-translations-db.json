@@ -5025,7 +5025,8 @@
     "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.",
     "PvP saved. The Deep Desert will use this role on its next start.",
     "PvE saved. The Deep Desert will use this role on its next start.",
-    "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start."
+    "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start.",
+    "You can turn on &ldquo;Require Discord 2FA For Owners And Admins&rdquo; under Discord → Discord Sign In → Edit Access to keep two-factor protection on your Discord login."
   ],
   "translations": {
     "FR": {

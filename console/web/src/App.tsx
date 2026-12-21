@@ -535,7 +535,6 @@ export function App() {
   // Tier 1 (Discord sign-in). Available only when the server reports the
   // OAuth application is fully configured; the button is otherwise absent.
   const [discordSignInAvailable, setDiscordSignInAvailable] = useState(false);
-  const [discordPendingRestart, setDiscordPendingRestart] = useState(false);
   // Consume the Settings wizard's OAuth return marker once. Setup always
   // belongs in Settings, including returns from older setup links.
   const [discordSetupReturnMarker] = useState(() => {
@@ -653,10 +652,10 @@ export function App() {
     }
   }, [activeCustomPageId, skin.customPages]);
 
-  // /api/auth/state exposes the public build version without requiring a
-  // session. Keep watching through the logged-out state too: a Console
-  // rebuild clears the in-memory session, and disabling the watcher at that
-  // moment would let the old bundle survive through the next login.
+  // /api/auth/state returns the build version only to a signed-in session
+  // (#1796). The watcher stays on through the signed-out state: it keeps the
+  // baseline it learned while signed in, so a rebuild that ended the session
+  // is still noticed at the first poll after the next login.
   useStaleBuildWatcher();
 
   useEffect(() => {
@@ -743,7 +742,7 @@ export function App() {
   }, [pinnedAddons]);
 
   useEffect(() => {
-    api<{ authenticated: boolean; csrfToken: string | null; scope?: string | null; serverActivity?: boolean; config?: { discordOAuthConfigured?: boolean; discordSetupPendingRestart?: boolean; ports?: Partial<ServerPorts>; port?: number; version?: string; qaPreviewSha?: string } }>("/api/auth/state").then((state) => {
+    api<{ authenticated: boolean; csrfToken: string | null; scope?: string | null; serverActivity?: boolean; config?: { discordOAuthConfigured?: boolean; ports?: Partial<ServerPorts>; port?: number; version?: string; qaPreviewSha?: string } }>("/api/auth/state").then((state) => {
       setServerActivityEnabled(state.serverActivity === true);
       // A reload or second tab during two-factor setup: the enrollment-scope
       // session is "authenticated" but can reach nothing except the setup
@@ -759,7 +758,6 @@ export function App() {
       }
       setAuth(state.authenticated);
       setDiscordSignInAvailable(Boolean(state.config?.discordOAuthConfigured));
-      setDiscordPendingRestart(Boolean(state.config?.discordSetupPendingRestart));
       setCsrfToken(state.csrfToken);
       setServerPorts(state.config?.ports);
       setAdminPort(state.config?.port);
@@ -783,10 +781,9 @@ export function App() {
     let active = true;
     async function refreshLoginMethods() {
       try {
-        const state = await api<{ config?: { discordOAuthConfigured?: boolean; discordSetupPendingRestart?: boolean } }>("/api/auth/state");
+        const state = await api<{ config?: { discordOAuthConfigured?: boolean } }>("/api/auth/state");
         if (active) {
           setDiscordSignInAvailable(Boolean(state.config?.discordOAuthConfigured));
-          setDiscordPendingRestart(Boolean(state.config?.discordSetupPendingRestart));
         }
       } catch { /* Keep the last known methods while reconnecting. */ }
     }
@@ -896,11 +893,12 @@ export function App() {
 
     if (status === 200 && result.authenticated) {
       // The login response carries the config because /api/auth/state hides it
-      // from signed-out callers.
-      const loginConfig = result.config as { ports?: Partial<ServerPorts>; port?: number } | undefined;
+      // from signed-out callers, including the version shown after sign-in.
+      const loginConfig = result.config as { ports?: Partial<ServerPorts>; port?: number; version?: string; qaPreviewSha?: string } | undefined;
       if (loginConfig) {
         setServerPorts(loginConfig.ports);
         setAdminPort(loginConfig.port);
+        setInstalledBuild({ version: String(loginConfig.version || ""), qaPreviewSha: loginConfig.qaPreviewSha || "" });
       }
       setCsrfToken(String(result.csrfToken || ""));
       setServerActivityEnabled(result.serverActivity === true);
@@ -1207,7 +1205,6 @@ export function App() {
           ) : (
             <>
               {passwordFields}
-              {!totpRequired && discordPendingRestart && <p className="muted">Restart the Console to enable Discord sign in.</p>}
             </>
           )}
           {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE

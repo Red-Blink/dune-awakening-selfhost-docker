@@ -17,10 +17,11 @@ collapsible sections they already were — nothing merges into a single wrapping
 and Login Password's header gains a **"(fallback)"** suffix, since Discord
 OAuth is now the primary sign-in method. Both stay fully functional and are
 still expanded/collapsed the same way as any other section. Discord OAuth itself
-also gained three new controls once configured: **Disable Discord Sign-In**
-(soft, reversible — your application's settings are kept), **Re-enable**, and
-a secondary **"Forget this configuration entirely"** (destructive — deletes
-the Client Secret and every saved field; requires typing "forget" to confirm).
+also gained three new controls once configured: **Disable Discord Sign In**
+(soft, reversible — your application and role settings are kept), **Enable
+Discord Sign In** (shown while it is disabled), and a secondary **Remove Discord
+Connection** (destructive — deletes the Client Secret and every saved field;
+requires typing "forget" to confirm).
 Disabling Two-Factor Authentication while Discord OAuth is configured but
 doesn't itself require Discord's own two-factor for your role now shows an
 extra confirmation step, warning that you'd otherwise be left with no
@@ -489,13 +490,13 @@ unset and use the file (Settings writes it for you on first save).
 The setup screen shows you the exact redirect URI to register (with a copy
 button) if you have not done it yet. The first-run sign-in flow never asks for
 the client ID or secret — the application is deployment config. (Once set up,
-**Settings → Discord → Discord Sign-In** does expose a Client ID and Client Secret field,
+**Settings → Discord → Discord Sign In** does expose the application credentials (Client ID and Client Secret) under **Edit App**,
 for rotation; see below.)
 
 **Rotating the Discord client secret.** If the secret ever leaks (in `.env`, a
 screenshot, a paste), reset it in the Discord Developer Portal, then put the new
 value on the console — either replace `runtime/secrets/discord-oauth-client-secret.txt`
-(mode 0600) on the host, or paste it into **Settings → Discord → Discord Sign-In → Client
+(mode 0600) on the host, or paste it into **Settings → Discord → Discord Sign In → Edit App → Client
 Secret**. **A restart is required**: the console reads the secret only at
 startup, so run `dune console restart` (or the in-app restart) after replacing
 it, or token exchanges keep using the old secret and you will believe the
@@ -503,7 +504,7 @@ rotation took effect when it has not.
 
 **Then, the guided part** (the console owner, in a browser):
 
-1. Sign in with the admin password, then open **Settings → Discord → Discord Sign-In**.
+1. Sign in with the admin password, then open **Settings → Discord → Discord Sign In**.
    Only the authenticated console owner can connect Discord. Setup is managed
    here, rather than on the sign-in page.
 2. Click **Continue with Discord**. Discord asks you to authorize the
@@ -535,11 +536,11 @@ Signing in with Discord never asks for the console password; the two are
 independent methods, not a password-plus-Discord combination.
 
 You can change the role mapping or the two-factor option later under
-**Settings → Discord → Discord Sign-In**, or run the guided setup again from there.
+**Settings → Discord → Discord Sign In**, or run the guided setup again from there.
 
 ### Managing access afterwards
 
-- **Settings → Discord → Discord Sign-In** — change which Discord role maps to Admin,
+- **Settings → Discord → Discord Sign In** — change which Discord role maps to Admin,
   Moderator or Player, or the two-factor requirement, after setup. (There is no
   owner field: the owner is always the Discord server's owner.) Changes take a
   `dune console restart` to load.
@@ -577,7 +578,10 @@ has no two-factor enabled (and names the Discord setting to fix it).
   exists for additional owners, documented in `.env.example`).
 - **Changing someone's Discord role takes effect at their next sign-in.** A
   person you demote keeps their current session until it expires or they sign
-  out; restart the console to end every session at once.
+  out. Whether a restart ends a session depends on the build: password sessions
+  are kept across restarts unless the build moves the security generation at each
+  start (then every session ends), and Discord sessions end at a restart because
+  their Discord token is held in memory only.
 - **Upgrading from an earlier build that already had Discord sign-in:** your
   existing owner list and bootstrap setting keep working unchanged. Because
   the console now reads roles, Discord asks each person to authorize the

@@ -1180,17 +1180,28 @@ async function handleApi(req, res) {
       discordOAuthConfigured: config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess,
       discordOAuthDisabled: config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess,
     };
-    // A signed-out caller gets only what the login page needs: the app name and
-    // build, plus whether Discord sign-in is available.
-    const visible = session ? info : {
+    // A signed-out caller gets only what the login page draws: the app name,
+    // whether password sign-in is on, one Discord-on flag and the CSRF token
+    // (#1796). The instance id, exact version, build id and the disabled /
+    // pending-restart detail go to a signed-in session only.
+    const signedOutView = {
       appName: info.appName,
-      version: info.version,
-      buildId: info.buildId,
-      discordSetupPendingRestart: info.discordSetupPendingRestart,
+      passwordSignInEnabled: !config.authDisabled,
       discordOAuthConfigured: info.discordOAuthConfigured,
-      discordOAuthDisabled: info.discordOAuthDisabled,
     };
-    return json(res, 200, { instanceId: consoleInstanceId, authenticated: Boolean(session), csrfToken: session?.csrf || null, scope: session?.scope || null, serverActivity: serverActivityAccess(session), config: visible });
+    // A two-factor enrollment or re-setup session ("scope" set) is not a full
+    // session: it is told what the signed-out page is told, plus what its setup
+    // screen draws (the version and the port numbers). No instance id, build id,
+    // install directory or Discord detail.
+    const fullSession = Boolean(session) && !session.scope;
+    const visible = fullSession ? info : session ? {
+      ...signedOutView,
+      version: info.version,
+      qaPreviewSha: info.qaPreviewSha,
+      port: info.port,
+      ports: info.ports,
+    } : signedOutView;
+    return json(res, 200, { ...(fullSession ? { instanceId: consoleInstanceId } : {}), authenticated: Boolean(session), csrfToken: session?.csrf || null, scope: session?.scope || null, serverActivity: serverActivityAccess(session), config: visible });
   }
   if (path === "/api/auth/login" && req.method === "POST") {
     const loginUrl = sanitizedUrl(req, "/api/auth/login");
