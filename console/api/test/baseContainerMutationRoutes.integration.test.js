@@ -732,29 +732,28 @@ test("real HTTP: a delete of the base waits for a write that has passed its last
   });
 });
 
-// V2 review of the fix head, M2: the Storage tab's Give and Fill into a chest at a base are base container writes too.
-for (const [route, confirmation] of [["give-item", "GIVE ITEM TO STORAGE"], ["fill-item", "FILL ITEM TO STORAGE"]]) {
-  test(`real HTTP: a delete of the base waits for a Storage-tab ${route} into a chest at that base that is parked at COMMIT`, async (t) => {
-    await withServer(t, async ({ pool, call, repoRoot }) => {
-      const parking = await parkWrites(pool, { atCommit: true });
-      try {
-        const write = call("POST", `/api/storage/${CHEST}/${route}`, { confirmation, itemName: "AzuriteOre", quantity: 5 });
-        const early = await Promise.race([write, parking.parked().then(() => null)]);
-        assert.equal(early, null, `the write answered before it reached COMMIT: ${JSON.stringify(early)}`);
-        const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
-        assert.equal(await withinMs(del, 750), false, "the delete does not answer, and so does not queue, while that write is still uncommitted");
-        assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "nothing is queued yet");
-        await parking.release();
-        const written = await write;
-        assert.equal(written.status, 200, JSON.stringify(written.body));
-        assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "AzuriteOre"), true);
-        await del;
-      } finally {
-        await parking.release();
-      }
-    });
+// V2 review of the fix head, M2: the Storage tab's Give into a chest at a base is a base container write too. (The Storage
+// tab has no Fill route; fillItemToStorage shares the same tracking and is not reachable over HTTP.)
+test("real HTTP: a delete of the base waits for a Storage-tab give-item into a chest at that base that is parked at COMMIT", async (t) => {
+  await withServer(t, async ({ pool, call, repoRoot }) => {
+    const parking = await parkWrites(pool, { atCommit: true });
+    try {
+      const write = call("POST", `/api/storage/${CHEST}/give-item`, { confirmation: "GIVE ITEM TO STORAGE", itemName: "AzuriteOre", quantity: 5 });
+      const early = await Promise.race([write, parking.parked().then(() => null)]);
+      assert.equal(early, null, `the write answered before it reached COMMIT: ${JSON.stringify(early)}`);
+      const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
+      assert.equal(await withinMs(del, 750), false, "the delete does not answer, and so does not queue, while that write is still uncommitted");
+      assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "nothing is queued yet");
+      await parking.release();
+      const written = await write;
+      assert.equal(written.status, 200, JSON.stringify(written.body));
+      assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "AzuriteOre"), true);
+      await del;
+    } finally {
+      await parking.release();
+    }
   });
-}
+});
 
 // V2 review, L2: the delete acts on a base state checked after the wait, not before it.
 test("real HTTP: a base picked up into a backup while the delete waits for a write is not deleted", async (t) => {
