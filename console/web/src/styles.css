@@ -3499,6 +3499,8 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
 .memory-info-box { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(310px, 76vw); padding: 10px 12px; border: 1px solid var(--accent); border-radius: 7px; background: var(--surface-d, #111416); color: var(--ink-cb, #e4d7c0); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); font-size: 12px; line-height: 1.45; visibility: hidden; opacity: 0; transform: translateY(-3px); pointer-events: none; transition: opacity .14s ease, transform .14s ease; white-space: normal; }
 .memory-info-tooltip.open .memory-info-box, .memory-info-box.open { visibility: visible; opacity: 1; transform: translateY(0); }
 .memory-info-box.open { width: min(310px, calc(100vw - 28px)); font-weight: 400; letter-spacing: normal; }
+/* A portalled box sits on <body>; it has to clear dialog overlays (Memory & Startup is at 900). */
+.memory-info-box.open { z-index: 1100; }
 .memory-swap-panel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px; border: 1px solid var(--surface-t, #4b4031); border-radius: 8px; background: var(--tint-cv, rgba(18, 20, 22, .72)); }
 .memory-swap-copy { display: grid; gap: 3px; min-width: 230px; margin-right: auto; }
 .memory-swap-copy strong { color: var(--title); }
