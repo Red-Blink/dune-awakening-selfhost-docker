@@ -11,13 +11,35 @@ if [ $# -ne 1 ] || ! [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
 fi
 
 safe_name="$1"
-settings_dir="runtime/game/$safe_name/Saved/UserSettings"
-custom_settings_dir="runtime/game/$safe_name/Saved/Config/LinuxServer"
+map_dir="runtime/game/$safe_name"
+settings_dir="$map_dir/Saved/UserSettings"
+custom_settings_dir="$map_dir/Saved/Config/LinuxServer"
+materialize_lock="$map_dir/.Saved.dune-materialize.lock"
 
+lock_writable() {
+  if [ -L "$materialize_lock" ]; then
+    return 1
+  fi
+  [ ! -e "$materialize_lock" ] || { [ -f "$materialize_lock" ] && [ -w "$materialize_lock" ]; }
+}
+
+# Directory write access alone is insufficient when the host shares the
+# game's group, but files inside those directories are private to game UID.
+settings_writable() {
+  local path
+  find "$settings_dir" "$custom_settings_dir" -xdev \( -type d -o -type f \) -print0 | \
+    while IFS= read -r -d '' path; do
+      [ -w "$path" ] || return 1
+      if [ -d "$path" ] && [ ! -x "$path" ]; then
+        return 1
+      fi
+    done
+}
 # This is the normal path. It avoids starting a helper container for every
 # dynamic-map launch when ownership has not drifted.
 if mkdir -p "$settings_dir" "$custom_settings_dir" 2>/dev/null \
-  && [ -w "$settings_dir" ] && [ -w "$custom_settings_dir" ]; then
+  && [ -w "$map_dir" ] && [ -w "$settings_dir" ] && [ -w "$custom_settings_dir" ] \
+  && lock_writable && settings_writable; then
   exit 0
 fi
 
@@ -60,7 +82,16 @@ docker run --rm \
     saved="/game/$SAFE_NAME/Saved"
     settings="$saved/UserSettings"
     custom_settings="$saved/Config/LinuxServer"
+    materialize_lock="/game/$SAFE_NAME/.Saved.dune-materialize.lock"
     mkdir -p "$settings" "$custom_settings"
+    if [ -e "$materialize_lock" ] || [ -L "$materialize_lock" ]; then
+      if [ ! -f "$materialize_lock" ] || [ -L "$materialize_lock" ]; then
+        echo "Invalid host materialization lock: $materialize_lock" >&2
+        exit 1
+      fi
+      chown -h "$TARGET_UID:$TARGET_GID" "$materialize_lock"
+      chmod 600 "$materialize_lock"
+    fi
     chown "$TARGET_UID:$TARGET_GID" "/game/$SAFE_NAME" "$saved" "$saved/Config" "$custom_settings"
     chmod u+rwx "/game/$SAFE_NAME" "$saved" "$saved/Config" "$custom_settings"
     for managed_dir in "$settings" "$custom_settings"; do
@@ -72,7 +103,8 @@ docker run --rm \
   '
 
 if [ ! -d "$settings_dir" ] || [ ! -w "$settings_dir" ] \
-  || [ ! -d "$custom_settings_dir" ] || [ ! -w "$custom_settings_dir" ]; then
+  || [ ! -d "$custom_settings_dir" ] || [ ! -w "$custom_settings_dir" ] \
+  || [ ! -w "$map_dir" ] || ! lock_writable || ! settings_writable; then
   echo "Dynamic-map settings directories remain unwritable for: $safe_name" >&2
   exit 1
 fi
