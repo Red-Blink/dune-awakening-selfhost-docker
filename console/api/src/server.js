@@ -1251,6 +1251,9 @@ async function handleApi(req, res) {
   }
   if (path === "/api/auth/state") {
     const session = auth.readSession(req);
+    // The session is the one this request's cookie just validated. The response goes through json(), which
+    // reads the viewer from req.authSession: without this the Owner's own state is scrubbed like a stranger's.
+    if (session) req.authSession = session;
     // Live, not baked into publicConfig: true when setup wrote a config the
     // running process has not loaded yet (it reads .env only at boot). Lets the
     // sign-in page show "configured -- restart pending" rather than re-offer
@@ -1340,6 +1343,8 @@ async function handleApi(req, res) {
       setSessionCookie(res, session, config);
       appendSetCookie(res, deviceCookies.issue(knownBrowserId, { secure: config.secureCookies })); // this browser is now a known one
       audit(config, sanitizedUrl(req, "/api/auth/login", session), "auth.login", { ok: true });
+      // Created just now, after the password matched: the Owner's own login reply is not scrubbed as a stranger's.
+      req.authSession = session;
       return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfigForSession(config, session) });
     };
     // Password OK. Tier 3 (RFC §2.3/§4) offers an OPTIONAL TOTP second factor --
