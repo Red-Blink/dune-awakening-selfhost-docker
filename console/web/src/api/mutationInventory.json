@@ -117,7 +117,7 @@
     "features/settings/SettingsPanel.tsx#SettingsPanel.enableTwoFactor POST",
     "features/settings/SettingsPanel.tsx#SettingsPanel.forgetDiscordOAuth POST",
     "features/settings/SettingsPanel.tsx#SettingsPanel.regenerateRecoveryCodes POST",
-    "lib/consoleRestart.ts#restartConsoleAndReload POST"
+    "lib/consoleRestart.ts#requestRestart POST"
   ],
   "settings": [
     "api/addons.ts#addonTestingApi.setEnabled POST",

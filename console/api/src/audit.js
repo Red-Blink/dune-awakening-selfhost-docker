@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { READ_ONLY_BRIDGE_ACTIONS } from "./bridgeReadActions.js";
 import { redact, redactValue } from "./redact.js";
+import { resolveClientIp } from "./rateLimit.js";
 
 // In-memory rolling window of addon-bridge request outcomes, used by
 // addonOpsSocSummary() (duneDb.js) to compute a live bridgeRequests/
@@ -201,6 +202,14 @@ export function installAuditShutdownHooks(proc = process) {
   }
 }
 
+function clientField(config, req) {
+  if (!req?.socket) return {};
+  const peer = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  const trusted = req.trustedClientAddress;
+  const client = trusted && trusted !== peer ? trusted : resolveClientIp(req, config?.trustedProxyIps || []);
+  return client && client !== "unknown" && client !== peer ? { client } : {};
+}
+
 export function audit(config, req, action, detail = {}) {
   const row = {
     timestamp: new Date().toISOString(),
@@ -208,6 +217,10 @@ export function audit(config, req, action, detail = {}) {
     method: req?.method,
     path: req?.url,
     remote: req?.socket?.remoteAddress,
+    // The address the console treats as the caller (a trusted proxy's forwarded
+    // address, or the verified TLS-front address). Only written when it differs
+    // from `remote`, which is then the proxy's own address.
+    ...clientField(config, req),
     // Added with API keys: until there were two principal types, every row was
     // implicitly the local owner. A key-performed mutation would otherwise be
     // indistinguishable from one the operator made in the browser.
