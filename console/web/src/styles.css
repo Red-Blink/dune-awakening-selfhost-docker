@@ -503,7 +503,7 @@ main { padding: 22px; min-width: 0; }
   border:1px solid;
   border-radius:4px;
   font-size:11px;
-  font-weight:800;
+  font-weight:400;
   line-height:1;
   text-decoration:none;
   white-space:nowrap;
@@ -653,25 +653,41 @@ main { padding: 22px; min-width: 0; }
 .app-footer {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-top: 24px;
-  padding: 18px 0 4px;
+  padding: 18px 0 8px;
   color: var(--ink-c, #cbbda8);
   font-size: 13px;
+  line-height: 1.5;
   text-align: center;
 }
-.app-footer-credit,
-.app-footer-directory {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+.app-footer-credit {
+  font-weight: 400;
   max-width: 100%;
 }
-.app-footer-credit > svg { flex: 0 0 auto; color: var(--ink-at, #e96d8f); }
-.app-footer a { color: var(--ink-z, #9ddcff); font-weight: 800; text-decoration: none; }
-.app-footer a:hover { text-decoration: underline; }
-.app-footer-directory svg { flex: 0 0 auto; color: currentColor; }
+.app-footer-credit > svg {
+  display: inline-block;
+  margin-inline-end: 8px;
+  vertical-align: -3px;
+  color: var(--ink-at, #e96d8f);
+}
+.app-footer-credit a { white-space: nowrap; }
+.app-footer-directory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  max-width: 100%;
+}
+.app-footer a {
+  color: var(--ink-z, #9ddcff);
+  font-weight: 400;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.app-footer a:hover,
+.app-footer a:focus-visible { text-decoration: underline; }
 
 .login-screen { position: relative; display: grid; min-height: 100vh; place-items: center; overflow: hidden; background: url("/assets/dune/login_background.png") center / cover no-repeat fixed; }
 .login-screen::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .72); }
@@ -7698,7 +7714,6 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .live-map-frame { width: 100%; min-width: 0; height: clamp(360px, 58dvh, 600px); }
   .log-box.large { min-height: clamp(300px, 52dvh, 480px); }
   .log-box, .concise-output { max-height: min(52dvh, 520px); }
-  .app-footer-credit, .app-footer-directory { align-items: flex-start; }
 }
 
 @media (max-width: 560px) {
