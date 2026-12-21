@@ -87,11 +87,11 @@ test("the recent reference codes keep the last twenty and no operator detail", (
 });
 
 // One place builds these pages: the only direct use of the page builder left in the
-// server is the Owner's own setup flow.
+// server is the Owner's own setup flow and the two-factor enrolment gate for a session that is signing in.
 test("the server builds signed-out pages only through the registry", () => {
   const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
   const direct = [...source.matchAll(/oauthErrorPage\(/g)].length;
-  assert.equal(direct, 2, "the definition and the one setup-flow call");
+  assert.equal(direct, 3, "the definition, the Owner's setup flow, and the two-factor enrolment gate page (an enrolling session, not a signed-out visitor)");
   const kinds = [...source.matchAll(/signedOutPage\(req, res, \d+, "([A-Za-z]+)"/g)].map((match) => match[1]);
   assert.ok(kinds.length >= 12, `calls found: ${kinds.length}`);
   for (const kind of kinds) assert.ok(SIGNED_OUT_PAGES[kind], `unknown page kind ${kind}`);
