@@ -34,7 +34,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { createApiKeyStore } from "../src/apiKeys.js";
-import { queueVehicleDelete } from "../src/duneDb.js";
+import { listQueuedBaseDeletes, queueBaseDelete, queueVehicleDelete } from "../src/duneDb.js";
 import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -634,4 +634,88 @@ test("real HTTP: the existing Storage-only role gives to vehicle cargo and respe
     assert.equal((await itemsIn(pool, cargo)).length, 1);
     assert.equal((await itemsIn(pool, component)).length, 0);
   }, { keyScopes: { storage: ["storage:mutate"] } });
+});
+
+// Review of PR 512, finding 1 and finding 2. Real Console, real PostgreSQL, a base with a delete queued.
+//
+// A test trigger parks the write on an advisory lock the test holds: a row trigger parks it inside the transaction (while
+// its insert waits), a deferred constraint trigger parks it at COMMIT, after every check the write makes has passed.
+const PARK_KEY = 7512;
+
+async function parkWrites(pool, { atCommit }) {
+  await pool.query(`
+    create function dune.park_write() returns trigger language plpgsql as $$
+    begin
+      perform pg_advisory_xact_lock(${PARK_KEY});
+      return new;
+    end $$;
+    ${atCommit
+      ? "create constraint trigger park_write after insert on dune.items deferrable initially deferred for each row execute function dune.park_write();"
+      : "create trigger park_write before insert on dune.items for each row execute function dune.park_write();"}
+  `);
+  const holder = await pool.connect();
+  await holder.query("select pg_advisory_lock($1)", [PARK_KEY]);
+  let released = false;
+  return {
+    async release() {
+      if (released) return;
+      released = true;
+      try { await holder.query("select pg_advisory_unlock($1)", [PARK_KEY]); } finally { holder.release(); }
+    },
+    async parked(timeoutMs = 5000) {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        const { rows } = await pool.query(`
+          select 1 from pg_locks where locktype = 'advisory' and not granted and objid = $1 limit 1`, [PARK_KEY]);
+        if (rows.length) return true;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      return false;
+    }
+  };
+}
+
+const withinMs = (promise, ms) => Promise.race([promise.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), ms))]);
+
+test("real HTTP: a base container write answers 409, not 400, and inserts nothing when a delete is queued while it writes", async (t) => {
+  await withServer(t, async ({ pool, call, repoRoot }) => {
+    const parking = await parkWrites(pool, { atCommit: false });
+    try {
+      const before = (await itemsIn(pool, CHEST * 10)).length;
+      const pending = call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+        confirmation: "GIVE ITEM TO STORAGE", itemId: "AzuriteOre", quantity: 5
+      });
+      assert.equal(await parking.parked(), true, "the write is parked inside its transaction");
+      queueBaseDelete(repoRoot, { baseId: BUILDING_ACTOR });
+      await parking.release();
+      const { status, body } = await pending;
+      assert.equal(status, 409, JSON.stringify(body));
+      assert.match(body.error, /pending delete queued/);
+      assert.equal((await itemsIn(pool, CHEST * 10)).length, before, "the transaction rolled back");
+    } finally {
+      await parking.release();
+    }
+  });
+});
+
+test("real HTTP: a delete of the base waits for a write that has passed its last check, so the write cannot commit into a queued delete", async (t) => {
+  await withServer(t, async ({ pool, call, repoRoot }) => {
+    const parking = await parkWrites(pool, { atCommit: true });
+    try {
+      const write = call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+        confirmation: "GIVE ITEMS TO STORAGE", items: [{ itemId: "AzuriteOre", quantity: 5 }, { itemId: "PlantFiber", quantity: 5 }]
+      });
+      assert.equal(await parking.parked(), true, "the write is parked at COMMIT, after its queue check passed");
+      const del = call("DELETE", `/api/bases/${BUILDING_ACTOR}`, { confirmation: "DELETE BASE" });
+      assert.equal(await withinMs(del, 750), false, "the delete does not answer, and so does not queue, while that write is still uncommitted");
+      assert.deepEqual(listQueuedBaseDeletes(repoRoot), [], "nothing is queued yet");
+      await parking.release();
+      const written = await write;
+      assert.equal(written.status, 200, JSON.stringify(written.body));
+      assert.equal((await itemsIn(pool, CHEST * 10)).filter((row) => ["AzuriteOre", "PlantFiber"].includes(row.template_id)).length, 2);
+      await del;
+    } finally {
+      await parking.release();
+    }
+  });
 });
