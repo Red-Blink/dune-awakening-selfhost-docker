@@ -12236,6 +12236,55 @@ function requireBaseNotQueued(repoRoot, baseId) {
   }
 }
 
+// The queue check inside a write cannot be the last word: a delete queued after the final check and before COMMIT would
+// still find the write committing. So a write to a base container is tracked from before its transaction opens until it has
+// committed or rolled back, and the base delete route waits for the writes tracked at that moment before it queues. A write
+// that starts after the delete is queued is refused by the checks above. One Console process owns the queue, so this
+// registry is in memory; it covers the base container Give, Give several, Fill and Add, and nothing else.
+const baseWritesInFlight = new Map();
+const BASE_WRITE_WAIT_MS = 30_000;
+const baseWriteKey = (baseId) => String(Number(baseId));
+
+export function trackBaseWrite(baseId, run) {
+  const key = baseWriteKey(baseId);
+  let writes = baseWritesInFlight.get(key);
+  if (!writes) baseWritesInFlight.set(key, writes = new Set());
+  let write;
+  try {
+    write = Promise.resolve(run());
+  } catch (error) {
+    write = Promise.reject(error);
+  }
+  const release = write.then(() => {}, () => {}).then(() => {
+    writes.delete(release);
+    if (!writes.size && baseWritesInFlight.get(key) === writes) baseWritesInFlight.delete(key);
+  });
+  writes.add(release);
+  return write;
+}
+
+// Resolves when no write to the base is in flight. A write that starts while this waits is waited for too, so the caller
+// queues in a moment when none is running. After timeoutMs it refuses with a conflict instead of holding the request open.
+export async function waitForBaseWrites(baseId, { timeoutMs = BASE_WRITE_WAIT_MS } = {}) {
+  const key = baseWriteKey(baseId);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const writes = baseWritesInFlight.get(key);
+    if (!writes?.size) return;
+    let timer;
+    const outcome = await Promise.race([
+      Promise.all([...writes]).then(() => "done"),
+      new Promise((resolve) => { timer = setTimeout(() => resolve("late"), Math.max(0, deadline - Date.now())); })
+    ]);
+    clearTimeout(timer);
+    if (outcome === "late") {
+      const error = new Error("A write to this base is still in progress. Try again in a moment.");
+      error.conflict = true;
+      throw error;
+    }
+  }
+}
+
 async function selectStorageInventory(tx, actorId, target) {
   if (target.kind === "vehicle") {
     if (!(await columnsFor(tx, "inventories")).has("inventory_type")) {
@@ -12669,7 +12718,7 @@ export async function giveItemToStorage(db, storageId, request, repoRoot = "") {
 export async function giveItemToBaseContainer(db, baseId, placeableId, request = {}, repoRoot = "") {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const grant = prepareGrantItem(request);
-  return db.transaction(async (tx) => writeContainerGrant(tx, "give", grant, await baseDestination(tx, repoRoot, baseId, placeableId, "given to")));
+  return trackBaseWrite(baseId, () => db.transaction(async (tx) => writeContainerGrant(tx, "give", grant, await baseDestination(tx, repoRoot, baseId, placeableId, "given to"))));
 }
 
 // quantity 0 is the "fill to capacity" request: no specific amount, distinct from a positive quantity that may need
@@ -12684,7 +12733,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, request) {
 export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId, request = {}) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const grant = prepareGrantItem(request, { minQuantity: 0 });
-  return db.transaction(async (tx) => writeContainerGrant(tx, "fill", grant, await baseDestination(tx, repoRoot, baseId, placeableId, "filled into")));
+  return trackBaseWrite(baseId, () => db.transaction(async (tx) => writeContainerGrant(tx, "fill", grant, await baseDestination(tx, repoRoot, baseId, placeableId, "filled into"))));
 }
 
 // The caller holds the inventory row lock. Plan every stack against the same
@@ -12736,7 +12785,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
     itemVolume: item.itemVolume
   }));
 
-  return db.transaction(async (tx) => {
+  return trackBaseWrite(baseId, () => db.transaction(async (tx) => {
     const itemColumns = await columnsFor(tx, "items");
     const destination = await baseDestination(tx, repoRoot, baseId, placeableId, "given to");
     const { inventory } = destination;
@@ -12786,7 +12835,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
       ...destination.identity,
       results
     };
-  });
+  }));
 }
 
 // Every power device at a base, with the inventory its fuel lives in. Claim
@@ -15225,7 +15274,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   // The grade is 0-5 (grantGrade), as on every other path and in the whole UI.
   const [groups, buildingTypes, typeNames] = baseInventoryTypeParams();
 
-  return db.transaction(async (tx) => {
+  return trackBaseWrite(target, () => db.transaction(async (tx) => {
     // Older schemas have no max_item_volume; there is then no volume limit to
     // enforce, the same as a container whose limit is 0.
     const maxVolumeSelect = (await columnsFor(tx, "inventories")).has("max_item_volume")
@@ -15397,7 +15446,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       clampReason: volumeClamped ? "volume" : stackClamped ? "stack-limit" : null,
       message: `${label} x${placedQuantity} was added to ${containerRow.type_name} in slot #${positionIndex}.${volumeClamped ? ` The requested ${requestedQuantity} did not fit the container's remaining volume, so ${placedQuantity} was placed.` : stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
     };
-  });
+  }));
 }
 
 // Resolves and locks the storage-group inventory for one base container,

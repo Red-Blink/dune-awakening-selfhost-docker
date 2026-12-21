@@ -5450,6 +5450,10 @@ async function baseDeleteRoute(req, res, path) {
   if (!Number.isFinite(baseId) || baseId < 1) return json(res, 400, { error: "Invalid base ID" });
   if (await baseBackedUp(baseId)) return json(res, 409, { error: BASE_BACKED_UP_MESSAGE });
   return directDbMutation(req, res, "bases.delete", "DELETE BASE", async () => {
+    // A Give, Fill or Add on a container of this base that has passed its last queue check commits first: wait for it
+    // (30 s at most, then 409) so nothing commits into a delete queued after that check. Nothing is queued yet, so a
+    // refusal here leaves nothing to undo.
+    await duneDb.waitForBaseWrites(baseId);
     // Reserve the lock synchronously, before the first await: baseDeletePending
     // is a file read, and every other mutation route checks it before doing
     // any of its own work, so a request for this same base landing between
