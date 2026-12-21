@@ -14,8 +14,8 @@ Two-Factor Authentication**" as a directly-visible control is still accurate
 and **Two-Factor Authentication** stay exactly the two separate, independently
 collapsible sections they already were — nothing merges into a single wrapping
 "Password Sign-In" section — but both move below Discord OAuth on the page,
-and Login Password's header gains a **"(fallback)"** suffix, since Discord
-OAuth is now the primary sign-in method. Both stay fully functional and are
+and a note above Login Password says the Console password is now the fallback,
+since Discord OAuth is the primary sign-in method. Both stay fully functional and are
 still expanded/collapsed the same way as any other section. Discord OAuth itself
 also gained three new controls once configured: **Disable Discord Sign In**
 (soft, reversible — your application and role settings are kept), **Enable
@@ -38,7 +38,7 @@ is until you deliberately turn the new option on.
 |---|---|---|
 | **Password** | Every install has this today | The admin password from `runtime/secrets/admin-web-password.txt` (or `ADMIN_PASSWORD`). |
 | **Password + authenticator app** | New in this release, **off by default** | Your password plus a 6-digit code from an authenticator app (Google Authenticator, Authy, 1Password, Bitwarden, etc.), with 10 one-time recovery codes for the day you lose your phone. |
-| **Sign in with Discord** | New in this release, **off until configured** | People sign in with their Discord account and get console access from the roles they hold in your Discord server — owner, admin, moderator, or player. No shared password to hand out. |
+| **Sign In With Discord** | New in this release, **off until configured** | People sign in with their Discord account and get console access from the roles they hold in your Discord server — owner, admin, moderator, or player. No shared password to hand out. |
 
 Passkeys are **not** part of this release. If you have read about them in the
 design document (`docs/rfc-console-auth.md`), that is the plan, not something
@@ -148,7 +148,7 @@ Two things change on the Settings page once you've enabled two-factor:
 
 Your authenticator itself is not changed by either action.
 
-The same section also has a **Disable Two-Factor Authentication** control
+The same section also has a **Disable Two Factor Authentication** control
 (password + a current code, same fresh-proof requirement as everything else
 here) — see *Turning it off again* below.
 
@@ -222,7 +222,8 @@ back from Discord. That cookie is `SameSite=None; Secure`, which browsers only
 store over **HTTPS** — so the console must be reached through an HTTPS-terminating
 front end (a reverse proxy or tunnel such as nginx, Caddy, or Cloudflare Tunnel)
 for Discord sign-in to work. Over plain HTTP the cookie is dropped and every
-Discord sign-in fails with *"invalid or expired"*. This is independent of
+Discord sign-in fails (the visitor sees "Sign In Could Not Be Completed" with a
+reference code, and the audit row names the reason, `missing_pending_cookie`). This is independent of
 `ADMIN_SECURE_COOKIES`, which governs the console's *own* session cookie and
 ships **off** (`docker-compose.web.yml` passes `ADMIN_SECURE_COOKIES=0` unless
 you set it). Once the console is behind HTTPS, set `ADMIN_SECURE_COOKIES=1` in
@@ -257,7 +258,7 @@ options for this project — the same ones the
 Two different things can be turned off, and they're not the same:
 
 - **Just for yourself, keeping the feature available:** Settings → Two-Factor
-  Authentication → **Disable Two-Factor Authentication** (password + a
+  Authentication → **Disable Two Factor Authentication** (password + a
   current code). Sign-in goes back to password only immediately. This
   deletes your authenticator pairing and recovery codes outright — if you
   turn it back on later, you set up again from scratch, same as the first
@@ -495,13 +496,13 @@ unset and use the file (Settings writes it for you on first save).
 The setup screen shows you the exact redirect URI to register (with a copy
 button) if you have not done it yet. The first-run sign-in flow never asks for
 the client ID or secret — the application is deployment config. (Once set up,
-**Settings → Discord → Discord Sign In** does expose the application credentials (Client ID and Client Secret) under **Edit App**,
+**Settings → Security → Discord** does expose the application credentials (Client ID and Client Secret) under **Edit App**,
 for rotation; see below.)
 
 **Rotating the Discord client secret.** If the secret ever leaks (in `.env`, a
 screenshot, a paste), reset it in the Discord Developer Portal, then put the new
 value on the console — either replace `runtime/secrets/discord-oauth-client-secret.txt`
-(mode 0600) on the host, or paste it into **Settings → Discord → Discord Sign In → Edit App → Client
+(mode 0600) on the host, or paste it into **Settings → Security → Discord → Edit App → Client
 Secret**. **A restart is required**: the console reads the secret only at
 startup, so run `dune console restart` (or the in-app restart) after replacing
 it, or token exchanges keep using the old secret and you will believe the
@@ -509,7 +510,7 @@ rotation took effect when it has not.
 
 **Then, the guided part** (the console owner, in a browser):
 
-1. Sign in with the admin password, then open **Settings → Discord → Discord Sign In**.
+1. Sign in with the admin password, then open **Settings → Security → Discord**.
    Only the authenticated console owner can connect Discord. Setup is managed
    here, rather than on the sign-in page.
 2. Click **Continue with Discord**. Discord asks you to authorize the
@@ -520,32 +521,34 @@ rotation took effect when it has not.
    more than one, pick it).
 4. Type the role IDs — Admin (required), Moderator (optional) and Player
    (recommended). Leave
-   **Require Discord two-factor for Owner and Admin** ticked unless you have a
+   **Require Discord 2FA For Owners And Admins** ticked unless you have a
    reason not to. **This means their Discord *account* must have two-factor
    enabled — it reuses Discord's own 2FA, not the console's.** It is a *gate*,
    not a prompt: it does **not** add a separate code the console asks for (that
    is Tier 3, the password + console-TOTP option, a different mechanism). An
    Owner or Admin whose Discord account has 2FA turned off is refused sign-in,
    with a message naming the Discord setting to fix.
-5. Click **Turn on Discord sign-in**. No password again — you already proved
-   you are the owner when you started.
-6. On the "done" screen, click **Restart the console now** — the console
+5. Tick **I know this console's admin password**, then click **Enable Discord
+   Sign In**. No password again — you already proved you are the owner when you
+   started.
+6. On the "done" screen, click **Restart Console** — the console
    rebuilds and restarts itself, then reloads you into the new sign-in page.
    (Prefer to do it by hand? Run `dune console restart` on the host instead.)
 
-Once Discord is on, the sign-in page leads with **Sign in with Discord**, and
-the admin password moves to a secondary **Use the admin password instead**
-link beneath it — your break-glass path if Discord is ever unavailable, so keep
+Once Discord is on, the sign-in page leads with **Sign In With Discord**, with
+**Use a Different Discord Account** beneath it, and the admin password moves to a
+secondary **Use Console Password** button (**Hide Password Form** once the
+password fields are open) — your break-glass path if Discord is ever unavailable, so keep
 the password (and, ideally, the authenticator from earlier in this guide).
 Signing in with Discord never asks for the console password; the two are
 independent methods, not a password-plus-Discord combination.
 
 You can change the role mapping or the two-factor option later under
-**Settings → Discord → Discord Sign In**, or run the guided setup again from there.
+**Settings → Security → Discord**, or run the guided setup again from there.
 
 ### Managing access afterwards
 
-- **Settings → Discord → Discord Sign In** — change which Discord role maps to Admin,
+- **Settings → Security → Discord** — change which Discord role maps to Admin,
   Moderator or Player, or the two-factor requirement, after setup. (There is no
   owner field: the owner is always the Discord server's owner.) Changes take a
   `dune console restart` to load.
@@ -578,15 +581,22 @@ has no two-factor enabled (and names the Discord setting to fix it).
   break-glass path. Keep it (and, ideally, the authenticator from earlier in
   this guide).
 - **Owner is whoever owns the Discord server.** Transfer server ownership in
-  Discord and the console owner changes with it at their next sign-in. There
+  Discord and the console owner changes with it at the next live re-check, within
+  about 30 seconds for someone already signed in (see *How long a Discord sign-in
+  lasts*), or at their next sign-in. There
   is no console-side override in the settings screen (an advanced `.env` key
   exists for additional owners, documented in `.env.example`).
-- **Changing someone's Discord role takes effect at their next sign-in.** A
-  person you demote keeps their current session until it expires or they sign
-  out. Whether a restart ends a session depends on the build: password sessions
-  are kept across restarts unless the build moves the security generation at each
-  start (then every session ends), and Discord sessions end at a restart because
-  their Discord token is held in memory only.
+- **Changing someone's Discord role takes effect within about 30 seconds, not
+  at their next sign-in.** The console re-checks every signed-in Discord user
+  live (`DISCORD_SESSION_REVALIDATE_SECONDS`, default 30). A person you demote to a
+  lower role is demoted in their open session at the next check. An owner or admin
+  whose role you remove is signed out at the first check that says so, and a
+  moderator or player at the second check in a row. Before any change they try to
+  make, the console asks Discord again, so a removed admin cannot act in the gap.
+  If Discord cannot be reached, a session is kept for up to 5 minutes and then
+  ended (see *How long a Discord sign-in lasts*). A restart ends every session,
+  password and Discord alike, because the security generation moves on at every
+  start.
 - **Upgrading from an earlier build that already had Discord sign-in:** your
   existing owner list and bootstrap setting keep working unchanged. Because
   the console now reads roles, Discord asks each person to authorize the
@@ -735,7 +745,7 @@ The configuration fingerprint only decides which reason the audit row shows; the
 
 **Several people sign in to my console. Do they each get their own
 authenticator?** For the password account, no: one account, one authenticator,
-one set of recovery codes. For per-person access, use *Sign in with Discord*
+one set of recovery codes. For per-person access, use *Sign In With Discord*
 above — each person is themselves, and their Discord account's own 2FA can be
 required.
 

@@ -10,8 +10,9 @@ paths and personal notes out of this file. The longer guide is
 
 - `console/api/`: Console API (Node, ES modules). Tier policy `src/policy.js`,
   route to action map `src/actions.js`, Player allowlist `src/playerScope.js`,
-  host-detail scrubbing `src/hostScrub.js` and `src/hostDataView.js`, Discord
-  adapter `src/integrations/discord/`, audit log `src/audit.js`. Tests in `test/`.
+  host-detail scrubbing engine `src/hostScrub.js` (used by the Discord adapter),
+  Discord adapter `src/integrations/discord/`, audit log `src/audit.js`. Tests in
+  `test/`.
 - `console/web/`: React and TypeScript app (Vite, Vitest).
 - `runtime/scripts/`: the `dune` CLI and its shell and Python scripts.
 - `tests/`: shell, Python and Node tests for scripts and the installer.
@@ -41,8 +42,11 @@ Run tests only against a disposable database and install, never a live server.
 - Tier gates fail closed. A new route needs an action in `actions.js`. Do not
   widen a tier, the Player allowlist or an API key scope to pass a test, and never
   grant a crown-jewel action below Owner.
-- Output a caller below Owner can read must not carry host addresses, directories
-  or contact addresses. If you change `src/hostScrub.js`, update the pinned hash in
+- What a Discord actor below Owner can read must not carry host addresses,
+  directories or contact addresses (use the scrubbers in
+  `src/integrations/discord/infraView.js`), and the sign-in and setup state keep the
+  install directory and bound host to the Owner (`publicConfigForTier` in
+  `src/config.js`). If you change `src/hostScrub.js`, update the pinned hash in
   `test/hostScrubIdentity.test.js` in the same change.
 - Visible web text must be a literal string so the translation extractor sees it.
 - Pull request bodies, issues, commits and docs carry no host names, local paths,
