@@ -1,4 +1,4 @@
-import { PermissionGate, PermissionFields, useConsoleAccess } from "../../lib/consoleAccess";
+import { ADMIN_TOOLS_TAB_ACTIONS, PermissionGate, PermissionFields, useConsoleAccess } from "../../lib/consoleAccess";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Bell, CalendarClock, ChevronDown, ChevronUp, History, Megaphone, MessageSquare, Radio } from "lucide-react";
 import { SegmentedControl } from "../../components/common/SegmentedControl";
@@ -44,10 +44,10 @@ const LIVE_TOOL_GROUPS = [
 
 // Admin Tools sections as page tabs (components/common/PageTabs.tsx).
 const ADMIN_TOOLS_TABS: PageTab[] = [
-  { id: "live", label: "Live Tools", icon: Radio, widgets: ["admin.liveTools"] },
-  { id: "schedule", label: "Restart Schedule", icon: CalendarClock, widgets: ["admin.schedule"] },
-  { id: "transfer", label: "Character Transfer", icon: ArrowLeftRight, widgets: ["admin.transfer"] },
-  { id: "history", label: "Command History", icon: History, widgets: ["admin.history"] }
+  { id: "live", label: "Live Tools", icon: Radio, widgets: ["admin.liveTools"], needs: ADMIN_TOOLS_TAB_ACTIONS.live },
+  { id: "schedule", label: "Restart Schedule", icon: CalendarClock, widgets: ["admin.schedule"], needs: ADMIN_TOOLS_TAB_ACTIONS.schedule },
+  { id: "transfer", label: "Character Transfer", icon: ArrowLeftRight, widgets: ["admin.transfer"], needs: ADMIN_TOOLS_TAB_ACTIONS.transfer },
+  { id: "history", label: "Command History", icon: History, widgets: ["admin.history"], needs: ADMIN_TOOLS_TAB_ACTIONS.history }
 ];
 
 export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps) {
@@ -875,8 +875,8 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const shows = adminTabs.shows;
   return <LayoutZone page="Admin Tools" className="panel admin-tools-panel">
     <h2 className="wide">Admin Tools</h2>
-    {!adminTabs.layoutEditMode && <PageTabBar tabs={ADMIN_TOOLS_TABS} active={adminTabs.active} onSelect={adminTabs.select} label="Admin Tools sections" idPrefix="admin-tools-tab" />}
-    {shows("admin.liveTools") && <PermissionGate anyOf={["players:kick-all","players:give-item","admin:motd:read","admin:broadcast","admin:map-chat","admin:announcements:read","admin:player-login-messages:read"]}><LayoutWidget id="admin.liveTools" widgetTitle="Live Tools">
+    {!adminTabs.layoutEditMode && <PageTabBar tabs={adminTabs.tabs} active={adminTabs.active} onSelect={adminTabs.select} label="Admin Tools sections" idPrefix="admin-tools-tab" />}
+    {shows("admin.liveTools") && <PermissionGate anyOf={ADMIN_TOOLS_TAB_ACTIONS.live}><LayoutWidget id="admin.liveTools" widgetTitle="Live Tools">
       <div className="global-live-tools">
         <section className="live-player-actions" aria-labelledby="live-player-actions-title">
           <div className="live-player-action-row">
@@ -967,7 +967,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
         </div>
       </div>
     </LayoutWidget></PermissionGate>}
-    {shows("admin.schedule") && <PermissionGate anyOf={["server:write-config","server:write-credentials","server:restart"]}><LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
+    {shows("admin.schedule") && <PermissionGate anyOf={ADMIN_TOOLS_TAB_ACTIONS.schedule}><LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
     <div className="playerAdmin_box admin-tools-section">
         {queueEntries.length > 0 && <div className="restart-queue-active">{queueEntries.map((entry) => {
           const restartAtMs = Number(entry.restartAt) || (queueNow + Math.max(0, Number(entry.remainingSeconds) || 0) * 1000);

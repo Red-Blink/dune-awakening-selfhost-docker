@@ -827,7 +827,8 @@ export function App() {
   }, [auth, meLoaded, meFetchFailed, allowedActions]);
 
   useEffect(() => {
-    if (!auth || !meLoaded || isPlayerTier(userInfo?.tier) || !access.can("server:read")) return;
+    // The route needs setup:read (a Moderator holds server:read but not setup:read, so asking would be a 403 on every load).
+    if (!auth || !meLoaded || isPlayerTier(userInfo?.tier) || !access.can("setup:read")) return;
     let cancelled = false;
     const refreshDirectoryStatus = async () => {
       try {
