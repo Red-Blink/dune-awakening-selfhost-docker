@@ -394,6 +394,15 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
         {step === "map" && identity && (
           <>
             <p className="muted">Signed in with Discord as <strong>{identity.user.username}</strong>.{identity.user.mfaEnabled ? "" : " This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below."}</p>
+            <a
+              className="settings-link-action"
+              href="/api/auth/discord/start?setup=1&interactive=1"
+              onClick={() => {
+                // #1778: re-run the same setup round-trip, but with Discord's
+                // screen shown so the operator can switch accounts.
+                if (embedded) { try { window.sessionStorage.setItem(DISCORD_SETUP_RETURN_MARKER, "1"); } catch { /* best effort */ } }
+              }}
+            >Not You? Use a Different Discord Account</a>
             {app?.configured && <button type="button" className="settings-link-action" onClick={() => { setAppSaved(false); setAppPath("have-app"); setForceReconfigure(true); }}>Edit App</button>}
 
             <h2 className="auth-step-heading">Your Server</h2>
