@@ -34,7 +34,7 @@ A typical session:
 
 ```bash
 cd <your checkout>
-git switch -c <topic-branch> origin/main      # never work on main
+git switch -c <topic-branch> origin/<base-branch>   # never work on main
 codex                                         # Codex picks up AGENTS.md from the root
 ```
 
@@ -46,8 +46,8 @@ better results than "fix the bug".
 
 | Path | What lives there |
 |---|---|
-| `console/api/` | The Console API (Node, ES modules). `src/server.js` is the HTTP server and the route table; `src/policy.js` the tier policies; `src/actions.js` the route to action map; `src/playerScope.js` the Player route allowlist; `src/hostScrub.js` and `src/hostDataView.js` the host-detail scrubbing; `src/integrations/discord/` the Discord adapter, its policy, command catalog and OAuth; `src/auth/` the second factor and the signed-out pages; `src/audit.js` the audit log. |
-| `console/api/test/` | The API test suite (`node:test`), around 400 files. Files named `*.integration.test.js` start a real Console process. |
+| `console/api/` | The Console API (Node, ES modules). `src/server.js` is the HTTP server and the route table; `src/policy.js` the tier policies; `src/actions.js` the route to action map; `src/playerScope.js` the Player route allowlist; `src/hostScrub.js` the host-detail scrubbing engine (used by the Discord adapter), `src/config.js` (`publicConfigForTier`) what the sign-in and setup state say about the host, and `src/errorDisclosure.js` the generic error text for Moderator and Player; `src/integrations/discord/` the Discord adapter, its policy, command catalog and OAuth; `src/auth/` the second factor and the signed-out pages; `src/audit.js` the audit log. |
+| `console/api/test/` | The API test suite (`node:test`), around 365 files. Files named `*.integration.test.js` start a real Console process. |
 | `console/api/data/` | Reviewed translation phrases and the generated public source catalog. Do not edit the generated catalog by hand. |
 | `console/web/` | The React and TypeScript web app (Vite, Vitest). `src/features/` per page, `src/components/` shared parts, `src/lib/` helpers. |
 | `runtime/scripts/` | The `dune` CLI and the shell and Python scripts behind it (start, stop, backups, `self-update.sh`, `console.sh`, readiness). |
@@ -111,11 +111,13 @@ python3 tests/test_self_update_identity.py
 ```
 
 `bash -n <script>` for a syntax check and `shellcheck` are cheap first checks for
-any shell change. CI also runs gitleaks, trivy and an `npm audit` gate; do not
-add a secret to a test fixture to make something pass.
+any shell change. CI also runs gitleaks and trivy (`tests/security-pr-checks.sh`),
+`npm audit --audit-level=high` on `console/api`, and builds the Console image; do
+not add a secret to a test fixture to make something pass.
 
 When the tier action lists in `console/web/src/test/tierActions.json` fail their
-check, regenerate them with `node console/api/scripts/export-tier-actions.mjs`;
+check (`tierActionsFixture.test.js` in the API suite), regenerate them with
+`node console/api/scripts/export-tier-actions.mjs` (add `--check` to only compare);
 they are derived from `policy.js`, not typed by hand.
 
 Run tests on a machine where running them is safe. Never point the integration
@@ -141,8 +143,10 @@ Give these to Codex in `AGENTS.md` and hold it to them:
 5. **Fail closed.** A new route needs an action in `console/api/src/actions.js`
    and a tier decision; a missing mapping must deny. Do not widen a tier, a Player
    allowlist entry or an API key scope to make a test pass.
-6. **No host details in output or in public text.** Anything a caller below Owner
-   can read must pass through the scrubber (section 5). Pull request bodies,
+6. **No host details in output or in public text.** What a Discord actor below
+   Owner can read must pass through the scrubber (section 5), and the Console's
+   sign-in and setup state must keep the install directory and bound host to the
+   Owner. Pull request bodies,
    issues, commits, docs and test names carry no host names, local paths, personal
    addresses, 17-digit ids, tokens or private data.
 7. **Do not weaken a gate.** Do not skip hooks, delete a failing test, edit CI to
@@ -167,31 +171,46 @@ hypothesis. Look at these every time.
 - `console/api/src/actions.js`: every new route has an action; a route with no
   action must be refused.
 - `console/api/src/playerScope.js`: the Player allowlist is deny by default; a new
-  entry needs a reason and the pinned-set test updated.
+  entry needs a reason and the exact-list assertions in
+  `playerRouteAllowlist.test.js` updated.
 - `console/api/src/apiKeyScopes.js`: no key scope reaches an owner-only action.
 - `console/api/src/integrations/discord/policy.js` and `commandCatalog.js`: the
   catalog's declared tier must equal what each route enforces
   (`discordRouteTierPolicy.test.js`).
-- For each tier gate, ask: what does each tier see now, and is there a test per tier
-  (the leakage matrix and the per-tier tests)?
+- For each tier gate, ask: what does each tier see now, and is there a test per tier?
+  The per-tier tests include `tierHardening.test.js` (the default policies),
+  `publicConfigForTier.test.js` and `authStateTierConfig.integration.test.js` (what
+  the sign-in state says about the host), `tierErrorText.integration.test.js` (error
+  text), and `discordHostScrubTiers.test.js`, `discordRawOutputTiers.test.js` and
+  `discordAdapterTierScrub.test.js` (what each Discord tier sees).
 
 **The scrubbing engine and its pinned hash**
 
-`console/api/src/hostScrub.js` is one engine used for both the Console's own
-responses (`hostDataView.js`) and the Discord adapter (`infraView.js`). The contract
-is that the file stays **byte-identical** across the stacks of changes that use it, and
+`console/api/src/hostScrub.js` is one engine. In this build the Discord adapter uses
+it (through `integrations/discord/infraView.js`); the Console's own response bodies
+are not passed through it yet. What a Console caller below Owner may read about the
+host is decided in `config.js` (`publicConfigForTier`: the install directory and
+bound host go to the Owner only, and a Player gets no port numbers) and in
+`errorDisclosure.js` (Moderator and Player get a generic sentence for database,
+system and command errors). The engine is written to be shared with other stacks of
+changes, so its contract is that the file stays **byte-identical** everywhere, and
 `console/api/test/hostScrubIdentity.test.js` pins its SHA-256 so that a tree passes
 only when it holds the pinned file. So:
 
 - A change to `hostScrub.js` must update the pinned hash in the test in the same
-  change, and the engine tests (`hostScrubEngine.test.js`, `hostScrub.test.js`)
-  must cover the new case. Do not edit the file in only one place.
-- The scrubbers are deny by default. Check that a new body write is marked in
-  `responseChoke.test.js`, that nothing is passed through because it "looks safe",
-  and that a quantifier added to a pattern is bounded (the tests feed long
-  pathological inputs).
+  change (and in every other stack that carries the file), and the engine tests
+  (`hostScrubEngine.test.js`, `hostScrub.test.js`) must cover the new case. Do not
+  edit the file in only one place.
+- The scrubbers are deny by default. Check that a new Discord adapter reply that
+  carries command, log or map text goes through `scrubTextForTier`,
+  `scrubValueForTier` or one of the `...ForTier` helpers in `infraView.js` (the
+  Owner's reply is marked with `markOwnerActor`), that nothing is passed through
+  because it "looks safe", and that a quantifier added to a pattern is bounded (the
+  tests feed long pathological inputs).
 - Only the Owner's own session, or an adapter reply marked for an Owner actor,
-  receives raw host text. An API key, a missing session and an unknown tier do not.
+  receives raw host text where a scrubber applies. A missing session and an unknown
+  tier get the lowest tier's view of the config. An API key gets the Admin view of
+  the config.
 
 **No host details in public text**
 
@@ -220,8 +239,8 @@ stop condition.
 > Read `AGENTS.md`, `docs/codex.md` and `docs/architecture/SYSTEM-OVERVIEW.md`.
 > Then explain how a request from a signed-in Moderator reaches
 > `<route>` in `console/api/src/server.js`: the session check, the policy check,
-> the Player allowlist, and where the response body is scrubbed. List the files and
-> functions in order. Do not change any file.
+> the Player allowlist, and where error text is limited for that tier. List the
+> files and functions in order. Do not change any file.
 
 **2. A bug fix, tests first**
 
@@ -241,12 +260,14 @@ stop condition.
 
 **4. Check for host details leaking below Owner**
 
-> For the route `<path>` in `console/api/src/server.js`, trace every place the
-> response body is written. Confirm each goes through `bodyForHostView`,
-> `textForViewer` or a marked exception in `responseChoke.test.js`. Then write a
-> test that plants an address, a directory and a contact address in what the
-> backend returns and asserts an Admin, a Moderator, an API key and a Player see
-> none of them while the Owner still does. Do not change `hostScrub.js`.
+> For the Discord adapter route `<path>` in
+> `console/api/src/integrations/discord/routes.js`, trace every place the reply is
+> written. Confirm each goes through `scrubTextForTier`, `scrubValueForTier` or an
+> `infraView.js` helper, or is listed as unscrubbed on purpose. Then write a test in
+> the style of `discordAdapterTierScrub.test.js` that plants an address, a directory
+> and a contact address in what the provider returns and asserts a Player, a
+> Moderator and an Admin actor see none of them while an Owner actor still does. Do
+> not change `hostScrub.js`.
 
 **5. A safe documentation update**
 

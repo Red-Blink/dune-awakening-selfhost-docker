@@ -86,7 +86,7 @@ Run Parts 1 and 2 in order — this is the path every upgrading operator takes. 
 
 **Expected**
 - Sign-in page looks the same: one password field and one Sign In button.
-  Discord setup is available to the owner under **Settings → Discord → Discord Sign In**.
+  Discord setup is available to the owner under **Settings → Security → Discord**.
 
 ### T04 · Settings starts enrollment in a popup
 1. Sign in normally. Open Settings → Account Security → Two-Factor Authentication.
@@ -440,7 +440,7 @@ stat -c %a runtime/generated/console-second-factor.json runtime/generated/web-ad
 
 ---
 
-## Part 8 — Sign in with Discord (role-based access)
+## Part 8 — Sign In With Discord (role-based access)
 
 Needs: a Discord server you control with at least three test accounts (or one
 account whose roles you can change), a Discord application with this console's
@@ -462,7 +462,7 @@ substitute for. Results below are still blank pending that pass.
 
 **Expected**
 - Normal console opens without starting Discord setup. Nothing goes to Discord yet.
-2. Open **Settings → Discord → Discord Sign In**.
+2. Open **Settings → Security → Discord**.
 
 **Expected**
 - The embedded setup wizard shows **Continue with Discord** when the application is already configured.
@@ -470,14 +470,14 @@ substitute for. Results below are still blank pending that pass.
 
 **Expected**
 - Discord's authorization screen names the application and asks to authorize it (the `identify`, `guilds` and `guilds.members.read` scopes). After **Authorize** you land back on the setup screen **not** signed in to the console as Discord; it shows *Signed in with Discord as **<you>**.* and, under **Your server**, either *Connecting **<server>**, which you own. That makes you the console **Owner**; everyone else's access comes from the roles below.* (one owned server) or a *Which of your servers* picker listing only servers you own.
-4. Fill **Admin Role** only. Leave the two-factor box ticked (it is about each person's *Discord account* 2FA, not the console password). **Turn on Discord sign-in** — no password prompt.
+4. Fill **Admin Role** only. Leave the two-factor box ticked (it is about each person's *Discord account* 2FA, not the console password). **Enable Discord Sign In** — no password prompt.
 
 **Expected**
-- *Done. <server> is connected and <you> is the Owner…* with a **Restart the console now** button (and `dune console restart` offered as the manual alternative).
-5. Click **Restart the console now**.
+- *Done. <server> is connected and <you> is the Owner…* with a **Restart Console** button (and `dune console restart` offered as the manual alternative).
+5. Click **Restart Console**.
 
 **Expected**
-- The page shows it is restarting, reconnects on its own in ~10–20s, and reloads to a sign-in page that now leads with **Sign in with Discord**, the admin password moved to a secondary **Use the admin password instead** link.
+- The page shows it is restarting, reconnects on its own in ~10–20s, and reloads to a sign-in page that now leads with **Sign In With Discord**, the admin password moved to a secondary **Use Console Password** button.
 
 ### T27 · Role → tier, highest wins
 1. Give account A the Admin role, account B the Player role (map Player Role in Settings first), account C both.
@@ -512,7 +512,7 @@ substitute for. Results below are still blank pending that pass.
 
 **Expected**
 - Owner: Settings visible; `/api/auth/me` says `tier: owner`. This holds even if your account also has the admin role.
-3. Settings → Discord → Discord Sign In.
+3. Settings → Security → Discord.
 
 **Expected**
 - Settings embeds the guided setup wizard (there is no manual Client ID / Redirect URI / Client Secret / Discord Server ID form). Because Discord sign-in is already fully active, the section shows the summary *Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.* with two actions, **Edit Access** (the Discord round-trip, to update the server or role mapping) and **Edit App** (the application credentials), rather than a form. No owner field anywhere, in the wizard's map step or here: ownership is never editable.
@@ -527,8 +527,8 @@ substitute for. Results below are still blank pending that pass.
 - Step 2: the change is refused (the server says "Your Discord roles no longer allow access to this console"; the web app shows its usual "session expired" message for any 401), A is back at the sign-in page, and the audit log has `auth.session.write-refused` with `reason: revoked` and the action. Nothing was changed.
 - Step 3: the session ends within about a minute (`auth.session.revoked`, reason `not_authorized`); an Admin's ends within about 30 seconds.
 
-### T31 · Discord 2FA requirement (opt-in)
-1. With **Require Discord 2FA for** blank, an admin-role account **without** Discord 2FA signs in.
+### T31 · Discord 2FA requirement (on by default for Owner and Admin)
+1. With `DISCORD_OAUTH_REQUIRE_MFA_TIERS=none` (and **Require Discord 2FA For Owners And Admins** unticked), an admin-role account **without** Discord 2FA signs in.
 
 **Expected**: admitted as Admin.
 2. Set the field to `owner,admin` (click *use recommended*), save, restart. Same account signs in.
@@ -539,13 +539,13 @@ substitute for. Results below are still blank pending that pass.
 **Expected**: admitted as Admin.
 
 ### T32 · Server chosen, no roles mapped
-1. Settings → Discord → Discord Sign In: clear all three role fields, save, restart. Account A (admin role) signs in with Discord.
+1. Settings → Security → Discord: clear all three role fields, save, restart. Account A (admin role) signs in with Discord.
 
 **Expected**
 - Refused: *…not authorized to sign in…* (no mapped role). The server owner still signs in as Owner. Restore the mapping afterwards.
 
 ### T33 · Password path untouched, mixed sessions
-1. With Discord configured, sign in with the password (via **Use the admin password instead**) in one browser and with Discord as a Player in another.
+1. With Discord configured, sign in with the password (via **Use Console Password**) in one browser and with Discord as a Player in another.
 
 **Expected**
 - Both work at once. The password session is Owner. Changing the admin password (T14) signs out other **password** sessions and leaves the Discord session alone.
@@ -557,11 +557,11 @@ substitute for. Results below are still blank pending that pass.
 - Discord shows the authorization screen again (one extra permission: roles in a server). After Authorize, sign-in proceeds. Existing owner list / bootstrap behaviour unchanged.
 
 ### T35 · Separation of duties — one role, one tier
-1. Settings → Discord → Discord Sign In: put the **same** role ID in *Admin Role* and *Moderator Role*.
+1. Settings → Security → Discord: put the **same** role ID in *Admin Role* and *Moderator Role*.
 
 **Expected**
 - The wizard does not warn while you type. On clicking **Enable Discord Sign In** (with the server chosen and *I know this console's admin password* ticked) the message appears, and nothing is saved: *Each Discord role can map to only one access level. Admin Role ID and Moderator Role ID both contain <id>.*
-2. *Host:* edit `.env` by hand so `DISCORD_CONSOLE_MODERATOR_ROLE_IDS` equals `DISCORD_CONSOLE_ADMIN_ROLE_IDS`; `dune console restart`. Click **Sign in with Discord**.
+2. *Host:* edit `.env` by hand so `DISCORD_CONSOLE_MODERATOR_ROLE_IDS` equals `DISCORD_CONSOLE_ADMIN_ROLE_IDS`; `dune console restart`. Click **Sign In With Discord**.
 
 **Expected**
 - Refused immediately (no Discord round-trip) on a page titled *Discord Sign In Is Off*: *Discord sign-in is disabled because this console's role mapping gives one Discord role two different access levels. Admin Role ID and Moderator Role ID both contain <id>.* It points to Settings, then Discord Sign In. Password sign-in still works.
@@ -571,18 +571,18 @@ substitute for. Results below are still blank pending that pass.
 1. In Discord, transfer ownership of a **test** server you own to account A (or use a second test server). Run the guided setup against that server, then sign in with Discord as A and as yourself.
 
 **Expected**
-- A is Owner (Settings visible). You get only what your roles map to — Admin if you hold the admin role, otherwise refused. Transfer ownership back; at the next sign-in the roles swap accordingly.
+- A is Owner (Settings visible). You get only what your roles map to — Admin if you hold the admin role, otherwise refused. Transfer ownership back; within about 30 seconds (the live re-check) or at the next sign-in, the roles swap accordingly.
 
 ## Part 9 — Discord OAuth lifecycle: disable, re-enable, forget, and the zero-2FA guard
 
 Needs: an install with Discord OAuth already fully configured and active (T26 done). All four cases below were run live against a real dev deployment (not a mocked/local run) — see Results for the exact evidence.
 
 ### T37 · Disable, verify the cutoff, re-enable
-1. Settings → Discord → Discord Sign In (active) → **Disable Discord Sign In** (opens *Pause Discord Access*), enter the admin password, click **Disable Discord Sign In** and confirm.
+1. Settings → Security → Discord (active) → **Disable Discord Sign In** (opens *Pause Discord Access*), enter the admin password, click **Disable Discord Sign In** and confirm.
 
 **Expected**
 - A window says the Console must restart, counts down 10 seconds, and offers **Restart now** and **Later**. At zero, or with **Restart now**, the console restarts (own progress state shown: "Disabling Discord Sign In..." then "Rebuilding Console..."). With **Later** a *Console restart pending* banner stays instead. The change ends every Discord session, so if the page is reloaded before the restart the sign-in is gone and the banner cannot restart the Console: run `dune console restart` on the server. After it reconnects, the sign-in page shows the password field and Sign In button, without Discord sign-in or setup actions. `/api/auth/state` reports `discordOAuthConfigured: false` signed out, and `discordOAuthDisabled: true` to a signed-in session.
-2. Sign in with the admin password. Settings → Discord → Discord Sign In.
+2. Sign in with the admin password. Settings → Security → Discord.
 
 **Expected**
 - A compact banner headed **Discord Sign In** with a **Disabled** status badge: *"Your application and access roles are saved. Enable Discord sign in whenever you are ready."*, an **Enable Discord Sign In** button, and a secondary **Remove Discord Connection** link (collapsed).
@@ -591,27 +591,27 @@ Needs: an install with Discord OAuth already fully configured and active (T26 do
 **Expected**
 - A confirmation titled *Enable Discord Sign In?* says that Discord sign in will be turned back on, that applying it needs a Console restart, that the Console is unavailable while it restarts (usually about a minute, longer if it has to rebuild), and that game servers are not affected. **Cancel** changes nothing.
 - **Enable** turns it on and opens the restart window (*Restart now* or *Later*). **Later** leaves a *Console restart pending* banner with **Restart now** and a way to dismiss it; nothing is restarted until someone restarts the Console, and dismissing the banner says that the change applies the next time the Console restarts.
-- With **Restart now**, the console restarts again; after it reconnects, the sign-in page shows **Sign in with Discord** again, with **Use the admin password instead** underneath. `/api/auth/state` reports `discordOAuthConfigured: true` signed out, and `discordOAuthDisabled: false` to a signed-in session. Signing in with Discord as the owner still works, unchanged.
+- With **Restart now**, the console restarts again; after it reconnects, the sign-in page shows **Sign In With Discord** again, with **Use Console Password** underneath. `/api/auth/state` reports `discordOAuthConfigured: true` signed out, and `discordOAuthDisabled: false` to a signed-in session. Signing in with Discord as the owner still works, unchanged.
 
 ### T38 · Zero-2FA guard: both branches
 Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for this test.
-1. With **Require Discord 2FA for** set to `owner,admin` (T31) and the acting session's Discord-derived tier covered by it, enroll TOTP (Settings → Two-Factor Authentication → Enable), then try to disable it again.
+1. With **Require Discord 2FA For Owners And Admins** ticked, i.e. `owner,admin` (T31) and the acting session's Discord-derived tier covered by it, enroll TOTP (Settings → Two-Factor Authentication → Enable), then try to disable it again.
 
 **Expected**
 - No warning — TOTP disables immediately. Discord's own 2FA already covers this role, so removing the password tier's separate TOTP does not leave the console with zero factors anywhere.
-2. Change **Require Discord 2FA for** to exclude the acting tier (or clear it), restart, then try disabling TOTP again with TOTP re-enrolled.
+2. Untick **Require Discord 2FA For Owners And Admins** (or set `DISCORD_OAUTH_REQUIRE_MFA_TIERS` to exclude the acting tier), restart, then try disabling TOTP again with TOTP re-enrolled.
 
 **Expected**
 - A 409 warning inline: *"Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role."*, followed by *You can turn on "Require Discord 2FA For Owners And Admins" under Discord → Discord Sign In → Edit Access to keep two-factor protection on your Discord login.* (the checkbox is on the role-mapping step that **Edit Access** opens), and a **"Disable anyway"** button that proceeds only on a second, explicit click.
 
 ### T39 · Forget: the destructive path
-1. Settings → Discord → Discord Sign In (disabled; the link is not offered while sign-in is active) → **Remove Discord Connection** → type `forget` to confirm, enter the admin password (+ authenticator code if TOTP is enrolled).
+1. Settings → Security → Discord (disabled; the link is not offered while sign-in is active) → **Remove Discord Connection** → type `forget` to confirm, enter the admin password (+ authenticator code if TOTP is enrolled).
 
 **Expected**
 - The confirm button stays disabled until `forget` is typed exactly. After confirming: the console restarts; afterward the sign-in page shows password-only, exactly as if Discord OAuth had never been configured — the Client Secret file is gone from disk and every Discord OAuth `.env` field is cleared (guild ID, role mappings, MFA requirement). Re-running T26 from Settings is the way to configure it again.
 
 ### T40 · Already-active summary, wrong session
-1. As an admin who signed in with the console **password** (never did the wizard's own OAuth round-trip this session), open Settings → Discord → Discord Sign In on an install where Discord sign-in is already fully configured and active.
+1. As an admin who signed in with the console **password** (never did the wizard's own OAuth round-trip this session), open Settings → Security → Discord on an install where Discord sign-in is already fully configured and active.
 
 **Expected**
 - **Fixed as a direct result of this UAT pass (was a real bug before this fix):** the section shows the calm active summary (*Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.*), never **Set Up Discord Sign In** / a big **Continue with Discord** primary button; that combination previously read as broken or unconfigured for an integration that was demonstrably working. **Edit Access** (updates the server or role mapping through Discord) and **Edit App** (application credentials) remain available for reconfiguration.

@@ -46,7 +46,7 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/auth/state` | Authentication state, CSRF token and — for a two-factor enrollment or re-setup session — `scope` (`enroll`/`resetup`), so a reloaded page resumes the setup screen instead of the console. Signed out, `config` holds only `appName`, `passwordSignInEnabled` and `discordOAuthConfigured`; the instance id, version, build id and the Discord disabled and pending-restart detail are returned to a signed-in session only | None |
 | POST | `/api/auth/login` | Login with password; also carries the second factor when one is enrolled | `password` (string), optionally `totpCode` or `recoveryCode` |
 | POST | `/api/auth/logout` | Logout current session | None |
-| GET | `/api/auth/me` | The signed-in principal — `user{id,username,tier,guildId}`, `scope`, `allowedActions` (what the policy engine will allow this session) — plus second-factor state (`secondFactorEnrolled`, `secondFactorUnavailable`) | None |
+| GET | `/api/auth/me` | The signed-in principal — `user{id,username,tier,guildId}`, `scope`, `allowedActions` (what the policy engine will allow this session) — plus second-factor state (`secondFactorEnrolled`, `secondFactorUnavailable`) and, for a session that may read settings, `consoleRestartPending` | None |
 | POST | `/api/auth/2fa/setup` | Begin TOTP enrollment; returns secret, otpauth URI and QR | None (enrollment-scope session) |
 | POST | `/api/auth/2fa/confirm` | Confirm enrollment; returns the one-time recovery codes | `code` (string) |
 | POST | `/api/auth/2fa/enable` | Owner-initiated start of two-factor setup. Proves the current password, then replaces the session with a short-lived enrollment-scope session (new CSRF token returned as `csrfToken`, `enrollmentRequired: true`) that continues through `/api/auth/2fa/setup` and `/api/auth/2fa/confirm`. 400 when two-factor is unavailable or authentication is disabled; 409 when a second factor is already enabled | `currentPassword` (string). Signed-in session and CSRF token |
@@ -1578,7 +1578,7 @@ Requests authenticated by a key return `401` when the credential is invalid, dis
 
 All Discord adapter endpoints require the adapter bearer token (`DUNE_DISCORD_ADAPTER_TOKEN`). The adapter is disabled by default (404 `adapter_disabled`); enable with `DUNE_DISCORD_ADAPTER_ENABLED=true`.
 
-Only `health`, `catalog`, `version` and `backups/list` are `GET`, and they need the bearer token alone. Every other route is `POST` with an `actor` object in the JSON body (`guildId`, `channelId`, `userId`, `username`, `roleIds`, optional `interactionId` and `commandName`). The actor's role tier decides which capability the route may use. The Capability column lists the capability each route checks. Discord role tiers map to capabilities in `integrations/discord/policy.js`.
+Only `health`, `catalog` and `version` are `GET`, and they need the bearer token alone. `backups/list` is `POST` and needs an actor with `backups:read` (a `GET` answers 403 `actor_required`). Every other route is `POST` with an `actor` object in the JSON body (`guildId`, `channelId`, `userId`, `username`, `roleIds`, optional `interactionId` and `commandName`). The actor's role tier decides which capability the route may use. The Capability column lists the capability each route checks. Discord role tiers map to capabilities in `integrations/discord/policy.js`.
 
 See [../integrations/discord-integration/README.md](../integrations/discord-integration/README.md) for setup and configuration, or [../integrations/discord-control-bot/api-adapter-contract.md](../integrations/discord-control-bot/api-adapter-contract.md) for the full adapter contract.
 
@@ -1618,7 +1618,7 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 |--------|-------|-------------|-----------|
 | POST | `/api/integrations/discord/map-state` | Map list | `maps:read` |
 | POST | `/api/integrations/discord/maintenance` | Runs the readiness check (it does not change maintenance mode) | `readiness:read` |
-| GET | `/api/integrations/discord/backups/list` | Backup list (metadata only, at most 100 rows) | None (bearer token only) |
+| POST | `/api/integrations/discord/backups/list` | Backup list (metadata only, at most 100 rows) | `backups:read` (Moderator and above) |
 | POST | `/api/integrations/discord/broadcast` | Send an in-game broadcast (`message`, truncated to 200 characters). 403 `writes_disabled` unless `DUNE_DISCORD_WRITES_ENABLED` is true; the stock `docker-compose.web.yml` does not forward that variable | `broadcast:send` |
 | POST | `/api/integrations/discord/announcements` | Read the player-announcement settings | `maps:read` |
 
@@ -1634,6 +1634,8 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 | POST | `/api/integrations/discord/players/storage` | Get the linked player's storage | `storage:read` |
 | POST | `/api/integrations/discord/players/find` | Search items across the linked player's holdings | `inventory:read` |
 | POST | `/api/integrations/discord/players/inventory-search` | Search inventory | `inventory:read` |
+
+The `player` field on `inventory`, `storage`, `find` and `inventory-search` looks up another player and is Admin-only; any other tier gets 403 `lookup_not_allowed` and the attempt is audited. Everyone else reads their own linked player.
 
 ### Guilds
 

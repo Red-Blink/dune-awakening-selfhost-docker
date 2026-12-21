@@ -97,10 +97,11 @@ the Console.
 
 **HTTPS is required.** Discord's sign-in carries a one-time state cookie across
 the redirect back from Discord. That cookie is `SameSite=None; Secure`, which a
-browser only stores over HTTPS. Over plain HTTP every Discord sign-in fails with
-"invalid or expired". Put the Console behind a reverse proxy or tunnel that
-terminates TLS, then set `ADMIN_SECURE_COOKIES=1` so the Console's own session
-cookie is `Secure` too. Behind a proxy, also set `CONSOLE_TRUSTED_PROXY_IPS` to
+browser only stores over HTTPS. Over plain HTTP every Discord sign-in fails: the
+visitor sees the generic "Sign In Could Not Be Completed" page with a reference
+code, and the audit row for the callback names the reason (`missing_pending_cookie`).
+Put the Console behind a reverse proxy or tunnel that terminates TLS, then set
+`ADMIN_SECURE_COOKIES=1` so the Console's own session cookie is `Secure` too. Behind a proxy, also set `CONSOLE_TRUSTED_PROXY_IPS` to
 the proxy's exact address so the sign-in limits count real visitors (see
 [section 12](#12-rate-limits-and-lockouts)).
 
@@ -116,45 +117,55 @@ Setup, in short (the screen-by-screen version is in the
    `0600`) and `DISCORD_OAUTH_REDIRECT_URI` in `.env`, then `dune console restart`.
    Pick one place for the secret: a value in `.env` always wins, and Settings then
    refuses to rotate or forget it.
-3. Signed in with the admin password, open **Settings → Security**, find
-   **Discord Sign In** and choose **Continue with Discord**. You return with who
-   you are and the servers you own; choose the home server. **The owner of that
+3. Signed in with the admin password, open **Settings → Security**, find the
+   **Discord** card and choose **Continue with Discord**. You return with who you
+   are and the servers you own; choose the home server. **The owner of that
    Discord server is the Console Owner** automatically; there is no owner field.
 4. Enter role IDs: Admin (required), Moderator (optional), Player (recommended).
-   Leave **Require Discord two-factor for Owner and Admin** ticked unless you have
-   a reason not to. It is a gate on the Discord account's own two-factor, not an
-   extra code the Console asks for.
-5. Turn on Discord sign-in and apply the restart (the restart window is described
-   in [section 9.1](#91-restarting-the-console)).
+   Leave **Require Discord 2FA For Owners And Admins** ticked unless you have a
+   reason not to. It is a gate on the Discord account's own two-factor, not an
+   extra code the Console asks for. Tick **I know this console's admin password**
+   (your way in if Discord is unavailable).
+5. Choose **Enable Discord Sign In**, then **Restart Console** on the confirmation
+   screen (or run `dune console restart` on the host). Later Discord changes use
+   the restart window described in [section 9.1](#91-restarting-the-console).
 
-Afterwards the sign-in page leads with **Sign In With Discord**, with **Use A
-Different Discord Account** and **Use Console Password** beneath it. After you
-sign out, the next Discord sign-in asks Discord to show its authorization screen once, where you can switch accounts.
+Afterwards the sign-in page leads with **Sign In With Discord**, with **Use a
+Different Discord Account** and **Use Console Password** beneath it (the second
+changes to **Hide Password Form** once the password fields are open). After you
+sign out, the next Discord sign-in asks Discord to show its authorization screen
+once, where you can switch accounts.
 
 Things to know:
 
 - A person with several mapped roles gets the highest tier. One role maps to one
   tier only.
-- In **Settings → Security** you can **Disable Discord Sign In** (reversible; your
+- In **Settings → Security → Discord** you can **Disable Discord Sign In** (reversible; your
   application and role settings are kept; it asks for your password, and a code if
   an authenticator is enrolled), **Enable Discord Sign In** again (it asks first,
   and applying it needs a Console restart), or **Remove Discord Connection**
-  (deletes the saved credentials; you type "forget" to confirm).
+  (deletes the saved credentials; you type "forget" to confirm, and it asks for your
+  password, and a code if an authenticator is enrolled).
 - A Discord sign-in has a maximum age of 60 minutes that activity does not extend
   (`DISCORD_SESSION_MAX_AGE_MINUTES`, minimum 5, `0` turns the cap off).
-- While someone is signed in, the Console asks Discord every 30 seconds whether
-  they still hold a role (`DISCORD_SESSION_REVALIDATE_SECONDS`). An Owner or Admin
-  whose role is gone is signed out at the first definite answer; a Moderator or
-  Player at the second check in a row.
-- **Before every change** a Discord-signed-in person makes (a backup, a restore, a
-  grant, a restart, a setting), the Console asks Discord again unless it confirmed
-  their role in the last 5 seconds. If the role is gone the change is refused with
-  "Your Discord roles no longer allow access to this console. Sign in again." and
-  the session ends. If Discord cannot answer, the change still goes through when
-  Discord confirmed the role within the last 60 seconds and has not denied it
-  since; otherwise it is refused with "could not confirm your Discord roles just
-  now, so nothing was changed" and a `retry-after` of 5 seconds. Reading pages is
-  not held up by this. The details and trade-offs are in the upgrade guide's
+- Roles are not only read at sign-in. While someone is signed in, the Console asks
+  Discord every 30 seconds whether they still hold a role
+  (`DISCORD_SESSION_REVALIDATE_SECONDS`, default 30, minimum 5; it cannot be turned
+  off). A person who moved to a lower role is demoted in place straight away. An
+  Owner or Admin whose role is gone is signed out at the first definite answer; a
+  Moderator or Player at the second check in a row. If Discord (or a companion
+  bot's hand-off) cannot answer, the session is kept for up to 5 minutes and then
+  ended.
+- **Before every change** a Discord-signed-in person makes (any request other than
+  GET, HEAD or OPTIONS: a backup, a restore, a grant, a restart, a setting), the
+  Console asks Discord again unless it confirmed their role in the last 5 seconds.
+  If the role is gone the change is refused with `401` and "Your Discord roles no
+  longer allow access to this console. Sign in again.", and the session ends. If
+  Discord cannot answer, the change still goes through when Discord confirmed the
+  role within the last 60 seconds and has not denied it since (the audit row
+  `auth.session.write-graced`); otherwise it is refused with `503`, "could not
+  confirm your Discord roles just now, so nothing was changed", and a `retry-after`
+  of 5 seconds. Reading pages is not held up by this. The details and trade-offs are in the upgrade guide's
   [live re-check section](console/authentication-upgrade-guide.md#how-long-a-discord-sign-in-lasts-and-what-happens-when-someone-loses-a-role).
 - A Discord sign-in is never blocked by password failures, and the reverse.
 
@@ -174,7 +185,7 @@ Rules worth knowing:
 
 - Each code can be used once, so after a rejected code wait for the next one.
 - **Login Password** and **Regenerate Recovery Codes** then ask for a current code
-  as well as the password. **Disable Two-Factor Authentication** needs both too.
+  as well as the password. **Disable Two Factor Authentication** needs both too.
 - The second factor applies to password sign-in only. Discord sign-in never asks
   for the Console password or the authenticator; for Owner and Admin it relies on
   the Discord two-factor requirement above.
@@ -201,11 +212,11 @@ Player may do in **Access Control** (sidebar, Owner only), but a fixed set of
 
 | Tier | Comes from | Can see | Can do | Cannot |
 |---|---|---|---|---|
-| **Owner** | The admin password, or the owner of the Discord home server | Everything, including host addresses, directories, contact addresses and raw command output | Everything: Settings, Access Control, credentials (Funcom token, passwords), Console restart and updates, restore and import of backups, SQL console, addons, item grants and the economy, API keys, Discord and bot setup | Nothing is withheld |
-| **Admin** | The Discord role mapped as Admin | Server, players, maps, guilds, bases, storage, vehicles, blueprints, exchange, landsraad, sietches, deep desert, logs, chat, the database table browser (read only), backup lists and update checks. Host details are hidden (see 5.2) | Operate and moderate: start, stop and restart the server and its services, bring map shards up and down, kick, ban, teleport, broadcast, message of the day, announcements, map chat, read and clear the admin action history, take database and system backups, delete system backups, check for updates | Open Settings or Access Control; restore, import, download or delete database backups; download or restore system backups; apply updates; run the SQL console; install addons; grant items or touch the economy; change any configuration or credentials |
-| **Moderator** | The Discord role mapped as Moderator | Server health, maps, sietches, deep desert, players, guilds, bases, storage, blueprints, vehicles, exchange, landsraad and logs. Host details are hidden | Kick, ban, teleport, mass kick, broadcast, map chat | Backups, database, updates, addons, settings, care package, server lifecycle, configuration, economy |
+| **Owner** | The admin password, or the owner of the Discord home server | Everything, including the install directory, the bound host and raw command output | Everything: Settings, Access Control, credentials (Funcom token, passwords), Console restart and updates, restore and import of backups, SQL console, addons, item grants and the economy, API keys, Discord and bot setup | Nothing is withheld |
+| **Admin** | The Discord role mapped as Admin | Server, players, maps, guilds, bases, storage, vehicles, blueprints, exchange, landsraad, sietches, deep desert, logs, chat, the database table browser (read only), backup lists and update checks. The install directory and bound host are left out of the sign-in state (see 5.2) | Operate and moderate: start, stop and restart the server and its services, bring map shards up and down, kick, ban, teleport, broadcast, message of the day, announcements, map chat, read and clear the admin action history, take database and system backups, delete system backups, check for updates | Open Settings or Access Control; restore, import, download or delete database backups; download or restore system backups; apply updates; run the SQL console; install addons; grant items or touch the economy; change any configuration or credentials |
+| **Moderator** | The Discord role mapped as Moderator | Server health, maps, sietches, deep desert, players, guilds, bases, storage, blueprints, vehicles, exchange, landsraad and logs. The install directory and bound host are left out of the sign-in state | Kick, ban, teleport, mass kick, broadcast, map chat | Backups, database, updates, addons, settings, care package, server lifecycle, configuration, economy |
 | **Player** | The Discord role mapped as Player | Home health, their own character, their own guild and its roster, and the bases, vehicles and storage they own (not ones they co-own or share). No Live Map. Other players' names are removed | Suggest translation corrections | Anything that is not their own data |
-| **API key** | A key an Owner created | Only what its scopes grant; host details are hidden as for Admin | Only what its scopes grant, at most Read or Read+write per namespace, never a crown-jewel action | Everything not scoped; a new key has no scopes at all |
+| **API key** | A key an Owner created | Only what its scopes grant; the install directory and bound host are left out of the sign-in and setup state, as for Admin | Only what its scopes grant, at most Read or Read+write per namespace (Read only for `updates` and `addons`), never a crown-jewel action, and never the `settings`, `database`, `setup` or `community` namespaces | Everything not scoped; a new key has no scopes at all |
 
 Sources: the default policies in `console/api/src/policy.js`, the Player route
 allowlist in `console/api/src/playerScope.js`, and the key rules in
@@ -220,30 +231,17 @@ refuses the request regardless.
 
 ### 5.2 What is hidden below Owner
 
-Many read routes return the output of the `dune` command as `stdout`, `stderr`
-and `exitCode`, next to typed `data`. Task results, log downloads and streams,
-exports and error texts carry similar text. That text names the host.
+Two parts of the Console decide what a person below Owner may read about the host.
+They do not yet cover the same ground, so read both lists.
 
-**Only the Owner's own session receives it unchanged.** Admin, Moderator, Player,
-an API key and a request with no session receive the same body with host details
-replaced. This is deny by default: every string value and every object key is
-scrubbed, so a new route cannot leak by default.
+**The Console's own responses.** In this build the following are withheld below
+Owner:
 
-| Detail | What a non-Owner sees |
-|---|---|
-| IPv4 and IPv6 addresses | `[address hidden]` (loopback and "any" addresses stay) |
-| E-mail addresses | `[email hidden]` |
-| Host names with a known top-level domain, and the host, user and port of a URL | `[address hidden]` |
-| Host paths (absolute, relative, home, Windows, the install directory) | The last name only |
-| The install directory and bound host in the setup state, settings and sign-in state | Not sent |
-
-Related rules:
-
-- **Status.** Admin, Moderator and API keys keep the structured status the Home
-  page draws, but the server address field is empty. Player gets a reduced view.
-- **Backup lists.** Admin, Moderator and API keys get each backup as name,
-  battlegroup id, created time, size and type; the command text is empty.
-- **Sign-in state.** Signed out, the state route returns only what the sign-in
+- **Sign-in, login and setup state.** The install directory (`repoRoot`) and
+  the bound host are sent to the Owner only (and to a two-factor enrolment
+  session). Admin, Moderator and API keys keep the port numbers; Player, an
+  unknown tier and a request with no session get neither (see 5.3).
+- **Sign-in state, signed out.** The state route returns only what the sign-in
   page draws: the app name, whether password sign-in is on, and whether Discord
   sign-in is configured. The instance id, version, build id and Discord detail are
   returned to a signed-in session only.
@@ -251,16 +249,38 @@ Related rules:
   what happened in one plain sentence and shows a short reference code. No role
   id, setting name, path or tier name appears. The detail goes to the audit log
   (`auth.signed-out-page`) and the console log under the same code, and to the
-  Owner's Settings page, so you can match a visitor's report.
+  Owner's Settings page (the last 20 codes), so you can match a visitor's report.
 - **Error text.** Moderator and Player sessions get one generic sentence in place
   of database, system and command error text; the real text goes to the console
-  log. Owner and Admin see it unchanged (see [Console IAM](console-iam.md)).
-- **Discord bot output.** Below Owner, the bot's replies are rebuilt so that
-  addresses, host names, URLs, contact addresses and paths show as `<hidden>`;
-  see [section 8](#8-commands-per-tier).
+  log. Owner and Admin see it unchanged, and so does an API key (see
+  [Console IAM](console-iam.md)).
 
-The same engine does the scrubbing for the Console and the Discord adapter;
-it is documented for contributors in [Working with Codex](codex.md).
+**Not scrubbed in this build.** Many read routes return the output of the `dune`
+command as `stdout`, `stderr` and `exitCode`, and task results, log downloads,
+exports and backup lists carry similar text. That text can name the host. The
+Console does not yet pass its own response bodies through the scrubbing engine, so
+an Admin, a Moderator and an API key receive it as the backend wrote it, on the
+routes they may call. Give Admin and Moderator roles and API keys only to people and
+tools you trust with the host's addresses and paths.
+
+**The Discord adapter.** Replies are built for the actor's tier. Only an Owner
+actor receives raw text. Below Owner the shared scrubbing engine
+(`console/api/src/hostScrub.js`) replaces:
+
+| Detail | What a non-Owner sees |
+|---|---|
+| IPv4 and IPv6 addresses, in every written form | `<hidden>` |
+| E-mail addresses | `<hidden>` |
+| Dotted host names, and the host and path of every URL | `<hidden>` |
+| Host paths (absolute, relative, home, Windows, UNC, the install directory) | `<hidden>` |
+| Secrets (tokens, passwords, keys, webhook URLs) | Redacted |
+
+The rule for host names is deny by default: a dotted name whose last part is
+letters (any script) is hidden unless it is a known file name or a version. When
+unsure the engine hides, so a file such as `notes.md` or a player name such as
+`Sand.Walker.me` can show as hidden in free text. Every string value and every object key is scrubbed, so a new
+field cannot leak by default. See [section 8](#8-commands-per-tier) for what each
+command returns, and [Working with Codex](codex.md) for the engine's contract.
 
 ### 5.3 Ports: what Admin and Moderator may see
 
@@ -268,9 +288,10 @@ The decision: **Admin and Moderator may see ports and protocols, but never host
 addresses, directories or contact addresses.**
 
 - In the Console, the port map the Server Control checklist and readiness
-  timeline draw is kept for Admin, Moderator and API keys. They receive no install
-  directory and no bound host. A Player, an unknown tier and a request with no
-  session receive neither those nor the port numbers.
+  timeline draw is kept in the sign-in and setup state for Admin, Moderator and
+  API keys. They receive no install directory and no bound host. A Player, an
+  unknown tier and a request with no session receive neither those nor the port
+  numbers.
 - In the Discord bot, `infra ports` shows Player, Moderator and Admin each
   endpoint's port and protocol and whether each listener is listening. Only Owner
   also sees the advertised and bound addresses. Anything in the output the
@@ -293,9 +314,10 @@ Manage them in **Settings → API & Integrations → API Keys** (Owner only).
   giving or editing player items, currency and progression changes, item grants
   into storage and bases, care package grant cycles, market writes, and restoring,
   importing or deleting database backups.
-- A key sees the same scrubbed output as Admin (section 5.2).
-- Each key has its own per-minute limit (default 60, range 1 to 10000). A client
-  address with more than 30 failed credential attempts in a minute gets `429`.
+- A key gets the same sign-in and setup state as Admin (no install directory or bound host; section 5.2).
+- Each key has its own per-minute limit (default 60, range 1 to 10000) and all
+  keys share a ceiling of 20000 a minute. A client address with more than 30 failed
+  credential attempts in a minute gets `429`.
 - Optional expiry; enable and disable switch; revoke is permanent.
 - Creating, changing and revoking keys, refusals (`auth.api-key-denied`) and rate
   limits (`auth.api-key-rate-limited`) are audited. Key material never is.
@@ -304,10 +326,10 @@ Details, scopes and the stored-file layout are in [API keys](console/api-keys.md
 
 ## 7. The Discord bot
 
-Two supported ways to connect a Discord bot, both gated by the Console's
-**Discord adapter**. The adapter is **disabled by default**, read-mostly (its
-only writes are player-link bookkeeping and the opt-in broadcast), bearer-token
-protected and role-gated. Start with the
+A Discord bot reaches the Console through the **Discord adapter**. The adapter is
+**disabled by default**, read-mostly (its only writes are player-link bookkeeping
+and the opt-in broadcast), bearer-token protected and role-gated. You run the bot
+yourself and point it at the adapter. Start with the
 [adapter README](integrations/discord-integration/README.md).
 
 ### 7.1 Self-hosted adapter (you run the bot)
@@ -324,45 +346,13 @@ protected and role-gated. Start with the
 The token authenticates the calling service. The Console then trusts the user and
 role IDs that service sends for each request, so keep the token private and
 rotate it on both ends if it leaks. Changing the Console password does not rotate
-it. An actor with none of the mapped roles is "public" and can only call `status`
-without the diagnostic option.
+it. An actor with none of the mapped roles is "public" and can only call
+`server status` without the diagnostic option. `server health`, `infra version` and
+the catalog need the bearer token alone.
 
 The in-game broadcast also needs `DUNE_DISCORD_WRITES_ENABLED`, and on the stock
 `docker-compose.web.yml` that variable is not forwarded to the container, so
 broadcast stays disabled (403 `writes_disabled`) until you forward it on purpose.
-
-### 7.2 Hosted bot wizard (the hosted service runs the bot)
-
-Open **Settings → Security**, find **Server Bot** under **Discord** and use the
-three-step wizard: **Connect Bot**, **Access Roles**, **Enable Bot** (for a
-hosted bot the last step is **Save Roles**).
-
-- Picking **Hosted Bot** writes nothing on the Console. **Connect Bot** starts the
-  connection: at that point the Console enables the adapter and mints a token that
-  it shares with the hosted service, and Discord asks the server owner to approve
-  the connection. **Manual Connection** is the fallback for your own Discord
-  application.
-- **Continue** unlocks only when the bot is connected, not while the Console is
-  only waiting for the server owner.
-- If a connection ends without confirmation (denied, owner changed, timed out,
-  failed, expired, or a popup closed), the Console undoes what the attempt set up:
-  it replaces the shared token and switches the adapter off again, but only when
-  the hosted setup had switched it on. The wizard returns to step 1 and says what
-  happened. If the Console cannot be told that the attempt ended, it ends the
-  attempt by itself within 41 minutes of when it started, or at once if the Console
-  restarts, and retries every minute if it cannot save the change then.
-- The retry text is: "Select Connect Bot to try again." The bot may already be in
-  your Discord server in some of these cases; the message says to remove it under
-  Server Settings, then Integrations in Discord if you do not want it.
-- **Start Again** only resets the visible screen. A request already sent can still
-  complete if the server owner confirms it later.
-- **Disable Bot** invalidates the adapter token, clears the saved role mappings
-  and the hosted or self-hosted choice, and returns the wizard to step 1.
-  **It does not tell the hosted bot service.** This Console has no way to do that.
-  If the bot was added to your Discord server it stays there until you remove it
-  yourself: Server Settings, then Integrations. A hosted bot shows this on the
-  Disable confirmation, while the bot is enabled, and after it is disabled.
-- Only an Owner reaches this wizard.
 
 ## 8. Commands per tier
 
@@ -408,14 +398,23 @@ Console shows one restart window for all of them:
 2. The dialog says the Console is unavailable while it restarts, usually about a
    minute and longer if it has to rebuild, and that the game servers are not
    affected.
-3. **Later** leaves a **Console restart pending** banner with **Restart now**. The
-   Console remembers the pending state, so it survives a page reload, and every
-   signed-in person who may read settings sees it (it is checked every 30
-   seconds). A banner you dismiss comes back for the next pending change.
+3. **Later** leaves a **Console restart pending** banner with **Restart now** and
+   **Dismiss**. The Console remembers the pending state in memory, so it survives a
+   page reload (a restart clears it), and every signed-in person who may read
+   settings (the Owner, by default) sees it; the page checks every 30 seconds. A
+   dismissed banner stays hidden for that browser session and comes back for the
+   next pending change.
 4. If your session cannot restart the Console, the banner says so and tells you to
    run `dune console restart` on the server. This also happens after you disable
    Discord sign-in from a Discord session and reload the page, because that session
    ended.
+5. **The one-time restart token.** Disabling Discord sign-in ends the Discord
+   session that made the change, so the follow-up restart could not carry a
+   session. The disable, enable and forget routes therefore hand the page a random
+   token (only to a session that may change settings). It asks for this one restart
+   and nothing else, works once, expires after 15 minutes, and a newer token
+   replaces it. It lives in the page's memory only, so a reload loses it. Ten wrong
+   tokens a minute from one address (with no usable session) get `429`.
 
 A restart ends **every** session. See [section 12](#12-rate-limits-and-lockouts)
 and [upgrade notes](#14-upgrade-notes).
@@ -444,7 +443,9 @@ unauthenticated `/api/health?build=<id>` whether the build answering the web por
 is the one it just started. After a rebuild, an answer without a match is a failure
 and a "no" names the Console containers that probably hold the port; only
 `dune console reload` (no rebuild) treats a missing answer as a warning. No answer
-in time only warns.
+in time (it asks about every 2 seconds, up to 45 times) only warns, and when the
+web port is not configured and the script had to guess 8088, a mismatch also only
+warns.
 
 ### 9.2 Restarting the game
 
@@ -500,8 +501,8 @@ Who may do what:
   import or download** system backups: Owner only. Admin may delete system
   backups. API keys can never restore, import or delete database backups.
 - **List** backups: Owner, Admin and Moderator through the Discord bot (metadata
-  only, no paths, POST only); Owner and Admin in the Console, where Admin gets name,
-  battlegroup id, created time, size and type only.
+  only, no paths, POST only); Owner and Admin in the Console. The Console list
+  carries the command's own text next to the rows, and Admin receives it as it is.
 - Restore previews before it applies. A system restore also asks what to do about the Battlegroup identity and the admin audit log. A restore into a deployment with a different
   Battlegroup ID asks you to choose **Adopt Backup ID** or **Keep Current ID** first
   ([database backups](console/database-backups.md)).
@@ -517,22 +518,24 @@ The Console writes one JSON object per line to
 `runtime/generated/web-admin-audit.jsonl` (mode `0600`). Nothing in the Console
 reads it back; you read it on the host.
 
-Each row has a timestamp, an `action`, the HTTP method and path (the path only,
-never the query string), `remote` (the connecting address), `client` (the
-forwarded address, behind a trusted proxy) and `principal`: for a browser,
-`{type: "session", tier, userId}`; for a key, `{type: "api-key", id}`. The browser
-session id is never written, because it is half of the session cookie. Rows never
-hold a password, code, token or secret.
+Each row has a timestamp, an `action`, the HTTP method and path (without the
+query string), `remote` (the connecting address), `client` (the forwarded address,
+written only when it differs from `remote`, behind a trusted proxy), `principal`
+and a `detail` object. The principal is `{type: "session", tier}` for a browser
+(plus `userId` for a Discord sign-in) and `{type: "api-key", id}` for a key; it is
+empty on routes that run before sign-in. The browser session id is never written,
+because it is half of the session cookie. Rows never hold a password, code, token
+or secret.
 
 What is recorded:
 
 | Area | Examples of `action` |
 |---|---|
 | Sign-in | `auth.login` (always one name, with `ok` and a `reason` such as `bad_password`, `rate_limited` or `totp_*`), `auth.logout`, `auth.oauth.start`, `auth.oauth.callback`, `auth.2fa.confirm`, `auth.recovery-code-consumed`, `auth.signed-out-page` (with the reference code) |
-| Sessions | `auth.sessions.ended` (reason `restart`, `security_config_changed` or `first_start`), `auth.session.write-refused` and `auth.session.write-graced` (Discord write checks) |
+| Sessions | `auth.sessions.ended` (reason `restart`, `security_config_changed` or `first_start` at start-up; `admin_password_changed`, `second_factor_enrolled`, `second_factor_replaced`, `second_factor_disabled`, `discord_sign_in_enabled`, `discord_sign_in_disabled`, `discord_sign_in_forgotten` or `discord_setup_changed` while running), `auth.session.revoked` and `auth.session.tier-changed` (Discord re-checks), `auth.session.write-refused` and `auth.session.write-graced` (Discord write checks) |
 | Refusals | `request.refused` with a `reason` (`no_session`, `csrf`, `forbidden`, `rate_limited`) and `status`, for writes only |
 | API keys | `settings.api-key-create`, `settings.api-key-update`, `settings.api-key-revoke`, `auth.api-key-failed`, `auth.api-key-denied`, `auth.api-key-rate-limited` |
-| Settings and setup | `settings.*`, `setup.*`, `iam.policy-set`, `hosted-bot.*` |
+| Settings and setup | `settings.*`, `setup.*`, `iam.policy-set` |
 | Backups | `backup.create-system`, `backup.restore-system`, `backup.download-database`, `backup.download-system`, `backups.transfer.*` |
 | Player and server actions | `players.ban`, `players.unban`, `admin.broadcast`, `restart-queue.*`, `care-package.*`, `database.*` |
 | Discord adapter | `discord.player.lookup`, `discord.player.link`, `discord.ops`, `discord.status` |
@@ -541,7 +544,8 @@ Rows an unauthenticated visitor can trigger (limiter blocks, `no_session`,
 refused writes) are throttled: one row per client, reason and minute, with a cap on
 rows per minute and separate budgets for anonymous and signed-in rows. What is
 held back is counted in a `suppressed` field on the next row, so a flood of
-requests cannot hide a signed-in person's refusal or fill the file. The file is
+requests cannot hide a signed-in person's refusal or fill the file. A summary row
+(`request.refused.suppressed`) counts what a window held back. The file is
 append-only and grows; plan disk for it.
 
 If you match failed sign-ins in an external alert or fail2ban rule, match
@@ -556,8 +560,8 @@ If you match failed sign-ins in an external alert or fail2ban rule, match
 | Authenticator code, wrong codes after a correct password | 5 in a row | Codes are not checked for 30 seconds, doubling with each further wrong code up to 15 minutes; a recovery code still works |
 | Discord sign-in start | 20 a minute per address | `429` |
 | Discord sign-in callback failures | 8 per address per 15 minutes | Blocked for 15 minutes |
-| Admin changes (writes) | 20 a minute per session and address, per kind of change | "Too many admin changes. Wait Ns, then try again." |
-| API key requests | Per key (default 60 a minute) and a shared ceiling | `429` with `retry-after` |
+| Admin changes (writes) | 20 a minute per session and address, per kind of change, and 200 a minute in total | "Too many admin changes. Wait Ns, then try again." |
+| API key requests | Per key (default 60 a minute) and a shared ceiling of 20000 | `429` with `retry-after` |
 | API key failed credentials | 30 a minute per address | `429` |
 | Discord bot player link | 5 link requests per user per 10 minutes; 5 wrong verification codes per user per 10 minutes | `429`; held in memory, so a Console restart clears it |
 
@@ -574,9 +578,12 @@ in front and set `CONSOLE_TRUSTED_PROXY_IPS`.
 generation. It moves on at every start of the Console (a restart, an update or a
 rebuild) and at every security change made while it runs: an admin password
 change, enabling, replacing or disabling two-factor, and saving, disabling,
-re-enabling or forgetting Discord sign-in. The session that made the change stays
-signed in under a new session id and cookie. If saving the change fails, everyone,
-including that session, is signed out. The generation is kept in
+re-enabling or forgetting Discord sign-in. Everyone else is signed out. The session
+that made the change stays signed in under a new session id and cookie, except
+after an admin password change, which signs out every session, that one included,
+so you sign in again with the new password. The change is made before the setting
+is saved, so if saving fails everyone, including that session, is already signed
+out. The generation is kept in
 `runtime/generated/console-security-generation.json`; deleting it is harmless.
 
 ## 13. Troubleshooting
@@ -585,24 +592,23 @@ including that session, is signed out. The generation is kept in
 |---|---|---|
 | Signed out again after a restart or an update | A restart moves the security generation and ends every session | Expected. Sign in again. The audit row `auth.sessions.ended` says why |
 | "Too many" sign-in attempts, or blocked for 15 minutes | The password limit, often because everyone shares one address behind a proxy or port forward | Wait the full window. Behind a proxy set `CONSOLE_TRUSTED_PROXY_IPS`. Sign in with Discord meanwhile |
-| Discord sign-in fails with "invalid or expired" | The Console is reached over plain HTTP, so the state cookie is dropped | Put the Console behind HTTPS and register the `https://` redirect URL |
+| Discord sign-in fails with "Sign In Could Not Be Completed" and a reference code | Often the Console is reached over plain HTTP, so the state cookie is dropped (the audit row for `auth.oauth.callback` says `missing_pending_cookie`) | Put the Console behind HTTPS and register the `https://` redirect URL |
 | Discord sign-in refused for an Owner or Admin | Their Discord account has no two-factor and the gate is on | Turn on Discord two-factor, or set `DISCORD_OAUTH_REQUIRE_MFA_TIERS` to `none` and `dune console restart` |
-| Discord sign-in signs in as the same account every time | Discord reuses the account the browser is signed in to | Choose **Use A Different Discord Account** on the sign-in page. After a sign-out the next sign-in shows Discord's authorization screen once |
+| Discord sign-in signs in as the same account every time | Discord reuses the account the browser is signed in to | Choose **Use a Different Discord Account** on the sign-in page. After a sign-out the next sign-in shows Discord's authorization screen once |
 | A page says "Sign In Not Available" with a short code | A configuration fault on the Console side; the page deliberately gives no detail | Find the code in the console log or the audit log (`auth.signed-out-page`), or in the Owner's Settings page, and fix what it names |
 | "needs to be upgraded to a newer version" at sign-in | The two-factor state was written by a newer Console than the one now running | Do not delete the state. Update forward again |
 | Lost phone, still have recovery codes | | **Lost access to your authenticator?** on the sign-in page |
 | Lost phone and recovery codes | | The host-side reset in [two-factor recovery](console/two-factor-recovery.md). Your password is not affected |
 | A change is refused with "Your Discord roles no longer allow access..." | The person's role was removed | They sign in again. Check their roles in Discord |
-| A change is refused with "could not confirm your Discord roles just now" | Discord is rate limiting or unreachable, and the last confirmation is older than 60 seconds | Retry after a few seconds, or sign in with the Console password |
-| Output shows `[address hidden]` or a bare file name | You are below Owner | Expected. Only the Owner's own session sees host details |
-| Admin cannot open Settings, restore a backup or apply an update | Those actions are Owner-only | Use an Owner session, or widen the tier in Access Control if the action is not a crown-jewel action |
-| Browser shows a 403 JSON page during two-factor setup | A setup is open and the route is gated | Finish or cancel the setup. Browsers now get a "Finish Two-Factor Setup" page |
+| A change is refused with "could not confirm your Discord roles just now" (`503`) | Discord is rate limiting or unreachable, and the last confirmation is older than 60 seconds | Retry after a few seconds, or sign in with the Console password |
+| A Discord bot reply shows `<hidden>` | The actor is below Owner | Expected. Only an Owner actor receives host details in bot replies |
+| Admin cannot open Settings, restore a backup or apply an update | Those actions are crown-jewel, Owner-only actions | Use an Owner session. Access Control cannot grant a crown-jewel action to another tier |
+| Browser shows a 403 JSON page during two-factor setup | A setup is open and the route is gated, and the request was not a browser page navigation | Finish or cancel the setup. A browser navigation gets a "Finish Two-Factor Setup" page; scripts and the web app get the 403 JSON answer |
 | The old Console build answers after a restart | A leftover rollback container held the web port | `dune console restart` stops leftovers and checks the build; `dune console status` lists other Console containers that could take the port |
-| Banner "This session cannot restart the Console" | The session lacks the settings permission, or it ended after disabling Discord sign-in | Run `dune console restart` on the server |
+| Banner "This session cannot restart the Console. Run dune console restart on the server." | The session lacks the settings permission, or it ended after disabling Discord sign-in and the page was reloaded (the one-time token is gone) | Run `dune console restart` on the server |
 | Bot command `data backups` answers 403 `actor_required` | The bot calls GET | The bot must POST with its actor |
 | Bot command answers 403 `lookup_not_allowed` | A non-Admin sent the `player` field | Omit `player`, or use an Admin |
 | `/broadcast` answers 403 `writes_disabled` | `DUNE_DISCORD_WRITES_ENABLED` is not set, or not forwarded to the container | See [section 7.1](#71-self-hosted-adapter-you-run-the-bot) |
-| Hosted bot attempt ended and the bot is still in my Discord server | Disable Bot and a failed attempt cannot tell the hosted service | Remove it in Discord under Server Settings, then Integrations, then select **Connect Bot** to try again |
 | API key answers 403 `api_key_scope` | The key's scopes do not include that action | Edit the scopes. Crown-jewel actions are never available to a key |
 | API key answers 401 | Invalid, disabled or expired | Create a new key |
 | Admin changes answer "Too many admin changes" | The write limiter | Wait the number of seconds shown |
@@ -622,10 +628,11 @@ person sees or has to do.
 - **Everyone signs in again after an update or restart**, password and Discord
   sessions alike. Operators who relied on staying signed in across
   `dune console restart` will now sign in again.
-- **Below Owner, host details are hidden.** Admin, Moderator, Player and API keys
-  see `[address hidden]`, `[email hidden]` and bare file names where they used to
-  see addresses and directories. Scripts that parse command text from an API key
-  must not depend on addresses.
+- **Below Owner, fewer host details are sent.** The sign-in, login and setup state
+  leave out the install directory and bound host for every tier but Owner, and a
+  Player also gets no port numbers. Discord bot replies below Owner show `<hidden>`
+  for addresses, host names, URLs, paths and contact addresses. The Console's other
+  response bodies are not scrubbed in this build (section 5.2).
 - **The signed-out state route returns less.** A client that read the version,
   build id, instance id or Discord detail from it without signing in now gets
   nothing; the Console's own web app reads them after sign-in.
@@ -635,10 +642,9 @@ person sees or has to do.
   the bot at the same time as the Console.
 - **Players can link their character and read their own items through the bot**,
   and only an Admin can read another player's. Review your role mapping.
-- **The hosted bot is enabled and its token minted when a connection starts**, not
-  when Hosted Bot is picked, and a failed attempt is undone.
 - **Two-factor stays off until someone opts in**, even after `CONSOLE_TOTP_ENABLED=1`.
-- **Discord two-factor is required for Owner and Admin by default.**
+- **Discord two-factor is required for Owner and Admin by default** (set
+  `DISCORD_OAUTH_REQUIRE_MFA_TIERS` to `none` to turn the gate off).
 - **Saved policy and API key files are copied aside once** (`.original`) before
   the Console first rewrites them; keep them if you may roll back.
 - **Admin's default policy is narrower than older wildcard defaults.** If you
@@ -664,7 +670,6 @@ The manual test plan for sign-in is
 | **Discord sign-in** | Signing in with a Discord account; the tier comes from the roles held in the home server. |
 | **Home server** | The Discord server whose roles decide Console tiers. |
 | **Adapter** | The Console's bearer-token Discord API that a bot calls. Disabled by default. |
-| **Hosted bot** | A bot run by a hosted service, connected through the wizard, instead of one you run. |
 | **Handoff** | A signed answer from a companion bot that tells the Console a person's tier. When configured, it is authoritative. |
 | **Security generation** | A counter on every session; it moves on a restart or a security change and ends older sessions. |
 | **Known-browser cookie** | The `asc_device` cookie that picks a sign-in limit bucket. It grants no access. |
