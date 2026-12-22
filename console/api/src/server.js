@@ -2088,7 +2088,10 @@ async function handleApi(req, res) {
     // it -- keys are pinned to the cached path, leaving the forced refresh to
     // the browser session that is actually sitting in front of the console.
     const fresh = body.fresh === true && !req.authSession?.apiKeyId;
-    return task(req, res, "updates", "updateCheck", { fresh });
+    // Repair is a service-changing operation, permitted only to an interactive
+    // session with update repair authority. Cached/background checks never repair.
+    const repairDns = fresh && evaluate(req.authSession, "updates:fix");
+    return task(req, res, "updates", "updateCheck", { fresh, repairDns });
   }
   if (path === "/api/updates/apply-game" && req.method === "POST") return task(req, res, "updates", "updateApply", {});
   if (path === "/api/updates/fix-steamcmd" && req.method === "POST") return task(req, res, "updates", "updateFixSteamcmd", {});
@@ -7259,7 +7262,21 @@ async function baseDeleteRoute(req, res, path) {
   if (!Number.isFinite(baseId) || baseId < 1) return json(res, 400, { error: "Invalid base ID" });
   if (await baseBackedUp(baseId)) return json(res, 409, { error: BASE_BACKED_UP_MESSAGE });
   return directDbMutation(req, res, "bases.delete", "DELETE BASE", async () => {
-    // Reserve the lock synchronously, before the first await: baseDeletePending
+    // A Give, Fill or Add on a container of this base that has passed its last queue check commits first: wait for it
+    // (30 s at most, then 409) so nothing commits into a delete queued after that check. Nothing is queued yet, so a
+    // refusal here leaves nothing to undo.
+    await duneDb.waitForBaseWritesAndRecheck(baseId, async () => {
+      // The wait can take seconds, so the base is judged after it, and again after any write that started meanwhile: a base
+      // picked up into a backup is refused (409), a base whose state cannot be read is refused the way the check before this
+      // route is (503). Nothing awaits between the last of these and the queue write below.
+      try {
+        if (await baseBackedUp(baseId)) throw Object.assign(new Error(BASE_BACKED_UP_MESSAGE), { conflict: true });
+      } catch (error) {
+        if (error.statusCode === 503) error.httpStatus = 503;
+        throw error;
+      }
+    });
+    // Reserve the lock with no await between the last re-check and this line: baseDeletePending
     // is a file read, and every other mutation route checks it before doing
     // any of its own work, so a request for this same base landing between
     // "resolve write-safety" and "record the queue entry" below would
@@ -8242,7 +8259,7 @@ async function baseContainerItemAddRoute(req, res, path) {
     // Spread order matters: the catalog-resolved id must win over whatever
     // templateId the client sent alongside an itemName.
     const resolved = resolveCatalogItem(config.repoRoot, body, { container: true });
-    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId });
+    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId }, config.repoRoot);
     return { ...result, addSafety: safety };
   }, { baseId, placeableId });
 }
@@ -8338,7 +8355,7 @@ async function baseContainerGiveItemRoute(req, res, path) {
     // The locked destination determines the allowed item list and capacity limits.
     const resolved = resolveContainerCatalogItem(config.repoRoot, body);
     const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
-    return duneDb.giveItemToBaseContainer(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume });
+    return duneDb.giveItemToBaseContainer(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume }, config.repoRoot);
   }, { baseId, placeableId });
 }
 
@@ -8368,7 +8385,7 @@ async function baseContainerGiveItemsRoute(req, res, path) {
       const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
       return { ...item, templateId: resolved.itemId, itemVolume };
     });
-    return duneDb.giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items });
+    return duneDb.giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items }, config.repoRoot);
   }, { baseId, placeableId });
 }
 
@@ -8901,7 +8918,8 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
     // code), not a malformed request (400).
     const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error), ...publicMark(error) });
+    // A refusal that says the state could not be read (the base delete's re-check) answers 503, as the check before that route does.
+    return json(res, error.httpStatus === 503 ? 503 : status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error), ...publicMark(error) });
   }
 }
 
