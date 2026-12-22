@@ -64,8 +64,8 @@ for (const action of ADMIN_STILL_DENIED) {
 }
 
 test("a saved Admin policy may grant what the shipped Admin holds, not the rest of the owner-only list", () => {
-  assert.equal(setPolicies(withTier("admin", [{ Effect: "Allow", Action: ["players:*", "bases:*", "storage:*", "database:query"] }])).ok, true);
-  const refused = setPolicies(withTier("admin", [{ Effect: "Allow", Action: ["carepackage:*"] }]));
+  assert.equal(setPolicies(withTier("admin", [{ Effect: "Allow", Action: ["players:*", "bases:*", "storage:*", "database:read", "database:query"] }])).ok, true);
+  const refused = setPolicies(withTier("admin", [{ Effect: "Allow", Action: ["carepackage:read", "carepackage:*"] }]));
   assert.equal(refused.ok, false);
   assert.match(refused.error, /carepackage:/);
   assert.equal(setPolicies(withTier("admin", [{ Effect: "Allow", Action: ["updates:apply"] }])).ok, false);

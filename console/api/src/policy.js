@@ -710,6 +710,11 @@ const ADMIN_HELD_CROWN_ACTIONS = [
   "database:query", "database:export",
 ];
 
+// Whether `tier` may not hold `action` (a crown-jewel action, less what Admin holds).
+export function isOwnerOnlyAction(tier, action) {
+  return crownJewelActionSet().has(action) && !(tier === "admin" && ADMIN_HELD_CROWN_ACTIONS.includes(action));
+}
+
 // The crown-jewel actions that tier may not hold: all of them, less the ones
 // the shipped Admin tier holds.
 function ownerOnlyActionsFor(tier) {
@@ -895,3 +900,22 @@ export const DEFAULT_POLICIES = {
     ]
   },
 };
+
+// The retired Observer tier's shipped document on upstream main, kept as a read-only reference and nothing else:
+// it is not enumerable, so it is not a tier (not in the store, not offered, not saved, not evaluated for any
+// session, and "observer" stays an unrecognized tier). Upstream main's tests read DEFAULT_POLICIES.observer to
+// check that the old tier holds none of the item Give, Fill and Add actions, so the document stays addressable.
+Object.defineProperty(DEFAULT_POLICIES, "observer", {
+  enumerable: false,
+  value: Object.freeze({
+    version: 1,
+    tier: "observer",
+    statements: Object.freeze([
+      Object.freeze({ Effect: "Allow", Action: "community:suggest-translation" }),
+      Object.freeze({ Effect: "Allow", Action: Object.freeze([
+        "server:read", "maps:read", "sietches:read", "deepdesert:read", "players:read", "guilds:read",
+        "bases:read", "storage:read", "blueprints:read", "vehicles:read", "exchange:read", "landsraad:read"
+      ]) })
+    ])
+  })
+});
