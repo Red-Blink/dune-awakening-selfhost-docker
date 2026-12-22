@@ -9,8 +9,9 @@ a glance, using the Console's theme and components.
 
 See [API-REFERENCE.md](API-REFERENCE.md#market-board) for the endpoint contract.
 
-The panel has three tabs: **Exchange** (the read-only board below), **Bot
-Items** (the Market Bot's editable catalog — see [Bot items](#bot-items-catalog-overrides)),
+The panel has four tabs: **Exchange** (the read-only board below), **Bot
+Items** (the Market Bot's editable catalog — see [Bot items](#bot-items-catalog-overrides)), **Instant Buyback**
+(items the bot buys right after a player lists them — see [Instant Buyback](#instant-buyback)),
 and **Transactions** (completed-order activity). Switching tabs keeps filters and
 unsaved Bot Items. If the active seed plan or saved item overrides change while an edit is open, the editor keeps the original draft available for review and pauses saving until the current plan is reloaded. Above the tabs, accounts with Market Bot access see the next
 reseed, the next buyback, and whether safety backups are on. Accounts with write access can start both runs. **Seller Filters** and **Market Bot Settings** work the same from every tab.
@@ -232,8 +233,8 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   console matches them against the requested Steam-linked character and removes
   the IDs before uploading the player-scoped snapshot. Other players' listings
   and raw Steam IDs are never published.
-- **Backup labeling and retention**: every Market Bot database write is preceded
-  by a backup whose filename carries the origin (for example
+- **Backup labeling and retention**: every Market Bot database write except an
+  [Instant Buyback](#instant-buyback) purchase is preceded by a backup whose filename carries the origin (for example
   `<server-slug>-market-bot-buyback-<YYYYMMDD-HHMMSS>.backup`; the sidecar's
   `backup_origin` records `market-bot-seed`, `market-bot-buyback`, or
   `market-bot-unseed`), and the Backups page shows them as **Market Bot
@@ -418,6 +419,47 @@ Saved edits reach the market with the next reseed.
   `exchange:market-write` — the same actions as the reseed/buyback schedule
   routes.
 
+### Instant Buyback
+
+The **Instant Buyback** tab holds a buy-only list. Each entry is an item, an exact
+grade, and the most the bot pays per unit. About once a second the console checks
+for player listings that match and buys them, normally within one to two seconds of
+the listing. Turning it on also buys matching listings that are already there.
+
+- The bot pays the **price the player asked**, not the maximum. More expensive
+  listings stay on the market. Only whole listings are bought, and the seller
+  collects through "Take Solari" as with the scheduled buyback.
+- Entries are never seeded. To sell an item as well, use Bot Items.
+- **The scheduled buyback skips these items** on the same exchange, so a listing
+  has one buyer and one price. The Buyback Sweep Log and the player portal show
+  "instant buyback" with the maximum price for them.
+- **No safety backup.** A backup covers the whole database and takes far longer
+  than a second, so instant purchases never take one, whatever the Safety Backups
+  setting says. Each run is one transaction and rolls back completely if anything
+  fails. The scheduled buyback, reseeds, and clearing NPC listings still take
+  their backups, and those contain the instant items like everything else.
+- **Processed Ice** can be bought here. The bot still never sells it. Items the
+  game keeps off the Exchange, Solari, and items the plan marks unsafe are refused,
+  also if a later game update blocks an item that is already on the list.
+- **Vendor prices**: where the reference vendor price is known for the installed
+  game build, the bot stays below it, as in the scheduled buyback. The tab also
+  warns when the maximum is above the price the bot itself sells for, or for
+  Processed Ice above the bot's Glacial Ice price, because players could then earn
+  Solari in a loop.
+- **Daily Solari Limit** caps what the bot spends per UTC day (`0` = no limit). A
+  listing that no longer fits is skipped; smaller ones are still bought.
+- **Partly sold listings**: the game keeps the original stack size on the order
+  after a partial sale. Instant Buyback pays for the units that are really left.
+  If exactly one unit seems to be left, that number is not reliable, so the
+  listing stays.
+- Purchases appear under **Recent Instant Purchases** (last 50), in the audit log,
+  and in the Transactions tab. They are not added to the Buyback Sweep Log.
+
+The list is stored in `runtime/generated/market-bot/instant-buyback.json`, the daily
+totals and recent purchases in `instant-buyback-state.json` beside it. A missing or
+damaged list buys nothing. A database problem is shown in the tab, and the bot tries
+again after 30 seconds.
+
 ### EDA Exchange Bot retirement
 
 EDA Exchange Bot is retired because Market Bot is now part of the console. On the
@@ -440,4 +482,4 @@ The board itself is strictly read-only over game data — it only *classifies an
 hides* listings. The Market Bot above is the deliberate exception: its seed and
 buyback runs write the game's exchange tables, always behind an explicit RBAC
 action, a confirm dialog (for manual runs), an audit entry, and a pre-write
-database backup.
+database backup. Instant Buyback is the one job without that backup.

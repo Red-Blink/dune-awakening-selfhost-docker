@@ -7611,7 +7611,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 67,
+        "line": 79,
         "nearby": [
           "No matching items.",
           "Added",
@@ -7691,16 +7691,6 @@
         ]
       }
     ],
-    "Add Bot Item": [
-      {
-        "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 50,
-        "nearby": [
-          "Close",
-          "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable."
-        ]
-      }
-    ],
     "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -7710,6 +7700,17 @@
           "Community Addons",
           "Addon catalog lifecycle summary",
           "Loading..."
+        ]
+      }
+    ],
+    "Add Instant Buyback Item": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 216,
+        "nearby": [
+          "Saving…",
+          "Save Changes",
+          "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable."
         ]
       }
     ],
@@ -7732,6 +7733,16 @@
           "Quantity",
           "Care Package items are granted as live-safe Grade 0 rewards. Use Give Items for graded or augmented gear.",
           "Preview"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 170,
+        "nearby": [
+          "Spent Today (UTC)",
+          "Daily limit reached",
+          "No Instant Buyback Items",
+          "Item"
         ]
       },
       {
@@ -7909,7 +7920,7 @@
     "Added": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 67,
+        "line": 79,
         "nearby": [
           "Loading…",
           "No matching items.",
@@ -8269,7 +8280,7 @@
     "Adjust Plan Prices": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 92,
+        "line": 104,
         "nearby": [
           "Added",
           "Add",
@@ -8757,7 +8768,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 55,
+        "line": 67,
         "nearby": [
           "Search Item Name",
           "Category",
@@ -10061,7 +10072,7 @@
     "Apply to Selection": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 94,
+        "line": 106,
         "nearby": [
           "Adjust Plan Prices",
           "Cancel",
@@ -11451,7 +11462,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 137,
+        "line": 149,
         "nearby": [
           "Off",
           "Review Changes",
@@ -12801,18 +12812,6 @@
         ]
       }
     ],
-    "Before every write": [
-      {
-        "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
-        "line": 39,
-        "nearby": [
-          "On",
-          "Off",
-          "No restore point",
-          "Running…"
-        ]
-      }
-    ],
     "Before Import": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
@@ -12822,6 +12821,18 @@
           "Source",
           "After Import",
           "Imported Bases"
+        ]
+      }
+    ],
+    "Before reseed and buyback": [
+      {
+        "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
+        "line": 39,
+        "nearby": [
+          "On",
+          "Off",
+          "No restore point",
+          "Running…"
         ]
       }
     ],
@@ -13331,11 +13342,11 @@
     "Bot Items": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Exchange",
-          "Transactions",
-          "Market Board"
+          "Instant Buyback",
+          "Transactions"
         ]
       }
     ],
@@ -13396,6 +13407,18 @@
           "Not reachable.",
           "patches).",
           "The servers run different game database patch levels (source"
+        ]
+      }
+    ],
+    "Bought": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 199,
+        "nearby": [
+          "Price per Unit",
+          "Total",
+          "Unsaved Changes",
+          "The bot keeps using the saved settings until you save."
         ]
       }
     ],
@@ -13748,6 +13771,17 @@
           "Delete this stack",
           "ON",
           "OFF"
+        ]
+      }
+    ],
+    "Buy": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 179,
+        "nearby": [
+          "Grade",
+          "Maximum Price per Unit",
+          "Remove"
         ]
       }
     ],
@@ -14613,9 +14647,9 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 54,
+        "line": 66,
         "nearby": [
-          "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.",
+          "Close",
           "Search Item Name",
           "All Categories",
           "Loading…"
@@ -14708,7 +14742,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 97,
+        "line": 109,
         "nearby": [
           "Cancel",
           "Apply to Selection",
@@ -20226,6 +20260,18 @@
         ]
       }
     ],
+    "Daily limit reached": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 168,
+        "nearby": [
+          "Daily Solari Limit (0 = No Limit)",
+          "Spent Today (UTC)",
+          "Add Item",
+          "No Instant Buyback Items"
+        ]
+      }
+    ],
     "Daily Restart Time": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -20259,6 +20305,18 @@
           "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
           "Session history starts with the first successful sample.",
           "Recent Sessions"
+        ]
+      }
+    ],
+    "Daily Solari Limit (0 = No Limit)": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 161,
+        "nearby": [
+          "Exchange",
+          "Select an Exchange",
+          "Spent Today (UTC)",
+          "Daily limit reached"
         ]
       }
     ],
@@ -20782,7 +20840,7 @@
     "Decrease by Percent": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 99,
+        "line": 111,
         "nearby": [
           "Apply to Selection",
           "Change",
@@ -22811,6 +22869,16 @@
       }
     ],
     "Discard Changes": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 212,
+        "nearby": [
+          "Unsaved Changes",
+          "The bot keeps using the saved settings until you save.",
+          "Saving…",
+          "Save Changes"
+        ]
+      },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 528,
@@ -25662,10 +25730,10 @@
       },
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "Bot Items",
-          "Transactions"
+          "Instant Buyback"
         ]
       },
       {
@@ -25686,6 +25754,16 @@
           "Party",
           "Order ID",
           "Source Order"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 154,
+        "nearby": [
+          "On",
+          "Off",
+          "Select an Exchange",
+          "Daily Solari Limit (0 = No Limit)"
         ]
       },
       {
@@ -29289,6 +29367,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 177,
+        "nearby": [
+          "No Instant Buyback Items",
+          "Item",
+          "Maximum Price per Unit",
+          "Buy"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
         "line": 240,
         "nearby": [
@@ -29356,15 +29444,6 @@
           "All Categories",
           "All Grades",
           "Content"
-        ]
-      },
-      {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 332,
-        "nearby": [
-          "Augments",
-          "Edit Inventory Item",
-          "Max Durability (Read-only)"
         ]
       }
     ],
@@ -30487,6 +30566,17 @@
         ]
       }
     ],
+    "How Instant Buyback Works": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 151,
+        "nearby": [
+          "Instant Buyback Settings",
+          "Instant Buyback",
+          "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. Instant purchases take no safety backup."
+        ]
+      }
+    ],
     "How it works": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -31474,7 +31564,7 @@
     "Increase by Percent": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 100,
+        "line": 112,
         "nearby": [
           "Change",
           "Decrease by Percent",
@@ -31876,6 +31966,73 @@
         ]
       }
     ],
+    "Instant Buyback": [
+      {
+        "file": "console/web/src/features/exchange/ExchangePanel.tsx",
+        "line": 28,
+        "nearby": [
+          "Exchange",
+          "Bot Items",
+          "Transactions",
+          "Market Board"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 151,
+        "nearby": [
+          "Retry",
+          "Instant Buyback Settings",
+          "How Instant Buyback Works",
+          "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. Instant purchases take no safety backup."
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 152,
+        "nearby": [
+          "How Instant Buyback Works",
+          "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. Instant purchases take no safety backup.",
+          "On",
+          "Off"
+        ]
+      }
+    ],
+    "Instant Buyback Could Not Be Loaded": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 96,
+        "nearby": [
+          "This item cannot be traded on the Exchange, so it is never bought.",
+          "Try Again",
+          "Loading Instant Buyback"
+        ]
+      }
+    ],
+    "Instant Buyback Settings": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 149,
+        "nearby": [
+          "The current state could not be refreshed.",
+          "Retry",
+          "Instant Buyback",
+          "How Instant Buyback Works"
+        ]
+      }
+    ],
+    "Instant purchases take no safety backup.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 124,
+        "nearby": [
+          "Turn On Instant Buyback",
+          "Turn On",
+          "You have read-only access to Instant Buyback.",
+          "The current state could not be refreshed."
+        ]
+      }
+    ],
     "Instructions Copied": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
@@ -32203,6 +32360,25 @@
           "Time",
           "Units",
           "Unit Price"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 176,
+        "nearby": [
+          "Add Item",
+          "No Instant Buyback Items",
+          "Grade",
+          "Maximum Price per Unit"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 199,
+        "nearby": [
+          "Recent Instant Purchases",
+          "Units",
+          "Price per Unit"
         ]
       },
       {
@@ -34122,7 +34298,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 119,
+        "line": 131,
         "nearby": [
           "Value",
           "Plan Price",
@@ -34850,6 +35026,18 @@
           "Loading Player Details",
           "Loading Bases",
           "Loading Vehicles"
+        ]
+      }
+    ],
+    "Loading Instant Buyback": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 97,
+        "nearby": [
+          "Instant Buyback Could Not Be Loaded",
+          "Try Again",
+          "Turn On Instant Buyback",
+          "Turn On"
         ]
       }
     ],
@@ -35660,7 +35848,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 60,
+        "line": 72,
         "nearby": [
           "Category",
           "All Categories",
@@ -36761,9 +36949,9 @@
     "Market Board": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 99,
+        "line": 102,
         "nearby": [
-          "Bot Items",
+          "Instant Buyback",
           "Transactions",
           "Seller Filters",
           "Market Bot Settings"
@@ -36773,7 +36961,7 @@
     "Market Board Sections": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 107,
+        "line": 110,
         "nearby": [
           "Seller Filters",
           "Market Bot Settings"
@@ -36817,7 +37005,7 @@
     "Market Bot Settings": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 102,
+        "line": 105,
         "nearby": [
           "Market Board",
           "Seller Filters",
@@ -37026,6 +37214,18 @@
           "N/A",
           "Saving...",
           "Save Item"
+        ]
+      }
+    ],
+    "Maximum Price per Unit": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 178,
+        "nearby": [
+          "Item",
+          "Grade",
+          "Buy",
+          "Remove"
         ]
       }
     ],
@@ -38486,7 +38686,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 148,
+        "line": 160,
         "nearby": [
           "Save Changes",
           "Removed",
@@ -39491,6 +39691,18 @@
         ]
       }
     ],
+    "No Instant Buyback Items": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 173,
+        "nearby": [
+          "Daily limit reached",
+          "Add Item",
+          "Item",
+          "Grade"
+        ]
+      }
+    ],
     "No inventory items match this filter.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -39688,7 +39900,7 @@
     "No matching items.": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 61,
+        "line": 73,
         "nearby": [
           "All Categories",
           "Loading…",
@@ -40336,7 +40548,7 @@
         "line": 39,
         "nearby": [
           "Off",
-          "Before every write",
+          "Before reseed and buyback",
           "Running…",
           "Run Buyback"
         ]
@@ -41654,6 +41866,16 @@
     ],
     "Off": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 152,
+        "nearby": [
+          "Instant Buyback",
+          "On",
+          "Exchange",
+          "Select an Exchange"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 20,
         "nearby": [
@@ -41665,7 +41887,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 123,
+        "line": 135,
         "nearby": [
           "Sell",
           "On",
@@ -41687,7 +41909,7 @@
         "nearby": [
           "Safety Backups",
           "On",
-          "Before every write",
+          "Before reseed and buyback",
           "No restore point"
         ]
       }
@@ -41949,6 +42171,16 @@
     ],
     "On": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 152,
+        "nearby": [
+          "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. Instant purchases take no safety backup.",
+          "Instant Buyback",
+          "Off",
+          "Exchange"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 19,
         "nearby": [
@@ -41959,7 +42191,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 123,
+        "line": 135,
         "nearby": [
           "Listings",
           "Sell",
@@ -41974,7 +42206,7 @@
           "Next Buyback",
           "Safety Backups",
           "Off",
-          "Before every write"
+          "Before reseed and buyback"
         ]
       }
     ],
@@ -44620,6 +44852,16 @@
         ]
       }
     ],
+    "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 216,
+        "nearby": [
+          "Save Changes",
+          "Add Instant Buyback Item"
+        ]
+      }
+    ],
     "Pick at least one map type and one trigger, or no map message is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
@@ -44641,18 +44883,6 @@
           "Only failed restarts",
           "Map instances",
           "Map started"
-        ]
-      }
-    ],
-    "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.": [
-      {
-        "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 51,
-        "nearby": [
-          "Add Bot Item",
-          "Close",
-          "Search Item Name",
-          "Category"
         ]
       }
     ],
@@ -44863,7 +45093,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 119,
+        "line": 131,
         "nearby": [
           "Set to a Fixed Price",
           "Value",
@@ -46364,6 +46594,18 @@
           "Pricing",
           "Seed Price Multiplier",
           "Augment Pricing"
+        ]
+      }
+    ],
+    "Price per Unit": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 199,
+        "nearby": [
+          "Item",
+          "Units",
+          "Total",
+          "Bought"
         ]
       }
     ],
@@ -47871,6 +48113,25 @@
           "Verifying the installed console version.",
           "The web console container was rebuilt successfully.",
           "Finishing the console update and recording the backup location."
+        ]
+      }
+    ],
+    "Recent Instant Purchases": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 196,
+        "nearby": [
+          "Remove",
+          "Item"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 197,
+        "nearby": [
+          "Remove",
+          "Item",
+          "Units"
         ]
       }
     ],
@@ -49573,6 +49834,23 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 180,
+        "nearby": [
+          "Maximum Price per Unit",
+          "Buy",
+          "Recent Instant Purchases"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 192,
+        "nearby": [
+          "Buy",
+          "Recent Instant Purchases"
+        ]
+      },
+      {
         "file": "console/web/src/features/guilds/GuildsPanel.tsx",
         "line": 217,
         "nearby": [
@@ -49638,26 +49916,6 @@
           "Delete",
           "Base",
           "Container"
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1632,
-        "nearby": [
-          "Grade",
-          "Augments:",
-          "Delete stack",
-          "Enter an amount between 1 and"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
-        "line": 335,
-        "nearby": [
-          "Removed when you save",
-          "Undo",
-          "Not Sold",
-          "After Saving"
         ]
       }
     ],
@@ -49913,7 +50171,7 @@
     "Removed": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 147,
+        "line": 159,
         "nearby": [
           "Saving…",
           "Save Changes",
@@ -52524,6 +52782,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 147,
+        "nearby": [
+          "You have read-only access to Instant Buyback.",
+          "The current state could not be refreshed.",
+          "Instant Buyback Settings",
+          "Instant Buyback"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 3195,
         "nearby": [
@@ -52597,15 +52865,6 @@
         "nearby": [
           "Loading water storage…",
           "Auto-refill state could not be read."
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 130,
-        "nearby": [
-          "Auto-refill state could not be read.",
-          "About Auto-Refill",
-          "Auto-Refill"
         ]
       }
     ],
@@ -52821,7 +53080,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 136,
+        "line": 148,
         "nearby": [
           "On",
           "Off",
@@ -53572,7 +53831,7 @@
         "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
         "line": 42,
         "nearby": [
-          "Before every write",
+          "Before reseed and buyback",
           "No restore point",
           "Run Buyback"
         ]
@@ -54150,6 +54409,16 @@
     ],
     "Save Changes": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 213,
+        "nearby": [
+          "Discard Changes",
+          "Saving…",
+          "Add Instant Buyback Item",
+          "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable."
+        ]
+      },
+      {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 179,
         "nearby": [
@@ -54189,7 +54458,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 138,
+        "line": 150,
         "nearby": [
           "Back",
           "Saving…",
@@ -55263,6 +55532,16 @@
     ],
     "Saving…": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 213,
+        "nearby": [
+          "The bot keeps using the saved settings until you save.",
+          "Discard Changes",
+          "Save Changes",
+          "Add Instant Buyback Item"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
         "line": 688,
         "nearby": [
@@ -55320,7 +55599,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 138,
+        "line": 150,
         "nearby": [
           "Review Changes",
           "Back",
@@ -56019,10 +56298,9 @@
     "Search Item Name": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 53,
+        "line": 65,
         "nearby": [
           "Close",
-          "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.",
           "Category",
           "All Categories"
         ]
@@ -56654,6 +56932,18 @@
         ]
       }
     ],
+    "Select an Exchange": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 156,
+        "nearby": [
+          "Off",
+          "Exchange",
+          "Daily Solari Limit (0 = No Limit)",
+          "Spent Today (UTC)"
+        ]
+      }
+    ],
     "Select an online character": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -57034,7 +57324,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 119,
+        "line": 131,
         "nearby": [
           "Plan Price",
           "Listings",
@@ -57046,7 +57336,7 @@
     "Seller Filters": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 101,
+        "line": 104,
         "nearby": [
           "Transactions",
           "Market Board",
@@ -58185,7 +58475,7 @@
     "Set to a Fixed Price": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 101,
+        "line": 113,
         "nearby": [
           "Decrease by Percent",
           "Increase by Percent",
@@ -60068,6 +60358,18 @@
           "Faction, Reputation and Tags",
           "Building Sets",
           "Solaris and Other Currencies"
+        ]
+      }
+    ],
+    "Spent Today (UTC)": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 166,
+        "nearby": [
+          "Select an Exchange",
+          "Daily Solari Limit (0 = No Limit)",
+          "Daily limit reached",
+          "Add Item"
         ]
       }
     ],
@@ -62899,6 +63201,29 @@
         ]
       }
     ],
+    "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. Instant purchases take no safety backup.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 151,
+        "nearby": [
+          "Instant Buyback",
+          "How Instant Buyback Works",
+          "On"
+        ]
+      }
+    ],
+    "The bot keeps using the saved settings until you save.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 210,
+        "nearby": [
+          "Bought",
+          "Unsaved Changes",
+          "Discard Changes",
+          "Saving…"
+        ]
+      }
+    ],
     "The bundled market seed plan is missing. Repair or reinstall the console release.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -63139,6 +63464,18 @@
           "Map",
           "Saving...",
           "Save"
+        ]
+      }
+    ],
+    "The current state could not be refreshed.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 147,
+        "nearby": [
+          "Instant purchases take no safety backup.",
+          "You have read-only access to Instant Buyback.",
+          "Retry",
+          "Instant Buyback Settings"
         ]
       }
     ],
@@ -64840,6 +65177,16 @@
         ]
       }
     ],
+    "This item cannot be traded on the Exchange, so it is never bought.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 38,
+        "nearby": [
+          "Instant Buyback Could Not Be Loaded",
+          "Try Again"
+        ]
+      }
+    ],
     "This item's stored maximum durability is invalid and cannot be edited safely.": [
       {
         "file": "console/web/src/features/players/inventoryDurability.ts",
@@ -65535,6 +65882,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 199,
+        "nearby": [
+          "Units",
+          "Price per Unit",
+          "Bought",
+          "Unsaved Changes"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/SalesChart.tsx",
         "line": 96,
         "nearby": [
@@ -65729,10 +66086,10 @@
     "Transactions": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 27,
+        "line": 29,
         "nearby": [
-          "Exchange",
           "Bot Items",
+          "Instant Buyback",
           "Market Board",
           "Seller Filters"
         ]
@@ -66027,6 +66384,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 96,
+        "nearby": [
+          "This item cannot be traded on the Exchange, so it is never bought.",
+          "Instant Buyback Could Not Be Loaded",
+          "Loading Instant Buyback",
+          "Turn On Instant Buyback"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangeBoardTab.tsx",
         "line": 174,
         "nearby": [
@@ -66102,6 +66469,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 123,
+        "nearby": [
+          "Loading Instant Buyback",
+          "Turn On Instant Buyback",
+          "Instant purchases take no safety backup.",
+          "You have read-only access to Instant Buyback."
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 417,
         "nearby": [
@@ -66109,6 +66486,18 @@
           "Clear Selection",
           "Turn Off",
           "Adjust Prices"
+        ]
+      }
+    ],
+    "Turn On Instant Buyback": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 122,
+        "nearby": [
+          "Try Again",
+          "Loading Instant Buyback",
+          "Turn On",
+          "Instant purchases take no safety backup."
         ]
       }
     ],
@@ -66522,7 +66911,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 151,
+        "line": 163,
         "nearby": [
           "Removed",
           "New"
@@ -66652,6 +67041,16 @@
           "Time",
           "Item",
           "Unit Price",
+          "Total"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 199,
+        "nearby": [
+          "Recent Instant Purchases",
+          "Item",
+          "Price per Unit",
           "Total"
         ]
       }
@@ -67216,6 +67615,18 @@
           "Already shared with this vehicle",
           "Revert",
           "Saving…"
+        ]
+      }
+    ],
+    "Unsaved Changes": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 210,
+        "nearby": [
+          "Total",
+          "Bought",
+          "The bot keeps using the saved settings until you save.",
+          "Discard Changes"
         ]
       }
     ],
@@ -68318,7 +68729,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 104,
+        "line": 116,
         "nearby": [
           "Increase by Percent",
           "Set to a Fixed Price",
@@ -70322,6 +70733,18 @@
           "Not Sold",
           "The market plan or saved items changed. Your unsaved changes are still available to review. Discard them and reload the current plan before editing or saving again.",
           "Reload Current Plan"
+        ]
+      }
+    ],
+    "You have read-only access to Instant Buyback.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 146,
+        "nearby": [
+          "Turn On",
+          "Instant purchases take no safety backup.",
+          "The current state could not be refreshed.",
+          "Retry"
         ]
       }
     ],

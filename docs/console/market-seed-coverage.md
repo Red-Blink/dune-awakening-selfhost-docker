@@ -10,7 +10,7 @@ anyone noticing.
 
 ## Runtime exclusions
 
-The Market Bot applies the combined list to seeding, buyback, the picker, overrides and plan imports. Processed Ice and Solari are always blocked, even without the generated file. Glacial Ice remains available. A CSV import names skipped Exchange rows. A file with no eligible rows cannot replace the active plan. Clear an old blocked override with an empty patch.
+The Market Bot applies the combined list to seeding, buyback, the picker, overrides and plan imports. Processed Ice and Solari are always blocked, even without the generated file. The one exception is the buy-only [Instant Buyback](exchange.md#instant-buyback) list, which may buy Processed Ice because it never sells. Glacial Ice remains available. A CSV import names skipped Exchange rows. A file with no eligible rows cannot replace the active plan. Clear an old blocked override with an empty patch.
 
 The game list uses `Items.ExcludeFromExchange` and `Items.HideFromExchange`. The Console keeps the last valid list in memory if a reload fails. The market status field `exchangeExclusions` reports whether the list is current, degraded or unavailable. A cold start without the file can enforce only the built-in currencies and the independent plan restrictions.
 

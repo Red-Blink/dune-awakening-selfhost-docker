@@ -39,7 +39,7 @@ type Props = {
 
 // Keeps what is being typed, reports every valid value, and settles on a valid
 // one when the field is left.
-function NumberField({ label, value, max, changed, disabled, onCommit }: { label: string; value: number; max: number; changed: boolean; disabled: boolean; onCommit: (value: number) => void }) {
+export function NumberField({ label, value, max, changed, disabled, onCommit }: { label: string; value: number; max: number; changed: boolean; disabled: boolean; onCommit: (value: number) => void }) {
   const [text, setText] = useState<string | null>(null);
   return <input type="number" min={1} max={max} step={1} aria-label={label} disabled={disabled} className={changed ? "bot-item-field-dirty" : undefined}
     value={text ?? String(value)}
@@ -56,7 +56,7 @@ function NumberField({ label, value, max, changed, disabled, onCommit }: { label
     }} />;
 }
 
-function Switch({ label, state, disabled, onToggle }: { label: string; state: boolean | "mixed"; disabled?: boolean; onToggle: () => void }) {
+export function Switch({ label, state, disabled, onToggle }: { label: string; state: boolean | "mixed"; disabled?: boolean; onToggle: () => void }) {
   return <button type="button" className="market-switch" role="checkbox" aria-checked={state} aria-label={label} disabled={disabled} onClick={(event) => { event.stopPropagation(); onToggle(); }} />;
 }
 

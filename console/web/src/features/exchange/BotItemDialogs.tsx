@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { marketBotItemsApi, type MarketBotItemRow, type MarketCatalogPickItem } from "../../api/marketBotItems";
 import { GamePicture } from "../../components/common/GamePicture";
@@ -20,19 +20,31 @@ function MarketDialog({ title, onClose, actions, children }: { title: string; on
   </div>;
 }
 
-export function ItemPickerDialog({ onClose, onPick, taken }: { onClose: () => void; onPick: (item: MarketCatalogPickItem) => void; taken: Set<string> }) {
+type PickerSearch = (params: { q: string; category: string }) => Promise<{ rows: MarketCatalogPickItem[] }>;
+const searchBotItems: PickerSearch = (params) => marketBotItemsApi.catalog(params);
+
+export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item", note = "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.", search }: {
+  onClose: () => void;
+  onPick: (item: MarketCatalogPickItem) => void;
+  taken: Set<string>;
+  title?: string;
+  note?: string;
+  // Searches by name only, so the category choice is hidden.
+  search?: PickerSearch;
+}) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState<string[]>([]);
   const [rows, setRows] = useState<MarketCatalogPickItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const searchRef = useRef(search ?? searchBotItems);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     const timer = window.setTimeout(() => {
-      marketBotItemsApi.catalog({ q, category })
+      searchRef.current({ q, category })
         .then((result) => {
           if (cancelled) return;
           const next = result.rows || [];
@@ -47,14 +59,14 @@ export function ItemPickerDialog({ onClose, onPick, taken }: { onClose: () => vo
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [q, category]);
 
-  return <MarketDialog title="Add Bot Item" onClose={onClose} actions={<button type="button" onClick={onClose}>Close</button>}>
-    <p>Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.</p>
+  return <MarketDialog title={title} onClose={onClose} actions={<button type="button" onClick={onClose}>Close</button>}>
+    <p>{note}</p>
     <div className="market-toolbar">
       <NamedInput type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search Item Name" />
-      <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
+      {!search && <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
         <option value="">All Categories</option>
         {categories.map((name) => <option key={name} value={name}>{exchangeDisplayLabel(name, true)}</option>)}
-      </select>
+      </select>}
     </div>
     {error && <p className="action-help-note error-text">{error}</p>}
     {loading && !rows.length ? <p className="muted">Loading…</p> : <ul className="market-picker">

@@ -110,6 +110,8 @@ import { ensureExchangeHistory, exchangeTransactionOverview, listExchangeTransac
 import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
+import { INSTANT_BUYBACK_INTERVAL_MS, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "./services/instantBuyback.js";
+import { instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
@@ -364,6 +366,11 @@ const addonJobScheduler = createAddonJobScheduler(config, {
   mutationLimiter: mutationRateLimiter,
   failureBackoffMs: BACKGROUND_SCAN_FAILURE_BACKOFF_MS
 });
+const instantBuybackRunner = createInstantBuybackRunner(config, {
+  getDb: () => db,
+  marketJobRunning: () => addonJobScheduler.isRunning(),
+  onPurchase: () => clearExchangeCache()
+});
 const landsraadMilestoneReconciler = createLandsraadMilestoneReconciler(config, { getDb: () => db });
 const autoRefillScheduler = createAutoRefillScheduler({
   config,
@@ -504,6 +511,11 @@ setInterval(() => {
   runBackgroundTick("Restart queue", restartQueueAutoTick);
   if (!config.mockMode) runBackgroundTick("Automatic Docker cleanup", () => dockerCleanupSchedule.tick());
 }, 10000).unref?.();
+
+// Reads one file stamp while Instant Buyback is off or has no items.
+setInterval(() => {
+  runBackgroundTick("Instant Buyback", () => instantBuybackRunner.tick());
+}, INSTANT_BUYBACK_INTERVAL_MS).unref?.();
 
 setInterval(() => {
   runBackgroundTick("Webhook notifications", () => webhookNotifier.tick());
@@ -1750,6 +1762,9 @@ async function handleApi(req, res) {
   if (path === "/api/exchange/market/items" && req.method === "GET") return marketItemsListRoute(res);
   if (path === "/api/exchange/market/items" && req.method === "POST") return marketItemsSaveRoute(req, res);
   if (path === "/api/exchange/market/items/catalog" && req.method === "GET") return marketItemsCatalogRoute(res, url);
+  if (path === "/api/exchange/market/instant-buyback" && req.method === "GET") return instantBuybackRoute(res);
+  if (path === "/api/exchange/market/instant-buyback/catalog" && req.method === "GET") return instantBuybackCatalogRoute(res, url);
+  if (path === "/api/exchange/market/instant-buyback" && req.method === "POST") return instantBuybackSaveRoute(req, res);
   if (path === "/api/maps/user-settings/schema") return userSettingsSchemaRoute(res);
   if (path === "/api/maps/user-settings/restart-pending") return json(res, 200, { pending: existsSync(resolve(config.repoRoot, "runtime/generated/landsraad-restart-required")) });
   if (path === "/api/maps/user-settings/deferred-pending") return json(res, 200, readDeferredRestartPending(config));
@@ -3344,6 +3359,41 @@ function marketItemsCatalogRoute(res, url) {
     });
     return json(res, 200, { rows });
   } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+function instantBuybackRoute(res) {
+  try {
+    return json(res, 200, instantBuybackView(config));
+  } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+function instantBuybackCatalogRoute(res, url) {
+  try {
+    return json(res, 200, { rows: listInstantBuybackCatalog(config.repoRoot, { q: url.searchParams.get("q") || "" }) });
+  } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+async function instantBuybackSaveRoute(req, res) {
+  const body = await readJson(req);
+  if (!applyMutationRateLimit(req, res, "exchange.market.instant-buyback")) return;
+  try {
+    if (body?.revision !== undefined && body.revision !== instantBuybackRevision(readInstantBuyback(config))) {
+      return json(res, 409, { error: "The Instant Buyback settings changed. Discard your changes to load the current ones." });
+    }
+    const result = saveInstantBuyback(config, body);
+    audit(config, req, "exchange.market", { op: "instant-buyback-save", enabled: result.enabled, exchangeId: result.exchangeId, dailyLimit: result.dailyLimit, items: result.items.length, ok: true });
+    return json(res, 200, instantBuybackView(config));
+  } catch (error) {
+    audit(config, req, "exchange.market", { op: "instant-buyback-save", ok: false, error: redact(error?.message || "Unexpected error.") });
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
   }

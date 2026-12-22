@@ -42,18 +42,29 @@ import {
   createListedMarketUnitPrice
 } from "./addonSeedJob.js";
 import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExcludedTemplateIds, readMarketVendorCaps, readVendorOnlyTemplateIds } from "./services/marketItemOverrides.js";
+import { activeInstantBuybackItems, instantBuybackKey } from "./services/instantBuybackConfig.js";
 
 // Applies the same admin-editable per-item overrides (enable/disable, price)
 // used by the reseed job, so a disabled/repriced item's buyback cap agrees
 // with what the bot actually lists rather than the bundled plan alone.
-function loadMergedBuybackSeedPlan(config, addonId) {
-  const plan = loadBuybackSeedPlan(config, addonId);
+// Items on the Instant Buyback list are left to that job: their grades are
+// blocked here, so a listing never has two buyers or two prices.
+function loadMergedBuybackSeedPlan(config, exchangeId) {
+  const plan = loadBuybackSeedPlan(config);
   const overrides = readMarketItemOverrides(config.repoRoot);
   const excluded = readExcludedTemplateIds(config);
   if (!readMarketBotSettings(config).vendorOnlyBuyback) excluded.push(...readVendorOnlyTemplateIds(config.repoRoot));
+  const merged = mergeBuybackSeedPlanWithOverrides(plan, overrides, excluded);
+  const vendorCaps = readMarketVendorCaps(config.repoRoot);
+  const instant = activeInstantBuybackItems(config, exchangeId);
   return {
-    ...mergeBuybackSeedPlanWithOverrides(plan, overrides, excluded),
-    vendorCaps: readMarketVendorCaps(config.repoRoot)
+    ...merged,
+    disabledGrades: [...merged.disabledGrades, ...instant.map((item) => [item.templateId, item.qualityLevel])],
+    instantPrices: new Map(instant.map((item) => {
+      const key = instantBuybackKey(item.templateId, item.qualityLevel);
+      return [key, Math.min(item.price, vendorCaps.get(key) ?? Infinity)];
+    })),
+    vendorCaps
   };
 }
 
@@ -259,6 +270,27 @@ function buybackDisabledGradeFilterSql(plan) {
   if (!plan.disabledGrades?.length) return "";
   const values = plan.disabledGrades.map(([templateId, grade]) => `(${sqlLiteral(templateId)},${Number(grade) || 0})`);
   return `AND (o.template_id, ${BUYBACK_ORDER_GRADE_SQL}) NOT IN (${values.join(",")})`;
+}
+
+// Listings that belong to Instant Buyback are not "missing from the plan".
+function buybackNotInstantSql(plan) {
+  if (!plan.instantPrices?.size) return "";
+  const values = Array.from(plan.instantPrices.keys(), (key) => {
+    const [templateId, grade] = key.split("\0");
+    return `(${sqlLiteral(templateId)},${Number(grade)})`;
+  });
+  return ` AND (o.template_id, ${BUYBACK_ORDER_GRADE_SQL}) NOT IN (${values.join(",")})`;
+}
+
+// The sweep skips these listings because their grade is blocked above. Say who
+// buys them and at what price instead of "no reference price".
+function explainInstantBuyback(entries, plan) {
+  if (!plan.instantPrices?.size) return entries;
+  return entries.map((entry) => {
+    const price = plan.instantPrices.get(instantBuybackKey(entry.templateId, entry.qualityLevel));
+    if (price === undefined || entry.resultCode !== 2) return entry;
+    return { ...entry, maxUnitPrice: String(price), resultLabel: "instant buyback", detail: `Instant Buyback buys this item at up to ${price}/unit` };
+  });
 }
 
 // Player resource listings can retain a stale items.stack_size of 1 while the
@@ -503,7 +535,7 @@ SELECT
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL)::text AS known_player_sell_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND ${BUYBACK_ELIGIBLE_PREDICATE})::text AS eligible_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND o.item_price > 0 AND ${BUYBACK_STACK_SQL} > 0 AND o.item_price > p.max_unit_price)::text AS above_threshold_sell_orders,
-  COUNT(*) FILTER (WHERE p.template_id IS NULL)::text AS unknown_template_sell_orders,
+  COUNT(*) FILTER (WHERE p.template_id IS NULL${buybackNotInstantSql(plan)})::text AS unknown_template_sell_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND (COALESCE(o.item_price, 0) <= 0 OR ${BUYBACK_STACK_SQL} <= 0))::text AS invalid_price_or_stack_sell_orders
 FROM ${buybackOrdersJoinSql(plan)}
 LEFT JOIN bot b ON TRUE
@@ -612,6 +644,39 @@ function normalizePlayerPortalExchangeOverview(rows, names) {
   });
 }
 
+// Shared with Instant Buyback: makes sure the bot's actor exists and can pay.
+// Needs v_owner_id, v_partition_id and v_balance.
+export const BUYBACK_PREPARE_BOT_SQL = `    SELECT id INTO v_owner_id FROM dune.actors WHERE class = 'Revy' LIMIT 1;
+    IF v_owner_id IS NULL THEN
+        SELECT partition_id INTO v_partition_id FROM dune.world_partition ORDER BY partition_id LIMIT 1;
+        INSERT INTO dune.actors (class, serial, gas_attributes, properties, dimension_index, partition_id) VALUES ('Revy', 0, '{}', '{}', 0, v_partition_id) RETURNING id INTO v_owner_id;
+    END IF;
+    -- No dune_exchange_get_user_id call here: its INSERT .. ON CONFLICT would
+    -- wait on another sweep's uncommitted balance update, serializing sweeps
+    -- that SKIP LOCKED lets run side by side. The top-up below creates the
+    -- users row itself when it is missing (balance coalesces to 0 < floor).
+    SELECT COALESCE(dune.dune_exchange_retrieve_solari_balance(v_owner_id), 0) INTO v_balance;
+    IF v_balance < 1000000000000 THEN
+        PERFORM dune.dune_exchange_modify_user_solari_balance(v_owner_id, 9000000000000 - v_balance);
+    END IF;
+`;
+
+// Shared with Instant Buyback: pays the seller for one claimed order and
+// removes the listing. Needs v_owner_id, v_log_order_id and a rec with
+// order_id, exchange_id, access_point_id, seller_actor_id, template_id,
+// item_price, item_id and actual_stack.
+export const BUYBACK_SETTLE_ORDER_SQL = `        -- Seller "Take Solari" payment entry. item_price stays the per-unit
+        -- price (the game multiplies by stack_size itself) and expiration is
+        -- the never-expires sentinel so the game server's expire proc cannot
+        -- purge an uncollected payment (EDA "items eaten without payment" fix).
+        INSERT INTO dune.dune_exchange_orders (exchange_id, access_point_id, owner_id, template_id, expiration_time, durability_cur, durability_max, item_price, category_mask, category_depth, is_npc_order) VALUES (rec.exchange_id, rec.access_point_id, rec.seller_actor_id, rec.template_id, ${PAYMENT_SENTINEL_EXPIRY}, 1.0, 1.0, rec.item_price, 0, 0, FALSE) RETURNING id INTO v_log_order_id;
+        INSERT INTO dune.dune_exchange_fulfilled_orders (order_id, source_order_id, completion_type, stack_size, original_order_id) VALUES (v_log_order_id, NULL, 4, rec.actual_stack, rec.order_id);
+        UPDATE dune.dune_exchange_users SET solari_balance = solari_balance - (rec.item_price * rec.actual_stack) WHERE owner_id = v_owner_id;
+        DELETE FROM dune.dune_exchange_sell_orders WHERE order_id = rec.order_id;
+        DELETE FROM dune.dune_exchange_orders WHERE id = rec.order_id;
+        IF rec.item_id IS NOT NULL THEN DELETE FROM dune.items WHERE id = rec.item_id; END IF;
+`;
+
 export function buildBuybackSql(plan, schedule) {
   const exchangeId = requireScheduleExchangeId(schedule);
   const threshold = schedule.buybackPercent;
@@ -641,20 +706,7 @@ DO $$
 DECLARE
     v_owner_id BIGINT; v_partition_id BIGINT; v_log_order_id BIGINT; v_balance BIGINT; v_purchased INTEGER := 0; v_units BIGINT := 0; v_solari BIGINT := 0; rec RECORD;
 BEGIN
-    SELECT id INTO v_owner_id FROM dune.actors WHERE class = 'Revy' LIMIT 1;
-    IF v_owner_id IS NULL THEN
-        SELECT partition_id INTO v_partition_id FROM dune.world_partition ORDER BY partition_id LIMIT 1;
-        INSERT INTO dune.actors (class, serial, gas_attributes, properties, dimension_index, partition_id) VALUES ('Revy', 0, '{}', '{}', 0, v_partition_id) RETURNING id INTO v_owner_id;
-    END IF;
-    -- No dune_exchange_get_user_id call here: its INSERT .. ON CONFLICT would
-    -- wait on another sweep's uncommitted balance update, serializing sweeps
-    -- that SKIP LOCKED lets run side by side. The top-up below creates the
-    -- users row itself when it is missing (balance coalesces to 0 < floor).
-    SELECT COALESCE(dune.dune_exchange_retrieve_solari_balance(v_owner_id), 0) INTO v_balance;
-    IF v_balance < 1000000000000 THEN
-        PERFORM dune.dune_exchange_modify_user_solari_balance(v_owner_id, 9000000000000 - v_balance);
-    END IF;
-    -- Snapshot eligible ids before the claim loop. Under READ COMMITTED the
+${BUYBACK_PREPARE_BOT_SQL}    -- Snapshot eligible ids before the claim loop. Under READ COMMITTED the
     -- leftover SELECT would otherwise see post-claim newcomers and label them
     -- 0x6 (skipped locked) even though they were never locked.
     INSERT INTO market_buy_claim_snapshot (order_id)
@@ -675,17 +727,7 @@ BEGIN
         ORDER BY o.item_price ASC, o.id ASC
         LIMIT ${maxBuys} FOR UPDATE OF o, s SKIP LOCKED
     LOOP
-        -- Seller "Take Solari" payment entry. item_price stays the per-unit
-        -- price (the game multiplies by stack_size itself) and expiration is
-        -- the never-expires sentinel so the game server's expire proc cannot
-        -- purge an uncollected payment (EDA "items eaten without payment" fix).
-        INSERT INTO dune.dune_exchange_orders (exchange_id, access_point_id, owner_id, template_id, expiration_time, durability_cur, durability_max, item_price, category_mask, category_depth, is_npc_order) VALUES (rec.exchange_id, rec.access_point_id, rec.seller_actor_id, rec.template_id, ${PAYMENT_SENTINEL_EXPIRY}, 1.0, 1.0, rec.item_price, 0, 0, FALSE) RETURNING id INTO v_log_order_id;
-        INSERT INTO dune.dune_exchange_fulfilled_orders (order_id, source_order_id, completion_type, stack_size, original_order_id) VALUES (v_log_order_id, NULL, 4, rec.actual_stack, rec.order_id);
-        UPDATE dune.dune_exchange_users SET solari_balance = solari_balance - (rec.item_price * rec.actual_stack) WHERE owner_id = v_owner_id;
-        DELETE FROM dune.dune_exchange_sell_orders WHERE order_id = rec.order_id;
-        DELETE FROM dune.dune_exchange_orders WHERE id = rec.order_id;
-        IF rec.item_id IS NOT NULL THEN DELETE FROM dune.items WHERE id = rec.item_id; END IF;
-        INSERT INTO market_buy_log (order_id, seller_actor_id, template_id, quality_level, item_price, stack_size, max_unit_price, result_code, result_label, detail)
+${BUYBACK_SETTLE_ORDER_SQL}        INSERT INTO market_buy_log (order_id, seller_actor_id, template_id, quality_level, item_price, stack_size, max_unit_price, result_code, result_label, detail)
         VALUES (rec.order_id, rec.seller_actor_id, COALESCE(rec.template_id, ''), rec.quality_level, COALESCE(rec.item_price, 0), rec.actual_stack, rec.max_unit_price, 0, 'success', 'bought stack ' || rec.actual_stack::text || ' at ' || rec.item_price::text || '/unit (cap ' || rec.max_unit_price::text || ')');
         v_purchased := v_purchased + 1; v_units := v_units + rec.actual_stack; v_solari := v_solari + (rec.item_price * rec.actual_stack);
     END LOOP;
@@ -730,7 +772,7 @@ export async function probeBuybackEligibility(config, db, overrides = {}) {
     maxBuys: overrides.maxBuys
   }, saved));
   if (!schedule.exchangeId) throw new Error("An exchangeId is required to probe buyback eligibility.");
-  const plan = loadMergedBuybackSeedPlan(config);
+  const plan = loadMergedBuybackSeedPlan(config, schedule.exchangeId);
   const result = await runSql(db, buildBuybackEligibilitySql(plan, schedule), false);
   const diagnostics = buybackDiagnostics(result?.rows?.[0]);
   return {
@@ -763,11 +805,11 @@ export async function classifyBuybackListings(config, db, overrides = {}) {
   const saved = readBuybackSchedule(config);
   const schedule = withReseedAugmentPricing(config, normalizeBuybackSchedule(buybackScheduleOverrides(overrides), saved));
   if (!schedule.exchangeId) throw new Error("An exchangeId is required to classify buyback listings.");
-  const plan = loadMergedBuybackSeedPlan(config);
+  const plan = loadMergedBuybackSeedPlan(config, schedule.exchangeId);
   const result = await runSql(db, buildBuybackClassifySql(plan, schedule), false);
   const names = seedPlanDisplayNames(plan);
   const entries = applyDryRunMaxBuysRanking(
-    (result?.rows || []).map((row) => normalizeBuybackLogEntry(row, names)),
+    explainInstantBuyback((result?.rows || []).map((row) => normalizeBuybackLogEntry(row, names)), plan),
     schedule.maxBuys
   );
   return {
@@ -825,12 +867,13 @@ export async function playerPortalMarketSnapshot(config, db) {
   let names = new Map();
   const ceilingByItem = new Map();
   try {
-    const plan = loadMergedBuybackSeedPlan(config);
+    const plan = loadMergedBuybackSeedPlan(config, schedule.exchangeId);
     names = seedPlanDisplayNames(plan);
     for (const entry of buybackPlanCeilings(plan, effectiveSchedule)) {
       const key = `${entry.templateId}\0${entry.qualityLevel}`;
       ceilingByItem.set(key, String(Math.min(entry.maxUnitPrice, plan.vendorCaps.get(key) ?? Infinity)));
     }
+    for (const [key, price] of plan.instantPrices) ceilingByItem.set(key, String(price));
   } catch {
     // Display names and configured ceilings are optional for the anonymous
     // raw Exchange aggregate.
@@ -1140,7 +1183,7 @@ export function createAddonJobScheduler(config, options = {}) {
 }
 
 async function executeBuybackRun(config, db, schedule, { runDuneImpl, trigger = "manual" } = {}) {
-  const plan = loadMergedBuybackSeedPlan(config);
+  const plan = loadMergedBuybackSeedPlan(config, schedule.exchangeId);
   const names = seedPlanDisplayNames(plan);
   const source = trigger === "schedule" ? "Scheduled buyback" : "Buyback sweep";
   const priced = withReseedAugmentPricing(config, schedule);
@@ -1202,7 +1245,7 @@ async function persistIdleBuybackLog(config, db, plan, schedule, names, source, 
       if (!due) return;
       const result = await runSql(db, buildBuybackClassifySql(plan, schedule), false);
       entries = applyDryRunMaxBuysRanking(
-        (result?.rows || []).map((row) => normalizeBuybackLogEntry(row, names)),
+        explainInstantBuyback((result?.rows || []).map((row) => normalizeBuybackLogEntry(row, names)), plan),
         schedule.maxBuys
       );
       state.key = key;
@@ -1241,7 +1284,7 @@ async function persistSweepBuybackLog(config, db, plan, row, schedule, names, so
     const purchased = transactionRows
       .map((entry) => normalizeBuybackLogEntry(entry, names))
       .filter((entry) => entry.resultLabel === "success");
-    const remaining = remainingRows.map((entry) => normalizeBuybackLogEntry(entry, names));
+    const remaining = explainInstantBuyback(remainingRows.map((entry) => normalizeBuybackLogEntry(entry, names)), plan);
     const entries = applySweepLeftoverRanking([...purchased, ...remaining], schedule.maxBuys);
     await withBuybackLogLock(config, () => {
       appendBuybackLogBatchUnlocked(config, entries, {

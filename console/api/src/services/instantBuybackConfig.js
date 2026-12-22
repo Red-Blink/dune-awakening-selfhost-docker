@@ -1,0 +1,128 @@
+// Instant Buyback settings: the items an admin wants bought from players right
+// after they are listed, each at its own fixed maximum price per unit. This is
+// a buy-only list. Nothing here is ever seeded, and it is separate from the Bot
+// Items overrides, so an item can be bought without being sold.
+//
+// This module only reads and writes the file. The runner lives in
+// instantBuyback.js; the scheduled buyback (addonJobs.js) reads the list to
+// leave these items alone, so one listing never has two buyers.
+
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { catalogItemIds } from "../adminCatalog.js";
+import { validateTemplateId } from "../duneDb/presentation.js";
+import { writeJsonAtomic } from "../jsonStore.js";
+import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readInstantBuybackBlockedIds } from "./marketItemOverrides.js";
+
+export const INSTANT_BUYBACK_MAX_ITEMS = 500;
+export const INSTANT_BUYBACK_PRICE_MAX = 999_999_999;
+export const INSTANT_BUYBACK_LIMIT_MAX = 999_999_999_999;
+const PG_BIGINT_MAX = 9223372036854775807n;
+
+export function instantBuybackPath(config) {
+  return resolve(config.repoRoot, "runtime/generated/market-bot", "instant-buyback.json");
+}
+
+export function instantBuybackKey(templateId, qualityLevel) {
+  return `${templateId}\0${Number(qualityLevel) || 0}`;
+}
+
+function defaults() {
+  return { enabled: false, exchangeId: "", dailyLimit: 0, items: [] };
+}
+
+function exchangeIdOf(value) {
+  const text = String(value ?? "").trim();
+  return /^[1-9][0-9]{0,18}$/.test(text) && BigInt(text) <= PG_BIGINT_MAX ? text : "";
+}
+
+function wholeNumber(value, name, min, max) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be a whole number from ${min} to ${max}.`);
+  }
+  return value;
+}
+
+function normalizeItem(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Each Instant Buyback item must be an object.");
+  const templateId = validateTemplateId(raw.templateId);
+  if (raw.enabled !== undefined && typeof raw.enabled !== "boolean") throw new Error(`${templateId} enabled must be true or false.`);
+  return {
+    templateId,
+    qualityLevel: wholeNumber(raw.qualityLevel ?? 0, `${templateId} grade`, 0, 5),
+    price: wholeNumber(raw.price, `${templateId} price`, 1, INSTANT_BUYBACK_PRICE_MAX),
+    enabled: raw.enabled !== false
+  };
+}
+
+function normalizeSettings(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Instant Buyback settings must be a JSON object.");
+  if (typeof raw.enabled !== "boolean") throw new Error("Instant Buyback enabled must be true or false.");
+  const exchangeId = exchangeIdOf(raw.exchangeId);
+  if (!exchangeId && String(raw.exchangeId ?? "").trim()) throw new Error("Instant Buyback exchangeId must be a positive whole number.");
+  if (raw.enabled && !exchangeId) throw new Error("Select an exchange before turning Instant Buyback on.");
+  if (!Array.isArray(raw.items)) throw new Error("Instant Buyback items must be a list.");
+  if (raw.items.length > INSTANT_BUYBACK_MAX_ITEMS) throw new Error(`Instant Buyback can hold at most ${INSTANT_BUYBACK_MAX_ITEMS} items.`);
+  const items = raw.items.map(normalizeItem);
+  const seen = new Set();
+  for (const item of items) {
+    const key = instantBuybackKey(item.templateId, item.qualityLevel).toLowerCase();
+    if (seen.has(key)) throw new Error(`${item.templateId} is listed twice at the same grade.`);
+    seen.add(key);
+  }
+  return {
+    enabled: raw.enabled,
+    exchangeId,
+    dailyLimit: wholeNumber(raw.dailyLimit ?? 0, "Daily Solari limit", 0, INSTANT_BUYBACK_LIMIT_MAX),
+    items
+  };
+}
+
+// Fails closed: a missing, damaged or hand-edited file that does not validate
+// buys nothing.
+export function readInstantBuyback(config) {
+  try {
+    return normalizeSettings(JSON.parse(readFileSync(instantBuybackPath(config), "utf8")));
+  } catch {
+    return defaults();
+  }
+}
+
+export function instantBuybackRevision(settings) {
+  return createHash("sha256").update(JSON.stringify(settings)).digest("hex");
+}
+
+export function saveInstantBuyback(config, payload) {
+  const next = normalizeSettings(payload);
+  const known = new Set(readInstantBuyback(config).items.map((item) => item.templateId));
+  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
+  const catalog = catalogItemIds(config.repoRoot);
+  for (const { templateId, enabled } of next.items) {
+    // A saved item that a later game update blocks may stay in the list while
+    // it is off, so it never stops the admin from saving the other items.
+    if (blocked.has(templateId)) {
+      if (enabled || !known.has(templateId)) throw new Error(`${templateId} cannot be traded on the Exchange, so the bot cannot buy it. Turn it off or remove it.`);
+      continue;
+    }
+    const entry = catalog.get(templateId);
+    if (!entry) throw new Error(`${templateId} was not found in the item catalog.`);
+    if (EXCLUDED_NEW_ITEM_CATEGORIES.has(String(entry.category || "").toLowerCase())) {
+      throw new Error(`${templateId} is in a category that cannot be bought on the Exchange.`);
+    }
+  }
+  writeJsonAtomic(instantBuybackPath(config), next);
+  return next;
+}
+
+// The items Instant Buyback is really buying on this exchange, for the
+// scheduled buyback to leave alone. Empty while Instant Buyback is off or runs
+// on another exchange.
+export function activeInstantBuybackItems(config, exchangeId = "") {
+  const settings = readInstantBuyback(config);
+  if (!settings.enabled || (exchangeId && settings.exchangeId !== String(exchangeId))) return [];
+  const active = settings.items.filter((item) => item.enabled);
+  if (!active.length) return [];
+  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
+  return active.filter((item) => !blocked.has(item.templateId));
+}

@@ -273,6 +273,17 @@ export function readUnsafeTemplateIds(repoRoot) {
   return [...new Set([...readExchangeExclusionIds(repoRoot), ...readPlanUnsafeTemplateIds(repoRoot)])];
 }
 
+// What Instant Buyback may not buy. Processed Ice is the one difference from the
+// list above: the Console keeps the bot from SELLING it because it is a currency,
+// but the game itself lets players list it, and a buy-only list never sells. An
+// item the game keeps off the Exchange stays blocked, Processed Ice included if a
+// later build tags it.
+export function readInstantBuybackBlockedIds(repoRoot) {
+  const good = loadExchangeExclusions(repoRoot).good;
+  const gameBlocked = exchangeIdSet([...(good?.game || []), ...(good?.gameGrantIds || [])]);
+  return readUnsafeTemplateIds(repoRoot).filter((id) => id !== "ProcessedIce" || gameBlocked.has(id));
+}
+
 // Only the shipped plan's own unsafe list (NPC-only variants and the like), without the Exchange exclusions.
 export function readPlanUnsafeTemplateIds(repoRoot) {
   const path = resolveSeedPlanFile(repoRoot);
