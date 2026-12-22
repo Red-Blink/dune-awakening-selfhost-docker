@@ -5464,7 +5464,7 @@ async function baseDeleteRoute(req, res, path) {
         throw error;
       }
     });
-    // Reserve the lock with no await between the last wait and this line: baseDeletePending
+    // Reserve the lock with no await between the last re-check and this line: baseDeletePending
     // is a file read, and every other mutation route checks it before doing
     // any of its own work, so a request for this same base landing between
     // "resolve write-safety" and "record the queue entry" below would

@@ -144,18 +144,26 @@ test("both waits share one deadline", async () => {
   const hold = gate();
   const started = Date.now();
   await assert.rejects(waitForBaseWritesAndRecheck(9123, async () => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     trackBaseWrite(9123, () => hold.promise);
-  }, { timeoutMs: 400 }), (error) => error.conflict === true && /still in progress/.test(error.message));
-  assert.ok(Date.now() - started < 560, `refused after ${Date.now() - started} ms; separate deadlines would take about 650`);
+  }, { timeoutMs: 1000 }), (error) => error.conflict === true && /still in progress/.test(error.message));
+  assert.ok(Date.now() - started < 1300, `refused after ${Date.now() - started} ms; separate deadlines would take about 1600`);
   hold.open();
 });
 
-test("a failed re-check ends the sequence at once and leaves the record alone", async () => {
+test("a failed re-check ends the sequence at once with its own error", async () => {
+  let checks = 0;
+  await assert.rejects(waitForBaseWritesAndRecheck(9124, async () => { checks += 1; throw new Error("cannot verify"); }), /cannot verify/);
+  assert.equal(checks, 1);
+});
+
+test("a sequence that times out leaves the record alone", async () => {
   const hold = gate();
-  const write = trackBaseWrite(9124, () => hold.promise);
-  await assert.rejects(waitForBaseWritesAndRecheck(9124, async () => { throw new Error("cannot verify"); }, { timeoutMs: 50 }), /still in progress|cannot verify/);
+  const write = trackBaseWrite(9125, () => hold.promise);
+  let checks = 0;
+  await assert.rejects(waitForBaseWritesAndRecheck(9125, async () => { checks += 1; }, { timeoutMs: 50 }), /still in progress/);
+  assert.equal(checks, 0, "the re-check is not reached while the write is still running");
   hold.open();
   await write;
-  assert.equal(await settled(waitForBaseWrites(9124)), true);
+  assert.equal(await settled(waitForBaseWrites(9125)), true);
 });

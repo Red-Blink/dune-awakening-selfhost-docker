@@ -12291,7 +12291,8 @@ export async function waitForBaseWrites(baseId, { timeoutMs = BASE_WRITE_WAIT_MS
   }
 }
 
-// The base delete route's sequence, under one deadline (timeoutMs in total, not per step): wait for the writes in flight,
+// The base delete route's sequence, with one deadline for all its waits (timeoutMs in total, not per wait; a re-check that is
+// running when it passes is one database query and is not cut off): wait for the writes in flight,
 // re-check the base (recheck throws to refuse), and repeat if a write started during the re-check. It ends only after a
 // re-check that no write was in flight for, so nothing awaits between the last re-check and the caller's queue write.
 export async function waitForBaseWritesAndRecheck(baseId, recheck, { timeoutMs = BASE_WRITE_WAIT_MS } = {}) {

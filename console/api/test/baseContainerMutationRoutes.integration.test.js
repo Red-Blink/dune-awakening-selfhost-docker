@@ -776,6 +776,7 @@ test("real HTTP: a base picked up into a backup while the delete waits for a wri
       assert.equal((await write).status, 200);
       const refused = await del;
       assert.equal(refused.status, 409, JSON.stringify(refused.body));
+      assert.equal(refused.body.supported, false, "answered by the delete's own re-check, not by the check before the route");
       assert.match(refused.body.error, /picked up into a backup/);
       assert.deepEqual(listQueuedBaseDeletes(repoRoot), []);
       assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1);
@@ -803,6 +804,7 @@ test("real HTTP: a delete whose base cannot be re-checked after the wait answers
       assert.equal((await write).status, 200);
       const refused = await del;
       assert.equal(refused.status, 503, JSON.stringify(refused.body));
+      assert.equal(refused.body.supported, false, "answered by the delete's own re-check, not by the check before the route");
       assert.deepEqual(listQueuedBaseDeletes(repoRoot), []);
       assert.equal(Number((await pool.query("select count(*) as n from dune.actors where id = $1", [BUILDING_ACTOR])).rows[0].n), 1);
     } finally {
