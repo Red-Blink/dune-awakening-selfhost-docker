@@ -691,6 +691,32 @@ const CROWN_JEWEL_DENY_ACTIONS = [
   "backups:delete",
 ];
 
+// Crown-jewel actions the shipped Admin tier still holds because upstream main's
+// Admin held them and main's tests pin it: owner and admin reach every players:
+// action (actionSplits.test.js), the base container Give, Fill and Add routes and
+// the Storage Give (giveFillAddAccess.test.js), the SQL console and database
+// export (databaseQueryAuthz.test.js). Moderator and Player never hold them, and
+// the other crown-jewel actions (settings, credentials, updates, system
+// backups, add-on deployment, care package, market and transfer settings,
+// database writes) stay owner-only for Admin as well. Admin is the only tier
+// this applies to: the save-time backstop and the on-load Deny below leave
+// these alone for Admin and for no other tier.
+const ADMIN_HELD_CROWN_ACTIONS = [
+  "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item",
+  "players:give-item", "players:grant", "players:reset",
+  "players:delete-item", "players:edit-item", "players:repair", "players:recover",
+  "players:unclassified",
+  "database:query", "database:export",
+];
+
+// The crown-jewel actions that tier may not hold: all of them, less the ones
+// the shipped Admin tier holds.
+function ownerOnlyActionsFor(tier) {
+  const all = crownJewelActionSet();
+  return tier === "admin" ? [...all].filter((action) => !ADMIN_HELD_CROWN_ACTIONS.includes(action)) : [...all];
+}
+
 let _crownJewelActionSet = null;
 
 // The real, concrete actions from the catalog that CROWN_JEWEL_DENY_ACTIONS'
@@ -726,7 +752,7 @@ function denyOwnerOnlyActions(docs) {
   const changed = [];
   for (const tier of LOWER_TIERS) {
     if (!docs[tier]) continue;
-    const actions = [...crownJewelActionSet()].filter((action) => evaluate({ tier }, action, docs));
+    const actions = ownerOnlyActionsFor(tier).filter((action) => evaluate({ tier }, action, docs));
     if (!actions.length) continue;
     docs[tier] = { ...docs[tier], statements: [...docs[tier].statements, { Effect: "Deny", Action: actions }] };
     changed.push({ tier, actions });
@@ -739,7 +765,7 @@ function denyOwnerOnlyActions(docs) {
 function crownJewelLeak(docs) {
   for (const tier of LOWER_TIERS) {
     if (!docs[tier]) continue;
-    for (const action of crownJewelActionSet()) {
+    for (const action of ownerOnlyActionsFor(tier)) {
       if (evaluate({ tier }, action, docs)) return { tier, action };
     }
   }
@@ -758,8 +784,13 @@ export const DEFAULT_POLICIES = {
     ]
   },
 
-  // ADMIN -- "operate the live server and moderate players; change no game or
-  // server configuration." Admin does keep a few small stored things, all
+  // ADMIN -- "operate the live server and moderate players." The shipped
+  // defaults match upstream main wherever its tests or documents pin them (every
+  // players: and guilds: action, the item Give, Fill and Add routes, base backup
+  // files and settings, the SQL console and export); the rest of the owner-only
+  // hardening below (settings, credentials, updates, system backups, add-on
+  // deployment, care package, market, transfer settings) is this stack's own.
+  // Admin does keep a few small stored things, all
   // named below: the MOTD, announcements and login messages, map-chat messages
   // and their schedules (admin:map-chat), the weekly image-cleanup schedule
   // (server:storage-cleanup) and clearing the admin action history
@@ -781,7 +812,8 @@ export const DEFAULT_POLICIES = {
         "server:read", "server:start", "server:stop", "server:restart",
         "server:restart-service", "server:network-fix", "server:storage-cleanup",
         // Player moderation -- act on an individual griefer + mass kick
-        "players:read", "players:kick-all", "players:moderate", "players:teleport",
+        // Every players: action, as on upstream main (owner and admin reach all of them).
+        "players:*",
         // Live-ops -- bring a map shard up/down + in-world moderation movement
         "maps:read", "maps:spawn", "maps:despawn", "maps:teleport", "maps:restart", "maps:reconcile",
         // Communications / moderation tooling. admin:map-chat also covers the
@@ -796,8 +828,14 @@ export const DEFAULT_POLICIES = {
         // Read-only visibility across the console
         "logs:read", "chat:read",
         "bases:read", "blueprints:read", "carepackage:read", "deepdesert:read", "exchange:read",
-        "guilds:read", "landsraad:read", "sietches:read", "storage:read", "vehicles:read",
-        "database:read",   // table browser; the raw SQL console is owner-only
+        "guilds:*",        // every guilds: action, as on upstream main
+        "landsraad:read", "sietches:read", "storage:read", "vehicles:read",
+        // Held as on upstream main: base backup files, base settings, and the
+        // item Give, Fill and Add routes (container and Storage).
+        "bases:import-backup", "bases:edit-backup", "bases:delete-backup", "bases:export-backup",
+        "bases:write-config", "bases:give-item", "bases:fill-item", "bases:add-item",
+        "storage:mutate",
+        "database:read", "database:query", "database:export",  // table browser, SQL console and export; writing SQL (database:execute) stays denied
         "updates:check", "updates:read", "updates:self-check",
         "backups:create", "backups:create-system", "backups:delete-system", "backups:read",
         "setup:read",
@@ -807,7 +845,7 @@ export const DEFAULT_POLICIES = {
       ]},
       // A database download needs a deliberate grant on top of backup read access;
       // the default admin tier does not hold it (denies win).
-      { Effect: "Deny", Action: [...CROWN_JEWEL_DENY_ACTIONS, "backups:download-database"] }
+      { Effect: "Deny", Action: [...CROWN_JEWEL_DENY_ACTIONS.filter((action) => !ADMIN_HELD_CROWN_ACTIONS.includes(action)), "backups:download-database"] }
     ]
   },
 
@@ -822,7 +860,7 @@ export const DEFAULT_POLICIES = {
       { Effect: "Allow", Action: "community:suggest-translation" },
       { Effect: "Allow", Action: [
         "server:read", "maps:read", "sietches:read", "deepdesert:read",
-        "players:read", "players:kick-all", "players:moderate", "players:teleport",
+        "players:read", "players:kick-all",
         "guilds:read", "bases:read", "storage:read", "blueprints:read",
         "vehicles:read", "exchange:read", "logs:read", "landsraad:read",
         "admin:broadcast", "admin:map-chat",
