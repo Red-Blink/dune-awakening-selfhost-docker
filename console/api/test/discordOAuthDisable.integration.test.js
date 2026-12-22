@@ -8,6 +8,7 @@ import {
   getFreePort, startConsole, waitForHealth, stopProcess, api, login,
   readGeneratedPassword, auditLogPath, cookieFrom,
 } from "../test-support/consoleHarness.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 // #676 §6 (Tier 1 -> 3 removal) and §7 (the zero-2FA guard). Real Eight Hats
 // Layer 1 findings this suite regression-pins (design doc
@@ -23,7 +24,7 @@ import {
 //   - GRC CRITICAL: disable/enable/forget must each produce their own,
 //     distinguishable audit log entry.
 const DISCORD_ENV = {
-  DISCORD_OAUTH_CLIENT_ID: "123456789012345678",
+  DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID,
   DISCORD_OAUTH_CLIENT_SECRET: "shh-its-a-secret",
   DISCORD_OAUTH_REDIRECT_URI: "https://console.example.org/api/auth/discord/callback",
   DISCORD_HOME_GUILD_ID: "111111111111111111",

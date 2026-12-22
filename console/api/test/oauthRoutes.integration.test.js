@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import { signPayload } from "../src/integrations/discord/handoff.js";
 import { DEFAULT_POLICIES } from "../src/policy.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 // #1785: a page for a visitor who is not signed in carries no identifier, setting name,
 // path, tier name or administrator step, and shows a reference code.
@@ -88,7 +89,7 @@ function startFakeDiscord(port) {
       const nonMember = String(req.headers.authorization || "").includes("token-notmember");
       res.writeHead(200, { "content-type": "application/json" });
       const isOwner = String(req.headers.authorization || "").includes("token-guildowner");
-      res.end(JSON.stringify(nonMember ? [{ id: "123456789012345678", name: "Elsewhere" }] : [{ id: HOME_GUILD, name: "Fleetyard", owner: isOwner }, { id: "123456789012345678", name: "Elsewhere" }]));
+      res.end(JSON.stringify(nonMember ? [{ id: SYNTHETIC_DISCORD_ID, name: "Elsewhere" }] : [{ id: HOME_GUILD, name: "Fleetyard", owner: isOwner }, { id: SYNTHETIC_DISCORD_ID, name: "Elsewhere" }]));
       return;
     }
     res.writeHead(404, { "content-type": "application/json" });
@@ -832,7 +833,7 @@ test("guided setup: anonymous cannot start; the owner round-trip mints no sessio
 
     // No password: the owner session is the proof, plus guild ownership. A
     // server not in the owned list the console captured is refused.
-    let r = await fin({ guildId: "123456789012345678", adminRoleIds: ADMIN_ROLE });
+    let r = await fin({ guildId: SYNTHETIC_DISCORD_ID, adminRoleIds: ADMIN_ROLE });
     assert.equal(r.status, 400); assert.match((await r.json()).error, /Choose one of your Discord servers/);
     r = await fin({ guildId: HOME_GUILD, adminRoleIds: ADMIN_ROLE, moderatorRoleIds: ADMIN_ROLE });
     assert.equal(r.status, 400, "separation of duties applies here too");
@@ -955,7 +956,7 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
       return res;
     };
     const save = await post("/api/setup/write-oauth-config", {
-      DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`
+      DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID, DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`
     });
     assert.equal(save.status, 200, await save.text());
     const secret = await post("/api/setup/save-oauth-secret", { secret: "synthetic-single-restart-client-secret" });
@@ -965,7 +966,7 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     assert.equal((await fetch(`${base}/api/auth/discord/start`, { redirect: "manual" })).status, 404, "saving a draft must not enable public login");
     const start = await fetch(`${base}/api/auth/discord/start?setup=1`, { redirect: "manual", headers });
     assert.equal(start.status, 302);
-    assert.equal(new URL(start.headers.get("location")).searchParams.get("client_id"), "123456789012345678");
+    assert.equal(new URL(start.headers.get("location")).searchParams.get("client_id"), SYNTHETIC_DISCORD_ID);
     const state = sessionCookieValue(start.headers.getSetCookie(), "__Secure-discord_oauth_state");
     const cb = await fetch(`${base}/api/auth/discord/callback?code=guildowner-mfa&state=${encodeURIComponent(state)}`, {
       redirect: "manual", headers: { cookie: `${owner.cookie}; __Secure-discord_oauth_state=${state}` }
@@ -1114,13 +1115,13 @@ test("guided setup's silent->interactive retry uses the SAVED setup application,
     // Saved, not restarted: config.discordOAuthClientId stays "" (the boot
     // value) the whole test, exactly the gap the old retry code fell into.
     await post("/api/setup/write-oauth-config", {
-      DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`
+      DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID, DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`
     });
     await post("/api/setup/save-oauth-secret", { secret: "synthetic-setup-retry-client-secret" });
 
     const start = await fetch(`${base}/api/auth/discord/start?setup=1`, { redirect: "manual", headers });
     assert.equal(start.status, 302);
-    assert.equal(new URL(start.headers.get("location")).searchParams.get("client_id"), "123456789012345678", "the initial silent attempt already uses the saved setup app");
+    assert.equal(new URL(start.headers.get("location")).searchParams.get("client_id"), SYNTHETIC_DISCORD_ID, "the initial silent attempt already uses the saved setup app");
     const state = sessionCookieValue(start.headers.getSetCookie(), "__Secure-discord_oauth_state");
 
     const retry = await fetch(`${base}/api/auth/discord/callback?error=consent_required&state=${encodeURIComponent(state)}`,
@@ -1129,7 +1130,7 @@ test("guided setup's silent->interactive retry uses the SAVED setup application,
     const retryUrl = new URL(retry.headers.get("location"));
     assert.match(retryUrl.href, /oauth2\/authorize/, "retry goes back to Discord");
     assert.doesNotMatch(retryUrl.href, /prompt=none/, "retry is interactive");
-    assert.equal(retryUrl.searchParams.get("client_id"), "123456789012345678", "retry must use the SAVED setup app, not the empty boot-time login client id");
+    assert.equal(retryUrl.searchParams.get("client_id"), SYNTHETIC_DISCORD_ID, "retry must use the SAVED setup app, not the empty boot-time login client id");
     assert.equal(retryUrl.searchParams.get("redirect_uri"), `${base}/api/auth/discord/callback`);
 
     // The retried flow must still complete setup end to end (proves

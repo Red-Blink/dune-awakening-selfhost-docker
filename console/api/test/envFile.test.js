@@ -5,6 +5,7 @@ import { chmodSync, mkdtempSync, mkdirSync, statSync, writeFileSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSafeRedirectUri, updateEnvFileValue, updateEnvFileValues } from "../src/services/envFile.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 // A live install's .env once showed a blank line before every Discord OAuth key the guided setup wizard writes, except the first.
 // discordSetupFinalize (server.js) calls updateEnvFileValue once per key in a
@@ -57,11 +58,11 @@ test("updateEnvFileValue: sequential calls (a legacy per-key loop shape) never i
 test("updateEnvFileValue: the guided setup wizard's connect step (write DISCORD_OAUTH_CLIENT_ID then DISCORD_OAUTH_REDIRECT_URI) against a .env that doesn't exist yet inserts no blank lines", async () => {
   const dir = mkdtempSync(join(tmpdir(), "envfile-"));
   // No writeFileSync at all -- .env genuinely does not exist yet.
-  await updateEnvFileValue(dir, "DISCORD_OAUTH_CLIENT_ID", "123456789012345678");
+  await updateEnvFileValue(dir, "DISCORD_OAUTH_CLIENT_ID", SYNTHETIC_DISCORD_ID);
   await updateEnvFileValue(dir, "DISCORD_OAUTH_REDIRECT_URI", "example-redirect-uri");
   const lines = readEnvLines(join(dir, ".env"));
   assert.deepEqual(lines, [
-    "DISCORD_OAUTH_CLIENT_ID=123456789012345678",
+    `DISCORD_OAUTH_CLIENT_ID=${SYNTHETIC_DISCORD_ID}`,
     "DISCORD_OAUTH_REDIRECT_URI=example-redirect-uri",
     "",
   ]);

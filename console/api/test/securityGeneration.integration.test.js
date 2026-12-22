@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { api, auditLogPath, cookieFrom, getFreePort, login, startConsole, stopProcess, waitForHealth } from "../test-support/consoleHarness.js";
 import { OWNER_PASSWORD, startDiscordConsole } from "../test-support/discordConsole.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 // #1787 through a real console: a restart, a host-side security change followed by a
 // restart, and a security change made from a session all end the other sessions.
@@ -38,7 +39,7 @@ test("a restart with nothing changed signs a password session out and says why i
 
 const HOST_CHANGES = {
   "the second-factor flag": [{}, { CONSOLE_TOTP_ENABLED: "1" }],
-  "the Discord client id": [{}, { DISCORD_OAUTH_CLIENT_ID: "123456789012345678" }],
+  "the Discord client id": [{}, { DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID }],
   "the Discord role mapping": [{ DISCORD_CONSOLE_ADMIN_ROLE_IDS: "400000000000000002" }, { DISCORD_CONSOLE_ADMIN_ROLE_IDS: "400000000000000009" }],
   "the Discord second-factor requirement": [{ DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none" }, { DISCORD_OAUTH_REQUIRE_MFA_TIERS: "owner,admin" }],
   "the admin password": [{}, { ADMIN_PASSWORD: "a-different-generation-password" }]
