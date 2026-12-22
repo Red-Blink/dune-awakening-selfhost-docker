@@ -9,13 +9,14 @@ import {
   getFreePort, startConsole, waitForHealth, stopProcess, api, login, cookieFrom,
   readGeneratedPassword, auditLogPath,
 } from "../test-support/consoleHarness.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 // #1786: a saved change that needs a console restart is remembered by the
 // server (shown to every signed-in administrator), and the restart can be asked
 // for with a one-time token, because disabling Discord sign in ends the session
 // that would otherwise have to ask.
 const DISCORD_ENV = {
-  DISCORD_OAUTH_CLIENT_ID: "123456789012345678",
+  DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID,
   DISCORD_OAUTH_CLIENT_SECRET: "shh-its-a-secret",
   DISCORD_OAUTH_REDIRECT_URI: "https://console.example.org/api/auth/discord/callback",
   DISCORD_HOME_GUILD_ID: "111111111111111111",

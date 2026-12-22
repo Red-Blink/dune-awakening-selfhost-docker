@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiError, api, post } from "../../api/client";
 import { DiscordSetupWizard } from "./DiscordSetupWizard";
+import { SYNTHETIC_DISCORD_ID } from "../../test/syntheticIds";
 
 // #641 (guided Discord app-creation flow + hard HTTPS gate). Real Eight Hats
 // Layer 1 findings this test suite regression-pins directly (design doc
@@ -146,14 +147,14 @@ describe("DiscordSetupWizard: saving the connect-step form", () => {
     render(<DiscordSetupWizard onDone={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByText("Existing App"));
 
-    fireEvent.change(await screen.findByLabelText(/client id/i), { target: { value: "123456789012345678" } });
+    fireEvent.change(await screen.findByLabelText(/client id/i), { target: { value: SYNTHETIC_DISCORD_ID } });
     fireEvent.change(screen.getByLabelText(/client secret/i), { target: { value: "synthetic-test-secret" } });
     fireEvent.click(screen.getByText(/save/i));
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/setup/write-oauth-config", expect.anything()));
     const [, body] = mockPost.mock.calls.find(([p]) => p === "/api/setup/write-oauth-config")!;
     expect(Object.keys(body as object).sort()).toEqual(["DISCORD_OAUTH_CLIENT_ID", "DISCORD_OAUTH_REDIRECT_URI"].sort());
-    expect((body as Record<string, string>).DISCORD_OAUTH_CLIENT_ID).toBe("123456789012345678");
+    expect((body as Record<string, string>).DISCORD_OAUTH_CLIENT_ID).toBe(SYNTHETIC_DISCORD_ID);
   });
 
   it("also saves the secret via save-oauth-secret when one was entered", async () => {
@@ -166,7 +167,7 @@ describe("DiscordSetupWizard: saving the connect-step form", () => {
     render(<DiscordSetupWizard onDone={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByText("Existing App"));
 
-    fireEvent.change(await screen.findByLabelText(/client id/i), { target: { value: "123456789012345678" } });
+    fireEvent.change(await screen.findByLabelText(/client id/i), { target: { value: SYNTHETIC_DISCORD_ID } });
     fireEvent.change(screen.getByLabelText(/client secret/i), { target: { value: "shh-its-a-secret" } });
     fireEvent.click(screen.getByText(/save/i));
 
@@ -181,7 +182,7 @@ describe("DiscordSetupWizard: saving the connect-step form", () => {
     });
     render(<DiscordSetupWizard onDone={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByText("Existing App"));
-    fireEvent.change(await screen.findByLabelText(/client id/i), { target: { value: "123456789012345678" } });
+    fireEvent.change(await screen.findByLabelText(/client id/i), { target: { value: SYNTHETIC_DISCORD_ID } });
     fireEvent.click(screen.getByText(/save/i));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/client secret/i);
@@ -197,7 +198,7 @@ describe("DiscordSetupWizard: one final restart", () => {
     mockPost.mockResolvedValue({ ok: true } as never);
     render(<DiscordSetupWizard embedded onDone={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByText("Existing App"));
-    fireEvent.change(screen.getByLabelText(/client id/i), { target: { value: "123456789012345678" } });
+    fireEvent.change(screen.getByLabelText(/client id/i), { target: { value: SYNTHETIC_DISCORD_ID } });
     fireEvent.change(screen.getByLabelText(/client secret/i), { target: { value: "synthetic-test-secret" } });
     fireEvent.click(screen.getByText(/^save$/i));
     expect(await screen.findByRole("link", { name: /continue with discord/i })).toHaveAttribute("href", "/api/auth/discord/start?setup=1");
@@ -225,7 +226,7 @@ function stubAlreadyConfiguredNoIdentity() {
     if (path === "/api/settings") {
       return Promise.resolve({
         serverConfig: {
-          DISCORD_OAUTH_CLIENT_ID: "123456789012345678",
+          DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID,
           DISCORD_CONSOLE_ADMIN_ROLE_IDS: "111111111111111111",
           DISCORD_CONSOLE_MODERATOR_ROLE_IDS: "",
           DISCORD_CONSOLE_PLAYER_ROLE_IDS: "222222222222222222",
@@ -293,7 +294,7 @@ describe("DiscordSetupWizard: change application credentials (§4.2)", () => {
     render(<DiscordSetupWizard onDone={() => {}} onCancel={() => {}} />);
     fireEvent.click(await screen.findByText("Edit App"));
     const clientIdInput = await screen.findByLabelText(/client id/i) as HTMLInputElement;
-    expect(clientIdInput.value).toBe("123456789012345678");
+    expect(clientIdInput.value).toBe(SYNTHETIC_DISCORD_ID);
   });
 
   // Layer 2 audit finding (Software Architect hat, HIGH, #676 follow-up):
@@ -310,7 +311,7 @@ describe("DiscordSetupWizard: change application credentials (§4.2)", () => {
     mockApi.mockImplementation((path: string) => {
       if (path === "/api/settings") {
         return Promise.resolve({
-          serverConfig: { DISCORD_OAUTH_CLIENT_ID: "123456789012345678" },
+          serverConfig: { DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID },
           // Reconfigure-of-active scenario: mapping was already finalized
           // before this save started, and (per the real bug) STAYS true
           // after saveApp()'s own probe() re-fetch, since nothing has
@@ -357,7 +358,7 @@ describe("DiscordSetupWizard: already-active state, no identity for this session
     mockApi.mockImplementation((path: string) => {
       if (path === "/api/settings") {
         return Promise.resolve({
-          serverConfig: { DISCORD_OAUTH_CLIENT_ID: "123456789012345678" },
+          serverConfig: { DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID },
           config: { discordOAuthAppConfigured: true, discordOAuthConfigured: true },
         } as never);
       }
@@ -572,7 +573,7 @@ describe("DiscordSetupWizard: role/MFA pre-fill on the map step (§4.3)", () => 
       if (path === "/api/settings") {
         return Promise.resolve({
           serverConfig: {
-            DISCORD_OAUTH_CLIENT_ID: "123456789012345678",
+            DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID,
             DISCORD_CONSOLE_ADMIN_ROLE_IDS: "111111111111111111",
             DISCORD_CONSOLE_MODERATOR_ROLE_IDS: "",
             DISCORD_CONSOLE_PLAYER_ROLE_IDS: "222222222222222222",
@@ -605,7 +606,7 @@ describe("DiscordSetupWizard: role/MFA pre-fill on the map step (§4.3)", () => 
     mockApi.mockImplementation((path: string) => {
       if (path === "/api/settings") {
         return Promise.resolve({
-          serverConfig: { DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_CONSOLE_ADMIN_ROLE_IDS: "111111111111111111", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "" },
+          serverConfig: { DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID, DISCORD_CONSOLE_ADMIN_ROLE_IDS: "111111111111111111", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "" },
           config: { discordOAuthAppConfigured: true },
         } as never);
       }

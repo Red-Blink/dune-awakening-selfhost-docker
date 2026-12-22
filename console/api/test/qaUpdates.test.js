@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createQaUpdates, readQaChannel } from "../src/services/qaUpdates.js";
 import { createAuth } from "../src/auth.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 const SHA = "a".repeat(40);
 
@@ -14,7 +15,7 @@ test("QA authorization stays pending until the broker approves the Discord role"
   const fetchImpl = async (url) => {
     if (String(url).endsWith("/device")) return response({ requestId: "request_1234567890123456", token: "t".repeat(48), authorizeUrl: "https://dunedocker.app/api/v1/qa/authorize?request=test" });
     if (String(url).endsWith("/session")) return response(approved
-      ? { status: "authorized", expiresAt: "2099-01-01T00:00:00Z", user: { id: "123456789012345678", username: "Tester", role: "Core Contributor" } }
+      ? { status: "authorized", expiresAt: "2099-01-01T00:00:00Z", user: { id: SYNTHETIC_DISCORD_ID, username: "Tester", role: "Core Contributor" } }
       : { status: "pending" });
     if (String(url).endsWith("/build")) return response({ sha: SHA, ready: true, status: "Checks Passed", commitsAheadOfRelease: 2, commitUrl: `https://github.com/example/repo/commit/${SHA}` });
     throw new Error(`Unexpected URL: ${url}`);
