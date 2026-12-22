@@ -8537,7 +8537,7 @@
     "Add one to get notified in Discord or in your own tools.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 238,
+        "line": 240,
         "nearby": [
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
           "No webhooks configured yet.",
@@ -8667,7 +8667,7 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 362,
+        "line": 364,
         "nearby": [
           "Send Test",
           "Remove",
@@ -9015,7 +9015,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 281,
+        "line": 283,
         "nearby": [
           "Generic JSON",
           "Webhook URL",
@@ -10316,7 +10316,7 @@
     "Always": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 24,
+        "line": 26,
         "nearby": [
           "Never",
           "On failures",
@@ -11424,7 +11424,7 @@
     "At least 16 characters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 283,
+        "line": 285,
         "nearby": [
           "Signing secret (optional)",
           "Saved. Leave empty to keep it.",
@@ -12158,7 +12158,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 23,
+        "line": 25,
         "nearby": [
           "Services",
           "Manual",
@@ -13782,7 +13782,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 22,
+        "line": 24,
         "nearby": [
           "Maps",
           "Services"
@@ -20125,7 +20125,7 @@
     "Connection": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 263,
+        "line": 265,
         "nearby": [
           "Generic JSON",
           "Enabled",
@@ -20134,7 +20134,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 264,
+        "line": 266,
         "nearby": [
           "Enabled",
           "Name",
@@ -20383,7 +20383,7 @@
     "Console update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 339,
+        "line": 341,
         "nearby": [
           "Updates",
           "Game update available",
@@ -21459,7 +21459,7 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 223,
+        "line": 225,
         "nearby": [
           "Event",
           "Other",
@@ -23068,7 +23068,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 29,
+        "line": 31,
         "nearby": [
           "Dungeon",
           "Story",
@@ -25615,7 +25615,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 256,
+        "line": 258,
         "nearby": [
           "event",
           "events",
@@ -25625,7 +25625,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 273,
+        "line": 275,
         "nearby": [
           "Name",
           "Type",
@@ -25916,7 +25916,7 @@
     "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 291,
+        "line": 293,
         "nearby": [
           "At least 16 characters",
           "Remove signing secret",
@@ -26937,7 +26937,7 @@
     "Dungeon": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 30,
         "nearby": [
           "Always",
           "Landsraad",
@@ -28689,7 +28689,7 @@
     "event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 254,
+        "line": 256,
         "nearby": [
           "Add one to get notified in Discord or in your own tools.",
           "Webhook",
@@ -28701,7 +28701,7 @@
     "Event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 31,
+        "line": 33,
         "nearby": [
           "Social Hub",
           "Overland",
@@ -28724,7 +28724,7 @@
     "events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 254,
+        "line": 256,
         "nearby": [
           "Webhook",
           "event",
@@ -28736,7 +28736,7 @@
     "Events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 307,
+        "line": 309,
         "nearby": [
           "Mention role (ID, optional)",
           "Mention the role",
@@ -28745,7 +28745,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 308,
+        "line": 310,
         "nearby": [
           "Mention the role",
           "Server restarts",
@@ -31906,7 +31906,7 @@
     "Game update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 338,
+        "line": 340,
         "nearby": [
           "Pick at least one map type and one trigger, or no map message is sent.",
           "Updates",
@@ -32266,7 +32266,7 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 256,
+        "line": 258,
         "nearby": [
           "events",
           "Discord",
@@ -32276,7 +32276,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 273,
+        "line": 275,
         "nearby": [
           "Type",
           "Discord",
@@ -37170,7 +37170,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 30,
         "nearby": [
           "On failures",
           "Always",
@@ -39419,7 +39419,7 @@
     "Loading webhooks...": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 224,
+        "line": 226,
         "nearby": [
           "Other",
           "Could not load webhook settings:",
@@ -40121,7 +40121,7 @@
     "Manual": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 23,
+        "line": 25,
         "nearby": [
           "Maps",
           "Services",
@@ -40458,7 +40458,7 @@
     "Map instances": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 322,
+        "line": 324,
         "nearby": [
           "Only failed restarts",
           "Pick at least one scope and one trigger, or no restart is sent.",
@@ -40539,7 +40539,7 @@
     "Map started": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 324,
+        "line": 326,
         "nearby": [
           "Pick at least one scope and one trigger, or no restart is sent.",
           "Map instances",
@@ -40563,7 +40563,7 @@
     "Map stopped": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 325,
+        "line": 327,
         "nearby": [
           "Map instances",
           "Map started",
@@ -40575,7 +40575,7 @@
     "Map types": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 328,
+        "line": 330,
         "nearby": [
           "Map started",
           "Map stopped",
@@ -40702,7 +40702,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 22,
+        "line": 24,
         "nearby": [
           "Battlegroup",
           "Services",
@@ -41456,7 +41456,7 @@
     "Mention role (ID, optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 291,
+        "line": 293,
         "nearby": [
           "Remove signing secret",
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
@@ -41468,7 +41468,7 @@
     "Mention the role": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 296,
+        "line": 298,
         "nearby": [
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
           "Mention role (ID, optional)",
@@ -42084,7 +42084,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 266,
+        "line": 268,
         "nearby": [
           "Connection",
           "Type",
@@ -42544,7 +42544,7 @@
     "Never": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 24,
+        "line": 26,
         "nearby": [
           "Manual",
           "Automatic",
@@ -43974,7 +43974,7 @@
     "No message sent since the Console started.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 348,
+        "line": 350,
         "nearby": [
           "Game update available",
           "Console update available",
@@ -44904,7 +44904,7 @@
     "No webhooks configured yet.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 237,
+        "line": 239,
         "nearby": [
           "Loading webhooks...",
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
@@ -46406,7 +46406,7 @@
     "On failures": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 24,
+        "line": 26,
         "nearby": [
           "Automatic",
           "Never",
@@ -46626,7 +46626,7 @@
     "Only failed restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 317,
+        "line": 319,
         "nearby": [
           "Scope",
           "Trigger",
@@ -47287,7 +47287,7 @@
     "Other": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 31,
+        "line": 33,
         "nearby": [
           "Overland",
           "Event",
@@ -47378,7 +47378,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 30,
+        "line": 32,
         "nearby": [
           "Polar Sink",
           "Social Hub",
@@ -49142,7 +49142,7 @@
     "Pick at least one map type and one trigger, or no map message is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 332,
+        "line": 334,
         "nearby": [
           "Map types",
           "Trigger",
@@ -49154,7 +49154,7 @@
     "Pick at least one scope and one trigger, or no restart is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 318,
+        "line": 320,
         "nearby": [
           "Trigger",
           "Only failed restarts",
@@ -50130,7 +50130,7 @@
     "Polar Sink": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 29,
+        "line": 31,
         "nearby": [
           "Story",
           "Deep Desert",
@@ -50349,7 +50349,7 @@
     "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 233,
+        "line": 235,
         "nearby": [
           "Could not load webhook settings:",
           "Loading webhooks...",
@@ -54482,7 +54482,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 353,
+        "line": 355,
         "nearby": [
           "Save your changes first.",
           "Send Test",
@@ -54765,7 +54765,7 @@
     "Remove signing secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 287,
+        "line": 289,
         "nearby": [
           "Saved. Leave empty to keep it.",
           "At least 16 characters",
@@ -59786,7 +59786,7 @@
     "Save this webhook to send a test.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 348,
+        "line": 350,
         "nearby": [
           "Console update available",
           "No message sent since the Console started.",
@@ -59846,7 +59846,7 @@
     "Save Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 372,
+        "line": 374,
         "nearby": [
           "Unsaved changes",
           "Saving..."
@@ -59856,7 +59856,7 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 350,
+        "line": 352,
         "nearby": [
           "No message sent since the Console started.",
           "Save this webhook to send a test.",
@@ -59998,7 +59998,7 @@
     "Saved. Leave empty to keep it.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 283,
+        "line": 285,
         "nearby": [
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
           "Signing secret (optional)",
@@ -60503,7 +60503,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 372,
+        "line": 374,
         "nearby": [
           "Update check interval (minutes)",
           "Unsaved changes",
@@ -60987,7 +60987,7 @@
     "Scope": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 313,
+        "line": 315,
         "nearby": [
           "Server restarts",
           "Server restart",
@@ -62582,7 +62582,7 @@
     "Send Test": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 351,
+        "line": 353,
         "nearby": [
           "Save this webhook to send a test.",
           "Save your changes first.",
@@ -63050,7 +63050,7 @@
     "Server restart": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 311,
+        "line": 313,
         "nearby": [
           "Events",
           "Server restarts",
@@ -63062,7 +63062,7 @@
     "Server restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 310,
+        "line": 312,
         "nearby": [
           "Events",
           "Server restart",
@@ -63372,7 +63372,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 22,
+        "line": 24,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -64872,7 +64872,7 @@
     "Signing secret (optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 281,
+        "line": 283,
         "nearby": [
           "Webhook URL",
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
@@ -65284,7 +65284,7 @@
     "Social Hub": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 30,
+        "line": 32,
         "nearby": [
           "Deep Desert",
           "Polar Sink",
@@ -67023,7 +67023,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 30,
         "nearby": [
           "Landsraad",
           "Dungeon",
@@ -72160,7 +72160,7 @@
     "Trigger": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 315,
+        "line": 317,
         "nearby": [
           "Server restart",
           "Scope",
@@ -72170,7 +72170,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 330,
+        "line": 332,
         "nearby": [
           "Map stopped",
           "Map types",
@@ -72561,7 +72561,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 270,
+        "line": 272,
         "nearby": [
           "Connection",
           "Name",
@@ -73575,7 +73575,7 @@
     "Unsaved changes": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 371,
+        "line": 373,
         "nearby": [
           "Add Webhook",
           "Update check interval (minutes)",
@@ -73899,7 +73899,7 @@
     "Update check interval (minutes)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 366,
+        "line": 368,
         "nearby": [
           "Remove",
           "Add Webhook",
@@ -74132,7 +74132,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 336,
+        "line": 338,
         "nearby": [
           "Trigger",
           "Pick at least one map type and one trigger, or no map message is sent.",
@@ -76264,7 +76264,7 @@
     "Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 253,
+        "line": 255,
         "nearby": [
           "No webhooks configured yet.",
           "Add one to get notified in Discord or in your own tools.",
@@ -76276,7 +76276,7 @@
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 276,
+        "line": 278,
         "nearby": [
           "Discord",
           "Generic JSON",

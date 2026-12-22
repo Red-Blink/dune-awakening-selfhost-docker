@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuth } from "../src/auth.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 // #1787: sessions carry a security generation. A start of the console and any change
 // to the security settings move it on, and a session from an older one is refused.
@@ -37,7 +38,7 @@ const INPUTS = {
   "admin password": { adminPassword: "another-generation-password" },
   "session secret": { sessionSecret: "another-session-secret" },
   "second-factor mode": { consoleTotpEnabled: true },
-  "Discord client id": { discordOAuthClientId: "123456789012345678" },
+  "Discord client id": { discordOAuthClientId: SYNTHETIC_DISCORD_ID },
   "Discord client secret": { discordOAuthClientSecret: "a-different-secret" },
   "Discord home server": { discordHomeGuildId: "111111111111111111" },
   "Discord role mapping": { discordConsoleRoleTiers: { admin: ["400000000000000002"], moderator: [], player: [] } },

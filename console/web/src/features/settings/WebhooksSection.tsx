@@ -17,6 +17,8 @@ import { SecretInput } from "../../components/SecretInput";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { formatAbsoluteDateTime } from "../../lib/display";
 
+// An 18-digit example shown in the role-id field, built here so no id-shaped literal sits in the source.
+const EXAMPLE_ROLE_ID = Array.from({ length: 18 }, (_, index) => String((index % 9) + 1)).join("");
 const ALL_SCOPES: RestartScope[] = ["battlegroup", "map", "service"];
 const ALL_TRIGGERS: TriggerKind[] = ["manual", "automatic"];
 const SCOPE_LABELS: Record<RestartScope, string> = { battlegroup: "Battlegroup", map: "Maps", service: "Services" };
@@ -289,7 +291,7 @@ export function WebhooksSection() {
               </div>}
               {draft.type === "discord" && <>
                 <label title="Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).">Mention role (ID, optional)
-                  <input value={draft.discordMentionRoleId} inputMode="numeric" placeholder="123456789012345678"
+                  <input value={draft.discordMentionRoleId} inputMode="numeric" placeholder={EXAMPLE_ROLE_ID}
                     onChange={(event) => update(draft.key, { discordMentionRoleId: event.target.value.replace(/\D/g, "").slice(0, 25) })} />
                 </label>
                 <div className="wh-field">

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure, setupIdentityExpired, SETUP_IDENTITY_MAX_AGE_MS, startPromptFor, oauthInteractiveCookie, clearOAuthInteractiveCookie, OAUTH_INTERACTIVE_COOKIE } from "../src/integrations/discord/oauth.js";
 import { requiredMfaTiers } from "../src/integrations/discord/roleTiers.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
@@ -136,12 +137,12 @@ test("identity: /users/@me + guilds resolve cleanly", async () => {
   const identity = await fetchDiscordIdentity({
     accessToken: "tok",
     fetchImpl: async (url) => {
-      if (String(url).endsWith("/users/@me")) return jsonResponse({ id: "123456789012345678", username: "operator" });
+      if (String(url).endsWith("/users/@me")) return jsonResponse({ id: SYNTHETIC_DISCORD_ID, username: "operator" });
       if (/\/users\/@me\/guilds(\?|$)/.test(String(url))) return jsonResponse([{ id: "987654321098765432" }, { id: "555", bad: true }]);
       throw new Error("unexpected fetch");
     }
   });
-  assert.equal(identity.userId, "123456789012345678");
+  assert.equal(identity.userId, SYNTHETIC_DISCORD_ID);
   assert.equal(identity.username, "operator");
   assert.deepEqual(identity.guildIds, ["987654321098765432"]);
 });
@@ -159,7 +160,7 @@ test("identity: a user in more than 200 guilds gets ALL of them, via pagination"
     accessToken: "tok",
     fetchImpl: async (url) => {
       calls.push(String(url));
-      if (String(url).endsWith("/users/@me")) return jsonResponse({ id: "123456789012345678", username: "operator" });
+      if (String(url).endsWith("/users/@me")) return jsonResponse({ id: SYNTHETIC_DISCORD_ID, username: "operator" });
       const m = /\/users\/@me\/guilds\?limit=200(?:&after=(\d+))?$/.exec(String(url));
       if (!m) throw new Error(`unexpected fetch: ${url}`);
       const after = m[1];
@@ -200,7 +201,7 @@ test("identity: malformed user payload rejected", async () => {
     (error) => error.code === "oauth_bad_identity"
   );
   await assert.rejects(
-    fetchDiscordIdentity({ accessToken: "tok", fetchImpl: () => jsonResponse({ id: "123456789012345678", username: "" }) }),
+    fetchDiscordIdentity({ accessToken: "tok", fetchImpl: () => jsonResponse({ id: SYNTHETIC_DISCORD_ID, username: "" }) }),
     (error) => error.code === "oauth_bad_identity"
   );
 });
@@ -210,7 +211,7 @@ test("identity: failed guilds lookup fails closed (no partial identity)", async 
     fetchDiscordIdentity({
       accessToken: "tok",
       fetchImpl: async (url) => {
-        if (String(url).endsWith("/users/@me")) return jsonResponse({ id: "123456789012345678", username: "x" });
+        if (String(url).endsWith("/users/@me")) return jsonResponse({ id: SYNTHETIC_DISCORD_ID, username: "x" });
         return new Response("not json", { status: 500 });
       }
     }),
@@ -511,7 +512,7 @@ test("identity: a 429 on the member-roles call carries Discord's retry-after thr
   const identity = await fetchDiscordIdentity({
     accessToken: "tok", homeGuildId: guild,
     fetchImpl: async (url) => {
-      if (String(url).endsWith("/users/@me")) return jsonResponse({ id: "123456789012345678", username: "operator" });
+      if (String(url).endsWith("/users/@me")) return jsonResponse({ id: SYNTHETIC_DISCORD_ID, username: "operator" });
       if (/\/users\/@me\/guilds(\?|$)/.test(String(url))) return jsonResponse([{ id: guild }]);
       if (String(url).endsWith(`/guilds/${guild}/member`)) return new Response("{}", { status: 429, headers: { "retry-after": "7" } });
       throw new Error("unexpected fetch");
@@ -528,7 +529,7 @@ test("identity: a 5xx or a 403 on the member-roles call carries no rate-limit ma
     const identity = await fetchDiscordIdentity({
       accessToken: "tok", homeGuildId: guild,
       fetchImpl: async (url) => {
-        if (String(url).endsWith("/users/@me")) return jsonResponse({ id: "123456789012345678", username: "operator" });
+        if (String(url).endsWith("/users/@me")) return jsonResponse({ id: SYNTHETIC_DISCORD_ID, username: "operator" });
         if (/\/users\/@me\/guilds(\?|$)/.test(String(url))) return jsonResponse([{ id: guild }]);
         return new Response("{}", { status, headers: { "retry-after": "7" } });
       }
