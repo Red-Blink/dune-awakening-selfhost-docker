@@ -64,19 +64,22 @@ console_container_facts() {
 
 console_other_containers() {
   local live="$1" port="${2:-}" live_project="${3:-}" name state image info id policy autorm role svc tok cport suffix match listing
-  local cproj cnet cpub lfacts lproj lnet compete rollbackname
-  # The live container's own project and network mode, when it exists.
-  lproj="$live_project"; lnet=""
-  if lfacts="$(console_container_facts "$live")"; then
-    IFS='|' read -r _ _ _ _ _ lproj lnet _ <<<"$lfacts"
-    [ -n "$lproj" ] || lproj="$live_project"
-  fi
+  local cproj cnet cpub lfacts lproj lnet lready=0 compete rollbackname
   listing="$(docker ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)" || return 2
   while IFS='|' read -r name state image; do
     [ -n "$name" ] && [ "$name" != "$live" ] || continue
     case "$name" in
       dune-console-self-update-*|dune-console-reload-*|dune-web-self-update-*) continue ;;
     esac
+    # The live container's own project and network mode, when it exists (read once, and only
+    # when there is another container to judge: a plain status with none inspects nothing).
+    if [ "$lready" = 0 ]; then
+      lready=1; lproj="$live_project"; lnet=""
+      if lfacts="$(console_container_facts "$live")"; then
+        IFS='|' read -r _ _ _ _ _ lproj lnet _ <<<"$lfacts"
+        [ -n "$lproj" ] || lproj="$live_project"
+      fi
+    fi
     # The scalar facts come from one inspect; the environment from another, one entry
     # per line, so a value that holds spaces can never read as an entry of its own.
     if ! info="$(console_container_facts "$name")"; then
