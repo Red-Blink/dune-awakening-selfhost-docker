@@ -1035,7 +1035,10 @@ async function handleApi(req, res) {
     // it -- keys are pinned to the cached path, leaving the forced refresh to
     // the browser session that is actually sitting in front of the console.
     const fresh = body.fresh === true && !req.authSession?.apiKeyId;
-    return task(req, res, "updates", "updateCheck", { fresh });
+    // Repair is a service-changing operation, permitted only to an interactive
+    // session with update repair authority. Cached/background checks never repair.
+    const repairDns = fresh && evaluate(req.authSession, "updates:fix");
+    return task(req, res, "updates", "updateCheck", { fresh, repairDns });
   }
   if (path === "/api/updates/apply-game" && req.method === "POST") return task(req, res, "updates", "updateApply", {});
   if (path === "/api/updates/fix-steamcmd" && req.method === "POST") return task(req, res, "updates", "updateFixSteamcmd", {});
