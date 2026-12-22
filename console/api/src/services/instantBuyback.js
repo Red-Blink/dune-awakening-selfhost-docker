@@ -10,7 +10,7 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { BUYBACK_PREPARE_BOT_SQL, BUYBACK_SETTLE_ORDER_SQL, normalizeExchangeId } from "../addonJobs.js";
+import { BUYBACK_ORDER_GRADE_SQL, BUYBACK_PREPARE_BOT_SQL, BUYBACK_SETTLE_ORDER_SQL, normalizeExchangeId, sqlLiteral } from "../addonJobs.js";
 import { createListedMarketUnitPrice, loadMarketSeedPlan, readSeedSchedule } from "../addonSeedJob.js";
 import { itemImagePath, listCatalogItems } from "../adminCatalog.js";
 import { audit } from "../audit.js";
@@ -48,7 +48,6 @@ export function readInstantBuybackState(config) {
   return {
     day: String(raw.day || ""),
     spentToday: whole(raw.spentToday),
-    unitsToday: whole(raw.unitsToday),
     purchasesToday: Number.isSafeInteger(raw.purchasesToday) ? raw.purchasesToday : 0,
     lastError: String(raw.lastError || ""),
     lastErrorAt: String(raw.lastErrorAt || ""),
@@ -57,14 +56,8 @@ export function readInstantBuybackState(config) {
 }
 
 function forDay(state, day) {
-  return state.day === day ? state : { ...state, day, spentToday: "0", unitsToday: "0", purchasesToday: 0 };
+  return state.day === day ? state : { ...state, day, spentToday: "0", purchasesToday: 0 };
 }
-
-function sqlLiteral(value) {
-  return "'" + String(value).replaceAll("'", "''") + "'";
-}
-
-const GRADE_SQL = "LEAST(GREATEST(COALESCE(o.quality_level, 0), COALESCE(i.quality_level, 0), 0), 5)";
 
 // How many units a listing really holds. A partial sale lowers items.stack_size
 // but leaves initial_stack_size as it was, and it raises the order's revision.
@@ -89,7 +82,7 @@ function matchSql(items, exchangeId, budget) {
     JOIN dune.items i ON i.id = o.item_id
     WHERE o.exchange_id = ${id}
       AND COALESCE(o.is_npc_order, FALSE) = FALSE
-      AND ${GRADE_SQL} = p.quality_level
+      AND ${BUYBACK_ORDER_GRADE_SQL} = p.quality_level
       AND o.item_price > 0 AND o.item_price <= p.max_unit_price
       AND (${STACK_SQL}) > 0${budget === null ? "" : `
       AND o.item_price::numeric * (${STACK_SQL}) <= ${BigInt(budget)}`}`;
@@ -109,7 +102,7 @@ DECLARE
 BEGIN
 ${BUYBACK_PREPARE_BOT_SQL}    FOR rec IN
         SELECT o.id AS order_id, o.exchange_id, o.access_point_id, o.owner_id AS seller_actor_id, o.template_id, o.item_price, o.item_id,
-               ${GRADE_SQL} AS quality_level, ${STACK_SQL} AS actual_stack
+               ${BUYBACK_ORDER_GRADE_SQL} AS quality_level, ${STACK_SQL} AS actual_stack
         ${matchSql(items, exchangeId, budget)}
           AND o.owner_id IS DISTINCT FROM v_owner_id
         ORDER BY o.id ASC
@@ -138,18 +131,12 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
   let cached = null;
   let state = null;
 
-  // The list the runner buys from, with vendor prices applied. A saved change
-  // takes effect on the next tick because it changes the file.
+  // A saved change takes effect on the next tick because it changes the file.
   function currentPlan(at) {
     const stamp = fileStamp(instantBuybackPath(config));
     if (cached && cached.stamp === stamp && at - cached.at < PLAN_REFRESH_MS && at >= cached.at) return cached;
     const settings = readInstantBuyback(config);
-    const active = activeInstantBuybackItems(config);
-    const vendorCaps = active.length ? readMarketVendorCaps(config.repoRoot) : new Map();
-    const items = active
-      .map((item) => ({ ...item, price: Math.min(item.price, vendorCaps.get(instantBuybackKey(item.templateId, item.qualityLevel)) ?? Infinity) }))
-      .filter((item) => item.price > 0);
-    cached = { stamp, at, exchangeId: settings.exchangeId, dailyLimit: settings.dailyLimit, items };
+    cached = { stamp, at, exchangeId: settings.exchangeId, dailyLimit: settings.dailyLimit, items: activeInstantBuybackItems(config) };
     return cached;
   }
 
@@ -215,10 +202,7 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
       state = {
         ...state,
         spentToday: String(BigInt(state.spentToday) + solari),
-        unitsToday: String(BigInt(state.unitsToday) + units),
         purchasesToday: state.purchasesToday + bought.length,
-        lastError: "",
-        lastErrorAt: "",
         recent: [...bought.reverse(), ...state.recent].slice(0, RECENT_LIMIT)
       };
       persist();
@@ -249,22 +233,34 @@ export function listInstantBuybackCatalog(repoRoot, { q = "" } = {}) {
     .filter((item) => !blocked.has(item.id));
 }
 
-// Everything the tab shows. The bot's own sell price is only a hint for the
-// price warnings, so a damaged seed plan must not close the tab.
-export function instantBuybackView(config, { now = Date.now() } = {}) {
-  const settings = readInstantBuyback(config);
-  const metadata = adminItemMetadata();
-  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
-  const vendorCaps = readMarketVendorCaps(config.repoRoot);
-  const botPrices = new Map();
+// What the bot sells each item for: only a hint for the price warnings, so a
+// damaged seed plan must not close the tab and a price may be 30 seconds old.
+// The open tab asks every few seconds, and the seed plan is large.
+let botPriceCache = null;
+
+function botSellPrices(config, now) {
+  const age = now - (botPriceCache?.at ?? 0);
+  if (botPriceCache?.repoRoot === config.repoRoot && age >= 0 && age < PLAN_REFRESH_MS) return botPriceCache.prices;
+  const prices = new Map();
   try {
     const plan = mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan(config), readMarketItemOverrides(config.repoRoot), readExcludedTemplateIds(config));
     const unitPrice = createListedMarketUnitPrice(plan, readSeedSchedule(config));
     for (const row of plan.rows) {
       const key = instantBuybackKey(row.templateId, row.qualityLevel);
-      botPrices.set(key, Math.min(botPrices.get(key) ?? Infinity, unitPrice(row)));
+      prices.set(key, Math.min(prices.get(key) ?? Infinity, unitPrice(row)));
     }
   } catch { /* no price hints */ }
+  botPriceCache = { repoRoot: config.repoRoot, at: now, prices };
+  return prices;
+}
+
+// Everything the tab shows.
+export function instantBuybackView(config, { now = Date.now() } = {}) {
+  const settings = readInstantBuyback(config);
+  const metadata = adminItemMetadata();
+  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
+  const vendorCaps = readMarketVendorCaps(config.repoRoot);
+  const botPrices = botSellPrices(config, now);
   const state = forDay(readInstantBuybackState(config), utcDay(now));
   const nameOf = (templateId) => metadata.get(templateId)?.name || templateId;
   return {
@@ -286,7 +282,7 @@ export function instantBuybackView(config, { now = Date.now() } = {}) {
         botPrice: botPrices.get(item.templateId === "ProcessedIce" ? instantBuybackKey("GlacialIce", 0) : key) ?? null
       };
     }),
-    today: { spent: state.spentToday, units: state.unitsToday, purchases: state.purchasesToday },
+    today: { spent: state.spentToday, purchases: state.purchasesToday },
     lastError: state.lastError,
     lastErrorAt: state.lastErrorAt,
     recent: state.recent.map(({ sellerActorId: _seller, ...entry }) => ({ ...entry, displayName: nameOf(entry.templateId) }))

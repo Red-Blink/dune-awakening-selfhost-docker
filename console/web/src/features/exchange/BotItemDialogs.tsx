@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { marketBotItemsApi, type MarketBotItemRow, type MarketCatalogPickItem } from "../../api/marketBotItems";
 import { GamePicture } from "../../components/common/GamePicture";
@@ -21,7 +21,6 @@ function MarketDialog({ title, onClose, actions, children }: { title: string; on
 }
 
 type PickerSearch = (params: { q: string; category: string }) => Promise<{ rows: MarketCatalogPickItem[] }>;
-const searchBotItems: PickerSearch = (params) => marketBotItemsApi.catalog(params);
 
 export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item", note = "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.", search }: {
   onClose: () => void;
@@ -29,7 +28,7 @@ export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item
   taken: Set<string>;
   title?: string;
   note?: string;
-  // Searches by name only, so the category choice is hidden.
+  // Searches by name only, so the category choice is hidden. Must keep its identity between renders.
   search?: PickerSearch;
 }) {
   const [q, setQ] = useState("");
@@ -38,13 +37,12 @@ export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item
   const [rows, setRows] = useState<MarketCatalogPickItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const searchRef = useRef(search ?? searchBotItems);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     const timer = window.setTimeout(() => {
-      searchRef.current({ q, category })
+      (search ?? marketBotItemsApi.catalog)({ q, category })
         .then((result) => {
           if (cancelled) return;
           const next = result.rows || [];
@@ -57,7 +55,7 @@ export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 200);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [q, category]);
+  }, [q, category, search]);
 
   return <MarketDialog title={title} onClose={onClose} actions={<button type="button" onClick={onClose}>Close</button>}>
     <p>{note}</p>

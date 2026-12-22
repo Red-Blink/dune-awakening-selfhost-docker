@@ -41,7 +41,7 @@ export type InstantBuybackView = {
   dailyLimit: number;
   revision: string;
   items: InstantBuybackRow[];
-  today: { spent: string; units: string; purchases: number };
+  today: { spent: string; purchases: number };
   lastError: string;
   lastErrorAt: string;
   recent: InstantBuybackPurchase[];

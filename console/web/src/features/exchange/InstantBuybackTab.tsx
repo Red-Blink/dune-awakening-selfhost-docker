@@ -7,7 +7,7 @@ import type { MarketCatalogPickItem } from "../../api/marketBotItems";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { ItemPickerDialog } from "./BotItemDialogs";
 import { NumberField, Switch } from "./BotItemsTab";
-import { PRICE_MAX } from "./botItemDrafts";
+import { PRICE_MAX, rowKey } from "./botItemDrafts";
 import { exchangeDisplayLabel } from "./display";
 import { errorText, formatCount, formatWhole, gradeLabel, timeSince } from "./format";
 import { MarketEmpty, MarketItem } from "./MarketTableParts";
@@ -16,7 +16,7 @@ const REFRESH_MS = 5_000;
 const GRADES = [0, 1, 2, 3, 4, 5];
 const LIMIT_MAX = 999_999_999_999;
 
-type Draft = Pick<InstantBuybackView, "enabled" | "exchangeId" | "dailyLimit" | "items">;
+type Draft = Pick<InstantBuybackView, "enabled" | "exchangeId" | "dailyLimit" | "items" | "revision">;
 
 type Props = {
   onError: (text: string) => void;
@@ -28,9 +28,9 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void;
 };
 
-const keyOf = (row: { templateId: string; qualityLevel: number }) => `${row.templateId}\0${row.qualityLevel}`;
+const searchCatalog = ({ q }: { q: string }) => instantBuybackApi.catalog(q);
 
-function settingsOf({ enabled, exchangeId, dailyLimit, items }: Draft) {
+function settingsOf({ enabled, exchangeId, dailyLimit, items }: Omit<Draft, "revision">) {
   return { enabled, exchangeId, dailyLimit, items: items.map(({ templateId, qualityLevel, price, enabled: on }) => ({ templateId, qualityLevel, price, enabled: on })) };
 }
 
@@ -50,6 +50,8 @@ function PriceNote({ row }: { row: InstantBuybackRow }) {
 export function InstantBuybackTab({ onError, confirmAction, canWrite, active, defaultExchangeId = "", onDirtyChange }: Props) {
   const [view, setView] = useState<InstantBuybackView | null>(null);
   // Null while nothing is being edited, so a refresh shows the saved settings.
+  // It keeps the revision the edit started from, so a change made elsewhere in
+  // the meantime is refused instead of overwritten.
   const [draft, setDraft] = useState<Draft | null>(null);
   const [exchanges, setExchanges] = useState<MarketExchange[]>([]);
   const [failed, setFailed] = useState(false);
@@ -87,10 +89,6 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // The revision belongs to the settings the edit started from, so a change
-  // made elsewhere in the meantime is refused instead of overwritten.
-  const revision = useRef("");
-
   if (!view) {
     return failed
       ? <MarketEmpty title="Instant Buyback Could Not Be Loaded" text="Your account may not have access to the Market Bot, or the server did not answer." action={<button type="button" onClick={() => void load()}>Try Again</button>} />
@@ -100,10 +98,9 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
   const current: Draft = draft && dirty ? draft : view;
   const exchangeId = current.exchangeId || defaultExchangeId;
   const locked = !canWrite || saving;
-  const savedPrices = new Map(view.items.map((row) => [keyOf(row), row.price]));
+  const savedPrices = new Map(view.items.map((row) => [rowKey(row), row.price]));
 
   function edit(patch: Partial<Draft>) {
-    if (!dirty) revision.current = view!.revision;
     setDraft({ ...current, ...patch });
   }
   const editRow = (row: InstantBuybackRow, patch: Partial<InstantBuybackRow>) => edit({ items: current.items.map((item) => item === row ? { ...item, ...patch } : item) });
@@ -127,7 +124,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     onError("");
     request.current += 1;
     try {
-      const saved = await instantBuybackApi.save({ revision: revision.current, ...next });
+      const saved = await instantBuybackApi.save({ revision: current.revision, ...next });
       request.current += 1;
       setView(saved);
       setDraft(null);
@@ -187,7 +184,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
             <td><select aria-label={`Grade of ${row.displayName}`} value={row.qualityLevel} disabled={locked} onChange={(event) => editRow(row, { qualityLevel: Number(event.target.value), vendorCap: null, botPrice: null })}>
               {GRADES.map((grade) => <option key={grade} value={grade} disabled={grade !== row.qualityLevel && used.has(grade)}>{gradeLabel(grade)}</option>)}
             </select></td>
-            <td className="market-number"><NumberField label={`${name} Maximum Price`} value={row.price} max={PRICE_MAX} changed={savedPrices.get(keyOf(row)) !== row.price} disabled={locked} onCommit={(price) => editRow(row, { price })} /><PriceNote row={row} /></td>
+            <td className="market-number"><NumberField label={`${name} Maximum Price`} value={row.price} max={PRICE_MAX} changed={savedPrices.get(rowKey(row)) !== row.price} disabled={locked} onCommit={(price) => editRow(row, { price })} /><PriceNote row={row} /></td>
             <td className="market-sell"><Switch label={`Buy ${name}`} state={row.enabled} disabled={locked || row.blocked && !row.enabled} onToggle={() => editRow(row, { enabled: !row.enabled })} /></td>
             {canWrite && <td className="market-number"><button type="button" disabled={saving} aria-label={`Remove ${name}`} onClick={() => edit({ items: current.items.filter((item) => item !== row) })}>Remove</button></td>}
           </tr>;
@@ -213,7 +210,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
         <button type="button" className="primary" disabled={saving || current.enabled && !exchangeId} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
       </div>
     </div>}
-    {picking && <ItemPickerDialog title="Add Instant Buyback Item" note="Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable." search={({ q }) => instantBuybackApi.catalog(q)}
+    {picking && <ItemPickerDialog title="Add Instant Buyback Item" note="Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable." search={searchCatalog}
       onClose={() => setPicking(false)} onPick={add} taken={new Set(current.items.map((row) => row.templateId).filter((id) => gradesOf(id).size === GRADES.length))} />}
   </fieldset>;
 }

@@ -9,7 +9,7 @@ vi.mock("../../api/instantBuyback", () => ({ instantBuybackApi: { get: mocks.get
 vi.mock("../../api/marketBot", () => ({ marketBotApi: { exchanges: mocks.exchanges } }));
 
 const row = (patch: Partial<InstantBuybackRow> = {}): InstantBuybackRow => ({ templateId: "SteelBar", displayName: "Steel Ingot", category: "resources", icon: null, qualityLevel: 0, price: 100, enabled: true, blocked: false, vendorCap: null, botPrice: null, ...patch });
-const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 0, revision: "r1", items: [row()], today: { spent: "0", units: "0", purchases: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
+const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 0, revision: "r1", items: [row()], today: { spent: "0", purchases: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
 
 function show(props: Partial<Parameters<typeof InstantBuybackTab>[0]> = {}) {
   const onError = vi.fn();
@@ -74,7 +74,7 @@ describe("InstantBuybackTab", () => {
   });
 
   it("shows purchases and locks every control without write access", async () => {
-    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", dailyLimit: 500, today: { spent: "500", units: "5", purchases: 1 }, recent: [{ at: new Date().toISOString(), orderId: "9", templateId: "SteelBar", displayName: "Steel Ingot", qualityLevel: 0, units: "5", unitPrice: "100", total: "500" }] }));
+    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", dailyLimit: 500, today: { spent: "500", purchases: 1 }, recent: [{ at: new Date().toISOString(), orderId: "9", templateId: "SteelBar", displayName: "Steel Ingot", qualityLevel: 0, units: "5", unitPrice: "100", total: "500" }] }));
     show({ canWrite: false });
     expect(await screen.findByText("Daily limit reached")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Recent Instant Purchases" })).getByText("Steel Ingot")).toBeTruthy();

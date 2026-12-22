@@ -10,15 +10,15 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { normalizeExchangeId } from "../addonSeedJob.js";
 import { catalogItemIds } from "../adminCatalog.js";
 import { validateTemplateId } from "../duneDb/presentation.js";
 import { writeJsonAtomic } from "../jsonStore.js";
-import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readInstantBuybackBlockedIds } from "./marketItemOverrides.js";
+import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readInstantBuybackBlockedIds, readMarketVendorCaps } from "./marketItemOverrides.js";
 
 export const INSTANT_BUYBACK_MAX_ITEMS = 500;
 export const INSTANT_BUYBACK_PRICE_MAX = 999_999_999;
 export const INSTANT_BUYBACK_LIMIT_MAX = 999_999_999_999;
-const PG_BIGINT_MAX = 9223372036854775807n;
 
 export function instantBuybackPath(config) {
   return resolve(config.repoRoot, "runtime/generated/market-bot", "instant-buyback.json");
@@ -30,11 +30,6 @@ export function instantBuybackKey(templateId, qualityLevel) {
 
 function defaults() {
   return { enabled: false, exchangeId: "", dailyLimit: 0, items: [] };
-}
-
-function exchangeIdOf(value) {
-  const text = String(value ?? "").trim();
-  return /^[1-9][0-9]{0,18}$/.test(text) && BigInt(text) <= PG_BIGINT_MAX ? text : "";
 }
 
 function wholeNumber(value, name, min, max) {
@@ -59,7 +54,7 @@ function normalizeItem(raw) {
 function normalizeSettings(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Instant Buyback settings must be a JSON object.");
   if (typeof raw.enabled !== "boolean") throw new Error("Instant Buyback enabled must be true or false.");
-  const exchangeId = exchangeIdOf(raw.exchangeId);
+  const exchangeId = normalizeExchangeId(raw.exchangeId) ?? "";
   if (!exchangeId && String(raw.exchangeId ?? "").trim()) throw new Error("Instant Buyback exchangeId must be a positive whole number.");
   if (raw.enabled && !exchangeId) throw new Error("Select an exchange before turning Instant Buyback on.");
   if (!Array.isArray(raw.items)) throw new Error("Instant Buyback items must be a list.");
@@ -115,8 +110,9 @@ export function saveInstantBuyback(config, payload) {
   return next;
 }
 
-// The items Instant Buyback is really buying on this exchange, for the
-// scheduled buyback to leave alone. Empty while Instant Buyback is off or runs
+// The items Instant Buyback is really buying on this exchange, at the price it
+// really pays: the saved maximum, kept below a known vendor price. The runner
+// buys from this list and the scheduled buyback leaves it alone. Empty while Instant Buyback is off or runs
 // on another exchange.
 export function activeInstantBuybackItems(config, exchangeId = "") {
   const settings = readInstantBuyback(config);
@@ -124,5 +120,9 @@ export function activeInstantBuybackItems(config, exchangeId = "") {
   const active = settings.items.filter((item) => item.enabled);
   if (!active.length) return [];
   const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
-  return active.filter((item) => !blocked.has(item.templateId));
+  const vendorCaps = readMarketVendorCaps(config.repoRoot);
+  return active
+    .filter((item) => !blocked.has(item.templateId))
+    .map((item) => ({ ...item, price: Math.min(item.price, vendorCaps.get(instantBuybackKey(item.templateId, item.qualityLevel)) ?? Infinity) }))
+    .filter((item) => item.price > 0);
 }

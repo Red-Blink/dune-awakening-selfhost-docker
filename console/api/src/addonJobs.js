@@ -55,16 +55,12 @@ function loadMergedBuybackSeedPlan(config, exchangeId) {
   const excluded = readExcludedTemplateIds(config);
   if (!readMarketBotSettings(config).vendorOnlyBuyback) excluded.push(...readVendorOnlyTemplateIds(config.repoRoot));
   const merged = mergeBuybackSeedPlanWithOverrides(plan, overrides, excluded);
-  const vendorCaps = readMarketVendorCaps(config.repoRoot);
   const instant = activeInstantBuybackItems(config, exchangeId);
   return {
     ...merged,
     disabledGrades: [...merged.disabledGrades, ...instant.map((item) => [item.templateId, item.qualityLevel])],
-    instantPrices: new Map(instant.map((item) => {
-      const key = instantBuybackKey(item.templateId, item.qualityLevel);
-      return [key, Math.min(item.price, vendorCaps.get(key) ?? Infinity)];
-    })),
-    vendorCaps
+    instantPrices: new Map(instant.map((item) => [instantBuybackKey(item.templateId, item.qualityLevel), item.price])),
+    vendorCaps: readMarketVendorCaps(config.repoRoot)
   };
 }
 
@@ -262,24 +258,23 @@ export function loadBuybackSeedPlan(config, addonId = EDA_EXCHANGE_BOT_ADDON_ID)
 // A listing can carry its grade on either the exchange order or its backing
 // item. The order column defaults to zero, so COALESCE would hide a real grade
 // stored only on the item; use the higher validated value instead.
-const BUYBACK_ORDER_GRADE_SQL = "LEAST(GREATEST(COALESCE(o.quality_level, 0), COALESCE(i.quality_level, 0), 0), 5)";
+export const BUYBACK_ORDER_GRADE_SQL = "LEAST(GREATEST(COALESCE(o.quality_level, 0), COALESCE(i.quality_level, 0), 0), 5)";
 
 // An explicit off switch must block the listing's own grade before either
 // live asks or another grade can supply a reference price.
 function buybackDisabledGradeFilterSql(plan) {
-  if (!plan.disabledGrades?.length) return "";
-  const values = plan.disabledGrades.map(([templateId, grade]) => `(${sqlLiteral(templateId)},${Number(grade) || 0})`);
+  return gradeNotInSql(plan.disabledGrades);
+}
+
+function gradeNotInSql(pairs) {
+  if (!pairs?.length) return "";
+  const values = pairs.map(([templateId, grade]) => `(${sqlLiteral(templateId)},${Number(grade) || 0})`);
   return `AND (o.template_id, ${BUYBACK_ORDER_GRADE_SQL}) NOT IN (${values.join(",")})`;
 }
 
 // Listings that belong to Instant Buyback are not "missing from the plan".
 function buybackNotInstantSql(plan) {
-  if (!plan.instantPrices?.size) return "";
-  const values = Array.from(plan.instantPrices.keys(), (key) => {
-    const [templateId, grade] = key.split("\0");
-    return `(${sqlLiteral(templateId)},${Number(grade)})`;
-  });
-  return ` AND (o.template_id, ${BUYBACK_ORDER_GRADE_SQL}) NOT IN (${values.join(",")})`;
+  return gradeNotInSql(Array.from(plan.instantPrices?.keys() ?? [], (key) => key.split("\0")));
 }
 
 // The sweep skips these listings because their grade is blocked above. Say who
@@ -535,7 +530,7 @@ SELECT
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL)::text AS known_player_sell_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND ${BUYBACK_ELIGIBLE_PREDICATE})::text AS eligible_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND o.item_price > 0 AND ${BUYBACK_STACK_SQL} > 0 AND o.item_price > p.max_unit_price)::text AS above_threshold_sell_orders,
-  COUNT(*) FILTER (WHERE p.template_id IS NULL${buybackNotInstantSql(plan)})::text AS unknown_template_sell_orders,
+  COUNT(*) FILTER (WHERE p.template_id IS NULL ${buybackNotInstantSql(plan)})::text AS unknown_template_sell_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND (COALESCE(o.item_price, 0) <= 0 OR ${BUYBACK_STACK_SQL} <= 0))::text AS invalid_price_or_stack_sell_orders
 FROM ${buybackOrdersJoinSql(plan)}
 LEFT JOIN bot b ON TRUE
@@ -1648,7 +1643,7 @@ function extractBuybackLogRows(row = {}) {
   return null;
 }
 
-function sqlLiteral(value) {
+export function sqlLiteral(value) {
   return "'" + String(value ?? "").replaceAll("'", "''") + "'";
 }
 
