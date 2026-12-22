@@ -58,7 +58,7 @@ const FAKE_HOSTED_SERVICE_ENV = {
   MENTAT_LINK_AUTO_INVITE_START_URL: "http://127.0.0.1:9/api/consoles/auto-invite/start",
   MENTAT_LINK_CONFIRMATION_STATUS_URL: "http://127.0.0.1:9/api/consoles/auto-invite/confirmation-status",
   AUTO_INVITE_DISCORD_REDIRECT_URI: "http://127.0.0.1:9/api/consoles/auto-invite/callback",
-  AUTO_INVITE_DISCORD_CLIENT_ID: "123456789012345678"
+  AUTO_INVITE_DISCORD_CLIENT_ID: SYNTHETIC_DISCORD_ID
 };
 
 function startConsole(port, tempDir, extraEnv = {}, nodeArgs = []) {
@@ -1350,6 +1350,7 @@ test("a confirmation that arrives after the token was replaced records no connec
 // Makes the one .env write that records the share fail, as a full disk would.
 const shareRecordFails = modulePreload(`import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 const real = fs.writeFileSync;
 fs.writeFileSync = (path, data, ...rest) => {
   if (String(data).includes("DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED=true")) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });

@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 
 import { signPayload } from "../src/integrations/discord/handoff.js";
 import { createHash } from "node:crypto";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ADMIN_PASSWORD = "correct-password";
@@ -62,7 +63,7 @@ function startFakeDiscord(port) {
     }
     if (url.pathname === "/users/@me/guilds") {
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify([{ id: HOME_GUILD }, { id: "123456789012345678" }]));
+      res.end(JSON.stringify([{ id: HOME_GUILD }, { id: SYNTHETIC_DISCORD_ID }]));
       return;
     }
     res.writeHead(404, { "content-type": "application/json" });
@@ -169,7 +170,7 @@ const FAKE_HOSTED_SERVICE_ENV = {
   MENTAT_LINK_AUTO_INVITE_START_URL: "http://127.0.0.1:9/api/consoles/auto-invite/start",
   MENTAT_LINK_CONFIRMATION_STATUS_URL: "http://127.0.0.1:9/api/consoles/auto-invite/confirmation-status",
   AUTO_INVITE_DISCORD_REDIRECT_URI: "http://127.0.0.1:9/api/consoles/auto-invite/callback",
-  AUTO_INVITE_DISCORD_CLIENT_ID: "123456789012345678"
+  AUTO_INVITE_DISCORD_CLIENT_ID: SYNTHETIC_DISCORD_ID
 };
 
 function startConsole(port, tempDir, extraEnv = {}) {

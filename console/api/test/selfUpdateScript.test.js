@@ -18,6 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -933,13 +934,13 @@ test("migrate_discord_role_ids_env copies a legacy-only DISCORD_OBSERVER_ROLE_ID
 
   const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-"));
   try {
-    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=" + SYNTHETIC_DISCORD_ID + "\n");
 
     runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
 
     const envContent = readFileSync(join(dir, ".env"), "utf8");
-    assert.match(envContent, /^DISCORD_PLAYER_ROLE_IDS=123456789012345678$/m, "the legacy role IDs must be copied into the new key so the container sees them regardless of Compose interpolation behavior");
-    assert.match(envContent, /^DISCORD_OBSERVER_ROLE_IDS=123456789012345678$/m, "the legacy key itself must be left untouched, not deleted");
+    assert.match(envContent, new RegExp(`^DISCORD_PLAYER_ROLE_IDS=${SYNTHETIC_DISCORD_ID}$`, "m"), "the legacy role IDs must be copied into the new key so the container sees them regardless of Compose interpolation behavior");
+    assert.match(envContent, new RegExp(`^DISCORD_OBSERVER_ROLE_IDS=${SYNTHETIC_DISCORD_ID}$`, "m"), "the legacy key itself must be left untouched, not deleted");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -1057,7 +1058,7 @@ test("migrate_discord_role_ids_env warns and carries on when the copy cannot be 
   const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
   const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-copyfail-"));
   try {
-    const original = "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n";
+    const original = "DISCORD_OBSERVER_ROLE_IDS=" + SYNTHETIC_DISCORD_ID + "\n";
     writeFileSync(join(dir, ".env"), original);
     // The real persist_env_file_value is replaced by one that fails.
     const functionsSource = [ROLE_MIGRATION_FUNCTIONS(source), "persist_env_file_value() { return 1; }"].join("\n");
@@ -1075,14 +1076,14 @@ test("migrate_discord_role_ids_env says so when .env exists but cannot be read",
   const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
   const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-unreadable-"));
   try {
-    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=" + SYNTHETIC_DISCORD_ID + "\n");
     chmodSync(join(dir, ".env"), 0o000);
     const { stdout, stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
     assert.match(stderr, /role ID migration was skipped because \.env could not be read/);
     assert.equal(stderr.trim().split("\n").length, 1, "one warning line");
     assert.doesNotMatch(stdout, /Migrated/);
     chmodSync(join(dir, ".env"), 0o600);
-    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "DISCORD_OBSERVER_ROLE_IDS=" + SYNTHETIC_DISCORD_ID + "\n");
   } finally {
     try { chmodSync(join(dir, ".env"), 0o600); } catch { /* already gone */ }
     rmSync(dir, { recursive: true, force: true });

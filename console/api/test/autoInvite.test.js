@@ -8,11 +8,12 @@ import {
   autoInviteCompletePage,
   AUTO_INVITE_COMPLETE_SCRIPT
 } from "../src/integrations/discord/autoInvite.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 test("buildAutoInviteAuthorizeUrl embeds the caller-supplied client_id, redirectUri/state, and the single-consent-screen scope", () => {
-  const url = new URL(buildAutoInviteAuthorizeUrl({ redirectUri: "https://hosted.example.test/api/consoles/auto-invite/callback", state: "abc123", clientId: "123456789012345678" }));
+  const url = new URL(buildAutoInviteAuthorizeUrl({ redirectUri: "https://hosted.example.test/api/consoles/auto-invite/callback", state: "abc123", clientId: SYNTHETIC_DISCORD_ID }));
   assert.equal(url.origin + url.pathname, "https://discord.com/oauth2/authorize");
-  assert.equal(url.searchParams.get("client_id"), "123456789012345678");
+  assert.equal(url.searchParams.get("client_id"), SYNTHETIC_DISCORD_ID);
   assert.equal(url.searchParams.get("redirect_uri"), "https://hosted.example.test/api/consoles/auto-invite/callback");
   assert.equal(url.searchParams.get("state"), "abc123");
   assert.equal(url.searchParams.get("response_type"), "code");

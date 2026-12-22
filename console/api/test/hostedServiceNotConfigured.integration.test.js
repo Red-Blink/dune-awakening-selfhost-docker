@@ -14,6 +14,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readDiscordBotSettingsState } from "../src/integrations/discord/adapterSettings.js";
 import { hostedServiceConfigured, hostedRegisterConfigured, hostedAutoInviteStartConfigured, hostedConfirmationStatusConfigured } from "../src/integrations/discord/autoInvite.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ADMIN_PASSWORD = "correct-password";
@@ -55,7 +56,7 @@ function configuredEnv(listenerPort) {
     MENTAT_LINK_AUTO_INVITE_START_URL: `${base}/auto-invite/start`,
     MENTAT_LINK_CONFIRMATION_STATUS_URL: `${base}/auto-invite/confirmation-status`,
     AUTO_INVITE_DISCORD_REDIRECT_URI: `${base}/auto-invite/callback`,
-    AUTO_INVITE_DISCORD_CLIENT_ID: "123456789012345678"
+    AUTO_INVITE_DISCORD_CLIENT_ID: SYNTHETIC_DISCORD_ID
   };
 }
 
@@ -231,7 +232,7 @@ test("readDiscordBotSettingsState reports hostedServiceConfigured false until al
     mentatLinkAutoInviteStartUrl: "http://127.0.0.1:1/start",
     mentatLinkConfirmationStatusUrl: "http://127.0.0.1:1/status",
     autoInviteDiscordRedirectUri: "http://127.0.0.1:1/callback",
-    autoInviteDiscordClientId: "123456789012345678"
+    autoInviteDiscordClientId: SYNTHETIC_DISCORD_ID
   };
   assert.equal(readDiscordBotSettingsState({}).hostedServiceConfigured, false);
   assert.equal(readDiscordBotSettingsState(full).hostedServiceConfigured, true);

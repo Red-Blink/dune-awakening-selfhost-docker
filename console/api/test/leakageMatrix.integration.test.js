@@ -34,6 +34,7 @@ import { selectableNamespaces } from "../src/apiKeyScopes.js";
 import {
   CANARY, PLAYERS, SURFACES, VISIBILITY, OWN_DISCORD_USER, classesIn, detectors, getRoutes, plantFiles, seedDatabase, taskRoutes
 } from "../test-support/leakageFixture.js";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 const options = { timeout: 600000 };
 const DUMP = Boolean(process.env.LEAK_DUMP);
@@ -341,7 +342,7 @@ test("secrets are shown once, never echoed, and never reach the audit log or the
     await send("save-token", "/api/setup/save-token", owner, { token: CANARY.token });
     await send("funcom-token", "/api/server/funcom-token", owner, { token: CANARY.token });
     await send("hosted-oauth-secret", "/api/settings/discord-bot/oauth-secret", owner, { secret: `${CANARY.clientSecret}-hosted` });
-    await send("hosted-oauth-config", "/api/settings/discord-bot/oauth-config", owner, { clientId: "123456789012345678", redirectUri: "http://127.0.0.1/cb" });
+    await send("hosted-oauth-config", "/api/settings/discord-bot/oauth-config", owner, { clientId: SYNTHETIC_DISCORD_ID, redirectUri: "http://127.0.0.1/cb" });
     await send("malformed-json", "/api/setup/save-token", owner, undefined, { raw: `{"token":"${CANARY.token}"` });
     await send("bad-body-type", "/api/setup/write-config", owner, { HOST_DATACENTER_ID: `${CANARY.token}!` });
     const failedLogin = await fetch(`${console_.base}/api/auth/login`, {
