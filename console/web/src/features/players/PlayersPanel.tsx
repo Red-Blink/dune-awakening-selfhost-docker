@@ -26,6 +26,8 @@ type PlayersPanelProps = {
   onError: (text: string) => void;
   renderCharacterAdmin: (props: CharacterAdminRenderProps) => ReactNode;
   onOnlineCount?: (count: number, requestedAt: number) => void;
+  // The console's live online count (its own poll plus this panel's reports).
+  onlineCount?: number;
   onOpenBase?: (baseId: string) => void;
   combatFocus?: { playerId: string; playerName: string } | null;
   onCombatFocusHandled?: () => void;
@@ -41,7 +43,7 @@ type PlayerStatusFilter = "all" | "online" | "offline" | "banned";
 type PlayersViewMode = "active" | "deleted" | "pvp" | "dungeons";
 
 const PLAYERS_VIEW_MODES = [
-  { value: "active", label: "Roster" },
+  { value: "active", label: "Active Players" },
   { value: "deleted", label: "Deleted Characters" },
   { value: "pvp", label: "PvP" },
   { value: "dungeons", label: "Dungeon Runs" }
@@ -49,7 +51,6 @@ const PLAYERS_VIEW_MODES = [
 
 const PLAYERS_AUTO_REFRESH_MS = 10_000;
 const PLAYERS_SEARCH_DEBOUNCE_MS = 350;
-const ONLINE_NOW_LIMIT = 8;
 
 const PLAYER_STATUS_OPTIONS: ReadonlyArray<{ value: PlayerStatusFilter; label: string }> = [
   { value: "all", label: "All Players" },
@@ -67,7 +68,7 @@ function errorText(error: unknown) {
 
 type PlayersLoadParams = { q: string; page: number; pageSize: number; status: PlayerStatusFilter; sortColumn: string; sortDirection: SortDirection; recentOnly: boolean };
 
-export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount, combatFocus, onCombatFocusHandled }: PlayersPanelProps) {
+export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount, onlineCount, combatFocus, onCombatFocusHandled }: PlayersPanelProps) {
   const [viewMode, setViewMode] = useState<PlayersViewMode>("active");
   const [pvpVisible, setPvpVisible] = useState(false);
   const viewModes = PLAYERS_VIEW_MODES.filter(mode => mode.value !== 'pvp' || pvpVisible);
@@ -82,6 +83,8 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const [instanceNames, setInstanceNames] = useState<Map<string, string>>(new Map());
   const [totalCount, setTotalCount] = useState(0);
   const [totalPlayers, setTotalPlayers] = useState(0);
+  // Online count for the header and the status filter, taken from the roster's own response.
+  const [onlineTotal, setOnlineTotal] = useState<number | null>(null);
   const [statusFilterSupported, setStatusFilterSupported] = useState(true);
   const [showInactive, setShowInactive] = useState(true);
   const [inactiveWeeks, setInactiveWeeks] = useState<number | null>(null);
@@ -93,6 +96,8 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const requestIdRef = useRef(0);
   const profileRequestIdRef = useRef(0);
   const selectedPlayerIdRef = useRef("");
+  // The roster is hidden while another view or a player's dossier is open.
+  const rosterVisible = viewMode === "active" && !selected;
   const playerDetailRef = useRef<HTMLDivElement>(null);
   const skipNextSearchReset = useRef(true);
 
@@ -153,8 +158,13 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       const nextStatusFilterSupported = result.capabilities?.statusFilterApplied !== false;
       if (nextStatusFilterSupported && !params.q && (params.status === "all" || params.status === "online")) {
         const count = result.onlineCount ?? (params.status === "online" ? nextTotalCount : undefined);
-        if (count !== undefined) onOnlineCount?.(count, requestedAt);
+        if (count !== undefined) {
+          onOnlineCount?.(count, requestedAt);
+          setOnlineTotal(count);
+        }
       }
+      // A database without status filtering cannot count who is online.
+      if (!nextStatusFilterSupported) setOnlineTotal(null);
       setStatusFilterSupported(nextStatusFilterSupported);
       setTotalCount(nextTotalCount);
       setTotalPlayers(result.totalPlayers || 0);
@@ -178,10 +188,10 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   }, [onError, onOnlineCount]);
 
   useEffect(() => {
-    // The deleted-characters view has its own fetch and its own Refresh button.
-    // Without this guard the players poll keeps running underneath it, hitting
+    // The other views have their own fetches, and an open dossier hides the list.
+    // Without this guard the players poll keeps running underneath them, hitting
     // /api/players every 10s for a list nobody is looking at.
-    if (viewMode !== "active") return;
+    if (!rosterVisible) return;
     let cancelled = false;
     let timeoutId: number | undefined;
     const params = { q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive };
@@ -210,36 +220,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       window.clearTimeout(timeoutId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [viewMode, submittedQ, page, pageSize, playerFilter, sortColumn, sortDirection, showInactive, load]);
-
-  // "Online Now" cards above the roster. They have their own small poll so the
-  // roster's filter, search and page never hide who is on the server right now.
-  const [onlineNow, setOnlineNow] = useState<Record<string, unknown>[]>([]);
-  const [onlineTotal, setOnlineTotal] = useState<number | null>(null);
-  const rosterVisible = viewMode === "active" && !selected;
-  useEffect(() => {
-    if (!rosterVisible) return undefined;
-    let cancelled = false;
-    let timeoutId: number | undefined;
-    const tick = async () => {
-      if (document.visibilityState !== "hidden") {
-        try {
-          const online = await playersApi.online();
-          // A database without status filtering returns everyone, so keep only rows that say Online.
-          const onlineRows = (online?.rows || []).filter((row) => String(row.actual_online_status || row.online_status || "").toLowerCase() === "online");
-          if (!cancelled) {
-            setOnlineNow(onlineRows.slice(0, ONLINE_NOW_LIMIT));
-            setOnlineTotal(onlineRows.length);
-          }
-        } catch {
-          // The roster's own load reports errors; the cards keep their last state.
-        }
-      }
-      if (!cancelled) timeoutId = window.setTimeout(() => { void tick(); }, PLAYERS_AUTO_REFRESH_MS);
-    };
-    void tick();
-    return () => { cancelled = true; window.clearTimeout(timeoutId); };
-  }, [rosterVisible]);
+  }, [rosterVisible, submittedQ, page, pageSize, playerFilter, sortColumn, sortDirection, showInactive, load]);
 
   async function changeInactiveFilter(value: string) {
     const weeks = value === "never" ? null : Number(value);
@@ -426,12 +407,15 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     setSortDirection("asc");
   }
 
+  // The roster only counts who is online for an unfiltered list, so prefer the
+  // console's live count, which keeps updating under Offline, Banned or a search.
+  const shownOnlineTotal = onlineTotal === null ? null : onlineCount ?? onlineTotal;
   const header = (
     <div className="players-page-header">
       <div className="players-page-heading">
         <h2>Players</h2>
-        {viewMode === "active" && !selected && <p className="players-page-summary">
-          {onlineTotal !== null && <><span className="players-online-pill"><span className="player-status-dot" aria-hidden="true" />{onlineTotal.toLocaleString()} Online</span> · </>}
+        {rosterVisible && <p className="players-page-summary">
+          {shownOnlineTotal !== null && <><span className="players-online-pill"><span className="player-status-dot" aria-hidden="true" />{shownOnlineTotal.toLocaleString()} Online</span> · </>}
           {playerFilter !== "all" || submittedQ || !showInactive
             ? `${totalCount.toLocaleString()} of ${totalPlayers.toLocaleString()} players shown`
             : `${totalPlayers.toLocaleString()} players`}
@@ -495,10 +479,10 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     );
   }
 
-  const offlineTotal = onlineTotal !== null && statusFilterSupported && totalPlayers >= onlineTotal ? totalPlayers - onlineTotal : null;
+  const offlineTotal = shownOnlineTotal !== null && statusFilterSupported && totalPlayers >= shownOnlineTotal ? totalPlayers - shownOnlineTotal : null;
   const statusOptions = PLAYER_STATUS_OPTIONS.map((option) => {
     const count = option.value === "all" && playerFilter === "all" && !submittedQ ? totalPlayers
-      : option.value === "online" ? onlineTotal
+      : option.value === "online" ? shownOnlineTotal
         : option.value === "offline" && !submittedQ ? offlineTotal
           : null;
     return { ...option, label: count === null ? option.label : `${option.label} ${count.toLocaleString()}`, ariaLabel: option.label, disabled: !statusFilterSupported && option.value !== "all" };
@@ -507,31 +491,6 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   return (
     <section className="panel players-page">
       {header}
-      {onlineNow.length > 0 && (
-        <section className="players-online-now" aria-labelledby="players-online-now-title">
-          <div className="players-online-now-title">
-            <span className="player-status-dot" aria-hidden="true" />
-            <h3 id="players-online-now-title">Online Now</h3>
-            {onlineTotal !== null && onlineTotal > onlineNow.length && <span className="muted">{`Showing ${onlineNow.length} of ${onlineTotal.toLocaleString()}`}</span>}
-          </div>
-          <div className="players-online-now-grid">
-            {onlineNow.map((row) => {
-              const name = String(row.character_name || row.actor_id || "Unknown Character");
-              const since = parseLastOnline(row.login_session);
-              return (
-                <button type="button" key={String(row.actor_id)} className="players-online-card" onClick={() => void open(row)} aria-label={`Open ${name}`}>
-                  <span className="players-online-avatar" aria-hidden="true">{playerInitials(name)}</span>
-                  <span className="players-online-text">
-                    <strong data-no-translate>{name}</strong>
-                    <span data-no-translate>{formatPlayerMap(row, instanceNames)}</span>
-                  </span>
-                  {since && <span className="players-online-since" title={formatAbsoluteDateTime(since)}>{formatRelativeAge(since)}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
       <div className="players-roster-toolbar">
         <SegmentedControl
           name="players-status"
@@ -622,12 +581,6 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       </div>
     </section>
   );
-}
-
-function playerInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || "?").slice(0, 2);
-  return letters.toUpperCase();
 }
 
 export function formatPlayerMap(row: Record<string, unknown>, instanceNames: Map<string, string>) {

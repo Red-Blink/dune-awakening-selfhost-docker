@@ -63,7 +63,7 @@ export function PlayerVehiclesTab({ playerId, playerName, confirmAction }: Playe
       <section className="playerAdmin_box player-vehicles-panel">
         <div className="panel-title">
           <div>
-            <h4>Vehicles</h4>
+            <h4 className="sr-only">Vehicles</h4>
             <p className="playerAdmin_note">{describePlayerAccess("Vehicles", playerName, access)} Select a row to inspect its fitted components.</p>
           </div>
           <div className="action-row players-filter-row">
