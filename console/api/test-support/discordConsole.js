@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cookieFrom, getFreePort, stopProcess, waitForHealth } from "./consoleHarness.js";
+import { SYNTHETIC_DISCORD_ID } from "./syntheticIds.js";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 
@@ -41,7 +42,7 @@ export async function startDiscordConsole({ env = {} } = {}) {
     env: {
       PATH: process.env.PATH || dirname(process.execPath), HOME: tempDir, DUNE_DOCKER_DIR: tempDir,
       ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: String(port), ADMIN_PASSWORD: OWNER_PASSWORD, ADMIN_SECURE_COOKIES: "0",
-      DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_OAUTH_CLIENT_SECRET: "client-secret",
+      DISCORD_OAUTH_CLIENT_ID: SYNTHETIC_DISCORD_ID, DISCORD_OAUTH_CLIENT_SECRET: "client-secret",
       DISCORD_OAUTH_REDIRECT_URI: `${base}/api/auth/discord/callback`,
       DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${discordPort}`,
       DISCORD_HOME_GUILD_ID: GUILD_ID, DISCORD_CONSOLE_ADMIN_ROLE_IDS: ROLE_IDS.admin,
