@@ -7,7 +7,7 @@
 // re-saving every key — which only holds while isReadAction() stays correct,
 // hence the catalog sweep in apiKeyScopes.test.js.
 
-import { allKnownActions, isCrownJewelAction, OWNER_BACKUP_ACTIONS } from "./policy.js";
+import { allKnownActions, OWNER_BACKUP_ACTIONS } from "./policy.js";
 
 // Never reachable, at any level. keyAllows() checks this BEFORE the scope
 // lookup, so a hand-edited api-keys.json cannot grant them: `settings` would
@@ -21,6 +21,12 @@ export const KEY_DENIED_NAMESPACES = new Set(["settings", "database", "setup", "
 // and the server IP -- credential/identity writes that are owner-only for
 // tiered sessions and must not be reachable through an external API key either
 // (a key granting `server: write` still cannot rotate the game credential).
+//
+// This list is the whole key-side deny. policy.js's CROWN_JEWEL_DENY_ACTIONS is the
+// owner-only backstop for tiered (Discord) sessions and is NOT applied to keys: a key
+// that holds a scope reaches the same actions it reached on upstream main (Market Board
+// writes, storage and item grants, Care Package operations, character-transfer settings),
+// because the operator hands a key its scopes one by one and a key is not a tiered session.
 export const KEY_DENIED_ACTIONS = new Set([
   // Funcom game-server token + server IP -- credential/identity writes.
   "server:write-credentials",
@@ -146,12 +152,6 @@ export function actionsByNamespace() {
     const namespace = namespaceOf(action);
     if (!namespace || KEY_DENIED_NAMESPACES.has(namespace) || INTERACTIVE_ONLY_ACTIONS.has(action)) continue;
     if (KEY_DENIED_ACTIONS.has(action)) continue; // action-level deny (credential/identity)
-    // Policy.js's CROWN_JEWEL_DENY_ACTIONS is the owner-only backstop for
-    // tiered/Discord sessions. A key scoped e.g. players:"write" must not reach
-    // players:give-item/reset/recover, which are denied even to a human admin
-    // session. Checked against that shared, authoritative list rather than
-    // duplicating it here, so the two cannot drift.
-    if (isCrownJewelAction(action)) continue;
     const bucket = isReadAction(action) ? "read" : "write";
     // A write-denied namespace's write actions are not part of what a key can
     // be granted, so they are absent from the catalog rather than listed and
@@ -253,12 +253,12 @@ export function normalizeScopes(input) {
 // Does this stored scope value reach this action? The single place the two
 // scope forms are interpreted, so keyAllows() and any UI preview cannot drift.
 export function scopeAllowsAction(namespace, value, action) {
-  // Defensive, same reason as the KEY_WRITE_DENIED_NAMESPACES check
-  // below -- a hand-edited api-keys.json naming a crown-jewel action
-  // explicitly in an action list bypasses actionsByNamespace()'s catalog
-  // filtering (that only stops normalizeScopes() at save time), so this is
-  // the one place both callers (keyAllows() and any UI preview) cannot drift.
-  if (isCrownJewelAction(action)) return false;
+  // The action-level key deny (KEY_DENIED_ACTIONS) also holds for a hand-edited
+  // api-keys.json that names such an action in an action list: it bypasses
+  // actionsByNamespace()'s catalog filtering (that only stops normalizeScopes() at
+  // save time), so this is the one place both callers (keyAllows() and any UI
+  // preview) cannot drift.
+  if (KEY_DENIED_ACTIONS.has(action)) return false;
   if (INTERACTIVE_ONLY_ACTIONS.has(action)) return false;
   if (Array.isArray(value)) {
     if (!value.includes(action)) return false;
