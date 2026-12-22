@@ -10,6 +10,7 @@ import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
 import { formatAbsoluteDateTime, formatCell, formatRelativeAge } from "../../lib/display";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
 import { NamedInput } from "../../components/common/accessibility";
+import { Search, X } from "lucide-react";
 export type CharacterAdminRenderProps = {
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
@@ -40,13 +41,22 @@ type PlayerStatusFilter = "all" | "online" | "offline" | "banned";
 type PlayersViewMode = "active" | "deleted" | "pvp" | "dungeons";
 
 const PLAYERS_VIEW_MODES = [
-  { value: "active", label: "Active Players" },
+  { value: "active", label: "Roster" },
   { value: "deleted", label: "Deleted Characters" },
   { value: "pvp", label: "PvP" },
   { value: "dungeons", label: "Dungeon Runs" }
 ] as const satisfies ReadonlyArray<{ value: PlayersViewMode; label: string }>;
 
 const PLAYERS_AUTO_REFRESH_MS = 10_000;
+const PLAYERS_SEARCH_DEBOUNCE_MS = 350;
+const ONLINE_NOW_LIMIT = 8;
+
+const PLAYER_STATUS_OPTIONS: ReadonlyArray<{ value: PlayerStatusFilter; label: string }> = [
+  { value: "all", label: "All Players" },
+  { value: "online", label: "Online" },
+  { value: "offline", label: "Offline" },
+  { value: "banned", label: "Banned" }
+];
 const PLAYERS_PAGE_SIZES = [25, 50, 100, 200] as const;
 const PLAYERS_DEFAULT_PAGE_SIZE = 50;
 const INACTIVE_PLAYER_WEEK_OPTIONS = [1, 2, 3, 4, 8] as const;
@@ -117,6 +127,13 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   function submitSearch() {
     setSubmittedQ(q);
   }
+
+  // Search as the admin types; Enter still searches at once.
+  useEffect(() => {
+    if (q === submittedQ) return undefined;
+    const timeoutId = window.setTimeout(() => setSubmittedQ(q), PLAYERS_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timeoutId);
+  }, [q, submittedQ]);
 
   function handleClearSearch() {
     setQ("");
@@ -194,6 +211,35 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [viewMode, submittedQ, page, pageSize, playerFilter, sortColumn, sortDirection, showInactive, load]);
+
+  // "Online Now" cards above the roster. They have their own small poll so the
+  // roster's filter, search and page never hide who is on the server right now.
+  const [onlineNow, setOnlineNow] = useState<Record<string, unknown>[]>([]);
+  const [onlineTotal, setOnlineTotal] = useState<number | null>(null);
+  const rosterVisible = viewMode === "active" && !selected;
+  useEffect(() => {
+    if (!rosterVisible) return undefined;
+    let cancelled = false;
+    let timeoutId: number | undefined;
+    const tick = async () => {
+      if (document.visibilityState !== "hidden") {
+        try {
+          const online = await playersApi.online();
+          // A database without status filtering returns everyone, so keep only rows that say Online.
+          const onlineRows = (online?.rows || []).filter((row) => String(row.actual_online_status || row.online_status || "").toLowerCase() === "online");
+          if (!cancelled) {
+            setOnlineNow(onlineRows.slice(0, ONLINE_NOW_LIMIT));
+            setOnlineTotal(onlineRows.length);
+          }
+        } catch {
+          // The roster's own load reports errors; the cards keep their last state.
+        }
+      }
+      if (!cancelled) timeoutId = window.setTimeout(() => { void tick(); }, PLAYERS_AUTO_REFRESH_MS);
+    };
+    void tick();
+    return () => { cancelled = true; window.clearTimeout(timeoutId); };
+  }, [rosterVisible]);
 
   async function changeInactiveFilter(value: string) {
     const weeks = value === "never" ? null : Number(value);
@@ -380,20 +426,33 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     setSortDirection("asc");
   }
 
+  const header = (
+    <div className="players-page-header">
+      <div className="players-page-heading">
+        <h2>Players</h2>
+        {viewMode === "active" && !selected && <p className="players-page-summary">
+          {onlineTotal !== null && <><span className="players-online-pill"><span className="player-status-dot" aria-hidden="true" />{onlineTotal.toLocaleString()} Online</span> · </>}
+          {playerFilter !== "all" || submittedQ || !showInactive
+            ? `${totalCount.toLocaleString()} of ${totalPlayers.toLocaleString()} players shown`
+            : `${totalPlayers.toLocaleString()} players`}
+          {!statusFilterSupported && " · Status filtering isn't available on this database version."}
+        </p>}
+      </div>
+      <SegmentedControl
+        name="players-view-mode"
+        ariaLabel="Players view"
+        value={viewMode}
+        options={viewModes}
+        onChange={handleViewModeChange}
+        groupClassName="segmented-control players-view-segments players-view-tabs"
+      />
+    </div>
+  );
+
   if (viewMode !== "active") {
     return (
-      <section className="panel">
-        <div className="panel-title">
-          <h2>Players</h2>
-          <SegmentedControl
-            name="players-view-mode"
-            ariaLabel="Players view"
-            value={viewMode}
-            options={viewModes}
-            onChange={handleViewModeChange}
-            groupClassName="segmented-control players-view-segments"
-          />
-        </div>
+      <section className="panel players-page">
+        {header}
         {viewMode === "pvp"
           ? <CombatPanel />
           : viewMode === "dungeons"
@@ -403,111 +462,13 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     );
   }
 
-  return (
-    <section className="panel">
-      <div className="panel-title">
-        <h2>Players</h2>
-        <SegmentedControl
-          name="players-view-mode"
-          ariaLabel="Players view"
-          value={viewMode}
-          options={viewModes}
-          onChange={handleViewModeChange}
-          groupClassName="segmented-control players-view-segments"
-        />
-        <div className="action-row players-filter-row">
-          <label className="inline-filter-label players-filter-label">
-            Filter
-            <select className="players-filter-select" value={playerFilter} disabled={!statusFilterSupported} title={statusFilterSupported ? undefined : "Status filtering isn't available on this database version"} onChange={(event) => setPlayerFilter(event.target.value as PlayerStatusFilter)}>
-              <option value="all">All Players</option>
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-              <option value="banned">Banned</option>
-            </select>
-          </label>
-          <label className="inline-filter-label players-inactive-filter">
-            Hide Inactive Players After
-            <select
-              value={inactiveWeeks === null ? "never" : String(inactiveWeeks)}
-              disabled={visibilitySaving || !canConfigureVisibility || playerFilter === "banned"}
-              onChange={(event) => void changeInactiveFilter(event.target.value)}
-            >
-              <option value="never">Never</option>
-              {inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.includes(inactiveWeeks as typeof INACTIVE_PLAYER_WEEK_OPTIONS[number]) && <option value={inactiveWeeks}>{inactiveWeeks} Weeks</option>}
-              <option value="1">1 Week</option>
-              <option value="2">2 Weeks</option>
-              <option value="3">3 Weeks</option>
-              <option value="4">1 Month</option>
-              <option value="8">2 Months</option>
-            </select>
-          </label>
-          <button onClick={() => void load({ q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive })}>Refresh</button>
-        </div>
-      </div>
-      <p className="action-help-note">
-        {playerFilter !== "all" || submittedQ || !showInactive
-          ? `${totalCount.toLocaleString()} of ${totalPlayers.toLocaleString()} players shown`
-          : `${totalPlayers.toLocaleString()} players`}
-        {!statusFilterSupported && " · Status filtering isn't available on this database version."}
-      </p>
-      <div className="action-row players-search-row">
-        <NamedInput
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}
-          placeholder="Search Character, FLS ID, Account ID, or Actor ID"
-        />
-        <button onClick={submitSearch}>Search</button>
-        <button onClick={handleClearSearch} disabled={!q && !submittedQ}>Clear</button>
-      </div>
-      <DataTable
-        rows={rows}
-        columns={["character_name", "online_status", "last_seen", "total_playtime_seconds", "map", "actor_id", "fls_id"]}
-        columnLabels={{
-          actor_id: "DB Player ID",
-          character_name: "Character",
-          last_seen: "Last Online",
-          total_playtime_seconds: "Total Playtime",
-          online_status: "Status",
-          map: "Map",
-          fls_id: "FLS ID"
-        }}
-        tableClassName="players-table"
-        wrapClassName={`players-table-wrap ${selected ? "players-table-wrap-compact" : "players-table-wrap-expanded"}`}
-        onRowClick={open}
-        emptyMessage={playersEmptyMessage}
-        sortColumn={sortColumn}
-        sortDirection={sortDirection}
-        onSort={handleSort}
-        resizableColumns
-        rowKey={(row) => String(row.actor_id)}
-        renderCell={(row, col) => {
-          if (col === "online_status") return <PlayerStatusCell value={row[col]} />;
-          if (col === "last_seen") return formatLastOnline(row);
-          if (col === "total_playtime_seconds") return formatTotalPlaytime(row[col]);
-          if (col === "map") return formatPlayerMap(row, instanceNames);
-          if (col === "fls_id") return <span data-no-translate>{formatCell(row[col]) || "—"}</span>;
-          return formatCell(row[col]);
-        }}
-      />
-      <div className="panel-title players-pagination-footer">
-        <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount.toLocaleString()}</p>
-        <div className="database-pagination-controls">
-          <label className="compact-select">
-            Rows
-            <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
-              {PLAYERS_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
-          <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
-          <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
-          <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
-          <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
-          <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
-        </div>
-      </div>
-      {selected && (
-        <div ref={playerDetailRef} className="players-detail-anchor">
+  // A selected player gets the whole page: the dossier replaces the roster and
+  // its back button returns to the same filter, search and page.
+  if (selected) {
+    return (
+      <section className="panel players-page players-page-dossier">
+        {header}
+        <div ref={playerDetailRef} className="players-detail-anchor" data-testid="players-dossier">
           {renderCharacterAdmin({
             detail,
             fallback: selected,
@@ -530,9 +491,143 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
             }
           })}
         </div>
+      </section>
+    );
+  }
+
+  const offlineTotal = onlineTotal !== null && statusFilterSupported && totalPlayers >= onlineTotal ? totalPlayers - onlineTotal : null;
+  const statusOptions = PLAYER_STATUS_OPTIONS.map((option) => {
+    const count = option.value === "all" && playerFilter === "all" && !submittedQ ? totalPlayers
+      : option.value === "online" ? onlineTotal
+        : option.value === "offline" && !submittedQ ? offlineTotal
+          : null;
+    return { ...option, label: count === null ? option.label : `${option.label} ${count.toLocaleString()}`, ariaLabel: option.label, disabled: !statusFilterSupported && option.value !== "all" };
+  });
+
+  return (
+    <section className="panel players-page">
+      {header}
+      {onlineNow.length > 0 && (
+        <section className="players-online-now" aria-labelledby="players-online-now-title">
+          <div className="players-online-now-title">
+            <span className="player-status-dot" aria-hidden="true" />
+            <h3 id="players-online-now-title">Online Now</h3>
+            {onlineTotal !== null && onlineTotal > onlineNow.length && <span className="muted">{`Showing ${onlineNow.length} of ${onlineTotal.toLocaleString()}`}</span>}
+          </div>
+          <div className="players-online-now-grid">
+            {onlineNow.map((row) => {
+              const name = String(row.character_name || row.actor_id || "Unknown Character");
+              const since = parseLastOnline(row.login_session);
+              return (
+                <button type="button" key={String(row.actor_id)} className="players-online-card" onClick={() => void open(row)} aria-label={`Open ${name}`}>
+                  <span className="players-online-avatar" aria-hidden="true">{playerInitials(name)}</span>
+                  <span className="players-online-text">
+                    <strong data-no-translate>{name}</strong>
+                    <span data-no-translate>{formatPlayerMap(row, instanceNames)}</span>
+                  </span>
+                  {since && <span className="players-online-since" title={formatAbsoluteDateTime(since)}>{formatRelativeAge(since)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
+      <div className="players-roster-toolbar">
+        <SegmentedControl
+          name="players-status"
+          ariaLabel="Status"
+          value={playerFilter}
+          options={statusOptions}
+          onChange={setPlayerFilter}
+          groupClassName="segmented-control players-status-segments"
+        />
+        <label className="players-search-field">
+          <Search size={16} aria-hidden="true" />
+          <NamedInput
+            value={q}
+            onChange={(event) => setQ(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") submitSearch();
+              if (event.key === "Escape") handleClearSearch();
+            }}
+            placeholder="Search Character, FLS ID, Account ID, or Actor ID"
+          />
+          {(q || submittedQ) && <button type="button" className="players-search-clear icon-action" aria-label="Clear search" onClick={handleClearSearch}><X size={16} /></button>}
+        </label>
+        <label className="inline-filter-label players-inactive-filter">
+          Hide Inactive Players After
+          <select
+            value={inactiveWeeks === null ? "never" : String(inactiveWeeks)}
+            disabled={visibilitySaving || !canConfigureVisibility || playerFilter === "banned"}
+            onChange={(event) => void changeInactiveFilter(event.target.value)}
+          >
+            <option value="never">Never</option>
+            {inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.includes(inactiveWeeks as typeof INACTIVE_PLAYER_WEEK_OPTIONS[number]) && <option value={inactiveWeeks}>{inactiveWeeks} Weeks</option>}
+            <option value="1">1 Week</option>
+            <option value="2">2 Weeks</option>
+            <option value="3">3 Weeks</option>
+            <option value="4">1 Month</option>
+            <option value="8">2 Months</option>
+          </select>
+        </label>
+        <button onClick={() => void load({ q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive })}>Refresh</button>
+      </div>
+      <DataTable
+        rows={rows}
+        columns={["character_name", "online_status", "map", "last_seen", "total_playtime_seconds", "actor_id"]}
+        columnLabels={{
+          actor_id: "DB Player ID",
+          character_name: "Character",
+          last_seen: "Last Online",
+          total_playtime_seconds: "Total Playtime",
+          online_status: "Status",
+          map: "Location"
+        }}
+        tableClassName="players-table players-roster-table"
+        wrapClassName="players-table-wrap players-table-wrap-expanded"
+        onRowClick={open}
+        emptyMessage={playersEmptyMessage}
+        sortColumn={sortColumn}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+        resizableColumns
+        rowKey={(row) => String(row.actor_id)}
+        renderCell={(row, col) => {
+          if (col === "character_name") return <span className="players-roster-name">
+            <strong data-no-translate>{formatCell(row[col]) || "Unknown Character"}</strong>
+            <span className="players-roster-fls" data-column="fls_id" data-no-translate>{formatCell(row.fls_id) || "—"}</span>
+          </span>;
+          if (col === "online_status") return <PlayerStatusCell value={row[col]} />;
+          if (col === "last_seen") return formatLastOnline(row);
+          if (col === "total_playtime_seconds") return formatTotalPlaytime(row[col]);
+          if (col === "map") return formatPlayerMap(row, instanceNames);
+          return formatCell(row[col]);
+        }}
+      />
+      <div className="panel-title players-pagination-footer">
+        <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount.toLocaleString()}</p>
+        <div className="database-pagination-controls">
+          <label className="compact-select">
+            Rows
+            <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
+              {PLAYERS_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
+          <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
+          <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
+          <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
+          <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
+        </div>
+      </div>
     </section>
   );
+}
+
+function playerInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || "?").slice(0, 2);
+  return letters.toUpperCase();
 }
 
 export function formatPlayerMap(row: Record<string, unknown>, instanceNames: Map<string, string>) {

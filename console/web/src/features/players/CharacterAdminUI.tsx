@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as MapIcon, Microscope, Minus, Palette, Plus, ScrollText, ShieldCheck, Star, UserRound } from "lucide-react";
+import { ArrowLeft, Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as MapIcon, Microscope, Minus, Palette, Plus, ScrollText, ShieldCheck, Star, UserRound } from "lucide-react";
 import { adminApi } from "../../api/admin";
 import { playersApi, type CharacterRecoveryInspection } from "../../api/players";
 import type { Task } from "../../api/setup";
@@ -105,23 +105,35 @@ function playerAdmin_effectiveGrade(value: unknown, item?: { itemId?: string; id
 
 export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId, playerName, initialTab, onError, onRefresh, onClose, confirmAction, waitForTask, formatMutationResult, restartGate }: { detail: Record<string, unknown> | null; fallback: Record<string, unknown>; dbPlayerId: string; actionPlayerId: string; playerName: string; initialTab?: "Combat"; onError: (text: string) => void; onRefresh: () => void; onClose: () => void; confirmAction: ConfirmAction; waitForTask: (task: Task) => Promise<Task>; formatMutationResult: (result: unknown) => string; restartGate: RestartGate }) {
   const playerAdmin_tabs = [
-    { label: "Character", icon: UserRound },
-    { label: "Combat", icon: ShieldCheck },
-    { label: "Crafting", icon: Hammer },
-    { label: "Research", icon: Microscope },
-    { label: "Building Sets", icon: Building2 },
-    { label: "Customizations", icon: Palette },
-    { label: "Skills", icon: Brain },
-    { label: "Specialization", icon: Star },
-    { label: "Journey", icon: MapIcon },
-    { label: "Blueprints", icon: ScrollText },
-    { label: "Bases", icon: House },
-    { label: "Vehicles", icon: Car },
-    { label: "Admin", icon: ShieldCheck }
+    { label: "Character", icon: UserRound, group: "Character" },
+    { label: "Combat", icon: ShieldCheck, group: "Activity" },
+    { label: "Crafting", icon: Hammer, group: "Progression" },
+    { label: "Research", icon: Microscope, group: "Progression" },
+    { label: "Building Sets", icon: Building2, group: "Possessions" },
+    { label: "Customizations", icon: Palette, group: "Possessions" },
+    { label: "Skills", icon: Brain, group: "Progression" },
+    { label: "Specialization", icon: Star, group: "Progression" },
+    { label: "Journey", icon: MapIcon, group: "Progression" },
+    { label: "Blueprints", icon: ScrollText, group: "Possessions" },
+    { label: "Bases", icon: House, group: "Possessions" },
+    { label: "Vehicles", icon: Car, group: "Possessions" },
+    { label: "Admin", icon: ShieldCheck, group: "Admin" }
   ];
+  // The sidebar shows the sections in these groups, in this order.
+  const playerAdmin_tabGroups = ["Character", "Progression", "Possessions", "Activity", "Admin"].map((group) => ({
+    group,
+    tabs: playerAdmin_tabs.filter((tab) => tab.group === group)
+  }));
   const [playerAdmin_activeTab, playerAdmin_setActiveTab] = useState<string>(initialTab ?? "Character");
   const [playerAdmin_teleportFocusKey, playerAdmin_setTeleportFocusKey] = useState(0);
   const playerAdmin_teleportRef = useRef<HTMLDivElement>(null);
+  // The summary above the sections is tall, so choosing a section in the
+  // sidebar brings that section's top into view.
+  const playerAdmin_sectionTopRef = useRef<HTMLDivElement>(null);
+  function playerAdmin_openSection(label: string) {
+    playerAdmin_setActiveTab(label);
+    window.requestAnimationFrame(() => playerAdmin_sectionTopRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  }
   const playerAdmin_teleportScrollPending = useRef(false);
   useEffect(() => {
     if (!playerAdmin_teleportScrollPending.current || playerAdmin_activeTab !== "Admin") return undefined;
@@ -1509,12 +1521,18 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
 
   return (
     <section className="playerAdmin_container" aria-label="Player admin layout">
-      <div className="playerAdmin_header"><h3>Player Summary</h3><button onClick={onClose}>Close</button></div>
+      <div className="playerAdmin_header"><button type="button" className="playerAdmin_back" onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /><span>Players</span></button></div>
+      <div className="playerAdmin_dossier">
+      <nav className="playerAdmin_tabs playerAdmin_sideNav" role="group" aria-label="Player admin sections">{playerAdmin_tabGroups.map(({ group, tabs }) => <div className="playerAdmin_sideNavGroup" key={group}>
+        <span className="playerAdmin_sideNavLabel" aria-hidden="true">{group}</span>
+        {tabs.map((playerAdmin_tab) => {
+          const TabIcon = playerAdmin_tab.icon;
+          return <button key={playerAdmin_tab.label} aria-pressed={playerAdmin_activeTab === playerAdmin_tab.label} className={playerAdmin_activeTab === playerAdmin_tab.label ? "active" : ""} onClick={() => playerAdmin_openSection(playerAdmin_tab.label)}><TabIcon size={17} aria-hidden="true" /><span>{playerAdmin_tab.label}</span></button>;
+        })}
+      </div>)}</nav>
+      <div className="playerAdmin_dossierMain">
       <PlayerSummary detail={detail} fallback={fallback} dbPlayerId={dbPlayerId} refreshKey={playerAdmin_summaryRefreshKey} onRepairFactionReputation={playerAdmin_repairFactionReputation} factionRepairDisabled={!dbPlayerId || playerAdmin_isOnline} factionRepairResult={playerAdmin_actionResult?.key === "repairFactionReputation" ? playerAdmin_actionResult : null} actions={playerAdmin_summaryActions} />
-      <div className="playerAdmin_tabs" role="group" aria-label="Player admin sections">{playerAdmin_tabs.map((playerAdmin_tab) => {
-        const TabIcon = playerAdmin_tab.icon;
-        return <button key={playerAdmin_tab.label} aria-pressed={playerAdmin_activeTab === playerAdmin_tab.label} className={playerAdmin_activeTab === playerAdmin_tab.label ? "active" : ""} onClick={() => playerAdmin_setActiveTab(playerAdmin_tab.label)}><TabIcon size={17} aria-hidden="true" /><span>{playerAdmin_tab.label}</span></button>;
-      })}</div>
+      <div ref={playerAdmin_sectionTopRef} className="playerAdmin_sectionTop" aria-hidden="true" />
       {playerAdmin_activeTab === "Character" && <div className="playerAdmin_content">
         {playerAdmin_toggleBox("quick_rewards", "Quick Rewards", <div className="playerAdmin_section playerAdmin_quickRewardsSection">
           <div className="playerAdmin_quickButtonRow">
@@ -1778,10 +1796,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         }))) return;
         void playerAdmin_runAction("adminBan", `Banning ${playerName}`, async () => { const result = await playersApi.ban(dbPlayerId); onRefresh(); return result; }, `${playerName} was permanently banned.`, { actionType: "Ban Player", target: playerName, amount: "Permanent" }, "danger");
       }}>{playerAdmin_isBanned ? "Unban Player" : "Ban Player"}</button><button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
-        if (!(await confirmAction(`Wipe ${playerName}'s inventory?`))) return;
+        if (!(await confirmAction(`Wipe ${playerName}'s inventory? The game empties the character's inventory. This cannot be undone.`, { title: "Wipe Inventory", confirmLabel: "Wipe Inventory", danger: true, details: [{ label: "Player", value: playerName, tone: "accent" }, { label: "Command", value: "CleanPlayerInventory", tone: "danger" }] }))) return;
         void playerAdmin_runAction("adminWipe", `Wiping ${playerName}'s inventory`, () => playerAdmin_runTask(() => playersApi.cleanInventory(actionPlayerId, "CLEAN INVENTORY")), `${playerName}'s inventory was wiped.`, { actionType: "Wipe Inventory", target: playerName, amount: "1" }, "danger");
       }}>Wipe Inventory</button><button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
-        if (!(await confirmAction(`Reset ${playerName}'s progression?`))) return;
+        if (!(await confirmAction(`Reset ${playerName}'s progression? This runs the game's progression reset for the character and cannot be undone.`, { title: "Reset Progression", confirmLabel: "Reset Progression", danger: true, details: [{ label: "Player", value: playerName, tone: "accent" }, { label: "Command", value: "ResetProgression", tone: "danger" }] }))) return;
         void playerAdmin_runAction("adminReset", `Resetting ${playerName}'s progression`, () => playerAdmin_runTask(() => playersApi.resetProgression(actionPlayerId, "RESET PROGRESSION")), `${playerName}'s progression was reset.`, { actionType: "Reset Progression", target: playerName, amount: "1" }, "danger");
       }}>Reset Progression</button><InlineActionResult result={playerAdmin_actionResult} resultKey="repairLoginQueue" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminKick" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminBan" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminUnban" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminWipe" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminReset" /></div></div></section><section className="playerAdmin_box"><h4>Movement / Vehicles</h4><div ref={playerAdmin_teleportRef} className="playerAdmin_teleportAnchor"><PlayerTeleportControls playerId={dbPlayerId} playerName={playerName} isOnline={playerAdmin_isOnline} confirmAction={confirmAction} onRefresh={onRefresh} onActionLog={playerAdmin_addLog} /></div><div className="playerAdmin_actionRow playerAdmin_spawnVehicleRow"><span>Spawn Vehicle</span><select value={playerAdmin_vehicleId} onChange={(event) => { const nextVehicle = event.target.value; playerAdmin_setVehicleId(nextVehicle); playerAdmin_setVehicleTemplate([...(playerAdmin_vehicleCatalog[nextVehicle] || [])].sort((a, b) => friendlyVehicleTemplateName(a).localeCompare(friendlyVehicleTemplateName(b)))[0] || ""); }}>{playerAdmin_vehicleIds.length === 0 && <option value="">Manual Vehicle ID</option>}{playerAdmin_vehicleIds.map((id) => <option key={id} value={id}>{friendlyVehicleName(id)}</option>)}</select><select value={playerAdmin_vehicleTemplate} onChange={(event) => playerAdmin_setVehicleTemplate(event.target.value)}>{playerAdmin_selectedTemplates.length === 0 && <option value="">Manual Template</option>}{playerAdmin_selectedTemplates.map((template) => <option key={template} value={template}>{friendlyVehicleTemplateName(template)}</option>)}</select><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
         const knownTemplates = Object.values(playerAdmin_vehicleCatalog).flat();
@@ -1796,6 +1814,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         if (!(await confirmAction(`Spawn ${vehicleLabel} / ${templateLabel} ${spawnDistance} in front of ${playerName}?`))) return;
         void playerAdmin_runAction("adminVehicle", `Spawning ${vehicleLabel} for ${playerName}`, () => playerAdmin_runTask(() => playersApi.spawnVehicle(actionPlayerId, { vehicleId: playerAdmin_vehicleId, template: playerAdmin_vehicleTemplate, offset: spawnOffset })), `${vehicleLabel} (${templateLabel}) was spawned ${spawnDistance} in front of ${playerName}.`, { actionType: "Spawn Vehicle", target: playerName, amount: vehicleLabel });
       }}>Spawn</button><InlineActionResult result={playerAdmin_actionResult} resultKey="adminVehicle" /></div><details className="technical-details"><summary>Advanced manual override</summary><div className="actions-grid"><label>Manual Vehicle ID<input value={playerAdmin_vehicleId} onChange={(event) => playerAdmin_setVehicleId(event.target.value)} placeholder="Sandbike" /></label><label>Manual Template<input value={playerAdmin_vehicleTemplate} onChange={(event) => playerAdmin_setVehicleTemplate(event.target.value)} placeholder="T1_ExtraSeat" /></label></div></details></section>{playerAdmin_toggleBox("admin_log", "Admin Action Log", <div className="playerAdmin_logSection">{playerAdmin_adminLog.length > 0 && <div className="action-row admin-history-actions"><button onClick={() => playerAdmin_setAdminLog([])}>Clear</button></div>}{playerAdmin_adminLog.length ? playerAdmin_table(["Date / Time", "Admin", "Action Type", "Target", "Amount", "Notes"], playerAdmin_adminLog) : <p>No admin actions have been recorded in this layout yet.</p>}</div>)}</div>}
+      </div>
+      </div>
     </section>
   );
 }

@@ -4769,7 +4769,10 @@
     "The items could not be refreshed.",
     "The market plan or saved items changed. Your unsaved changes are still available to review. Discard them and reload the current plan before editing or saving again.",
     "You have read-only access to Bot Items.",
-    "You have read-only access to these settings."
+    "You have read-only access to these settings.",
+    "Roster",
+    "Online Now",
+    "Command"
   ],
   "translations": {
     "FR": {
@@ -8158,7 +8161,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Nettoyer les images supprime les images inutilisées sur cet hôte Docker, y compris les images de développement. Les images des conteneurs et de démarrage sont protégées."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Nettoyer les images supprime les images inutilisées sur cet hôte Docker, y compris les images de développement. Les images des conteneurs et de démarrage sont protégées.",
+      "Roster": "Liste des joueurs",
+      "Online Now": "En ligne maintenant",
+      "Command": "Commande"
     },
     "NL": {
       "Game Server Connections": "Spelserververbindingen",
@@ -11546,7 +11552,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Images opschonen verwijdert ongebruikte images op deze Docker-host, inclusief ontwikkelimages. Container- en opstartimages zijn beschermd."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Images opschonen verwijdert ongebruikte images op deze Docker-host, inclusief ontwikkelimages. Container- en opstartimages zijn beschermd.",
+      "Roster": "Spelerslijst",
+      "Online Now": "Nu online",
+      "Command": "Opdracht"
     },
     "ES": {
       "Game Server Connections": "Conexiones de Servidores de Juego",
@@ -14934,7 +14943,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Limpiar imágenes elimina las imágenes no utilizadas en este host Docker, incluidas las imágenes de desarrollo. Las imágenes de contenedores y de inicio están protegidas."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Limpiar imágenes elimina las imágenes no utilizadas en este host Docker, incluidas las imágenes de desarrollo. Las imágenes de contenedores y de inicio están protegidas.",
+      "Roster": "Lista de jugadores",
+      "Online Now": "En línea ahora",
+      "Command": "Comando"
     },
     "IT": {
       "Game Server Connections": "Connessioni dei Server di Gioco",
@@ -18322,7 +18334,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Pulisci immagini rimuove le immagini inutilizzate su questo host Docker, comprese le immagini di sviluppo. Le immagini dei container e di avvio sono protette."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Pulisci immagini rimuove le immagini inutilizzate su questo host Docker, comprese le immagini di sviluppo. Le immagini dei container e di avvio sono protette.",
+      "Roster": "Elenco giocatori",
+      "Online Now": "Online ora",
+      "Command": "Comando"
     },
     "DE": {
       "Game Server Connections": "Spielserver-Verbindungen",
@@ -21976,7 +21991,10 @@
       "The role takes effect when this Deep Desert starts. A running instance can be restarted after saving.": "Die Rolle gilt beim nächsten Start dieser Tiefen Wüste. Eine laufende Instanz kann nach dem Speichern neu gestartet werden.",
       "PvP saved. The Deep Desert will use this role on its next start.": "PvP gespeichert. Die Tiefe Wüste verwendet diese Rolle beim nächsten Start.",
       "PvE saved. The Deep Desert will use this role on its next start.": "PvE gespeichert. Die Tiefe Wüste verwendet diese Rolle beim nächsten Start.",
-      "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start.": "Die Rolle ist gespeichert. Du kannst diese Tiefe Wüste jetzt neu starten oder bis zum nächsten Start warten."
+      "The role is saved. Restart this Deep Desert now to use it, or leave it for the next start.": "Die Rolle ist gespeichert. Du kannst diese Tiefe Wüste jetzt neu starten oder bis zum nächsten Start warten.",
+      "Roster": "Spielerliste",
+      "Online Now": "Jetzt online",
+      "Command": "Befehl"
     },
     "PL": {
       "Game Server Connections": "Połączenia Serwerów Gry",
@@ -25364,7 +25382,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Czyszczenie obrazów usuwa nieużywane obrazy na tym hoście Docker, w tym obrazy deweloperskie. Obrazy kontenerów i startowe są chronione."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Czyszczenie obrazów usuwa nieużywane obrazy na tym hoście Docker, w tym obrazy deweloperskie. Obrazy kontenerów i startowe są chronione.",
+      "Roster": "Lista graczy",
+      "Online Now": "Teraz online",
+      "Command": "Polecenie"
     },
     "PT-BR": {
       "Game Server Connections": "Conexões dos Servidores de Jogo",
@@ -28752,7 +28773,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Limpar imagens remove imagens não utilizadas neste host Docker, incluindo imagens de desenvolvimento. As imagens de contêineres e de inicialização estão protegidas."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Limpar imagens remove imagens não utilizadas neste host Docker, incluindo imagens de desenvolvimento. As imagens de contêineres e de inicialização estão protegidas.",
+      "Roster": "Lista de jogadores",
+      "Online Now": "Online agora",
+      "Command": "Comando"
     },
     "PT-PT": {
       "Game Server Connections": "Ligações dos Servidores de Jogo",
@@ -32140,7 +32164,10 @@
       "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
       "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
       "Your unsaved Bot Item changes cannot be recovered.": "Your unsaved Bot Item changes cannot be recovered.",
-      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Limpar imagens remove imagens não utilizadas neste anfitrião Docker, incluindo imagens de desenvolvimento. As imagens de contentores e de arranque estão protegidas."
+      "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": "Limpar imagens remove imagens não utilizadas neste anfitrião Docker, incluindo imagens de desenvolvimento. As imagens de contentores e de arranque estão protegidas.",
+      "Roster": "Lista de jogadores",
+      "Online Now": "Online agora",
+      "Command": "Comando"
     },
     "UK": {
       "Game Server Connections": "З’єднання Ігрових Серверів",

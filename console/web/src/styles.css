@@ -10364,3 +10364,67 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 @media (prefers-reduced-motion: reduce) {
   .market-group-name > svg, button.market-switch::after { transition: none; }
 }
+
+/* Players: the roster is its own page and a player opens as a full-page dossier with grouped sections. */
+.players-page { display: grid; gap: 16px; }
+.players-page-header { display: grid; gap: 12px; }
+.players-page-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.players-page-heading h2 { margin: 0; }
+.players-page-summary { margin: 0; color: var(--muted); font-size: 13px; }
+.players-online-pill { display: inline-flex; align-items: center; gap: 6px; color: var(--success-text); font-weight: 700; }
+.players-online-pill .player-status-dot { width: 7px; height: 7px; }
+.segmented-control.players-view-tabs { width: 100%; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; justify-content: flex-start; }
+.players-view-tabs .segmented-control-segment { flex: 0 0 auto; border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 10px 16px; color: var(--muted); }
+.players-view-tabs .segmented-control-segment:hover { background: transparent; color: var(--text-strong); }
+.players-view-tabs .segmented-control-segment:has(input:checked) { background: transparent; color: var(--text-strong); border-bottom-color: var(--accent-strong); font-weight: 700; }
+
+.players-online-now { display: grid; gap: 10px; }
+.players-online-now-title { display: flex; align-items: center; gap: 10px; }
+.players-online-now-title h3 { margin: 0; font-size: 15px; color: var(--text-strong); }
+.players-online-now-title .muted { font-size: 12px; }
+.players-online-now-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.players-online-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 64px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: inherit; text-align: left; justify-content: stretch; }
+.players-online-card:hover { border-color: var(--accent); }
+.players-online-avatar { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--tint-i, rgba(198, 139, 74, .16)); color: var(--title); font-weight: 700; font-size: 13px; }
+.players-online-text { display: grid; gap: 2px; min-width: 0; }
+.players-online-text strong { color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.players-online-text span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.players-online-since { color: var(--success-text); font-size: 12px; white-space: nowrap; }
+
+.players-roster-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.segmented-control.players-status-segments { margin: 0; }
+.players-search-field { position: relative; display: flex; align-items: center; flex: 1 1 280px; min-width: 220px; margin: 0; }
+.players-search-field > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.players-search-field input { width: 100%; padding-left: 36px; padding-right: 40px; }
+.players-search-clear { position: absolute; right: 4px; width: 34px; height: 34px; min-height: 34px; padding: 0; border-color: transparent; background: transparent; }
+.players-roster-toolbar .players-inactive-filter { margin: 0; }
+.players-roster-name { display: grid; gap: 1px; min-width: 0; }
+.players-roster-name strong { color: var(--title); overflow: hidden; text-overflow: ellipsis; }
+.players-roster-fls { color: var(--text-faint); font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 11px; }
+.players-roster-table th[data-column="character_name"] { width: 24%; }
+.players-roster-table th[data-column="map"] { width: 20%; }
+.players-roster-table th[data-column="last_seen"] { width: 22%; }
+.players-roster-table th[data-column="actor_id"] { width: 10%; }
+
+.players-page-dossier .playerAdmin_container { margin: 0; border-color: var(--border); background: transparent; padding: 0; gap: 16px; }
+.playerAdmin_header { border-bottom: 0; padding-bottom: 0; grid-template-columns: auto; }
+.playerAdmin_back { justify-self: start; min-height: 34px; padding: 0 12px; background: transparent; border-color: transparent; color: var(--muted); }
+.playerAdmin_back:hover { color: var(--text-strong); border-color: var(--border-strong); }
+.playerAdmin_dossier { display: grid; grid-template-columns: minmax(190px, 220px) minmax(0, 1fr); align-items: start; gap: 18px; }
+.playerAdmin_dossierMain { display: grid; gap: 14px; min-width: 0; }
+.playerAdmin_tabs.playerAdmin_sideNav { position: sticky; top: 12px; display: grid; grid-template-columns: 1fr; gap: 2px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-soft, var(--panel)); }
+.playerAdmin_sideNavGroup { display: grid; gap: 2px; }
+.playerAdmin_sideNavGroup + .playerAdmin_sideNavGroup { margin-top: 8px; }
+.playerAdmin_sideNavLabel { padding: 6px 10px 2px; color: var(--text-faint); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.playerAdmin_sideNav button { min-height: 36px; justify-content: flex-start; padding: 0 10px; border-color: transparent; background: transparent; color: var(--text-subtle, var(--text)); white-space: nowrap; }
+.playerAdmin_sideNav button:hover { border-color: transparent; background: var(--tint-f, rgba(198, 139, 74, .12)); color: var(--text-strong); }
+.playerAdmin_sideNav button.active { border-color: transparent; background: var(--tint-i, rgba(198, 139, 74, .16)); color: var(--title); font-weight: 700; }
+.playerAdmin_dangerSection { border: 1px solid var(--danger-strong, #8d3434); border-radius: 10px; padding: 14px; background: linear-gradient(180deg, rgba(167, 73, 73, .1), transparent 70%); }
+.playerAdmin_dangerSection h5 { color: var(--danger-text, #ffb4a8); }
+@media (max-width: 900px) {
+  .playerAdmin_dossier { grid-template-columns: minmax(0, 1fr); }
+  .playerAdmin_tabs.playerAdmin_sideNav { position: static; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .playerAdmin_sideNavGroup { display: contents; }
+  .playerAdmin_sideNavLabel { display: none; }
+}
+.playerAdmin_sectionTop { height: 0; scroll-margin-top: 12px; }
