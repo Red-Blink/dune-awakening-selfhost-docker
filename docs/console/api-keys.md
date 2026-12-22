@@ -39,19 +39,12 @@ Choose a level or an explicit list of actions for each namespace.
 |---|---|
 | **None** (default) | Nothing. This is what every namespace starts at. |
 | **Read** | Every read-shaped action in the namespace. |
-| **Read+write** | Every action in the namespace, including destructive ones, EXCEPT a small set of "crown-jewel" actions (below) that stay owner-only for any key, at any level. |
+| **Read+Write** | Read and write actions, including destructive operations. [Some actions require an explicit grant](#actions-no-level-ever-grants). |
+| **Custom** | Only the actions you select. |
 
 A new key is created with **no scopes at all** and can reach nothing until permissions are
 deliberately granted, one namespace at a time. There is no bulk-grant control — that is a
 deliberate omission, not a missing feature.
-
-A handful of actions never appear in any key's reach, no matter how broadly a namespace is
-scoped: the same "crown-jewel" actions that stay owner-only for a Discord admin/moderator
-session (character/inventory wipes and item grants under `players`, an in-game currency grant
-and care-package grant cycles under `carepackage`, item grants through `storage` and `bases`,
-the market-seeding half of `exchange`, credential/identity writes, and a
-handful of others — see [console-iam.md](../console-iam.md)). They are simply absent from the
-Read+write column below; there is no key scope, level or explicit action list that reaches them.
 
 The level is stored, not an expanded list of actions, so a read-shaped route added in a later
 release is covered by an existing Read grant without every key needing to be re-saved.
@@ -71,11 +64,7 @@ the required actions. Check both Players and Bases before sharing the key.
 
 ### Per-action scopes
 
-A namespace may hold an **explicit list of actions** instead of a level. `players: "write"` grants
-every non-crown-jewel player write action at once — kicking, banning, teleporting — which is
-exactly what the per-consequence action split was meant to make separable (wiping progression and
-deleting inventory are crown-jewel and stay unreachable regardless — see above). A list grants
-only what it names, and can never name a crown-jewel action either:
+A moderation bot can read the player list and moderate players with these scopes.
 
 ```json
 {
@@ -86,8 +75,8 @@ only what it names, and can never name a crown-jewel action either:
 }
 ```
 
-That key can kick and ban. It could not reset progression or delete an inventory row even with
-`"players": "write"` instead of this list. The two forms mix freely across namespaces.
+This key can kick and ban players. It cannot give items, spawn vehicles, fill base
+storage or reset progression.
 
 A list carries no implicit floor: listing only `players:moderate` does **not** also grant
 `players:read`. Name every action you want.
@@ -115,13 +104,13 @@ namespace" rule, so Create stays disabled until something is selected.
 
 | Namespace | Read grants | Read+write additionally grants |
 |---|---|---|
-| `players` | `players:read` | `configure-list`, `kick-all`, `moderate`, `teleport` |
-| `bases` | `bases:read` | `bulk-delete-items`, `delete`, `delete-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
+| `players` | `players:read` | `configure-list`, `delete-item`, `edit-item`, `give-item`, `grant`, `kick-all`, `moderate`, `recover`, `repair`, `reset`, `teleport`, `unclassified` |
+| `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
 | `vehicles` | `vehicles:read` | `augment`, `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete`. Augment edits and stored-vehicle deletion require explicit grants. |
 | `guilds` | `guilds:read` | `disband`, `membership`, `rank`, `unclassified` |
-| `storage` | `storage:read` | *nothing — its only write action is owner-only* |
+| `storage` | `storage:read` | `mutate` |
 | `blueprints` | `blueprints:read` | `delete`, `export`, `import`, `unclassified` |
-| `exchange` | `exchange:market`, `exchange:read` | `write-config` |
+| `exchange` | `exchange:market`, `exchange:read` | `market-write`, `write-config` |
 | `maps` | `maps:read` | `despawn`, `reconcile`, `restart`, `spawn`, `teleport`, `write-config` |
 | `realtime` | `realtime:read` | *nothing — Realtime Data is read-only* |
 | `sietches` | `sietches:read` | `write` |
@@ -129,11 +118,11 @@ namespace" rule, so Create stays disabled until something is selected.
 | `landsraad` | `landsraad:read` | `write` |
 | `server` | `server:read` | `console-reload`, `network-fix`, `restart`, `restart-service`, `start`, `stop`, `storage-cleanup`, `write-config` |
 | `logs` | `logs:read` | *nothing — no write action exists* |
-| `backups` | `backups:read` | `create`, `create-system`, `delete-system`, `write-config` (restore, import, delete, import-transfer and the system-backup actions are excluded, and `download-database` is granted by no level; see below) |
+| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `write-config` — **not** `download-database`, `download-system`, `import-transfer` or `set-system-passphrase`, which no level grants (see below) |
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
-| `carepackage` | `carepackage:read` | `clear-history` |
+| `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
-| `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:player-login-messages:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `player-login-messages:write` |
+| `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:player-login-messages:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `player-login-messages:write`, `transfer-settings:write` |
 | `chat` | `chat:read` | `configure` |
 
 **Upgrade note.** The read grants of `players`, `vehicles` and `bases` include the read-only `appearance` routes (`GET /api/players/{id}/appearance`, `/api/vehicles/{id}/appearance`, `/api/bases/{id}/appearance`): what is applied now (the helmet and Eyes of Ibad flags and the variant and dye of each worn and loadout item, the vehicle look and part dyes, the dyed base pieces) for any player, vehicle or base on the deployment. Keys, and Console roles, that already hold those scopes gain them when the Console is updated, so review which third-party keys hold them.
@@ -141,9 +130,9 @@ namespace" rule, so Create stays disabled until something is selected.
 Private whispers are never collected and have no history endpoint or permission.
 Collection settings and history deletion require `chat:configure`.
 
-`logs`, `realtime`, `storage`, `updates` and `addons` render a two-segment control (None / Read), not
-three. `logs` and `realtime` have no write action at all; the other three have write actions, but
-they are denied to keys — see below. The controls are read from the action catalog rather than hardcoded, so a future `logs`
+`logs`, `realtime`, `updates` and `addons` render a two-segment control (None / Read), not
+three. `logs` and `realtime` have no write action at all; the other two have several, but they
+are denied to keys — see below. The controls are read from the action catalog rather than hardcoded, so a future `logs`
 write action makes the third segment appear on its own.
 
 ### Two read exceptions
@@ -161,18 +150,13 @@ Two actions are POST-shaped but read-only in effect, and are reachable by a **Re
   below.
 
 `carepackage:scan` is deliberately *not* one of these: `POST /api/care-package/run` actually
-runs a grant cycle. The verb-shaped name is not the test; what the route does is. It is a
-crown-jewel action, so no key can run it.
+runs a grant cycle. The verb-shaped name is not the test; what the route does is.
 
 ### Actions no level ever grants
 
-`backups:download-database`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
-key's explicit action list. A key stored as `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
-
-`backups:download-system`, `backups:import-system`, `backups:restore-system`,
-`backups:set-system-passphrase` and `backups:import-transfer` are crown-jewel actions (owner-only), so
-**no** key can hold them, not even by naming them in an explicit list. The archive carries every
-credential the console has.
+`backups:download-database`, `backups:download-system`,
+`backups:set-system-passphrase`, `backups:import-transfer`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
+key's explicit action list. A key stored as `{"backups": "write"}`, `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
 Levels otherwise auto-cover actions added later, so a key keeps working as routes are
 added. That is right for a namespace whose blast radius is stable, and wrong for this

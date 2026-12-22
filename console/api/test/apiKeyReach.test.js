@@ -37,20 +37,31 @@ test("a key holding a write scope reaches the actions it reached on main, crown-
 });
 
 test("every crown-jewel action a key can be scoped to is reachable, except the key-denied ones", () => {
-  const broadest = { scopes: Object.fromEntries(selectableNamespaces().map((namespace) => [namespace, "write"])) };
   let reached = 0;
   for (const action of allKnownActions()) {
     if (!isCrownJewelAction(action)) continue;
     const namespace = namespaceOf(action);
-    const reachable = keyAllows(broadest, action);
+    // The widest key a person can hand out: the namespace's whole grantable list (some actions no level covers).
+    const widest = { scopes: { [namespace]: grantableActions(namespace) } };
     if (KEY_DENIED_NAMESPACES.has(namespace) || KEY_DENIED_ACTIONS.has(action)) {
-      assert.equal(reachable, false, `${action} stays key-denied`);
-    } else if (actionsByNamespace().get(namespace)?.write.includes(action) || actionsByNamespace().get(namespace)?.read.includes(action)) {
-      assert.equal(reachable, true, `${action} is offered to keys, so a key holding the scope reaches it`);
+      assert.equal(keyAllows(widest, action), false, `${action} stays key-denied`);
+      assert.equal(keyAllows({ scopes: { [namespace]: [action] } }, action), false, `${action} stays key-denied by name`);
+    } else if (grantableActions(namespace).includes(action)) {
+      assert.equal(keyAllows(widest, action), true, `${action} is offered to keys, so a key holding the scope reaches it`);
       reached += 1;
     }
   }
-  assert.ok(reached >= RESTORED.exchange.length + RESTORED.players.length, `reached ${reached}`);
+  assert.ok(reached >= Object.values(RESTORED).flat().length, `reached ${reached}`);
+});
+
+test("a stored write level still does not cover the actions only an explicit list grants", () => {
+  for (const action of ["backups:download-system", "backups:set-system-passphrase", "backups:import-transfer"]) {
+    assert.equal(keyAllows({ scopes: { backups: "write" } }, action), false, `a level must not reach ${action}`);
+    assert.equal(keyAllows({ scopes: { backups: [action] } }, action), true, `naming ${action} reaches it, as on main`);
+  }
+  for (const action of ["backups:import-system", "backups:restore-system"]) {
+    assert.equal(keyAllows({ scopes: { backups: [action] } }, action), false, `${action} is interactive-only`);
+  }
 });
 
 test("a hand-edited key naming a credential or destructive backup action still cannot reach it", () => {
