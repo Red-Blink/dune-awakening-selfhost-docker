@@ -118,7 +118,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `landsraad` | `landsraad:read` | `write` |
 | `server` | `server:read` | `console-reload`, `network-fix`, `restart`, `restart-service`, `start`, `stop`, `storage-cleanup`, `write-config` |
 | `logs` | `logs:read` | *nothing — no write action exists* |
-| `backups` | `backups:read` | `create`, `create-system`, `delete-system`, `write-config` — **not** `delete` (and not `restore` or `import`), which are denied to every key (see below), and **not** `download-database`, `download-system`, `import-transfer` or `set-system-passphrase`, which no level grants (see below) |
+| `backups` | `backups:read` | `create`, `create-system`, `delete-system`, `write-config` — **not** delete, restore or import, which are denied to every key (see below), and **not** `download-database`, `download-system`, `import-transfer` or `set-system-passphrase`, which no level grants (see below) |
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
 | `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
