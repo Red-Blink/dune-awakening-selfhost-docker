@@ -97,7 +97,7 @@ async function withPolicyFile(content, run) {
 
 const doc = (tier, ...actions) => ({ version: 1, tier, statements: [{ Effect: "Allow", Action: actions }] });
 // Loading this one rewrites it: the admin tier reaches an owner-only action.
-const rewritten = JSON.stringify({ owner: doc("owner", "*"), admin: doc("admin", "server:read", "database:query") });
+const rewritten = JSON.stringify({ owner: doc("owner", "*"), admin: doc("admin", "server:read", "carepackage:scan") });
 
 test("loading a policy file that gets rewritten copies the original first, once", () =>
   withPolicyFile(rewritten, ({ root, file, copy, lines }) => {

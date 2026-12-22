@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { allKnownActions, evaluate, getAllPolicies, isCrownJewelAction, loadPolicies, matchAction, resolveAllowedActions, setPolicies, DEFAULT_POLICIES } from "../src/policy.js";
+import { allKnownActions, evaluate, getAllPolicies, isOwnerOnlyAction, loadPolicies, matchAction, resolveAllowedActions, setPolicies, DEFAULT_POLICIES } from "../src/policy.js";
 
 const released = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/policy-v1.4.70.json", import.meta.url)), "utf8"));
 const releasedCatalog = new Set(released.catalog);
@@ -43,11 +43,11 @@ const deny = (...Action) => ({ Effect: "Deny", Action });
 
 // Per variant, for admin, moderator and player.
 const COUNTS = {
-  // admin gains four actions added since: admin:activity:read, admin:activity:configure, admin:restart-history:clear, vehicles:augment.
-  "saved-defaults": [[121, 99], [17, 17], [13, 13]],
-  "custom-admin": [[13, 9], [4, 4], [1, 1]],
+  // Admin keeps what the shipped Admin holds (the item Give, Fill and Add routes, the SQL console and export and every players: action it had stored); it gains four actions added since: admin:activity:read, admin:activity:configure, admin:restart-history:clear, vehicles:augment.
+  "saved-defaults": [[121, 113], [17, 17], [13, 13]],
+  "custom-admin": [[13, 12], [4, 4], [1, 1]],
   "wildcard-admin": [[11, 11], [4, 4], [1, 1]],
-  "invalid-pattern": [[13, 9], [1, 1], [1, 1]]
+  "invalid-pattern": [[13, 12], [1, 1], [1, 1]]
 };
 
 for (const name of Object.keys(released.variants)) {
@@ -59,10 +59,10 @@ for (const name of Object.keys(released.variants)) {
       const current = allKnownActions();
       for (const tier of LOWER_TIERS) {
         const after = allowedFor(tier);
-        const kept = before[tier].filter((action) => current.has(action) && !isCrownJewelAction(action));
+        const kept = before[tier].filter((action) => current.has(action) && !isOwnerOnlyAction(tier, action));
         assert.deepEqual(after.filter((action) => releasedCatalog.has(action)), kept, `${tier}: actions carried over`);
         for (const action of after.filter((entry) => !releasedCatalog.has(entry))) {
-          assert.equal(isCrownJewelAction(action), false, `${tier}: ${action} is owner-only`);
+          assert.equal(isOwnerOnlyAction(tier, action), false, `${tier}: ${action} is owner-only`);
           const patterns = policies[tier].statements.filter((s) => s.Effect === "Allow").flatMap((s) => s.Action);
           assert.ok(patterns.some((pattern) => matchAction(pattern, action)), `${tier}: nothing stored grants ${action}`);
         }
@@ -83,7 +83,7 @@ test("a stored tier that reaches owner-only actions is denied exactly those", ()
   const { policies } = released.variants["custom-admin"];
   withPolicyFile(JSON.stringify(policies), ({ root, file }) => {
     const result = loadPolicies(root);
-    const denied = ["bases:fill-item", "database:query", "settings:read", "storage:mutate"];
+    const denied = ["settings:read"];
     assert.deepEqual(result.narrowedTiers.map(({ tier, actions }) => [tier, [...actions].sort()]), [["admin", denied]]);
     const stored = JSON.parse(readFileSync(file, "utf8"));
     assert.deepEqual(stored.admin.statements.slice(0, -1), policies.admin.statements);
@@ -103,7 +103,7 @@ test("an unreadable Allow entry is dropped and the rest of every tier stays as s
     assert.deepEqual(allowedFor("player"), ["players:read"]);
     assert.equal(evaluate({ tier: "admin" }, "backups:create"), true);
     assert.equal(evaluate({ tier: "admin" }, "server:stop"), false);
-    assert.equal(evaluate({ tier: "admin" }, "database:query"), false);
+    assert.equal(evaluate({ tier: "admin" }, "database:query"), true, "the shipped Admin holds the SQL console");
     assert.match(lines.join("\n"), /failed validation/);
     assert.match(lines.join("\n"), /Players:Read/);
   });

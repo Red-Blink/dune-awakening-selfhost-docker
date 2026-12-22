@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { keyAllows } from "../src/apiKeys.js";
 import { KEY_DENIED_ACTIONS, KEY_DENIED_NAMESPACES, actionsByNamespace, grantableActions, namespaceOf, normalizeScopes, selectableNamespaces } from "../src/apiKeyScopes.js";
-import { allKnownActions, isCrownJewelAction, resolveAllowedActions } from "../src/policy.js";
+import { allKnownActions, isCrownJewelAction, isOwnerOnlyAction, resolveAllowedActions } from "../src/policy.js";
 
 // An API key holds the scopes the operator gave it one by one. It reaches what it reached on upstream main;
 // the tier model's owner-only crown-jewel set is for Discord sessions (Admin, Moderator, Player), not for keys.
@@ -78,12 +78,19 @@ test("a hand-edited key naming a credential or destructive backup action still c
   }
 });
 
-test("a tiered session keeps the crown-jewel protection: Admin, Moderator and Player cannot do the restored actions", () => {
+test("a tiered session keeps the crown-jewel protection: Moderator and Player cannot do the restored actions, Admin only those it holds", () => {
   const restored = Object.values(RESTORED).flat();
   for (const action of restored) assert.ok(isCrownJewelAction(action), `${action} is still a crown-jewel action`);
   for (const tier of ["admin", "moderator", "player"]) {
     const allowed = new Set(resolveAllowedActions(tier));
-    for (const action of restored) assert.equal(allowed.has(action), false, `${tier} must not reach ${action}`);
+    for (const action of restored) {
+      // The shipped Admin tier holds what upstream main's Admin held and its tests pin (adminDefaults.test.js).
+      const adminHolds = tier === "admin" && !isOwnerOnlyAction("admin", action);
+      assert.equal(allowed.has(action), adminHolds, `${tier} ${action}`);
+    }
+  }
+  for (const action of ["exchange:market-write", "carepackage:grant", "carepackage:scan", "carepackage:write-config", "admin:transfer-settings:write"]) {
+    assert.equal(new Set(resolveAllowedActions("admin")).has(action), false, `admin ${action}`);
   }
   assert.equal(new Set(resolveAllowedActions("owner")).has("exchange:market-write"), true);
 });

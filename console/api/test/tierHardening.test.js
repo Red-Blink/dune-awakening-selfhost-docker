@@ -3,28 +3,28 @@ import assert from "node:assert/strict";
 import { evaluate } from "../src/policy.js";
 import { actionForRoute } from "../src/actions.js";
 
-// Pins the over-restrictive tier model: admin operates the live server and
-// moderates players but can change nothing persistent, deploy nothing, destroy
-// no data, and touch no economy. Regression guard for the RBAC hardening
-// -- before this, admin was owner-minus-a-couple-things.
+// Pins the tier model: admin operates the live server and moderates players,
+// holds what upstream main's tests pin for it (every players: and guilds:
+// action, the item Give, Fill and Add routes, base backup files, the SQL console
+// and export; see adminDefaults.test.js), and can change no credential or
+// persistent configuration, deploy nothing, take no system backup apart, and
+// touch no care package or market setting. Regression guard for that hardening.
 const can = (tier, action) => evaluate({ tier }, action);
 
 // --- Admin is DENIED every "compromise or destroy the deployment" action ---
 const ADMIN_FORBIDDEN = [
   "server:write-credentials", "server:write-config",
   "settings:write", "settings:change-password", "settings:change-port", "settings:regenerate-recovery-codes",
-  "database:write-config", "database:mutate", "database:export",
+  "database:write-config", "database:mutate",
   "updates:apply", "updates:fix", "updates:repair", "updates:write-config",
   "backups:restore", "backups:import", "backups:delete", "backups:write-config",
   "addons:install", "addons:update", "addons:mutate",
   "setup:write",
-  "players:mutate",
   "carepackage:grant", "carepackage:write-config",
   "admin:transfer-settings:write",
   "exchange:market", "exchange:market-write", "exchange:write-config",
   "maps:write-config",
-  "database:query", "addons:bridge", "storage:mutate",
-  "bases:give-item", "bases:fill-item", "bases:add-item", "carepackage:scan",
+  "addons:bridge", "carepackage:scan",
 ];
 for (const action of ADMIN_FORBIDDEN) {
   test(`admin is DENIED ${action}`, () => assert.equal(can("admin", action), false));
@@ -44,14 +44,19 @@ const ADMIN_ALLOWED = [
   // was missing from admin's explicit Allow list entirely, an accidental
   // regression from the old carepackage:* wildcard, not an intended narrowing).
   "carepackage:read",
+  // Held as on upstream main (pinned by its tests).
+  "players:mutate", "players:give-item", "players:grant", "players:reset", "players:unclassified",
+  "database:query", "database:export", "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item", "bases:write-config",
 ];
 for (const action of ADMIN_ALLOWED) {
   test(`admin CAN ${action}`, () => assert.equal(can("admin", action), true));
 }
 
-// --- Moderator gains individual moderation, no economy/config/lifecycle ---
-test("moderator can act on individual griefers (kick/ban/teleport) + mass kick", () => {
-  for (const a of ["players:moderate", "players:teleport", "players:kick-all"]) assert.equal(can("moderator", a), true, a);
+// --- Moderator is read plus mass kick, as on upstream main ---
+test("moderator can mass kick but holds neither individual moderation nor teleport", () => {
+  assert.equal(can("moderator", "players:kick-all"), true);
+  for (const a of ["players:moderate", "players:teleport"]) assert.equal(can("moderator", a), false, a);
 });
 test("moderator cannot mutate economy, restart the server, take backups, or edit config", () => {
   for (const a of ["players:mutate", "server:restart", "backups:create", "maps:write-config"]) assert.equal(can("moderator", a), false, a);

@@ -46,7 +46,7 @@ Session tier and identity are held in the server-side session store, not in the 
 
 ## Policies
 
-The default policies preserve full owner access and apply a deliberately **over-restrictive** default to the lower tiers (see *Tier model* below). Password logins and `ADMIN_AUTH_DISABLED=1` create owner sessions, so existing Console installations keep their current behavior.
+The default policies preserve full owner access and apply a deliberately **conservative** default to the lower tiers (see *Tier model* below). Password logins and `ADMIN_AUTH_DISABLED=1` create owner sessions, so existing Console installations keep their current behavior.
 
 Policy documents use this shape:
 
@@ -225,28 +225,31 @@ moderator and player).
   token, the DB/admin passwords), change the server IP, deploy code
   (updates/addons), run destructive SQL, restore/import backups, and set the
   economy. Password / `ADMIN_AUTH_DISABLED` sessions are owner.
-- **admin** — *operate the live server and moderate players; change no game or
-  server configuration.* Admin does keep a few small stored things: the MOTD,
-  announcements and login messages, map-chat messages and their schedules
+- **admin** — *operate the live server and moderate players.* The shipped Admin
+  follows upstream main wherever its tests pin it: every `players:` action
+  (including `give-item`, `grant`, `reset`, `delete-item`, `edit-item`, `repair`,
+  `recover` and `configure-list`), every `guilds:` action, the item Give, Fill
+  and Add routes (`bases:give-item`/`fill-item`/`add-item`, `storage:mutate`),
+  base backup files and base settings (`bases:import-backup`/`edit-backup`/
+  `delete-backup`/`export-backup`, `bases:write-config`), and the SQL console and
+  database export (`database:query`, `database:export`; writing SQL,
+  `database:execute`, stays denied). It also keeps the small stored things: the
+  MOTD, announcements and login messages, map-chat messages and their schedules
   (`admin:map-chat` covers both), the weekly image-cleanup schedule
-  (`server:storage-cleanup` covers saving it as well as running a cleanup) and
-  clearing the admin action history (`admin:history:clear`). Explicit allow-list: server lifecycle (start/stop/restart, map
-  shards), player moderation (kick/ban/teleport + mass kick), communications
-  (broadcast/MOTD/announcements), read-only visibility (including the database
-  table browser, but not the SQL console), taking
-  (not restoring) backups. A Deny block keeps the crown jewels
-  `execute`/`export`, `admin:transfer-settings:write`,
-  `updates:apply/fix/repair`, `backups:restore/import`, `addons:install/update`,
-  `setup:write`, `database:query`, `addons:bridge`, `storage:mutate`,
-  `bases:give-item`/`fill-item`/`add-item`, `carepackage:scan`,
-  and the `players:mutate` economy successors (`give-item`,
-  `grant`, `reset`, `delete-item`, `edit-item`, `repair`, `recover` -- not the
-  bare alias itself, which would also catch `players:moderate`/`teleport`)
-  unreachable even if a future edit widens the allow-list.
+  (`server:storage-cleanup`) and clearing the admin action history
+  (`admin:history:clear`), plus server lifecycle, map shards, read-only
+  visibility, and taking (not restoring) backups. The rest of the hardening is
+  this stack's own and stays owner-only for Admin: `settings:*`,
+  `server:write-credentials`, `updates:apply/fix/repair`,
+  `backups:restore/import/delete` and the system-backup actions,
+  `addons:install/update/bridge`, `setup:write`, `database:write-config`/
+  `mutate`/`execute`, `carepackage:grant/scan/write-config`,
+  `exchange:market-write` and `admin:transfer-settings:write`. A Deny block keeps
+  them unreachable even if a future edit widens the allow-list.
 - **moderator** — live moderation only: read the live game world (server
   status, players, guilds, bases, storage, blueprints, vehicles, exchange,
-  landsraad, sietches, deep desert, maps, logs), broadcast/map-chat, and act on
-  individual griefers (kick/ban/teleport, mass kick). No database, backups,
+  landsraad, sietches, deep desert, maps, logs), broadcast/map-chat, and mass
+  kick (`players:kick-all`), as on upstream main. No database, backups,
   updates, addons, setup, care-package or `admin:*` reads; no config, no
   economy, no server lifecycle, nothing destructive. `admin:map-chat` also
   covers creating and editing map-chat schedules, which are stored.
@@ -334,8 +337,9 @@ all-or-nothing:
 
 - **`players:moderate` / `players:teleport`** are split out of the
   `players:mutate` economy bucket (`REGEX_ACTIONS_BY_METHOD_PATTERN`), so a
-  moderator/admin can act on an individual player without gaining give-item /
-  add-currency / reset-progression.
+  policy can grant individual moderation without give-item / add-currency /
+  reset-progression. The shipped Admin holds every `players:` action; the shipped
+  Moderator holds neither.
 - **`server:write-credentials`** carries the Funcom token and the server IP
   change (and the setup-time `save-token`), split from the operational
   `server:write-config`, so those trust-anchor writes are owner-only on every
@@ -347,12 +351,14 @@ all-or-nothing:
   `server:write-credentials` (Funcom token + IP) and `backups:restore`/`import`/`delete`
   (whole-DB overwrite / identity adoption / recovery destruction). See
   [console/api-keys.md](console/api-keys.md).
-- **Raw SQL via `POST /api/database/query`** is owner-only: the route needs
-  `database:query`, and a non-read-only statement additionally needs
-  `database:execute`, checked in the handler. A stored policy that grants a lower
-  tier `database:query`, `addons:bridge`, `storage:mutate`,
-  `bases:give-item`/`fill-item`/`add-item` or `carepackage:scan` has an explicit
-  Deny for those actions added at startup; its other permissions are unchanged.
+- **Raw SQL via `POST /api/database/query`**: the route needs `database:query`
+  (held by owner and, as on upstream main, by Admin), and a non-read-only
+  statement additionally needs `database:execute`, checked in the handler, which
+  is owner-only. A stored policy that grants Moderator or Player
+  `database:query`, `addons:bridge`, `storage:mutate`,
+  `bases:give-item`/`fill-item`/`add-item` or `carepackage:scan` (or Admin
+  `addons:bridge` or `carepackage:scan`) has an explicit Deny for those actions
+  added at startup; its other permissions are unchanged.
   See [databaseQueryAuthz.test.js](../console/api/test/databaseQueryAuthz.test.js)
   and the read-only-enforcement details above.
 

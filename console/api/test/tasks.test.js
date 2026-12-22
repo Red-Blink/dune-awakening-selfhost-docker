@@ -607,7 +607,7 @@ test("a successful updateApply invalidates the update check cache", async () => 
   assert.equal(collectCount, 2, "collect should have been called 2 times (once before update, once after invalidation)");
 });
 
-test("TaskManager threads payload.fresh into the injected update check cache's read call", async () => {
+test("TaskManager threads fresh and authorized DNS repair into the update check cache", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arrakis-task-thread-"));
   const calls = [];
   const fakeCache = {
@@ -640,7 +640,15 @@ test("TaskManager threads payload.fresh into the injected update check cache's r
   const task2 = await waitForTask(manager, created2.id);
   assert.equal(task2.status, "succeeded");
 
-  assert.deepEqual(calls, [{ fresh: false }, { fresh: true }]);
+  const created3 = manager.create("updates", "updateCheck", { fresh: true, repairDns: true });
+  const task3 = await waitForTask(manager, created3.id);
+  assert.equal(task3.status, "succeeded");
+
+  assert.deepEqual(calls, [
+    { fresh: false, repairDns: false },
+    { fresh: true, repairDns: false },
+    { fresh: true, repairDns: true }
+  ]);
 });
 
 test("create() returns an already-succeeded task synchronously on a peek cache hit", () => {
