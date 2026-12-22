@@ -40,8 +40,8 @@ function fixture() {
 printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
 S="$TEST_STATE"
 last="\${@: -1}"
-rd() { IFS='|' read -r st img pol arm lab port svc xenv < "$1"; }
-wr() { printf '%s|%s|%s|%s|%s|%s|%s|%s\\n' "$st" "$img" "$pol" "$arm" "$lab" "$port" "$svc" "$xenv" > "$1"; }
+rd() { IFS='|' read -r st img pol arm lab port svc proj net pub xenv < "$1"; }
+wr() { printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\\n' "$st" "$img" "$pol" "$arm" "$lab" "$port" "$svc" "$proj" "$net" "$pub" "$xenv" > "$1"; }
 case "$1" in
   ps)
     [ -n "\${FAIL_PS:-}" ] && exit 1
@@ -57,7 +57,7 @@ case "$1" in
     rd "$S/$last"
     case "$*" in
       *RestartPolicy*Config.Env*) printf 'id-%s|%s|%s|%s|PATH=/usr/bin %s %s HOME=/root\\n' "$last" "$pol" "\${arm:-false}" "$lab" "\${port:+ADMIN_BIND_PORT=$port}" "$xenv" ;;
-      *RestartPolicy*) printf 'id-%s|%s|%s|%s|%s\\n' "$last" "$pol" "\${arm:-false}" "$lab" "$svc" ;;
+      *RestartPolicy*) printf 'id-%s|%s|%s|%s|%s|%s|%s|%s\\n' "$last" "$pol" "\${arm:-false}" "$lab" "$svc" "$proj" "\${net:-host}" "$pub" ;;
       *Config.Env*)
         printf 'PATH=/usr/bin\\nHOME=/root\\n'
         [ -n "$port" ] && printf 'ADMIN_BIND_PORT=%s\\n' "$port"
@@ -81,7 +81,7 @@ case "$1" in
   compose)
     case "$*" in
       *" up "*)
-        printf 'running|redblink-dune-docker-console:dev|unless-stopped|false||18088||\\n' > "$S/redblink-dune-docker-console"
+        printf 'running|redblink-dune-docker-console:dev|unless-stopped|false||18088|||host||\\n' > "$S/redblink-dune-docker-console"
         answer="$NEW_BUILD"
         for f in "$S"/*; do
           [ "$(basename "$f")" = redblink-dune-docker-console ] && continue
@@ -110,7 +110,8 @@ elif [ "$a" = "$asked" ]; then printf '{"ok":true,"app":"console","match":true}'
 else printf '{"ok":true,"app":"console","match":false}'; fi
 `);
   chmodSync(join(bin, "curl"), 0o755);
-  const put = (name, st, img, pol, arm = "false", label = "", port = "", svc = "", xenv = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}|${port}|${svc}|${xenv}\n`);
+  // proj is the Compose project label, net the network mode (host unless given), pub the published host ports ("18088," form).
+  const put = (name, st, img, pol, arm = "false", label = "", port = "", svc = "", xenv = "", proj = "", net = "host", pub = "") => writeFileSync(join(state, name), `${st}|${img}|${pol}|${arm}|${label}|${port}|${svc}|${proj}|${net}|${pub}|${xenv}\n`);
   put(LIVE, "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18088");
   const run = (args, extra = {}) => spawnSync("bash", [join(scripts, "console.sh"), ...args], {
     cwd: root,
@@ -604,5 +605,47 @@ test("status lists a running rollback copy with restart policy no that holds the
     const result = f.run(["status"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, new RegExp(`Other Console container: ${LIVE}-old \\(running, image sha256:oldimage\\)`));
+  } finally { f.cleanup(); }
+});
+
+// A second, independent Compose deployment can run the same Console image with the same internal
+// port (ADMIN_BIND_PORT) on its own Docker network. It does not belong to this deployment and cannot
+// take this deployment's host port, so replacing this Console must leave it running.
+test("another Compose deployment with the same image and internal port is left alone; the real rollback copy is still stopped", () => {
+  const PROJECT = "dune-awakening-selfhost-docker";
+  for (const command of ["restart", "reload"]) {
+    const f = fixture();
+    try {
+      // The real rollback copy: the live Console's own project, host network, same port.
+      f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088", LIVE, "", PROJECT, "host");
+      // Another deployment: a different Compose project, same image, same internal port, own bridge network, publishing nothing.
+      f.put("other-stack-console-1", "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18088", LIVE, "", "other-stack", "other-stack_default");
+      // The same, but also on the host network: still another deployment, so still not ours.
+      f.put("third-stack-console-1", "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18088", LIVE, "", "third-stack", "host");
+      // This deployment's own rollback copy on a bridge network that publishes nothing: it cannot take the host port.
+      f.put(`${LIVE}-bak`, "running", `${LIVE}:old`, "unless-stopped", "false", "", "18088", LIVE, "", PROJECT, "bridge");
+      // A non-compose copy named like a rollback of the live one but on another network than the live one's.
+      f.put(`${LIVE}-old`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088", "", "", "", "other_net");
+      const result = f.run([command], { FORCE_ANSWER: NEW_BUILD });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(f.read(`${LIVE}-prev`), "exited|sha256:oldimage|no", "the rollback copy of this deployment is stopped");
+      assert.equal(f.read("other-stack-console-1"), `running|${LIVE}:dev|unless-stopped`, "a separate deployment on its own network is left alone");
+      assert.equal(f.read("third-stack-console-1"), `running|${LIVE}:dev|unless-stopped`, "a separate Compose project is left alone even on the host network");
+      assert.equal(f.read(`${LIVE}-bak`), `running|${LIVE}:old|unless-stopped`, "a bridge copy that publishes nothing cannot take the host port");
+      assert.equal(f.read(`${LIVE}-old`), "running|sha256:oldimage|unless-stopped", "a rollback-named copy on another network than the live one is not ours");
+      assert.equal(f.dockerCalls().some((c) => /^(update|stop|rm) .*(other-stack|third-stack)/.test(c)), false);
+    } finally { f.cleanup(); }
+  }
+});
+
+test("a copy of this deployment on a bridge network is a leftover when it publishes the web port", () => {
+  const PROJECT = "dune-awakening-selfhost-docker";
+  const f = fixture();
+  try {
+    f.put(`${LIVE}-prev`, "running", "sha256:oldimage", "unless-stopped", "false", "", "18088", LIVE, "", PROJECT, "bridge", "18088,");
+    f.put("other-stack-console-1", "running", `${LIVE}:dev`, "unless-stopped", "false", "", "18088", LIVE, "", "other-stack", "bridge", "18088,");
+    const listed = f.sourceRun(`console_other_containers ${LIVE} 18088 ${PROJECT} | cut -d'|' -f1 | LC_ALL=C sort`);
+    assert.equal(listed.status, 0, listed.stderr);
+    assert.equal(listed.stdout.trim(), `${LIVE}-prev`);
   } finally { f.cleanup(); }
 });

@@ -21,7 +21,20 @@
 CONSOLE_IMAGE_REPO="${CONSOLE_IMAGE_REPO:-redblink-dune-docker-console}"
 
 # Prints "name|state|image|policy" for every container other than the live one that
-# is a leftover competing for the Console's web port. A container is one only when
+# is a leftover competing for the Console's web port. First of all, a container must be
+# part of THIS deployment and compete for the real host binding:
+#   - it is never one when it carries a Docker Compose project label that differs from
+#     the live container's (a separate Compose deployment that happens to use the same
+#     image and internal port is not ours, whatever its network). The live project is
+#     the live container's own label, or the optional third argument when the live
+#     container does not exist yet. A container with no project label at all (a copy
+#     started with 'docker run', or renamed from one) can be ours and is judged below;
+#   - it must compete for the host's web port: it uses host networking (the Console's
+#     own compose file does), or it publishes that host port. A container on another
+#     Docker network that does not publish the port cannot take it, so it is left alone;
+#   - a container without a project label that is only matched by a rollback name must
+#     share the live container's network mode.
+# Then, a container is one only when
 #   - it holds the same web port (one environment entry of its own is exactly
 #     ADMIN_BIND_PORT=<port>; only when the port is given) AND it is this Console's: its
 #     image repository is CONSOLE_IMAGE_REPO (or the live name), its compose service label
@@ -44,8 +57,20 @@ CONSOLE_IMAGE_REPO="${CONSOLE_IMAGE_REPO:-redblink-dune-docker-console}"
 # docker failed) is named on stderr and skipped, never silently. Returns 2 (nothing
 # printed) when the container list cannot be read, so a caller never mistakes
 # "docker failed" for "no leftovers".
+# Prints "id|policy|autorm|role|svc|project|netmode|hostports" for a container, or fails.
+console_container_facts() {
+  docker inspect --format '{{.Id}}|{{.HostConfig.RestartPolicy.Name}}|{{.HostConfig.AutoRemove}}|{{index .Config.Labels "io.github.red-blink.dune-selfhost.role"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{index .Config.Labels "com.docker.compose.project"}}|{{.HostConfig.NetworkMode}}|{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{.HostPort}},{{end}}{{end}}' "$1" 2>/dev/null
+}
+
 console_other_containers() {
-  local live="$1" port="${2:-}" name state image info id policy autorm role svc tok cport suffix match listing
+  local live="$1" port="${2:-}" live_project="${3:-}" name state image info id policy autorm role svc tok cport suffix match listing
+  local cproj cnet cpub lfacts lproj lnet compete rollbackname
+  # The live container's own project and network mode, when it exists.
+  lproj="$live_project"; lnet=""
+  if lfacts="$(console_container_facts "$live")"; then
+    IFS='|' read -r _ _ _ _ _ lproj lnet _ <<<"$lfacts"
+    [ -n "$lproj" ] || lproj="$live_project"
+  fi
   listing="$(docker ps -a --format '{{.Names}}|{{.State}}|{{.Image}}' 2>/dev/null)" || return 2
   while IFS='|' read -r name state image; do
     [ -n "$name" ] && [ "$name" != "$live" ] || continue
@@ -54,25 +79,42 @@ console_other_containers() {
     esac
     # The scalar facts come from one inspect; the environment from another, one entry
     # per line, so a value that holds spaces can never read as an entry of its own.
-    if ! info="$(docker inspect --format '{{.Id}}|{{.HostConfig.RestartPolicy.Name}}|{{.HostConfig.AutoRemove}}|{{index .Config.Labels "io.github.red-blink.dune-selfhost.role"}}|{{index .Config.Labels "com.docker.compose.service"}}' "$name" 2>/dev/null)"; then
+    if ! info="$(console_container_facts "$name")"; then
       echo "Warning: could not inspect container '$name' (removed meanwhile, or docker failed), so it was not checked as a leftover Console copy." >&2
       continue
     fi
-    IFS='|' read -r id policy autorm role svc <<<"$info"
+    IFS='|' read -r id policy autorm role svc cproj cnet cpub <<<"$info"
+    # Another Compose deployment (a different project label) is never ours.
+    if [ -n "$cproj" ] && [ "$cproj" != "$lproj" ]; then continue; fi
     cport=""
     while IFS= read -r tok; do
       case "$tok" in ADMIN_BIND_PORT=*) cport="${tok#ADMIN_BIND_PORT=}" ;; esac
     done < <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$name" 2>/dev/null || true)
+    # Does it compete for the host's web port? Host networking binds it directly (the port
+    # is the one in its own environment, checked below); otherwise only a published host
+    # port can. A copy on another Docker network that publishes nothing cannot hold it.
+    compete=0
+    if [ "$cnet" = host ]; then compete=1
+    elif [ -n "$port" ]; then case ",$cpub" in *",$port,"*) compete=1 ;; esac
+    fi
+    [ "$compete" = 1 ] || continue
+    rollbackname=0
+    if [ "${name#"$live"-}" != "$name" ]; then
+      suffix="${name#"$live"-}"
+      case "$suffix" in
+        prev|prev[-_.0-9]*|previous|previous[-_.0-9]*|old|old[-_.0-9]*|rollback|rollback[-_.0-9]*|bak|bak[-_.0-9]*|backup|backup[-_.0-9]*) rollbackname=1 ;;
+      esac
+    fi
+    # Without a project label the only proof a copy is the live container's own is its
+    # name and its network: a rollback-named copy on another network than the live one is not.
+    if [ -z "$cproj" ] && [ "$rollbackname" = 1 ] && [ -n "$lnet" ] && [ "$cnet" != "$lnet" ]; then continue; fi
     match=0
     if [ -n "$port" ] && [ "$cport" = "$port" ]; then
       case "$image" in "$CONSOLE_IMAGE_REPO"|"$CONSOLE_IMAGE_REPO":*|"$live"|"$live":*) match=1 ;; esac
       [ "$svc" = "$live" ] && match=1
       [ "${name#"$live"-}" != "$name" ] && match=1
     elif [ -z "$cport" ] && [ "${name#"$live"-}" != "$name" ] && [ "$svc" = "$live" ]; then
-      suffix="${name#"$live"-}"
-      case "$suffix" in
-        prev|prev[-_.0-9]*|previous|previous[-_.0-9]*|old|old[-_.0-9]*|rollback|rollback[-_.0-9]*|bak|bak[-_.0-9]*|backup|backup[-_.0-9]*) match=1 ;;
-      esac
+      [ "$rollbackname" = 1 ] && match=1
     fi
     [ "$match" = 1 ] || continue
     [ "$role" = self-update-helper ] && continue
@@ -93,8 +135,8 @@ console_other_containers() {
 # container list cannot be read, so the caller must not go on. A container that
 # disappears meanwhile (a helper that finished) is not an error.
 console_quiesce_leftovers() {
-  local live="$1" port="${2:-}" name state image policy failed=0 others
-  if ! others="$(console_other_containers "$live" "$port")"; then
+  local live="$1" port="${2:-}" live_project="${3:-}" name state image policy failed=0 others
+  if ! others="$(console_other_containers "$live" "$port" "$live_project")"; then
     echo "Refusing to replace the Console: the list of containers could not be read ('docker ps' failed), so a leftover copy that would take the web port cannot be ruled out." >&2
     return 1
   fi
