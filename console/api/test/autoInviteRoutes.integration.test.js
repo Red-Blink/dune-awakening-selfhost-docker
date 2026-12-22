@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ADMIN_PASSWORD = "correct-password";
@@ -1350,7 +1351,6 @@ test("a confirmation that arrives after the token was replaced records no connec
 // Makes the one .env write that records the share fail, as a full disk would.
 const shareRecordFails = modulePreload(`import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { SYNTHETIC_DISCORD_ID } from "../test-support/syntheticIds.js";
 const real = fs.writeFileSync;
 fs.writeFileSync = (path, data, ...rest) => {
   if (String(data).includes("DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED=true")) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
