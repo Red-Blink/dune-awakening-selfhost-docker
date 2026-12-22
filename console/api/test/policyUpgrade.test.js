@@ -43,11 +43,11 @@ const deny = (...Action) => ({ Effect: "Deny", Action });
 
 // Per variant, for admin, moderator and player.
 const COUNTS = {
-  // admin gains four actions added since: admin:activity:read, admin:activity:configure, admin:restart-history:clear, vehicles:augment.
-  "saved-defaults": [[121, 99], [17, 17], [13, 13]],
-  "custom-admin": [[13, 9], [4, 4], [1, 1]],
+  // Admin keeps what the shipped Admin holds (the item Give, Fill and Add routes, the SQL console and export and every players: action it had stored); it gains four actions added since: admin:activity:read, admin:activity:configure, admin:restart-history:clear, vehicles:augment.
+  "saved-defaults": [[121, 113], [17, 17], [13, 13]],
+  "custom-admin": [[13, 12], [4, 4], [1, 1]],
   "wildcard-admin": [[11, 11], [4, 4], [1, 1]],
-  "invalid-pattern": [[13, 9], [1, 1], [1, 1]]
+  "invalid-pattern": [[13, 12], [1, 1], [1, 1]]
 };
 
 for (const name of Object.keys(released.variants)) {
