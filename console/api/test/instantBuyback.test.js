@@ -163,6 +163,27 @@ test("a database problem is reported once, backs off and clears itself", withRep
   assert.equal(readInstantBuybackState(config).lastError, "");
 }));
 
+test("a locked listing is tried again on the next tick, and slower only if it stays locked", withRepo(async (config) => {
+  saveInstantBuyback(config, ON);
+  const once = fakeDb([[], [row(1, 1, 1)]]);
+  const first = runnerFor(config, once);
+  await first.runner.tick();
+  first.clock.at += 1000;
+  await first.runner.tick();
+  assert.equal(readInstantBuybackState(config).purchasesToday, 1);
+
+  const stuck = fakeDb(Array.from({ length: 10 }, () => []));
+  const { runner, clock } = runnerFor(config, stuck);
+  for (let second = 0; second < 8; second += 1) {
+    await runner.tick();
+    clock.at += 1000;
+  }
+  assert.equal(stuck.sweeps.length, 5, "pauses after five empty runs");
+  clock.at += 5000;
+  await runner.tick();
+  assert.equal(stuck.sweeps.length, 6);
+}));
+
 test("a running reseed only delays the purchase until the bot exists", withRepo(async (config) => {
   saveInstantBuyback(config, ON);
   const db = fakeDb([[row(1, 1, 1)]]);

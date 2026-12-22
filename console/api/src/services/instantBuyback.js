@@ -24,7 +24,10 @@ export const INSTANT_BUYBACK_INTERVAL_MS = 1000;
 // Vendor prices and blocked items change with a game update, not with a save.
 const PLAN_REFRESH_MS = 30_000;
 const FAILURE_BACKOFF_MS = 30_000;
-// Something matched but could not be claimed, for example a locked row.
+// Something matched but could not be claimed. Usually a player is just reading
+// the market and the row is free again a moment later, so the next tick tries
+// again. Only a listing that stays locked slows the runner down.
+const EMPTY_RUNS_BEFORE_BACKOFF = 5;
 const EMPTY_RUN_BACKOFF_MS = 5_000;
 const MAX_BUYS_PER_RUN = 100;
 const RECENT_LIMIT = 50;
@@ -128,6 +131,7 @@ function fileStamp(path) {
 export function createInstantBuybackRunner(config, { getDb = () => null, marketJobRunning = () => false, now = () => Date.now(), auditImpl = audit, onPurchase = () => {}, log = console } = {}) {
   let running = false;
   let nextAttemptAt = 0;
+  let emptyRuns = 0;
   let cached = null;
   let state = null;
 
@@ -177,7 +181,10 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
         state = { ...state, lastError: "", lastErrorAt: "" };
         persist();
       }
-      if (probe?.rows?.[0]?.found !== true) return;
+      if (probe?.rows?.[0]?.found !== true) {
+        emptyRuns = 0;
+        return;
+      }
       // A first reseed creates the bot's actor. Two jobs creating it at the same
       // time would leave two, so wait for the other job in that one case.
       if (marketJobRunning()) {
@@ -187,9 +194,11 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
       const result = await db.transaction((tx) => runSql(tx, buildInstantBuybackSql(plan.items, plan.exchangeId, budget), true));
       const rows = result?.rows || [];
       if (!rows.length) {
-        nextAttemptAt = now() + EMPTY_RUN_BACKOFF_MS;
+        emptyRuns += 1;
+        if (emptyRuns >= EMPTY_RUNS_BEFORE_BACKOFF) nextAttemptAt = now() + EMPTY_RUN_BACKOFF_MS;
         return;
       }
+      emptyRuns = 0;
       const boughtAt = new Date(now()).toISOString();
       let solari = 0n;
       let units = 0n;
