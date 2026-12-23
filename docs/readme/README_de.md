@@ -69,7 +69,7 @@ Für öffentliches Hosting im Internet diese Ports weiterleiten:
 | `8088` | TCP | Webverwaltung; nur vertrauenswürdigen Administratoren Zugriff geben |
 | `31982` | TCP | RabbitMQ Game Messaging Endpoint |
 | `31983` | TCP | RabbitMQ Game HTTP Endpoint |
-| `7777-7810` | UDP | Spielverkehr |
+| `7777-7840` | UDP | Spielverkehr |
 | `32000-32015` | UDP | Optionale direkte Latenzmessungen für das öffentliche Verzeichnis; ohne Freigabe bleibt der Relay-Dienst verfügbar |
 | `8797` | TCP | Optionaler verschlüsselter API-Zugriff über HTTPS; siehe [Verschlüsselter API-Zugriff](../console/encrypted-api.md) |
 

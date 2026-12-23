@@ -74,7 +74,7 @@ The rule is intentionally stricter than the operating system's normal TCP/UDP so
 This means the following is invalid:
 
 ```text
-VM1 IGW UDP       7888-7921
+VM1 IGW UDP       7888-7951
 VM2 Player UDP    7877-7910
 ```
 
@@ -173,10 +173,10 @@ The following inventory represents the audited single-instance host-facing confi
 
 | Function | Stock host value | Protocol | Source / behavior |
 |---|---:|---|---|
-| Player/Game base | `7777` | UDP | UserEngine `Port`; runtime allocates through base `+33` |
-| Player/Game pool | `7777-7810` | UDP | Dynamic game-server allocation |
-| IGW base | `7888` | UDP | UserEngine `IGWPort`; runtime allocates through base `+33` |
-| IGW pool | `7888-7921` | UDP | Server-to-server/game topology |
+| Player/Game base | `7777` | UDP | UserEngine `Port`; runtime allocates through base up to `+63` |
+| Player/Game pool | `7777-7840` | UDP | Dynamic game-server allocation |
+| IGW base | `7888` | UDP | UserEngine `IGWPort`; runtime allocates through base up to `+63` |
+| IGW pool | `7888-7951` | UDP | Server-to-server/game topology |
 | Public probe direct ICE | `32000-32015` | UDP | Optional direct DuneDocker.app latency; relay fallback when closed |
 | Text Router | `5059` | TCP | Host loopback publish |
 | Admin Web | `8088` | TCP | Web Console host-network listener |
@@ -188,6 +188,8 @@ The following inventory represents the audited single-instance host-facing confi
 | RMQ Game HTTP | `31983` | TCP | Host-published game RabbitMQ HTTP/management endpoint |
 | RMQ Admin | `32573` | TCP | Host loopback publish to admin RMQ `5672` |
 | RMQ Admin HTTP | `32574` | TCP | Host loopback publish to admin RMQ management `15672` (`RMQ_ADMIN_HTTP_PORT`) |
+
+The default game and IGW pools each have 64 ports. For custom base ports, the runtime reduces the common size if needed to prevent overlap or exceeding port 65535. Existing public hosts must extend the game UDP firewall and forwarding rule to the new end port before additional maps can be reached. IGW traffic remains internal.
 
 Two optional listeners are outside the planner. The public probe's UDP `32000-32015` is fixed in the probe and is not rewritten by the profile tool; with a single public IPv4, forward it to at most one VM, and the other battlegroups use the Dune Docker relay for latency. The optional encrypted API front door (`DUNE_TLS_FRONT_PORT`, default `8797`, see [`encrypted-api.md`](../console/encrypted-api.md)) is also not managed by the helper; if you enable it on several VMs, give each a distinct port that does not overlap any value in this plan.
 
@@ -201,9 +203,9 @@ See the "Source-of-Truth Reference" table near the end of this document for exac
 
 | Function | VM1 / Instance 1 | VM2 / Instance 2 | VM3 / Instance 3 |
 |---|---:|---:|---:|
-| Player/Game UDP | `7777-7810` | `8777-8810` | `9777-9810` |
+| Player/Game UDP | `7777-7840` | `8777-8840` | `9777-9840` |
 | Public probe direct ICE UDP (fixed, not planned; forward to one VM only) | `32000-32015` | same range, one VM only | same range, one VM only |
-| IGW UDP | `7888-7921` | `8888-8921` | `9888-9921` |
+| IGW UDP | `7888-7951` | `8888-8951` | `9888-9951` |
 | Text Router TCP | `5059` | `6059` | `7059` |
 | Admin Web TCP | `8088` | `9088` | `10088` |
 | Prometheus TCP | `9090` | `10090` | `11090` |
@@ -332,7 +334,7 @@ because advertised/runtime port values and troubleshooting remain simpler when e
 ## VM1
 
 ```text
-UDP 7777-7810   -> 192.168.68.127:7777-7810   Player/Game
+UDP 7777-7840   -> 192.168.68.127:7777-7840   Player/Game
 TCP 31982       -> 192.168.68.127:31982       RMQ Game
 TCP 31983       -> 192.168.68.127:31983       RMQ Game HTTP
 TCP 8088        -> 192.168.68.127:8088        Admin Web, if intentionally exposed
@@ -341,7 +343,7 @@ TCP 8088        -> 192.168.68.127:8088        Admin Web, if intentionally expose
 ## VM2
 
 ```text
-UDP 8777-8810   -> 192.168.68.128:8777-8810   Player/Game
+UDP 8777-8840   -> 192.168.68.128:8777-8840   Player/Game
 TCP 32982       -> 192.168.68.128:32982       RMQ Game
 TCP 32983       -> 192.168.68.128:32983       RMQ Game HTTP
 TCP 9088        -> 192.168.68.128:9088        Admin Web, if intentionally exposed
@@ -350,7 +352,7 @@ TCP 9088        -> 192.168.68.128:9088        Admin Web, if intentionally expose
 ## VM3
 
 ```text
-UDP 9777-9810   -> 192.168.68.129:9777-9810   Player/Game
+UDP 9777-9840   -> 192.168.68.129:9777-9840   Player/Game
 TCP 33982       -> 192.168.68.129:33982       RMQ Game
 TCP 33983       -> 192.168.68.129:33983       RMQ Game HTTP
 TCP 10088       -> 192.168.68.129:10088       Admin Web, if intentionally exposed
@@ -564,8 +566,8 @@ python3 runtime/scripts/multi-server-config.py apply \
 Expected VM2 host profile:
 
 ```text
-Player/Game UDP          8777-8810
-IGW UDP                  8888-8921
+Player/Game UDP          8777-8840
+IGW UDP                  8888-8951
 Text Router TCP          6059
 Admin Web TCP            9088
 Prometheus TCP           10090
@@ -655,15 +657,15 @@ Example UFW rules follow the externally forwarded set, one VM at a time using th
 # VM1
 sudo ufw allow 31982/tcp
 sudo ufw allow 31983/tcp
-sudo ufw allow 7777:7810/udp
-sudo ufw allow 7888:7921/udp
+sudo ufw allow 7777:7840/udp
+sudo ufw allow 7888:7951/udp
 sudo ufw allow 32000:32015/udp
 
 # VM2 (same pattern, VM2's own port values)
 sudo ufw allow 32982/tcp
 sudo ufw allow 32983/tcp
-sudo ufw allow 8777:8810/udp
-sudo ufw allow 8888:8921/udp
+sudo ufw allow 8777:8840/udp
+sudo ufw allow 8888:8951/udp
 sudo ufw allow 32000:32015/udp
 ```
 
@@ -802,8 +804,8 @@ ss -lntup
 For VM2, the managed host namespace is:
 
 ```text
-Player/Game UDP          8777-8810
-IGW UDP                  8888-8921
+Player/Game UDP          8777-8840
+IGW UDP                  8888-8951
 Text Router TCP          6059
 Admin Web TCP            9088
 Prometheus TCP           10090
@@ -904,7 +906,7 @@ If Phase 20's external connectivity checks fail or are ambiguous, capture on the
 ```bash
 # Example for VM2 -- substitute the target VM's own values from its profile
 sudo tcpdump -ni any \
-  'tcp port 32982 or tcp port 32983 or tcp port 9088 or udp portrange 8777-8810 or udp portrange 8888-8921'
+  'tcp port 32982 or tcp port 32983 or tcp port 9088 or udp portrange 8777-8840 or udp portrange 8888-8951'
 ```
 
 Use packet capture to determine:
@@ -1070,7 +1072,7 @@ Do not mix a restored `.env` with newer UserEngine port values; verify both conf
 | VM2 still listens on `7777` | `.env` changed but authoritative UserEngine `Port` did not | `usersettings.py engine-values`; generated UserEngine files |
 | VM2 still uses IGW `7888` | authoritative `IGWPort` not changed | `engine-values`; generated UserEngine files |
 | VM2 Player/Game traffic arrives at VM1 | incorrect NAT destination | edge NAT rules; `tcpdump` on both VMs |
-| VM2 IGW fails | IGW still on old or overlapping range | verify `8888-8921`; firewall; packet capture |
+| VM2 IGW fails | IGW still on old or overlapping range | verify `8888-8951`; firewall; packet capture |
 | VM2 RabbitMQ local management still shows `15672` host-side | `RMQ_GAME_LOCAL_HTTP_PORT` missing or old container still running | `.env`; `docker ps`; restart RabbitMQ service |
 | Gateway cannot reach RMQ using public IP | missing hairpin/NAT reflection | `nc` from VM to its public RMQ tuples |
 | VM2 Web Console opens VM1 | wrong Admin Web forward/reverse-proxy target | verify `9088 -> VM2:9088` |

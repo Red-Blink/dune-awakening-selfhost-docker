@@ -8,37 +8,40 @@ cd "$(dirname "$0")/../.."
 source runtime/scripts/lib/postgres.sh
 
 timeout_seconds="${DUNE_DEFERRED_RECONCILE_TIMEOUT_SECONDS:-900}"
-poll_seconds="${DUNE_DEFERRED_RECONCILE_POLL_SECONDS:-5}"
+poll_seconds="${DUNE_DEFERRED_RECONCILE_POLL_SECONDS:-2}"
 deadline=$(( $(date +%s) + timeout_seconds ))
 
-is_running() {
-  local name="$1"
-  docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$name"
+core_containers_running() {
+  local containers
+  containers="$(docker ps --format '{{.Names}}' 2>/dev/null)" || return 1
+  grep -Fxq dune-postgres <<< "$containers" &&
+    grep -Fxq dune-server-survival-1 <<< "$containers" &&
+    grep -Fxq dune-server-overmap <<< "$containers"
 }
 
 db_bool_true() {
   [[ "${1,,}" =~ ^(t|true|1|yes|y)$ ]]
 }
 
-partition_ready() {
-  local partition_id="$1"
+core_partitions_ready() {
+  # Both partitions must exist and report READY in the same database snapshot.
   psql_app_value "
-    select coalesce(fs.ready::text, 'f')
+    select count(distinct wp.partition_id) = 2
+      and coalesce(bool_and(coalesce(fs.ready, false)), false)
     from dune.world_partition wp
     left join dune.farm_state fs on fs.server_id = wp.server_id
-    where wp.partition_id = ${partition_id}
-    limit 1;
+    where wp.partition_id in (1, 2);
   " 2>/dev/null | tr -d '[:space:]'
 }
 
 wait_for_core_ready() {
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    if ! is_running dune-postgres || ! is_running dune-server-survival-1 || ! is_running dune-server-overmap; then
+    if ! core_containers_running; then
       sleep "$poll_seconds"
       continue
     fi
 
-    if db_bool_true "$(partition_ready 1)" && db_bool_true "$(partition_ready 2)"; then
+    if db_bool_true "$(core_partitions_ready)"; then
       return 0
     fi
 

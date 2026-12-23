@@ -65,7 +65,7 @@ Chuyển tiếp các cổng sau khi mở máy chủ ra internet:
 | `8088` | TCP | Quản trị web, chỉ cho quản trị viên tin cậy |
 | `31982` | TCP | Điểm nhắn tin trò chơi RabbitMQ |
 | `31983` | TCP | Điểm HTTP trò chơi RabbitMQ |
-| `7777-7810` | UDP | Lưu lượng trò chơi |
+| `7777-7840` | UDP | Lưu lượng trò chơi |
 | `32000-32015` | UDP | Đo độ trễ trực tiếp tùy chọn; vẫn có chuyển tiếp khi đóng |
 | `8797` | TCP | API HTTPS tùy chọn; xem [Truy Cập API Mã Hóa](../console/encrypted-api.md) |
 

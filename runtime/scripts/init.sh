@@ -440,12 +440,14 @@ if [ "$SERVER_IP_MODE" = "public" ]; then
   reminder_rmq_game_port="$(resolve_rmq_game_port)"
   reminder_rmq_game_http_port="$(resolve_rmq_game_http_port)"
   reminder_client_port_base="$(resolve_client_port_base)"
+  reminder_igw_port_base="$(resolve_igw_port_base)"
+  reminder_port_pool_offset="$(world_port_pool_offset "$reminder_client_port_base" "$reminder_igw_port_base")"
   cat <<EOF
 
 Public hosting reminder:
   Open or forward TCP ${reminder_rmq_game_port}.
   Open or forward TCP ${reminder_rmq_game_http_port}.
-  Open or forward UDP ${reminder_client_port_base}-$((reminder_client_port_base + 33)).
+  Open or forward UDP ${reminder_client_port_base}-$((reminder_client_port_base + reminder_port_pool_offset)).
 EOF
 fi
 echo

@@ -42,6 +42,7 @@ export interface ServerPorts {
   clientBaseSecondary: number;
   igwBase: number;
   igwBaseSecondary: number;
+  worldPortOffset: number;
 }
 
 const STOCK_DEFAULTS: ServerPorts = {
@@ -56,7 +57,8 @@ const STOCK_DEFAULTS: ServerPorts = {
   clientBase: 7777,
   clientBaseSecondary: 7778,
   igwBase: 7888,
-  igwBaseSecondary: 7889
+  igwBaseSecondary: 7889,
+  worldPortOffset: 63
 };
 
 // Admin Web port is a separate top-level field on the server's config
@@ -87,7 +89,12 @@ let cached: ServerPorts = STOCK_DEFAULTS;
  * values with stock ones. */
 export function setServerPorts(ports: Partial<ServerPorts> | undefined | null) {
   if (!ports) return;
-  cached = { ...cached, ...ports };
+  const next = { ...cached, ...ports };
+  if (ports.worldPortOffset === undefined && (ports.clientBase !== undefined || ports.igwBase !== undefined)) {
+    next.worldPortOffset = Math.max(0, Math.min(63, Math.abs(next.clientBase - next.igwBase) - 1,
+      65535 - Math.max(next.clientBase, next.igwBase)));
+  }
+  cached = next;
 }
 
 export function getServerPorts(): ServerPorts {

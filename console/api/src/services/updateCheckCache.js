@@ -62,10 +62,13 @@ export function createUpdateCheckCache(config, options = {}) {
       return { ...cached, fromCache: true };
     }
     if (inFlight?.generation === generation) {
+      if (readOptions.repairDns && !inFlight.repairDns) {
+        return inFlight.promise.catch(() => {}).then(() => read(readOptions));
+      }
       return inFlight.promise.then((entry) => ({ ...entry, fromCache: false }));
     }
     const collectionGeneration = generation;
-    const pending = Promise.resolve().then(collect).then((result) => {
+    const pending = Promise.resolve().then(() => collect({ repairDns: readOptions.repairDns === true })).then((result) => {
       if (collectionGeneration === generation) {
         loadDiskCache();
         if (collectionGeneration !== generation) return read();
@@ -84,7 +87,7 @@ export function createUpdateCheckCache(config, options = {}) {
     }).finally(() => {
       if (inFlight?.promise === pending) inFlight = null;
     });
-    inFlight = { generation: collectionGeneration, promise: pending };
+    inFlight = { generation: collectionGeneration, promise: pending, repairDns: readOptions.repairDns === true };
     return pending.then((entry) => ({ ...entry, fromCache: false }));
   }
 
