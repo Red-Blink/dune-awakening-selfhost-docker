@@ -127,6 +127,9 @@ test("real PostgreSQL: Instant Buyback buys exactly the matching player listings
     const shown = await view();
     assert.deepEqual(shown.today, { spent: "17700", purchases: 4, lastHour: 4 });
     assert.deepEqual([shown.recent.length, "sellerActorId" in shown.recent[0]], [4, false]);
+    assert.deepEqual(shown.elsewhere, { exchangeId: "78", listings: 1 }, "listing 4 would match on its own exchange");
+    save({ exchangeId: "78" });
+    assert.equal((await view()).elsewhere, null, "what is left on 77 is too expensive, another grade or an NPC listing");
     const exported = await listInstantBuybackPurchases(db, 1);
     assert.deepEqual(exported.rows.map((entry) => entry.orderId).sort(), ["1", "7", "8", "9"]);
     assert.deepEqual([exported.rows.at(-1).sellerActorId, exported.rows.at(-1).maxUnitPrice], ["2001", "100"]);

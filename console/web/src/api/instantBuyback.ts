@@ -49,6 +49,8 @@ export type InstantBuybackView = {
   hourlyPurchases: number;
   revision: string;
   items: InstantBuybackRow[];
+  // Matching listings on an exchange the bot does not watch.
+  elsewhere: { exchangeId: string; listings: number } | null;
   // Whether the spending record in the database can be read. Nothing is bought without it.
   ledger: "ready" | "missing" | "unavailable";
   paused: InstantBuybackPause | null;

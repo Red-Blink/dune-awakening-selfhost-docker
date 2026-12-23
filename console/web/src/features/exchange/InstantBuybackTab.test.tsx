@@ -9,7 +9,7 @@ vi.mock("../../api/instantBuyback", () => ({ instantBuybackApi: { get: mocks.get
 vi.mock("../../api/marketBot", () => ({ marketBotApi: { exchanges: mocks.exchanges } }));
 
 const row = (patch: Partial<InstantBuybackRow> = {}): InstantBuybackRow => ({ templateId: "SteelBar", displayName: "Steel Ingot", category: "resources", icon: null, qualityLevel: 0, price: 100, enabled: true, blocked: false, vendorOnly: false, vendorCap: null, botPrice: null, ...patch });
-const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 5000, hourlyPurchases: 100, revision: "r1", items: [row()], ledger: "ready", paused: null, today: { spent: "0", purchases: 0, lastHour: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
+const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 5000, hourlyPurchases: 100, revision: "r1", items: [row()], elsewhere: null, ledger: "ready", paused: null, today: { spent: "0", purchases: 0, lastHour: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
 
 function show(props: Partial<Parameters<typeof InstantBuybackTab>[0]> = {}) {
   const onError = vi.fn();
@@ -103,6 +103,15 @@ describe("InstantBuybackTab", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Instant Buyback" }));
     expect(screen.getByText("Required to turn on")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save Changes" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("names the exchanges and says when matching listings are on another one", async () => {
+    mocks.exchanges.mockResolvedValue({ rows: [{ exchangeId: "11", name: "HarkoVillage_EX", isGlobal: false, playerListings: 1 }, { exchangeId: "1", name: "Global", isGlobal: true, playerListings: 0 }] });
+    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "1", elsewhere: { exchangeId: "11", listings: 1 } }));
+    show();
+    expect(await screen.findByRole("option", { name: "Harko Village (ID 11): 1 Player Listing" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Global (ID 1): 0 Player Listings" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("1 matching listing is on Harko Village (ID 11). The bot buys only on the exchange selected here.");
   });
 
   it("keeps what is typed into the limits", async () => {

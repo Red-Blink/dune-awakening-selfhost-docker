@@ -432,6 +432,10 @@ the listing. Turning it on also buys matching listings that are already there.
 - The bot pays the **price the player asked**, not the maximum. More expensive
   listings stay on the market. Only whole listings are bought, and the seller
   collects through "Take Solari" as with the scheduled buyback.
+- **One exchange.** The bot buys only on the selected exchange. "Global" is an
+  exchange of its own, not all of them, and the game adds an exchange such as Harko
+  Village only when a player first uses it. The tab says so when matching listings
+  are on another exchange.
 - Entries are never seeded. To sell an item as well, use Bot Items.
 - **The scheduled buyback skips these items** on the same exchange, so a listing
   has one buyer and one price. The Buyback Sweep Log and the player portal show

@@ -46,7 +46,7 @@ const STACK_SQL = `CASE
     END`;
 
 // budget is an SQL expression for what the daily limit still allows.
-function matchSql(items, exchangeId, budget) {
+function matchSql(items, exchangeId, budget, sameExchange = true) {
   const id = normalizeExchangeId(exchangeId);
   if (!id) throw new Error("Instant Buyback requires a valid exchangeId.");
   const values = items.map((item) => `(${sqlLiteral(item.templateId)}::text,${Number(item.qualityLevel)}::bigint,${Number(item.price)}::bigint)`).join(",");
@@ -56,7 +56,7 @@ function matchSql(items, exchangeId, budget) {
     JOIN dune.dune_exchange_orders o ON o.template_id = p.template_id
     JOIN dune.dune_exchange_sell_orders s ON s.order_id = o.id
     JOIN dune.items i ON i.id = o.item_id
-    WHERE o.exchange_id = ${id}
+    WHERE o.exchange_id ${sameExchange ? "=" : "<>"} ${id}
       AND COALESCE(o.is_npc_order, FALSE) = FALSE
       AND ${BUYBACK_ORDER_GRADE_SQL} = p.quality_level
       AND o.item_price > 0 AND o.item_price <= p.max_unit_price
@@ -78,6 +78,23 @@ export function buildInstantBuybackProbeSql(items, exchangeId, limits) {
   const budget = `(${limit} - COALESCE((SELECT d.spent FROM ${LEDGER_SCHEMA}.days d WHERE d.day = ${UTC_DAY_SQL}), 0))`;
   return `SELECT g.paused_at IS NULL AND EXISTS (SELECT 1 ${matchSql(items, exchangeId, budget)}) AS found
   FROM ${LEDGER_SCHEMA}.guard g;`;
+}
+
+// Listings the bot would buy if it watched the exchange they are on. An admin
+// can easily pick the wrong one: the game adds an exchange only when a player
+// first uses it, and "Global" is an exchange of its own, not all of them.
+async function matchesElsewhere(config, db, settings) {
+  const items = activeInstantBuybackItems(config);
+  if (!items.length) return null;
+  try {
+    const { limit } = limitOf(settings);
+    const result = await runSql(db, `SELECT o.exchange_id::text AS exchange_id, COUNT(*)::int AS listings ${matchSql(items, settings.exchangeId, limit, false)}
+      GROUP BY o.exchange_id ORDER BY COUNT(*) DESC, o.exchange_id LIMIT 1;`, false);
+    const row = result?.rows?.[0];
+    return row?.exchange_id ? { exchangeId: row.exchange_id, listings: Number(row.listings) } : null;
+  } catch {
+    return null;
+  }
 }
 
 // A listing is bought whole or not at all. The guard row is locked before the
@@ -264,7 +281,7 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
   const vendorOnly = vendorOnlyBlockedIds(config);
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   const botPrices = botSellPrices(config, now);
-  const ledger = await readInstantBuybackLedger(db);
+  const [ledger, elsewhere] = await Promise.all([readInstantBuybackLedger(db), matchesElsewhere(config, db, settings)]);
   const nameOf = (templateId) => metadata.get(templateId)?.name || templateId;
   return {
     enabled: settings.enabled,
@@ -285,6 +302,8 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
         botPrice: botPrices.get(key) ?? null
       };
     }),
+    // Matching listings on an exchange the bot does not watch, or null.
+    elsewhere,
     ledger: ledger.state,
     paused: ledger.pausedAt ? { at: ledger.pausedAt, reason: ledger.pauseReason } : null,
     // Unknown spending is null, never zero.

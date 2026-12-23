@@ -10179,6 +10179,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .market-strip-cell .market-strip-failed { color: var(--danger-text); }
 .market-strip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .market-strip label.market-strip-cell select, .market-strip label.market-strip-cell input { min-height: 38px; max-width: 220px; }
+.market-strip label.market-strip-cell select { max-width: min(320px, 100%); }
 .market-strip .instant-buyback-toggle { display: flex; align-items: center; gap: 8px; }
 .market-table .market-note.error-text { margin-left: auto; max-width: 320px; color: var(--danger-text); }
 fieldset.market-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

@@ -8,7 +8,7 @@ import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { ItemPickerDialog } from "./BotItemDialogs";
 import { NumberField, Switch } from "./BotItemsTab";
 import { PRICE_MAX, rowKey } from "./botItemDrafts";
-import { exchangeDisplayLabel } from "./display";
+import { exchangeDisplayLabel, exchangeName } from "./display";
 import { errorText, formatCount, formatWhole, gradeLabel, timeSince } from "./format";
 import { MarketEmpty, MarketItem } from "./MarketTableParts";
 
@@ -86,7 +86,9 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     const timer = window.setInterval(() => { if (document.visibilityState !== "hidden") void load(); }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [active, load]);
-  useEffect(() => { void marketBotApi.exchanges().then((result) => setExchanges(result.rows || [])).catch(() => undefined); }, []);
+  // The game adds an exchange when a player first uses it, so look again when one turns up.
+  const elsewhereId = view?.elsewhere?.exchangeId ?? "";
+  useEffect(() => { if (active) void marketBotApi.exchanges().then((result) => setExchanges(result.rows || [])).catch(() => undefined); }, [active, elsewhereId]);
 
   const dirty = Boolean(view && draft && JSON.stringify(settingsOf(draft)) !== JSON.stringify(settingsOf(view)));
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -199,6 +201,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     {view.enabled && view.ledger === "missing" && <p className="action-help-note error-text" role="alert">The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.</p>}
     {view.enabled && view.ledger === "unavailable" && <p className="action-help-note error-text" role="alert">The spending record cannot be read right now, so nothing is bought.</p>}
     {view.enabled && view.paused && <p className="action-help-note error-text" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
+    {view.enabled && view.elsewhere && <p className="action-help-note error-text" role="alert">{`${formatCount(view.elsewhere.listings)} matching listing${view.elsewhere.listings === 1 ? " is" : "s are"} on ${exchangeName(exchanges.find((exchange) => exchange.exchangeId === view.elsewhere!.exchangeId) ?? { exchangeId: view.elsewhere.exchangeId })}. The bot buys only on the exchange selected here.`}</p>}
     <section className="market-strip" aria-label="Instant Buyback Settings">
       <div className="market-strip-cell">
         <span>Instant Buyback <InfoTooltip id="instant-buyback-help" label="How Instant Buyback Works">The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.</InfoTooltip></span>
@@ -207,8 +210,8 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
       <label className="market-strip-cell"><span>Exchange</span>
         <select value={exchangeId} disabled={locked} onChange={(event) => edit({ exchangeId: event.target.value })}>
           {!exchangeId && <option value="">Select an Exchange</option>}
-          {exchangeId && !exchangeListed && <option value={exchangeId}>{exchangeId}</option>}
-          {exchanges.map((exchange) => <option key={exchange.exchangeId} value={exchange.exchangeId}>{`${exchange.exchangeId}${exchange.isGlobal ? " (Global)" : ""}`}</option>)}
+          {exchangeId && !exchangeListed && <option value={exchangeId}>{exchangeName({ exchangeId })}</option>}
+          {exchanges.map((exchange) => <option key={exchange.exchangeId} value={exchange.exchangeId}>{`${exchangeName(exchange)}: ${formatCount(exchange.playerListings ?? 0)} Player Listing${exchange.playerListings === 1 ? "" : "s"}`}</option>)}
         </select>
       </label>
       <label className="market-strip-cell"><span>Daily Solari Limit</span>

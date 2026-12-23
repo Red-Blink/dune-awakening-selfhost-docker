@@ -19,6 +19,7 @@ import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { invalidSeedPlanCsvMessage } from "./seedPlanCsvGuard";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
 import { downloadBlob } from "./downloadBlob";
+import { exchangeName } from "./display";
 import { errorText } from "./format";
 import { confirmBuybackRun, confirmSeedRun, executeBuybackRun, executeSeedRun, skippedSuffix } from "./marketBotRuns";
 // Console-managed NPC market bot (EDA Exchange Bot engine, first-class):
@@ -156,7 +157,7 @@ function CategoryMultiplierInputs({ section, values, onChange }: CategoryMultipl
 
 function exchangeLabel(exchange: MarketExchange) {
   const parts = [
-    exchange.isGlobal ? `Global (ID ${exchange.exchangeId})` : `Exchange ${exchange.exchangeId}`,
+    exchangeName(exchange),
     `${exchange.accessPoints} Access Point${exchange.accessPoints === 1 ? "" : "s"}`,
     `${exchange.botOrders} Bot / ${exchange.playerOrders} Player Orders`
   ];
