@@ -239,7 +239,7 @@ them.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/players` | List players (paginated). Set `recentOnly=1` to keep online players and hide offline players beyond the configured inactivity threshold. | `q?`, `page?`, `pageSize?` (1-200, default 50), `status?` (`all`, `online`, `offline`, or `banned`), `sortColumn?`, `sortDirection?`, `recentOnly?` (`1`) |
+| GET | `/api/players` | List players (paginated). Set `recentOnly=1` to keep online players and hide offline players beyond the configured inactivity threshold. `statusCounts` (`all`, `online`, `offline`, `banned`) is how many players each `status` lists with the same `q` and `recentOnly`; it is absent when the database cannot filter by status. | `q?`, `page?`, `pageSize?` (1-200, default 50), `status?` (`all`, `online`, `offline`, or `banned`), `sortColumn?`, `sortDirection?`, `recentOnly?` (`1`) |
 | GET | `/api/players/list-settings` | Read the Active Players visibility threshold (`null`/Never by default), whether the session may change it, and `pvpVisible`/`reason` | None |
 | POST | `/api/players/list-settings` | Change the inactivity threshold; `null` means Never | `inactiveWeeks` (whole number from 1 to 8, or `null`) |
 | GET | `/api/players/online` | List currently online players | `page?`, `pageSize?` |

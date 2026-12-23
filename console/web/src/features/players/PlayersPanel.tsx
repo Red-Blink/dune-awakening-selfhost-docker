@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { playersApi } from "../../api/players";
+import { playersApi, type PlayerStatusCounts } from "../../api/players";
 import { DataTable, type SortDirection } from "../../components/common/DataTable";
 import { SegmentedControl } from "../../components/common/SegmentedControl";
 import { DeletedCharacterAssets } from "./DeletedCharacterAssets";
@@ -85,6 +85,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const [totalPlayers, setTotalPlayers] = useState(0);
   // Online count for the header and the status filter, taken from the roster's own response.
   const [onlineTotal, setOnlineTotal] = useState<number | null>(null);
+  const [statusCounts, setStatusCounts] = useState<PlayerStatusCounts | null>(null);
   const [statusFilterSupported, setStatusFilterSupported] = useState(true);
   const [showInactive, setShowInactive] = useState(true);
   const [inactiveWeeks, setInactiveWeeks] = useState<number | null>(null);
@@ -96,6 +97,8 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const requestIdRef = useRef(0);
   const profileRequestIdRef = useRef(0);
   const selectedPlayerIdRef = useRef("");
+  const returnFocusIdRef = useRef("");
+  const rosterRef = useRef<HTMLElement>(null);
   // The roster is hidden while another view or a player's dossier is open.
   const rosterVisible = viewMode === "active" && !selected;
   const playerDetailRef = useRef<HTMLDivElement>(null);
@@ -157,7 +160,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       const lastPage = Math.max(0, Math.ceil(nextTotalCount / params.pageSize) - 1);
       const nextStatusFilterSupported = result.capabilities?.statusFilterApplied !== false;
       if (nextStatusFilterSupported && !params.q && (params.status === "all" || params.status === "online")) {
-        const count = result.onlineCount ?? (params.status === "online" ? nextTotalCount : undefined);
+        const count = result.onlineCount ?? result.statusCounts?.online ?? (params.status === "online" ? nextTotalCount : undefined);
         if (count !== undefined) {
           onOnlineCount?.(count, requestedAt);
           setOnlineTotal(count);
@@ -165,6 +168,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       }
       // A database without status filtering cannot count who is online.
       if (!nextStatusFilterSupported) setOnlineTotal(null);
+      setStatusCounts(nextStatusFilterSupported ? result.statusCounts ?? null : null);
       setStatusFilterSupported(nextStatusFilterSupported);
       setTotalCount(nextTotalCount);
       setTotalPlayers(result.totalPlayers || 0);
@@ -359,7 +363,17 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [dbPlayerId]);
-  const playersEmptyMessage = playerFilter === "online"
+  // Closing a dossier removes the focused back button, so keyboard users
+  // continue at the player they came from.
+  useEffect(() => {
+    if (!rosterVisible || !returnFocusIdRef.current) return;
+    const index = rows.findIndex((row) => String(row.actor_id) === returnFocusIdRef.current);
+    returnFocusIdRef.current = "";
+    rosterRef.current?.querySelectorAll<HTMLElement>(".players-roster-table > tbody > tr.clickable")[index]?.focus({ preventScroll: true });
+  }, [rosterVisible, rows]);
+  const playersEmptyMessage = submittedQ
+    ? "No players match this search."
+    : playerFilter === "online"
     ? "No players are currently online."
     : playerFilter === "offline"
       ? "No offline players were found."
@@ -467,6 +481,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
               ]);
             },
             onClose: () => {
+              returnFocusIdRef.current = String(selected.actor_id || "");
               selectedPlayerIdRef.current = "";
               profileRequestIdRef.current += 1;
               setSelected(null);
@@ -479,17 +494,15 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     );
   }
 
-  const offlineTotal = shownOnlineTotal !== null && statusFilterSupported && totalPlayers >= shownOnlineTotal ? totalPlayers - shownOnlineTotal : null;
+  // Only counts that match the list behind the filter are shown. The online
+  // total covers a server that does not send the counts.
   const statusOptions = PLAYER_STATUS_OPTIONS.map((option) => {
-    const count = option.value === "all" && playerFilter === "all" && !submittedQ ? totalPlayers
-      : option.value === "online" ? shownOnlineTotal
-        : option.value === "offline" && !submittedQ ? offlineTotal
-          : null;
+    const count = statusCounts?.[option.value] ?? (option.value === "online" && !submittedQ ? shownOnlineTotal : null);
     return { ...option, label: count === null ? option.label : `${option.label} ${count.toLocaleString()}`, ariaLabel: option.label, disabled: !statusFilterSupported && option.value !== "all" };
   });
 
   return (
-    <section className="panel players-page">
+    <section className="panel players-page" ref={rosterRef}>
       {header}
       <div className="players-roster-toolbar">
         <SegmentedControl

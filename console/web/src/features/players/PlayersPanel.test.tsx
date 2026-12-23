@@ -398,6 +398,39 @@ describe("PlayersPanel online count", () => {
     expect(screen.getByRole("radio", { name: "Online" }).closest("label")).toHaveTextContent("Online 14");
   });
 
+  it("shows the counts of the filters themselves, not totals minus online", async () => {
+    // 10 players: 2 online, 7 offline, 1 banned.
+    vi.mocked(playersApi.list).mockResolvedValue({ rows: [bannedPlayer], totalCount: 10, totalPlayers: 10, onlineCount: 2, statusCounts: { all: 10, online: 2, offline: 7, banned: 1 }, capabilities: { statusFilterApplied: true } });
+    render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
+    await screen.findByText("2 Online");
+    for (const [name, text] of [["All Players", "All Players 10"], ["Online", "Online 2"], ["Offline", "Offline 7"], ["Banned", "Banned 1"]]) {
+      expect(screen.getByRole("radio", { name }).closest("label")).toHaveTextContent(new RegExp(`^${text}$`));
+    }
+  });
+
+  it("returns keyboard focus to the player whose dossier was closed", async () => {
+    vi.mocked(playersApi.list).mockResolvedValue({ rows: [{ ...bannedPlayer, actor_id: "1", character_name: "First" }, bannedPlayer], totalCount: 2, totalPlayers: 2, capabilities: { statusFilterApplied: true } });
+    vi.mocked(playersApi.profile).mockResolvedValue({ player: bannedPlayer });
+    render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={({ onClose }) => <button onClick={onClose}>Back</button>} />);
+    fireEvent.click(await screen.findByText("Vixen"));
+    fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+    await waitFor(() => expect(document.activeElement).toHaveTextContent("Vixen"));
+  });
+
+  it("says that a search has no match instead of that there are no players", async () => {
+    vi.mocked(playersApi.list).mockResolvedValue({ rows: [], totalCount: 0, totalPlayers: 5, capabilities: { statusFilterApplied: true } });
+    render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
+    fireEvent.change(screen.getByPlaceholderText(/Search Character/), { target: { value: "zzz" } });
+    expect(await screen.findByText("No players match this search.")).toBeInTheDocument();
+  });
+
+  it("leaves out counts the server does not send", async () => {
+    vi.mocked(playersApi.list).mockResolvedValue({ rows: [bannedPlayer], totalCount: 10, totalPlayers: 10, onlineCount: 2, capabilities: { statusFilterApplied: true } });
+    render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
+    await screen.findByText("2 Online");
+    expect(screen.getByRole("radio", { name: "Offline" }).closest("label")).toHaveTextContent(/^Offline$/);
+  });
+
   it("shows no online count when the database cannot filter by status", async () => {
     vi.mocked(playersApi.list).mockResolvedValue({ rows: [bannedPlayer], totalCount: 30, totalPlayers: 30, onlineCount: 3, capabilities: { statusFilterApplied: false } });
     render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);

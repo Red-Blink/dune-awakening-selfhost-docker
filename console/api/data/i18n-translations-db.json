@@ -4791,7 +4791,9 @@
     "Player Is Online · Offline Actions Are Locked",
     "Player Is Offline · Live Actions Are Locked",
     "Read Only",
-    "Status Unknown"
+    "Status Unknown",
+    "Section",
+    "No players match this search."
   ],
   "translations": {
     "FR": {

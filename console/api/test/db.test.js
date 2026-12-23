@@ -2801,6 +2801,34 @@ test("listPlayers preserves the filtered total when the requested page is empty"
   assert.deepEqual(result.rows, []);
 });
 
+test("listPlayers counts every status filter with the list's own conditions", async () => {
+  const run = async (options, row) => {
+    const calls = [];
+    const db = {
+      query: async (text, values) => {
+        calls.push({ text, values });
+        if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+        if (text.includes("information_schema.columns")) return { rows: ["online_status", "last_login_time"].map((column_name) => ({ column_name })) };
+        if (text.includes("count(distinct dedupe_key)")) return { rows: [{ total_players: 12, all_count: 9, online_count: 2, offline_count: 6, banned_count: 1 }] };
+        return { rows: [row] };
+      }
+    };
+    return { result: await listPlayers(db, options), counts: calls.find(({ text }) => text.includes("count(distinct dedupe_key)")) };
+  };
+
+  // The unfiltered list already covers everybody, so it needs no second query.
+  const all = await run({}, { actor_id: 1, total_count: 10, online_count: 2, offline_count: 7, banned_count: 1 });
+  assert.equal(all.counts, undefined);
+  assert.deepEqual(all.result.statusCounts, { all: 10, online: 2, offline: 7, banned: 1 });
+  assert.equal("offline_count" in all.result.rows[0], false);
+
+  const bannedId = "254a06043e9f0b16";
+  const filtered = await run({ status: "banned", inactiveWeeks: 2, q: "vix", bannedFlsIds: [bannedId] }, { actor_id: 1, total_count: 1 });
+  assert.deepEqual(filtered.result.statusCounts, { all: 9, online: 2, offline: 6, banned: 1 });
+  assert.equal(filtered.result.totalPlayers, 12);
+  assert.deepEqual(filtered.counts.values, [[bannedId], 2, "%vix%", "vix"]);
+});
+
 test("listPlayers resolves recipient IDs with an exact, parameterized bigint filter", async () => {
   const calls = [];
   const actorIds = ["42", "9007199254740993"];
