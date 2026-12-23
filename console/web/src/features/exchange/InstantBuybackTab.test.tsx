@@ -49,10 +49,25 @@ describe("InstantBuybackTab", () => {
   it("adds an item from the picker, and a second time at the next grade", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Add Item" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Resources/ }));
     const add = await screen.findByRole("button", { name: "Add Plant Fiber" });
     fireEvent.click(add);
     fireEvent.click(add);
     expect(screen.getAllByRole("combobox", { name: "Grade of Plant Fiber" }).map((select) => (select as HTMLSelectElement).value)).toEqual(["0", "1"]);
+  });
+
+  it("lists the categories first and still searches every item", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Add Item" }));
+    const category = await screen.findByRole("button", { name: /^Resources/ });
+    expect(category.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Add Plant Fiber" })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText("Search Item Name"), { target: { value: "plant" } });
+    expect(await screen.findByRole("button", { name: "Add Plant Fiber" })).toBeTruthy();
+    expect(mocks.catalog).toHaveBeenLastCalledWith("plant");
+    expect(screen.queryByRole("button", { name: /^Resources/ })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText("Search Item Name"), { target: { value: "" } });
+    expect(await screen.findByRole("button", { name: /^Resources/ })).toBeTruthy();
   });
 
   it("warns about prices that would let players make money in a loop", async () => {

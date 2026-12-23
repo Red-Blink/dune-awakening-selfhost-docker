@@ -7658,12 +7658,12 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 77,
+        "line": 80,
         "nearby": [
-          "No matching items.",
+          "Other",
           "Added",
-          "Adjust Plan Prices",
-          "Cancel"
+          "Close",
+          "Search Item Name"
         ]
       },
       {
@@ -7967,12 +7967,11 @@
     "Added": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 77,
+        "line": 80,
         "nearby": [
-          "Loading…",
-          "No matching items.",
-          "Add",
-          "Adjust Plan Prices"
+          "Close",
+          "Other",
+          "Add"
         ]
       }
     ],
@@ -8327,10 +8326,10 @@
     "Adjust Plan Prices": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 102,
+        "line": 127,
         "nearby": [
-          "Added",
-          "Add",
+          "Loading…",
+          "No matching items.",
           "Cancel",
           "Apply to Selection"
         ]
@@ -8815,7 +8814,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 65,
+        "line": 89,
         "nearby": [
           "Search Item Name",
           "Category",
@@ -10119,7 +10118,7 @@
     "Apply to Selection": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 104,
+        "line": 129,
         "nearby": [
           "Adjust Plan Prices",
           "Cancel",
@@ -11509,7 +11508,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 147,
+        "line": 172,
         "nearby": [
           "Off",
           "Review Changes",
@@ -14694,7 +14693,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 64,
+        "line": 88,
         "nearby": [
           "Close",
           "Search Item Name",
@@ -14789,7 +14788,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 107,
+        "line": 132,
         "nearby": [
           "Cancel",
           "Apply to Selection",
@@ -20895,7 +20894,7 @@
     "Decrease by Percent": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 109,
+        "line": 134,
         "nearby": [
           "Apply to Selection",
           "Change",
@@ -31651,7 +31650,7 @@
     "Increase by Percent": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 110,
+        "line": 135,
         "nearby": [
           "Change",
           "Decrease by Percent",
@@ -34385,7 +34384,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 129,
+        "line": 154,
         "nearby": [
           "Value",
           "Plan Price",
@@ -35935,12 +35934,12 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 70,
+        "line": 94,
         "nearby": [
           "Category",
           "All Categories",
           "No matching items.",
-          "Added"
+          "Adjust Plan Prices"
         ]
       },
       {
@@ -38774,7 +38773,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 158,
+        "line": 183,
         "nearby": [
           "Save Changes",
           "Removed",
@@ -39988,12 +39987,12 @@
     "No matching items.": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 71,
+        "line": 95,
         "nearby": [
           "All Categories",
           "Loading…",
-          "Added",
-          "Add"
+          "Adjust Plan Prices",
+          "Cancel"
         ]
       },
       {
@@ -41975,7 +41974,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 133,
+        "line": 158,
         "nearby": [
           "Sell",
           "On",
@@ -42279,7 +42278,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 133,
+        "line": 158,
         "nearby": [
           "Listings",
           "Sell",
@@ -43235,6 +43234,15 @@
           "Door",
           "Set Base Permissions",
           "Save Changes"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
+        "line": 71,
+        "nearby": [
+          "Close",
+          "Added",
+          "Add"
         ]
       }
     ],
@@ -45213,7 +45221,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 129,
+        "line": 154,
         "nearby": [
           "Set to a Fixed Price",
           "Value",
@@ -50303,7 +50311,7 @@
     "Removed": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 157,
+        "line": 182,
         "nearby": [
           "Saving…",
           "Save Changes",
@@ -53232,7 +53240,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 146,
+        "line": 171,
         "nearby": [
           "On",
           "Off",
@@ -54610,7 +54618,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 148,
+        "line": 173,
         "nearby": [
           "Back",
           "Saving…",
@@ -55763,7 +55771,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 148,
+        "line": 173,
         "nearby": [
           "Review Changes",
           "Back",
@@ -56462,8 +56470,9 @@
     "Search Item Name": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 63,
+        "line": 87,
         "nearby": [
+          "Add",
           "Close",
           "Category",
           "All Categories"
@@ -57487,7 +57496,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 129,
+        "line": 154,
         "nearby": [
           "Plan Price",
           "Listings",
@@ -58638,7 +58647,7 @@
     "Set to a Fixed Price": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 111,
+        "line": 136,
         "nearby": [
           "Decrease by Percent",
           "Increase by Percent",
@@ -67098,7 +67107,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 161,
+        "line": 186,
         "nearby": [
           "Removed",
           "New"
@@ -68916,7 +68925,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 114,
+        "line": 139,
         "nearby": [
           "Increase by Percent",
           "Set to a Fixed Price",

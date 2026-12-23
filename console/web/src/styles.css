@@ -10315,6 +10315,12 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 .market-picker li { display: flex; align-items: center; gap: 10px; padding: 5px; }
 .market-picker .market-item-text { flex: 1; }
 .market-picker button { width: auto; min-width: 72px; }
+.market-picker li.market-picker-group { display: block; padding: 0; }
+.market-picker-group > ul { display: grid; gap: 4px; margin: 4px 0 8px; padding: 0 0 0 10px; list-style: none; }
+.market-picker button.market-picker-category { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; text-align: left; }
+.market-picker-category > .muted { margin-left: auto; }
+.market-picker-category > svg { flex: none; transition: transform .15s; }
+.market-picker-category[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .market-review { max-height: 50vh; overflow-y: auto; }
 
 .market-charts { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
