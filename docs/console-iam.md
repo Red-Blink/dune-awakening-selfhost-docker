@@ -130,7 +130,7 @@ Updates that remove the owner's `settings:write` access are rejected so the loca
 | `players:repair` | gear, faction reputation, landsraad quests, login queue, vehicle decay, refuel, refill water |
 | `players:recover` | character recovery |
 
-**`players:mutate` is no longer in the catalog, but it still means what it meant.** See [Upgrading a policy that names a removed action](#upgrading-a-policy-that-names-a-removed-action) below. `owner` (`*`) still reaches everything. **Note:** the Tier 1 `admin` policy does not reach everything: it is deliberately narrowed to an explicit allow list plus a crown-jewel `Deny`, rather than a bare `players:*` -- see the Tier model below for exactly what `admin`/`moderator`/`player` reach.
+**`players:mutate` is no longer in the catalog, but it still means what it meant.** See [Upgrading a policy that names a removed action](#upgrading-a-policy-that-names-a-removed-action) below. `owner` (`*`) still reaches everything. **Note:** the shipped `admin` policy reaches every `players:` and `guilds:` action but not everything else: it is an explicit allow list plus an owner-only `Deny` -- see the Tier model below for exactly what `admin`/`moderator`/`player` reach.
 
 `guilds:mutate` was split for the same reason. `DELETE /api/guilds/{guildId}` is **disband** — it destroys the guild — and it shared one action with promoting a member, so a roster fix and a deletion were the same grant.
 
@@ -253,6 +253,10 @@ moderator and player).
   updates, addons, setup, care-package or `admin:*` reads; no config, no
   economy, no server lifecycle, nothing destructive. `admin:map-chat` also
   covers creating and editing map-chat schedules, which are stored.
+  **Release note:** the default Moderator no longer holds `players:moderate` and
+  `players:teleport` (individual kick/ban and teleport); it keeps mass kick
+  (`players:kick-all`). A stored `iam-policies.json` is not rewritten for this: a
+  Moderator policy that already names those actions keeps them.
 - **player** — a read-only self-service view of the player's own things. It sees server health on Home, its own character, its own guild and that guild's roster, the bases, vehicles and storage it **owns** (permission rank 1; not ones it co-owns or has associate access to). It has no Live Map. It never sees another player's information: other players' names are removed from its asset lists, and search covers only what it owns. This is enforced in two layers. The policy above grants the tier-wide reads (`server`, `players`, `guilds`, `bases`, `vehicles`, `storage`); then `console/api/src/playerScope.js` applies a deny-by-default route allowlist (GET only) and the admitted handlers scope their results to the caller. Every other route, including base details, permissions, exports, deleted characters, raw settings, diagnostics and every `/api/map/*` route, is refused for the tier whatever the stored policy says. Widening the allowlist is a reviewed change (`playerRouteAllowlist.test.js` pins it). **Upgrading:** a stored `runtime/generated/iam-policies.json` replaces the shipped player policy, so an operator who has saved one must add `bases:read`, `vehicles:read` and `storage:read` to the player tier for those pages to work; until then they answer 403.
 
 **Audit records for Discord sign-in.** A successful Discord sign-in is written

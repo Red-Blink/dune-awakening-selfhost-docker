@@ -34,7 +34,7 @@ export const KEY_DENIED_ACTIONS = new Set([
   // backup CREATION automation, but the namespace-coarse scope would otherwise
   // also grant: restore (overwrite the entire live DB with an attacker-supplied
   // import, and adopt the backup's battlegroup identity), import (stage that
-  // untrusted file), and delete/delete-all (destroy the recovery path). These
+  // untrusted file), and delete (destroy the recovery path). These
   // are owner-only for tiered sessions and must not be key-reachable either;
   // backups:create / backups:read / backups:write-config stay reachable.
   "backups:restore",
