@@ -552,7 +552,8 @@ export function setPolicies(docs, repoRoot = null) {
   // Crown-jewel actions (settings:*, database mutation/export, updates:apply,
   // backups:restore/import, addons:install/update, players:mutate, the
   // economy actions, etc. -- see CROWN_JEWEL_DENY_ACTIONS) must never resolve
-  // to allowed for any tier but owner, no matter how the JSON got there --
+  // to allowed for any tier but owner, except the ones the shipped Admin tier
+  // holds (ADMIN_HELD_CROWN_ACTIONS, checked for Admin only), no matter how the JSON got there --
   // an Allow that reaches one, a removed Deny, or both at once. Only owner
   // can save policies at all (settings:write is itself a crown jewel), so
   // this is specifically a backstop against an owner *accidentally* granting
@@ -602,7 +603,8 @@ function isActionPattern(value) {
 // ---- Default policies (mirror the CAPABILITY_BY_TIER ladder) ----
 
 // "Crown jewel" actions that must stay unreachable by every tier below Owner,
-// even if that tier's own Allow list is edited/widened later via the Access
+// except the ones the shipped Admin tier holds (ADMIN_HELD_CROWN_ACTIONS, which
+// Admin's own Deny block leaves out), even if that tier's own Allow list is edited/widened later via the Access
 // Control UI. Originally only Admin carried this Deny block (Admin's own Allow
 // list is broad enough that a future widening edit is plausible); Moderator/
 // Player's Allow lists don't touch any of these today either, but
@@ -739,12 +741,11 @@ function crownJewelActionSet() {
   return _crownJewelActionSet;
 }
 
-// Exported so any OTHER principal type with its own deny list -- API keys
-// (apiKeyScopes.js's KEY_DENIED_ACTIONS) are the current example -- can be
-// checked against this same authoritative catalog instead of maintaining an
-// independently-drifting copy. Without that, a key scoped `players: "write"`
-// could reach players:give-item/reset/recover, which are denied even to a
-// human admin session.
+// Whether `action` is in the crown-jewel set. Nothing in src calls this: API keys
+// do not use it (apiKeyScopes.js's KEY_DENIED_ACTIONS is the whole key-side deny),
+// and tiered sessions are decided by the tier policies and the backstop above. It
+// stays exported for tests that pin the set. The set is owner-only for Moderator
+// and Player; Admin holds the ADMIN_HELD_CROWN_ACTIONS part of it.
 export function isCrownJewelAction(action) {
   return crownJewelActionSet().has(action);
 }
