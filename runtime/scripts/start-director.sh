@@ -58,6 +58,10 @@ mkdir -p "$FAKE_K8S_SERVICEACCOUNT_DIR"
 
 repair_generated_file_path runtime/director/config/director_config.ini
 
+# The file collects secrets (login secrets, the GME AppKey) before the chmod 600 below, so it is
+# created private rather than at the default umask.
+(umask 077 && : >runtime/director/config/director_config.ini)
+chmod 600 runtime/director/config/director_config.ini
 cat > runtime/director/config/director_config.ini <<'EOF'
 [Battlegroup]
 AuthorizationPreset=BattlegroupInternal
@@ -526,6 +530,51 @@ UsernameServerLoginSecret="$USERNAME_SERVER_LOGIN_SECRET"
 ServerLoginPasswordSecret="$SERVER_LOGIN_PASSWORD_SECRET"
 EOF
 
+# Voice tokens for the optional voice relay (runtime/scripts/voice-relay.sh). The relay
+# checks them with the same AppKey, so both read runtime/secrets/gme-appkey.txt.
+# BattlEye blocks the voice client file, so a relay left on when BattlEye was turned on is
+# stopped here (with a warning), where the BattlEye setting takes effect.
+if [ -x runtime/scripts/voice-relay.sh ]; then
+  runtime/scripts/voice-relay.sh guard || echo "Warning: the voice relay BattlEye check failed." >&2
+  # After an update: the token library must be rebuilt before the Director loads it below.
+  runtime/scripts/voice-relay.sh prepare >/dev/null 2>&1 ||
+    echo "Warning: the voice relay could not be rebuilt; the Director keeps the existing voice token library. Check: dune voice-relay reconcile" >&2
+fi
+# Read as data, not sourced: just the two keys this needs, validated.
+voice_relay_enabled=false
+voice_relay_appid=1000000001
+if [ -r runtime/generated/voice-relay.env ]; then
+  grep -qx 'DUNE_VOICE_RELAY_ENABLED=true' runtime/generated/voice-relay.env && voice_relay_enabled=true
+  voice_relay_env_appid="$(sed -n 's/^VOICE_RELAY_APPID=\([0-9]\{1,10\}\)$/\1/p' runtime/generated/voice-relay.env | head -n 1)"
+  [ -n "$voice_relay_env_appid" ] && voice_relay_appid="$voice_relay_env_appid"
+fi
+if [ "$voice_relay_enabled" = "true" ] && [ -s runtime/secrets/gme-appkey.txt ]; then
+  GME_APPKEY="$(tr -d '\r\n' <runtime/secrets/gme-appkey.txt)"
+  cat >> runtime/director/config/director_config.ini <<EOF
+
+[GmeSettings]
+GmeAppId=$voice_relay_appid
+GmeAppKey=$GME_APPKEY
+EOF
+  unset GME_APPKEY
+fi
+# Signed voice tokens: the Director loads our libAuthbuffer.so instead of its own, and reads
+# per-token hints from conf/token.conf (a directory mount, so later rewrites reach it).
+voice_auth_args=()
+if [ "$voice_relay_enabled" = "true" ]; then
+  voice_relay_ttl="$(sed -n 's/^VOICE_TOKEN_TTL_HOURS=\([0-9]\{1,3\}\)$/\1/p' runtime/generated/voice-relay.env | head -n 1)"
+  if [ -s runtime/generated/voice-auth/libAuthbuffer.so ] && [ ! -L runtime/generated/voice-auth/libAuthbuffer.so ] &&
+     runtime/scripts/voice-relay.sh token-conf; then
+    voice_auth_args=(
+      -v "$(host_path "$PWD/runtime/generated/voice-auth/libAuthbuffer.so"):/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so:ro"
+      -v "$(host_path "$PWD/runtime/generated/voice-auth/conf"):/run/dune-voice:ro"
+      -e "VOICE_TOKEN_TTL_HOURS=${voice_relay_ttl:-24}"
+    )
+  else
+    echo "Warning: the voice token library is missing (run: dune voice-relay reconcile). The Director will issue stock voice tokens, which the voice relay refuses." >&2
+  fi
+fi
+
 prepare_fake_k8s_serviceaccount "$FAKE_K8S_SERVICEACCOUNT_DIR" funcom-seabass-dune-docker
 chmod 755 runtime/director/config
 chmod 600 runtime/director/config/director_config.ini
@@ -604,6 +653,7 @@ docker run -d \
   -e "Database_name=dune" \
   -e "Database_user=dune" \
   -e "Database_password=$DUNE_DB_PASSWORD" \
+  ${voice_auth_args[@]+"${voice_auth_args[@]}"} \
   "$IMAGE" \
   --RMQGameHostname=dune-rmq-game \
   --RMQGamePort=5672 \

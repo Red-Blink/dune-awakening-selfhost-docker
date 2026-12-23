@@ -91,6 +91,17 @@ describe("Skin & Layout Engine", () => {
     expect(imported.pages.Home.widgets[0].id).toBe("home.performance");
   });
 
+  it("appends a newly added Settings section to an older saved layout instead of placing it first", () => {
+    // A layout saved before the Voice Relay section existed: no entry for it.
+    const saved = JSON.parse(exportSkinToJson(createDefaultSkinProfile()));
+    saved.id = "saved-before-voice-relay";
+    saved.pages.Settings.widgets = saved.pages.Settings.widgets.filter((w: { id: string }) => w.id !== "settings.voiceRelay");
+    const imported = importSkinFromJson(JSON.stringify(saved));
+    const ids = imported.pages.Settings.widgets.map((w) => w.id);
+    expect(ids.at(-1)).toBe("settings.voiceRelay");
+    expect(imported.pages.Settings.widgets.at(-1)?.span).toBe(12);
+  });
+
   it("updates page widget ordering, column spans and visibility", () => {
     updatePageWidgetLayout("Home", (page) => ({
       ...page,

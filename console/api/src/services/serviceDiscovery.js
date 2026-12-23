@@ -30,7 +30,9 @@ export function parseServiceNames(text) {
     ["dune-orchestrator", "orchestrator"],
     ["dune-autoscaler", "autoscaler"],
     ["dune-coriolis-coordinator", "coriolis"],
-    ["redblink-dune-docker-console", "console"]
+    ["redblink-dune-docker-console", "console"],
+    // Listed only while its container exists (not in knownServices).
+    ["dune-voice-relay", "voice-relay"]
   ]);
   for (const line of String(text || "").split(/\r?\n/)) {
     const trimmed = line.trim();

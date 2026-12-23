@@ -71,7 +71,8 @@ export const LEVEL_EXCLUDED_ACTIONS = new Set([
   // Editing a PSU can stop a live game map and disconnect other players.
   "vehicles:augment",
   "admin:player-login-messages:read",
-  "admin:player-login-messages:write"
+  "admin:player-login-messages:write",
+  "players:voice-block"
 ]);
 
 // POST-shaped but read-only in effect, so reachable by a "read" grant. Keep

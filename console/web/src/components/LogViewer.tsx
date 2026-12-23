@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
-export function LogViewer({ text }: { text: string }) {
+// compact: a shorter box for logs shown inside another section (e.g. the Voice Relay setting).
+export function LogViewer({ text, compact = false }: { text: string; compact?: boolean }) {
   const ref = useRef<HTMLPreElement | null>(null);
   const stickToBottomRef = useRef(true);
 
@@ -20,7 +21,7 @@ export function LogViewer({ text }: { text: string }) {
     <pre
       ref={ref}
       onScroll={handleScroll}
-      className="log-box large"
+      className={compact ? "log-box compact" : "log-box large"}
       style={{ contentVisibility: "auto" }}
     >
       {text || "No logs loaded."}
