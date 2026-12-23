@@ -4794,7 +4794,18 @@
     "This item cannot be traded on the Exchange, so it is never bought.",
     "Turn On Instant Buyback",
     "You have read-only access to Instant Buyback.",
-    "Before reseed and buyback"
+    "Before reseed and buyback",
+    "Daily Solari Limit",
+    "Export 30 Days",
+    "If Safety Backups are on, one backup is taken now, which can take a while. Purchases after that take none.",
+    "Pause After Purchases per Hour",
+    "Pause Now",
+    "Raise Instant Buyback Prices",
+    "Required to turn on",
+    "Save Prices",
+    "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.",
+    "The spending record cannot be read right now, so nothing is bought.",
+    "The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record."
   ],
   "translations": {
     "FR": {

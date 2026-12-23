@@ -4,11 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { actionForRoute } from "../src/actions.js";
-import { buildInstantBuybackProbeSql, buildInstantBuybackSql, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog, readInstantBuybackState } from "../src/services/instantBuyback.js";
-import { activeInstantBuybackItems, instantBuybackPath, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "../src/services/instantBuybackConfig.js";
+import { buildInstantBuybackProbeSql, buildInstantBuybackSql, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "../src/services/instantBuyback.js";
+import { LEDGER_MISSING } from "../src/services/instantBuybackLedger.js";
+import { activeInstantBuybackItems, checkInstantBuyback, instantBuybackPath, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "../src/services/instantBuybackConfig.js";
 
 const ITEM = { templateId: "KnownItem", qualityLevel: 0, price: 100, enabled: true };
-const ON = { enabled: true, exchangeId: "77", dailyLimit: 0, items: [ITEM] };
+const ON = { enabled: true, exchangeId: "77", dailyLimit: 1000, hourlyPurchases: 100, items: [ITEM] };
+const LIMITS = { dailyLimit: 1000, hourlyPurchases: 100 };
 
 function withRepo(fn) {
   return async () => {
@@ -32,14 +34,19 @@ const row = (id, price, stack) => ({ order_id: String(id), seller_actor_id: "5",
 
 function fakeDb(batches = []) {
   const db = {
-    probes: [], sweeps: [], error: null,
+    probes: [], sweeps: [], error: null, guard: true, pause: "",
     async query(sql) {
       if (db.error) throw db.error;
       db.probes.push(sql);
-      return { rows: [{ found: batches.length > 0 }], fields: [] };
+      return { rows: db.guard ? [{ found: !db.pause && batches.length > 0 }] : [], fields: [] };
     },
     async transaction(fn) {
-      return fn({ query: async (sql) => { if (!sql.includes("instant_buy_log")) return { rows: [{ exists: false }], fields: [] }; db.sweeps.push(sql); return { rows: batches.shift() || [], fields: [] }; } });
+      return fn({ query: async (sql) => {
+        if (sql.startsWith("SELECT pause_reason")) return { rows: db.pause ? [{ pause_reason: db.pause }] : [], fields: [] };
+        if (!sql.includes("instant_buy_log")) return { rows: [{ exists: false }], fields: [] };
+        db.sweeps.push(sql);
+        return { rows: batches.shift() || [], fields: [] };
+      } });
     }
   };
   return db;
@@ -55,7 +62,8 @@ function runnerFor(config, db, extra = {}) {
 test("Instant Buyback routes use the market permissions", () => {
   assert.equal(actionForRoute("/api/exchange/market/instant-buyback", "GET"), "exchange:market");
   assert.equal(actionForRoute("/api/exchange/market/instant-buyback/catalog", "GET"), "exchange:market");
-  assert.equal(actionForRoute("/api/exchange/market/instant-buyback", "POST"), "exchange:market-write");
+  assert.equal(actionForRoute("/api/exchange/market/instant-buyback/purchases", "GET"), "exchange:market");
+  for (const path of ["", "/pause", "/resume"]) assert.equal(actionForRoute(`/api/exchange/market/instant-buyback${path}`, "POST"), "exchange:market-write");
 });
 
 test("settings are off by default and a damaged file buys nothing", withRepo((config) => {
@@ -64,23 +72,22 @@ test("settings are off by default and a damaged file buys nothing", withRepo((co
   assert.equal(activeInstantBuybackItems(config, "77").length, 1);
   assert.equal(activeInstantBuybackItems(config, "78").length, 0, "another exchange keeps the scheduled buyback");
   writeFileSync(instantBuybackPath(config), JSON.stringify({ ...ON, items: [{ ...ITEM, price: "1; drop table" }] }));
-  assert.deepEqual(readInstantBuyback(config), { enabled: false, exchangeId: "", dailyLimit: 0, items: [] });
+  assert.deepEqual(readInstantBuyback(config), { enabled: false, exchangeId: "", dailyLimit: 0, hourlyPurchases: 100, items: [] });
 }));
 
-test("Processed Ice can be bought, items the game keeps off the Exchange cannot", withRepo((config, data) => {
-  const ice = { ...ITEM, templateId: "ProcessedIce" };
-  assert.equal(saveInstantBuyback(config, { ...ON, items: [ice] }).items.length, 1);
-  assert.deepEqual(listInstantBuybackCatalog(config.repoRoot).map((item) => item.id).sort(), ["KnownItem", "ProcessedIce"]);
-  for (const templateId of ["SolarisCoin", "GameBlocked", "PlanUnsafe"]) {
-    assert.throws(() => saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, templateId }] }), /cannot be traded/);
+test("currencies and items the game keeps off the Exchange cannot be bought", withRepo(async (config, data) => {
+  assert.deepEqual(listInstantBuybackCatalog(config.repoRoot).map((item) => item.id), ["KnownItem"]);
+  for (const templateId of ["ProcessedIce", "SolarisCoin", "GameBlocked", "PlanUnsafe"]) {
+    assert.throws(() => saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, templateId }] }), /cannot be traded/, templateId);
   }
   assert.throws(() => saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, templateId: "SomeContract" }] }), /category/);
   assert.throws(() => saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, templateId: "Nope" }] }), /not found/);
 
-  data("market-exchange-exclusions.json", { game: ["GameBlocked", "ProcessedIce"], consoleAdditions: [] });
+  saveInstantBuyback(config, ON);
+  data("market-exchange-exclusions.json", { game: ["GameBlocked", "KnownItem"], consoleAdditions: [] });
   assert.deepEqual(activeInstantBuybackItems(config), [], "a later game build that blocks it wins over the saved list");
-  assert.equal(instantBuybackView(config).items[0].blocked, true);
-  assert.equal(saveInstantBuyback(config, { ...ON, items: [{ ...ice, enabled: false }, ITEM] }).items.length, 2, "it may stay in the list while it is off");
+  assert.equal((await instantBuybackView(config, fakeDb())).items[0].blocked, true);
+  assert.equal(saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, enabled: false }] }).items.length, 1, "it may stay in the list while it is off");
 }));
 
 test("invalid settings are refused", withRepo((config) => {
@@ -89,6 +96,9 @@ test("invalid settings are refused", withRepo((config) => {
   refuse({ exchangeId: "1 or 1=1" }, /exchangeId/);
   refuse({ enabled: "yes" }, /true or false/);
   refuse({ dailyLimit: -1 }, /Daily Solari limit/);
+  refuse({ dailyLimit: 0 }, /Set a daily Solari limit/);
+  refuse({ hourlyPurchases: 0 }, /Purchases per hour/);
+  assert.throws(() => checkInstantBuyback(config, { ...ON, dailyLimit: undefined }), /Set a daily Solari limit/);
   refuse({ items: [ITEM, ITEM] }, /listed twice/);
   refuse({ items: [{ ...ITEM, price: 0 }] }, /price/);
   refuse({ items: [{ ...ITEM, price: 1.5 }] }, /price/);
@@ -111,35 +121,35 @@ test("the runner touches the database only while there is something to buy for",
   assert.equal(db.sweeps.length, 0, "nothing listed, so nothing is written");
 }));
 
-test("purchases are counted, audited and limited per UTC day", withRepo(async (config) => {
-  saveInstantBuyback(config, { ...ON, dailyLimit: 1000 });
-  const db = fakeDb([[row(1, 60, 10)], [row(2, 40, 10)], [row(3, 1, 1)]]);
+test("purchases are audited, and an automatic pause is reported once", withRepo(async (config) => {
+  saveInstantBuyback(config, ON);
+  const db = fakeDb([[row(1, 60, 10)], [], [], []]);
   let purchases = 0;
   const { runner, clock, audits } = runnerFor(config, db, { onPurchase: () => { purchases += 1; } });
   await runner.tick();
-  assert.match(db.sweeps[0], /<= 1000/);
-  assert.equal(readInstantBuybackState(config).spentToday, "600");
-  clock.at += 1000;
-  await runner.tick();
-  assert.match(db.sweeps[1], /<= 400/, "only the rest of the limit is left");
-  clock.at += 1000;
-  await runner.tick();
-  assert.equal(db.sweeps.length, 2, "the limit is used up");
-  assert.equal(purchases, 2);
-  assert.deepEqual(audits.map((entry) => [entry.purchased, entry.totalSolari, entry.backupSkipped]), [[1, "600", true], [1, "400", true]]);
+  assert.equal(purchases, 1);
+  assert.deepEqual(audits.map((entry) => [entry.purchased, entry.totalSolari, entry.backupSkipped]), [[1, "600", true]]);
 
-  // A restart keeps the count; the next UTC day starts at zero.
-  const restarted = runnerFor(config, db);
-  await restarted.runner.tick();
-  assert.equal(db.sweeps.length, 2);
-  restarted.clock.at += 24 * 3600 * 1000;
-  await restarted.runner.tick();
-  assert.equal(db.sweeps.length, 3);
-  assert.equal(readInstantBuybackState(config).spentToday, "1");
-  const view = instantBuybackView(config, { now: restarted.clock.at });
-  assert.equal(view.today.purchases, 1);
-  assert.equal(view.recent.length, 3);
-  assert.equal(view.recent[0].displayName !== undefined && "sellerActorId" in view.recent[0], false);
+  // The purchase itself finds the hourly limit reached and pauses.
+  const transaction = db.transaction;
+  db.transaction = async (fn) => { db.pause = "burst"; return transaction(fn); };
+  for (let second = 0; second < 3; second += 1) { clock.at += 1000; await runner.tick(); }
+  assert.deepEqual(audits.slice(1).map((entry) => entry.paused), ["burst"]);
+  assert.equal(db.sweeps.length, 2, "only the probe runs while it is paused");
+}));
+
+test("without its spending record the runner buys nothing and says so", withRepo(async (config) => {
+  saveInstantBuyback(config, ON);
+  for (const breakIt of [(db) => { db.guard = false; }, (db) => { db.error = Object.assign(new Error("relation does not exist"), { code: "42P01" }); }]) {
+    const db = fakeDb([[row(1, 1, 1)]]);
+    breakIt(db);
+    const { runner } = runnerFor(config, db);
+    await runner.tick();
+    assert.equal(db.sweeps.length, 0);
+    assert.equal(runner.problem().lastError, LEDGER_MISSING);
+    const view = await instantBuybackView(config, db, { problem: runner.problem() });
+    assert.deepEqual([view.ledger, view.today, view.enabled], ["missing", null, true], "unknown spending is never shown as zero");
+  }
 }));
 
 test("a database problem is reported once, backs off and clears itself", withRepo(async (config) => {
@@ -152,7 +162,7 @@ test("a database problem is reported once, backs off and clears itself", withRep
   db.error = null;
   await runner.tick();
   assert.equal(db.probes.length, 0, "still backing off");
-  assert.match(readInstantBuybackState(config).lastError, /ECONNREFUSED/);
+  assert.match(runner.problem().lastError, /ECONNREFUSED/);
   db.error = new Error("connect ECONNREFUSED");
   clock.at += 30_000;
   await runner.tick();
@@ -160,7 +170,7 @@ test("a database problem is reported once, backs off and clears itself", withRep
   db.error = null;
   clock.at += 30_000;
   await runner.tick();
-  assert.equal(readInstantBuybackState(config).lastError, "");
+  assert.equal(runner.problem().lastError, "");
 }));
 
 test("a locked listing is tried again on the next tick, and slower only if it stays locked", withRepo(async (config) => {
@@ -170,7 +180,7 @@ test("a locked listing is tried again on the next tick, and slower only if it st
   await first.runner.tick();
   first.clock.at += 1000;
   await first.runner.tick();
-  assert.equal(readInstantBuybackState(config).purchasesToday, 1);
+  assert.equal(first.audits.filter((entry) => entry.purchased === 1).length, 1);
 
   const stuck = fakeDb(Array.from({ length: 10 }, () => []));
   const { runner, clock } = runnerFor(config, stuck);
@@ -202,6 +212,9 @@ test("the revision follows the settings and the SQL quotes and validates its inp
   const before = instantBuybackRevision(readInstantBuyback(config));
   saveInstantBuyback(config, ON);
   assert.notEqual(instantBuybackRevision(readInstantBuyback(config)), before);
-  assert.match(buildInstantBuybackSql([{ ...ITEM, templateId: "O'Item" }], "77"), /'O''Item'::text/);
-  assert.throws(() => buildInstantBuybackProbeSql([ITEM], "77; drop"), /exchangeId/);
+  assert.match(buildInstantBuybackSql([{ ...ITEM, templateId: "O'Item" }], "77", LIMITS), /'O''Item'::text/);
+  assert.throws(() => buildInstantBuybackProbeSql([ITEM], "77; drop", LIMITS), /exchangeId/);
+  for (const build of [buildInstantBuybackProbeSql, buildInstantBuybackSql]) {
+    assert.throws(() => build([ITEM], "77", { dailyLimit: 0, hourlyPurchases: 100 }), /daily limit/, "there is no unlimited mode");
+  }
 }));

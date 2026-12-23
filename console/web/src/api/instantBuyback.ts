@@ -19,7 +19,7 @@ export type InstantBuybackRow = InstantBuybackItem & {
   blocked: boolean;
   // The bot never pays more than this, because a game vendor sells the item for one Solari more.
   vendorCap: number | null;
-  // What the bot asks for the item, or for Glacial Ice in the case of Processed Ice.
+  // What the bot asks for the item.
   botPrice: number | null;
 };
 
@@ -31,26 +31,39 @@ export type InstantBuybackPurchase = {
   qualityLevel: number;
   units: string;
   unitPrice: string;
+  // The most the bot would have paid when it bought.
+  maxUnitPrice: string;
   total: string;
 };
+
+export type InstantBuybackPause = { at: string; reason: "operator" | "burst" | "mismatch" };
 
 export type InstantBuybackView = {
   enabled: boolean;
   exchangeId: string;
-  // Solari per UTC day; 0 means no limit.
+  // Solari per UTC day. Required while Instant Buyback is on.
   dailyLimit: number;
+  // The bot pauses itself after this many purchases within an hour.
+  hourlyPurchases: number;
   revision: string;
   items: InstantBuybackRow[];
-  today: { spent: string; purchases: number };
+  // Whether the spending record in the database can be read. Nothing is bought without it.
+  ledger: "ready" | "missing" | "unavailable";
+  paused: InstantBuybackPause | null;
+  // Null while the spending is unknown.
+  today: { spent: string; purchases: number; lastHour: number } | null;
   lastError: string;
   lastErrorAt: string;
   recent: InstantBuybackPurchase[];
 };
 
-export type InstantBuybackSave = { revision: string; enabled: boolean; exchangeId: string; dailyLimit: number; items: InstantBuybackItem[] };
+export type InstantBuybackSave = { revision: string; enabled: boolean; exchangeId: string; dailyLimit: number; hourlyPurchases: number; items: InstantBuybackItem[] };
 
 export const instantBuybackApi = {
   get: () => api<InstantBuybackView>("/api/exchange/market/instant-buyback"),
   catalog: (q: string) => api<{ rows: MarketCatalogPickItem[] }>(`/api/exchange/market/instant-buyback/catalog${q ? `?${new URLSearchParams({ q })}` : ""}`),
+  purchases: (days: number) => api<{ truncated: boolean; rows: (Omit<InstantBuybackPurchase, "displayName"> & { exchangeId: string; sellerActorId: string })[] }>(`/api/exchange/market/instant-buyback/purchases?days=${days}`),
+  pause: () => post<InstantBuybackView>("/api/exchange/market/instant-buyback/pause"),
+  resume: () => post<InstantBuybackView>("/api/exchange/market/instant-buyback/resume"),
   save: (payload: InstantBuybackSave) => post<InstantBuybackView>("/api/exchange/market/instant-buyback", payload)
 };

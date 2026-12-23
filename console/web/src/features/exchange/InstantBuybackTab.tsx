@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Download, Pause, Play, Plus } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { instantBuybackApi, type InstantBuybackRow, type InstantBuybackView } from "../../api/instantBuyback";
 import { marketBotApi, type MarketExchange } from "../../api/marketBot";
@@ -15,8 +15,16 @@ import { MarketEmpty, MarketItem } from "./MarketTableParts";
 const REFRESH_MS = 5_000;
 const GRADES = [0, 1, 2, 3, 4, 5];
 const LIMIT_MAX = 999_999_999_999;
+const HOURLY_MAX = 10_000;
+const EXPORT_DAYS = 30;
 
-type Draft = Pick<InstantBuybackView, "enabled" | "exchangeId" | "dailyLimit" | "items" | "revision">;
+const PAUSE_TEXT = {
+  operator: "Paused by an admin. Nothing is bought until you resume.",
+  burst: "Paused automatically because the bot reached its hourly purchase limit. Check the prices and the purchases below before you resume.",
+  mismatch: "Paused automatically because today's spending does not match the recorded purchases. Resuming continues with the higher amount."
+};
+
+type Draft = Pick<InstantBuybackView, "enabled" | "exchangeId" | "dailyLimit" | "hourlyPurchases" | "items" | "revision">;
 
 type Props = {
   onError: (text: string) => void;
@@ -30,8 +38,8 @@ type Props = {
 
 const searchCatalog = ({ q }: { q: string }) => instantBuybackApi.catalog(q);
 
-function settingsOf({ enabled, exchangeId, dailyLimit, items }: Omit<Draft, "revision">) {
-  return { enabled, exchangeId, dailyLimit, items: items.map(({ templateId, qualityLevel, price, enabled: on }) => ({ templateId, qualityLevel, price, enabled: on })) };
+function settingsOf({ enabled, exchangeId, dailyLimit, hourlyPurchases, items }: Omit<Draft, "revision">) {
+  return { enabled, exchangeId, dailyLimit, hourlyPurchases, items: items.map(({ templateId, qualityLevel, price, enabled: on }) => ({ templateId, qualityLevel, price, enabled: on })) };
 }
 
 function PriceNote({ row }: { row: InstantBuybackRow }) {
@@ -40,9 +48,7 @@ function PriceNote({ row }: { row: InstantBuybackRow }) {
     return <span className="market-note error-text">{`A vendor sells this for ${formatCount(row.vendorCap + 1)}. The bot pays ${formatCount(row.vendorCap)} at most.`}</span>;
   }
   if (row.botPrice !== null && row.price > row.botPrice) {
-    return <span className="market-note error-text">{row.templateId === "ProcessedIce"
-      ? `The bot sells Glacial Ice for ${formatCount(row.botPrice)}. Players could refine it and sell it back at a profit.`
-      : `The bot sells this for ${formatCount(row.botPrice)}. Players could sell it back at a profit.`}</span>;
+    return <span className="market-note error-text">{`The bot sells this for ${formatCount(row.botPrice)}. Players could sell it back at a profit.`}</span>;
   }
   return null;
 }
@@ -99,6 +105,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
   const exchangeId = current.exchangeId || defaultExchangeId;
   const locked = !canWrite || saving;
   const savedPrices = new Map(view.items.map((row) => [rowKey(row), row.price]));
+  const savedActive = new Map(view.items.filter((row) => row.enabled).map((row) => [rowKey(row), row.price]));
 
   function edit(patch: Partial<Draft>) {
     setDraft({ ...current, ...patch });
@@ -118,8 +125,17 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     if (next.enabled && !view!.enabled && !await confirmAction("The bot will buy every matching player listing within about a second, including listings that are already on the market.", {
       title: "Turn On Instant Buyback",
       confirmLabel: "Turn On",
-      warning: "Instant purchases take no safety backup."
+      warning: "If Safety Backups are on, one backup is taken now, which can take a while. Purchases after that take none."
     })) return;
+    // The usual way to buy by accident is a price typed too high while the bot runs.
+    if (next.enabled && view!.enabled) {
+      const raised = current.items.filter((row) => row.enabled && row.price > (savedActive.get(rowKey(row)) ?? 0)).length;
+      if (raised && !await confirmAction("The bot will use the new prices within about a second, also for listings that are already on the market.", {
+        title: "Raise Instant Buyback Prices",
+        confirmLabel: "Save Prices",
+        warning: `${formatCount(raised)} new or higher maximum price${raised === 1 ? "" : "s"}.`
+      })) return;
+    }
     setSaving(true);
     onError("");
     request.current += 1;
@@ -136,16 +152,54 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     }
   }
 
+  // Pause and Resume leave the settings and an unsaved draft alone.
+  async function toggle(run: () => Promise<InstantBuybackView>) {
+    setSaving(true);
+    onError("");
+    request.current += 1;
+    try {
+      const next = await run();
+      request.current += 1;
+      setView(next);
+    } catch (error) {
+      onError(errorText(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function exportPurchases() {
+    onError("");
+    try {
+      const { rows, truncated } = await instantBuybackApi.purchases(EXPORT_DAYS);
+      const lines = [["Bought At (UTC)", "Order ID", "Exchange ID", "Seller Actor ID", "Item ID", "Grade", "Units", "Price per Unit", "Maximum Price per Unit", "Total"],
+        ...rows.map((entry) => [entry.at, entry.orderId, entry.exchangeId, entry.sellerActorId, entry.templateId, entry.qualityLevel, entry.units, entry.unitPrice, entry.maxUnitPrice, entry.total])];
+      const url = URL.createObjectURL(new Blob([lines.map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "instant-buyback-purchases.csv";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (truncated) onError("The export holds the newest 10,000 purchases only.");
+    } catch (error) {
+      onError(errorText(error));
+    }
+  }
+
   const exchangeListed = exchanges.some((exchange) => exchange.exchangeId === exchangeId);
-  const limitReached = view.enabled && view.dailyLimit > 0 && Number(view.today.spent) >= view.dailyLimit;
+  const limitReached = view.enabled && view.today !== null && Number(view.today.spent) >= view.dailyLimit;
+  const limitMissing = current.enabled && !current.dailyLimit;
 
   return <fieldset className="market-fieldset" disabled={saving}>
     {!canWrite && <p className="action-help-note">You have read-only access to Instant Buyback.</p>}
     {failed && <p className="action-help-note">The current state could not be refreshed. <button type="button" onClick={() => void load()}>Retry</button></p>}
     {view.lastError && <p className="action-help-note error-text" role="alert">{`Last problem, ${timeSince(view.lastErrorAt, Date.now())}: ${view.lastError}`}</p>}
+    {view.enabled && view.ledger === "missing" && <p className="action-help-note error-text" role="alert">The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.</p>}
+    {view.enabled && view.ledger === "unavailable" && <p className="action-help-note error-text" role="alert">The spending record cannot be read right now, so nothing is bought.</p>}
+    {view.enabled && view.paused && <p className="action-help-note error-text" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
     <section className="market-strip" aria-label="Instant Buyback Settings">
       <div className="market-strip-cell">
-        <span>Instant Buyback <InfoTooltip id="instant-buyback-help" label="How Instant Buyback Works">The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. Instant purchases take no safety backup.</InfoTooltip></span>
+        <span>Instant Buyback <InfoTooltip id="instant-buyback-help" label="How Instant Buyback Works">The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.</InfoTooltip></span>
         <span className="instant-buyback-toggle"><Switch label="Instant Buyback" state={current.enabled} disabled={locked} onToggle={() => edit({ enabled: !current.enabled })} /><strong>{current.enabled ? "On" : "Off"}</strong></span>
       </div>
       <label className="market-strip-cell"><span>Exchange</span>
@@ -155,16 +209,25 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
           {exchanges.map((exchange) => <option key={exchange.exchangeId} value={exchange.exchangeId}>{`${exchange.exchangeId}${exchange.isGlobal ? " (Global)" : ""}`}</option>)}
         </select>
       </label>
-      <label className="market-strip-cell"><span>Daily Solari Limit (0 = No Limit)</span>
+      <label className="market-strip-cell"><span>Daily Solari Limit</span>
         <input type="number" min={0} max={LIMIT_MAX} step={1} value={String(current.dailyLimit)} disabled={locked}
           onChange={(event) => { const value = Math.trunc(Number(event.target.value)); if (Number.isFinite(value)) edit({ dailyLimit: Math.min(LIMIT_MAX, Math.max(0, value)) }); }} />
+        {limitMissing && <span className="market-strip-failed">Required to turn on</span>}
+      </label>
+      <label className="market-strip-cell"><span>Pause After Purchases per Hour</span>
+        <input type="number" min={1} max={HOURLY_MAX} step={1} value={String(current.hourlyPurchases)} disabled={locked}
+          onChange={(event) => { const value = Math.trunc(Number(event.target.value)); if (Number.isFinite(value)) edit({ hourlyPurchases: Math.min(HOURLY_MAX, Math.max(1, value)) }); }} />
       </label>
       <div className="market-strip-cell">
         <span>Spent Today (UTC)</span>
-        <strong className={limitReached ? "market-strip-failed" : ""}>{formatWhole(view.today.spent)}</strong>
-        <span>{limitReached ? "Daily limit reached" : `${formatCount(view.today.purchases)} purchase${view.today.purchases === 1 ? "" : "s"}`}</span>
+        <strong className={limitReached ? "market-strip-failed" : ""}>{view.today ? formatWhole(view.today.spent) : "Unknown"}</strong>
+        {view.today && <span>{limitReached ? "Daily limit reached" : `${formatCount(view.today.purchases)} purchase${view.today.purchases === 1 ? "" : "s"}, ${formatCount(view.today.lastHour)} in the last hour`}</span>}
       </div>
-      {canWrite && <div className="market-strip-actions"><button type="button" disabled={saving} onClick={() => setPicking(true)}><Plus size={16} aria-hidden="true" />Add Item</button></div>}
+      {canWrite && <div className="market-strip-actions">
+        {view.enabled && view.ledger === "ready" && (view.paused
+          ? <button type="button" disabled={saving} onClick={() => void toggle(instantBuybackApi.resume)}><Play size={16} aria-hidden="true" />Resume</button>
+          : <button type="button" className="danger" disabled={saving} onClick={() => void toggle(instantBuybackApi.pause)}><Pause size={16} aria-hidden="true" />Pause Now</button>)}
+        <button type="button" disabled={saving} onClick={() => setPicking(true)}><Plus size={16} aria-hidden="true" />Add Item</button></div>}
     </section>
     {current.items.length === 0
       ? <MarketEmpty title="No Instant Buyback Items" text="Add an item and set the most the bot should pay for one unit." />
@@ -191,7 +254,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
         })}</tbody>
       </table></div>}
     {view.recent.length > 0 && <section aria-label="Recent Instant Purchases">
-      <h3>Recent Instant Purchases</h3>
+      <div className="panel-title"><h3>Recent Instant Purchases</h3><button type="button" onClick={() => void exportPurchases()}><Download size={16} aria-hidden="true" />Export 30 Days</button></div>
       <div className="table-wrap market-table-wrap"><table className="data-table market-table">
         <thead><tr><th scope="col">Item</th><th scope="col" className="market-number">Units</th><th scope="col" className="market-number">Price per Unit</th><th scope="col" className="market-number">Total</th><th scope="col" className="market-number">Bought</th></tr></thead>
         <tbody>{view.recent.map((entry) => <tr key={entry.orderId}>
@@ -207,7 +270,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
       <div className="bot-items-unsaved-copy"><strong>Unsaved Changes</strong><span>The bot keeps using the saved settings until you save.</span></div>
       <div className="database-pagination-controls">
         <button type="button" disabled={saving} onClick={() => { setDraft(null); void load(); }}>Discard Changes</button>
-        <button type="button" className="primary" disabled={saving || current.enabled && !exchangeId} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
+        <button type="button" className="primary" disabled={saving || current.enabled && !exchangeId || limitMissing} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
       </div>
     </div>}
     {picking && <ItemPickerDialog title="Add Instant Buyback Item" note="Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable." search={searchCatalog}

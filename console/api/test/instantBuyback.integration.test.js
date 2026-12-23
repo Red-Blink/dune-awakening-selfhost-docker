@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInstantBuybackRunner, readInstantBuybackState } from "../src/services/instantBuyback.js";
+import { createInstantBuybackRunner, instantBuybackView } from "../src/services/instantBuyback.js";
+import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "../src/services/instantBuybackLedger.js";
 import { saveInstantBuyback } from "../src/services/instantBuybackConfig.js";
 import { probeBuybackEligibility, refreshBuybackLog } from "../src/addonJobs.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
@@ -34,71 +35,194 @@ async function list(pool, id, { template = "KnownItem", price = 50, stack = 10, 
   await pool.query("insert into dune.dune_exchange_sell_orders values ($1, $2)", [id, initial]);
 }
 
-test("real PostgreSQL: Instant Buyback buys exactly the matching player listings", async (t) => {
-  await withIsolatedDatabase(t, { namePrefix: "dune_instant_buyback", unavailableLabel: "the Instant Buyback test", createFailLabel: "the Instant Buyback test" }, async (pool) => {
+const ITEMS = [{ templateId: "KnownItem", qualityLevel: 0, price: 100, enabled: true }];
+
+// A bot with money, one catalog item, and a clean spending record.
+async function market(t, namePrefix, run) {
+  await withIsolatedDatabase(t, { namePrefix, unavailableLabel: "the Instant Buyback test", createFailLabel: "the Instant Buyback test" }, async (pool) => {
     await pool.query(SCHEMA);
     await pool.query("select setval('dune.dune_exchange_orders_id_seq', 5000)");
     await pool.query("insert into dune.actors (id, class) values (999, 'Revy')");
     await pool.query("insert into dune.dune_exchange_users (owner_id, solari_balance) values (999, 9000000000000)");
     const repoRoot = mkdtempSync(join(tmpdir(), "dune-instant-pg-"));
     mkdirSync(join(repoRoot, "runtime/data"), { recursive: true });
-    writeFileSync(join(repoRoot, "runtime/data/admin-items.json"), JSON.stringify(["KnownItem", "ProcessedIce", "OtherItem"].map((id) => ({ id, name: id, category: "resources" }))));
+    writeFileSync(join(repoRoot, "runtime/data/admin-items.json"), JSON.stringify(["KnownItem", "SecondItem", "OtherItem"].map((id) => ({ id, name: id, category: "resources" }))));
     writeFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), JSON.stringify({ price_multiplier: 1, rows: ["KnownItem", "OtherItem"].map((id) => ({ template_id: id, display_name: id, kind: "resource", stack_size: 10, price: 100, category_mask: 1, category_depth: 1, quality_level: 0, listings: 1 })) }));
     const config = { repoRoot, mockMode: false };
     const db = pgTransactionalDb(pool);
-    let at = Date.parse("2026-12-22T10:00:00Z");
-    const runner = () => createInstantBuybackRunner(config, { getDb: () => db, now: () => at, auditImpl() {}, log: { error: (message) => assert.fail(message) } });
-    const orders = async () => (await pool.query("select order_id::int as id from dune.dune_exchange_sell_orders order by 1")).rows.map((entry) => entry.id);
-    const paid = async () => (await pool.query("select f.original_order_id::int as id, o.owner_id::int as owner, o.item_price::int as price, f.stack_size::int as units from dune.dune_exchange_fulfilled_orders f join dune.dune_exchange_orders o on o.id = f.order_id order by 1")).rows;
+    const clock = { at: Date.parse("2026-12-22T10:00:00Z") };
+    const errors = [];
+    const context = {
+      pool, db, config, clock, errors,
+      save: (patch = {}) => saveInstantBuyback(config, { enabled: true, exchangeId: "77", dailyLimit: 1_000_000, hourlyPurchases: 100, items: ITEMS, ...patch }),
+      runner: (over = db) => createInstantBuybackRunner(config, { getDb: () => over, now: () => clock.at, auditImpl() {}, log: { error: (message) => errors.push(message) } }),
+      orders: async () => (await pool.query("select order_id::int as id from dune.dune_exchange_sell_orders order by 1")).rows.map((entry) => entry.id),
+      paid: async () => (await pool.query("select f.original_order_id::int as id, o.owner_id::int as owner, o.item_price::int as price, f.stack_size::int as units from dune.dune_exchange_fulfilled_orders f join dune.dune_exchange_orders o on o.id = f.order_id order by 1")).rows,
+      // What really left the bot's account, independent of the record.
+      spent: async () => 9000000000000 - Number((await pool.query("select solari_balance::text as left from dune.dune_exchange_users where owner_id = 999")).rows[0].left),
+      view: () => instantBuybackView(config, db)
+    };
     try {
-      await list(pool, 1);
-      await list(pool, 2, { price: 101 });
-      await list(pool, 3, { grade: 1 });
-      await list(pool, 4, { exchange: 78 });
-      await list(pool, 5, { npc: true });
-      await list(pool, 6, { template: "OtherItem" });
-      await list(pool, 7, { template: "ProcessedIce", price: 3, stack: 5000 });
-      await list(pool, 8, { stack: 1, initial: 40 });
-      await list(pool, 9, { stack: 4, initial: 100, revision: 2 });
-      await list(pool, 10, { stack: 1, initial: 100, revision: 3 });
-      saveInstantBuyback(config, { enabled: true, exchangeId: "77", dailyLimit: 0, items: [
-        { templateId: "KnownItem", qualityLevel: 0, price: 100, enabled: true }, { templateId: "ProcessedIce", qualityLevel: 0, price: 3, enabled: true }] });
-
-      // The scheduled buyback leaves the instant items alone and says why.
-      const settings = { exchangeId: "77", priceMultiplier: 1, buybackPercent: 100, buybackPriceBasis: "seeded", maxBuys: 10 };
-      const probe = await probeBuybackEligibility(config, db, settings);
-      assert.equal(probe.eligible, 2, "OtherItem and the grade that is not on the instant list");
-      assert.equal(probe.unknownTemplate, 0);
-      const log = await refreshBuybackLog(config, db, settings);
-      const first = log.entries.find((entry) => entry.orderId === "1");
-      assert.deepEqual([first.resultLabel, first.maxUnitPrice], ["instant buyback", "100"]);
-
-      // Two consoles racing for the same rows still buy each listing once.
-      await Promise.all([runner().tick(), runner().tick()]);
-      assert.deepEqual(await orders(), [2, 3, 4, 5, 6, 10]);
-      assert.deepEqual(await paid(), [
-        { id: 1, owner: 2001, price: 50, units: 10 },
-        { id: 7, owner: 2007, price: 3, units: 5000 },
-        { id: 8, owner: 2008, price: 50, units: 40 },
-        { id: 9, owner: 2009, price: 50, units: 4 }
-      ], "the asked price for the units that are really left");
-      assert.equal((await pool.query("select count(*)::int as n from dune.items where id in (1001,1007,1008,1009)")).rows[0].n, 0);
-      assert.equal((await pool.query("select solari_balance::text as left from dune.dune_exchange_users where owner_id = 999")).rows[0].left, String(9000000000000 - 500 - 15000 - 2000 - 200));
-
-      // The daily limit skips what does not fit and still takes what does.
-      await list(pool, 20, { price: 100, stack: 9 });
-      await list(pool, 21, { price: 100, stack: 3 });
-      await list(pool, 22, { price: 100, stack: 3 });
-      rmSync(join(repoRoot, "runtime/generated/market-bot/instant-buyback-state.json"), { force: true });
-      saveInstantBuyback(config, { enabled: true, exchangeId: "77", dailyLimit: 500, items: [{ templateId: "KnownItem", qualityLevel: 0, price: 100, enabled: true }] });
-      const limited = runner();
-      await limited.tick();
-      at += 60_000;
-      await limited.tick();
-      assert.deepEqual(await orders(), [2, 3, 4, 5, 6, 10, 20, 22]);
-      assert.equal(readInstantBuybackState(config).spentToday, "300");
+      await createInstantBuybackLedger(db);
+      await run(context);
     } finally {
       rmSync(repoRoot, { recursive: true, force: true });
     }
+  });
+}
+
+test("real PostgreSQL: Instant Buyback buys exactly the matching player listings", async (t) => {
+  await market(t, "dune_instant_buyback", async ({ pool, db, config, save, runner, orders, paid, spent, view, errors }) => {
+    await list(pool, 1);
+    await list(pool, 2, { price: 101 });
+    await list(pool, 3, { grade: 1 });
+    await list(pool, 4, { exchange: 78 });
+    await list(pool, 5, { npc: true });
+    await list(pool, 6, { template: "OtherItem" });
+    await list(pool, 7, { template: "SecondItem", price: 3, stack: 5000 });
+    await list(pool, 8, { stack: 1, initial: 40 });
+    await list(pool, 9, { stack: 4, initial: 100, revision: 2 });
+    await list(pool, 10, { stack: 1, initial: 100, revision: 3 });
+    save({ items: [...ITEMS, { templateId: "SecondItem", qualityLevel: 0, price: 3, enabled: true }] });
+
+    // The scheduled buyback leaves the instant items alone and says why.
+    const settings = { exchangeId: "77", priceMultiplier: 1, buybackPercent: 100, buybackPriceBasis: "seeded", maxBuys: 10 };
+    const probe = await probeBuybackEligibility(config, db, settings);
+    assert.equal(probe.eligible, 2, "OtherItem and the grade that is not on the instant list");
+    assert.equal(probe.unknownTemplate, 0);
+    const log = await refreshBuybackLog(config, db, settings);
+    const first = log.entries.find((entry) => entry.orderId === "1");
+    assert.deepEqual([first.resultLabel, first.maxUnitPrice], ["instant buyback", "100"]);
+
+    // Two consoles racing for the same rows still buy each listing once.
+    await Promise.all([runner().tick(), runner().tick()]);
+    assert.deepEqual(await orders(), [2, 3, 4, 5, 6, 10]);
+    assert.deepEqual(await paid(), [
+      { id: 1, owner: 2001, price: 50, units: 10 },
+      { id: 7, owner: 2007, price: 3, units: 5000 },
+      { id: 8, owner: 2008, price: 50, units: 40 },
+      { id: 9, owner: 2009, price: 50, units: 4 }
+    ], "the asked price for the units that are really left");
+    assert.equal((await pool.query("select count(*)::int as n from dune.items where id in (1001,1007,1008,1009)")).rows[0].n, 0);
+    assert.equal(await spent(), 500 + 15000 + 2000 + 200);
+    const shown = await view();
+    assert.deepEqual(shown.today, { spent: "17700", purchases: 4, lastHour: 4 });
+    assert.deepEqual([shown.recent.length, "sellerActorId" in shown.recent[0]], [4, false]);
+    const exported = await listInstantBuybackPurchases(db, 1);
+    assert.deepEqual(exported.rows.map((entry) => entry.orderId).sort(), ["1", "7", "8", "9"]);
+    assert.deepEqual([exported.rows.at(-1).sellerActorId, exported.rows.at(-1).maxUnitPrice], ["2001", "100"]);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("real PostgreSQL: the daily limit holds across restarts, concurrent runners and failed purchases", async (t) => {
+  await market(t, "dune_instant_limit", async ({ pool, db, save, runner, orders, spent, view, clock, errors }) => {
+    save({ dailyLimit: 500 });
+    await list(pool, 1, { price: 100, stack: 3 });
+    await runner().tick();
+    assert.equal(await spent(), 300);
+
+    // A new process has nothing but the database to go by.
+    await list(pool, 2, { price: 100, stack: 3 });
+    await runner().tick();
+    await Promise.all(Array.from({ length: 4 }, () => runner().tick()));
+    assert.equal(await spent(), 300, "300 more would exceed the limit of 500");
+    assert.deepEqual(await orders(), [2]);
+
+    // The connection dies after the purchase but before the commit.
+    await list(pool, 3, { price: 100, stack: 1 });
+    const dying = { ...db, transaction: (fn) => db.transaction(async (tx) => { await fn(tx); throw new Error("connection lost"); }) };
+    await runner(dying).tick();
+    assert.equal(await spent(), 300, "neither bought nor recorded");
+    assert.equal((await view()).today.spent, "300");
+    assert.deepEqual(await orders(), [2, 3]);
+    assert.match(errors.at(-1), /connection lost/);
+
+    // Many runners and listings: exactly up to the limit, never above it.
+    for (let id = 10; id < 20; id += 1) await list(pool, id, { price: 50, stack: 1 });
+    await Promise.all(Array.from({ length: 6 }, () => runner().tick()));
+    clock.at += 60_000;
+    await runner().tick();
+    assert.equal(await spent(), 500);
+    assert.equal((await view()).today.spent, "500");
+
+    // The next UTC day starts a new budget.
+    await pool.query("update console_instant_buyback.purchases set day = day - 1");
+    await pool.query("update console_instant_buyback.days set day = day - 1");
+    await runner().tick();
+    assert.equal(await spent(), 1000);
+    assert.equal((await view()).today.spent, "500");
+  });
+});
+
+test("real PostgreSQL: a missing or wrong spending record stops purchases until an admin acts", async (t) => {
+  await market(t, "dune_instant_record", async ({ pool, db, save, runner, spent, view }) => {
+    save({ dailyLimit: 500 });
+    await list(pool, 1, { price: 100, stack: 3 });
+    await runner().tick();
+    await list(pool, 2, { price: 100, stack: 1 });
+
+    await pool.query("update console_instant_buyback.days set spent = 0");
+    await runner().tick();
+    assert.equal(await spent(), 300);
+    assert.equal((await view()).paused.reason, "mismatch");
+    await resumeInstantBuyback(db);
+    assert.equal((await view()).today.spent, "300", "resuming counts the recorded purchases");
+    await runner().tick();
+    assert.equal(await spent(), 400);
+
+    await list(pool, 3, { price: 100, stack: 1 });
+    await pool.query("delete from console_instant_buyback.days");
+    await runner().tick();
+    assert.equal(await spent(), 400);
+    assert.equal((await view()).paused.reason, "mismatch");
+
+    await pool.query("drop schema console_instant_buyback cascade");
+    const stopped = runner();
+    await stopped.tick();
+    assert.equal(await spent(), 400);
+    assert.match(stopped.problem().lastError, /spending record .* missing/);
+    const shown = await view();
+    assert.deepEqual([shown.ledger, shown.today], ["missing", null]);
+    await assert.rejects(resumeInstantBuyback(db), /spending record .* missing/);
+    await assert.rejects(pauseInstantBuyback(db), /spending record .* missing/);
+    assert.deepEqual(await listInstantBuybackPurchases(db, 7), { truncated: false, rows: [] });
+  });
+});
+
+test("real PostgreSQL: a burst pauses the bot, and Pause waits for a running purchase", async (t) => {
+  await market(t, "dune_instant_pause", async ({ pool, db, save, runner, spent, orders, view }) => {
+    save({ hourlyPurchases: 3 });
+    for (let id = 1; id <= 5; id += 1) await list(pool, id, { price: 10, stack: 1 });
+    await runner().tick();
+    assert.equal(await spent(), 30);
+    assert.equal((await view()).paused.reason, "burst");
+    await runner().tick();
+    assert.deepEqual(await orders(), [4, 5]);
+    await resumeInstantBuyback(db);
+    assert.equal((await view()).paused, null);
+    await runner().tick();
+    assert.deepEqual(await orders(), []);
+
+    // A purchase holds its transaction open while an admin presses Pause.
+    await list(pool, 20, { price: 10, stack: 1 });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let bought;
+    const reached = new Promise((resolve) => { bought = resolve; });
+    const slow = { ...db, transaction: (fn) => db.transaction(async (tx) => { const result = await fn(tx); bought(); await held; return result; }) };
+    const purchase = runner(slow).tick();
+    await reached;
+    let paused = false;
+    const pausing = pauseInstantBuyback(db).then(() => { paused = true; });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.equal(paused, false, "Pause has to wait");
+    release();
+    await Promise.all([purchase, pausing]);
+    assert.equal(await spent(), 60);
+    await list(pool, 21, { price: 10, stack: 1 });
+    await runner().tick();
+    assert.deepEqual(await orders(), [21], "nothing is bought once Pause has answered");
+    assert.equal((await view()).paused.reason, "operator");
   });
 });

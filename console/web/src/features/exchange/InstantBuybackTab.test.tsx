@@ -4,12 +4,12 @@ import { ApiError } from "../../api/client";
 import type { InstantBuybackRow, InstantBuybackView } from "../../api/instantBuyback";
 import { InstantBuybackTab } from "./InstantBuybackTab";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), catalog: vi.fn(), exchanges: vi.fn() }));
-vi.mock("../../api/instantBuyback", () => ({ instantBuybackApi: { get: mocks.get, save: mocks.save, catalog: mocks.catalog } }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), pause: vi.fn(), resume: vi.fn(), purchases: vi.fn(), catalog: vi.fn(), exchanges: vi.fn() }));
+vi.mock("../../api/instantBuyback", () => ({ instantBuybackApi: { get: mocks.get, save: mocks.save, pause: mocks.pause, resume: mocks.resume, purchases: mocks.purchases, catalog: mocks.catalog } }));
 vi.mock("../../api/marketBot", () => ({ marketBotApi: { exchanges: mocks.exchanges } }));
 
 const row = (patch: Partial<InstantBuybackRow> = {}): InstantBuybackRow => ({ templateId: "SteelBar", displayName: "Steel Ingot", category: "resources", icon: null, qualityLevel: 0, price: 100, enabled: true, blocked: false, vendorCap: null, botPrice: null, ...patch });
-const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 0, revision: "r1", items: [row()], today: { spent: "0", purchases: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
+const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 5000, hourlyPurchases: 100, revision: "r1", items: [row()], ledger: "ready", paused: null, today: { spent: "0", purchases: 0, lastHour: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
 
 function show(props: Partial<Parameters<typeof InstantBuybackTab>[0]> = {}) {
   const onError = vi.fn();
@@ -22,7 +22,7 @@ describe("InstantBuybackTab", () => {
   beforeEach(() => {
     mocks.get.mockResolvedValue(view());
     mocks.exchanges.mockResolvedValue({ rows: [{ exchangeId: "77", isGlobal: false }] });
-    mocks.catalog.mockResolvedValue({ rows: [{ id: "ProcessedIce", itemId: "ProcessedIce", name: "Processed Ice", category: "resources", image: "" }] });
+    mocks.catalog.mockResolvedValue({ rows: [{ id: "PlantFiber", itemId: "PlantFiber", name: "Plant Fiber", category: "resources", image: "" }] });
     mocks.save.mockImplementation(async (payload) => view({ ...payload, revision: "r2", items: payload.items.map((item: InstantBuybackRow) => row(item)) }));
   });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -32,8 +32,8 @@ describe("InstantBuybackTab", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Instant Buyback" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "Steel Ingot Standard Maximum Price" }), { target: { value: "250" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ revision: "r1", enabled: true, exchangeId: "77", dailyLimit: 0, items: [{ templateId: "SteelBar", qualityLevel: 0, price: 250, enabled: true }] }));
-    expect(confirmAction.mock.calls[0][1].warning).toMatch(/no safety backup/);
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ revision: "r1", enabled: true, exchangeId: "77", dailyLimit: 5000, hourlyPurchases: 100, items: [{ templateId: "SteelBar", qualityLevel: 0, price: 250, enabled: true }] }));
+    expect(confirmAction.mock.calls[0][1].warning).toMatch(/one backup is taken now/);
     await waitFor(() => expect(screen.queryByText("Unsaved Changes")).toBeNull());
   });
 
@@ -49,18 +49,17 @@ describe("InstantBuybackTab", () => {
   it("adds an item from the picker, and a second time at the next grade", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Add Item" }));
-    const add = await screen.findByRole("button", { name: "Add Processed Ice" });
+    const add = await screen.findByRole("button", { name: "Add Plant Fiber" });
     fireEvent.click(add);
     fireEvent.click(add);
-    expect(screen.getAllByRole("combobox", { name: "Grade of Processed Ice" }).map((select) => (select as HTMLSelectElement).value)).toEqual(["0", "1"]);
+    expect(screen.getAllByRole("combobox", { name: "Grade of Plant Fiber" }).map((select) => (select as HTMLSelectElement).value)).toEqual(["0", "1"]);
   });
 
   it("warns about prices that would let players make money in a loop", async () => {
-    mocks.get.mockResolvedValue(view({ items: [row({ vendorCap: 79 }), row({ templateId: "A", displayName: "A", botPrice: 90 }), row({ templateId: "ProcessedIce", displayName: "Processed Ice", botPrice: 5 }), row({ templateId: "B", displayName: "B", blocked: true })] }));
+    mocks.get.mockResolvedValue(view({ items: [row({ vendorCap: 79 }), row({ templateId: "A", displayName: "A", botPrice: 90 }), row({ templateId: "B", displayName: "B", blocked: true })] }));
     show();
     expect(await screen.findByText("A vendor sells this for 80. The bot pays 79 at most.")).toBeTruthy();
     expect(screen.getByText(/The bot sells this for 90/)).toBeTruthy();
-    expect(screen.getByText(/The bot sells Glacial Ice for 5/)).toBeTruthy();
     expect(screen.getByText(/never bought/)).toBeTruthy();
   });
 
@@ -74,11 +73,56 @@ describe("InstantBuybackTab", () => {
   });
 
   it("shows purchases and locks every control without write access", async () => {
-    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", dailyLimit: 500, today: { spent: "500", purchases: 1 }, recent: [{ at: new Date().toISOString(), orderId: "9", templateId: "SteelBar", displayName: "Steel Ingot", qualityLevel: 0, units: "5", unitPrice: "100", total: "500" }] }));
+    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", dailyLimit: 500, today: { spent: "500", purchases: 1, lastHour: 1 }, recent: [{ at: new Date().toISOString(), orderId: "9", templateId: "SteelBar", displayName: "Steel Ingot", qualityLevel: 0, units: "5", unitPrice: "100", maxUnitPrice: "120", total: "500" }] }));
     show({ canWrite: false });
     expect(await screen.findByText("Daily limit reached")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Recent Instant Purchases" })).getByText("Steel Ingot")).toBeTruthy();
     expect((screen.getByRole("checkbox", { name: "Instant Buyback" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Add Item" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause Now" })).toBeNull();
+  });
+
+  it("cannot be turned on without a daily limit", async () => {
+    mocks.get.mockResolvedValue(view({ dailyLimit: 0 }));
+    show();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Instant Buyback" }));
+    expect(screen.getByText("Required to turn on")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save Changes" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("asks before a higher price takes effect, but not before a lower one", async () => {
+    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77" }));
+    const { confirmAction } = show();
+    const price = await screen.findByRole("spinbutton", { name: "Steel Ingot Standard Maximum Price" });
+    fireEvent.change(price, { target: { value: "90" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    expect(confirmAction).not.toHaveBeenCalled();
+    confirmAction.mockResolvedValue(false);
+    fireEvent.change(await screen.findByRole("spinbutton", { name: "Steel Ingot Standard Maximum Price" }), { target: { value: "9000" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(confirmAction.mock.calls[0][1].warning).toBe("1 new or higher maximum price.");
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses at once and explains an automatic pause", async () => {
+    const running = view({ enabled: true, exchangeId: "77" });
+    mocks.get.mockResolvedValue(running);
+    mocks.pause.mockResolvedValue({ ...running, paused: { at: new Date().toISOString(), reason: "burst" } });
+    mocks.resume.mockResolvedValue(running);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Pause Now" }));
+    expect(await screen.findByText(/reached its hourly purchase limit/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(screen.queryByText(/reached its hourly purchase limit/)).toBeNull());
+  });
+
+  it("shows unknown spending as unknown", async () => {
+    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", ledger: "missing", today: null }));
+    show();
+    expect(await screen.findByText("Unknown")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/spending record is missing/);
+    expect(screen.queryByRole("button", { name: "Pause Now" })).toBeNull();
   });
 });

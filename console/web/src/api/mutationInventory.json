@@ -160,6 +160,8 @@
     "api/maps.ts#mapsApi.updateDeepdesert POST",
     "api/maps.ts#mapsApi.updateSietches POST",
     "api/maps.ts#mapsApi.updateSpicefield PATCH",
+    "api/instantBuyback.ts#instantBuybackApi.pause POST",
+    "api/instantBuyback.ts#instantBuybackApi.resume POST",
     "api/instantBuyback.ts#instantBuybackApi.save POST",
     "api/marketBot.ts#marketBotApi.renamePlan POST",
     "api/marketBot.ts#marketBotApi.saveBuybackSchedule POST",

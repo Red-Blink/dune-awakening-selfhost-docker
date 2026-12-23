@@ -111,7 +111,8 @@ import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { INSTANT_BUYBACK_INTERVAL_MS, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "./services/instantBuyback.js";
-import { instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
+import { checkInstantBuyback, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
+import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "./services/instantBuybackLedger.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
@@ -1765,6 +1766,9 @@ async function handleApi(req, res) {
   if (path === "/api/exchange/market/instant-buyback" && req.method === "GET") return instantBuybackRoute(res);
   if (path === "/api/exchange/market/instant-buyback/catalog" && req.method === "GET") return instantBuybackCatalogRoute(res, url);
   if (path === "/api/exchange/market/instant-buyback" && req.method === "POST") return instantBuybackSaveRoute(req, res);
+  if (path === "/api/exchange/market/instant-buyback/pause" && req.method === "POST") return instantBuybackSwitchRoute(req, res, "pause", pauseInstantBuyback);
+  if (path === "/api/exchange/market/instant-buyback/resume" && req.method === "POST") return instantBuybackSwitchRoute(req, res, "resume", resumeInstantBuyback);
+  if (path === "/api/exchange/market/instant-buyback/purchases" && req.method === "GET") return dbJson(res, () => listInstantBuybackPurchases(db, url.searchParams.get("days") || 7), { "cache-control": "no-store" });
   if (path === "/api/maps/user-settings/schema") return userSettingsSchemaRoute(res);
   if (path === "/api/maps/user-settings/restart-pending") return json(res, 200, { pending: existsSync(resolve(config.repoRoot, "runtime/generated/landsraad-restart-required")) });
   if (path === "/api/maps/user-settings/deferred-pending") return json(res, 200, readDeferredRestartPending(config));
@@ -3364,11 +3368,28 @@ function marketItemsCatalogRoute(res, url) {
   }
 }
 
-function instantBuybackRoute(res) {
+const currentInstantBuybackView = () => instantBuybackView(config, db, { problem: instantBuybackRunner.problem() });
+
+async function instantBuybackRoute(res) {
   try {
-    return json(res, 200, instantBuybackView(config));
+    return json(res, 200, await currentInstantBuybackView());
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+// Stop and continue without touching the settings. Pausing waits for a running
+// purchase, so nothing is bought after the answer.
+async function instantBuybackSwitchRoute(req, res, op, run) {
+  if (!applyMutationRateLimit(req, res, `exchange.market.instant-buyback-${op}`)) return;
+  try {
+    await run(db);
+    audit(config, req, "exchange.market", { op: `instant-buyback-${op}`, ok: true });
+    return json(res, 200, await currentInstantBuybackView());
+  } catch (error) {
+    audit(config, req, "exchange.market", { op: `instant-buyback-${op}`, ok: false, error: redact(error?.message || "Unexpected error.") });
+    const payload = apiErrorPayload(error, error.statusCode || 400);
     return json(res, payload.status, payload.body);
   }
 }
@@ -3386,12 +3407,23 @@ async function instantBuybackSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.instant-buyback")) return;
   try {
-    if (body?.revision !== undefined && body.revision !== instantBuybackRevision(readInstantBuyback(config))) {
-      return json(res, 409, { error: "The Instant Buyback settings changed. Discard your changes to load the current ones." });
+    const conflict = () => body?.revision !== undefined && body.revision !== instantBuybackRevision(readInstantBuyback(config));
+    const refuse = () => json(res, 409, { error: "The Instant Buyback settings changed. Discard your changes to load the current ones." });
+    if (conflict()) return refuse();
+    // Purchases take no backup of their own, so there is one from right before
+    // they start. Without it, or without the spending record, nothing starts.
+    let backupCreated = false;
+    if (checkInstantBuyback(config, body).enabled && !readInstantBuyback(config).enabled && !config.mockMode) {
+      if (marketBotSafetyBackupsEnabled(config)) {
+        await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "market-bot-buyback" } });
+        backupCreated = true;
+        if (conflict()) return refuse();
+      }
+      await createInstantBuybackLedger(db);
     }
     const result = saveInstantBuyback(config, body);
-    audit(config, req, "exchange.market", { op: "instant-buyback-save", enabled: result.enabled, exchangeId: result.exchangeId, dailyLimit: result.dailyLimit, items: result.items.length, ok: true });
-    return json(res, 200, instantBuybackView(config));
+    audit(config, req, "exchange.market", { op: "instant-buyback-save", enabled: result.enabled, exchangeId: result.exchangeId, dailyLimit: result.dailyLimit, hourlyPurchases: result.hourlyPurchases, items: result.items.length, backupCreated, ok: true });
+    return json(res, 200, await currentInstantBuybackView());
   } catch (error) {
     audit(config, req, "exchange.market", { op: "instant-buyback-save", ok: false, error: redact(error?.message || "Unexpected error.") });
     const payload = apiErrorPayload(error, 400);

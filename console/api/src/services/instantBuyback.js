@@ -2,23 +2,25 @@
 // listed one of the chosen items at or below its price, and buys it if so.
 //
 // It is a separate job from the scheduled buyback on purpose:
-// - It takes no safety backup. A backup covers the whole database and takes far
-//   longer than a second. Each purchase is one transaction, so a failure rolls
-//   back completely.
+// - It takes no safety backup per purchase. A backup covers the whole database
+//   and takes far longer than a second. One is taken when an admin turns the
+//   feature on, and every purchase is one transaction with a permanent record.
 // - It has its own running flag, so a reseed or its backup does not delay it.
 //   Row locks (SKIP LOCKED) keep two buyers off the same listing.
+//
+// The daily limit, the automatic pause and the purchase record live in the
+// database and change with the purchase itself (instantBuybackLedger.js).
 
-import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { statSync } from "node:fs";
 import { BUYBACK_ORDER_GRADE_SQL, BUYBACK_PREPARE_BOT_SQL, BUYBACK_SETTLE_ORDER_SQL, normalizeExchangeId, sqlLiteral } from "../addonJobs.js";
 import { createListedMarketUnitPrice, loadMarketSeedPlan, readSeedSchedule } from "../addonSeedJob.js";
 import { itemImagePath, listCatalogItems } from "../adminCatalog.js";
 import { audit } from "../audit.js";
 import { adminItemMetadata, runSql } from "../duneDb.js";
-import { writeJsonAtomic } from "../jsonStore.js";
 import { redact } from "../redact.js";
+import { LEDGER_MISSING, LEDGER_SCHEMA, PAUSE_REASONS, UTC_DAY_SQL, isLedgerMissing, readInstantBuybackLedger } from "./instantBuybackLedger.js";
 import { activeInstantBuybackItems, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback } from "./instantBuybackConfig.js";
-import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds, readInstantBuybackBlockedIds, readMarketItemOverrides, readMarketVendorCaps } from "./marketItemOverrides.js";
+import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds, readMarketItemOverrides, readMarketVendorCaps, readUnsafeTemplateIds } from "./marketItemOverrides.js";
 
 export const INSTANT_BUYBACK_INTERVAL_MS = 1000;
 // Vendor prices and blocked items change with a game update, not with a save.
@@ -30,37 +32,6 @@ const FAILURE_BACKOFF_MS = 30_000;
 const EMPTY_RUNS_BEFORE_BACKOFF = 5;
 const EMPTY_RUN_BACKOFF_MS = 5_000;
 const MAX_BUYS_PER_RUN = 100;
-const RECENT_LIMIT = 50;
-
-function statePath(config) {
-  return resolve(config.repoRoot, "runtime/generated/market-bot", "instant-buyback-state.json");
-}
-
-function utcDay(ms) {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-function whole(value) {
-  const text = String(value ?? "");
-  return /^[0-9]+$/.test(text) ? text : "0";
-}
-
-export function readInstantBuybackState(config) {
-  let raw = {};
-  try { raw = JSON.parse(readFileSync(statePath(config), "utf8")) || {}; } catch { /* no purchases yet */ }
-  return {
-    day: String(raw.day || ""),
-    spentToday: whole(raw.spentToday),
-    purchasesToday: Number.isSafeInteger(raw.purchasesToday) ? raw.purchasesToday : 0,
-    lastError: String(raw.lastError || ""),
-    lastErrorAt: String(raw.lastErrorAt || ""),
-    recent: Array.isArray(raw.recent) ? raw.recent.slice(0, RECENT_LIMIT) : []
-  };
-}
-
-function forDay(state, day) {
-  return state.day === day ? state : { ...state, day, spentToday: "0", purchasesToday: 0 };
-}
 
 // How many units a listing really holds. A partial sale lowers items.stack_size
 // but leaves initial_stack_size as it was, and it raises the order's revision.
@@ -73,6 +44,7 @@ const STACK_SQL = `CASE
         ELSE 0
     END`;
 
+// budget is an SQL expression for what the daily limit still allows.
 function matchSql(items, exchangeId, budget) {
   const id = normalizeExchangeId(exchangeId);
   if (!id) throw new Error("Instant Buyback requires a valid exchangeId.");
@@ -87,32 +59,67 @@ function matchSql(items, exchangeId, budget) {
       AND COALESCE(o.is_npc_order, FALSE) = FALSE
       AND ${BUYBACK_ORDER_GRADE_SQL} = p.quality_level
       AND o.item_price > 0 AND o.item_price <= p.max_unit_price
-      AND (${STACK_SQL}) > 0${budget === null ? "" : `
-      AND o.item_price::numeric * (${STACK_SQL}) <= ${BigInt(budget)}`}`;
+      AND (${STACK_SQL}) > 0
+      AND o.item_price::numeric * (${STACK_SQL}) <= ${budget}`;
 }
 
-export function buildInstantBuybackProbeSql(items, exchangeId, budget = null) {
-  return `SELECT EXISTS (SELECT 1 ${matchSql(items, exchangeId, budget)}) AS found;`;
+function limitOf({ dailyLimit, hourlyPurchases }) {
+  const limit = BigInt(dailyLimit);
+  const hourly = BigInt(hourlyPurchases);
+  if (limit <= 0n || hourly <= 0n) throw new Error("Instant Buyback requires a daily limit and an hourly purchase limit.");
+  return { limit, hourly };
 }
 
-// budget is what the daily limit still allows, or null for no limit. A listing
-// is bought whole or not at all.
-export function buildInstantBuybackSql(items, exchangeId, budget = null) {
+// Read-only and cheap. It decides nothing: the purchase below checks the
+// budget again under the lock. No row means the record is missing.
+export function buildInstantBuybackProbeSql(items, exchangeId, limits) {
+  const { limit } = limitOf(limits);
+  const budget = `(${limit} - COALESCE((SELECT d.spent FROM ${LEDGER_SCHEMA}.days d WHERE d.day = ${UTC_DAY_SQL}), 0))`;
+  return `SELECT g.paused_at IS NULL AND EXISTS (SELECT 1 ${matchSql(items, exchangeId, budget)}) AS found
+  FROM ${LEDGER_SCHEMA}.guard g;`;
+}
+
+// A listing is bought whole or not at all. The guard row is locked before the
+// budget is read and stays locked until the commit, so concurrent runners see
+// each other's spending and the record can never lag behind a purchase.
+export function buildInstantBuybackSql(items, exchangeId, limits) {
+  const { limit, hourly } = limitOf(limits);
   return `CREATE TEMP TABLE instant_buy_log (order_id BIGINT PRIMARY KEY, seller_actor_id BIGINT NOT NULL, template_id TEXT NOT NULL, quality_level BIGINT NOT NULL, item_price BIGINT NOT NULL, stack_size BIGINT NOT NULL) ON COMMIT DROP;
 DO $$
 DECLARE
-    v_owner_id BIGINT; v_partition_id BIGINT; v_log_order_id BIGINT; v_balance BIGINT; v_spent NUMERIC := 0; rec RECORD;
+    v_owner_id BIGINT; v_partition_id BIGINT; v_log_order_id BIGINT; v_balance BIGINT; rec RECORD;
+    v_paused TIMESTAMPTZ; v_burst_since TIMESTAMPTZ; v_day DATE; v_spent NUMERIC; v_recorded NUMERIC; v_recent BIGINT;
 BEGIN
+    SELECT paused_at, burst_since INTO v_paused, v_burst_since FROM ${LEDGER_SCHEMA}.guard FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'instant_buyback_ledger_missing'; END IF;
+    IF v_paused IS NOT NULL THEN RETURN; END IF;
+    v_day := ${UTC_DAY_SQL};
+    INSERT INTO ${LEDGER_SCHEMA}.days (day) VALUES (v_day) ON CONFLICT (day) DO NOTHING;
+    SELECT spent INTO v_spent FROM ${LEDGER_SCHEMA}.days WHERE day = v_day FOR UPDATE;
+    SELECT COALESCE(SUM(total), 0) INTO v_recorded FROM ${LEDGER_SCHEMA}.purchases WHERE day = v_day;
+    IF v_spent < v_recorded THEN
+        UPDATE ${LEDGER_SCHEMA}.guard SET paused_at = clock_timestamp(), pause_reason = '${PAUSE_REASONS.mismatch}';
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO v_recent FROM ${LEDGER_SCHEMA}.purchases WHERE bought_at > GREATEST(v_burst_since, clock_timestamp() - interval '1 hour');
 ${BUYBACK_PREPARE_BOT_SQL}    FOR rec IN
-        SELECT o.id AS order_id, o.exchange_id, o.access_point_id, o.owner_id AS seller_actor_id, o.template_id, o.item_price, o.item_id,
+        SELECT o.id AS order_id, o.exchange_id, o.access_point_id, o.owner_id AS seller_actor_id, o.template_id, o.item_price, o.item_id, p.max_unit_price,
                ${BUYBACK_ORDER_GRADE_SQL} AS quality_level, ${STACK_SQL} AS actual_stack
-        ${matchSql(items, exchangeId, budget)}
+        ${matchSql(items, exchangeId, `(${limit} - v_spent)`)}
           AND o.owner_id IS DISTINCT FROM v_owner_id
         ORDER BY o.id ASC
         LIMIT ${MAX_BUYS_PER_RUN} FOR UPDATE OF o, s, i SKIP LOCKED
     LOOP
-${budget === null ? "" : `        CONTINUE WHEN v_spent + rec.item_price::numeric * rec.actual_stack > ${BigInt(budget)};
-`}${BUYBACK_SETTLE_ORDER_SQL}        v_spent := v_spent + rec.item_price::numeric * rec.actual_stack;
+        CONTINUE WHEN v_spent + rec.item_price::numeric * rec.actual_stack > ${limit};
+        IF v_recent >= ${hourly} THEN
+            UPDATE ${LEDGER_SCHEMA}.guard SET paused_at = clock_timestamp(), pause_reason = '${PAUSE_REASONS.burst}';
+            EXIT;
+        END IF;
+${BUYBACK_SETTLE_ORDER_SQL}        v_spent := v_spent + rec.item_price::numeric * rec.actual_stack;
+        v_recent := v_recent + 1;
+        INSERT INTO ${LEDGER_SCHEMA}.purchases (day, order_id, exchange_id, seller_actor_id, template_id, quality_level, unit_price, units, max_unit_price, total)
+        VALUES (v_day, rec.order_id, rec.exchange_id, rec.seller_actor_id, rec.template_id, rec.quality_level, rec.item_price, rec.actual_stack, rec.max_unit_price, rec.item_price::numeric * rec.actual_stack);
+        UPDATE ${LEDGER_SCHEMA}.days SET spent = v_spent, purchases = purchases + 1 WHERE day = v_day;
         INSERT INTO instant_buy_log VALUES (rec.order_id, rec.seller_actor_id, rec.template_id, rec.quality_level, rec.item_price, rec.actual_stack);
     END LOOP;
 END $$;
@@ -133,24 +140,16 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
   let nextAttemptAt = 0;
   let emptyRuns = 0;
   let cached = null;
-  let state = null;
+  // Only the last problem, for the tab. Spending is never kept in memory.
+  let problem = { lastError: "", lastErrorAt: "" };
 
   // A saved change takes effect on the next tick because it changes the file.
   function currentPlan(at) {
     const stamp = fileStamp(instantBuybackPath(config));
     if (cached && cached.stamp === stamp && at - cached.at < PLAN_REFRESH_MS && at >= cached.at) return cached;
     const settings = readInstantBuyback(config);
-    cached = { stamp, at, exchangeId: settings.exchangeId, dailyLimit: settings.dailyLimit, items: activeInstantBuybackItems(config) };
+    cached = { stamp, at, exchangeId: settings.exchangeId, limits: { dailyLimit: settings.dailyLimit, hourlyPurchases: settings.hourlyPurchases }, items: activeInstantBuybackItems(config) };
     return cached;
-  }
-
-  function persist() {
-    try {
-      writeJsonAtomic(statePath(config), state);
-    } catch (error) {
-      // The purchase is already committed and the limit stays exact in memory.
-      log.error(`Instant Buyback could not save its state: ${redact(error?.message || "Unexpected error.")}`);
-    }
   }
 
   function safeAudit(detail) {
@@ -168,20 +167,11 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
     try {
       const plan = currentPlan(at);
       if (!plan.items.length) return;
-      state = forDay(state || readInstantBuybackState(config), utcDay(at));
-      let budget = null;
-      if (plan.dailyLimit > 0) {
-        const left = BigInt(plan.dailyLimit) - BigInt(state.spentToday);
-        if (left <= 0n) return;
-        budget = String(left);
-      }
       const db = getDb();
-      const probe = await runSql(db, buildInstantBuybackProbeSql(plan.items, plan.exchangeId, budget), false);
-      if (state.lastError) {
-        state = { ...state, lastError: "", lastErrorAt: "" };
-        persist();
-      }
-      if (probe?.rows?.[0]?.found !== true) {
+      const probe = (await runSql(db, buildInstantBuybackProbeSql(plan.items, plan.exchangeId, plan.limits), false))?.rows?.[0];
+      if (!probe) throw new Error(LEDGER_MISSING);
+      if (problem.lastError) problem = { lastError: "", lastErrorAt: "" };
+      if (probe.found !== true) {
         emptyRuns = 0;
         return;
       }
@@ -191,39 +181,32 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
         const bot = await runSql(db, "SELECT EXISTS (SELECT 1 FROM dune.actors WHERE class = 'Revy') AS found;", false);
         if (bot?.rows?.[0]?.found !== true) return;
       }
-      const result = await db.transaction((tx) => runSql(tx, buildInstantBuybackSql(plan.items, plan.exchangeId, budget), true));
-      const rows = result?.rows || [];
+      const { rows, pause } = await db.transaction(async (tx) => {
+        const bought = await runSql(tx, buildInstantBuybackSql(plan.items, plan.exchangeId, plan.limits), true);
+        const guard = await runSql(tx, `SELECT pause_reason FROM ${LEDGER_SCHEMA}.guard WHERE paused_at IS NOT NULL;`, false);
+        return { rows: bought?.rows || [], pause: guard?.rows?.[0]?.pause_reason || "" };
+      });
+      // Reported once: from the next tick on, the probe already sees the pause.
+      if (pause && pause !== PAUSE_REASONS.operator) {
+        safeAudit({ ok: false, paused: pause, exchangeId: plan.exchangeId });
+        log.error(`Instant Buyback paused itself: ${pause === PAUSE_REASONS.burst ? "too many purchases within an hour" : "the spending record does not add up"}.`);
+      }
       if (!rows.length) {
         emptyRuns += 1;
         if (emptyRuns >= EMPTY_RUNS_BEFORE_BACKOFF) nextAttemptAt = now() + EMPTY_RUN_BACKOFF_MS;
         return;
       }
       emptyRuns = 0;
-      const boughtAt = new Date(now()).toISOString();
-      let solari = 0n;
-      let units = 0n;
-      const bought = rows.map((row) => {
-        const total = BigInt(row.item_price) * BigInt(row.stack_size);
-        solari += total;
-        units += BigInt(row.stack_size);
-        return { at: boughtAt, orderId: row.order_id, sellerActorId: row.seller_actor_id, templateId: row.template_id, qualityLevel: Number(row.quality_level), units: row.stack_size, unitPrice: row.item_price, total: String(total) };
-      });
-      state = {
-        ...state,
-        spentToday: String(BigInt(state.spentToday) + solari),
-        purchasesToday: state.purchasesToday + bought.length,
-        recent: [...bought.reverse(), ...state.recent].slice(0, RECENT_LIMIT)
-      };
-      persist();
+      const solari = rows.reduce((sum, row) => sum + BigInt(row.item_price) * BigInt(row.stack_size), 0n);
+      const units = rows.reduce((sum, row) => sum + BigInt(row.stack_size), 0n);
       safeAudit({ purchased: rows.length, totalUnits: String(units), totalSolari: String(solari), exchangeId: plan.exchangeId, backupSkipped: true, ok: true });
       onPurchase();
     } catch (error) {
       nextAttemptAt = now() + FAILURE_BACKOFF_MS;
-      const message = redact(String(error?.message || "Unexpected error.")).slice(0, 400);
+      const message = isLedgerMissing(error) ? LEDGER_MISSING : redact(String(error?.message || "Unexpected error.")).slice(0, 400);
       // A stopped database fails every attempt. Report each problem once.
-      if (state?.lastError !== message) {
-        state = { ...(state || readInstantBuybackState(config)), lastError: message, lastErrorAt: new Date(now()).toISOString() };
-        persist();
+      if (problem.lastError !== message) {
+        problem = { lastError: message, lastErrorAt: new Date(now()).toISOString() };
         safeAudit({ ok: false, error: message });
         log.error(`Instant Buyback failed: ${message}`);
       }
@@ -232,11 +215,11 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
     }
   }
 
-  return { tick };
+  return { tick, problem: () => problem };
 }
 
 export function listInstantBuybackCatalog(repoRoot, { q = "" } = {}) {
-  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(repoRoot));
+  const blocked = exchangeIdSet(readUnsafeTemplateIds(repoRoot));
   return listCatalogItems(repoRoot, { q, limit: 3000 })
     .filter((item) => !EXCLUDED_NEW_ITEM_CATEGORIES.has(String(item.category || "").toLowerCase()))
     .filter((item) => !blocked.has(item.id));
@@ -264,18 +247,19 @@ function botSellPrices(config, now) {
 }
 
 // Everything the tab shows.
-export function instantBuybackView(config, { now = Date.now() } = {}) {
+export async function instantBuybackView(config, db, { now = Date.now(), problem = { lastError: "", lastErrorAt: "" } } = {}) {
   const settings = readInstantBuyback(config);
   const metadata = adminItemMetadata();
-  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
+  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   const botPrices = botSellPrices(config, now);
-  const state = forDay(readInstantBuybackState(config), utcDay(now));
+  const ledger = await readInstantBuybackLedger(db);
   const nameOf = (templateId) => metadata.get(templateId)?.name || templateId;
   return {
     enabled: settings.enabled,
     exchangeId: settings.exchangeId,
     dailyLimit: settings.dailyLimit,
+    hourlyPurchases: settings.hourlyPurchases,
     revision: instantBuybackRevision(settings),
     items: settings.items.map((item) => {
       const key = instantBuybackKey(item.templateId, item.qualityLevel);
@@ -286,14 +270,15 @@ export function instantBuybackView(config, { now = Date.now() } = {}) {
         icon: itemImagePath(config.repoRoot, item.templateId),
         blocked: blocked.has(item.templateId),
         vendorCap: vendorCaps.get(key) ?? null,
-        // Processed Ice is refined 1:1 from Glacial Ice, so what matters is
-        // what the bot asks for the raw ice.
-        botPrice: botPrices.get(item.templateId === "ProcessedIce" ? instantBuybackKey("GlacialIce", 0) : key) ?? null
+        botPrice: botPrices.get(key) ?? null
       };
     }),
-    today: { spent: state.spentToday, purchases: state.purchasesToday },
-    lastError: state.lastError,
-    lastErrorAt: state.lastErrorAt,
-    recent: state.recent.map(({ sellerActorId: _seller, ...entry }) => ({ ...entry, displayName: nameOf(entry.templateId) }))
+    ledger: ledger.state,
+    paused: ledger.pausedAt ? { at: ledger.pausedAt, reason: ledger.pauseReason } : null,
+    // Unknown spending is null, never zero.
+    today: ledger.state === "ready" ? { spent: ledger.spentToday, purchases: ledger.purchasesToday, lastHour: ledger.lastHour } : null,
+    lastError: problem.lastError,
+    lastErrorAt: problem.lastErrorAt,
+    recent: (ledger.recent || []).map(({ sellerActorId: _seller, ...entry }) => ({ ...entry, displayName: nameOf(entry.templateId) }))
   };
 }

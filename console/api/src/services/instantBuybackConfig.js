@@ -14,11 +14,13 @@ import { normalizeExchangeId } from "../addonSeedJob.js";
 import { catalogItemIds } from "../adminCatalog.js";
 import { validateTemplateId } from "../duneDb/presentation.js";
 import { writeJsonAtomic } from "../jsonStore.js";
-import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readInstantBuybackBlockedIds, readMarketVendorCaps } from "./marketItemOverrides.js";
+import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readMarketVendorCaps, readUnsafeTemplateIds } from "./marketItemOverrides.js";
 
 export const INSTANT_BUYBACK_MAX_ITEMS = 500;
 export const INSTANT_BUYBACK_PRICE_MAX = 999_999_999;
 export const INSTANT_BUYBACK_LIMIT_MAX = 999_999_999_999;
+export const INSTANT_BUYBACK_HOURLY_DEFAULT = 100;
+export const INSTANT_BUYBACK_HOURLY_MAX = 10_000;
 
 export function instantBuybackPath(config) {
   return resolve(config.repoRoot, "runtime/generated/market-bot", "instant-buyback.json");
@@ -29,7 +31,7 @@ export function instantBuybackKey(templateId, qualityLevel) {
 }
 
 function defaults() {
-  return { enabled: false, exchangeId: "", dailyLimit: 0, items: [] };
+  return { enabled: false, exchangeId: "", dailyLimit: 0, hourlyPurchases: INSTANT_BUYBACK_HOURLY_DEFAULT, items: [] };
 }
 
 function wholeNumber(value, name, min, max) {
@@ -57,6 +59,8 @@ function normalizeSettings(raw) {
   const exchangeId = normalizeExchangeId(raw.exchangeId) ?? "";
   if (!exchangeId && String(raw.exchangeId ?? "").trim()) throw new Error("Instant Buyback exchangeId must be a positive whole number.");
   if (raw.enabled && !exchangeId) throw new Error("Select an exchange before turning Instant Buyback on.");
+  const dailyLimit = wholeNumber(raw.dailyLimit ?? 0, "Daily Solari limit", 0, INSTANT_BUYBACK_LIMIT_MAX);
+  if (raw.enabled && !dailyLimit) throw new Error("Set a daily Solari limit before turning Instant Buyback on.");
   if (!Array.isArray(raw.items)) throw new Error("Instant Buyback items must be a list.");
   if (raw.items.length > INSTANT_BUYBACK_MAX_ITEMS) throw new Error(`Instant Buyback can hold at most ${INSTANT_BUYBACK_MAX_ITEMS} items.`);
   const items = raw.items.map(normalizeItem);
@@ -69,7 +73,8 @@ function normalizeSettings(raw) {
   return {
     enabled: raw.enabled,
     exchangeId,
-    dailyLimit: wholeNumber(raw.dailyLimit ?? 0, "Daily Solari limit", 0, INSTANT_BUYBACK_LIMIT_MAX),
+    dailyLimit,
+    hourlyPurchases: wholeNumber(raw.hourlyPurchases ?? INSTANT_BUYBACK_HOURLY_DEFAULT, "Purchases per hour", 1, INSTANT_BUYBACK_HOURLY_MAX),
     items
   };
 }
@@ -88,10 +93,12 @@ export function instantBuybackRevision(settings) {
   return createHash("sha256").update(JSON.stringify(settings)).digest("hex");
 }
 
-export function saveInstantBuyback(config, payload) {
+// Checks a change without writing it, so a backup is only taken for settings
+// that can be saved.
+export function checkInstantBuyback(config, payload) {
   const next = normalizeSettings(payload);
   const known = new Set(readInstantBuyback(config).items.map((item) => item.templateId));
-  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
+  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
   const catalog = catalogItemIds(config.repoRoot);
   for (const { templateId, enabled } of next.items) {
     // A saved item that a later game update blocks may stay in the list while
@@ -106,6 +113,11 @@ export function saveInstantBuyback(config, payload) {
       throw new Error(`${templateId} is in a category that cannot be bought on the Exchange.`);
     }
   }
+  return next;
+}
+
+export function saveInstantBuyback(config, payload) {
+  const next = checkInstantBuyback(config, payload);
   writeJsonAtomic(instantBuybackPath(config), next);
   return next;
 }
@@ -119,7 +131,7 @@ export function activeInstantBuybackItems(config, exchangeId = "") {
   if (!settings.enabled || (exchangeId && settings.exchangeId !== String(exchangeId))) return [];
   const active = settings.items.filter((item) => item.enabled);
   if (!active.length) return [];
-  const blocked = exchangeIdSet(readInstantBuybackBlockedIds(config.repoRoot));
+  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   return active
     .filter((item) => !blocked.has(item.templateId))

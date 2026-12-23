@@ -233,8 +233,8 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   console matches them against the requested Steam-linked character and removes
   the IDs before uploading the player-scoped snapshot. Other players' listings
   and raw Steam IDs are never published.
-- **Backup labeling and retention**: every Market Bot database write except an
-  [Instant Buyback](#instant-buyback) purchase is preceded by a backup whose filename carries the origin (for example
+- **Backup labeling and retention**: every Market Bot database write except the single
+  [Instant Buyback](#instant-buyback) purchases is preceded by a backup whose filename carries the origin (for example
   `<server-slug>-market-bot-buyback-<YYYYMMDD-HHMMSS>.backup`; the sidecar's
   `backup_origin` records `market-bot-seed`, `market-bot-buyback`, or
   `market-bot-unseed`), and the Backups page shows them as **Market Bot
@@ -433,21 +433,22 @@ the listing. Turning it on also buys matching listings that are already there.
 - **The scheduled buyback skips these items** on the same exchange, so a listing
   has one buyer and one price. The Buyback Sweep Log and the player portal show
   "instant buyback" with the maximum price for them.
-- **No safety backup.** A backup covers the whole database and takes far longer
-  than a second, so instant purchases never take one, whatever the Safety Backups
-  setting says. Each run is one transaction and rolls back completely if anything
-  fails. The scheduled buyback, reseeds, and clearing NPC listings still take
-  their backups, and those contain the instant items like everything else.
-- **Processed Ice** can be bought here. The bot still never sells it. Items the
-  game keeps off the Exchange, Solari, and items the plan marks unsafe are refused,
-  also if a later game update blocks an item that is already on the list.
+- **Safety backup when it starts.** A backup covers the whole database and takes far
+  longer than a second, so single purchases take none. If Safety Backups are on, one
+  is taken when you turn Instant Buyback on; if it fails, nothing is turned on. Each
+  run is one transaction and rolls back completely if anything fails. The scheduled
+  buyback, reseeds, and clearing NPC listings still take their backups.
+- **Currencies stay excluded.** Processed Ice, Solari, items the game keeps off the
+  Exchange, and items the plan marks unsafe are refused, as everywhere in the Market
+  Bot, also if a later game update blocks an item that is already on the list.
 - **Vendor prices**: where the reference vendor price is known for the installed
   game build, the bot stays below it, as in the scheduled buyback. The tab also
-  warns when the maximum is above the price the bot itself sells for, or for
-  Processed Ice above the bot's Glacial Ice price, because players could then earn
-  Solari in a loop.
-- **Daily Solari Limit** caps what the bot spends per UTC day (`0` = no limit). A
+  warns when the maximum is above the price the bot itself sells for, because players
+  could then earn Solari in a loop.
+- **Daily Solari Limit** caps what the bot spends per UTC day and is required. A
   listing that no longer fits is skipped; smaller ones are still bought.
+- **Automatic pause**: after the set number of purchases within an hour (100 unless
+  you change it), the bot pauses until an admin presses **Resume**.
 - **Partly sold listings**: the game keeps the original stack size on the order
   after a partial sale. Instant Buyback pays for the units that are really left.
   If exactly one unit seems to be left, that number is not reliable, so the
@@ -455,10 +456,34 @@ the listing. Turning it on also buys matching listings that are already there.
 - Purchases appear under **Recent Instant Purchases** (last 50), in the audit log,
   and in the Transactions tab. They are not added to the Buyback Sweep Log.
 
-The list is stored in `runtime/generated/market-bot/instant-buyback.json`, the daily
-totals and recent purchases in `instant-buyback-state.json` beside it. A missing or
+The list is stored in `runtime/generated/market-bot/instant-buyback.json`. A missing or
 damaged list buys nothing. A database problem is shown in the tab, and the bot tries
 again after 30 seconds.
+
+#### Spending record
+
+The day's spending, the pause, and every purchase are stored in the game database
+(schema `console_instant_buyback`), in the same transaction as the purchase. Every
+purchase first locks one row there, so several consoles share one budget and a crash or
+restart cannot lose spending. The bot buys nothing while the record is missing, cannot
+be read, or shows less spending than its purchases add up to. A missing record is not
+recreated by itself: turn Instant Buyback off and on again. Restoring a database backup
+restores the record together with the purchases it describes.
+
+#### If something was bought by accident
+
+1. Press **Pause Now**. It waits for a purchase that is already running, so nothing is
+   bought once the page shows the pause. The settings stay as they are, and the
+   scheduled buyback does not take over the items.
+2. Correct the price or remove the item, then save. Raising a price while the bot runs
+   asks for confirmation.
+3. **Export 30 Days** lists every purchase with seller, item, units, price, and the
+   maximum at that time.
+4. A purchase cannot be undone on its own: the items are gone and the seller can collect
+   the Solari. For a few purchases, give the items back or deduct the Solari from the
+   list. To undo everything, restore the backup from when Instant Buyback was turned
+   on or a later one, which also undoes everything else that happened since.
+5. Press **Resume**.
 
 ### EDA Exchange Bot retirement
 
@@ -482,4 +507,4 @@ The board itself is strictly read-only over game data — it only *classifies an
 hides* listings. The Market Bot above is the deliberate exception: its seed and
 buyback runs write the game's exchange tables, always behind an explicit RBAC
 action, a confirm dialog (for manual runs), an audit entry, and a pre-write
-database backup. Instant Buyback is the one job without that backup.
+database backup. Instant Buyback takes its backup when it is turned on, not per purchase.
