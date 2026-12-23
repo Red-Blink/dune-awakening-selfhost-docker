@@ -65,7 +65,7 @@ Untuk hosting internet publik, teruskan port berikut:
 | `8088` | TCP | Admin web; hanya administrator tepercaya |
 | `31982` | TCP | Endpoint pesan permainan RabbitMQ |
 | `31983` | TCP | Endpoint HTTP permainan RabbitMQ |
-| `7777-7810` | UDP | Lalu lintas permainan |
+| `7777-7840` | UDP | Lalu lintas permainan |
 | `32000-32015` | UDP | Uji latensi langsung opsional; relay tersedia saat ditutup |
 | `8797` | TCP | API HTTPS opsional; [Akses API Terenkripsi](../console/encrypted-api.md) |
 

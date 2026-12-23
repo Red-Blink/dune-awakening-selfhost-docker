@@ -6,8 +6,12 @@ export function PortChecklist({ text, statusText = "" }: { text: string; statusT
   const rows = parseStatusPorts(statusText);
   const fallbackRows = rows.length ? rows : parseDiagnosticPorts(text);
   const warnings = parseNetworkWarnings(text);
+  const ports = getServerPorts();
+  const gameEnd = ports.clientBase + ports.worldPortOffset;
+  const igwEnd = ports.igwBase + ports.worldPortOffset;
   return <section className="action-section spaced-section">
     <h4>Ports / Listeners</h4>
+    <p className="muted"><strong>Game Map Ports</strong> {ports.clientBase}–{gameEnd}/UDP · <strong>Internal Map Traffic</strong> {ports.igwBase}–{igwEnd}/UDP</p>
     {warnings.map((warning, index) => <article className="info-panel action-section" key={`${warning}-${index}`}>
       <strong>Network Note</strong>
       <p>{warning}</p>

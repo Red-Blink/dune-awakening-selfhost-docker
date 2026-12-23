@@ -612,7 +612,25 @@ docker run -d \
 
 prune_legacy_fake_k8s_serviceaccounts
 
-sleep 12
+# Start the maps as soon as the new Director has finished starting its web
+# host. Builds without these log messages keep the original startup delay.
+wait_for_director_startup() {
+  local deadline=$((SECONDS + 12))
+  local logs
+
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if logs="$(timeout 1 docker logs --tail 160 dune-director 2>&1)" &&
+      [[ "$logs" == *"Now listening on: http://0.0.0.0:11717"* ]] &&
+      [[ "$logs" == *"Application started. Press Ctrl+C to shut down."* ]] &&
+      [ "$(timeout 1 docker inspect --format '{{.State.Running}} {{.RestartCount}}' dune-director 2>/dev/null)" = "true 0" ]; then
+      echo "Director web host startup confirmed."
+      return 0
+    fi
+    sleep 1
+  done
+}
+
+wait_for_director_startup
 
 docker ps --filter "name=dune-director" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 

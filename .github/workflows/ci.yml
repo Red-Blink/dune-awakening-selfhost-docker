@@ -167,8 +167,10 @@ jobs:
         run: python3 runtime/scripts/test_modifier_field_ids_unique.py
       - name: Test Instanced Map Return Grace Period setting
         run: python3 runtime/scripts/test_instanced_map_grace_setting.py
-      - name: Test multi-server config helper
-        run: python3 runtime/scripts/test_multi_server_config.py
+      - name: Test multi-server config helper and world port capacity
+        run: |
+          python3 runtime/scripts/test_multi_server_config.py
+          bash tests/multi-server-port-coverage-test.sh
       - name: Test sietch catalog and resolver embedded Python
         run: python3 runtime/scripts/test_sietches_embedded_python.py
       - name: Test the Postgres seam the embedded Python queries through

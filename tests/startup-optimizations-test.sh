@@ -164,3 +164,44 @@ exec 8>&-
 unset STARTUP_POOL_LOCK_FD
 flock -n parent-launch.lock -c true
 echo "Launch children do not inherit or leave behind the scheduler lock."
+
+# Director may proceed sooner only after the fresh process announces its web
+# host listening and application startup. Missing markers, Docker failure,
+# or a restarted Director retain the existing wait.
+(
+  source <(awk '/^wait_for_director_startup\(\)/{on=1} on{print} on && /^}/{exit}' "$repo/runtime/scripts/start-director.sh")
+  timeout() { shift; "$@"; }
+  docker() {
+    case "$1" in
+      logs)
+        [ "$mock_logs" != unavailable ] || return 1
+        printf 'Now listening on: http://0.0.0.0:11717\n'
+        if [ "$mock_logs" = complete ]; then
+          printf 'Application started. Press Ctrl+C to shut down.\n'
+        fi
+        ;;
+      inspect) printf '%s\n' "$mock_state" ;;
+    esac
+  }
+  sleep() { waits=$((waits + 1)); SECONDS=$((SECONDS + 1)); }
+  mock_logs=complete
+  mock_state='true 0'
+  waits=0
+  wait_for_director_startup
+  [ "$waits" -eq 0 ]
+  for case in partial unavailable restarted stopped; do
+    mock_logs=complete
+    mock_state='true 0'
+    case "$case" in
+      partial) mock_logs=partial ;;
+      unavailable) mock_logs=unavailable ;;
+      restarted) mock_state='true 1' ;;
+      stopped) mock_state='false 0' ;;
+    esac
+    waits=0
+    SECONDS=0
+    wait_for_director_startup
+    [ "$waits" -ge 11 ] && [ "$waits" -le 12 ]
+  done
+)
+echo "Director delay exits early only for the fresh, listening web host."

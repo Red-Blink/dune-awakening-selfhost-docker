@@ -95,3 +95,41 @@ printf '%s\n' "$plan" | awk '/Public NAT/,/informational/' | grep -Fq '32574' \
   && fail "the admin broker's management port is loopback-only and must never be in the NAT plan"
 
 echo "multi-server-config.py covers every port lib/ports.sh resolves"
+
+
+source runtime/scripts/lib/ports.sh
+[ "$(world_port_pool_offset 7777 7888)" = 63 ] || fail "stock worlds require a 64-port pool"
+[ "$(world_port_pool_offset 8000 8040)" = 39 ] || fail "custom ranges must not overlap"
+[ "$(world_port_pool_offset 8040 8000)" = 39 ] || fail "reversed custom ranges must not overlap"
+[ "$(world_port_pool_offset 65400 65502)" = 33 ] || fail "pool must not overflow UDP port space"
+if world_port_pool_offset 7777 7778 >/dev/null 2>&1; then
+  fail "overlapping core ranges must be refused"
+fi
+
+# Use the real allocator's port selection and its dynamic range calculations,
+# with synthetic already-occupied slots to avoid touching live game ports.
+source <(sed -n '/^pick_port() {/,/^}/p' runtime/scripts/spawn-server.sh)
+fixture="$(mktemp)"
+trap 'rm -f "$fixture"' EXIT
+port_is_free() {
+  ! grep -Fxq "$1" "$fixture"
+}
+CLIENT_PORT_BASE=7777
+IGW_PORT_BASE=7888
+RESERVED_SURVIVAL_DIMS=1
+PORT_POOL_OFFSET="$(world_port_pool_offset "$CLIENT_PORT_BASE" "$IGW_PORT_BASE")"
+source <(sed -n '/^  game_start=/{p;n;p;n;p;n;p;}' runtime/scripts/spawn-server.sh)
+[ "$game_start" = 7779 ] && [ "$game_end" = 7840 ] || fail "game pool is not the expanded stock range"
+[ "$igw_start" = 7890 ] && [ "$igw_end" = 7951 ] || fail "IGW pool is not the expanded stock range"
+for index in $(seq 1 37); do
+  game="$(pick_port "$game_start" "$game_end")"
+  igw="$(pick_port "$igw_start" "$igw_end")"
+  printf '%s\n%s\n' "$game" "$igw" >>"$fixture"
+  if [ "$index" = 33 ]; then
+    [ "$game" = 7811 ] && [ "$igw" = 7922 ] || fail "33rd dynamic world did not cross the former UDP limit"
+  fi
+done
+[ "$(sort -u "$fixture" | wc -l)" = 74 ] || fail "worlds reused a UDP port"
+printf '%s\n' "$plan" | grep -Fq '7777-7840' || fail "multi-server planner did not expand game range"
+printf '%s\n' "$plan" | grep -Fq '7888-7951' || fail "multi-server planner did not expand IGW range"
+echo "37 dynamically allocated world port pairs, including the former exhausted range, verified"
