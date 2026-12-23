@@ -91,7 +91,7 @@ export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item
       </select>}
     </div>
     {error && <p className="action-help-note error-text">{error}</p>}
-    {loading && !rows.length ? <p className="muted">Loading…</p> : <ul className="market-picker">
+    {loading && !rows.length ? <p className="muted">Loading…</p> : <ul key={shownQuery} className="market-picker">
       {rows.length === 0 && <li className="muted">No matching items.</li>}
       {groups ? groups.map(({ name, label, items }) => {
         const open = openCategory === name;
