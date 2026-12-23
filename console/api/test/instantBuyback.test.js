@@ -36,6 +36,7 @@ function fakeDb(batches = []) {
   const db = {
     probes: [], sweeps: [], error: null, guard: true, pause: "",
     async query(sql) {
+      if (sql.includes("to_regclass")) return { rows: [{ missing: db.dropped === true }], fields: [] };
       if (db.error) throw db.error;
       db.probes.push(sql);
       return { rows: db.guard ? [{ found: !db.pause && batches.length > 0 }] : [], fields: [] };
@@ -76,7 +77,7 @@ test("settings are off by default and a damaged file buys nothing", withRepo((co
 }));
 
 test("currencies and items the game keeps off the Exchange cannot be bought", withRepo(async (config, data) => {
-  assert.deepEqual(listInstantBuybackCatalog(config.repoRoot).map((item) => item.id), ["KnownItem"]);
+  assert.deepEqual(listInstantBuybackCatalog(config).map((item) => item.id), ["KnownItem"]);
   for (const templateId of ["ProcessedIce", "SolarisCoin", "GameBlocked", "PlanUnsafe"]) {
     assert.throws(() => saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, templateId }] }), /cannot be traded/, templateId);
   }
@@ -88,6 +89,31 @@ test("currencies and items the game keeps off the Exchange cannot be bought", wi
   assert.deepEqual(activeInstantBuybackItems(config), [], "a later game build that blocks it wins over the saved list");
   assert.equal((await instantBuybackView(config, fakeDb())).items[0].blocked, true);
   assert.equal(saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, enabled: false }] }).items.length, 1, "it may stay in the list while it is off");
+}));
+
+test("vendor-only schematics need the same switch as in the scheduled buyback", withRepo(async (config, data) => {
+  data("market-seed-plan.json", { price_multiplier: 1, rows: [], vendor_pricing: { polar_cap_scrip_or_ice_templates: ["KnownItem"] } });
+  const allow = (value) => { mkdirSync(join(config.repoRoot, "runtime/generated/market-bot"), { recursive: true }); writeFileSync(join(config.repoRoot, "runtime/generated/market-bot/settings.json"), JSON.stringify({ vendorOnlyBuyback: value })); };
+  assert.throws(() => saveInstantBuyback(config, ON), /only for Processed Ice or House Scrip/);
+  assert.deepEqual(listInstantBuybackCatalog(config), []);
+  allow(true);
+  saveInstantBuyback(config, ON);
+  assert.equal(listInstantBuybackCatalog(config).length, 1);
+  assert.equal(activeInstantBuybackItems(config).length, 1);
+  allow(false);
+  assert.deepEqual(activeInstantBuybackItems(config), [], "switching it off later stops purchases");
+  const [item] = (await instantBuybackView(config, fakeDb())).items;
+  assert.deepEqual([item.blocked, item.vendorOnly], [true, true]);
+}));
+
+test("settings saved while a purchase waits for its lock win", withRepo(async (config) => {
+  saveInstantBuyback(config, ON);
+  const db = fakeDb([[row(1, 60, 10)]]);
+  const transaction = db.transaction;
+  db.transaction = async (fn) => { saveInstantBuyback(config, { ...ON, enabled: false }); return transaction(fn); };
+  const { runner, audits } = runnerFor(config, db);
+  await runner.tick();
+  assert.deepEqual([db.sweeps.length, audits.length], [0, 0]);
 }));
 
 test("invalid settings are refused", withRepo((config) => {
@@ -140,7 +166,7 @@ test("purchases are audited, and an automatic pause is reported once", withRepo(
 
 test("without its spending record the runner buys nothing and says so", withRepo(async (config) => {
   saveInstantBuyback(config, ON);
-  for (const breakIt of [(db) => { db.guard = false; }, (db) => { db.error = Object.assign(new Error("relation does not exist"), { code: "42P01" }); }]) {
+  for (const breakIt of [(db) => { db.guard = false; }, (db) => { db.error = new Error("relation does not exist"); db.dropped = true; }]) {
     const db = fakeDb([[row(1, 1, 1)]]);
     breakIt(db);
     const { runner } = runnerFor(config, db);

@@ -14,7 +14,8 @@ import { normalizeExchangeId } from "../addonSeedJob.js";
 import { catalogItemIds } from "../adminCatalog.js";
 import { validateTemplateId } from "../duneDb/presentation.js";
 import { writeJsonAtomic } from "../jsonStore.js";
-import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readMarketVendorCaps, readUnsafeTemplateIds } from "./marketItemOverrides.js";
+import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, readMarketVendorCaps, readUnsafeTemplateIds, readVendorOnlyTemplateIds } from "./marketItemOverrides.js";
+import { readMarketBotSettings } from "./marketBotSettings.js";
 
 export const INSTANT_BUYBACK_MAX_ITEMS = 500;
 export const INSTANT_BUYBACK_PRICE_MAX = 999_999_999;
@@ -93,12 +94,20 @@ export function instantBuybackRevision(settings) {
   return createHash("sha256").update(JSON.stringify(settings)).digest("hex");
 }
 
+// Schematics the game's vendor sells only for Processed Ice or House Scrip.
+// Buying them would turn Ice or Scrip into Solari, so they need the same switch
+// as in the scheduled buyback.
+export function vendorOnlyBlockedIds(config) {
+  return exchangeIdSet(readMarketBotSettings(config).vendorOnlyBuyback ? [] : readVendorOnlyTemplateIds(config.repoRoot));
+}
+
 // Checks a change without writing it, so a backup is only taken for settings
 // that can be saved.
 export function checkInstantBuyback(config, payload) {
   const next = normalizeSettings(payload);
   const known = new Set(readInstantBuyback(config).items.map((item) => item.templateId));
   const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
+  const vendorOnly = vendorOnlyBlockedIds(config);
   const catalog = catalogItemIds(config.repoRoot);
   for (const { templateId, enabled } of next.items) {
     // A saved item that a later game update blocks may stay in the list while
@@ -106,6 +115,9 @@ export function checkInstantBuyback(config, payload) {
     if (blocked.has(templateId)) {
       if (enabled || !known.has(templateId)) throw new Error(`${templateId} cannot be traded on the Exchange, so the bot cannot buy it. Turn it off or remove it.`);
       continue;
+    }
+    if (vendorOnly.has(templateId) && (enabled || !known.has(templateId))) {
+      throw new Error(`${templateId} is sold by a vendor only for Processed Ice or House Scrip. Turn on Buy Back Vendor-Only Schematics in the Market Bot settings first, or turn it off or remove it here.`);
     }
     const entry = catalog.get(templateId);
     if (!entry) throw new Error(`${templateId} was not found in the item catalog.`);
@@ -132,9 +144,10 @@ export function activeInstantBuybackItems(config, exchangeId = "") {
   const active = settings.items.filter((item) => item.enabled);
   if (!active.length) return [];
   const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
+  const vendorOnly = vendorOnlyBlockedIds(config);
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   return active
-    .filter((item) => !blocked.has(item.templateId))
+    .filter((item) => !blocked.has(item.templateId) && !vendorOnly.has(item.templateId))
     .map((item) => ({ ...item, price: Math.min(item.price, vendorCaps.get(instantBuybackKey(item.templateId, item.qualityLevel)) ?? Infinity) }))
     .filter((item) => item.price > 0);
 }

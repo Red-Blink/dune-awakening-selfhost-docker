@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), pause: vi.fn(), r
 vi.mock("../../api/instantBuyback", () => ({ instantBuybackApi: { get: mocks.get, save: mocks.save, pause: mocks.pause, resume: mocks.resume, purchases: mocks.purchases, catalog: mocks.catalog } }));
 vi.mock("../../api/marketBot", () => ({ marketBotApi: { exchanges: mocks.exchanges } }));
 
-const row = (patch: Partial<InstantBuybackRow> = {}): InstantBuybackRow => ({ templateId: "SteelBar", displayName: "Steel Ingot", category: "resources", icon: null, qualityLevel: 0, price: 100, enabled: true, blocked: false, vendorCap: null, botPrice: null, ...patch });
+const row = (patch: Partial<InstantBuybackRow> = {}): InstantBuybackRow => ({ templateId: "SteelBar", displayName: "Steel Ingot", category: "resources", icon: null, qualityLevel: 0, price: 100, enabled: true, blocked: false, vendorOnly: false, vendorCap: null, botPrice: null, ...patch });
 const view = (patch: Partial<InstantBuybackView> = {}): InstantBuybackView => ({ enabled: false, exchangeId: "", dailyLimit: 5000, hourlyPurchases: 100, revision: "r1", items: [row()], ledger: "ready", paused: null, today: { spent: "0", purchases: 0, lastHour: 0 }, lastError: "", lastErrorAt: "", recent: [], ...patch });
 
 function show(props: Partial<Parameters<typeof InstantBuybackTab>[0]> = {}) {
@@ -88,6 +88,18 @@ describe("InstantBuybackTab", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Instant Buyback" }));
     expect(screen.getByText("Required to turn on")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save Changes" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps what is typed into the limits", async () => {
+    show();
+    const hourly = await screen.findByRole("spinbutton", { name: "Pause After Purchases per Hour" }) as HTMLInputElement;
+    fireEvent.change(hourly, { target: { value: "" } });
+    expect(hourly.value).toBe("");
+    fireEvent.change(hourly, { target: { value: "250" } });
+    fireEvent.blur(hourly);
+    expect(hourly.value).toBe("250");
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(mocks.save.mock.calls[0][0].hourlyPurchases).toBe(250));
   });
 
   it("asks before a higher price takes effect, but not before a lower one", async () => {

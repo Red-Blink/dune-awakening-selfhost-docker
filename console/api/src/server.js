@@ -112,7 +112,7 @@ import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMa
 import { marketBotSafetyBackupsEnabled, saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { INSTANT_BUYBACK_INTERVAL_MS, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "./services/instantBuyback.js";
 import { checkInstantBuyback, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
-import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "./services/instantBuybackLedger.js";
+import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback, waitForInstantPurchase } from "./services/instantBuybackLedger.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
@@ -3399,7 +3399,7 @@ async function instantBuybackSwitchRoute(req, res, op, run) {
 
 function instantBuybackCatalogRoute(res, url) {
   try {
-    return json(res, 200, { rows: listInstantBuybackCatalog(config.repoRoot, { q: url.searchParams.get("q") || "" }) });
+    return json(res, 200, { rows: listInstantBuybackCatalog(config, { q: url.searchParams.get("q") || "" }) });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -3418,13 +3418,16 @@ async function instantBuybackSaveRoute(req, res) {
     let backupCreated = false;
     if (checkInstantBuyback(config, body).enabled && !readInstantBuyback(config).enabled && !config.mockMode) {
       if (marketBotSafetyBackupsEnabled(config)) {
-        await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "market-bot-buyback" } });
+        await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "instant-buyback" } });
         backupCreated = true;
         if (conflict()) return refuse();
       }
       await createInstantBuybackLedger(db);
     }
     const result = saveInstantBuyback(config, body);
+    // A purchase that already holds the lock still used the old settings; later
+    // ones see the new file. The save stands even if the database is down.
+    if (!config.mockMode) await waitForInstantPurchase(db).catch(() => undefined);
     audit(config, req, "exchange.market", { op: "instant-buyback-save", enabled: result.enabled, exchangeId: result.exchangeId, dailyLimit: result.dailyLimit, hourlyPurchases: result.hourlyPurchases, items: result.items.length, backupCreated, ok: true });
     return json(res, 200, await currentInstantBuybackView());
   } catch (error) {

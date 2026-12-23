@@ -19,7 +19,8 @@ import { audit } from "../audit.js";
 import { adminItemMetadata, runSql } from "../duneDb.js";
 import { redact } from "../redact.js";
 import { LEDGER_MISSING, LEDGER_SCHEMA, PAUSE_REASONS, UTC_DAY_SQL, isLedgerMissing, readInstantBuybackLedger } from "./instantBuybackLedger.js";
-import { activeInstantBuybackItems, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback } from "./instantBuybackConfig.js";
+import { marketBotSettingsPath } from "./marketBotSettings.js";
+import { activeInstantBuybackItems, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback, vendorOnlyBlockedIds } from "./instantBuybackConfig.js";
 import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds, readMarketItemOverrides, readMarketVendorCaps, readUnsafeTemplateIds } from "./marketItemOverrides.js";
 
 export const INSTANT_BUYBACK_INTERVAL_MS = 1000;
@@ -143,9 +144,11 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
   // Only the last problem, for the tab. Spending is never kept in memory.
   let problem = { lastError: "", lastErrorAt: "" };
 
-  // A saved change takes effect on the next tick because it changes the file.
+  const settingsStamp = () => `${fileStamp(instantBuybackPath(config))}|${fileStamp(marketBotSettingsPath(config))}`;
+
+  // A saved change takes effect on the next tick because it changes a file.
   function currentPlan(at) {
-    const stamp = fileStamp(instantBuybackPath(config));
+    const stamp = settingsStamp();
     if (cached && cached.stamp === stamp && at - cached.at < PLAN_REFRESH_MS && at >= cached.at) return cached;
     const settings = readInstantBuyback(config);
     cached = { stamp, at, exchangeId: settings.exchangeId, limits: { dailyLimit: settings.dailyLimit, hourlyPurchases: settings.hourlyPurchases }, items: activeInstantBuybackItems(config) };
@@ -181,11 +184,16 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
         const bot = await runSql(db, "SELECT EXISTS (SELECT 1 FROM dune.actors WHERE class = 'Revy') AS found;", false);
         if (bot?.rows?.[0]?.found !== true) return;
       }
-      const { rows, pause } = await db.transaction(async (tx) => {
+      const { stale, rows, pause } = await db.transaction(async (tx) => {
+        // Settings saved while this waited for the lock win: the save route
+        // writes the file and then waits for the same lock.
+        await tx.query(`SELECT 1 FROM ${LEDGER_SCHEMA}.guard FOR UPDATE`);
+        if (settingsStamp() !== plan.stamp) return { stale: true };
         const bought = await runSql(tx, buildInstantBuybackSql(plan.items, plan.exchangeId, plan.limits), true);
         const guard = await runSql(tx, `SELECT pause_reason FROM ${LEDGER_SCHEMA}.guard WHERE paused_at IS NOT NULL;`, false);
         return { rows: bought?.rows || [], pause: guard?.rows?.[0]?.pause_reason || "" };
       });
+      if (stale) return;
       // Reported once: from the next tick on, the probe already sees the pause.
       if (pause && pause !== PAUSE_REASONS.operator) {
         safeAudit({ ok: false, paused: pause, exchangeId: plan.exchangeId });
@@ -203,7 +211,7 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
       onPurchase();
     } catch (error) {
       nextAttemptAt = now() + FAILURE_BACKOFF_MS;
-      const message = isLedgerMissing(error) ? LEDGER_MISSING : redact(String(error?.message || "Unexpected error.")).slice(0, 400);
+      const message = await isLedgerMissing(getDb(), error) ? LEDGER_MISSING : redact(String(error?.message || "Unexpected error.")).slice(0, 400);
       // A stopped database fails every attempt. Report each problem once.
       if (problem.lastError !== message) {
         problem = { lastError: message, lastErrorAt: new Date(now()).toISOString() };
@@ -218,11 +226,13 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
   return { tick, problem: () => problem };
 }
 
-export function listInstantBuybackCatalog(repoRoot, { q = "" } = {}) {
+export function listInstantBuybackCatalog(config, { q = "" } = {}) {
+  const { repoRoot } = config;
   const blocked = exchangeIdSet(readUnsafeTemplateIds(repoRoot));
+  const vendorOnly = vendorOnlyBlockedIds(config);
   return listCatalogItems(repoRoot, { q, limit: 3000 })
     .filter((item) => !EXCLUDED_NEW_ITEM_CATEGORIES.has(String(item.category || "").toLowerCase()))
-    .filter((item) => !blocked.has(item.id));
+    .filter((item) => !blocked.has(item.id) && !vendorOnly.has(item.id));
 }
 
 // What the bot sells each item for: only a hint for the price warnings, so a
@@ -251,6 +261,7 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
   const settings = readInstantBuyback(config);
   const metadata = adminItemMetadata();
   const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
+  const vendorOnly = vendorOnlyBlockedIds(config);
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   const botPrices = botSellPrices(config, now);
   const ledger = await readInstantBuybackLedger(db);
@@ -268,7 +279,8 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
         displayName: nameOf(item.templateId),
         category: metadata.get(item.templateId)?.category || "",
         icon: itemImagePath(config.repoRoot, item.templateId),
-        blocked: blocked.has(item.templateId),
+        blocked: blocked.has(item.templateId) || vendorOnly.has(item.templateId),
+        vendorOnly: vendorOnly.has(item.templateId),
         vendorCap: vendorCaps.get(key) ?? null,
         botPrice: botPrices.get(key) ?? null
       };

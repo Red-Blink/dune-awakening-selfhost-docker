@@ -17,6 +17,8 @@ export type InstantBuybackRow = InstantBuybackItem & {
   icon?: string | null;
   // The game keeps this item off the Exchange, so it is never bought.
   blocked: boolean;
+  // Blocked because a vendor sells it only for Processed Ice or House Scrip.
+  vendorOnly: boolean;
   // The bot never pays more than this, because a game vendor sells the item for one Solari more.
   vendorCap: number | null;
   // What the bot asks for the item.
@@ -36,7 +38,7 @@ export type InstantBuybackPurchase = {
   total: string;
 };
 
-export type InstantBuybackPause = { at: string; reason: "operator" | "burst" | "mismatch" };
+export type InstantBuybackPause = { at: string; reason: "operator" | "burst" | "mismatch" | "restore" };
 
 export type InstantBuybackView = {
   enabled: boolean;

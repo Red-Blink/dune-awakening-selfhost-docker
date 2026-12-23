@@ -7,7 +7,8 @@ import { createInstantBuybackRunner, instantBuybackView } from "../src/services/
 import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "../src/services/instantBuybackLedger.js";
 import { saveInstantBuyback } from "../src/services/instantBuybackConfig.js";
 import { probeBuybackEligibility, refreshBuybackLog } from "../src/addonJobs.js";
-import { pgConnectionConfig, pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { createDb } from "../src/db.js";
+import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import { startTestConsole } from "../test-support/consoleHttp.js";
 
 const SCHEMA = `
@@ -38,9 +39,25 @@ async function list(pool, id, { template = "KnownItem", price = 50, stack = 10, 
 
 const ITEMS = [{ templateId: "KnownItem", qualityLevel: 0, price: 100, enabled: true }];
 
+function databaseUrl(database) {
+  const cfg = pgConnectionConfig(database);
+  const url = new URL(cfg.connectionString || `postgres://${encodeURIComponent(cfg.user)}:${encodeURIComponent(cfg.password)}@${cfg.host}:${cfg.port}`);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+// The Console's own database layer: it replaces errors and drops their codes.
+function consoleDb(database, repoRoot) {
+  const before = process.env.ADMIN_DATABASE_URL;
+  process.env.ADMIN_DATABASE_URL = databaseUrl(database);
+  try { return createDb({ repoRoot }); } finally {
+    if (before === undefined) delete process.env.ADMIN_DATABASE_URL; else process.env.ADMIN_DATABASE_URL = before;
+  }
+}
+
 // A bot with money, one catalog item, and a clean spending record.
 async function market(t, namePrefix, run) {
-  await withIsolatedDatabase(t, { namePrefix, unavailableLabel: "the Instant Buyback test", createFailLabel: "the Instant Buyback test" }, async (pool) => {
+  await withIsolatedDatabase(t, { namePrefix, unavailableLabel: "the Instant Buyback test", createFailLabel: "the Instant Buyback test" }, async (pool, database) => {
     await pool.query(SCHEMA);
     await pool.query("select setval('dune.dune_exchange_orders_id_seq', 5000)");
     await pool.query("insert into dune.actors (id, class) values (999, 'Revy')");
@@ -50,7 +67,7 @@ async function market(t, namePrefix, run) {
     writeFileSync(join(repoRoot, "runtime/data/admin-items.json"), JSON.stringify(["KnownItem", "SecondItem", "OtherItem"].map((id) => ({ id, name: id, category: "resources" }))));
     writeFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), JSON.stringify({ price_multiplier: 1, rows: ["KnownItem", "OtherItem"].map((id) => ({ template_id: id, display_name: id, kind: "resource", stack_size: 10, price: 100, category_mask: 1, category_depth: 1, quality_level: 0, listings: 1 })) }));
     const config = { repoRoot, mockMode: false };
-    const db = pgTransactionalDb(pool);
+    const db = consoleDb(database, repoRoot);
     const clock = { at: Date.parse("2026-12-22T10:00:00Z") };
     const errors = [];
     const context = {
@@ -67,6 +84,7 @@ async function market(t, namePrefix, run) {
       await createInstantBuybackLedger(db);
       await run(context);
     } finally {
+      await db.close();
       rmSync(repoRoot, { recursive: true, force: true });
     }
   });
@@ -247,12 +265,9 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
     const backups = () => existsSync(join(repoRoot, "backups.log")) ? readFileSync(join(repoRoot, "backups.log"), "utf8").trim().split("\n") : [];
     const orders = async () => (await pool.query("select order_id::int as id from dune.dune_exchange_sell_orders order by 1")).rows.map((entry) => entry.id);
 
-    const cfg = pgConnectionConfig(database);
-    const url = cfg.connectionString ? new URL(cfg.connectionString) : null;
-    if (url) url.pathname = `/${database}`;
     const { ready, stop, getOutput } = startTestConsole({
       DUNE_DOCKER_DIR: repoRoot, ADMIN_AUTH_DISABLED: "1", ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
-      ...(url ? { ADMIN_DATABASE_URL: url.toString() } : { DUNE_DB_HOST: cfg.host, DUNE_DB_PORT: String(cfg.port), DUNE_DB_NAME: database, DUNE_DB_USER: cfg.user, DUNE_DB_PASSWORD: cfg.password })
+      ADMIN_DATABASE_URL: databaseUrl(database)
     });
     try {
       const base = await ready;
@@ -280,7 +295,7 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
       const on = await call("", settings);
       assert.equal(on.status, 200, JSON.stringify(on.body));
       assert.deepEqual([on.body.enabled, on.body.ledger], [true, "ready"]);
-      assert.deepEqual(backups(), ["market-bot-buyback", "market-bot-buyback"]);
+      assert.deepEqual(backups(), ["instant-buyback", "instant-buyback"]);
       await until(async () => (await orders()).length === 0);
 
       const stale = initial.body.revision;

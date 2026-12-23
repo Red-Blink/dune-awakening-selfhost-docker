@@ -14,16 +14,28 @@ import { randomUUID } from "node:crypto";
 
 export const LEDGER_SCHEMA = "console_instant_buyback";
 export const LEDGER_MISSING = "The spending record of Instant Buyback is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.";
-export const PAUSE_REASONS = Object.freeze({ operator: "operator", burst: "burst", mismatch: "mismatch" });
+export const PAUSE_REASONS = Object.freeze({ operator: "operator", burst: "burst", mismatch: "mismatch", restore: "restore" });
 const RECENT_LIMIT = 50;
 export const PURCHASE_EXPORT_LIMIT = 10_000;
 
 // Counted by the database, so consoles with different clocks agree on the day.
 export const UTC_DAY_SQL = "(clock_timestamp() AT TIME ZONE 'UTC')::date";
 
-export function isLedgerMissing(error) {
-  // undefined_table and invalid_schema_name
-  return error?.code === "42P01" || error?.code === "3F000" || /instant_buyback_ledger_missing/.test(String(error?.message || ""));
+// createDb replaces database errors and drops their code, so ask the database.
+export async function isLedgerMissing(db, error) {
+  const message = String(error?.message || "");
+  if (message.includes(LEDGER_MISSING) || message.includes("instant_buyback_ledger_missing")) return true;
+  try {
+    const { rows } = await db.query(`SELECT to_regclass('${LEDGER_SCHEMA}.guard') IS NULL OR to_regclass('${LEDGER_SCHEMA}.days') IS NULL OR to_regclass('${LEDGER_SCHEMA}.purchases') IS NULL AS missing`);
+    return rows[0]?.missing === true;
+  } catch {
+    return false;
+  }
+}
+
+// Returns once no purchase that started before this call is still running.
+export async function waitForInstantPurchase(db) {
+  await db.query(`SELECT 1 FROM ${LEDGER_SCHEMA}.guard FOR UPDATE`);
 }
 
 export async function createInstantBuybackLedger(db) {
@@ -81,16 +93,16 @@ export async function resumeInstantBuyback(db) {
       SELECT ${UTC_DAY_SQL}, COALESCE(SUM(total), 0), COUNT(*) FROM ${LEDGER_SCHEMA}.purchases WHERE day = ${UTC_DAY_SQL}
       ON CONFLICT (day) DO UPDATE SET spent = GREATEST(d.spent, EXCLUDED.spent), purchases = GREATEST(d.purchases, EXCLUDED.purchases)`);
     await tx.query(`UPDATE ${LEDGER_SCHEMA}.guard SET paused_at = NULL, pause_reason = NULL, burst_since = clock_timestamp()`);
-  }).catch((error) => { throw isLedgerMissing(error) ? missing() : error; });
+  }).catch(async (error) => { throw await isLedgerMissing(db, error) ? missing() : error; });
 }
 
 async function updateGuard(db, sql) {
-  const result = await db.query(sql).catch((error) => { throw isLedgerMissing(error) ? missing() : error; });
+  const result = await db.query(sql).catch(async (error) => { throw await isLedgerMissing(db, error) ? missing() : error; });
   if (!result.rowCount) throw missing();
 }
 
 function missing() {
-  return Object.assign(new Error(LEDGER_MISSING), { code: "42P01", statusCode: 409 });
+  return Object.assign(new Error(LEDGER_MISSING), { statusCode: 409 });
 }
 
 const purchaseColumns = `bought_at, order_id::text, exchange_id::text, seller_actor_id::text, template_id, quality_level, units::text, unit_price::text, max_unit_price::text, total::text`;
@@ -132,7 +144,7 @@ export async function readInstantBuybackLedger(db) {
       recent: recent.rows.map(purchase)
     };
   } catch (error) {
-    return { state: isLedgerMissing(error) ? "missing" : "unavailable" };
+    return { state: await isLedgerMissing(db, error) ? "missing" : "unavailable" };
   }
 }
 
@@ -145,7 +157,7 @@ export async function listInstantBuybackPurchases(db, days) {
       WHERE bought_at > clock_timestamp() - make_interval(days => $1) ORDER BY id DESC LIMIT ${PURCHASE_EXPORT_LIMIT + 1}`, [span]);
     return { truncated: result.rows.length > PURCHASE_EXPORT_LIMIT, rows: result.rows.slice(0, PURCHASE_EXPORT_LIMIT).map(purchase) };
   } catch (error) {
-    if (isLedgerMissing(error)) return { truncated: false, rows: [] };
+    if (await isLedgerMissing(db, error)) return { truncated: false, rows: [] };
     throw error;
   }
 }

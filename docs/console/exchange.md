@@ -242,7 +242,10 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   Market Bot backups are kept: after every successful Market Bot backup, older
   ones are pruned by the sidecar origin — including unlabeled ones written by
   earlier releases. Manual, automatic, and safety backups are never candidates.
-  Set `DUNE_MARKET_BOT_BACKUP_KEEP` to change the count.
+  Set `DUNE_MARKET_BOT_BACKUP_KEEP` to change the count. The backup taken when
+  Instant Buyback is turned on has its own origin, `instant-buyback`, and its own
+  count (`DUNE_INSTANT_BUYBACK_BACKUP_KEEP`, 5 by default), so scheduled runs never
+  push it out.
 - **Safety Backups toggle**: the **Safety Backups** block above the Market Bot
   tabs turns these backups off for the whole bot — buyback, reseed, and NPC
   listing removal, scheduled and manual. It is on by default; turning it off
@@ -441,6 +444,8 @@ the listing. Turning it on also buys matching listings that are already there.
 - **Currencies stay excluded.** Processed Ice, Solari, items the game keeps off the
   Exchange, and items the plan marks unsafe are refused, as everywhere in the Market
   Bot, also if a later game update blocks an item that is already on the list.
+  Schematics a vendor sells only for Processed Ice or House Scrip need **Buy Back
+  Vendor-Only Schematics**, as in the scheduled buyback.
 - **Vendor prices**: where the reference vendor price is known for the installed
   game build, the bot stays below it, as in the scheduled buyback. The tab also
   warns when the maximum is above the price the bot itself sells for, because players
@@ -468,7 +473,8 @@ purchase first locks one row there, so several consoles share one budget and a c
 restart cannot lose spending. The bot buys nothing while the record is missing, cannot
 be read, or shows less spending than its purchases add up to. A missing record is not
 recreated by itself: turn Instant Buyback off and on again. Restoring a database backup
-restores the record together with the purchases it describes.
+restores the record together with the purchases it describes, and Instant Buyback is
+paused after every restore until an admin presses **Resume**.
 
 #### If something was bought by accident
 
@@ -482,8 +488,9 @@ restores the record together with the purchases it describes.
 4. A purchase cannot be undone on its own: the items are gone and the seller can collect
    the Solari. For a few purchases, give the items back or deduct the Solari from the
    list. To undo everything, restore the backup from when Instant Buyback was turned
-   on or a later one, which also undoes everything else that happened since.
-5. Press **Resume**.
+   on or a later one, which also undoes everything else that happened since. The bot
+   stays paused after the restore.
+5. Check the prices, then press **Resume**.
 
 ### EDA Exchange Bot retirement
 

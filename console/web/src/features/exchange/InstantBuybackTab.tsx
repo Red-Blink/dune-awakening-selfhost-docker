@@ -21,7 +21,8 @@ const EXPORT_DAYS = 30;
 const PAUSE_TEXT = {
   operator: "Paused by an admin. Nothing is bought until you resume.",
   burst: "Paused automatically because the bot reached its hourly purchase limit. Check the prices and the purchases below before you resume.",
-  mismatch: "Paused automatically because today's spending does not match the recorded purchases. Resuming continues with the higher amount."
+  mismatch: "Paused automatically because today's spending does not match the recorded purchases. Resuming continues with the higher amount.",
+  restore: "Paused automatically because the database was restored. Check the prices below before you resume."
 };
 
 type Draft = Pick<InstantBuybackView, "enabled" | "exchangeId" | "dailyLimit" | "hourlyPurchases" | "items" | "revision">;
@@ -43,6 +44,7 @@ function settingsOf({ enabled, exchangeId, dailyLimit, hourlyPurchases, items }:
 }
 
 function PriceNote({ row }: { row: InstantBuybackRow }) {
+  if (row.vendorOnly) return <span className="market-note error-text">A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.</span>;
   if (row.blocked) return <span className="market-note error-text">This item cannot be traded on the Exchange, so it is never bought.</span>;
   if (row.vendorCap !== null && row.price > row.vendorCap) {
     return <span className="market-note error-text">{`A vendor sells this for ${formatCount(row.vendorCap + 1)}. The bot pays ${formatCount(row.vendorCap)} at most.`}</span>;
@@ -117,7 +119,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     const used = gradesOf(item.itemId);
     const qualityLevel = GRADES.find((grade) => !used.has(grade));
     if (qualityLevel === undefined) return;
-    edit({ items: [...current.items, { templateId: item.itemId, displayName: item.name, category: item.category, icon: item.image, qualityLevel, price: 1, enabled: true, blocked: false, vendorCap: null, botPrice: null }] });
+    edit({ items: [...current.items, { templateId: item.itemId, displayName: item.name, category: item.category, icon: item.image, qualityLevel, price: 1, enabled: true, blocked: false, vendorOnly: false, vendorCap: null, botPrice: null }] });
   }
 
   async function save() {
@@ -210,13 +212,11 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
         </select>
       </label>
       <label className="market-strip-cell"><span>Daily Solari Limit</span>
-        <input type="number" min={0} max={LIMIT_MAX} step={1} value={String(current.dailyLimit)} disabled={locked}
-          onChange={(event) => { const value = Math.trunc(Number(event.target.value)); if (Number.isFinite(value)) edit({ dailyLimit: Math.min(LIMIT_MAX, Math.max(0, value)) }); }} />
+        <NumberField label="Daily Solari Limit" value={current.dailyLimit} max={LIMIT_MAX} changed={current.dailyLimit !== view.dailyLimit} disabled={locked} onCommit={(dailyLimit) => edit({ dailyLimit })} />
         {limitMissing && <span className="market-strip-failed">Required to turn on</span>}
       </label>
       <label className="market-strip-cell"><span>Pause After Purchases per Hour</span>
-        <input type="number" min={1} max={HOURLY_MAX} step={1} value={String(current.hourlyPurchases)} disabled={locked}
-          onChange={(event) => { const value = Math.trunc(Number(event.target.value)); if (Number.isFinite(value)) edit({ hourlyPurchases: Math.min(HOURLY_MAX, Math.max(1, value)) }); }} />
+        <NumberField label="Pause After Purchases per Hour" value={current.hourlyPurchases} max={HOURLY_MAX} changed={current.hourlyPurchases !== view.hourlyPurchases} disabled={locked} onCommit={(hourlyPurchases) => edit({ hourlyPurchases })} />
       </label>
       <div className="market-strip-cell">
         <span>Spent Today (UTC)</span>
