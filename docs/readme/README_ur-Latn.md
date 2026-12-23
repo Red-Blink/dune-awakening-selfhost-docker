@@ -65,7 +65,7 @@ Public internet hosting ke liye yeh ports forward karein:
 | `8088` | TCP | Web admin, sirf bharosemand administrators |
 | `31982` | TCP | RabbitMQ game messaging endpoint |
 | `31983` | TCP | RabbitMQ game HTTP endpoint |
-| `7777-7810` | UDP | Game traffic |
+| `7777-7840` | UDP | Game traffic |
 | `32000-32015` | UDP | Ikhtiyari direct latency tests; band hon to relay mojood hai |
 | `8797` | TCP | Ikhtiyari HTTPS API; [Encrypted API Access](../console/encrypted-api.md) |
 

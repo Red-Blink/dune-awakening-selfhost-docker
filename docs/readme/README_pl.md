@@ -65,7 +65,7 @@ Dla publicznego hostingu przekieruj porty:
 | `8088` | TCP | Panel WWW tylko dla zaufanych administratorów |
 | `31982` | TCP | Komunikacja wiadomości gry RabbitMQ |
 | `31983` | TCP | Punkt HTTP gry RabbitMQ |
-| `7777-7810` | UDP | Ruch gry |
+| `7777-7840` | UDP | Ruch gry |
 | `32000-32015` | UDP | Opcjonalne bezpośrednie pomiary opóźnień; przy zamkniętych portach działa przekaźnik |
 | `8797` | TCP | Opcjonalne HTTPS API; [Szyfrowany Dostęp API](../console/encrypted-api.md) |
 

@@ -40,7 +40,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PORTS_LIB = ROOT / "runtime" / "scripts" / "lib" / "ports.sh"
 USERSETTINGS = ROOT / "runtime" / "scripts" / "usersettings.py"
-SPAWN_SERVER = ROOT / "runtime" / "scripts" / "spawn-server.sh"
 ENV_EXAMPLE = ROOT / ".env.example"
 METRICS_COMPOSE = ROOT / "docker-compose.metrics.yml"
 ENV_PATH = ROOT / ".env"
@@ -177,12 +176,12 @@ def parse_engine_defaults() -> tuple[int, int]:
 
 
 def parse_pool_offsets() -> tuple[int, int]:
-    text = read_text(SPAWN_SERVER)
-    client_offsets = [int(v) for v in re.findall(r"CLIENT_PORT_BASE\s*\+\s*([0-9]+)", text)]
-    igw_offsets = [int(v) for v in re.findall(r"IGW_PORT_BASE\s*\+\s*([0-9]+)", text)]
-    if not client_offsets or not igw_offsets:
-        raise ConfigError(f"Could not derive dynamic game/IGW pool size from {SPAWN_SERVER}.")
-    return max(client_offsets), max(igw_offsets)
+    text = read_text(PORTS_LIB)
+    match = re.search(r"(?m)^WORLD_PORT_POOL_MAX_OFFSET=(\d+)$", text)
+    if not match:
+        raise ConfigError("Could not derive the world port pool size from lib/ports.sh.")
+    offset = int(match.group(1))
+    return offset, offset
 
 
 def parse_admin_default() -> int:

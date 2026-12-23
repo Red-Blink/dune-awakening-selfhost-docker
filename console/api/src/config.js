@@ -56,19 +56,12 @@ export function resolvePorts(env = process.env, repoRoot = process.cwd()) {
   const rawIgwBase = enginePorts.igwPort !== null
     ? portValue(enginePorts.igwPort, 7888)
     : (legacyEnginePorts.igwPort !== null ? portValue(legacyEnginePorts.igwPort, 7888) : 7888);
-  // Upstream review finding: portValue() only range-checks the base
-  // port itself (1-65535), but every Player/Game and IGW base is
-  // actually the start of a 34-slot range (see spawn-server.sh's
-  // game_end=$((CLIENT_PORT_BASE + 33))/igw_end=$((IGW_PORT_BASE + 33)),
-  // covering the maximum 34 world partitions this project supports) --
-  // a base in the valid 1-65535 range can still overflow past 65535
-  // once the +33 offset for the highest partition (or the console's
-  // own +1 "secondary" port, used for the stock 2-partition default) is
-  // applied. A base that would overflow is exactly as unusable as one
-  // that's already out of range, so it falls back to stock the same
-  // way portValue() already does for a directly out-of-range value.
-  const clientBase = rawClientBase + 33 <= 65535 ? rawClientBase : 7777;
-  const igwBase = rawIgwBase + 33 <= 65535 ? rawIgwBase : 7888;
+  // Preserve custom bases and cap each pool at the safe common distance
+  // between them and the end of the UDP port space. Stock gets 64 slots.
+  const clientBase = rawClientBase < 65535 ? rawClientBase : 7777;
+  const igwBase = rawIgwBase < 65535 ? rawIgwBase : 7888;
+  const worldPortOffset = Math.max(0, Math.min(63, Math.abs(clientBase - igwBase) - 1,
+    65535 - Math.max(clientBase, igwBase)));
   return {
     postgres: portValue(env.POSTGRES_PORT || env.DUNE_DB_PORT || env.PGPORT, 15432),
     rmqAdmin: portValue(env.RMQ_ADMIN_PORT, 32573),
@@ -81,7 +74,8 @@ export function resolvePorts(env = process.env, repoRoot = process.cwd()) {
     clientBase,
     clientBaseSecondary: clientBase + 1,
     igwBase,
-    igwBaseSecondary: igwBase + 1
+    igwBaseSecondary: igwBase + 1,
+    worldPortOffset
   };
 }
 

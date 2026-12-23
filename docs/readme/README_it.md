@@ -65,7 +65,7 @@ Per l’hosting pubblico su internet inoltra queste porte:
 | `8088` | TCP | Pannello web, solo amministratori fidati |
 | `31982` | TCP | Endpoint messaggi di gioco RabbitMQ |
 | `31983` | TCP | Endpoint HTTP di gioco RabbitMQ |
-| `7777-7810` | UDP | Traffico di gioco |
+| `7777-7840` | UDP | Traffico di gioco |
 | `32000-32015` | UDP | Misura diretta opzionale della latenza; relay disponibile con porte chiuse |
 | `8797` | TCP | API HTTPS opzionale; [Accesso API Cifrato](../console/encrypted-api.md) |
 

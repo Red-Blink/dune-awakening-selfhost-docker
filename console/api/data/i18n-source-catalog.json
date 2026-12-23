@@ -22199,7 +22199,7 @@
       },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 15,
+        "line": 19,
         "nearby": [
           "Protocol",
           "Status",
@@ -28397,6 +28397,15 @@
           "Game UDP ports start at",
           "and increase as maps are started. Overmap commonly uses"
         ]
+      },
+      {
+        "file": "console/web/src/components/PortChecklist.tsx",
+        "line": 14,
+        "nearby": [
+          "Ports / Listeners",
+          "Internal Map Traffic",
+          "Network Note"
+        ]
       }
     ],
     "Game Ports": [
@@ -31933,6 +31942,16 @@
           "Optional Direct Listing Ping",
           "IGW/S2S UDP ports start at",
           "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup."
+        ]
+      },
+      {
+        "file": "console/web/src/components/PortChecklist.tsx",
+        "line": 14,
+        "nearby": [
+          "Ports / Listeners",
+          "Game Map Ports",
+          "Network Note",
+          "Name"
         ]
       }
     ],
@@ -38043,9 +38062,9 @@
       },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 15,
+        "line": 19,
         "nearby": [
-          "Ports / Listeners",
+          "Internal Map Traffic",
           "Network Note",
           "Port",
           "Protocol"
@@ -38411,9 +38430,10 @@
     "Network Note": [
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 12,
+        "line": 16,
         "nearby": [
-          "Ports / Listeners",
+          "Game Map Ports",
+          "Internal Map Traffic",
           "Name",
           "Port"
         ]
@@ -42401,7 +42421,7 @@
       },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 29,
+        "line": 33,
         "nearby": [
           "Details",
           "Run port checks to see listener status.",
@@ -42410,7 +42430,7 @@
       },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 45,
+        "line": 49,
         "nearby": [
           "Run port checks to see listener status.",
           "Public server mode detected. Confirm UDP game ports are forwarded if players cannot connect."
@@ -45655,7 +45675,7 @@
       },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 15,
+        "line": 19,
         "nearby": [
           "Network Note",
           "Name",
@@ -45711,10 +45731,10 @@
     "Ports / Listeners": [
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 10,
+        "line": 13,
         "nearby": [
-          "Network Note",
-          "Name"
+          "Game Map Ports",
+          "Internal Map Traffic"
         ]
       }
     ],
@@ -46636,7 +46656,7 @@
     "Protocol": [
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 15,
+        "line": 19,
         "nearby": [
           "Name",
           "Port",
@@ -46782,7 +46802,7 @@
     "Public server mode detected. Confirm UDP game ports are forwarded if players cannot connect.": [
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 51,
+        "line": 55,
         "nearby": [
           "Open"
         ]
@@ -53352,7 +53372,7 @@
     "Run port checks to see listener status.": [
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 15,
+        "line": 19,
         "nearby": [
           "Status",
           "Details",
@@ -60788,7 +60808,7 @@
       },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
-        "line": 15,
+        "line": 19,
         "nearby": [
           "Port",
           "Protocol",

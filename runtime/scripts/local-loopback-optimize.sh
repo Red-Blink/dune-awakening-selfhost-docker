@@ -16,8 +16,9 @@ CLIENT_PORT_BASE="$(resolve_client_port_base)"
 IGW_PORT_BASE="$(resolve_igw_port_base)"
 RMQ_GAME_PORT="$(resolve_rmq_game_port)"
 RMQ_GAME_HTTP_PORT="$(resolve_rmq_game_http_port)"
-CLIENT_PORT_END="$((CLIENT_PORT_BASE + 33))"
-IGW_PORT_END="$((IGW_PORT_BASE + 33))"
+PORT_POOL_OFFSET="$(world_port_pool_offset "$CLIENT_PORT_BASE" "$IGW_PORT_BASE")"
+CLIENT_PORT_END="$((CLIENT_PORT_BASE + PORT_POOL_OFFSET))"
+IGW_PORT_END="$((IGW_PORT_BASE + PORT_POOL_OFFSET))"
 
 is_ipv4() {
   printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'

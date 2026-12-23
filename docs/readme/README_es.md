@@ -69,7 +69,7 @@ Para alojar un servidor público en internet, redirige estos puertos:
 | `8088` | TCP | Panel web de administración; permite acceso solo a administradores de confianza |
 | `31982` | TCP | Punto de conexión de mensajería del juego RabbitMQ |
 | `31983` | TCP | Punto de conexión HTTP del juego RabbitMQ |
-| `7777-7810` | UDP | Tráfico del juego |
+| `7777-7840` | UDP | Tráfico del juego |
 | `32000-32015` | UDP | Pruebas directas de latencia opcionales del directorio público; el relé sigue disponible si están cerrados |
 | `8797` | TCP | Acceso API cifrado opcional (HTTPS); consulta [Acceso API Cifrado](../console/encrypted-api.md) |
 

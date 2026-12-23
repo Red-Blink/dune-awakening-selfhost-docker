@@ -23,7 +23,7 @@ vi.mock("../../api/client", async (original) => ({
   ...await original<typeof import("../../api/client")>(),
   api: vi.fn().mockResolvedValue({
     state: "connected", managed: true, ip: "100.90.1.5", selected: "auto",
-    ports: { tcp: [31982, 31983], udp: [7777, 7810] }
+    ports: { tcp: [31982, 31983], udp: [7777, 7840] }
   })
 }));
 vi.mock("./ServerHostnameSetting", () => ({ useServerHostname: () => ({ ready: true, valid: true }), ServerHostnameSetting: () => null }));
