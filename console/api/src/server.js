@@ -109,7 +109,7 @@ import { clearExchangeCache, exchangePlayerPrices, exchangeStats, listExchangeBo
 import { ensureExchangeHistory, exchangeTransactionOverview, listExchangeTransactions } from "./services/exchangeHistory.js";
 import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
-import { saveMarketBotSettings } from "./services/marketBotSettings.js";
+import { marketBotSafetyBackupsEnabled, saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { INSTANT_BUYBACK_INTERVAL_MS, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "./services/instantBuyback.js";
 import { checkInstantBuyback, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
 import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "./services/instantBuybackLedger.js";

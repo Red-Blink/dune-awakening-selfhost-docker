@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInstantBuybackRunner, instantBuybackView } from "../src/services/instantBuyback.js";
 import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "../src/services/instantBuybackLedger.js";
 import { saveInstantBuyback } from "../src/services/instantBuybackConfig.js";
 import { probeBuybackEligibility, refreshBuybackLog } from "../src/addonJobs.js";
-import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { pgConnectionConfig, pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 
 const SCHEMA = `
   create schema dune;
@@ -224,5 +225,85 @@ test("real PostgreSQL: a burst pauses the bot, and Pause waits for a running pur
     await runner().tick();
     assert.deepEqual(await orders(), [21], "nothing is bought once Pause has answered");
     assert.equal((await view()).paused.reason, "operator");
+  });
+});
+
+test("real HTTP: turning on takes one backup first, and nothing starts when it fails", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "dune_instant_http", unavailableLabel: "the Instant Buyback HTTP test", createFailLabel: "the Instant Buyback HTTP test" }, async (pool, database) => {
+    await pool.query(SCHEMA);
+    await pool.query("select setval('dune.dune_exchange_orders_id_seq', 5000)");
+    await pool.query("insert into dune.actors (id, class) values (999, 'Revy')");
+    await pool.query("insert into dune.dune_exchange_users (owner_id, solari_balance) values (999, 1000000)");
+    await list(pool, 1, { price: 100, stack: 3 });
+    const repoRoot = mkdtempSync(join(tmpdir(), "dune-instant-http-"));
+    for (const dir of ["runtime/data", "runtime/scripts", "console/web/dist"]) mkdirSync(join(repoRoot, dir), { recursive: true });
+    writeFileSync(join(repoRoot, "VERSION"), "test\n");
+    writeFileSync(join(repoRoot, "runtime/data/admin-items.json"), JSON.stringify([{ id: "KnownItem", name: "KnownItem", category: "resources" }]));
+    writeFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), JSON.stringify({ price_multiplier: 1, rows: [] }));
+    // Stands in for the dune command: logs each backup and fails on request.
+    const script = join(repoRoot, "runtime/scripts/dune");
+    writeFileSync(script, '#!/bin/sh\n[ "$1 $2" = "db backup" ] || exit 0\necho "$DB_BACKUP_ORIGIN" >> backups.log\n[ ! -e fail-backup ]\n');
+    chmodSync(script, 0o755);
+    const backups = () => existsSync(join(repoRoot, "backups.log")) ? readFileSync(join(repoRoot, "backups.log"), "utf8").trim().split("\n") : [];
+    const orders = async () => (await pool.query("select order_id::int as id from dune.dune_exchange_sell_orders order by 1")).rows.map((entry) => entry.id);
+
+    const cfg = pgConnectionConfig(database);
+    const url = cfg.connectionString ? new URL(cfg.connectionString) : null;
+    if (url) url.pathname = `/${database}`;
+    const { ready, stop, getOutput } = startTestConsole({
+      DUNE_DOCKER_DIR: repoRoot, ADMIN_AUTH_DISABLED: "1", ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
+      ...(url ? { ADMIN_DATABASE_URL: url.toString() } : { DUNE_DB_HOST: cfg.host, DUNE_DB_PORT: String(cfg.port), DUNE_DB_NAME: database, DUNE_DB_USER: cfg.user, DUNE_DB_PASSWORD: cfg.password })
+    });
+    try {
+      const base = await ready;
+      const call = async (path, body) => {
+        const response = await fetch(`${base}/api/exchange/market/instant-buyback${path}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        return { status: response.status, body: await response.json() };
+      };
+      const until = async (check) => {
+        for (let i = 0; i < 60; i += 1) { if (await check()) return; await new Promise((resolve) => setTimeout(resolve, 100)); }
+        assert.fail(`Condition not met.\n${getOutput()}`);
+      };
+      const settings = { enabled: true, exchangeId: "77", dailyLimit: 500, hourlyPurchases: 100, items: ITEMS };
+
+      const initial = await call("");
+      assert.deepEqual([initial.status, initial.body.enabled], [200, false], "off by default");
+      assert.equal((await call("", { ...settings, dailyLimit: 0 })).status, 400);
+      assert.deepEqual(backups(), [], "refused settings take no backup");
+
+      writeFileSync(join(repoRoot, "fail-backup"), "");
+      assert.ok((await call("", settings)).status >= 400);
+      assert.equal((await call("")).body.enabled, false);
+      assert.deepEqual(await orders(), [1]);
+
+      rmSync(join(repoRoot, "fail-backup"));
+      const on = await call("", settings);
+      assert.equal(on.status, 200, JSON.stringify(on.body));
+      assert.deepEqual([on.body.enabled, on.body.ledger], [true, "ready"]);
+      assert.deepEqual(backups(), ["market-bot-buyback", "market-bot-buyback"]);
+      await until(async () => (await orders()).length === 0);
+
+      const stale = initial.body.revision;
+      assert.equal((await call("", { ...settings, revision: stale })).status, 409);
+      assert.equal((await call("", { ...settings, dailyLimit: 5000 })).status, 200);
+      assert.equal(backups().length, 2, "changing settings while it runs takes no further backup");
+
+      assert.equal((await call("/pause", {})).body.paused.reason, "operator");
+      await list(pool, 2, { price: 100, stack: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      assert.deepEqual(await orders(), [2]);
+      assert.equal((await call("/resume", {})).body.paused, null);
+      await until(async () => (await orders()).length === 0);
+      const { rows } = (await call("/purchases?days=1")).body;
+      assert.deepEqual(rows.map((entry) => [entry.orderId, entry.total]), [["2", "100"], ["1", "300"]]);
+
+      assert.equal((await call("", { ...settings, enabled: false })).body.enabled, false);
+      await list(pool, 3, { price: 100, stack: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      assert.deepEqual(await orders(), [3], "nothing is bought once it is off");
+    } finally {
+      await stop();
+      rmSync(repoRoot, { recursive: true, force: true });
+    }
   });
 });
