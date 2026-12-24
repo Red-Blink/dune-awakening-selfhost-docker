@@ -1957,7 +1957,7 @@ describe("DiscordBotSection hosted path is not verified end to end", () => {
     const { container } = render(<DiscordBotSection />);
     await screen.findByText(/This server is active on this console:/i);
     expect(screen.getByText(NOT_VERIFIED)).toBeInTheDocument();
-    expect(screen.getByText(/Not confirmed by the hosted bot service\./)).toBeInTheDocument();
+    expect(screen.getAllByText(/Not confirmed by the hosted bot service\./).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/already connected|Connected to hosted bot/i);
   });
 

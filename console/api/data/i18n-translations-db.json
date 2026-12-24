@@ -5249,7 +5249,12 @@
     "The items could not be refreshed.",
     "The market plan or saved items changed. Your unsaved changes are still available to review. Discard them and reload the current plan before editing or saving again.",
     "You have read-only access to Bot Items.",
-    "You have read-only access to these settings."
+    "You have read-only access to these settings.",
+    ". Not confirmed by the hosted bot service.",
+    "Active on this console for hosted bot server",
+    "Not verified end to end.",
+    "The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.",
+    "This server is active on this console:"
   ],
   "translations": {
     "FR": {
