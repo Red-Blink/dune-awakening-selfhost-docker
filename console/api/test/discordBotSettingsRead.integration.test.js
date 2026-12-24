@@ -1,5 +1,5 @@
 // GET /api/settings/discord-bot returns the role IDs mapped to every tier, the
-// token status and the hosted bot connection details, and is read by the owner
+// token status, and is read by the owner
 // only. No tier below owner and no API key can reach it, whatever a stored
 // policy or a key's action list says.
 import test from "node:test";

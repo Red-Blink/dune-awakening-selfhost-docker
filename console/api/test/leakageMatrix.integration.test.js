@@ -341,8 +341,6 @@ test("secrets are shown once, never echoed, and never reach the audit log or the
 
     await send("save-token", "/api/setup/save-token", owner, { token: CANARY.token });
     await send("funcom-token", "/api/server/funcom-token", owner, { token: CANARY.token });
-    await send("hosted-oauth-secret", "/api/settings/discord-bot/oauth-secret", owner, { secret: `${CANARY.clientSecret}-hosted` });
-    await send("hosted-oauth-config", "/api/settings/discord-bot/oauth-config", owner, { clientId: SYNTHETIC_DISCORD_ID, redirectUri: "http://127.0.0.1/cb" });
     await send("malformed-json", "/api/setup/save-token", owner, undefined, { raw: `{"token":"${CANARY.token}"` });
     await send("bad-body-type", "/api/setup/write-config", owner, { HOST_DATACENTER_ID: `${CANARY.token}!` });
     const failedLogin = await fetch(`${console_.base}/api/auth/login`, {

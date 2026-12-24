@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -151,33 +151,12 @@ test("POST /api/settings/discord-bot/restart applies the settings saved in .env"
     const session = await login(port);
     writeSaved(tempDir, [
       `DISCORD_ADMIN_ROLE_IDS=${KEPT_ROLE}`,
-      "DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID=222222222222222222"
+      "DISCORD_PLAYER_ROLE_IDS=222222222222222222"
     ]);
     assert.equal((await post(port, session, "/api/settings/discord-bot/restart", {})).status, 200);
     const state = await settingsState(port, session);
     assert.deepEqual(state.roleIds.admin, [KEPT_ROLE]);
-    assert.equal(state.hostedBotOAuthClientId, "222222222222222222");
-  } finally {
-    await stopProcess(console_.child);
-    rmSync(tempDir, { recursive: true, force: true });
-  }
-});
-
-test("a client secret saved in Settings survives a restart with the older environment", async () => {
-  const port = await getFreePort();
-  const tempDir = mkdtempSync(join(tmpdir(), "discord-saved-secret-"));
-  const stale = "old-client-secret-from-the-environment";
-  const saved = "new-client-secret-saved-in-settings";
-  writeSaved(tempDir, [`DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET=${stale}`]);
-  const console_ = startConsole(port, tempDir, { DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: stale });
-  try {
-    await waitForHealth(port);
-    const session = await login(port);
-    assert.equal((await post(port, session, "/api/settings/discord-bot/oauth-secret", { secret: saved })).status, 200);
-    assert.ok(!readFileSync(join(tempDir, ".env"), "utf8").includes(stale), "the replaced secret must leave .env");
-    const env = { DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: stale };
-    applySavedDiscordSettings(tempDir, env);
-    assert.equal(env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET, saved);
+    assert.deepEqual(state.roleIds.player, ["222222222222222222"]);
   } finally {
     await stopProcess(console_.child);
     rmSync(tempDir, { recursive: true, force: true });

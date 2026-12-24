@@ -259,7 +259,6 @@ export class TaskManager {
       hostUid,
       hostGid,
       dockerSocketGid: process.env.DOCKER_SOCKET_GID || detectDockerSocketGid(),
-      extraEnv: hostedBotSecretEnv(),
       command: "runtime/scripts/dune console reload"
     }), this.config.repoRoot);
 
@@ -284,8 +283,7 @@ export class TaskManager {
     const extraEnv = [
       `DUNE_SELF_UPDATE_RUN_ID=${task.id}`,
       `DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=${boundedBuildTimeoutSeconds(process.env.DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS)}`,
-      ...(process.env.DUNE_SELF_UPDATE_TOKEN ? ["DUNE_SELF_UPDATE_TOKEN"] : []),
-      ...hostedBotSecretEnv()
+      ...(process.env.DUNE_SELF_UPDATE_TOKEN ? ["DUNE_SELF_UPDATE_TOKEN"] : [])
     ];
     const logFile = "runtime/generated/web-self-update.log";
     // The "Starting" and "finished" lines must share one timestamp
@@ -466,13 +464,6 @@ function updateCheckFailureMessage(error) {
 function itemGrantTaskWarning(operation, result) {
   if (operation !== "adminGiveItem" && operation !== "adminGiveItemId") return "";
   return liveItemGrantWarning(result);
-}
-
-// For helpers that recreate the Console: they cannot decrypt a migrated secret
-// themselves. Name only: Docker copies the value from this process's
-// environment, so it never appears in the argument list.
-export function hostedBotSecretEnv() {
-  return process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET ? ["DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET"] : [];
 }
 
 export function buildSelfUpdateHelperDockerArgs({

@@ -242,14 +242,11 @@ export const ROUTE_ACTIONS = {
   "POST /api/settings/experimental-tanks":     "settings:write",
   // --- Discord Bot Adapter Settings ---
   // The state this route returns includes the role IDs mapped to each tier, the
-  // token status and the hosted bot connection details, so it is read by the
+  // token status and the access settings, so it is read by the
   // owner only: its own action under settings:*, which every tier below owner
   // is denied and no API key can reach. The routes below that change this
   // feature's state are owner-only for the same reason.
   "GET /api/settings/discord-bot":              "settings:discord-bot-read",
-  // The wizard's early choice-persist: no restart, so the same action as
-  // enable/role-ids (owner-only, see the GET route's comment above).
-  "POST /api/settings/discord-bot/choice":      "updates:apply",
   "POST /api/settings/discord-bot/enable":      "updates:apply",
   "POST /api/settings/discord-bot/role-ids":    "updates:apply",
   "POST /api/settings/discord-bot/regenerate-token": "settings:discord-bot-regenerate-token",
@@ -262,45 +259,6 @@ export const ROUTE_ACTIONS = {
   // (it falls under the settings:* Deny for admin in policy.js, so no new
   // policy entry is needed).
   "POST /api/settings/discord-bot/disable":     "settings:discord-bot-disable",
-  // The hosted-bot connection's own, independent Discord Application config;
-  // see server.js's comment on these 2 routes for why it is separate from
-  // Settings -> Discord OAuth. These two routes replace the hosted-bot
-  // Discord Application's Client ID/Secret/Redirect URI, a credential
-  // replacement like regenerate-token, disable and /register, so each has its
-  // own owner-only settings:* action. Under updates:apply an admin could
-  // substitute their own Discord Application and an attacker-controlled
-  // redirectUri, then harvest the owner's Discord identity and access token
-  // the next time the owner completed the hijacked OAuth consent flow.
-  "POST /api/settings/discord-bot/oauth-config": "settings:discord-bot-oauth-config",
-  "POST /api/settings/discord-bot/oauth-secret": "settings:discord-bot-oauth-secret",
-
-  // --- Hosted Bot Registration ---
-  // Only the owner can complete the downstream /register call this OAuth
-  // round trip exists for. Letting a non-owner admin start it would only let
-  // them hold a live Discord access token in the pending-registration store,
-  // so it is owner-only, like /register itself.
-  "GET /api/integrations/discord/hosted-bot/oauth/start":    "settings:discord-bot-hosted-oauth",
-  "GET /api/integrations/discord/hosted-bot/oauth/callback": "settings:discord-bot-hosted-oauth",
-  // register has its own owner-only action: this route forwards a live
-  // external OAuth credential and the local adapter secret across an
-  // organizational trust boundary, at least as sensitive as
-  // settings:discord-bot-regenerate-token (also owner-only via the settings:*
-  // Deny wildcard).
-  "POST /api/integrations/discord/hosted-bot/register":      "settings:discord-bot-hosted-register",
-
-  // The fully-automated auto-invite flow has the same owner-only trust tier as
-  // the hosted-bot routes above: it mints and uses the same adapter token and
-  // forwards it across the same organizational trust boundary. It reuses
-  // settings:discord-bot-hosted-oauth, since these are steps of the same "start
-  // a Discord round trip for the hosted bot connection" capability.
-  "POST /api/integrations/discord/hosted-bot/auto-invite/start":    "settings:discord-bot-hosted-oauth",
-  "GET /api/integrations/discord/hosted-bot/auto-invite/complete":  "settings:discord-bot-hosted-oauth",
-  // The completion-signal poll: the same trust tier as the two routes above,
-  // since it reads the status of this same in-flight connection.
-  "GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status": "settings:discord-bot-hosted-oauth",
-  // Ends an attempt the page saw end without an answer (a closed popup, a wait
-  // that ran out): the same trust tier, since it replaces the same token.
-  "POST /api/integrations/discord/hosted-bot/auto-invite/abandon": "settings:discord-bot-hosted-oauth",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",
   "DELETE /api/i18n/key":                      "settings:write",
