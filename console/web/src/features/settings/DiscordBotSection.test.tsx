@@ -48,6 +48,14 @@ describe("DiscordBotSection", () => {
     expect(screen.queryByRole("heading", { name: "Access Roles" })).toBeNull();
   });
 
+  it("ignores a draft saved by the older three-step wizard", async () => {
+    window.localStorage.setItem("dune-console:bot-setup-draft", JSON.stringify({ step: 2, choice: "self-hosted", player: "222222222222222222", moderator: "", admin: "" }));
+    mockApi.mockResolvedValue({ enabled: false, roleIds: EMPTY_ROLES, tokenConfigured: false } as never);
+    render(<DiscordBotSection />);
+    expect(await screen.findByRole("heading", { name: "Access Roles" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Player Role ID/i)).toHaveValue("");
+  });
+
   it("ignores malformed saved setup data", async () => {
     window.localStorage.setItem("dune-console:bot-setup-draft", JSON.stringify({ step: 2, player: { invalid: true } }));
     mockApi.mockResolvedValue({ enabled: false, roleIds: EMPTY_ROLES, tokenConfigured: false } as never);

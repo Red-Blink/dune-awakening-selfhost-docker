@@ -45,7 +45,7 @@ import { secondFactorFailureMessage, secondFactorFailureReason, secondFactorOper
 import { createFaultThrottle, newReferenceCode, oauthErrorReason, safeLogText, SIGNED_OUT_PAGES, renderSignInErrorPage, rememberReference, recentReferences } from "./auth/signedOutNotice.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, oauthInteractiveCookie, clearOAuthInteractiveCookie, startPromptFor, constantTimeStringEqual, oauthCallbackFailure, setupIdentityExpired } from "./integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, oauthInteractiveCookie, clearOAuthInteractiveCookie, startPromptFor, oauthCallbackFailure, setupIdentityExpired } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";

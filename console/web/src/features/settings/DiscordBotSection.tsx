@@ -16,7 +16,8 @@ function DiscordBotSectionContent() {
   const [setupDraft] = useState(() => {
     try {
       const draft = JSON.parse(window.localStorage.getItem("dune-console:bot-setup-draft") || "null");
-      if (!draft || ![1, 2].includes(draft.step)) return null;
+      // A draft with a "choice" key was saved by the older three-step wizard, whose steps do not match these.
+      if (!draft || "choice" in draft || ![1, 2].includes(draft.step)) return null;
       if (![draft.player, draft.moderator, draft.admin].every(value => typeof value === "string" && value.length < 4096 && /^[\d,\s]*$/.test(value))) return null;
       return draft as { step: WizardStep; player: string; moderator: string; admin: string };
     }
