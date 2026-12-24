@@ -262,6 +262,22 @@ export function loadConfig() {
   // the boot-time warning below (env-var secrets are visible via
   // `ps`/`/proc/<pid>/environ`; `_FILE`/runtime/secrets/ is preferred).
   const discordBotHandoffSecretEnvManaged = Boolean(process.env.DISCORD_BOT_HANDOFF_SECRET);
+  // NOT an EnvManaged flag, deliberately -- reverted after a same-day self
+  // review found it was actively wrong for this specific secret, unlike its
+  // two siblings above. runtime/scripts/lib/console-secrets-env.sh's
+  // export_discord_hosted_bot_oauth_client_secret() re-exports THIS SECRET'S
+  // OWN FILE (the one POST /api/settings/discord-bot/oauth-secret writes) as
+  // this exact env var on every console restart/recreate -- the documented,
+  // sole intended path for this secret, unlike DISCORD_OAUTH_CLIENT_SECRET
+  // which genuinely supports direct .env configuration as a first-class
+  // alternative to the UI. An EnvManaged flag here can't tell "operator set a
+  // real env var" apart from "the shell auto-exported the file I'm trying to
+  // rotate right now" -- it would self-lock the Settings UI's rotate route
+  // permanently 400 after the very first successful UI-driven configuration,
+  // which is worse than the silent-no-op bug it was meant to fix (that bug
+  // requires an operator to bypass the UI and set the env var directly, a
+  // much rarer path for a secret this deployment model doesn't otherwise
+  // support setting that way).
   const oauthHomeGuildId = /^\d{17,19}$/.test(process.env.DISCORD_HOME_GUILD_ID || "") ? process.env.DISCORD_HOME_GUILD_ID : "";
   // "Disable Discord sign-in" writes .env, but a container that is only
   // restarted (not recreated) keeps the environment it was created with. Either
@@ -385,6 +401,42 @@ export function loadConfig() {
     discordOAuthClientId: process.env.DISCORD_OAUTH_CLIENT_ID || "",
     discordOAuthClientSecret: readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")),
     discordOAuthRedirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || "",
+    // "Connect to hosted bot" does not reuse
+    // discordOAuthClientId/discordOAuthClientSecret above (the
+    // console-sign-in app). Console sign-in and the hosted-bot connection
+    // are unrelated capabilities and must each work without the other
+    // configured at all. These are a fully independent Discord Application's
+    // credentials -- an operator can configure hosted-bot-connect without
+    // ever touching console sign-in, and vice versa. Same
+    // readInlineOrFile()/secrets-file convention as the sign-in secret
+    // above, just its own file so the two secrets are never conflated.
+    discordHostedBotOAuthClientId: process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID || "",
+    discordHostedBotOAuthClientSecret: readInlineOrFile(process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-hosted-bot-oauth-client-secret.txt")),
+    discordHostedBotOAuthRedirectUri: process.env.DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI || "",
+    // The hosted bot service's endpoints. An operator who uses a hosted bot
+    // service sets these five values (the register URL, the auto-invite start
+    // URL, the confirmation-status URL, the Discord redirect URI and the
+    // Discord Application ID); there is no built-in default, so a console
+    // that leaves them empty refuses the hosted-bot routes cleanly (see
+    // hostedServiceConfigured() in integrations/discord/autoInvite.js).
+    // Tests point them at a local fake listener.
+    // Console-registration endpoint (the direct registration call).
+    mentatBackendRegisterUrl: process.env.MENTAT_BACKEND_REGISTER_URL || "",
+    // The auto-invite flow's start endpoint. It is a separate value from the
+    // register URL above because this flow calls the service's proxy, which
+    // attaches its own hop-auth header, so the console never needs to hold the
+    // proxy's shared secret.
+    mentatLinkAutoInviteStartUrl: process.env.MENTAT_LINK_AUTO_INVITE_START_URL || "",
+    // The completion-signal poll target (same proxy and same reasoning as the
+    // start endpoint above).
+    mentatLinkConfirmationStatusUrl: process.env.MENTAT_LINK_CONFIRMATION_STATUS_URL || "",
+    // The redirect_uri embedded in the Discord authorize URL this flow builds
+    // (the hosted service's own callback route).
+    autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "",
+    // The Discord Application ID the one-click consent screen
+    // (autoInvite.js's buildAutoInviteAuthorizeUrl()) authorizes against: the
+    // application of the hosted bot the operator chose to use.
+    autoInviteDiscordClientId: process.env.AUTO_INVITE_DISCORD_CLIENT_ID || "",
     discordOAuthApiBaseUrl: process.env.DISCORD_OAUTH_BASE_URL || "https://discord.com/api/v10",
     discordOAuthAllowOwnerBootstrap: process.env.DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP === "1",
     discordOAuthOwnerAllowlist: String(process.env.DISCORD_OAUTH_OWNER_ALLOWLIST || "").split(",").map((item) => item.trim()).filter((item) => /^\d{17,19}$/.test(item)),

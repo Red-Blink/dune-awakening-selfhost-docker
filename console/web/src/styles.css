@@ -8717,7 +8717,7 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .settings-account-group .bot-hosting-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings-account-group .bot-hosting-options > button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; width: auto; padding: 8px 12px; font-size: 13px; }
 .settings-account-group .bot-hosting-options > button > svg { flex: 0 0 16px; margin: 0; }
-.settings-wizard-progress { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); list-style: none; padding: 0; margin: 0; gap: 6px; }
+.settings-wizard-progress { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; padding: 0; margin: 0; gap: 6px; }
 .settings-wizard-progress > li { display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 2px solid var(--border-strong); font-size: 12px; color: var(--muted); min-width: 0; }
 .settings-wizard-progress > li > span { display: grid; place-items: center; flex: 0 0 20px; height: 20px; border: 1px solid var(--border-strong); border-radius: 50%; font-size: 11px; }
 .settings-wizard-progress > li[aria-current="step"] { border-color: #c6a56e; color: #d4b57e; }

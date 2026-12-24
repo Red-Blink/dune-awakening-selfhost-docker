@@ -16,7 +16,30 @@ The actual network Discord client is still deferred. Use the smoke runner to val
 
 ### Production Discord Adapter Setup
 
-**As of this version, the Discord adapter token and settings can be generated and managed from the console's Settings → Discord Bot section.** This replaces the previous fully-manual `.env`-edit-and-container-recreate process for a bot you run yourself. The manual steps documented below remain available as a fallback for troubleshooting or if the UI path is unavailable.
+**As of this version, the Discord adapter token and settings can be generated and managed from the console's Settings → Discord Bot section.** This replaces the previous fully-manual `.env`-edit-and-container-recreate process for both hosted and self-hosted bot deployments. The manual steps documented below remain available as a fallback for troubleshooting or if the UI path is unavailable.
+
+## Connecting to a Hosted Bot Service
+
+**The hosted path is not verified end to end.** The hosted bot service cannot yet confirm to the Console that a disconnect, a revoked access or a role change has taken effect on its side. The Console therefore shows what is active on this Console ("Active on this console") and never says the hosted service has confirmed it; the hosted setup shows a "Not verified end to end" notice. The self-hosted path is not affected.
+
+**The primary path is a single "Add & Connect Bot" button** in **Settings → Discord Bot**, wizard step 1 (or the equivalent action in the enabled-management view once the adapter is already configured). Click it, approve the single Discord consent screen (bot install + ownership verification in one screen), and the console handles the rest — no Discord Application of your own to create or configure. This flow needs a hosted bot service: the console has no built-in default, so an operator who uses one sets its endpoints and Discord Application ID in `.env` (`MENTAT_BACKEND_REGISTER_URL`, `MENTAT_LINK_AUTO_INVITE_START_URL`, `MENTAT_LINK_CONFIRMATION_STATUS_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI`, `AUTO_INVITE_DISCORD_CLIENT_ID`). While they are empty the wizard says "The hosted bot service is not configured on this console." and the hosted routes answer 503; the self-hosted bot choice is not affected.
+
+### Advanced: using your own Discord Application (fallback, not required)
+
+The console also offers a manual flow with your own Discord Application, reachable via an **"Advanced: use my own Discord Application instead"** disclosure on the same screen. Unlike the auto-invite flow above, this path requires you to register and configure your own Discord Application, **fully independent of the one used for console sign-in** (Settings → Discord OAuth) — the two must be separate applications. This flow:
+
+1. Requires its own Discord Application's Client ID + Client Secret, entered via Settings → Discord Bot's own OAuth config fields — **not** `DISCORD_OAUTH_CLIENT_ID`/`DISCORD_OAUTH_CLIENT_SECRET` (console sign-in's own credentials)
+2. Initiates a separate Discord OAuth round-trip using those independent credentials
+3. Lets you select a Discord guild you own
+4. Registers that guild with the hosted Mentat bot automatically in-console
+
+**One-time setup requirement for this fallback path:** register a redirect URI on **your own, independent** Discord Application:
+
+1. Go to your Discord Developer Portal, on the independent application you created for this purpose (not the one used for console sign-in)
+2. Add a redirect URI: `https://<your-console-domain>/api/integrations/discord/hosted-bot/oauth/callback`
+3. Enter that same value in Settings → Discord Bot's Redirect URI field (pre-filled from this console's own address by default — only change it if this console is reachable at a different public address, e.g. behind a reverse proxy)
+
+The hosted bot's setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide.
 
 ## Prerequisites
 

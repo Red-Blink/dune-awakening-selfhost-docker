@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 // The .env keys the Settings -> Discord Bot routes write, and so reload.
@@ -24,10 +24,33 @@ export const MANAGED_ENV_KEYS = Object.freeze({
   directToken: "DUNE_DISCORD_ADAPTER_TOKEN",
   player: "DISCORD_PLAYER_ROLE_IDS",
   moderator: "DISCORD_MODERATOR_ROLE_IDS",
-  admin: "DISCORD_ADMIN_ROLE_IDS"
+  admin: "DISCORD_ADMIN_ROLE_IDS",
+  // The console's hosted/self-hosted `choice` toggle: the persisted,
+  // server-readable source of truth the hosted-bot /register route gates
+  // against.
+  deploymentChoice: "DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE",
+  // Which guild the hosted-bot /register route last successfully registered,
+  // so the "Connected to hosted bot for {name}" status survives a page reload
+  // (see persistHostedBotConnectedGuild).
+  hostedBotConnectedGuildId: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID",
+  hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME",
+  // "true" from the moment the current token is sent to the hosted bot
+  // service until it is replaced or deleted.
+  hostedBotTokenShared: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED",
+  // "true" when the hosted setup itself turned the adapter on (a connection attempt
+  // found it off). Only then may a failed or abandoned attempt switch it off again:
+  // an adapter that an operator enabled before choosing the hosted bot stays theirs.
+  hostedBotSetupEnabled: "DUNE_DISCORD_HOSTED_BOT_SETUP_ENABLED"
 });
 
-const RELOADED_KEYS = Object.freeze(Object.values(MANAGED_ENV_KEYS));
+export const HOSTED_BOT_CLIENT_SECRET_KEY = "DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET";
+const HOSTED_BOT_CLIENT_SECRET_NAME = "discord-hosted-bot-oauth-client-secret";
+
+const RELOADED_KEYS = Object.freeze([
+  ...Object.values(MANAGED_ENV_KEYS),
+  "DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID",
+  "DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI"
+]);
 
 // Reads .env the way Compose does for the forms found here: optional "export",
 // quoted values, trailing comments, and the last line for a key wins.
@@ -63,10 +86,56 @@ function parseEnvValue(raw) {
   return { value, interpolated: value.includes("$") };
 }
 
+// Once a secret has been moved into the encrypted store, a plaintext file is no
+// longer a source for it (runtime/scripts/lib/secrets.sh applies the same rule).
+// A migration artifact that cannot be inspected (for example EACCES) counts as
+// present, because treating it as absent could write a plaintext copy next to an
+// encrypted one. That case is logged, so the reason is not silent, but only once
+// per process for each path and error code, because this runs on every settings
+// read and would otherwise repeat the same line.
+const warnedUninspectable = new Set();
+
+function hasMigrationArtifacts(repoRoot, name) {
+  return [`runtime/secrets/${name}.enc`, `runtime/generated/.secrets-migrated/${name}.done`].some((path) => {
+    const fullPath = resolve(repoRoot, path);
+    try {
+      lstatSync(fullPath);
+      return true;
+    } catch (error) {
+      if (error.code === "ENOENT") return false;
+      const warnKey = `${fullPath}\0${error.code || error.message}`;
+      if (warnedUninspectable.has(warnKey)) return true;
+      warnedUninspectable.add(warnKey);
+      console.warn(`[config] Could not check whether ${name} has moved to the encrypted store (${error.code || error.message}); treating it as moved.`);
+      return true;
+    }
+  });
+}
+
+// True once the hosted bot client secret lives in the encrypted store. From then
+// on the plaintext file is ignored, so writing a new value to it would be lost.
+export function hostedBotClientSecretMigrated(repoRoot) {
+  return hasMigrationArtifacts(repoRoot, HOSTED_BOT_CLIENT_SECRET_NAME);
+}
+
+function readSavedClientSecret(repoRoot) {
+  if (hasMigrationArtifacts(repoRoot, HOSTED_BOT_CLIENT_SECRET_NAME)) return "";
+  try {
+    return readFileSync(resolve(repoRoot, "runtime/secrets", `${HOSTED_BOT_CLIENT_SECRET_NAME}.txt`), "utf8").trim();
+  } catch (error) {
+    // A missing file just means no secret was saved; anything else is worth saying.
+    if (error.code !== "ENOENT") {
+      console.warn(`[config] The saved hosted bot client secret file could not be read (${error.code || error.message}); no client secret is loaded from it.`);
+    }
+    return "";
+  }
+}
+
 // Copies the saved Discord Bot settings into `env`. Keys .env does not define
-// keep their current value. Returns the names (never the values) of keys whose
-// saved value differed from the one in `env`, and of keys left alone because only
-// Compose can expand them.
+// keep their current value. The hosted bot client secret comes from .env when it
+// is set there, otherwise from the file Settings writes. Returns the names (never
+// the values) of keys whose saved value differed from the one in `env`, and of
+// keys left alone because only Compose can expand them.
 export function applySavedDiscordSettings(repoRoot, env = process.env) {
   const settings = readEnvFileSettings(repoRoot);
   const differing = [];
@@ -88,6 +157,14 @@ export function applySavedDiscordSettings(repoRoot, env = process.env) {
     } else {
       apply(key, saved.value);
     }
+  }
+
+  const inline = settings.get(HOSTED_BOT_CLIENT_SECRET_KEY);
+  if (inline?.interpolated) {
+    unexpanded.push(HOSTED_BOT_CLIENT_SECRET_KEY);
+  } else {
+    const secret = inline?.value || readSavedClientSecret(repoRoot);
+    if (secret) apply(HOSTED_BOT_CLIENT_SECRET_KEY, secret);
   }
 
   return { differing, unexpanded };

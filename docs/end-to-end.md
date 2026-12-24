@@ -356,6 +356,10 @@ The in-game broadcast also needs `DUNE_DISCORD_WRITES_ENABLED`, and on the stock
 `docker-compose.web.yml` that variable is not forwarded to the container, so
 broadcast stays disabled (403 `writes_disabled`) until you forward it on purpose.
 
+### 7.2 Hosted bot (the hosted service runs the bot)
+
+**The hosted path is not verified end to end.** The hosted bot service cannot yet confirm to the Console that a disconnect, a revoked access or a role change has taken effect on its side. The Console therefore shows what is active on this Console ("Active on this console") and never says the hosted service has confirmed it; the hosted setup shows a "Not verified end to end" notice. The self-hosted path is not affected. See the [setup guide](integrations/discord-control-bot/setup-guide.md#connecting-to-a-hosted-bot-service).
+
 ## 8. Commands per tier
 
 The adapter has its own tier table (public, Player, Moderator, Admin, Owner),

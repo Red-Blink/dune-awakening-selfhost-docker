@@ -4,8 +4,8 @@ import { actionForRoute } from "../src/actions.js";
 import { evaluate } from "../src/policy.js";
 
 test("Discord Bot settings routes resolve to the expected actions", () => {
-  // The state read back includes the role IDs of every tier and the token
-  // status, so it has its own owner-only action.
+  // The state read back includes the role IDs of every tier, the token status
+  // and the hosted bot connection, so it has its own owner-only action.
   assert.equal(actionForRoute("/api/settings/discord-bot", "GET"), "settings:discord-bot-read");
   assert.equal(actionForRoute("/api/settings/discord-bot/enable", "POST"), "updates:apply");
   assert.equal(actionForRoute("/api/settings/discord-bot/role-ids", "POST"), "updates:apply");
@@ -16,14 +16,27 @@ test("Discord Bot settings routes resolve to the expected actions", () => {
   // Disable is owner-only, same tier restriction as regenerate-token, via
   // its own distinct action name.
   assert.equal(actionForRoute("/api/settings/discord-bot/disable", "POST"), "settings:discord-bot-disable");
+  // The hosted-bot connection's own, independent Discord Application
+  // config is owner-only, not admin reachable via updates:apply: an admin
+  // substituting these credentials (their own Discord Application + an
+  // attacker-controlled redirectUri) is exactly the class of
+  // credential-replacement action every OTHER route in this flow already
+  // treats as owner-only (regenerate-token, disable, /register) -- the
+  // owner later completing a real Discord consent flow against the hijacked
+  // config would hand their actual Discord identity/access token to
+  // whoever substituted it.
+  assert.equal(actionForRoute("/api/settings/discord-bot/oauth-config", "POST"), "settings:discord-bot-oauth-config");
+  assert.equal(actionForRoute("/api/settings/discord-bot/oauth-secret", "POST"), "settings:discord-bot-oauth-secret");
+  // The wizard's early choice-persist.
+  assert.equal(actionForRoute("/api/settings/discord-bot/choice", "POST"), "updates:apply");
 });
 
 // policy.js's CROWN_JEWEL_DENY_ACTIONS list includes
 // "updates:apply"/"updates:fix"/"updates:repair" as owner-only, explicitly
 // denied to admin -- a deliberate, strict security posture, not something to
 // loosen. Concretely, admin cannot enable the Discord adapter, edit its role
-// IDs or trigger its restart (all three routes resolve to updates:apply per
-// the route-mapping test above) -- only
+// IDs, trigger its restart, or persist the deployment choice (all four
+// routes resolve to updates:apply per the route-mapping test above) -- only
 // owner can perform any write action in this feature, not just the two
 // (regenerate-token, disable) that carry their own owner-only action.
 test("admin cannot enable the Discord adapter (updates:apply is owner-only) and cannot regenerate its token either (settings:* denied)", () => {
@@ -49,4 +62,17 @@ test("owner can do both", () => {
 
 test("owner can disable the Discord adapter", () => {
   assert.equal(evaluate({ tier: "owner" }, "settings:discord-bot-disable"), true);
+});
+
+// Admin must not be able to substitute the hosted-bot Discord Application's
+// Client ID/Secret/Redirect URI -- doing so would enable a hijack +
+// Discord-identity-theft chain.
+test("admin cannot configure the hosted-bot OAuth client (settings:* denied, same as regenerate-token/disable)", () => {
+  assert.equal(evaluate({ tier: "admin" }, "settings:discord-bot-oauth-config"), false);
+  assert.equal(evaluate({ tier: "admin" }, "settings:discord-bot-oauth-secret"), false);
+});
+
+test("owner can configure the hosted-bot OAuth client", () => {
+  assert.equal(evaluate({ tier: "owner" }, "settings:discord-bot-oauth-config"), true);
+  assert.equal(evaluate({ tier: "owner" }, "settings:discord-bot-oauth-secret"), true);
 });

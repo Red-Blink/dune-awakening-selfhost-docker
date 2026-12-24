@@ -1498,6 +1498,21 @@ prepare_web_console_rebuild_env() {
   persist_env_file_value DUNE_HOST_UID "$DUNE_HOST_UID"
   persist_env_file_value DUNE_HOST_GID "$DUNE_HOST_GID"
   restore_local_state_ownership
+  # Besides console.sh's own restart_console(), the self-update apply flow
+  # recreates the web console through rebuild_web_console_now() and
+  # rebuild_web_console_with_helper(). Both call this shared prep function
+  # before they force-recreate it. Without this, an operator who migrated
+  # discord-hosted-bot-oauth-client-secret and ran cleanup-legacy (deleting the
+  # plaintext .txt) would have hosted-bot OAuth silently break on the next
+  # self-update, since the container's env var would go unset and config.js's
+  # readInlineOrFile() falls back to a now-deleted file.
+  # This updater keeps running after it replaces the project files. A release
+  # from before this library does not have it and has nothing to resolve.
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
 }
 
 rebuild_web_console_now() {
@@ -1577,6 +1592,7 @@ rebuild_web_console_with_helper() {
     -e "DUNE_HOST_GID=${DUNE_HOST_GID:-0}" \
     -e "DOCKER_SOCKET_GID=${DOCKER_SOCKET_GID:-0}" \
     -e "DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=$(self_update_build_timeout_seconds)" \
+    -e DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET \
     ${run_id_env[@]+"${run_id_env[@]}"} \
     -w /repo \
     "$helper_image" \

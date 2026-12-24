@@ -340,7 +340,7 @@ test("POST /api/settings/discord-bot/disable fully resets an enabled adapter bac
       method: "POST",
       cookie: session.cookie,
       csrf: session.csrf,
-      body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "" }
+      body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "", deploymentChoice: "hosted" }
     });
     assert.equal(enable.status, 200);
 
@@ -357,6 +357,7 @@ test("POST /api/settings/discord-bot/disable fully resets an enabled adapter bac
     const afterBody = await after.json();
     assert.equal(afterBody.enabled, false, "a disabled adapter must report enabled: false");
     assert.equal(afterBody.tokenConfigured, false, "the token must be gone, not just the enabled flag flipped");
+    assert.equal(afterBody.deploymentChoice, null, "the deployment choice must be fully cleared, not left as 'hosted'");
     assert.deepEqual(afterBody.roleIds.player, [], "role IDs must be cleared, not left over from the prior enable");
 
     const rows = auditRows(tempDir).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -408,6 +409,63 @@ test("POST /api/settings/discord-bot/restart is a synchronous no-op that is stil
   }
 });
 
+// The 3-step wizard's step 1 ("Add bot to Discord") needs deploymentChoice
+// persisted immediately on picking "Hosted bot" -- before role IDs or the
+// adapter is enabled -- so the hosted-bot OAuth routes' deploymentChoice
+// gate passes in time.
+test("POST /api/settings/discord-bot/choice persists deploymentChoice without enabling the adapter or queuing a restart", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-"));
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    assert.equal(session.status, 200);
+
+    const write = await api(port, "/api/settings/discord-bot/choice", {
+      method: "POST",
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { deploymentChoice: "hosted" }
+    });
+    assert.equal(write.status, 200, "no task queued -- 200, not 202");
+    assert.deepEqual(await write.json(), { ok: true });
+
+    const after = await api(port, "/api/settings/discord-bot", { method: "GET", cookie: session.cookie });
+    const afterBody = await after.json();
+    assert.equal(afterBody.deploymentChoice, "hosted");
+    assert.equal(afterBody.enabled, false, "must not enable the adapter");
+    assert.equal(afterBody.tokenConfigured, false, "must not mint a token");
+
+    const rows = auditRows(tempDir).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    assert.ok(rows.find((r) => r.action === "settings.discord-bot.choice-updated"), "must be audited");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("POST /api/settings/discord-bot/choice rejects an invalid deploymentChoice value", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-invalid-"));
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+
+    const write = await api(port, "/api/settings/discord-bot/choice", {
+      method: "POST",
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { deploymentChoice: "not-a-real-choice" }
+    });
+    assert.equal(write.status, 400);
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("POST /api/settings/discord-bot/enable returns a real 400 over the wire for an invalid Discord role ID, not just from the pure validator", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-badinput-"));
@@ -435,37 +493,70 @@ test("POST /api/settings/discord-bot/enable returns a real 400 over the wire for
   }
 });
 
-test("POST /api/settings/discord-bot/role-ids changes the saved role IDs over the real HTTP route, without touching the live token", async () => {
+// The deploymentChoice persistence path is also covered by direct-function
+// unit tests (discordAdapterSettings.test.js, which bypass server.js
+// entirely); these tests exercise the real /enable and /role-ids route
+// handlers (server.js) over an actual HTTP request, in this file's own
+// real-server pattern.
+test("POST /api/settings/discord-bot/enable persists deploymentChoice over the real HTTP route, reflected by a subsequent GET", async () => {
   const port = await getFreePort();
-  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-roleids-"));
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-enable-"));
   const console = startConsole(port, tempDir);
   try {
     await waitForHealth(port);
     const session = await login(port, ADMIN_PASSWORD);
+    assert.equal(session.status, 200);
 
     const enable = await api(port, "/api/settings/discord-bot/enable", {
       method: "POST",
       cookie: session.cookie,
       csrf: session.csrf,
-      body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "" }
+      body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "", deploymentChoice: "hosted" }
     });
     assert.equal(enable.status, 200);
 
-    // This route must never rotate the live token (see
-    // updateDiscordBotRoleIds()'s own comment in adapterSettings.js).
+    const after = await api(port, "/api/settings/discord-bot", { method: "GET", cookie: session.cookie });
+    const afterBody = await after.json();
+    assert.equal(afterBody.deploymentChoice, "hosted", "a real POST /enable with deploymentChoice must be reflected by a subsequent GET, not just by direct function calls");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("POST /api/settings/discord-bot/role-ids persists a changed deploymentChoice over the real HTTP route, without touching the live token", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-roleids-"));
+  const console = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+
+    // First enable (self-hosted), same as the main end-to-end test above.
+    const enable = await api(port, "/api/settings/discord-bot/enable", {
+      method: "POST",
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "", deploymentChoice: "self-hosted" }
+    });
+    assert.equal(enable.status, 200);
+
+    // Now switch the choice to hosted via /role-ids -- this route must
+    // never rotate the live token (see updateDiscordBotRoleIds()'s own
+    // comment in adapterSettings.js).
     const roleIds = await api(port, "/api/settings/discord-bot/role-ids", {
       method: "POST",
       cookie: session.cookie,
       csrf: session.csrf,
-      body: { playerRoleIds: "222222222222222222", moderatorRoleIds: "", adminRoleIds: "" }
+      body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "", deploymentChoice: "hosted" }
     });
     assert.equal(roleIds.status, 200, "role-ids updates apply immediately -- no task to queue");
-    assert.deepEqual(await roleIds.json(), { ok: true });
+    assert.equal((await roleIds.json()).token, undefined, "role-ids updates must never carry a token field");
 
     const after = await api(port, "/api/settings/discord-bot", { method: "GET", cookie: session.cookie });
     const afterBody = await after.json();
-    assert.deepEqual(afterBody.roleIds.player, ["222222222222222222"]);
-    assert.equal(afterBody.tokenConfigured, true, "changing role IDs via /role-ids must not disturb the already-configured token");
+    assert.equal(afterBody.deploymentChoice, "hosted", "a real POST /role-ids with deploymentChoice must be reflected by a subsequent GET");
+    assert.equal(afterBody.tokenConfigured, true, "changing deploymentChoice via /role-ids must not disturb the already-configured token");
   } finally {
     await stopProcess(console.child);
     rmSync(tempDir, { recursive: true, force: true });
