@@ -1657,6 +1657,8 @@ The `player` field on `inventory`, `storage`, `find` and `inventory-search` look
 
 ### Hosted Bot Registration
 
+**The hosted path is not verified end to end.** The hosted bot service cannot yet confirm to the Console that a disconnect, a revoked access or a role change has taken effect on its side. The Console therefore shows what is active on this Console ("Active on this console") and never says the hosted service has confirmed it; the hosted setup shows a "Not verified end to end" notice. The self-hosted path is not affected.
+
 | Method | Route | Description | IAM Action | Tier |
 |--------|-------|-------------|-----------|------|
 | GET | `/api/integrations/discord/hosted-bot/oauth/start` | Begin hosted bot registration OAuth flow (Discord login) | `settings:discord-bot-hosted-oauth` | owner |

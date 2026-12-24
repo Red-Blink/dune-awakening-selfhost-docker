@@ -1136,6 +1136,12 @@ function DiscordBotSectionContent() {
   // console has none, the hosted actions would only be refused, so they are
   // replaced by a plain note (the self-hosted choice is not affected).
   const hostedServiceMissing = state?.hostedServiceConfigured === false;
+  // The hosted service cannot yet confirm to this console that a connection was removed, that
+  // access was revoked or that a role change reached it. This console therefore only says what is
+  // active HERE, and says plainly that the rest is not verified. Shown wherever the hosted path is.
+  const hostedNotVerifiedNotice = hostedServiceMissing ? null : (
+    <p className="muted settings-hosted-not-verified" role="note"><strong>Not verified end to end.</strong> The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.</p>
+  );
 
   function renderAutoInviteConnection() {
     if (hostedServiceMissing) {
@@ -1231,7 +1237,7 @@ function DiscordBotSectionContent() {
             {botInviteWindowClosed && <p className="muted" role="status">Welcome back. Click Authorize once you've invited the bot.</p>}
           </div>
         )}
-        {connectedGuildName && <p>Connected to hosted bot for {connectedGuildName}.</p>}
+        {connectedGuildName && <p>Active on this console for hosted bot server {connectedGuildName}. Not confirmed by the hosted bot service.</p>}
         {ownedGuilds && (
           <div className="settings-hosted-guild-picker">
             <p>Which server is this for?</p>
@@ -1316,6 +1322,7 @@ function DiscordBotSectionContent() {
               <button type="button" onClick={() => { updateChoice(null); setWizardStep(1); }}>Change</button>
             </p>
           )}
+          {choice === "hosted" && hostedNotVerifiedNotice}
 
           {/* Wizard steps: 1) add bot to Discord, 2) configure roles,
               3) restart. Step 1's own content depends on `choice`, not just
@@ -1343,7 +1350,7 @@ function DiscordBotSectionContent() {
                       connected (e.g. via the advanced flow, then "Change"
                       back to step 1). Same reasoning as the enabled-phase
                       management view below. */}
-                  {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is already connected: <strong>{connectedGuildName}</strong>.</p> : renderAutoInviteConnection()}
+                  {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is active on this console: <strong>{connectedGuildName}</strong>. Not confirmed by the hosted bot service.</p> : renderAutoInviteConnection()}
                   {/* The manual registration flow (own independent Discord
                       Application) stays reachable here as an opt-in
                       fallback, not the default, since most operators never
@@ -1477,6 +1484,7 @@ function DiscordBotSectionContent() {
             <PermissionGate action="settings:discord-bot-disable"><button className="danger" disabled={submitting || autoInvitePending} onClick={() => { void handleDisable(); }}>Disable Bot</button></PermissionGate>
           </div>
           {rolesSaved && <p className="muted" role="status">Roles saved.</p>}
+          {choice === "hosted" && hostedNotVerifiedNotice}
           {choice === "hosted" && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}
           {choice === "hosted" && (
@@ -1487,7 +1495,7 @@ function DiscordBotSectionContent() {
                   unconditional CTA would be misleading, suggesting nothing
                   is connected, with the real "Connected to X" status
                   hidden behind the collapsed Advanced disclosure. */}
-              {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is already connected: <strong>{connectedGuildName}</strong>.</p> : renderAutoInviteConnection()}
+              {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is active on this console: <strong>{connectedGuildName}</strong>. Not confirmed by the hosted bot service.</p> : renderAutoInviteConnection()}
               {!hostedServiceMissing && (
               <details className="settings-hosted-bot-advanced">
                 <summary>Manual Connection</summary>
