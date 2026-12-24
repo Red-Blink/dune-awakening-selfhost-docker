@@ -265,14 +265,14 @@ describe("DiscordBotSection", () => {
       } as never);
     mockPost.mockResolvedValue({ ok: true, token: "new-token-value" } as never);
     render(<DiscordBotSection />);
-    await screen.findByText(/Connected to hosted bot for My Test Guild/i);
+    await screen.findByText(/Active on this console for hosted bot server My Test Guild/i);
     expect(screen.queryByRole("button", { name: /Authorize/i })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Regenerate Token/i }));
     await screen.findByText(/cannot be undone/i);
     fireEvent.click(screen.getByRole("button", { name: /Regenerate$/i }));
 
-    await waitFor(() => expect(screen.queryByText(/Connected to hosted bot for My Test Guild/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Active on this console for hosted bot server My Test Guild/i)).toBeNull());
     expect(screen.getByRole("button", { name: /Authorize/i })).toBeInTheDocument();
   });
 
@@ -596,7 +596,7 @@ describe("DiscordBotSection", () => {
       "/api/integrations/discord/hosted-bot/register",
       expect.objectContaining({ guildId: "111111111111111111", guildName: "My Test Guild" })
     ));
-    await screen.findByText(/Connected to hosted bot for My Test Guild/i);
+    await screen.findByText(/Active on this console for hosted bot server My Test Guild/i);
   });
 
   // The "Connected" status must be real across a page reload, not just
@@ -616,7 +616,7 @@ describe("DiscordBotSection", () => {
       hostedBotConnectedGuildName: "My Test Guild"
     } as never);
     render(<DiscordBotSection />);
-    await screen.findByText(/Connected to hosted bot for My Test Guild/i);
+    await screen.findByText(/Active on this console for hosted bot server My Test Guild/i);
     expect(screen.queryByRole("button", { name: /Authorize/i })).toBeNull();
   });
 
@@ -1146,7 +1146,7 @@ describe("DiscordBotSection", () => {
       // Still on step 1 -- confirmed, but auto-advance was skipped because
       // the operator has the Advanced fallback open.
       expect(screen.getByText(/Add bot to Discord/i)).toBeInTheDocument();
-      expect(screen.getByText(/This server is already connected:/i)).toBeInTheDocument();
+      expect(screen.getByText(/This server is active on this console:/i)).toBeInTheDocument();
       expect(screen.getAllByText("Fleetyard").length).toBeGreaterThan(0);
     });
 
@@ -1553,7 +1553,7 @@ describe("DiscordBotSection", () => {
       fireEvent.click(screen.getByText("My Test Guild"));
       fireEvent.click(screen.getByRole("button", { name: /^Register$/i }));
 
-      await screen.findByText(/This server is already connected:/i);
+      await screen.findByText(/This server is active on this console:/i);
       expect(screen.queryByRole("button", { name: /^Connect Bot$/i })).toBeNull();
     });
 
@@ -1657,7 +1657,7 @@ describe("DiscordBotSection", () => {
 
     fireEvent.click(screen.getByText("My Test Guild"));
     fireEvent.click(screen.getByRole("button", { name: /^Register$/i }));
-    await screen.findByText(/Connected to hosted bot for My Test Guild/i);
+    await screen.findByText(/Active on this console for hosted bot server My Test Guild/i);
 
     const continueButton = screen.getByRole("button", { name: /^Continue$/i });
     // Continue also requires an explicit "I've invited the bot"
@@ -1921,5 +1921,68 @@ describe("DiscordBotSection", () => {
       const pill = await screen.findByText("Enabled");
       expect(pill).toHaveClass("badge", "badge-pass");
     });
+  });
+});
+
+// Hosted bot path: the hosted service cannot yet confirm an unregister, a revocation or a role sync, so
+// this console may only say what is active HERE, and must say plainly that the rest is not verified.
+describe("DiscordBotSection hosted path is not verified end to end", () => {
+  const NOT_VERIFIED = /Not verified end to end\./;
+  const roles = { player: [], moderator: [], admin: [] };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it("wizard step 1 on the hosted path shows the notice", async () => {
+    mockApi.mockResolvedValue({ enabled: false, roleIds: roles, tokenConfigured: false, deploymentChoice: "hosted", hostedServiceConfigured: true } as never);
+    render(<DiscordBotSection />);
+    await screen.findByText(/Add bot to Discord/i);
+    expect(screen.getByText(NOT_VERIFIED)).toBeInTheDocument();
+    expect(screen.getByText(/cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there/i)).toBeInTheDocument();
+  });
+
+  it("the enabled hosted view shows the notice and calls the connection active here, never connected or confirmed", async () => {
+    mockApi.mockResolvedValue({
+      enabled: true, roleIds: roles, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true,
+      hostedBotConnectedGuildId: "111111111111111111", hostedBotConnectedGuildName: "My Test Guild"
+    } as never);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText(/This server is active on this console:/i);
+    expect(screen.getByText(NOT_VERIFIED)).toBeInTheDocument();
+    expect(screen.getByText(/Not confirmed by the hosted bot service\./)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/already connected|Connected to hosted bot/i);
+  });
+
+  it("the manual connection also says active on this console, not confirmed", async () => {
+    mockApi.mockResolvedValue({
+      enabled: true, roleIds: roles, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true,
+      hostedBotConnectedGuildId: "111111111111111111", hostedBotConnectedGuildName: "My Test Guild"
+    } as never);
+    render(<DiscordBotSection />);
+    await screen.findByText(/This server is active on this console:/i);
+    fireEvent.click(screen.getByText("Manual Connection"));
+    expect(screen.getByText(/Active on this console for hosted bot server My Test Guild\. Not confirmed by the hosted bot service\./)).toBeInTheDocument();
+  });
+
+  it("the self-hosted path never shows the hosted notice", async () => {
+    mockApi.mockResolvedValue({ enabled: true, roleIds: roles, tokenConfigured: true, deploymentChoice: "self-hosted", hostedServiceConfigured: true } as never);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText("Enabled");
+    expect(container.textContent).not.toMatch(/Not verified end to end|hosted bot service/i);
+  });
+
+  it("with no hosted service configured there is no hosted notice to show", async () => {
+    mockApi.mockResolvedValue({ enabled: false, roleIds: roles, tokenConfigured: false, deploymentChoice: "hosted", hostedServiceConfigured: false } as never);
+    render(<DiscordBotSection />);
+    await screen.findByText(/The hosted bot service is not configured on this console/i);
+    expect(screen.queryByText(NOT_VERIFIED)).toBeNull();
   });
 });
