@@ -152,56 +152,6 @@ services:
       DUNE_DISCORD_ADAPTER_TOKEN: "${DUNE_DISCORD_ADAPTER_TOKEN:-}"
       DUNE_BOT_API_TOKEN_FILE: "${DUNE_BOT_API_TOKEN_FILE:-}"
       DUNE_DISCORD_ADAPTER_TOKEN_FILE: "${DUNE_DISCORD_ADAPTER_TOKEN_FILE:-}"
-      # Hosted-bot console-initiated OAuth registration settings. Every value
-      # in this allowlist has to be passed through explicitly (see the
-      # CONSOLE_TOTP_ENABLED comment above), or it reads as unset inside any
-      # docker-compose deployment whatever .env says: /oauth/start's
-      # deploymentChoice gate would fail closed permanently, the hosted-bot
-      # redirect URI (no secrets-file fallback, unlike
-      # DISCORD_OAUTH_CLIENT_SECRET, so it is env-only) would never reach
-      # buildAuthorizeUrl(), and a registration's persisted "Connected to
-      # hosted bot for X" status would not survive a container recreate. `:-`
-      # (not `-`) is correct for all 4: unlike DISCORD_PLAYER_ROLE_IDS below,
-      # none of these values distinguish "explicitly cleared to empty" from
-      # "genuinely unset" -- both normalizeDeploymentChoice()
-      # (adapterSettings.js) and readDiscordBotSettingsState()'s `|| null`
-      # reads treat an empty string exactly the same as unset, so there is no
-      # legacy-fallback/revocation-bypass hazard to guard against.
-      DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE: "${DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE:-}"
-      DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID:-}"
-      DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME:-}"
-      DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED: "${DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED:-}"
-      # Redirect URI for the hosted-bot "Advanced: use my own Discord
-      # Application" fallback flow. That Application is FULLY INDEPENDENT of
-      # the one used for console sign-in, not a second redirect URI on it.
-      DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: "${DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI:-}"
-      # The independent Discord Application's Client ID, which config.js reads
-      # (discordHostedBotOAuthClientId). Without this entry
-      # hostedBotOAuthConfigured would stay false (and the whole "Connect to
-      # hosted bot" flow unreachable) in any docker-compose deployment, even
-      # after an operator saves it via Settings -> Discord Bot.
-      DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "${DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID:-}"
-      # The client secret itself needs no entry for a plaintext install:
-      # config.js's readInlineOrFile() reads the bind-mounted
-      # runtime/secrets/discord-hosted-bot-oauth-client-secret.txt file directly
-      # when this env var is unset. The entry exists so
-      # runtime/scripts/console.sh's prepare_discord_hosted_bot_oauth_secret()
-      # (age-secrets wiring) has somewhere to hand off the *decrypted* value
-      # once an operator migrates this secret: the container can never reach
-      # the age identity itself (deliberately outside the repo, never
-      # bind-mounted), so the host decrypts and passes the plaintext value
-      # through here. `:-` (empty string) is correct, not `-`:
-      # readInlineOrFile() treats "" exactly like unset, so an operator who
-      # never configures or never migrates this secret sees no change.
-      DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "${DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET:-}"
-      # The hosted bot service's endpoints and Discord Application ID (config.js
-      # reads them server-side; all five are empty by default). Declared here so
-      # an operator who uses a hosted bot service can set them in .env.
-      MENTAT_BACKEND_REGISTER_URL: "${MENTAT_BACKEND_REGISTER_URL:-}"
-      MENTAT_LINK_AUTO_INVITE_START_URL: "${MENTAT_LINK_AUTO_INVITE_START_URL:-}"
-      MENTAT_LINK_CONFIRMATION_STATUS_URL: "${MENTAT_LINK_CONFIRMATION_STATUS_URL:-}"
-      AUTO_INVITE_DISCORD_REDIRECT_URI: "${AUTO_INVITE_DISCORD_REDIRECT_URI:-}"
-      AUTO_INVITE_DISCORD_CLIENT_ID: "${AUTO_INVITE_DISCORD_CLIENT_ID:-}"
       # A bare map-form interpolated entry here ("${DISCORD_PLAYER_ROLE_IDS:-}")
       # would ALWAYS set this var in the container -- as an empty string when
       # unset in .env, never omitted. process.env.DISCORD_PLAYER_ROLE_IDS would
