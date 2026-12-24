@@ -7659,7 +7659,7 @@
     "Access Roles": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 303,
+        "line": 304,
         "nearby": [
           "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
           "Bot Setup Progress",
@@ -9058,7 +9058,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 356,
+        "line": 357,
         "nearby": [
           "Player Role ID",
           "Moderator Role ID",
@@ -9070,7 +9070,7 @@
     "Admin Role ID (Optional)": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 308,
+        "line": 309,
         "nearby": [
           "Moderator Role ID (Optional)",
           "Discord Role ID",
@@ -12428,7 +12428,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 321,
+        "line": 322,
         "nearby": [
           "Enable",
           "Enable the connection, then copy the token into your bot configuration.",
@@ -14389,7 +14389,7 @@
     "Bot Setup Progress": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 298,
+        "line": 299,
         "nearby": [
           "Copy",
           "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
@@ -17499,7 +17499,7 @@
     "Choose which Discord roles can use bot commands. These fields are optional.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 304,
+        "line": 305,
         "nearby": [
           "Bot Setup Progress",
           "Access Roles",
@@ -19682,7 +19682,7 @@
     "Connect Your Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 365,
+        "line": 366,
         "nearby": [
           "Disable Bot",
           "Roles saved.",
@@ -20168,7 +20168,7 @@
     "Console URL": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 367,
+        "line": 368,
         "nearby": [
           "Connect Your Bot",
           "Use this Console URL and the token above in your bot configuration."
@@ -20460,7 +20460,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 311,
+        "line": 312,
         "nearby": [
           "Admin Role ID (Optional)",
           "Discord Role ID",
@@ -20750,7 +20750,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 289,
+        "line": 290,
         "nearby": [
           "Manage Discord bot commands, notifications and access to in-game data.",
           "New Bot Token",
@@ -20888,7 +20888,7 @@
     "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 291,
+        "line": 292,
         "nearby": [
           "New Bot Token",
           "Copy",
@@ -24485,7 +24485,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 203,
+        "line": 204,
         "nearby": [
           "Disable Bot",
           "This invalidates the current adapter token and clears your saved role mappings. You'll go through setup again to re-enable it. This cannot be undone.",
@@ -24520,7 +24520,7 @@
     "Disable Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 201,
+        "line": 202,
         "nearby": [
           "This takes effect immediately for new bot commands.",
           "Save",
@@ -24530,7 +24530,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 361,
+        "line": 362,
         "nearby": [
           "Save Roles",
           "Regenerate Token",
@@ -25354,7 +25354,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 306,
+        "line": 307,
         "nearby": [
           "Choose which Discord roles can use bot commands. These fields are optional.",
           "Player Role ID (Optional)",
@@ -25363,7 +25363,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 307,
+        "line": 308,
         "nearby": [
           "Moderator Role ID (Optional)",
           "Admin Role ID (Optional)"
@@ -25371,7 +25371,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 308,
+        "line": 309,
         "nearby": [
           "Admin Role ID (Optional)",
           "Continue",
@@ -27367,7 +27367,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 116,
+        "line": 117,
         "nearby": [
           "Enable Bot",
           "This lets the configured Discord roles issue bot commands against this console.",
@@ -27377,7 +27377,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 318,
+        "line": 319,
         "nearby": [
           "Discord Role ID",
           "Continue",
@@ -27444,7 +27444,7 @@
     "Enable Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 114,
+        "line": 115,
         "nearby": [
           "This lets the configured Discord roles issue bot commands against this console.",
           "Enable"
@@ -27452,7 +27452,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 322,
+        "line": 323,
         "nearby": [
           "Enable the connection, then copy the token into your bot configuration.",
           "Back",
@@ -27619,7 +27619,7 @@
     "Enable the connection, then copy the token into your bot configuration.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 319,
+        "line": 320,
         "nearby": [
           "Continue",
           "Enable",
@@ -39581,7 +39581,7 @@
     "Manage Discord bot commands, notifications and access to in-game data.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 266,
+        "line": 267,
         "nearby": [
           "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
           "Regenerate",
@@ -41315,7 +41315,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 355,
+        "line": 356,
         "nearby": [
           "Token",
           "Player Role ID",
@@ -41327,7 +41327,7 @@
     "Moderator Role ID (Optional)": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 307,
+        "line": 308,
         "nearby": [
           "Player Role ID (Optional)",
           "Discord Role ID",
@@ -42119,7 +42119,7 @@
     "New Bot Token": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 287,
+        "line": 288,
         "nearby": [
           "Regenerate",
           "Manage Discord bot commands, notifications and access to in-game data.",
@@ -49260,7 +49260,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 354,
+        "line": 355,
         "nearby": [
           "Retry",
           "Token",
@@ -49272,7 +49272,7 @@
     "Player Role ID (Optional)": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 306,
+        "line": 307,
         "nearby": [
           "Access Roles",
           "Choose which Discord roles can use bot commands. These fields are optional.",
@@ -53459,7 +53459,7 @@
     "Regenerate": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 234,
+        "line": 235,
         "nearby": [
           "Regenerate Discord Bot Token",
           "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
@@ -53471,7 +53471,7 @@
     "Regenerate Discord Bot Token": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 232,
+        "line": 233,
         "nearby": [
           "This invalidates the current adapter token and clears your saved role mappings. You'll go through setup again to re-enable it. This cannot be undone.",
           "Disable",
@@ -53495,7 +53495,7 @@
     "Regenerate Token": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 360,
+        "line": 361,
         "nearby": [
           "Admin Role ID",
           "Save Roles",
@@ -57184,7 +57184,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 336,
+        "line": 337,
         "nearby": [
           "Back",
           "Enable Bot",
@@ -57591,7 +57591,7 @@
     "Roles saved.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 363,
+        "line": 364,
         "nearby": [
           "Regenerate Token",
           "Disable Bot",
@@ -58878,7 +58878,7 @@
     "Save Discord Bot Role IDs": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 162,
+        "line": 163,
         "nearby": [
           "This lets the configured Discord roles issue bot commands against this console.",
           "Enable",
@@ -59106,7 +59106,7 @@
     "Save Roles": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 359,
+        "line": 360,
         "nearby": [
           "Moderator Role ID",
           "Admin Role ID",
@@ -70094,7 +70094,7 @@
     "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 233,
+        "line": 234,
         "nearby": [
           "Disable",
           "Regenerate Discord Bot Token",
@@ -70118,7 +70118,7 @@
     "This invalidates the current adapter token and clears your saved role mappings. You'll go through setup again to re-enable it. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 202,
+        "line": 203,
         "nearby": [
           "Save",
           "Disable Bot",
@@ -70205,7 +70205,7 @@
     "This lets the configured Discord roles issue bot commands against this console.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 115,
+        "line": 116,
         "nearby": [
           "Enable Bot",
           "Enable",
@@ -70464,7 +70464,7 @@
     "This takes effect immediately for new bot commands.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 163,
+        "line": 164,
         "nearby": [
           "Enable",
           "Save Discord Bot Role IDs",
@@ -70742,7 +70742,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 349,
+        "line": 350,
         "nearby": [
           "Enable Bot",
           "Retry",
@@ -73738,7 +73738,7 @@
     "Use this Console URL and the token above in your bot configuration.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 366,
+        "line": 367,
         "nearby": [
           "Roles saved.",
           "Connect Your Bot",
