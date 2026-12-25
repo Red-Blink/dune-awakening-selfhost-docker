@@ -9,6 +9,7 @@ import {
   revokeUnconfirmedHostedBotToken, setDeploymentChoice
 } from "../src/integrations/discord/adapterSettings.js";
 import { controlKeyRef, hostedControlKeyStatus, readHostedControlKeys } from "../src/integrations/discord/hostedControlKey.js";
+import { readDiscordBotApiToken } from "../src/integrations/discord/routes.js";
 import { parseControlKey } from "../src/integrations/discord/hostedControlClient.js";
 
 const OLD_ENV = { ...process.env };
@@ -24,9 +25,13 @@ function newConsole(overrides = {}) {
   const repoRoot = mkdtempSync(join(tmpdir(), "hosted-control-key-"));
   dirs.push(repoRoot);
   writeFileSync(join(repoRoot, ".env"), "");
+  process.env.DUNE_DISCORD_ADAPTER_TOKEN = TOKEN;
   return { repoRoot, mentatLinkConsolesBaseUrl: "https://bot.example/api/consoles", ...overrides };
 }
-const mint = (config, registerUrl = "https://bot.example/api/consoles/register") => mintHostedControlKey(config, registerUrl);
+const TOKEN = "adapter-token-of-this-console";
+const CONSOLE_URL = "https://console.example";
+const mint = (config, registerUrl = "https://bot.example/api/consoles/register") =>
+  mintHostedControlKey(config, { registerUrl, consoleUrl: CONSOLE_URL, adapterToken: readDiscordBotApiToken(config) });
 const secrets = (config) => join(config.repoRoot, "runtime", "secrets");
 const activeFile = (config) => join(secrets(config), "discord-hosted-bot-control-key.json");
 const pendingFile = (config) => join(secrets(config), "discord-hosted-bot-control-key-pending.json");
@@ -56,10 +61,11 @@ test("no key is minted for a registration that would carry it in the clear", asy
 test("a minted key is 32 random bytes, on disk with mode 0600 before it is sent, and never in .env", async () => {
   const config = newConsole();
   const first = await mint(config);
+  await dropHostedControlKey(config, first.ref);
   const second = await mint(config);
   assert.ok(parseControlKey(first.key));
   assert.notEqual(first.key, second.key, "each registration gets its own key");
-  assert.ok(readFileSync(pendingFile(config), "utf8").includes(first.key));
+  assert.ok(readFileSync(pendingFile(config), "utf8").includes(second.key));
   assert.equal(existsSync(activeFile(config)), false);
   if (process.platform !== "win32") assert.equal(statSync(pendingFile(config)).mode & 0o777, 0o600);
   await persistHostedBotConnectedGuild(config, { guildId: GUILD, guildName: "x", controlKeyRef: second.ref });
@@ -82,6 +88,8 @@ test("an accepted key makes the console registered with a key", async () => {
   assert.equal(active.state, "active");
   assert.match(active.fingerprint, /^[0-9a-f]{12}$/);
   assert.equal(minted.key.includes(active.fingerprint), false);
+  assert.equal(active.consoleUrl, CONSOLE_URL, "signed requests need the URL exactly as it was registered");
+  assert.equal(readFileSync(activeFile(config), "utf8").includes(TOKEN), false, "the adapter token is not copied into the key file");
 });
 
 test("a console that registered before control keys has to register again", async () => {
@@ -141,6 +149,46 @@ test("auto-invite: a confirmation never activates the key of another attempt", a
   await followHostedControlKey(config, second.ref, controlKeyRef("confirmation", "c2"));
   await confirmHostedBotConnection(config, { guildId: GUILD, guildName: "x", controlKeyRef: controlKeyRef("confirmation", "c1") });
   assert.equal(readHostedControlKeys(config)[0].key, first.key);
+});
+
+test("two registrations that overlap leave both keys usable, whichever is answered first", async () => {
+  for (const [first, second] of [[0, 1], [1, 0]]) {
+    const config = newConsole();
+    const minted = [await mint(config), await mint(config)];
+    const settle = (index) => persistHostedBotConnectedGuild(config, { guildId: GUILD, guildName: "x", controlKeyRef: minted[index].ref });
+    assert.equal((await settle(first)).controlKey, "stored");
+    assert.equal((await settle(second)).controlKey, "stored");
+    assert.equal(hostedControlKeyStatus(config), "registered");
+    const keys = readHostedControlKeys(config);
+    assert.equal(keys[0].key, minted[second].key);
+    // Answered out of order: the service may have saved either one last.
+    assert.deepEqual(keys.slice(1).map(({ key }) => key), second === 0 ? [minted[1].key] : []);
+    delete process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID;
+  }
+});
+
+test("a late poll of an earlier confirmation leaves the key of a newer registration alone", async () => {
+  const config = newConsole();
+  await markHostedBotTokenShared(config);
+  const early = await mint(config);
+  const ref = controlKeyRef("confirmation", "c1");
+  await followHostedControlKey(config, early.ref, ref);
+  const poll = () => confirmHostedBotConnection(config, { guildId: GUILD, guildName: "x", controlKeyRef: ref });
+  assert.equal((await poll()).controlKey, "stored");
+  const { minted } = await connect(config);
+  assert.equal((await poll()).controlKey, "kept");
+  assert.equal(readHostedControlKeys(config)[0].key, minted.key);
+});
+
+test("after a rollback, a key left by a newer release does not count for a connection made without it", async () => {
+  const config = newConsole();
+  await connect(config);
+  assert.equal(hostedControlKeyStatus(config), "registered");
+  // The older release replaced the token and connected the same server again. It
+  // does not know the key file, which is still there.
+  process.env.DUNE_DISCORD_ADAPTER_TOKEN = "token-minted-by-the-older-release";
+  assert.equal(hostedControlKeyStatus(config), "register_again");
+  assert.deepEqual(readHostedControlKeys(config), []);
 });
 
 test("only the newest unresolved keys are kept", async () => {

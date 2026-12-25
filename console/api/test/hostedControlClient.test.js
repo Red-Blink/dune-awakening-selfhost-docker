@@ -150,7 +150,7 @@ test("unregister: the result, then the registration reads unregistered", async (
   });
 });
 
-for (const kind of ["timeout", "drop", "lost", "slow-body", "proxy-502", "proxy-502-after-commit"]) {
+for (const kind of ["timeout", "drop", "lost", "slow-body", "cut-body", "proxy-502", "proxy-502-after-commit"]) {
   test(`one retry with the same Idempotency-Key and a fresh nonce after: ${kind}`, async () => {
     await withService({}, async ({ service, client }) => {
       service.fault("unregister", kind);
@@ -192,6 +192,19 @@ test("a lost answer followed by a refusal still counts as an unknown outcome", a
   });
 });
 
+test("while the bot is leaving, the unregister has already happened", async () => {
+  await withService({ leaveDelayMs: 300 }, async ({ service, client }) => {
+    const running = unregister(client);
+    while (service.guilds.has(GUILD)) await new Promise((resolve) => setTimeout(resolve, 5));
+    const error = await refusal(unregister(client));
+    assert.equal(error.code, "unregister_in_progress");
+    assert.equal(error.retryable, true);
+    assert.equal(error.outcomeUnknown, true, "the registration is gone although this request was refused");
+    const answer = await running;
+    assert.deepEqual(await unregister(client), answer, "the same key replays the result afterwards");
+  });
+});
+
 test("the budget stops a second attempt that no longer fits", async () => {
   await withService({}, async ({ service, client }) => {
     service.fault("unregister", "timeout", { times: 5 });
@@ -217,7 +230,7 @@ for (const [name, answer, code, extra] of [
   ["404", { status: 404, body: "Not Found" }, "unsupported", {}],
   ["405", { status: 405, body: "Method Not Allowed" }, "unsupported", {}],
   ["409 console_mismatch", { status: 409, body: { error: { code: "console_mismatch" } } }, "console_mismatch", {}],
-  ["409 in progress", { status: 409, body: { error: { code: "unregister_in_progress" } } }, "unregister_in_progress", { retryable: true }],
+  ["409 in progress", { status: 409, body: { error: { code: "unregister_in_progress" } } }, "unregister_in_progress", { retryable: true, outcomeUnknown: true }],
   ["409 role_conflict", { status: 409, body: { error: { code: "role_conflict" } } }, "role_conflict", {}],
   ["409 unknown code", { status: 409, body: { error: { code: "<b>new</b>" } } }, "conflict", {}],
   ["429", { status: 429, body: { error: { code: "rate_limited" } }, headers: { "retry-after": "17" } }, "rate_limited", { retryable: true, retryAfterSeconds: 17 }],
@@ -231,7 +244,7 @@ for (const [name, answer, code, extra] of [
       assert.equal(error.code, code);
       assert.equal(error.status, answer.status);
       assert.equal(error.attempts, 1);
-      assert.equal(error.outcomeUnknown, false);
+      assert.equal(error.outcomeUnknown, extra.outcomeUnknown || false);
       assert.equal(error.retryable, extra.retryable || false);
       assert.equal(error.retryAfterSeconds, extra.retryAfterSeconds ?? null);
       assert.equal(service.requestsTo("unregister").length, 1);

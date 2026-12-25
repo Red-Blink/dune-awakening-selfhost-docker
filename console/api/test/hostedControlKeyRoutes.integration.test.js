@@ -129,12 +129,40 @@ test("register: with no base URL the request is the one it always was", async ()
   });
 });
 
-test("register: an older service connects as before and no key is kept", async () => {
-  await withConsole({ service: { olderService: true } }, async ({ register, enable, files, audits }) => {
+for (const [name, options] of [["an older service", { olderService: true }], ["a service that cannot store keys", { controlAvailable: false }]]) {
+  test(`${name}: connects as before, is sent no key, and none is kept`, async () => {
+    await withConsole({ service: options }, async ({ service, call, register, invite, poll, enable, files }) => {
+      await enable();
+      assert.equal((await register()).status, 200);
+      const confirmationId = await invite();
+      service.ownerAnswers(confirmationId);
+      assert.equal((await poll(confirmationId)).status, "confirmed");
+      assert.deepEqual([...sentKeys(service, "register"), ...sentKeys(service, "start")], [undefined, undefined]);
+      assert.deepEqual(files(), []);
+      assert.equal((await (await call("/api/settings/discord-bot")).json()).hostedBotConnectedGuildId, GUILD);
+    });
+  });
+}
+
+test("register: when the service cannot say what it supports, the key is sent and dropped if it is not taken", async () => {
+  await withConsole({ service: { olderService: true } }, async ({ service, register, enable, files, audits }) => {
     await enable();
+    service.fault("capabilities", "drop");
     assert.equal((await register()).status, 200);
+    assert.equal(sentKeys(service, "register").filter(Boolean).length, 1);
     assert.deepEqual(files(), []);
     assert.deepEqual(audits("hosted-bot.register"), [{ ok: true, guildId: GUILD, control: "none" }]);
+  });
+});
+
+test("register: a success whose body is cut off keeps the new key as pending", async () => {
+  await withConsole({}, async ({ service, register, enable, files, audits }) => {
+    await enable();
+    await register();
+    service.fault("register", "cut-body");
+    assert.equal((await register()).status, 200);
+    assert.deepEqual(files(), ["discord-hosted-bot-control-key-pending.json"]);
+    assert.equal(audits("hosted-bot.register").at(-1).control, "unknown");
   });
 });
 

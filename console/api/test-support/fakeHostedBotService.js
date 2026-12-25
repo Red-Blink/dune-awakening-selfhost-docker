@@ -32,17 +32,19 @@ const controlError = (status, code, headers) => reply(status, { error: { code, m
 //   olderService      no control routes and no controlKeyAccepted
 //   controlAvailable  false: the service cannot store control keys
 //   leave             bot_membership result of an unregister ("left", "failed", "already_absent")
+//   leaveDelayMs      how long the bot takes to leave; the unregister is stored before it
 //   knownRoles        role ids the bot sees; undefined: all
 //   requestsPerMinute signed requests a guild may make
 //   now               the service's clock in milliseconds
 export async function startFakeHostedBotService(initial = {}) {
-  const options = { olderService: false, controlAvailable: true, leave: "left", knownRoles: undefined, requestsPerMinute: 10, now: Date.now, ...initial };
+  const options = { olderService: false, controlAvailable: true, leave: "left", leaveDelayMs: 0, knownRoles: undefined, requestsPerMinute: 10, now: Date.now, ...initial };
   const guilds = new Map();       // guildId -> { consoleUrl, adapterToken, controlKey, status, roles, updatedAt, signed }
   const tombstones = new Map();   // guildId -> { controlKey, consoleUrl, result }
   const results = new Map();      // guildId + Idempotency-Key -> { requestHash, body, current }
   const staged = new Map();       // auto-invite state -> registration
   const confirmations = new Map(); // confirmationId -> { status, guildId, guildName, registration }
   const nonces = new Set();
+  const leaving = new Set();      // guild ids the bot is leaving right now
   const requests = [];
   const faults = [];
 
@@ -106,6 +108,7 @@ export async function startFakeHostedBotService(initial = {}) {
     const idempotencyKey = request.headers["idempotency-key"] || "";
     if (typeof consoleUrl !== "string" || !consoleUrl || !REASONS.includes(reason) || typeof leaveGuild !== "boolean") return controlError(400, "invalid_request");
     if (!/^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey)) return controlError(400, "invalid_request");
+    if (leaving.has(guildId)) return controlError(409, "unregister_in_progress");
     const requestHash = sha256(JSON.stringify([consoleUrl, reason, leaveGuild]));
     const resultKey = `${guildId}:${idempotencyKey}`;
     const earlier = results.get(resultKey);
@@ -133,7 +136,10 @@ export async function startFakeHostedBotService(initial = {}) {
     tombstones.set(guildId, { controlKey: guild.controlKey, consoleUrl, result, signed: guild.signed });
     guilds.delete(guildId);
     results.set(resultKey, { guildId, requestHash, body: result, current: true });
-    return reply(200, result);
+    if (!leaveGuild || !options.leaveDelayMs) return reply(200, result);
+    leaving.add(guildId);
+    setTimeout(() => leaving.delete(guildId), options.leaveDelayMs).unref();
+    return { ...reply(200, result), delayMs: options.leaveDelayMs };
   }
 
   function replaceRoles({ guild }, guildId, body) {
@@ -218,9 +224,19 @@ export async function startFakeHostedBotService(initial = {}) {
         }
         case "proxy-502": return send(reply(502, "Bad Gateway"));           // the proxy's own plain-text page
         case "proxy-502-after-commit": answer(request, url); return send(reply(502, "Bad Gateway"));
+        case "cut-body": {                                                  // done, but the connection ends inside the body
+          answer(request, url);
+          res.writeHead(200, { "content-type": "application/json", "content-length": "500" });
+          return res.write("{", () => req.socket.destroy());
+        }
         case "answer": return send(fault.answer);
         case "delay": setTimeout(() => send(answer(request, url)), fault.delayMs); return undefined;
-        default: return send(answer(request, url));
+        default: {
+          const result = answer(request, url);
+          if (!result.delayMs) return send(result);
+          setTimeout(() => send(result), result.delayMs);
+          return undefined;
+        }
       }
     });
   });
