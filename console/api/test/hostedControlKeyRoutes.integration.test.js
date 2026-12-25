@@ -31,6 +31,14 @@ async function startFakeDiscord() {
   return { server, url: `http://127.0.0.1:${server.address().port}` };
 }
 
+// The console has asked the service what it supports, and waits for the answer.
+async function probed(service) {
+  for (let waited = 0; !service.requestsTo("capabilities").length; waited += 10) {
+    assert.ok(waited < 10000, "the console never asked the service what it supports");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 async function withConsole({ service: serviceOptions, env = {} }, run) {
   const service = await startFakeHostedBotService(serviceOptions);
   const discord = await startFakeDiscord();
@@ -162,7 +170,7 @@ test("auto-invite: a token replaced while the service is asked what it supports 
     await enable();
     service.fault("capabilities", "delay", { delayMs: 1500 });
     const starting = call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: CONSOLE_URL } });
-    while (!service.requestsTo("capabilities").length) await new Promise((resolve) => setTimeout(resolve, 10));
+    await probed(service);
     const regenerated = await call("/api/settings/discord-bot/regenerate-token", { body: {} });
     assert.equal(regenerated.status, 200);
     assert.equal((await starting).status, 200);
@@ -175,7 +183,7 @@ test("register: a console switched to the self-hosted bot while the service is a
     await enable();
     service.fault("capabilities", "delay", { delayMs: 1500 });
     const registering = register();
-    while (!service.requestsTo("capabilities").length) await new Promise((resolve) => setTimeout(resolve, 10));
+    await probed(service);
     assert.equal((await call("/api/settings/discord-bot/choice", { body: { deploymentChoice: "self-hosted" } })).status, 200);
     assert.equal((await registering).status, 403);
     assert.equal(service.requestsTo("register").length, 0);
