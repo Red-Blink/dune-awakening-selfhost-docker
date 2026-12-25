@@ -100,6 +100,17 @@ function writePending(config, entries) {
 
 const tokenHash = (token) => createHash("sha256").update(`hosted-bot-control\n${token}`).digest("hex");
 
+// For changes whose failure must not stop the caller: at worst a key is listed
+// that is no longer needed, or one is not found later, which reads as "register
+// again".
+function replacePending(config, entries) {
+  try {
+    writePending(config, entries);
+  } catch (error) {
+    warn("written", PENDING_FILE, error);
+  }
+}
+
 // Names the attempt a pending key belongs to, first by the auto-invite's state,
 // then by its confirmation id. Hashed, so that the file does not hold those too.
 export function controlKeyRef(kind, value) {
@@ -118,27 +129,16 @@ export function mintControlKey(config, { registerUrl, consoleUrl, adapterToken }
   return { ref: minted.ref, key: minted.key };
 }
 
-// The attempt goes on under another name. A failed write only means that this
-// key will not be found later, which reads as "register again".
+// The attempt goes on under another name.
 export function renamePendingControlKey(config, from, to) {
   const entries = readPending(config);
-  if (!entries.some(({ ref }) => ref === from)) return;
-  try {
-    writePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to } : entry)));
-  } catch (error) {
-    warn("written", PENDING_FILE, error);
-  }
+  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to } : entry)));
 }
 
 // The service did not take this key, or its attempt ended.
 export function dropPendingControlKey(config, dropped) {
   const entries = readPending(config);
-  if (!entries.some(({ ref }) => ref === dropped)) return;
-  try {
-    writePending(config, entries.filter(({ ref }) => ref !== dropped));
-  } catch (error) {
-    warn("written", PENDING_FILE, error);
-  }
+  if (entries.some(({ ref }) => ref === dropped)) replacePending(config, entries.filter(({ ref }) => ref !== dropped));
 }
 
 // A connection was recorded. `ref` names the key that its registration carried.
@@ -164,14 +164,16 @@ export function settleControlKey(config, guildId, ref) {
     }
     try {
       writeFile(config, ACTIVE_FILE, { ...kept, guildId, settled });
-      writePending(config, others);
-      return "stored";
     } catch (error) {
       warn("written", ACTIVE_FILE, error); // the key stays pending
+      removeFile(config, ACTIVE_FILE);
+      return "not_stored";
     }
+    replacePending(config, others);
+    return "stored";
   }
   removeFile(config, ACTIVE_FILE);
-  return accepted ? "not_stored" : "none";
+  return "none";
 }
 
 export function clearControlKeys(config) {
