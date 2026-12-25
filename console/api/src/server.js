@@ -3452,26 +3452,33 @@ async function handleApi(req, res) {
       return json(res, 403, { error: "Could not verify you own that Discord server -- please try connecting again." });
     }
     const keySupport = await hostedControlKeySupport();
+    // Read again: the settings may have changed while the service was asked.
+    const currentState = readDiscordBotSettingsState(config);
+    if (currentState.deploymentChoice !== "hosted") {
+      res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "not_hosted_choice" });
+      return json(res, 403, { error: "This console isn't configured for the hosted bot." });
+    }
     // The adapter is enabled, and its token minted, here: when the registration
     // is made, not when "Hosted Bot" was picked in the wizard. Nothing is
     // changed on the console by an attempt that never gets this far, and one
     // that fails below is undone like the auto-invite start does.
-    const setup = { mintedToken: "", choiceChanged: false, previousChoice: botSettingsState.deploymentChoice };
+    const setup = { mintedToken: "", choiceChanged: false, previousChoice: currentState.deploymentChoice };
     const undoSetup = async (reason) => {
       const reverted = await revertHostedBotSetup(config, setup);
       if (reverted.disabled) audit(config, req, "settings.discord-bot.disabled", { reason });
     };
-    if (!botSettingsState.tokenConfigured) {
+    if (!currentState.tokenConfigured) {
       let enabled;
       try {
-        enabled = await applyDiscordBotEnableRequest(config, botSettingsState.roleIds, { deploymentChoice: "hosted", byHostedSetup: true });
+        enabled = await applyDiscordBotEnableRequest(config, currentState.roleIds, { deploymentChoice: "hosted", byHostedSetup: true });
       } catch (error) {
         res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
         await undoSetup("register_enable_failed");
         throw error;
       }
       if (enabled.tokenMinted) setup.mintedToken = enabled.token;
-      const { player, moderator, admin } = botSettingsState.roleIds;
+      const { player, moderator, admin } = currentState.roleIds;
       audit(config, req, "settings.discord-bot.enable", { playerCount: player.length, moderatorCount: moderator.length, adminCount: admin.length, tokenMinted: enabled.tokenMinted });
     }
     const adapterToken = readDiscordAdapterTokenForHostedBot(config);
