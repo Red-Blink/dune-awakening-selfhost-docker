@@ -1037,7 +1037,7 @@ test("hosted-bot/register enables the adapter and mints the token it sends when 
       return { status: res.status, code: (await res.json()).code };
     };
     assert.deepEqual(await statusFor(HOME_GUILD), { status: 403, code: "guild_mismatch" }, "another server must be refused");
-    assert.notEqual((await statusFor(forwarded.guildId)).code, "guild_mismatch", "the registered server must get through");
+    assert.deepEqual(await statusFor(forwarded.guildId), { status: 200, code: undefined }, "the registered server must be served");
   });
 });
 

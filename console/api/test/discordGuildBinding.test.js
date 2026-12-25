@@ -250,6 +250,13 @@ test("repeated refusals write a bounded number of audit rows, and every one is s
   assert.equal(rows.at(-1).detail.furtherRowsSuppressedThisMinute, true);
 });
 
+test("the first audit row after a full window says how many were left out", async (t) => {
+  const token = await connectHosted();
+  t.mock.method(guildMismatchAuditLimiter, "admit", () => ({ write: true, suppressedBefore: 3, lastInWindow: false }));
+  assertRefused(await call(token, { actor: actor(GUILD_B) }));
+  assert.equal(mismatchRows()[0].detail.suppressedBefore, 3);
+});
+
 test("an audit log that cannot be written does not change the refusal", async () => {
   const token = await connectHosted();
   const asDirectory = join(config.repoRoot, "audit-is-a-directory");

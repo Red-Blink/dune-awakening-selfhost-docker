@@ -88,7 +88,7 @@ A hosted bot service serves many Discord servers with one bot, so the token does
 
 | Console state | Result |
 | --- | --- |
-| Self-hosted, or no deployment choice stored | Not compared. Any `guildId` is accepted. The one exception is a switch to self-hosted that failed before the shared token was replaced: the rows for a shared token apply until the switch is repeated. |
+| Self-hosted, or no deployment choice stored | Not compared. Any `guildId` is accepted. Exception: while the Console still has a record that the token was given to the service, for example after a switch to self-hosted that failed part-way, the rows for a shared token apply. Repeat the switch or select **Regenerate Token**. |
 | Hosted, connected server stored | Must be that server, otherwise 403 `guild_mismatch`. This includes connections made by versions that did not yet record that the token was shared. |
 | Hosted, token given to the service, no connected server stored | 403 `guild_mismatch` for every server until the connection is confirmed. |
 | Hosted chosen, no record that the token was given to the service, nothing connected | Not compared. The operator's own bot may still be using the adapter. |
