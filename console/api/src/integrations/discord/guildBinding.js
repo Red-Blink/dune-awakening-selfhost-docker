@@ -16,21 +16,25 @@ export const GUILD_MISMATCH_ROWS_PER_MINUTE = 10;
 export const guildMismatchAuditLimiter = createAuditLimiter({ limit: GUILD_MISMATCH_ROWS_PER_MINUTE });
 
 // The binding in force now, or null when the adapter is not bound:
-//   choice is not "hosted"             null: the operator's own bot
-//   hosted, server stored              bound to it. The shared marker is not needed:
-//                                      versions before it stored the server only
-//   hosted, token shared, no server    bound to nothing, so every server is refused.
-//                                      An attempt is still open, or was never confirmed
-//   hosted, not shared, no server      null: this console never gave the token to the
-//                                      service. The choice is stored as soon as it is
+//   token shared, server stored        bound to that server
+//   token shared, no server            bound to nothing, so every server is refused:
+//                                      an attempt is open, or was never confirmed
+//   hosted, not shared, server stored  bound to it: versions before the shared marker
+//                                      stored the server only
+//   hosted, not shared, no server      null: this console has no record of giving the
+//                                      token away. The choice is stored as soon as it is
 //                                      picked, while the operator's own bot may be in use
+//   not hosted, not shared             null: the operator's own bot
+// The marker counts whatever the choice. Leaving the hosted bot clears it, but stores
+// the choice first and replaces the token last; if that fails in between, the hosted
+// service still holds a live token.
 // Read it in the same tick as the token check. Replacing the token clears the
 // marker and the server, so reading it later could let an old request through.
 export function readHostedGuildBinding(env = process.env) {
-  if (env[MANAGED_ENV_KEYS.deploymentChoice] !== "hosted") return null;
   const guildId = String(env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "").trim();
-  if (!guildId && env[MANAGED_ENV_KEYS.hostedBotTokenShared] !== "true") return null;
-  return { guildId };
+  if (env[MANAGED_ENV_KEYS.hostedBotTokenShared] === "true") return { guildId };
+  if (env[MANAGED_ENV_KEYS.deploymentChoice] === "hosted" && guildId) return { guildId };
+  return null;
 }
 
 // Throws unless the actor belongs to the bound server. A missing actor or

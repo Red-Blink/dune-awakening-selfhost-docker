@@ -88,14 +88,14 @@ A hosted bot service serves many Discord servers with one bot, so the token does
 
 | Console state | Result |
 | --- | --- |
-| Self-hosted, or no deployment choice stored | Not compared. Any `guildId` is accepted. |
+| Self-hosted, or no deployment choice stored | Not compared. Any `guildId` is accepted. The one exception is a switch to self-hosted that failed before the shared token was replaced: the rows for a shared token apply until the switch is repeated. |
 | Hosted, connected server stored | Must be that server, otherwise 403 `guild_mismatch`. This includes connections made by versions that did not yet record that the token was shared. |
 | Hosted, token given to the service, no connected server stored | 403 `guild_mismatch` for every server until the connection is confirmed. |
-| Hosted chosen, token never given to the service by this console, nothing connected | Not compared. The operator's own bot may still be using the adapter. |
+| Hosted chosen, no record that the token was given to the service, nothing connected | Not compared. The operator's own bot may still be using the adapter. |
 
-The last row also covers a token that was entered in the hosted service's own setup portal by hand: the Console does not know about it and cannot bind it. Connect from **Settings → Discord Bot** to bind it.
+The last row also covers two connections the Console cannot know about, so it cannot bind them: a token entered by hand in the hosted service's own setup portal, and an attempt made with an older version that was confirmed after the browser tab was closed. Connect from **Settings → Discord Bot** to bind them, or use **Regenerate Token** to end them.
 
-The check applies to every route that takes an actor and runs before the role check. A missing `actor.guildId` is still 400 `invalid_actor`. Replacing the token or leaving the hosted bot clears the connected server, and the old token then answers 401.
+The check applies to every route that takes an actor and runs before the role check. A missing `actor.guildId` is still 400 `invalid_actor`. Replacing the token or switching to self-hosted clears the connected server, and the old token then answers 401. After **Disable** the adapter answers 404.
 
 ## Role Tiers
 
