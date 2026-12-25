@@ -161,6 +161,7 @@ import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSetti
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
 import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
 import { controlKeyRef } from "./integrations/discord/hostedControlKey.js";
+import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -3481,7 +3482,7 @@ async function handleApi(req, res) {
     }
     let controlKey;
     try {
-      controlKey = await mintHostedControlKey(config, config.mentatBackendRegisterUrl);
+      controlKey = await prepareHostedControlKey({ registerUrl: config.mentatBackendRegisterUrl, consoleUrl, adapterToken });
       await recordHostedBotTokenShared();
     } catch (error) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
@@ -3526,7 +3527,8 @@ async function handleApi(req, res) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
       audit(config, req, "hosted-bot.register", { ok: false, reason: "mentat_rejected", status: mentatResponse.status });
       // Refused, so the service does not hold the key. After a server error or no
-      // answer at all it may: the key then stays pending.
+      // answer at all it may: the key then stays pending beside that of an existing
+      // connection. Without one, the revoke below ends the attempt and its key.
       if (controlKey && mentatResponse.status < 500) await dropHostedControlKey(config, controlKey.ref);
       const revoked = await revokeAfterUnconfirmedAttempt(req);
       return json(res, 502, { error: `Could not verify you own that Discord server -- please try connecting again.${revoked.tokenReplaced ? ` ${hostedTokenReplacedMessage(revoked)}` : ""}` });
@@ -3536,11 +3538,13 @@ async function handleApi(req, res) {
     // OAuth-verified (checked against consumed.entry.ownedGuildIds above);
     // guildName is a caller-supplied display label only, never used for
     // authorization (see persistHostedBotConnectedGuild's own comment).
-    // An older service connects without taking the control key.
-    if (controlKey && mentatAnswer?.controlKeyAccepted !== true) await dropHostedControlKey(config, controlKey.ref);
-    const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: controlKey?.ref });
+    // An older service connects without taking the control key. An answer that
+    // could not be read does not say, so the key then stays pending.
+    const keyTaken = mentatAnswer?.controlKeyAccepted === true;
+    if (controlKey && mentatAnswer && !keyTaken) await dropHostedControlKey(config, controlKey.ref);
+    const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: keyTaken ? controlKey?.ref : undefined });
     res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
-    audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: connected.controlKey } : {}) });
+    audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: keyTaken ? connected.controlKey : mentatAnswer ? "none" : "unknown" } : {}) });
     return json(res, 200, { ok: true });
   }
 
@@ -3640,7 +3644,7 @@ async function handleApi(req, res) {
 
     // Nothing is sent unless the share is on record first.
     try {
-      controlKey = await mintHostedControlKey(config, config.mentatLinkAutoInviteStartUrl);
+      controlKey = await prepareHostedControlKey({ registerUrl: config.mentatLinkAutoInviteStartUrl, consoleUrl, adapterToken });
       await recordHostedBotTokenShared();
     } catch (error) {
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: controlKey === undefined ? "control_key_not_saved" : "token_share_not_recorded" });
@@ -11123,6 +11127,18 @@ async function revokeAfterUnconfirmedAttempt(req) {
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
   return result;
+}
+
+// The control key for one registration, or null when none is to be sent. A service
+// that cannot store one refuses the whole registration, so it is asked first; when
+// it cannot say, the key is sent, as the contract allows with any service.
+async function prepareHostedControlKey(registration) {
+  if (!hostedControlConfigured(config)) return null;
+  try {
+    const client = createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, attemptTimeoutMs: 5000, budgetMs: 5000 });
+    if (!(await client.capabilities()).features.includes("control.v1")) return null;
+  } catch { /* no answer: send the key */ }
+  return mintHostedControlKey(config, registration);
 }
 
 // Call before the current token is sent to the hosted bot service.

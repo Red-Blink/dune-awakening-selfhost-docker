@@ -12,19 +12,26 @@
 // A key becomes current together with the connection it was sent for. With an
 // auto-invite that is when the owner has confirmed; until then the service still
 // accepts the old key. After an answer that got lost the service may hold either,
-// so a pending key is kept until its attempt is known to have failed.
+// so a pending key is kept until its attempt is known to have failed or the
+// connection ends.
+//
+// With each key goes what a signed request needs or its validity depends on: the
+// console URL exactly as registered, and a hash of the adapter token that was
+// registered with it.
 //
 // The functions that write are called by adapterSettings.js, inside its queue.
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { chmodSync, chownSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { MANAGED_ENV_KEYS } from "./managedEnv.js";
+import { readDiscordBotApiToken } from "./routes.js";
 import { hostedControlConfigured, isProtectedUrl, newControlKey, parseControlKey } from "./hostedControlClient.js";
 
 const ACTIVE_FILE = "runtime/secrets/discord-hosted-bot-control-key.json";
 const PENDING_FILE = "runtime/secrets/discord-hosted-bot-control-key-pending.json";
 const FILE_VERSION = 1;
 const MAX_PENDING = 4;
+const MAX_SETTLED = 4;
 
 const pathOf = (config, file) => resolve(config.repoRoot, file);
 const connectedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
@@ -70,7 +77,15 @@ function removeFile(config, file) {
 
 function readActive(config) {
   const active = readFile(config, ACTIVE_FILE);
-  return active && parseControlKey(active.key) ? active : null;
+  return active && parseControlKey(active.key) && Array.isArray(active.settled) ? active : null;
+}
+
+// The active key, if it belongs to the connection as it is now. Another adapter
+// token means that the server was registered again without this key, for example by
+// an older release that does not know this file.
+function currentActive(config) {
+  const active = readActive(config);
+  return active && active.guildId === connectedGuildId() && active.tokenHash === tokenHash(readDiscordBotApiToken(config)) ? active : null;
 }
 
 function readPending(config) {
@@ -83,6 +98,8 @@ function writePending(config, entries) {
   else removeFile(config, PENDING_FILE);
 }
 
+const tokenHash = (token) => createHash("sha256").update(`hosted-bot-control\n${token}`).digest("hex");
+
 // Names the attempt a pending key belongs to, first by the auto-invite's state,
 // then by its confirmation id. Hashed, so that the file does not hold those too.
 export function controlKeyRef(kind, value) {
@@ -92,11 +109,13 @@ export function controlKeyRef(kind, value) {
 // Mints and saves the key for one registration, which goes to `registerUrl`. null
 // while the feature is off, or when that address would carry the key in the clear:
 // the registration is then sent without a key. Throws when it cannot be saved.
-export function mintControlKey(config, registerUrl) {
+export function mintControlKey(config, { registerUrl, consoleUrl, adapterToken }) {
   if (!hostedControlConfigured(config) || !isProtectedUrl(registerUrl)) return null;
-  const minted = { ref: randomBytes(16).toString("hex"), key: newControlKey() };
-  writePending(config, [...readPending(config), minted]);
-  return minted;
+  const pending = readPending(config);
+  const newest = Math.max(0, readActive(config)?.seq || 0, ...pending.map(({ seq }) => seq || 0));
+  const minted = { ref: randomBytes(16).toString("hex"), seq: newest + 1, key: newControlKey(), consoleUrl, tokenHash: tokenHash(adapterToken) };
+  writePending(config, [...pending, minted]);
+  return { ref: minted.ref, key: minted.key };
 }
 
 // The attempt goes on under another name. A failed write only means that this
@@ -124,16 +143,28 @@ export function dropPendingControlKey(config, dropped) {
 
 // A connection was recorded. `ref` names the key that its registration carried.
 // Without one, the key of an earlier registration is no longer valid either.
-// Returns "stored", "kept" (this connection's key was stored before), "none" or
-// "not_stored"; a failure never undoes the connection, which is real.
+// Returns "stored", "kept" (this registration was settled before: the page polls
+// again), "none" or "not_stored"; a failure never undoes the connection, which is
+// real.
+//
+// Registrations can overlap, and the service keeps the one it saved last, which
+// need not be the one answered last. So the other pending keys stay, and so does
+// the active one when it is newer than the key that replaces it.
 export function settleControlKey(config, guildId, ref) {
   const active = readActive(config);
-  if (ref && active?.ref === ref && active.guildId === guildId) return "kept";
-  const accepted = ref ? readPending(config).find((entry) => entry.ref === ref) : undefined;
+  if (ref && active?.settled.includes(ref) && active.guildId === guildId) return "kept";
+  const pending = readPending(config);
+  const accepted = ref ? pending.find((entry) => entry.ref === ref) : undefined;
   if (accepted) {
+    const { ref: _ref, ...kept } = accepted;
+    const settled = [...(active?.settled || []), ref].slice(-MAX_SETTLED);
+    const others = pending.filter((entry) => entry !== accepted);
+    if (active?.guildId === guildId && active.seq > accepted.seq) {
+      others.push({ ref: active.settled.at(-1), seq: active.seq, key: active.key, consoleUrl: active.consoleUrl, tokenHash: active.tokenHash });
+    }
     try {
-      writeFile(config, ACTIVE_FILE, { key: accepted.key, guildId, ref });
-      removeFile(config, PENDING_FILE);
+      writeFile(config, ACTIVE_FILE, { ...kept, guildId, settled });
+      writePending(config, others);
       return "stored";
     } catch (error) {
       warn("written", ACTIVE_FILE, error); // the key stays pending
@@ -151,22 +182,22 @@ export function clearControlKeys(config) {
 const fingerprint = (key) => createHmac("sha256", key).update("fingerprint").digest("hex").slice(0, 12);
 
 // The keys to sign with, in the order to try them: the connection's own, then
-// pending ones, newest first. Only the fingerprint may be logged or audited.
+// pending ones, newest first. Each comes with the console URL to send with it.
+// Only the fingerprint may be logged or audited.
 export function readHostedControlKeys(config) {
-  const active = readActive(config);
-  const current = active && active.guildId === connectedGuildId() ? [{ key: active.key, state: "active" }] : [];
-  const pending = readPending(config).reverse().map(({ key }) => ({ key, state: "pending" }));
-  return [...current, ...pending].map((entry) => ({ ...entry, fingerprint: fingerprint(entry.key) }));
+  const active = currentActive(config);
+  const describe = (state) => ({ key, consoleUrl }) => ({ key, consoleUrl, state, fingerprint: fingerprint(key) });
+  return [...(active ? [active] : []).map(describe("active")), ...readPending(config).reverse().map(describe("pending"))];
 }
 
 // "off"             the control address is not configured
 // "not_connected"   no hosted connection is recorded
 // "registered"      this connection was made with a control key
 // "register_again"  it was made without one (before control keys existed, or with
-//                   an older service), or the key is lost
+//                   an older service), the adapter token has changed since, or the
+//                   key is lost
 export function hostedControlKeyStatus(config) {
   if (!hostedControlConfigured(config)) return "off";
-  const guildId = connectedGuildId();
-  if (!guildId) return "not_connected";
-  return readActive(config)?.guildId === guildId ? "registered" : "register_again";
+  if (!connectedGuildId()) return "not_connected";
+  return currentActive(config) ? "registered" : "register_again";
 }

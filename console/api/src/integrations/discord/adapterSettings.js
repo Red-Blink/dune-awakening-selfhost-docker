@@ -193,11 +193,11 @@ async function clearConnectedGuildNow(config) {
   return { ok: true };
 }
 
-// The control key for one registration, saved before it is sent to registerUrl:
-// { ref, key }, or null when none is to be sent. The next two follow it through an
-// auto-invite.
-export function mintHostedControlKey(config, registerUrl) {
-  return withStateLock(() => mintControlKey(config, registerUrl));
+// The control key for one registration ({ registerUrl, consoleUrl, adapterToken }),
+// saved before it is sent: { ref, key }, or null when none is to be sent. The next
+// two follow it through an auto-invite.
+export function mintHostedControlKey(config, registration) {
+  return withStateLock(() => mintControlKey(config, registration));
 }
 
 export function followHostedControlKey(config, from, to) {

@@ -161,7 +161,8 @@ function errorOf(response, answer, changes) {
   if (status === 401) return new ControlRequestError("unauthorized", { status });
   if (status === 403) return new ControlRequestError("proxy_refused", { status });
   if (status === 404 || status === 405) return new ControlRequestError("unsupported", { status });
-  if (status === 409) return new ControlRequestError(CONFLICTS.has(code) ? code : "conflict", { status });
+  // "In progress" is only answered once the unregister itself has been stored.
+  if (status === 409) return new ControlRequestError(CONFLICTS.has(code) ? code : "conflict", { status, outcomeUnknown: code === "unregister_in_progress" });
   if (status === 429) return new ControlRequestError("rate_limited", { status, retryAfterSeconds: retryAfter(response) });
   // The service's own 503 says that nothing was changed. Any other server error,
   // such as the proxy's plain-text 502, says nothing about it.
