@@ -183,13 +183,17 @@ export function clearControlKeys(config) {
 
 const fingerprint = (key) => createHmac("sha256", key).update("fingerprint").digest("hex").slice(0, 12);
 
-// The keys to sign with, in the order to try them: the connection's own, then
-// pending ones, newest first. Each comes with the console URL to send with it.
+// The keys to sign with, in the order to try them: the connection's own ("active"),
+// then "pending" ones, newest first. Last a "stale" one: the connection's, but the
+// adapter token has changed since, so the service may no longer take it. Each comes with the console URL to send with it.
 // Only the fingerprint may be logged or audited.
 export function readHostedControlKeys(config) {
-  const active = currentActive(config);
+  const active = readActive(config);
+  const connection = active && active.guildId === connectedGuildId() ? [active] : [];
+  const current = currentActive(config) !== null;
   const describe = (state) => ({ key, consoleUrl }) => ({ key, consoleUrl, state, fingerprint: fingerprint(key) });
-  return [...(active ? [active] : []).map(describe("active")), ...readPending(config).reverse().map(describe("pending"))];
+  const pending = readPending(config).reverse().map(describe("pending"));
+  return current ? [...connection.map(describe("active")), ...pending] : [...pending, ...connection.map(describe("stale"))];
 }
 
 // "off"             the control address is not configured

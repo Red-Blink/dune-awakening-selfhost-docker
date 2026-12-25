@@ -3451,6 +3451,7 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.register", { ok: false, reason: "guild_not_owned" });
       return json(res, 403, { error: "Could not verify you own that Discord server -- please try connecting again." });
     }
+    const keySupport = await hostedControlKeySupport();
     // The adapter is enabled, and its token minted, here: when the registration
     // is made, not when "Hosted Bot" was picked in the wizard. Nothing is
     // changed on the console by an attempt that never gets this far, and one
@@ -3482,7 +3483,7 @@ async function handleApi(req, res) {
     }
     let controlKey;
     try {
-      controlKey = await prepareHostedControlKey({ registerUrl: config.mentatBackendRegisterUrl, consoleUrl, adapterToken });
+      controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatBackendRegisterUrl, consoleUrl, adapterToken }) : null;
       await recordHostedBotTokenShared();
     } catch (error) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
@@ -3544,7 +3545,7 @@ async function handleApi(req, res) {
     if (controlKey && mentatAnswer && !keyTaken) await dropHostedControlKey(config, controlKey.ref);
     const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: keyTaken ? controlKey?.ref : undefined });
     res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
-    audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: keyTaken ? connected.controlKey : mentatAnswer ? "none" : "unknown" } : {}) });
+    audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: keyTaken ? connected.controlKey : mentatAnswer ? "none" : "unknown" } : keySupport === "unsupported" ? { control: keySupport } : {}) });
     return json(res, 200, { ok: true });
   }
 
@@ -3592,6 +3593,7 @@ async function handleApi(req, res) {
   }
 
   async function startHostedBotAutoInvite(req, res, consoleUrl) {
+    const keySupport = await hostedControlKeySupport();
     const currentState = readDiscordBotSettingsState(config);
     // What this attempt changes, so that a failure can put it back.
     const setup = { mintedToken: "", choiceChanged: false, previousChoice: currentState.deploymentChoice };
@@ -3644,7 +3646,7 @@ async function handleApi(req, res) {
 
     // Nothing is sent unless the share is on record first.
     try {
-      controlKey = await prepareHostedControlKey({ registerUrl: config.mentatLinkAutoInviteStartUrl, consoleUrl, adapterToken });
+      controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatLinkAutoInviteStartUrl, consoleUrl, adapterToken }) : null;
       await recordHostedBotTokenShared();
     } catch (error) {
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: controlKey === undefined ? "control_key_not_saved" : "token_share_not_recorded" });
@@ -3695,7 +3697,7 @@ async function handleApi(req, res) {
     else if (controlKey) await dropHostedControlKey(config, controlKey.ref);
     res.setHeader("Set-Cookie", autoInviteStateCookie(mentatState, config.secureCookies));
     const authorizeUrl = buildAutoInviteAuthorizeUrl({ redirectUri: config.autoInviteDiscordRedirectUri, state: mentatState, clientId: config.autoInviteDiscordClientId });
-    audit(config, req, "hosted-bot.auto-invite.start", { ok: true });
+    audit(config, req, "hosted-bot.auto-invite.start", { ok: true, ...(keySupport === "unsupported" ? { control: keySupport } : {}) });
     return json(res, 200, { authorizeUrl });
   }
 
@@ -11129,16 +11131,19 @@ async function revokeAfterUnconfirmedAttempt(req) {
   return result;
 }
 
-// The control key for one registration, or null when none is to be sent. A service
-// that cannot store one refuses the whole registration, so it is asked first; when
-// it cannot say, the key is sent, as the contract allows with any service.
-async function prepareHostedControlKey(registration) {
-  if (!hostedControlConfigured(config)) return null;
+// Whether to send a control key with a registration: "off", "unsupported" or "send".
+// A service that cannot store one refuses the whole registration, so it is asked
+// first; when it cannot say, the key is sent, as the contract allows with any
+// service. Takes up to 5 seconds: call it before the adapter token is read, so that
+// a token replaced meanwhile is not the one sent.
+async function hostedControlKeySupport() {
+  if (!hostedControlConfigured(config)) return "off";
   try {
     const client = createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, attemptTimeoutMs: 5000, budgetMs: 5000 });
-    if (!(await client.capabilities()).features.includes("control.v1")) return null;
-  } catch { /* no answer: send the key */ }
-  return mintHostedControlKey(config, registration);
+    return (await client.capabilities()).features.includes("control.v1") ? "send" : "unsupported";
+  } catch {
+    return "send";
+  }
 }
 
 // Call before the current token is sent to the hosted bot service.
