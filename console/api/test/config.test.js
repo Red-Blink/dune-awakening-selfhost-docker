@@ -655,3 +655,32 @@ test("an ignored Discord session max-age is reported once at boot with a bounded
     rmSync(repoRoot, { recursive: true, force: true });
   }
 });
+
+test("the hosted bot control base URL is used only when it is safe, and a bad one is named in the log without its value", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-control-"));
+  const previous = { ...process.env };
+  const warn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args.join(" "));
+  const read = (value) => {
+    process.env.MENTAT_LINK_CONSOLES_BASE_URL = value;
+    warnings.length = 0;
+    return loadConfig().mentatLinkConsolesBaseUrl;
+  };
+  const named = () => warnings.filter((line) => line.includes("MENTAT_LINK_CONSOLES_BASE_URL"));
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    assert.equal(read(""), "");
+    assert.deepEqual(named(), []);
+    assert.equal(read("https://bot.example/api/consoles/"), "https://bot.example/api/consoles");
+    assert.deepEqual(named(), []);
+    assert.equal(read("http://operator:hunter2@bot.example/api/consoles"), "");
+    assert.equal(named().length, 1);
+    assert.equal(named()[0].includes("hunter2"), false);
+    assert.equal(JSON.stringify(publicConfig(loadConfig())).includes("ConsolesBaseUrl"), false);
+  } finally {
+    console.warn = warn;
+    process.env = previous;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});

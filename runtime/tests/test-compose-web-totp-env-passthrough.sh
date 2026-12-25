@@ -44,10 +44,10 @@ done
 
 echo "PASS: hosted-bot OAuth registration's env vars are wired into docker-compose.web.yml's console environment"
 
-# Hosted bot service values: config.js reads all five server-side and they
+# Hosted bot service values: config.js reads all six server-side and they
 # have no built-in default, so an operator who uses a hosted bot service can
 # only set them in a real docker-compose deployment if they are passed through.
-for hosted_service_var in MENTAT_BACKEND_REGISTER_URL MENTAT_LINK_AUTO_INVITE_START_URL MENTAT_LINK_CONFIRMATION_STATUS_URL AUTO_INVITE_DISCORD_REDIRECT_URI AUTO_INVITE_DISCORD_CLIENT_ID; do
+for hosted_service_var in MENTAT_BACKEND_REGISTER_URL MENTAT_LINK_AUTO_INVITE_START_URL MENTAT_LINK_CONFIRMATION_STATUS_URL MENTAT_LINK_CONSOLES_BASE_URL AUTO_INVITE_DISCORD_REDIRECT_URI AUTO_INVITE_DISCORD_CLIENT_ID; do
   grep -qE "^\\s*${hosted_service_var}:\\s*\"\\\$\\{${hosted_service_var}:-" "$compose_file" \
     || fail "$hosted_service_var is not passed through to the console service in docker-compose.web.yml -- an operator's hosted bot service setting would be unreachable in any real deployment regardless of .env"
 done

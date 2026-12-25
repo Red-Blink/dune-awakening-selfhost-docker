@@ -42,3 +42,11 @@ test("every DISCORD_* / CONSOLE_* variable in .env.example is passed through doc
   const missing = documented.filter((key) => !compose.includes(`\n      ${key}: "\${${key}:-`) && !compose.includes(`\n      ${key}: "\${${key}-`));
   assert.deepEqual(missing, [], `documented in .env.example but not passed into the console container: ${missing.join(", ")}`);
 });
+
+test("every hosted bot service variable in .env.example is passed through docker-compose.web.yml", () => {
+  const documented = [...envExample.matchAll(/^#?\s*((?:MENTAT|AUTO_INVITE)_[A-Z0-9_]+)=/gm)].map((m) => m[1]);
+  assert.ok(documented.includes("MENTAT_LINK_CONSOLES_BASE_URL"), "the control base URL must be documented");
+  assert.equal(documented.length, 6);
+  const missing = documented.filter((key) => !compose.includes(`\n      ${key}: "\${${key}:-}"`));
+  assert.deepEqual(missing, [], `documented in .env.example but not passed into the console container: ${missing.join(", ")}`);
+});

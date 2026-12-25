@@ -1,0 +1,242 @@
+import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  clearHostedBotConnectedGuild, confirmHostedBotConnection, disableDiscordBotAdapter, dropHostedControlKey, enableDiscordBotAdapter, followHostedControlKey,
+  markHostedBotTokenShared, mintHostedControlKey, persistHostedBotConnectedGuild, readDiscordBotSettingsState, regenerateDiscordBotToken, revertHostedBotSetup,
+  revokeUnconfirmedHostedBotToken, setDeploymentChoice
+} from "../src/integrations/discord/adapterSettings.js";
+import { controlKeyRef, hostedControlKeyStatus, readHostedControlKeys } from "../src/integrations/discord/hostedControlKey.js";
+import { parseControlKey } from "../src/integrations/discord/hostedControlClient.js";
+
+const OLD_ENV = { ...process.env };
+const GUILD = "111111111111111111";
+const OTHER_GUILD = "222222222222222222";
+const dirs = [];
+test.afterEach(() => {
+  process.env = { ...OLD_ENV };
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function newConsole(overrides = {}) {
+  const repoRoot = mkdtempSync(join(tmpdir(), "hosted-control-key-"));
+  dirs.push(repoRoot);
+  writeFileSync(join(repoRoot, ".env"), "");
+  return { repoRoot, mentatLinkConsolesBaseUrl: "https://bot.example/api/consoles", ...overrides };
+}
+const secrets = (config) => join(config.repoRoot, "runtime", "secrets");
+const activeFile = (config) => join(secrets(config), "discord-hosted-bot-control-key.json");
+const pendingFile = (config) => join(secrets(config), "discord-hosted-bot-control-key-pending.json");
+const keyFiles = (config) => (existsSync(secrets(config)) ? readdirSync(secrets(config)).filter((name) => name.includes("control-key")) : []);
+
+async function connect(config, guildId = GUILD) {
+  const minted = await mintHostedControlKey(config);
+  const result = await persistHostedBotConnectedGuild(config, { guildId, guildName: "Fleetyard", controlKeyRef: minted?.ref });
+  return { minted, result };
+}
+
+test("nothing is minted while the base URL is empty", async () => {
+  const config = newConsole({ mentatLinkConsolesBaseUrl: "" });
+  assert.equal(await mintHostedControlKey(config), null);
+  assert.deepEqual(keyFiles(config), []);
+  assert.equal(hostedControlKeyStatus(config), "off");
+});
+
+test("a minted key is 32 random bytes, on disk with mode 0600 before it is sent, and never in .env", async () => {
+  const config = newConsole();
+  const first = await mintHostedControlKey(config);
+  const second = await mintHostedControlKey(config);
+  assert.ok(parseControlKey(first.key));
+  assert.notEqual(first.key, second.key, "each registration gets its own key");
+  assert.ok(readFileSync(pendingFile(config), "utf8").includes(first.key));
+  assert.equal(existsSync(activeFile(config)), false);
+  if (process.platform !== "win32") assert.equal(statSync(pendingFile(config)).mode & 0o777, 0o600);
+  await persistHostedBotConnectedGuild(config, { guildId: GUILD, guildName: "x", controlKeyRef: second.ref });
+  if (process.platform !== "win32") assert.equal(statSync(activeFile(config)).mode & 0o777, 0o600);
+  assert.deepEqual(keyFiles(config), ["discord-hosted-bot-control-key.json"], "no pending or temporary file is left");
+  const env = readFileSync(join(config.repoRoot, ".env"), "utf8");
+  assert.equal(env.includes(first.key) || env.includes(second.key), false);
+  assert.equal(JSON.stringify(process.env).includes(second.key), false);
+});
+
+test("an accepted key makes the console registered with a key", async () => {
+  const config = newConsole();
+  assert.equal(hostedControlKeyStatus(config), "not_connected");
+  const { minted, result } = await connect(config);
+  assert.deepEqual(result, { ok: true, controlKey: "stored" });
+  assert.equal(hostedControlKeyStatus(config), "registered");
+  const [active, ...rest] = readHostedControlKeys(config);
+  assert.deepEqual(rest, []);
+  assert.equal(active.key, minted.key);
+  assert.equal(active.state, "active");
+  assert.match(active.fingerprint, /^[0-9a-f]{12}$/);
+  assert.equal(minted.key.includes(active.fingerprint), false);
+});
+
+test("a console that registered before control keys has to register again", async () => {
+  const config = newConsole();
+  await persistHostedBotConnectedGuild(config, { guildId: GUILD, guildName: "Fleetyard" });
+  assert.equal(hostedControlKeyStatus(config), "register_again");
+  assert.deepEqual(readHostedControlKeys(config), []);
+});
+
+test("a key of another server, or a damaged file, does not count", async () => {
+  const config = newConsole();
+  await connect(config);
+  process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID = OTHER_GUILD;
+  assert.equal(hostedControlKeyStatus(config), "register_again");
+  assert.deepEqual(readHostedControlKeys(config), []);
+  process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID = GUILD;
+  assert.equal(hostedControlKeyStatus(config), "registered");
+  for (const damage of ["", "{", "null", "[]", JSON.stringify({ version: 1, key: "short", guildId: GUILD })]) {
+    writeFileSync(activeFile(config), damage);
+    assert.equal(hostedControlKeyStatus(config), "register_again", damage);
+  }
+});
+
+test("registering without an accepted key ends the old key", async () => {
+  const config = newConsole();
+  await connect(config);
+  const minted = await mintHostedControlKey(config);
+  await dropHostedControlKey(config, minted.ref); // the service did not accept it
+  const result = await persistHostedBotConnectedGuild(config, { guildId: GUILD, guildName: "x", controlKeyRef: minted.ref });
+  assert.deepEqual(result, { ok: true, controlKey: "none" });
+  assert.equal(hostedControlKeyStatus(config), "register_again");
+  assert.deepEqual(keyFiles(config), []);
+});
+
+test("auto-invite: the old key stays until the attempt that carried the new one is confirmed", async () => {
+  const config = newConsole();
+  const { minted: old } = await connect(config);
+  await markHostedBotTokenShared(config);
+  const next = await mintHostedControlKey(config);
+  await followHostedControlKey(config, next.ref, controlKeyRef("state", "s1"));
+  await followHostedControlKey(config, controlKeyRef("state", "s1"), controlKeyRef("confirmation", "c1"));
+  assert.deepEqual(readHostedControlKeys(config).map(({ key, state }) => [key, state]), [[old.key, "active"], [next.key, "pending"]]);
+
+  const confirm = () => confirmHostedBotConnection(config, { guildId: GUILD, guildName: "x", controlKeyRef: controlKeyRef("confirmation", "c1") });
+  assert.deepEqual(await confirm(), { ok: true, controlKey: "stored" });
+  assert.deepEqual(await confirm(), { ok: true, controlKey: "kept" }, "the page polls again after the confirmation");
+  assert.deepEqual(readHostedControlKeys(config).map(({ key }) => key), [next.key]);
+  assert.equal(hostedControlKeyStatus(config), "registered");
+});
+
+test("auto-invite: a confirmation never activates the key of another attempt", async () => {
+  const config = newConsole();
+  await markHostedBotTokenShared(config);
+  const first = await mintHostedControlKey(config);
+  await followHostedControlKey(config, first.ref, controlKeyRef("confirmation", "c1"));
+  const second = await mintHostedControlKey(config);
+  await followHostedControlKey(config, second.ref, controlKeyRef("confirmation", "c2"));
+  await confirmHostedBotConnection(config, { guildId: GUILD, guildName: "x", controlKeyRef: controlKeyRef("confirmation", "c1") });
+  assert.equal(readHostedControlKeys(config)[0].key, first.key);
+});
+
+test("only the newest unresolved keys are kept", async () => {
+  const config = newConsole();
+  await connect(config);
+  const minted = [];
+  for (let index = 0; index < 6; index += 1) minted.push(await mintHostedControlKey(config));
+  assert.deepEqual(readHostedControlKeys(config).filter(({ state }) => state === "pending").map(({ key }) => key), minted.slice(-4).reverse().map(({ key }) => key));
+});
+
+test("a confirmation after the token was replaced stores no key", async () => {
+  const config = newConsole();
+  const minted = await mintHostedControlKey(config);
+  const result = await confirmHostedBotConnection(config, { guildId: GUILD, guildName: "x", controlKeyRef: minted.ref });
+  assert.equal(result.reason, "token_replaced");
+  assert.equal(existsSync(activeFile(config)), false);
+});
+
+for (const [name, end] of [
+  ["disabling the bot", (config) => disableDiscordBotAdapter(config)],
+  ["a new adapter token", (config) => regenerateDiscordBotToken(config)],
+  ["switching to self-hosted", (config) => setDeploymentChoice(config, "self-hosted")],
+  ["clearing the connection", (config) => clearHostedBotConnectedGuild(config)]
+]) {
+  test(`${name} deletes every control key`, async () => {
+    const config = newConsole();
+    await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted" });
+    await markHostedBotTokenShared(config);
+    await connect(config);
+    await mintHostedControlKey(config);
+    assert.equal(keyFiles(config).length, 2);
+    await end(config);
+    assert.deepEqual(keyFiles(config), []);
+    assert.equal(hostedControlKeyStatus(config), "not_connected");
+  });
+}
+
+test("an attempt that ends without a connection leaves no key behind", async () => {
+  const config = newConsole();
+  await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted" });
+  await markHostedBotTokenShared(config);
+  await mintHostedControlKey(config);
+  await revokeUnconfirmedHostedBotToken(config);
+  assert.deepEqual(keyFiles(config), []);
+
+  const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted", byHostedSetup: true });
+  await mintHostedControlKey(config);
+  await revertHostedBotSetup(config, { mintedToken: token });
+  assert.deepEqual(keyFiles(config), []);
+});
+
+test("an unresolved attempt on a connected console keeps both keys", async () => {
+  const config = newConsole();
+  await markHostedBotTokenShared(config);
+  await connect(config);
+  const next = await mintHostedControlKey(config);
+  assert.deepEqual(await revokeUnconfirmedHostedBotToken(config), { tokenReplaced: false, disabled: false });
+  assert.deepEqual(readHostedControlKeys(config).map(({ state }) => state), ["active", "pending"]);
+  assert.equal(readHostedControlKeys(config)[1].key, next.key);
+});
+
+test("a key that cannot be saved is an error, so that nothing is sent", async () => {
+  const config = newConsole();
+  mkdirSync(join(config.repoRoot, "runtime"), { recursive: true });
+  writeFileSync(secrets(config), "not a folder");
+  await assert.rejects(mintHostedControlKey(config));
+});
+
+test("a connection whose key cannot be moved into place is recorded, and the key is not lost", async () => {
+  const config = newConsole();
+  await connect(config);
+  const next = await mintHostedControlKey(config);
+  // A folder in place of the file: neither replaced nor read as a key.
+  rmSync(activeFile(config));
+  mkdirSync(activeFile(config));
+  writeFileSync(join(activeFile(config), "x"), "");
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  let result;
+  try {
+    result = await persistHostedBotConnectedGuild(config, { guildId: GUILD, guildName: "x", controlKeyRef: next.ref });
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(result, { ok: true, controlKey: "not_stored" });
+  assert.equal(hostedControlKeyStatus(config), "register_again");
+  assert.deepEqual(readHostedControlKeys(config).map(({ key, state }) => [key, state]), [[next.key, "pending"]]);
+  assert.ok(warnings.length > 0);
+  assert.equal(warnings.join("\n").includes(next.key), false);
+});
+
+test("the settings state never holds a key", async () => {
+  const config = newConsole();
+  const { minted } = await connect(config);
+  const next = await mintHostedControlKey(config);
+  const state = JSON.stringify(readDiscordBotSettingsState(config));
+  assert.equal(state.includes(minted.key) || state.includes(next.key), false);
+  assert.equal(/control/i.test(state), false);
+});
+
+test("a file made readable by others is written back with mode 0600", { skip: process.platform === "win32" }, async () => {
+  const config = newConsole();
+  await mintHostedControlKey(config);
+  chmodSync(pendingFile(config), 0o644);
+  await mintHostedControlKey(config);
+  assert.equal(statSync(pendingFile(config)).mode & 0o777, 0o600);
+});
