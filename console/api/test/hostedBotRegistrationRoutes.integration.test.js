@@ -1028,6 +1028,16 @@ test("hosted-bot/register enables the adapter and mints the token it sends when 
     assert.equal(state.hostedBotConnectedGuildName, "Owned Alpha");
     const health = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${forwarded.adapterToken}` } });
     assert.equal(health.status, 200, "the token that was sent must be the live one");
+    const statusFor = async (guildId) => {
+      const res = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/status`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${forwarded.adapterToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ actor: { guildId, channelId: "1", userId: USER_ID, username: "tester", roleIds: [] } })
+      });
+      return { status: res.status, code: (await res.json()).code };
+    };
+    assert.deepEqual(await statusFor(HOME_GUILD), { status: 403, code: "guild_mismatch" }, "another server must be refused");
+    assert.notEqual((await statusFor(forwarded.guildId)).code, "guild_mismatch", "the registered server must get through");
   });
 });
 

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHmac } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DISCORD_ADAPTER_ROUTES, DISCORD_LIVE_ADAPTER_ROUTES } from "../src/integrations/discord/adapter.js";
@@ -13,6 +13,7 @@ import {
   persistHostedBotConnectedGuild, regenerateDiscordBotToken, setDeploymentChoice
 } from "../src/integrations/discord/adapterSettings.js";
 import { GUILD_MISMATCH_ROWS_PER_MINUTE, guildMismatchAuditLimiter } from "../src/integrations/discord/guildBinding.js";
+import { applySavedDiscordSettings } from "../src/integrations/discord/managedEnv.js";
 import { handleDiscordAdapterRoute } from "../src/integrations/discord/routes.js";
 
 const GUILD_A = "111111111111111111";
@@ -94,7 +95,7 @@ test("hosted: the connected server is served", async () => {
   assert.deepEqual(mismatchRows(), []);
 });
 
-test("hosted: every route that takes an actor refuses another server, whatever its roles, before anything runs", async () => {
+test("hosted: every route that takes an actor refuses another server, whatever its roles, before any provider or command runs", async () => {
   const token = await connectHosted();
   assert.ok(ACTOR_ROUTES.length > 25);
   for (const path of ACTOR_ROUTES) {
@@ -152,12 +153,11 @@ test("hosted: connecting another server moves the binding, the token being the s
   assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200);
 });
 
-test("not hosted: any server id is served, even with leftovers of an earlier hosted connection", async () => {
+test("not hosted: any server id is served, even with a server left over from an earlier connection", async () => {
   const token = await enable("self-hosted");
   assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200);
   assert.equal((await call(token, { actor: actor("any-guild") })).status, 200);
   process.env[GUILD] = GUILD_A;
-  process.env[SHARED] = "true";
   assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200);
   delete process.env[CHOICE];
   assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200, "an adapter set up by hand has no choice stored");
@@ -168,6 +168,31 @@ test("hosted chosen but the token never shared and nothing connected: the operat
   const token = await enable("self-hosted");
   await setDeploymentChoice(config, "hosted");
   assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200);
+});
+
+// The switch stores the choice first and replaces the token last. If that last step
+// fails, the hosted service still holds a live token.
+test("a switch to self-hosted that fails before the token is replaced keeps the shared token bound", async () => {
+  const token = await connectHosted();
+  process.env.DUNE_DISCORD_ADAPTER_TOKEN = token;
+  const secrets = join(config.repoRoot, "runtime", "secrets");
+  rmSync(secrets, { recursive: true });
+  writeFileSync(secrets, "in the way");
+  await assert.rejects(setDeploymentChoice(config, "self-hosted"));
+  assert.equal(process.env[CHOICE], "self-hosted");
+  assertRefused(await call(token, { actor: actor(GUILD_B) }));
+  assert.equal((await call(token, { actor: actor(GUILD_A) })).status, 200);
+  rmSync(secrets);
+  assert.equal((await setDeploymentChoice(config, "self-hosted")).tokenReplaced, true);
+  assert.equal((await call(token, { actor: actor(GUILD_A) })).status, 401, "repeating the switch ends the shared token");
+});
+
+test("a restart keeps the binding: it is read back from .env", async () => {
+  const token = await connectHosted();
+  for (const key of [CHOICE, SHARED, GUILD]) delete process.env[key];
+  applySavedDiscordSettings(config.repoRoot);
+  assert.equal((await call(token, { actor: actor(GUILD_A) })).status, 200);
+  assertRefused(await call(token, { actor: actor(GUILD_B) }));
 });
 
 test("rotated: the shared token is dead, and the new one belongs to the operator until it is shared", async () => {
