@@ -4,6 +4,10 @@
 
 The Web Console applies an IAM action to every authenticated API route. Public authentication and health routes remain outside this gate, as do the public i18n read routes (`GET /api/i18n/languages` and `/translations`) and the signed peer-mesh i18n routes. Discord adapter routes continue to use their existing bearer-token and Discord capability checks.
 
+**Hosted bot: requests are bound to the connected Discord server.** The hosted bot service serves many Discord servers and holds this console's adapter token. On a hosted connection the adapter therefore also requires `actor.guildId` to be the Discord server this console is connected to, and otherwise answers 403 `guild_mismatch` before the role check. This check is separate from the IAM policy: no action name covers it and no policy can switch it off. `health`, `version` and `catalog` carry no actor and need the token only. Refusals are audited as `hosted-bot.adapter.guild-mismatch` with a token fingerprint, never the token or a server id. The [adapter contract](integrations/discord-control-bot/api-adapter-contract.md#server-binding-on-a-hosted-connection) lists when it applies.
+
+**Release note:** a console connected to the hosted bot now refuses bot requests from any other Discord server. A connection made with an older version is covered without reconnecting. If one console was connected to several servers in turn, only the last one connected keeps working. Self-hosted bots are not affected.
+
 ## Authorization flow
 
 1. `auth.js` verifies the opaque `asc_session={id}.{HMAC(id)}` cookie and loads the server-side session.
