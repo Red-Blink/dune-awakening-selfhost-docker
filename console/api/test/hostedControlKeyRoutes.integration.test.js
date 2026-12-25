@@ -170,6 +170,21 @@ test("auto-invite: a token replaced while the service is asked what it supports 
   });
 });
 
+test("register: a console switched to the self-hosted bot while the service is asked sends nothing and stays switched", async () => {
+  await withConsole({}, async ({ service, call, register, enable, files, audits }) => {
+    await enable();
+    service.fault("capabilities", "delay", { delayMs: 1500 });
+    const registering = register();
+    while (!service.requestsTo("capabilities").length) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal((await call("/api/settings/discord-bot/choice", { body: { deploymentChoice: "self-hosted" } })).status, 200);
+    assert.equal((await registering).status, 403);
+    assert.equal(service.requestsTo("register").length, 0);
+    assert.deepEqual(files(), []);
+    assert.deepEqual(audits("hosted-bot.register"), [{ ok: false, reason: "not_hosted_choice" }]);
+    assert.equal((await call("/api/settings/discord-bot")).json().deploymentChoice, "self-hosted");
+  });
+});
+
 test("register: a success whose body is cut off keeps the new key as pending", async () => {
   await withConsole({}, async ({ service, register, enable, files, audits }) => {
     await enable();
