@@ -182,13 +182,16 @@ test("a late poll of an earlier confirmation leaves the key of a newer registrat
 
 test("after a rollback, a key left by a newer release does not count for a connection made without it", async () => {
   const config = newConsole();
-  await connect(config);
+  const { minted } = await connect(config);
   assert.equal(hostedControlKeyStatus(config), "registered");
   // The older release replaced the token and connected the same server again. It
   // does not know the key file, which is still there.
   process.env.DUNE_DISCORD_ADAPTER_TOKEN = "token-minted-by-the-older-release";
   assert.equal(hostedControlKeyStatus(config), "register_again");
-  assert.deepEqual(readHostedControlKeys(config), []);
+  // Only the token was changed by hand: the service may still take the key, so an
+  // unregister can still try it, after all others.
+  const next = await mint(config);
+  assert.deepEqual(readHostedControlKeys(config).map(({ key, state }) => [key, state]), [[next.key, "pending"], [minted.key, "stale"]]);
 });
 
 test("only the newest unresolved keys are kept", async () => {

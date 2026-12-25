@@ -131,7 +131,7 @@ test("register: with no base URL the request is the one it always was", async ()
 
 for (const [name, options] of [["an older service", { olderService: true }], ["a service that cannot store keys", { controlAvailable: false }]]) {
   test(`${name}: connects as before, is sent no key, and none is kept`, async () => {
-    await withConsole({ service: options }, async ({ service, call, register, invite, poll, enable, files }) => {
+    await withConsole({ service: options }, async ({ service, call, register, invite, poll, enable, files, audits }) => {
       await enable();
       assert.equal((await register()).status, 200);
       const confirmationId = await invite();
@@ -139,7 +139,9 @@ for (const [name, options] of [["an older service", { olderService: true }], ["a
       assert.equal((await poll(confirmationId)).status, "confirmed");
       assert.deepEqual([...sentKeys(service, "register"), ...sentKeys(service, "start")], [undefined, undefined]);
       assert.deepEqual(files(), []);
-      assert.equal((await (await call("/api/settings/discord-bot")).json()).hostedBotConnectedGuildId, GUILD);
+      assert.equal((await call("/api/settings/discord-bot")).json().hostedBotConnectedGuildId, GUILD);
+      assert.deepEqual(audits("hosted-bot.register"), [{ ok: true, guildId: GUILD, control: "unsupported" }]);
+      assert.deepEqual(audits("hosted-bot.auto-invite.start"), [{ ok: true, control: "unsupported" }]);
     });
   });
 }
@@ -147,11 +149,24 @@ for (const [name, options] of [["an older service", { olderService: true }], ["a
 test("register: when the service cannot say what it supports, the key is sent and dropped if it is not taken", async () => {
   await withConsole({ service: { olderService: true } }, async ({ service, register, enable, files, audits }) => {
     await enable();
-    service.fault("capabilities", "drop");
+    service.fault("capabilities", "drop", { times: 2 }); // the probe is retried once
     assert.equal((await register()).status, 200);
     assert.equal(sentKeys(service, "register").filter(Boolean).length, 1);
     assert.deepEqual(files(), []);
     assert.deepEqual(audits("hosted-bot.register"), [{ ok: true, guildId: GUILD, control: "none" }]);
+  });
+});
+
+test("auto-invite: a token replaced while the service is asked what it supports is not the one sent", async () => {
+  await withConsole({}, async ({ service, call, enable }) => {
+    await enable();
+    service.fault("capabilities", "delay", { delayMs: 1500 });
+    const starting = call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: CONSOLE_URL } });
+    while (!service.requestsTo("capabilities").length) await new Promise((resolve) => setTimeout(resolve, 10));
+    const regenerated = await call("/api/settings/discord-bot/regenerate-token", { body: {} });
+    assert.equal(regenerated.status, 200);
+    assert.equal((await starting).status, 200);
+    assert.equal(JSON.parse(service.requestsTo("start")[0].body).adapterToken, regenerated.json().token);
   });
 });
 
