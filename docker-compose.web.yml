@@ -195,11 +195,12 @@ services:
       # never configures or never migrates this secret sees no change.
       DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "${DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET:-}"
       # The hosted bot service's endpoints and Discord Application ID (config.js
-      # reads them server-side; all five are empty by default). Declared here so
+      # reads them server-side; all six are empty by default). Declared here so
       # an operator who uses a hosted bot service can set them in .env.
       MENTAT_BACKEND_REGISTER_URL: "${MENTAT_BACKEND_REGISTER_URL:-}"
       MENTAT_LINK_AUTO_INVITE_START_URL: "${MENTAT_LINK_AUTO_INVITE_START_URL:-}"
       MENTAT_LINK_CONFIRMATION_STATUS_URL: "${MENTAT_LINK_CONFIRMATION_STATUS_URL:-}"
+      MENTAT_LINK_CONSOLES_BASE_URL: "${MENTAT_LINK_CONSOLES_BASE_URL:-}"
       AUTO_INVITE_DISCORD_REDIRECT_URI: "${AUTO_INVITE_DISCORD_REDIRECT_URI:-}"
       AUTO_INVITE_DISCORD_CLIENT_ID: "${AUTO_INVITE_DISCORD_CLIENT_ID:-}"
       # A bare map-form interpolated entry here ("${DISCORD_PLAYER_ROLE_IDS:-}")

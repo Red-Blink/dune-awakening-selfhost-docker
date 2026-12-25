@@ -6,6 +6,7 @@ import { readDiscordBotApiToken } from "./routes.js";
 import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
+import { clearControlKeys, dropPendingControlKey, mintControlKey, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
 
 const SNOWFLAKE_PATTERN = /^\d{15,21}$/;
 const DEFAULT_TOKEN_FILE = "runtime/secrets/discord-adapter-token.txt";
@@ -138,11 +139,14 @@ function sanitizeEnvDisplayValue(value) {
   return value.replace(/[^\p{L}\p{N} .,'!?_-]/gu, "");
 }
 
+//
+// controlKeyRef names the control key this registration carried, if any. The
+// result's `controlKey` then says what became of it (see settleControlKey).
 export function persistHostedBotConnectedGuild(config, guild) {
   return withStateLock(() => persistConnectedGuildNow(config, guild));
 }
 
-async function persistConnectedGuildNow(config, { guildId, guildName } = {}) {
+async function persistConnectedGuildNow(config, { guildId, guildName, controlKeyRef } = {}) {
   const safeGuildId = String(guildId || "").trim();
   const safeGuildName = sanitizeEnvDisplayValue(String(guildName || "").trim()).slice(0, 100) || safeGuildId;
   if (!safeGuildId) return { ok: false };
@@ -159,7 +163,8 @@ async function persistConnectedGuildNow(config, { guildId, guildName } = {}) {
   // restart that may never happen.
   process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] = safeGuildId;
   process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] = safeGuildName;
-  return { ok: true };
+  const controlKey = settleControlKey(config, safeGuildId, controlKeyRef);
+  return controlKeyRef ? { ok: true, controlKey } : { ok: true };
 }
 
 // clearHostedBotConnectedGuild: the counterpart to
@@ -183,7 +188,24 @@ async function clearConnectedGuildNow(config) {
   // mirror in this file.
   process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] = "";
   process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] = "";
+  // The control key belongs to the connection and ends with it.
+  clearControlKeys(config);
   return { ok: true };
+}
+
+// The control key for one registration, saved before it is sent to registerUrl:
+// { ref, key }, or null when none is to be sent. The next two follow it through an
+// auto-invite.
+export function mintHostedControlKey(config, registerUrl) {
+  return withStateLock(() => mintControlKey(config, registerUrl));
+}
+
+export function followHostedControlKey(config, from, to) {
+  return withStateLock(() => renamePendingControlKey(config, from, to));
+}
+
+export function dropHostedControlKey(config, ref) {
+  return withStateLock(() => dropPendingControlKey(config, ref));
 }
 
 // Records a connection the hosted bot service reports as confirmed. Refused once
@@ -391,6 +413,7 @@ async function revertHostedBotSetupNow(config, { mintedToken = "", choiceChanged
     // Delete the token first: if the .env write below fails, no credential is
     // left behind.
     unlinkSync(resolve(config.repoRoot, DEFAULT_TOKEN_FILE));
+    if (!hostedBotConnected()) clearControlKeys(config);
     entries[MANAGED_ENV_KEYS.enabled] = "false";
     entries[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
     entries[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
