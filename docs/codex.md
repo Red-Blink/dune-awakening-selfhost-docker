@@ -15,10 +15,10 @@ behaves. For the product itself, start with the
 ## 1. Point Codex at the repo
 
 Codex reads an `AGENTS.md` file at the repository root before it starts work and
-treats it as standing instructions. This repository ships a short
-[`AGENTS.md`](../AGENTS.md) at the root. It holds only public, repo-level
-conventions: the layout, the test commands, and the safety rules in section 4.
-Keep it that way:
+treats it as standing instructions. The [example instructions](maintainer-instructions.example.md) cover
+the layout, test commands and safety rules. Keep your checkout’s existing
+instructions. If you have none, adapt the example locally and exclude
+`/AGENTS.md` in `.git/info/exclude` before creating it.
 
 - Keep it short. Codex loads it into every session, so every line costs context.
   Prefer a pointer to this page over a copy of it.

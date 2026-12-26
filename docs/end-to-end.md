@@ -193,7 +193,9 @@ Rules worth knowing:
   authenticator?** on the sign-in page. If you lose both, the reset is done on the
   host; see [two-factor recovery](console/two-factor-recovery.md).
 - Back up `runtime/generated/console-second-factor.json` and its `.watermark`
-  file together.
+  file together. Preserve the latest watermark on restore. Follow the
+  [backup restore steps](console/authentication-upgrade-guide.md#backups)
+  if the watermark was lost or rolled back.
 - While a two-factor setup or re-setup is open, a browser that lands on a gated
   page sees a plain "Finish Two-Factor Setup" page with a link back to sign-in.
   Scripts and the web app still get the 403 JSON answer.

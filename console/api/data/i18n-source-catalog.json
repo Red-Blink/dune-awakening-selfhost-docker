@@ -6986,7 +6986,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 202,
+        "line": 210,
         "nearby": [
           "Can't scan? Enter this code manually:",
           "Authenticator Code",
@@ -7595,7 +7595,7 @@
     "Access": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
           "Policy tier",
@@ -7637,7 +7637,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 479,
+        "line": 481,
         "nearby": [
           "Retry",
           "Loading policies",
@@ -7671,7 +7671,7 @@
     "access.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 597,
+        "line": 600,
         "nearby": [
           "Check Again",
           "Changes apply to everyone with",
@@ -9195,7 +9195,7 @@
     "Advanced JSON": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 491,
+        "line": 493,
         "nearby": [
           "Policy editor view",
           "Permissions",
@@ -9207,7 +9207,7 @@
     "Advanced JSON contains invalid JSON. Correct it before changing permissions.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 513,
+        "line": 515,
         "nearby": [
           "Clear search",
           "Show Technical Names",
@@ -9473,7 +9473,7 @@
     "All Categories": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 507,
+        "line": 509,
         "nearby": [
           "Search permissions...",
           "Permission Category",
@@ -9970,7 +9970,7 @@
     "Allowed": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "Permission",
           "Permissions",
@@ -9979,7 +9979,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 524,
+        "line": 526,
         "nearby": [
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
           "No permissions match your search.",
@@ -9988,7 +9988,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 578,
+        "line": 581,
         "nearby": [
           "Check Permissions",
           "Denied",
@@ -10177,7 +10177,7 @@
     "Alters the running code to repair a failed update.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 97,
+        "line": 98,
         "nearby": [
           "Character/server-transfer policy (identity + economy impact).",
           "Deploys new code to the running server.",
@@ -10186,7 +10186,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "Deploys new code to the running server.",
           "Overwrites the live database from a backup (irreversible).",
@@ -11227,7 +11227,7 @@
     "Assigned to members with your configured Admin role. Choose their permissions below. Sensitive settings remain restricted to the Owner.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 31,
+        "line": 32,
         "nearby": [
           "Granted automatically to the connected Discord server owner. Signing in with the Console password also grants Owner access.",
           "Help players and moderate the community without changing server configuration.",
@@ -11687,7 +11687,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 198,
+        "line": 206,
         "nearby": [
           "Authenticator QR code",
           "Can't scan? Enter this code manually:",
@@ -11699,7 +11699,7 @@
     "Authenticator QR code": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 191,
+        "line": 199,
         "nearby": [
           "Scan the QR code with your authenticator app, then enter its current 6-digit code.",
           "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
@@ -12463,7 +12463,7 @@
     "Back to sign in": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 216,
+        "line": 224,
         "nearby": [
           "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
           "Cancel",
@@ -14982,7 +14982,7 @@
     "Can't scan? Enter this code manually:": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 192,
+        "line": 200,
         "nearby": [
           "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
           "Authenticator QR code",
@@ -15115,7 +15115,7 @@
     "Cancel 2FA setup": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 113,
+        "line": 121,
         "nearby": [
           "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.",
           "Enable 2FA",
@@ -15922,7 +15922,7 @@
     "Changes apply to everyone with": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 597,
+        "line": 600,
         "nearby": [
           "Denied",
           "Check Again",
@@ -15946,7 +15946,7 @@
     "Changes care package economy configuration.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 105,
+        "line": 106,
         "nearby": [
           "First-run provisioning of the console itself.",
           "Creates an in-game care package and its contents.",
@@ -15957,7 +15957,7 @@
     "Changes chat settings and clears the chat history.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 133,
+        "line": 134,
         "nearby": [
           "Deletes one item from a vehicle's cargo.",
           "Shows the in-game chat history.",
@@ -15969,7 +15969,7 @@
     "Changes Console settings, access rules, API keys and webhooks.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 112,
+        "line": 113,
         "nearby": [
           "Reference skill-module catalog used by Character Admin's skill editor.",
           "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
@@ -15981,7 +15981,7 @@
     "Changes the admin password used to sign in to the Console.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 113,
+        "line": 114,
         "nearby": [
           "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
           "Changes Console settings, access rules, API keys and webhooks.",
@@ -16005,7 +16005,7 @@
     "Changes the port the Console listens on.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 114,
+        "line": 115,
         "nearby": [
           "Changes Console settings, access rules, API keys and webhooks.",
           "Changes the admin password used to sign in to the Console.",
@@ -16382,7 +16382,7 @@
     "Character/server-transfer policy (identity + economy impact).": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 95,
+        "line": 96,
         "nearby": [
           "Runs a care package grant cycle, which gives items to players.",
           "Downloads the full database, including sensitive server and player data.",
@@ -16599,7 +16599,7 @@
     "Check Again": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 589,
+        "line": 592,
         "nearby": [
           "Allowed",
           "Denied",
@@ -16747,7 +16747,7 @@
     "Check Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 573,
+        "line": 576,
         "nearby": [
           "No permissions match your search.",
           "Allowed",
@@ -17487,7 +17487,7 @@
     "Choose what each access level can do. Assign people to these levels using Discord roles.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 479,
+        "line": 481,
         "nearby": [
           "Loading policies",
           "Access Control",
@@ -18047,7 +18047,7 @@
     "Clear search": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 509,
+        "line": 511,
         "nearby": [
           "Permission Category",
           "All Categories",
@@ -19449,7 +19449,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 205,
+        "line": 213,
         "nearby": [
           "Authenticator Code",
           "6-digit code",
@@ -19893,7 +19893,7 @@
     "Console access rules, the admin password, the Console port, and 2FA recovery codes.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "Repairs gear, decayed vehicles, a stuck login queue, or refills water/fuel.",
           "Restores or rewrites a player character.",
@@ -21059,7 +21059,7 @@
     "Could Not Load Access Rules": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 337,
+        "line": 338,
         "nearby": [
           "Lets the Console receive live updates from the game server.",
           "Lets a signed-in player suggest a better translation for a word or phrase.",
@@ -21460,7 +21460,7 @@
     "Creates a new bot token. The old token stops working.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 123,
+        "line": 124,
         "nearby": [
           "Shows the Server Bot status and setup.",
           "Turns the Server Bot off.",
@@ -21472,7 +21472,7 @@
     "Creates an in-game care package and its contents.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 104,
+        "line": 105,
         "nearby": [
           "Updates third-party code running in the console process.",
           "First-run provisioning of the console itself.",
@@ -23647,7 +23647,7 @@
     "Deletes a whole base.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 128,
+        "line": 129,
         "nearby": [
           "Starts the Discord connection for a hosted bot.",
           "Registers your Discord server with the hosted bot.",
@@ -23659,7 +23659,7 @@
     "Deletes a whole vehicle.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 130,
+        "line": 131,
         "nearby": [
           "Deletes a whole base.",
           "Deletes one item from a base container.",
@@ -23671,7 +23671,7 @@
     "Deletes one item from a base container.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 129,
+        "line": 130,
         "nearby": [
           "Registers your Discord server with the hosted bot.",
           "Deletes a whole base.",
@@ -23683,7 +23683,7 @@
     "Deletes one item from a vehicle's cargo.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 131,
+        "line": 132,
         "nearby": [
           "Deletes one item from a base container.",
           "Deletes a whole vehicle.",
@@ -23695,7 +23695,7 @@
     "Deletes the saved Discord application details. Discord Sign In has to be set up again.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 120,
+        "line": 121,
         "nearby": [
           "Turns Discord Sign In back on after it was turned off.",
           "Turns Discord Sign In off. Password sign-in still works.",
@@ -23875,7 +23875,7 @@
     "Denied": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 579,
+        "line": 582,
         "nearby": [
           "Check Permissions",
           "Allowed",
@@ -24055,7 +24055,7 @@
     "Deploys new code to the running server.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 96,
+        "line": 97,
         "nearby": [
           "Downloads the full database, including sensitive server and player data.",
           "Character/server-transfer policy (identity + economy impact).",
@@ -24147,7 +24147,7 @@
     "Destroys a player's progression (full reset, journey, keystones). The player cannot undo this.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 78,
+        "line": 79,
         "nearby": [
           "Gives items, vehicles, or augments into the world (economy-inflation risk).",
           "Grants currency, XP, reputation, unlocks, or skill points. Changes progression without gameplay.",
@@ -24159,7 +24159,7 @@
     "Destroys one row of a player's inventory.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 79,
+        "line": 80,
         "nearby": [
           "Grants currency, XP, reputation, unlocks, or skill points. Changes progression without gameplay.",
           "Destroys a player's progression (full reset, journey, keystones). The player cannot undo this.",
@@ -24396,7 +24396,7 @@
     "Direct edits to database tables.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 86,
+        "line": 87,
         "nearby": [
           "The Funcom game-server token and the server's public IP.",
           "The database password.",
@@ -26281,7 +26281,7 @@
     "Downloads the full database, including sensitive server and player data.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 94,
+        "line": 95,
         "nearby": [
           "Gives items, vehicles, or augments into the world (economy-inflation risk).",
           "Runs a care package grant cycle, which gives items to players.",
@@ -27185,7 +27185,7 @@
     "Edits one row of a player's inventory in place.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 80,
+        "line": 81,
         "nearby": [
           "Destroys a player's progression (full reset, journey, keystones). The player cannot undo this.",
           "Destroys one row of a player's inventory.",
@@ -27399,7 +27399,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 113,
+        "line": 121,
         "nearby": [
           "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.",
           "Cancel 2FA setup",
@@ -30334,7 +30334,7 @@
     "First-run provisioning of the console itself.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 103,
+        "line": 104,
         "nearby": [
           "Installs third-party code into the console process.",
           "Updates third-party code running in the console process.",
@@ -31954,7 +31954,7 @@
     "Give community members limited access to the Console.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 33,
+        "line": 34,
         "nearby": [
           "Assigned to members with your configured Admin role. Choose their permissions below. Sensitive settings remain restricted to the Owner.",
           "Help players and moderate the community without changing server configuration.",
@@ -32185,7 +32185,7 @@
     "Gives items, vehicles, or augments into the world (economy-inflation risk).": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 76,
+        "line": 77,
         "nearby": [
           "Help players and moderate the community without changing server configuration.",
           "Give community members limited access to the Console.",
@@ -32195,7 +32195,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 89,
+        "line": 90,
         "nearby": [
           "Runs raw SQL against the game database.",
           "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes."
@@ -32203,21 +32203,21 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 90,
+        "line": 91,
         "nearby": [
           "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes."
         ]
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 91,
+        "line": 92,
         "nearby": [
           "Runs a care package grant cycle, which gives items to players."
         ]
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 92,
+        "line": 93,
         "nearby": [
           "Runs a care package grant cycle, which gives items to players.",
           "Downloads the full database, including sensitive server and player data."
@@ -32779,7 +32779,7 @@
     "Granted automatically to the connected Discord server owner. Signing in with the Console password also grants Owner access.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 30,
+        "line": 31,
         "nearby": [
           "Assigned to members with your configured Admin role. Choose their permissions below. Sensitive settings remain restricted to the Owner.",
           "Help players and moderate the community without changing server configuration."
@@ -32832,7 +32832,7 @@
     "Grants currency, XP, reputation, unlocks, or skill points. Changes progression without gameplay.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 77,
+        "line": 78,
         "nearby": [
           "Give community members limited access to the Console.",
           "Gives items, vehicles, or augments into the world (economy-inflation risk).",
@@ -33176,7 +33176,7 @@
     "Help players and moderate the community without changing server configuration.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 32,
+        "line": 33,
         "nearby": [
           "Granted automatically to the connected Discord server owner. Signing in with the Console password also grants Owner access.",
           "Assigned to members with your configured Admin role. Choose their permissions below. Sensitive settings remain restricted to the Owner.",
@@ -35100,7 +35100,7 @@
     "Installs third-party code into the console process.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 101,
+        "line": 102,
         "nearby": [
           "Overwrites the live database from a backup (irreversible).",
           "Loads an untrusted backup file into the live database.",
@@ -37265,7 +37265,7 @@
     "Lets a signed-in player suggest a better translation for a word or phrase.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 135,
+        "line": 136,
         "nearby": [
           "Changes chat settings and clears the chat history.",
           "Lets the Console receive live updates from the game server.",
@@ -37277,7 +37277,7 @@
     "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 88,
+        "line": 89,
         "nearby": [
           "Direct edits to database tables.",
           "Runs raw SQL against the game database.",
@@ -37288,7 +37288,7 @@
     "Lets the Console receive live updates from the game server.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 134,
+        "line": 135,
         "nearby": [
           "Shows the in-game chat history.",
           "Changes chat settings and clears the chat history.",
@@ -38595,7 +38595,7 @@
     "Loading policies": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 338,
+        "line": 339,
         "nearby": [
           "Could Not Load Access Rules",
           "Retry",
@@ -38749,7 +38749,7 @@
     "Loading setup": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 208,
+        "line": 216,
         "nearby": [
           "6-digit code",
           "Confirm",
@@ -39166,7 +39166,7 @@
     "Loads an untrusted backup file into the live database.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 100,
+        "line": 101,
         "nearby": [
           "Alters the running code to repair a failed update.",
           "Overwrites the live database from a backup (irreversible).",
@@ -43669,7 +43669,7 @@
     "No permissions match your search.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 517,
+        "line": 519,
         "nearby": [
           "Show Technical Names",
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
@@ -46567,7 +46567,7 @@
     "Opens Settings and shows the current setup, access rules, API key names and webhooks.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 111,
+        "line": 112,
         "nearby": [
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
           "Reference skill-module catalog used by Character Admin's skill editor.",
@@ -47064,7 +47064,7 @@
     "Overwrites the live database from a backup (irreversible).": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 99,
+        "line": 100,
         "nearby": [
           "Alters the running code to repair a failed update.",
           "Loads an untrusted backup file into the live database.",
@@ -48487,7 +48487,7 @@
     "Permission": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "Policy tier",
           "Access",
@@ -48504,7 +48504,7 @@
     "Permission Category": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 507,
+        "line": 509,
         "nearby": [
           "Search permissions",
           "Search permissions...",
@@ -48526,7 +48526,7 @@
     "Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "Access",
           "Permission",
@@ -48536,7 +48536,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 490,
+        "line": 492,
         "nearby": [
           "Allowed",
           "Policy editor view",
@@ -49659,7 +49659,7 @@
     "Policy editor view": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 489,
+        "line": 491,
         "nearby": [
           "Permissions",
           "Allowed",
@@ -49670,7 +49670,7 @@
     "Policy tier": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 480,
+        "line": 482,
         "nearby": [
           "Access Control",
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
@@ -50141,7 +50141,7 @@
     "Preview": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 492,
+        "line": 494,
         "nearby": [
           "Permissions",
           "Advanced JSON",
@@ -52711,7 +52711,7 @@
     "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 108,
+        "line": 109,
         "nearby": [
           "Seeds or alters the player-market economy.",
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
@@ -52722,7 +52722,7 @@
     "Reference skill-module catalog used by Character Admin's skill editor.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 110,
+        "line": 111,
         "nearby": [
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
@@ -52734,7 +52734,7 @@
     "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 109,
+        "line": 110,
         "nearby": [
           "Seeds or alters the player-market economy.",
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
@@ -53689,7 +53689,7 @@
     "Registers your Discord server with the hosted bot.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 127,
+        "line": 128,
         "nearby": [
           "Saves the client secret for the Server Bot's Discord application.",
           "Starts the Discord connection for a hosted bot.",
@@ -54793,7 +54793,7 @@
     "Repairs gear, decayed vehicles, a stuck login queue, or refills water/fuel.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 81,
+        "line": 82,
         "nearby": [
           "Destroys one row of a player's inventory.",
           "Edits one row of a player's inventory in place.",
@@ -54851,7 +54851,7 @@
     "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 187,
+        "line": 195,
         "nearby": [
           "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
           "Scan the QR code with your authenticator app, then enter its current 6-digit code.",
@@ -54911,7 +54911,7 @@
     "Replaces the Discord application the Server Bot connects with.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 124,
+        "line": 125,
         "nearby": [
           "Turns the Server Bot off.",
           "Creates a new bot token. The old token stops working.",
@@ -54923,7 +54923,7 @@
     "Replaces the Two Factor recovery codes. The old codes stop working.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 117,
+        "line": 118,
         "nearby": [
           "Turns on Two Factor sign-in for the Console.",
           "Turns off Two Factor sign-in, so the password alone signs in.",
@@ -56831,7 +56831,7 @@
     "Restores or rewrites a player character.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 82,
+        "line": 83,
         "nearby": [
           "Edits one row of a player's inventory in place.",
           "Repairs gear, decayed vehicles, a stuck login queue, or refills water/fuel.",
@@ -57076,7 +57076,7 @@
     "Retry": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 337,
+        "line": 338,
         "nearby": [
           "Lets a signed-in player suggest a better translation for a word or phrase.",
           "Could Not Load Access Rules",
@@ -58219,7 +58219,7 @@
     "Runs a care package grant cycle, which gives items to players.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 93,
+        "line": 94,
         "nearby": [
           "Gives items, vehicles, or augments into the world (economy-inflation risk).",
           "Downloads the full database, including sensitive server and player data.",
@@ -58230,7 +58230,7 @@
     "Runs raw SQL against the game database.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 87,
+        "line": 88,
         "nearby": [
           "The database password.",
           "Direct edits to database tables.",
@@ -59287,7 +59287,7 @@
     "Saved": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 600,
+        "line": 603,
         "nearby": [
           "access.",
           "Saving..."
@@ -59461,7 +59461,7 @@
     "Saves the client secret for the Server Bot's Discord application.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 125,
+        "line": 126,
         "nearby": [
           "Creates a new bot token. The old token stops working.",
           "Replaces the Discord application the Server Bot connects with.",
@@ -59903,7 +59903,7 @@
     "Saving...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 600,
+        "line": 603,
         "nearby": [
           "Changes apply to everyone with",
           "access.",
@@ -60140,7 +60140,7 @@
     "Scan the QR code with your authenticator app, then enter its current 6-digit code.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 181,
+        "line": 189,
         "nearby": [
           "Set up two-factor authentication",
           "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
@@ -60942,7 +60942,7 @@
     "Search permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           "Advanced JSON",
           "Preview",
@@ -60964,7 +60964,7 @@
     "Search permissions...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 503,
+        "line": 505,
         "nearby": [
           "Preview",
           "Search permissions",
@@ -61249,7 +61249,7 @@
     "Seeds or alters the player-market economy.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 106,
+        "line": 107,
         "nearby": [
           "Creates an in-game care package and its contents.",
           "Changes care package economy configuration.",
@@ -61258,7 +61258,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 107,
+        "line": 108,
         "nearby": [
           "Changes care package economy configuration.",
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
@@ -63071,7 +63071,7 @@
     "Set up a new authenticator": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 177,
+        "line": 185,
         "nearby": [
           "Enable 2FA",
           "Cancel 2FA setup",
@@ -63150,7 +63150,7 @@
     "Set up two-factor authentication": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 177,
+        "line": 185,
         "nearby": [
           "Cancel 2FA setup",
           "Set up a new authenticator",
@@ -63705,7 +63705,7 @@
     "Show Technical Names": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 512,
+        "line": 514,
         "nearby": [
           "All Categories",
           "Clear search",
@@ -63856,7 +63856,7 @@
     "Shows the in-game chat history.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 132,
+        "line": 133,
         "nearby": [
           "Deletes a whole vehicle.",
           "Deletes one item from a vehicle's cargo.",
@@ -63868,7 +63868,7 @@
     "Shows the Server Bot status and setup.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 121,
+        "line": 122,
         "nearby": [
           "Turns Discord Sign In off. Password sign-in still works.",
           "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
@@ -64132,7 +64132,7 @@
     "Sign In Again": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 217,
+        "line": 225,
         "nearby": [
           "Cancel",
           "Back to sign in"
@@ -64258,7 +64258,7 @@
     "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 213,
+        "line": 221,
         "nearby": [
           "Confirm",
           "Loading setup",
@@ -65754,7 +65754,7 @@
     "Starts the Discord connection for a hosted bot.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 126,
+        "line": 127,
         "nearby": [
           "Replaces the Discord application the Server Bot connects with.",
           "Saves the client secret for the Server Bot's Discord application.",
@@ -68377,7 +68377,7 @@
     "The database password.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Console access rules, the admin password, the Console port, and 2FA recovery codes.",
           "The Funcom game-server token and the server's public IP.",
@@ -68497,7 +68497,7 @@
     "The Funcom game-server token and the server's public IP.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 84,
+        "line": 85,
         "nearby": [
           "Restores or rewrites a player character.",
           "Console access rules, the admin password, the Console port, and 2FA recovery codes.",
@@ -71549,7 +71549,7 @@
     "Turns Discord Sign In back on after it was turned off.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 118,
+        "line": 119,
         "nearby": [
           "Turns off Two Factor sign-in, so the password alone signs in.",
           "Replaces the Two Factor recovery codes. The old codes stop working.",
@@ -71561,7 +71561,7 @@
     "Turns Discord Sign In off. Password sign-in still works.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 119,
+        "line": 120,
         "nearby": [
           "Replaces the Two Factor recovery codes. The old codes stop working.",
           "Turns Discord Sign In back on after it was turned off.",
@@ -71573,7 +71573,7 @@
     "Turns off Two Factor sign-in, so the password alone signs in.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 116,
+        "line": 117,
         "nearby": [
           "Changes the port the Console listens on.",
           "Turns on Two Factor sign-in for the Console.",
@@ -71585,7 +71585,7 @@
     "Turns on Two Factor sign-in for the Console.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 115,
+        "line": 116,
         "nearby": [
           "Changes the admin password used to sign in to the Console.",
           "Changes the port the Console listens on.",
@@ -71597,7 +71597,7 @@
     "Turns the Server Bot off.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 122,
+        "line": 123,
         "nearby": [
           "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
           "Shows the Server Bot status and setup.",
@@ -73303,7 +73303,7 @@
     "Updates third-party code running in the console process.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 102,
+        "line": 103,
         "nearby": [
           "Loads an untrusted backup file into the live database.",
           "Installs third-party code into the console process.",
@@ -76295,7 +76295,7 @@
     "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 180,
+        "line": 188,
         "nearby": [
           "Set up a new authenticator",
           "Set up two-factor authentication",

@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,34 +81,37 @@ test("the second action takes no route from a shipped tier", () => {
   assert.deepEqual(lost, []);
 });
 
-const PASSWORD = "Dummy-Console-Password-123";
+const PASSWORD = randomUUID();
 
 // A mock-mode console on a temporary folder, with an owner signed in.
-async function withConsole(portOffset, policies, run) {
+async function withConsole(policies, run) {
   const root = mkdtempSync(join(tmpdir(), "route-upgrade-console-"));
   if (policies) {
     mkdirSync(join(root, "runtime", "generated"), { recursive: true });
     writeFileSync(join(root, "runtime", "generated", "iam-policies.json"), JSON.stringify(policies));
   }
-  const port = 43000 + (process.pid % 4000) * 2 + portOffset;
-  const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ["src/server.js"], {
     cwd: resolve(import.meta.dirname, ".."), stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, NODE_ENV: "test", DUNE_DOCKER_DIR: root,
       ADMIN_MOCK_MODE: "1", ADMIN_PASSWORD: PASSWORD, ADMIN_AUTH_DISABLED: "0",
       ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "127.0.0.1",
-      ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: String(port), ADMIN_SECURE_COOKIES: "0" }
+      ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: "0", ADMIN_SECURE_COOKIES: "0" }
   });
-  child.stdout.resume(); child.stderr.resume();
+  // Wait for this child to bind its own ephemeral port. A PID-derived
+  // port can already be in use, including by another test's HTTP client.
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", chunk => { output += chunk; });
+  child.stderr.resume();
   const exited = once(child, "exit");
   try {
-    let ready = false;
+    let base;
     for (let i = 0; i < 200; i++) {
-      try { ready = (await fetch(`${base}/api/health`)).ok; } catch {}
-      if (ready || child.exitCode !== null) break;
+      base = output.match(/API listening on (http:\/\/127\.0\.0\.1:\d+)\s/)?.[1];
+      if (base || child.exitCode !== null) break;
       await new Promise((r) => setTimeout(r, 100));
     }
-    assert.equal(ready, true, "the console started");
+    assert.ok(base, "the temporary console announced its listener");
+    assert.ok((await fetch(`${base}/api/health`)).ok, "the console is healthy");
     const login = await fetch(`${base}/api/auth/login`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: PASSWORD })
     });
@@ -130,7 +134,7 @@ const REFUSED = "Your account does not have permission to access this resource."
 test("the console refuses a moved route to a stored policy that lacks the earlier action", { timeout: 60000 }, async () => {
   const policies = structuredClone(DEFAULT_POLICIES);
   policies.owner.statements.push({ Effect: "Deny", Action: ["maps:read", "players:read", "setup:write", "server:write-config"] });
-  await withConsole(0, policies, async ({ call }) => {
+  await withConsole(policies, async ({ call }) => {
     for (const [method, path] of [
       ["GET", "/api/map/bases"],
       ["GET", "/api/map/storage"],
@@ -138,6 +142,9 @@ test("the console refuses a moved route to a stored policy that lacks the earlie
       ["PUT", "/api/players/1/currency"],
       ["POST", "/api/setup/save-token"],
       ["POST", "/api/server/funcom-token"],
+      ["GET", "/api/server/local-ips"],
+      ["GET", "/api/server/private-network"],
+      ["POST", "/api/server/private-network"],
       ["POST", "/api/server/ip-change-restart/check"]
     ]) {
       const response = await call(method, path);
@@ -149,7 +156,7 @@ test("the console refuses a moved route to a stored policy that lacks the earlie
 });
 
 test("an API key needs the map scope and the resource scope for a map layer, and a server write key cannot reach the network routes", { timeout: 60000 }, async () => {
-  await withConsole(1, null, async ({ call }) => {
+  await withConsole(null, async ({ call }) => {
     const keyWith = async (name, scopes) => {
       const created = await call("POST", "/api/settings/api-keys", undefined, { name, scopes });
       assert.equal(created.status, 200, name);

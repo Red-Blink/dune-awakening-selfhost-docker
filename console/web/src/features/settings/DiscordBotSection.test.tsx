@@ -8,6 +8,8 @@ vi.mock("../../api/client", () => ({
   post: vi.fn(),
 }));
 
+const exampleValue1 = crypto.randomUUID();
+const exampleValue2 = crypto.randomUUID();
 const mockApi = vi.mocked(api);
 const mockPost = vi.mocked(post);
 const EMPTY_ROLES = { player: [], moderator: [], admin: [] };
@@ -209,6 +211,9 @@ describe("DiscordBotSection", () => {
     await screen.findByText(/This takes effect immediately/i);
     expect(saveButton).toBeDisabled();
     expect(regenButton).toBeDisabled();
+    for (const role of ["Player", "Moderator", "Admin"]) {
+      expect(screen.getByLabelText(new RegExp(role + " Role ID", "i"))).toBeDisabled();
+    }
   });
 
   it("re-enables the trigger button after the confirm dialog is cancelled", async () => {
@@ -230,7 +235,7 @@ describe("DiscordBotSection", () => {
 
   it("offers a Copy button for the one-time revealed token", async () => {
     mockApi.mockResolvedValue({ enabled: true, roleIds: EMPTY_ROLES, tokenConfigured: true } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "the-plaintext-token" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue1 } as never);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
 
@@ -239,15 +244,15 @@ describe("DiscordBotSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /Regenerate Token/i }));
     await screen.findByText(/cannot be undone/i);
     fireEvent.click(screen.getByRole("button", { name: /Regenerate$/i }));
-    await screen.findByDisplayValue("the-plaintext-token");
+    await screen.findByDisplayValue(exampleValue1);
 
     fireEvent.click(screen.getByRole("button", { name: /^Copy$/i }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("the-plaintext-token"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(exampleValue1));
   });
 
   it("reveals the token immediately after confirming Enable, sending only the role IDs", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: EMPTY_ROLES, tokenConfigured: false } as never);
-    mockPost.mockResolvedValue({ token: "abc" } as never);
+    mockPost.mockResolvedValue({ token: exampleValue2 } as never);
     render(<DiscordBotSection />);
     await screen.findByRole("heading", { name: "Access Roles" });
     fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }));
@@ -260,7 +265,7 @@ describe("DiscordBotSection", () => {
       moderatorRoleIds: "",
       adminRoleIds: ""
     }));
-    expect(await screen.findByDisplayValue("abc")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue(exampleValue2)).toBeInTheDocument();
   });
 
   // Disable gives the operator a way back to "never configured" after

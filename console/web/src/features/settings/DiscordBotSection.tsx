@@ -304,9 +304,9 @@ function DiscordBotSectionContent() {
               <h4>Access Roles</h4>
               <p className="muted">Choose which Discord roles can use bot commands. These fields are optional.</p>
               <div className="settings-bot-role-grid">
-              <label>Player Role ID (Optional)<input value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
-              <label>Moderator Role ID (Optional)<input value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
-              <label>Admin Role ID (Optional)<input value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Player Role ID (Optional)<input disabled={submitting} value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Moderator Role ID (Optional)<input disabled={submitting} value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Admin Role ID (Optional)<input disabled={submitting} value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
               </div>
               <div className="action-row">
               <button onClick={() => setWizardStep(2)}>Continue</button>
@@ -352,9 +352,9 @@ function DiscordBotSectionContent() {
             </label>
           )}
           <div className="settings-bot-role-grid">
-            <label>Player Role ID<input value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} /></label>
-            <label>Moderator Role ID<input value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} /></label>
-            <label>Admin Role ID<input value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Player Role ID<input disabled={submitting} value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Moderator Role ID<input disabled={submitting} value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Admin Role ID<input disabled={submitting} value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} /></label>
           </div>
           <div className="action-row">
             <PermissionGate action="updates:apply"><button disabled={submitting} onClick={() => { void handleUpdateRoleIds(); }}>Save Roles</button></PermissionGate>

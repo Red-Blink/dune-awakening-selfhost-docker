@@ -375,3 +375,29 @@ describe("IamPolicyEditor: labels, one error message, sticky save bar (UI-7, UI-
     expect(rule).toMatch(/background:/);
   });
 });
+
+describe("Access Control editor navigation", () => {
+  it("moves focus between tabs without changing the selected view", async () => {
+    mockLoad();
+    render(<IamPolicyEditor />);
+    const tab = await screen.findByRole("tab", { name: "Permissions" });
+    tab.focus();
+    fireEvent.keyDown(tab, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Advanced JSON" })).toHaveFocus();
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(screen.getByRole("tab", { name: "Preview" })).toHaveFocus();
+  });
+
+  it("clears the last preview when the current draft cannot be evaluated", async () => {
+    mockLoad();
+    render(<IamPolicyEditor />);
+    fireEvent.click(await screen.findByText("Preview"));
+    expect(screen.getByText("Check Again")).toBeVisible();
+    fireEvent.click(screen.getByText("Advanced JSON"));
+    fireEvent.change(document.querySelector("textarea")!, { target: { value: "[" } });
+    fireEvent.click(screen.getByText("Preview"));
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(screen.queryByText("Check Again")).not.toBeInTheDocument();
+  });
+});
