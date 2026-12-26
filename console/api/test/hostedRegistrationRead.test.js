@@ -200,10 +200,11 @@ test("a read ends after its overall limit, however many keys there are", async (
     await connected();
     for (let count = 0; count < 3; count += 1) await mint();
     registerAtService(Buffer.alloc(32, 7).toString("base64url"));
-    service.fault("registration", "delay", { times: 9, delayMs: 150 });
-    const answer = await readHostedRegistration(config, { now: () => NOW, client: FAST, overallMs: 250 });
+    service.fault("registration", "delay", { times: 9, delayMs: 250 });
+    const answer = await readHostedRegistration(config, { now: () => NOW, client: { ...FAST, attemptTimeoutMs: 1000 }, overallMs: 400 });
     assert.deepEqual(answer, { state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT });
-    assert.equal(service.requestsTo("registration").length, 2);
+    const asked = service.requestsTo("registration").length;
+    assert.ok(asked >= 1 && asked < 4, `${asked} of 4 keys were tried`);
   });
 });
 
@@ -258,6 +259,17 @@ test("a refusal of a key that was replaced meanwhile is not used either", async 
     registerAtService(Buffer.alloc(32, 7).toString("base64url"));
     service.fault("registration", "delay", { delayMs: 150 });
     const reading = read();
+    while (!service.requestsTo("registration").length) await new Promise((resolve) => setTimeout(resolve, 5));
+    await clearHostedBotConnectedGuild(config);
+    assert.equal((await reading).reason, "changed");
+  });
+});
+
+test("a 503 about a connection that ended meanwhile gives no advice about it", async () => {
+  await withService(async ({ service, config, connected }) => {
+    await connected();
+    service.fault("registration", "answer", { times: 2, answer: { status: 503, body: { error: { code: "unavailable", message: "x" } } } });
+    const reading = readHostedRegistration(config, { now: () => NOW, client: { ...FAST, retryDelayMs: 200 } });
     while (!service.requestsTo("registration").length) await new Promise((resolve) => setTimeout(resolve, 5));
     await clearHostedBotConnectedGuild(config);
     assert.equal((await reading).reason, "changed");

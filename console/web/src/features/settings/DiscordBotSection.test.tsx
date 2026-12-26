@@ -2068,7 +2068,7 @@ describe("DiscordBotSection registration read", () => {
     ["refused signature", { state: "refused", reason: "unauthorized", checkedAt: CHECKED_AT }, [/does not accept this console's signature\./, /clock of the machine this console runs on/, /another console may have registered this server since/, /select Regenerate Token, then Connect Bot\./, /Nothing was changed on this console\./], true],
     ["refused, rate limit", { state: "refused", reason: "rate_limited", checkedAt: CHECKED_AT }, [/too many requests\./], true],
     ["refused, unavailable", { state: "refused", reason: "unavailable", checkedAt: CHECKED_AT }, [/cannot handle this request right now\./], true],
-    ["refused, stored key unusable", { state: "refused", reason: "server_key_unavailable", checkedAt: CHECKED_AT }, [/cannot use the key it stored for this server\. Try again later\. If this continues, connect this server again\./, /select Regenerate Token, then Connect Bot\./], true],
+    ["refused, stored key unusable", { state: "refused", reason: "server_key_unavailable", checkedAt: CHECKED_AT }, [/is working but could not check this server\. Try again later\. If this continues, connect this server again\./, /select Regenerate Token, then Connect Bot\./], true],
     ["refused as invalid", { state: "refused", reason: "invalid_request", checkedAt: CHECKED_AT }, [/The hosted bot service refused the request\./], true],
     ["refused by the proxy", { state: "refused", reason: "proxy_refused", checkedAt: CHECKED_AT }, [/The proxy in front of the hosted bot service refused the request\./], true],
     ["another console", { state: "refused", reason: "console_mismatch", checkedAt: CHECKED_AT }, [/registered with another console address\./, /select Regenerate Token, then Connect Bot\./], true],
@@ -2107,8 +2107,12 @@ describe("DiscordBotSection registration read", () => {
 
   it("Retry asks again and replaces the text", async () => {
     answers({ state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT }, confirmed);
-    render(<DiscordBotSection />);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    const { container } = render(<DiscordBotSection />);
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    retry.focus();
+    fireEvent.click(retry);
+    // The button goes away while the service is asked; the keyboard focus must not go with it.
+    expect(container.querySelector(".settings-hosted-status")).toHaveFocus();
     expect((await screen.findAllByText(CONFIRMED)).length).toBe(2);
     expect(reads()).toBe(2);
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
