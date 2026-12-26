@@ -818,3 +818,48 @@ test("ending a connection that is only left in .env does not lose the key of its
     assertDisabledHere(config);
   });
 });
+
+// --- Review round 3 ---
+
+test("a start with settings that cannot be read asks for no removal, whatever keys are left", async () => {
+  await withConsole(async ({ service, config, connect, mint, create, later, armed }) => {
+    const { token } = await connect();
+    const newer = await mint({ guildId: GUILD }); // registered again, the answer got lost
+    service.register(GUILD, { consoleUrl: CONSOLE_URL, adapterToken: token, controlKey: newer.key });
+    const env = join(config.repoRoot, ".env");
+    renameSync(env, `${env}.away`);
+    mkdirSync(env);
+    for (const key of Object.keys(process.env)) if (key.startsWith("DUNE_DISCORD_")) delete process.env[key];
+    loadSavedDiscordSettings(config.repoRoot);
+    await endHostedInvites(config);
+    const next = create();
+    await next.start();
+    if (armed()) await later(HOUR);
+    assert.equal(service.guilds.has(GUILD), true);
+    rmSync(env, { recursive: true });
+    renameSync(`${env}.away`, env);
+    loadSavedDiscordSettings(config.repoRoot);
+    await endHostedInvites(config);
+    await next.start();
+    if (armed()) await later(HOUR);
+    assert.equal(service.guilds.has(GUILD), true);
+    assert.equal(unregisters(service).length, 0);
+  });
+});
+
+test("a poll that repeats an earlier confirmation does not take the connection back to that server", async () => {
+  await withConsole(async ({ config, connect, mint, views }) => {
+    await connect();
+    const refs = [];
+    for (const [guildId, name] of [[GUILD, "a"], [OTHER_GUILD, "b"]]) {
+      const minted = await mint();
+      refs.push(controlKeyRef("confirmation", name));
+      await followHostedControlKey(config, minted.ref, refs.at(-1), name);
+      await confirmHostedBotConnection(config, { guildId, guildName: name, controlKeyRef: refs.at(-1) });
+    }
+    const again = await confirmHostedBotConnection(config, { guildId: GUILD, guildName: "a", controlKeyRef: refs[0] });
+    assert.equal(again.controlKey, "kept");
+    assert.equal(readDiscordBotSettingsState(config).hostedBotConnectedGuildId, OTHER_GUILD);
+    assert.deepEqual(views().map(({ guildName }) => guildName), ["a"]);
+  });
+});

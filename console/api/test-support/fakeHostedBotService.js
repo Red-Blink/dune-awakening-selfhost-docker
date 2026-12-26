@@ -297,6 +297,8 @@ export async function startFakeHostedBotService(initial = {}) {
       entry.resolvedAt = options.now();
       if (status === "confirmed") saveRegistration(entry.guildId, entry.registration);
     },
+    // The service keeps one invite for each server: a newer one replaces it.
+    dropInvite: (confirmationId) => { confirmations.delete(confirmationId); },
     // A restart of the service: invites are only in its memory.
     forgetInvites: () => { staged.clear(); confirmations.clear(); },
     async close() {

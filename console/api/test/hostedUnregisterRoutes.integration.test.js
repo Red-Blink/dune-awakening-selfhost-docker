@@ -1,6 +1,8 @@
 // Disable, Regenerate Token and leaving for the self-hosted bot over real requests,
 // with a real console process and the stand-in for the hosted bot service.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { cookieFrom } from "../test-support/consoleHarness.js";
 import { GUILD, withHostedConsole } from "../test-support/hostedConsole.js";
@@ -175,6 +177,45 @@ test("the token is replaced while the service is asked to start an invite: the i
     const answer = await starting;
     assert.equal(answer.status, 409, answer.text);
     assert.equal(answer.json().authorizeUrl, undefined);
+  });
+});
+
+test("a start that fails that way leaves a self-hosted console self-hosted", async () => {
+  await withHostedConsole({}, async ({ service, call }) => {
+    await call(`${SETTINGS}/enable`, { body: { deploymentChoice: "self-hosted", playerRoleIds: "900000000000000001" } });
+    service.fault("start", "delay", { delayMs: 1500 });
+    const starting = call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: "https://console.example.test" } });
+    while (!service.requestsTo("start").length) await pause(20);
+    await call(`${SETTINGS}/regenerate-token`, { body: {} });
+    assert.equal((await starting).status, 409);
+    const state = await settings(call);
+    assert.equal(state.deploymentChoice, "self-hosted");
+    assert.equal(state.enabled, true);
+  });
+});
+
+test("the owner declines after the console's page was closed: the attempt ends here at once, without a message", async () => {
+  await withHostedConsole(SOON, async ({ service, call, tempDir }) => {
+    const { confirmationId, comeBack } = await startInvite({ service, call });
+    assert.equal((await comeBack()).status, 200);
+    service.ownerAnswers(confirmationId, "denied");
+    await until(async () => (await settings(call)).enabled === false, "the refusal was never heard");
+    assert.deepEqual((await settings(call)).hostedBotRemovals, []);
+    assert.equal(existsSync(join(tempDir, "runtime/secrets/discord-hosted-bot-removals.json")), false);
+  });
+});
+
+test("an invite that a newer one for the same server has replaced does not count as open", async () => {
+  await withHostedConsole(SOON, async ({ service, call, tempDir }) => {
+    const first = await startInvite({ service, call });
+    await first.comeBack();
+    await until(() => service.requestsTo("confirmation-status").length > 0, "the console never asked");
+    const second = await startInvite({ service, call });
+    await second.comeBack();
+    service.dropInvite(first.confirmationId);
+    service.ownerAnswers(second.confirmationId);
+    await until(async () => (await settings(call)).hostedBotConnectedGuildId === GUILD, "the second invite was never recorded");
+    await until(() => !existsSync(join(tempDir, "runtime/secrets/discord-hosted-bot-control-key-pending.json")), "the replaced invite still counts as open");
   });
 });
 
