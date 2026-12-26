@@ -272,6 +272,13 @@ describe("an own bot that this console refuses (#1856)", () => {
 });
 
 describe("an attempt whose end is not known, while a server is connected (#1856)", () => {
+  it("an attempt that was given up is not said to have ended the token, which the connection uses", async () => {
+    settings = { ...connected, hostedBotRemovals: [removal({ trigger: "attempt", state: "failed", reason: "refused" })] };
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/did not remove this server/)).toBeInTheDocument();
+    expect(screen.queryByText(/with the old token/)).toBeNull();
+  });
+
   it("does not say that the token was replaced, nor to remove the connected server's bot", async () => {
     settings = { ...connected, hostedBotRemovals: [removal({ guildName: "", trigger: "attempt", state: "unknown" })] };
     render(<DiscordBotSection />);

@@ -11,6 +11,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "nod
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { waitForLog } from "../test-support/consoleHarness.js";
 import { applySavedDiscordSettings } from "../src/integrations/discord/managedEnv.js";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
@@ -202,6 +203,7 @@ test("an own bot with \"hosted\" still stored is refused, the start says so and 
   try {
     await waitForHealth(port);
     assert.equal(await adapterStatus(port, NEW_TOKEN), 403, "#1849 still holds");
+    await waitForLog(console_.log, CLOSED);
     const warning = CLOSED.exec(console_.log())?.[0] || "";
     assert.match(warning, /refuses every request from a bot/, "the start did not say that the adapter is closed");
     assert.match(warning, /select Self Hosted/);

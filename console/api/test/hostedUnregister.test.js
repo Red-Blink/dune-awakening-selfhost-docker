@@ -933,10 +933,28 @@ test("what 'not found' means depends on when the invite was last known to be ope
   const at = 1_800_000_000_000;
   const after = (minutes) => at + minutes * MINUTE * 1000;
   const outcome = (invite, minutes) => inviteOutcome("not_found", invite, after(minutes));
-  assert.equal(outcome({ heardAt: 0, openedAt: at, newerAt: after(1) }, 2), "ended", "replaced before it was first asked about");
-  assert.equal(outcome({ heardAt: 0, openedAt: at }, 2), "gone", "never asked about, but it was open two minutes ago");
-  assert.equal(outcome({ heardAt: 0, openedAt: at }, 6), "unknown");
-  assert.equal(outcome({ heardAt: after(2), openedAt: at, goneAt: after(4), newerAt: after(8) }, 9), "unknown", "it had gone before the newer one");
+  assert.equal(outcome({ heardAt: at, openedAt: at, newerAt: after(1) }, 2), "ended", "replaced before it was first asked about");
+  assert.equal(outcome({ heardAt: at, openedAt: at }, 2), "gone", "never asked about, but it was open two minutes ago");
+  assert.equal(outcome({ heardAt: at, openedAt: at }, 6), "unknown");
+  assert.equal(outcome({ heardAt: 0, openedAt: at }, 1), "unknown", "its window came back late: nobody knows since when it was over");
+  assert.equal(outcome({ heardAt: after(2), openedAt: at, goneAt: after(4), newerAt: after(5) }, 6), "gone", "it had gone before the newer one");
+  assert.equal(outcome({ heardAt: after(2), openedAt: at, goneAt: after(4), newerAt: after(4.1) }, 6), "ended", "asked in the moment between the newer one and its return");
   assert.equal(outcome({ heardAt: after(14), openedAt: at }, 16), "ended", "its time was up");
   assert.equal(outcome({}, 0), "unknown", "written by a version that did not note any of this");
+});
+
+test("an invite that returns after its attempt had ended here replaces an earlier one, too", async () => {
+  await withConsole(async (ctx) => {
+    const first = await stagedInvite(ctx);
+    const { ref, confirmationId } = await stagedInvite(ctx, { returned: false });
+    await regenerateDiscordBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE); // the first one is heard as waiting
+    ctx.clock.ms += 1000;
+    ctx.hosted.inviteReturned(ref, confirmationId);
+    ctx.service.dropInvite(first);
+    ctx.service.ownerAnswers(confirmationId, "denied");
+    while (ctx.armed()) await ctx.later(ctx.dueInSeconds());
+    assert.deepEqual(ctx.views(), []);
+  });
 });
