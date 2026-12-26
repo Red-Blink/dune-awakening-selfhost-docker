@@ -34,15 +34,17 @@ function mount() {
     commandStatusSummary={() => ({ status: "", reason: "" })} taskTechnicalDetails={() => ""}
     formatResultTitle={(s) => String(s)} formatResultMessage={(s) => String(s)} />);
 }
-async function openPanel() {
-  fireEvent.click(await screen.findByRole("button", { name: "Expand Automatic Game Updates" }));
+async function settingSwitch(name: string) {
+  const control = await screen.findByRole("switch", { name });
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Automatic Game Updates" })).toBeEnabled());
+  return control;
 }
 
 test("Tank protection is automatic while Console updates remain optional", async () => {
   vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status("Update Console:       0\nManage Regis Tanks:   0"));
-  mount(); await openPanel();
-  const consoleToggle = await screen.findByRole("checkbox", { name: "Update the Console after a game update" });
-  expect(screen.queryByRole("checkbox", { name: /Regis Tanks/i })).toBeNull();
+  mount();
+  const consoleToggle = await settingSwitch("Update the Console After a Game Update");
+  expect(screen.queryByRole("switch", { name: /Regis Tanks/i })).toBeNull();
   expect(screen.getByText(/compatible updates keep them enabled/i)).toBeVisible();
   expect(consoleToggle).not.toBeChecked();
   fireEvent.click(consoleToggle);
@@ -52,25 +54,124 @@ test("Tank protection is automatic while Console updates remain optional", async
   })));
 });
 
-test("saved options are shown when the panel opens", async () => {
+test("saved options are shown without opening a section", async () => {
   vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status("Update Console:       1\nManage Regis Tanks:   1"));
-  mount(); await openPanel();
-  await waitFor(() => expect(screen.getByRole("checkbox", { name: "Update the Console after a game update" })).toBeChecked());
-  expect(screen.queryByRole("checkbox", { name: /Regis Tanks/i })).toBeNull();
+  mount();
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Update the Console After a Game Update" })).toBeChecked());
+  expect(screen.queryByRole("switch", { name: /Regis Tanks/i })).toBeNull();
 });
 
 test("a pending Regis Tanks restore is reported", async () => {
   vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(
     "Manage Regis Tanks:   1\nRegis Tanks restore:  pending (disabled for game build 2162777-0-shipping, waiting for a Dune Docker update after v1.4.52)"));
-  mount(); await openPanel();
+  mount();
   expect(await screen.findByText(/Regis Tanks restore: pending/)).toBeVisible();
 });
 
 test("an older Console that reports neither option leaves both off", async () => {
   vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
-  mount(); await openPanel();
-  const consoleToggle = await screen.findByRole("checkbox", { name: "Update the Console after a game update" });
+  mount();
+  const consoleToggle = await settingSwitch("Update the Console After a Game Update");
   expect(consoleToggle).not.toBeChecked();
+  fireEvent.click(screen.getByRole("switch", { name: "Wait Until Server Is Empty" }));
   fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
   await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledWith(expect.objectContaining({ updateConsole: false, manageTanks: false })));
+});
+
+test("the save bar appears only with changes and Discard restores the stored settings", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
+  mount();
+  const wait = await settingSwitch("Wait Until Server Is Empty");
+  expect(screen.queryByRole("button", { name: "Save Auto Updates" })).toBeNull();
+  fireEvent.click(wait);
+  expect(screen.getByText("1 Unsaved Change")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  expect(wait).not.toBeChecked();
+  expect(screen.queryByRole("button", { name: "Save Auto Updates" })).toBeNull();
+  expect(updatesApi.saveAutoGame).not.toHaveBeenCalled();
+});
+
+test("turning auto updates off waits for Save, locks the settings and drops their edits", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
+  mount();
+  fireEvent.click(await settingSwitch("Wait Until Server Is Empty"));
+  fireEvent.click(screen.getByRole("switch", { name: "Automatic Game Updates" }));
+  expect(updatesApi.saveAutoGame).not.toHaveBeenCalled();
+  expect(screen.getByRole("switch", { name: "Apply Update When Found" })).toBeDisabled();
+  expect(screen.getByText("1 Unsaved Change")).toBeVisible();
+  expect(screen.queryByText("Active")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, waitUntilEmpty: false })));
+});
+
+test("steps that depend on applying updates are locked while it is off", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
+  mount();
+  fireEvent.click(await settingSwitch("Apply Update When Found"));
+  for (const name of ["Warn Players Before Restart", "Wait Until Server Is Empty", "Update the Console After a Game Update"]) {
+    expect(screen.getByRole("switch", { name })).toBeDisabled();
+  }
+  expect(screen.getAllByText("Active")).toHaveLength(1);
+});
+
+test("warning times are sorted, unique and required", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
+  mount();
+  fireEvent.click(await settingSwitch("Warn Players Before Restart"));
+  const input = screen.getByRole("spinbutton", { name: "New Warning Time in Minutes" });
+  const add = (value: string) => { fireEvent.change(input, { target: { value } }); fireEvent.click(screen.getByRole("button", { name: "Add" })); };
+  add("5");
+  expect(screen.getByRole("alert")).toHaveTextContent("already in the list");
+  add("30");
+  expect(screen.getByText("30, 15, 10, 5, 1 min before")).toBeVisible();
+  for (const minutes of [30, 15, 10, 5, 1]) fireEvent.click(screen.getByRole("button", { name: `Remove ${minutes} min` }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Add at least one warning time.");
+  expect(screen.getByRole("button", { name: "Save Auto Updates" })).toBeDisabled();
+  add("20");
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledWith(expect.objectContaining({ notifyEnabled: true, notifyMinutes: "20" })));
+});
+
+test("an enabled policy without a running timer is reported and can be installed", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue({ exitCode: 0, stdout: status("").stdout.replace("systemd_timer: active", "Systemd timer: not installed") });
+  mount();
+  await settingSwitch("Automatic Game Updates");
+  expect(screen.getByText(/update timer is not running/)).toBeVisible();
+  expect(screen.queryByText("Active")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Install Timer" }));
+  await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledWith(expect.objectContaining({ enabled: true })));
+  expect(await screen.findByText("Timer Install Failed")).toBeVisible();
+});
+
+test("a failed save keeps the edits for another attempt", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
+  vi.mocked(updatesApi.saveAutoGame).mockRejectedValue(new Error("Host timer is unavailable."));
+  mount();
+  const wait = await settingSwitch("Wait Until Server Is Empty");
+  fireEvent.click(wait);
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  expect(await screen.findByText("Host timer is unavailable.")).toBeVisible();
+  expect(wait).toBeChecked();
+  expect(screen.getByRole("button", { name: "Save Auto Updates" })).toBeEnabled();
+});
+
+test("a failed disable can be retried although the stored preference already changed", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValueOnce(status("")).mockResolvedValue({ exitCode: 0, stdout: status("").stdout.replace("Auto updates enabled: 1", "Auto updates enabled: 0") });
+  mount();
+  fireEvent.click(await settingSwitch("Automatic Game Updates"));
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  expect(await screen.findByText("The Last Save Failed")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledTimes(2));
+  expect(updatesApi.saveAutoGame).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+});
+
+test("an active timer without a next check is reported and can be repaired", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status("WARN Auto-update timer has no future check scheduled. Save Auto Game Updates again to repair it."));
+  mount();
+  await settingSwitch("Automatic Game Updates");
+  expect(screen.getByText("The update timer needs a repair.")).toBeVisible();
+  expect(screen.queryByText("Active")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Repair Timer" }));
+  await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, intervalMinutes: 10 })));
 });

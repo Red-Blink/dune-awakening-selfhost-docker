@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Copy, LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, CircleAlert, CircleCheck, Copy, Download, ExternalLink, Gamepad2, LogIn, LogOut, RefreshCw, RotateCcw, ShieldCheck, SquareTerminal, Wrench } from "lucide-react";
 import { copyText } from "../../lib/clipboard";
 import { fetchConsoleAuthState } from "../../api/client";
 import { setupApi, type Task } from "../../api/setup";
 import { updatesApi, type QaBuild, type QaStatus, type StackUpdateProgress as StackUpdateRunProgress } from "../../api/updates";
-import { KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
+import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { formatUiSentence, stripAnsi } from "../../lib/display";
 import { conciseTaskError } from "../../lib/taskDisplay";
+import { AutoGameUpdates } from "./AutoGameUpdates";
+import { UpdateHandoff } from "./UpdateHandoff";
 import {
   canApplyUpdateStatus,
   gameAssetsMissing,
@@ -16,6 +18,7 @@ import {
   GAME_UPDATE_TASK_KEY,
   loadPersistedUpdateTask,
   normalizeUpdateVersion,
+  sameUpdateVersion,
   parseUpdateTask,
   persistUpdateTask,
   stackReleaseNotesUrl,
@@ -25,7 +28,6 @@ import {
   withInstalledVersion
 } from "./updateUtils";
 
-type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 const STACK_UPDATE_REFRESH_SECONDS = 5;
 type ConsoleUpdateTask = Task & { failureProgress?: Pick<StackUpdateRunProgress, "percent" | "events"> };
 const STACK_UPDATE_EXPECTED_VERSION_KEY = "arrakis.stackUpdateExpectedVersion";
@@ -66,20 +68,9 @@ export function UpdatesPanel({
   const [stackUpdateTask, setStackUpdateTask] = useState<ConsoleUpdateTask | null>(() => loadPersistedUpdateTask(STACK_UPDATE_TASK_KEY));
   const [gameStatus, setGameStatus] = useState<Record<string, string>>(() => gameUpdateTask && !isTerminalTask(gameUpdateTask.status) ? { status: "Updating", current: "", latest: "", reason: "Game update is running." } : { status: "Not checked", current: "", latest: "", reason: "" });
   const [stackStatus, setStackStatus] = useState<Record<string, string>>(() => stackUpdateTask && !isTerminalTask(stackUpdateTask.status) ? { status: "Updating", current: "", latest: "", reason: "Console update is running." } : { status: "Not checked", current: "", latest: "", reason: "" });
-  const [gameSteamcmdFixTask, setGameSteamcmdFixTask] = useState<Task | null>(null);
-  const [autoGame, setAutoGame] = useState<{ stdout?: string; stderr?: string; exitCode?: number } | null>(null);
-  const [autoGameOpen, setAutoGameOpen] = useState(false);
-  const [autoGameLoading, setAutoGameLoading] = useState(true);
-  const [autoGameEnabled, setAutoGameEnabled] = useState(false);
-  const [autoGameIntervalMinutes, setAutoGameIntervalMinutes] = useState("60");
-  const [autoGameApplyEnabled, setAutoGameApplyEnabled] = useState(true);
-  const [autoGameNotifyEnabled, setAutoGameNotifyEnabled] = useState(true);
-  const [autoGameNotifyMinutes, setAutoGameNotifyMinutes] = useState("15, 10, 5, 1");
-  const [autoGameWaitUntilEmpty, setAutoGameWaitUntilEmpty] = useState(false);
-  const [autoGameMaxWaitMinutes, setAutoGameMaxWaitMinutes] = useState("360");
-  const [autoGameUpdateConsole, setAutoGameUpdateConsole] = useState(false);
-  const [autoGameManageTanks, setAutoGameManageTanks] = useState(false);
-  const [autoGameResult, setAutoGameResult] = useState<HomeTaskResult | null>(null);
+  const [gameRepairing, setGameRepairing] = useState(false);
+  const [gameRepairError, setGameRepairError] = useState("");
+  const mountedRef = useRef(true);
   const [stackUpdateNow, setStackUpdateNow] = useState(() => Date.now());
   const [stackUpdateExpectedVersion, setStackUpdateExpectedVersion] = useState(() => loadStackUpdateExpectedVersion());
   const [stackUpdateReadyAt, setStackUpdateReadyAt] = useState<number | null>(null);
@@ -88,20 +79,13 @@ export function UpdatesPanel({
   const [qaBuild, setQaBuild] = useState<QaBuild | null>(null);
   const [qaBusy, setQaBusy] = useState(false);
   const [qaError, setQaError] = useState("");
-  const autoGameValues = parseKeyValueText(autoGame?.stdout || "");
-  const autoGameTimerValue = autoGameValues.systemd_timer || "";
-  const autoGameTimerLabel = autoGameTimerValue ? formatTimerStatus(autoGameTimerValue) : "Not Installed";
-  const autoGameTimerReady = /^(active|enabled)$/i.test(autoGameTimerValue);
-  const autoGameSaving = autoGameResult?.status === "running";
-  const autoGameLoaded = Boolean(autoGame);
-  const autoGameDisplayActive = autoGameEnabled;
-  const autoGameStatusLabel = !autoGameLoaded && !autoGameSaving ? "Checking" : autoGameDisplayActive ? "Enabled" : "Disabled";
-  const autoGameDisplayTimerLabel = !autoGameLoaded && !autoGameSaving ? "Checking" : autoGameSaving ? autoGameEnabled ? "Activating" : "Deactivating" : autoGameEnabled ? autoGameTimerLabel : "Inactive";
+  const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
   async function checkGame(options: { fresh?: boolean } = {}) {
     setGameStatus({ status: "Checking...", current: "", latest: "", reason: "" });
     const final = await waitForTask((await updatesApi.checkGame(options)).task);
     setGameStatus(parseUpdateTask(final));
+    setLastChecked(new Date());
   }
 
   async function refreshGameStatus(options: { fresh?: boolean } = {}) {
@@ -117,6 +101,7 @@ export function UpdatesPanel({
     const final = await waitForTask((await updatesApi.checkStack()).task);
     const parsed = parseUpdateTask(final);
     setStackStatus(parsed);
+    setLastChecked(new Date());
     if (parsed.current || parsed.latest) onStackStatus?.(parsed);
   }
 
@@ -129,8 +114,12 @@ export function UpdatesPanel({
   }
 
   async function applyGameUpdate() {
-    if (!(await confirmAction("Apply the game server update now?"))) return;
-    setGameSteamcmdFixTask(null);
+    if (!(await confirmAction("Apply the game server update now? The game servers stop during the update, and online players are disconnected."))) return;
+    await startGameUpdate();
+  }
+
+  async function startGameUpdate() {
+    setGameRepairError("");
     const response = await updatesApi.applyGame();
     setGameUpdateTask(response.task);
     persistUpdateTask(GAME_UPDATE_TASK_KEY, response.task);
@@ -141,17 +130,39 @@ export function UpdatesPanel({
     if (!(await confirmAction(
       "Download and install the game files now? This is several GB and can take a long time. It installs game files and images only -- the database is not touched."
     ))) return;
-    setGameSteamcmdFixTask(null);
+    await startGameAssetsInstall();
+  }
+
+  async function startGameAssetsInstall() {
+    setGameRepairError("");
     const response = await updatesApi.installAssets();
     setGameUpdateTask(response.task);
     persistUpdateTask(GAME_UPDATE_TASK_KEY, response.task);
     setGameStatus((current) => ({ ...current, status: "Installing", reason: "Installing game files." }));
   }
 
-  async function fixSteamcmd() {
-    const response = await updatesApi.fixSteamcmd();
-    setGameSteamcmdFixTask(response.task);
-    await waitForTaskWithUpdates(response.task, setGameSteamcmdFixTask);
+  async function fixSteamcmdAndRetry() {
+    const installing = gameUpdateTask?.operation === "updateInstallAssets";
+    if (!(await confirmAction(installing
+      ? "Reset the SteamCMD download cache and install the game files again?"
+      : "Reset the SteamCMD download cache and retry the game update? The game servers stop during the update, and online players are disconnected."))) return;
+    setGameRepairError("");
+    setGameRepairing(true);
+    try {
+      const repair = await waitForLongTask((await updatesApi.fixSteamcmd()).task);
+      if (repair.status !== "succeeded") {
+        setGameRepairError(conciseTaskError(repair));
+        return;
+      }
+      // Leaving the page cancels the retry: nothing would show it starting.
+      if (!mountedRef.current) return;
+      if (installing) await startGameAssetsInstall();
+      else await startGameUpdate();
+    } catch (error) {
+      setGameRepairError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setGameRepairing(false);
+    }
   }
 
   async function confirmConsoleUpdate(message: string, reinstall = false) {
@@ -246,75 +257,14 @@ export function UpdatesPanel({
     setStackStatus((current) => ({ ...current, status: "Updating", reason: "QA pre-release is being installed." }));
   }
 
-  async function loadAutoGame() {
-    try {
-      const result = await updatesApi.autoGameStatus();
-      setAutoGame(result);
-      const values = parseKeyValueText(result.stdout || "");
-      const preferenceEnabled = /^(1|true|enabled)$/i.test(values.auto_updates_enabled || values.enabled || "");
-      const timerReady = /^(active|enabled)$/i.test(values.systemd_timer || "");
-      setAutoGameEnabled(preferenceEnabled && timerReady);
-      if (values.check_interval_minutes) setAutoGameIntervalMinutes(values.check_interval_minutes);
-      if (values.apply_updates) setAutoGameApplyEnabled(/^(1|true|yes|enabled)$/i.test(values.apply_updates));
-      if (values.notify_players) setAutoGameNotifyEnabled(/^(1|true|yes|enabled)$/i.test(values.notify_players));
-      if (values.notify_minutes) setAutoGameNotifyMinutes(formatAutoGameCheckpoints(values.notify_minutes));
-      if (values.wait_until_empty) setAutoGameWaitUntilEmpty(/^(1|true|yes|enabled)$/i.test(values.wait_until_empty));
-      if (values.max_wait_minutes) setAutoGameMaxWaitMinutes(values.max_wait_minutes);
-      if (values.update_console) setAutoGameUpdateConsole(/^(1|true|yes|enabled)$/i.test(values.update_console));
-      if (values.manage_regis_tanks) setAutoGameManageTanks(/^(1|true|yes|enabled)$/i.test(values.manage_regis_tanks));
-    } finally {
-      setAutoGameLoading(false);
-    }
-  }
-
-  async function saveAutoGame(nextEnabled = autoGameEnabled) {
-    const intervalMinutes = validateAutoGameInteger(autoGameIntervalMinutes, 5, 1440);
-    const notifyMinutes = parseAutoGameCheckpoints(autoGameNotifyMinutes);
-    const maxWaitMinutes = validateAutoGameInteger(autoGameMaxWaitMinutes, 0, 10080);
-    if (nextEnabled && (!intervalMinutes || !notifyMinutes.length || maxWaitMinutes === null)) {
-      setAutoGameResult({ status: "failed", title: "Auto Updates Save Failed", message: "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes." });
-      return;
-    }
-    setAutoGameIntervalMinutes(String(intervalMinutes || 60));
-    setAutoGameNotifyMinutes(notifyMinutes.length ? notifyMinutes.join(", ") : "15, 10, 5, 1");
-    setAutoGameMaxWaitMinutes(String(maxWaitMinutes ?? 360));
-    setAutoGameResult({ status: "running", title: "Saving Auto Updates" });
-    const requestedEnabled = nextEnabled;
-    setAutoGameEnabled(requestedEnabled);
-    try {
-      const final = await waitForTask((await updatesApi.saveAutoGame({
-        enabled: requestedEnabled,
-        intervalMinutes: intervalMinutes || 60,
-        applyEnabled: autoGameApplyEnabled,
-        notifyEnabled: autoGameNotifyEnabled,
-        notifyMinutes: notifyMinutes.length ? notifyMinutes.join(",") : "15,10,5,1",
-        waitUntilEmpty: autoGameWaitUntilEmpty,
-        maxWaitMinutes: maxWaitMinutes ?? 360,
-        updateConsole: autoGameUpdateConsole,
-        manageTanks: autoGameManageTanks,
-        confirmation: "SAVE AUTO GAME UPDATES"
-      })).task);
-      const details = taskTechnicalDetails(final);
-      const nextAutoGame = await updatesApi.autoGameStatus();
-      setAutoGame(nextAutoGame);
-      const nextValues = parseKeyValueText(nextAutoGame.stdout || "");
-      const timerReady = /^(active|enabled)$/i.test(nextValues.systemd_timer || "");
-      const timerDisabled = !timerReady || /^(disabled|inactive|not installed)$/i.test(nextValues.systemd_timer || "");
-      if (requestedEnabled && !timerReady) setAutoGameEnabled(false);
-      if (!requestedEnabled && timerDisabled) setAutoGameEnabled(false);
-      setAutoGameResult(final.status === "succeeded" && (!requestedEnabled ? timerDisabled : timerReady)
-        ? { status: "succeeded", title: "Auto Updates Saved Successfully", details }
-        : { status: "failed", title: requestedEnabled ? "Timer Install Failed" : "Auto Updates Save Failed", details: details || nextAutoGame.stdout || nextAutoGame.stderr || "" });
-    } catch (error) {
-      setAutoGameEnabled(!requestedEnabled);
-      setAutoGameResult({ status: "failed", title: "Auto Updates Save Failed", details: error instanceof Error ? error.message : String(error) });
-    }
-  }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   useEffect(() => {
     if (!gameUpdateTask || isTerminalTask(gameUpdateTask.status)) refreshGameStatus();
     if (!stackUpdateTask || isTerminalTask(stackUpdateTask.status)) refreshStackStatus();
-    loadAutoGame().catch((error) => setAutoGame({ stdout: "", stderr: error instanceof Error ? error.message : String(error), exitCode: 1 }));
     loadQaStatus().catch((error) => setQaError(error instanceof Error ? error.message : String(error)));
   }, []);
 
@@ -490,13 +440,7 @@ export function UpdatesPanel({
     window.location.reload();
   }, [stackUpdateRefreshCountdown]);
 
-  useEffect(() => {
-    if (!autoGameResult || autoGameResult.status === "running") return;
-    const id = window.setTimeout(() => setAutoGameResult(null), 10400);
-    return () => window.clearTimeout(id);
-  }, [autoGameResult?.status, autoGameResult?.title]);
-
-  const gameUpdateRunning = Boolean(gameUpdateTask && !isTerminalTask(gameUpdateTask.status));
+  const gameUpdateRunning = gameRepairing || Boolean(gameUpdateTask && !isTerminalTask(gameUpdateTask.status));
   const gameCanApply = canApplyUpdateStatus(gameStatus) && !gameUpdateRunning;
   const assetsMissing = gameAssetsMissing(gameStatus);
   const stackUpdateRunning = Boolean(stackUpdateTask && !["failed", "cancelled"].includes(stackUpdateTask.status) && (!isTerminalTask(stackUpdateTask.status) || isDetachedStackUpdateTask(stackUpdateTask)));
@@ -506,141 +450,93 @@ export function UpdatesPanel({
   const qaAuthenticated = qaStatus?.authenticated === true;
   const qaApplyReason = !qaBuild ? "Checking the latest QA build." : !qaBuild.ready ? qaBuild.reason || "The latest main build has not passed all checks." : !qaBuild.updateAvailable ? "This Console already has the latest QA build." : "";
 
+  const gameChecking = /checking/i.test(gameStatus.status);
+  const stackChecking = /checking/i.test(stackStatus.status);
+  const installedStack = withInstalledVersion(stackStatus, installedConsoleVersion);
+  const gameNote = assetsMissing ? "" : gameCanApply ? "The game servers stop during the update and start again on the new build." : gameStatus.status === "Latest" ? "Your server runs the latest game build." : "";
+  const stackNote = stackCanApply ? "The Console restarts briefly. Your server configuration and data are preserved." : stackStatus.status === "Latest" && qaStatus?.channel.channel !== "qa" ? "You are using the latest public release." : "";
+
   return <section className="panel updates-panel">
-    <div className="panel-title updates-page-title"><h2>Updates</h2><div className="qa-login-actions">{qaAuthenticated ? <><span className="qa-authenticated"><ShieldCheck size={17} aria-hidden="true" /><span>{qaStatus.user?.username || "Discord User"}</span><span className="qa-auth-role">{qaStatus.user?.role || "QA Tester"}</span></span><button disabled={qaBusy || stackUpdateRunning} onClick={() => void logoutQa()}><LogOut size={16} aria-hidden="true" />Logout</button></> : <button className="qa-login-button" disabled={qaBusy} onClick={() => void loginQa()}><LogIn size={14} aria-hidden="true" />{qaBusy || qaStatus?.status === "pending" ? "Waiting for Discord..." : "QA Tester Login"}</button>}</div></div>
+    <div className="updates-heading">
+      <h2>Updates</h2>
+      <p>{gameChecking || stackChecking ? "Checking for updates..." : lastChecked ? <>Last checked at {lastChecked.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</> : ""}</p>
+      <div className="qa-login-actions">{qaAuthenticated ? <><span className="qa-authenticated"><ShieldCheck size={17} aria-hidden="true" /><span>{qaStatus.user?.username || "Discord User"}</span><span className="qa-auth-role">{qaStatus.user?.role || "QA Tester"}</span></span><button disabled={qaBusy || stackUpdateRunning} onClick={() => void logoutQa()}><LogOut size={16} aria-hidden="true" />Logout</button></> : <button className="qa-login-button" disabled={qaBusy} onClick={() => void loginQa()}><LogIn size={14} aria-hidden="true" />{qaBusy || qaStatus?.status === "pending" ? "Waiting for Discord..." : "QA Tester Login"}</button>}</div>
+      <button disabled={gameChecking || stackChecking || gameUpdateRunning || stackUpdateRunning} onClick={() => { void refreshGameStatus({ fresh: true }); void refreshStackStatus(); }}><RefreshCw size={16} aria-hidden="true" />Check for Updates</button>
+    </div>
     {qaError && <div className="qa-login-feedback"><p className="danger-note qa-login-error">{qaError}</p></div>}
-    <div className="action-sections">
-      <section className="action-section">
-        <div className="panel-title"><h4>Game Update</h4><StatusPill value={gameStatus.status} /></div>
-        <KeyValueGrid items={[["Current Build", updateDisplayValue(gameStatus, "current")], ["Latest Build", updateDisplayValue(gameStatus, "latest")], ["Status", gameStatus.status]]} />
-        {gameStatus.status === "Check Failed" && gameStatus.reason && <p className="danger-note">{gameStatus.reason}</p>}
-        {gameStatus.status === "Version details unavailable" && <p className="muted">{gameStatus.reason}</p>}
-        {assetsMissing && <p className="danger-note">The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.</p>}
-        <div className="action-line">
-          <button disabled={gameUpdateRunning} onClick={() => checkGame({ fresh: true })}>Refresh Game Check</button>
-          {gameCanApply && <button className="update-action" onClick={applyGameUpdate}>Apply Game Update</button>}
+    <div className="updates-cards">
+      <section className={`updates-card ${gameCanApply ? "available" : ""}`} aria-label="Game Update">
+        <div className="updates-card-title"><h3><Gamepad2 size={19} aria-hidden="true" />Game Update</h3><UpdateStatus status={assetsMissing ? "Not Installed" : gameStatus.status} /></div>
+        <UpdateHandoff checking={gameChecking} hasAction={gameCanApply || assetsMissing}>
+          {!assetsMissing && <UpdateVersions installedLabel="Installed Build" latestLabel="New Build" installed={updateDisplayValue(gameStatus, "current")} latest={gameStatus.latest && !sameUpdateVersion(gameStatus.current, gameStatus.latest) ? gameStatus.latest : ""} />}
+          {gameStatus.status === "Check Failed" && gameStatus.reason && !assetsMissing && <p className="danger-note">{gameStatus.reason}</p>}
+          {gameStatus.status === "Version details unavailable" && <p className="muted">{gameStatus.reason}</p>}
+          {assetsMissing && <p className="danger-note">The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.</p>}
+          {gameNote && <p>{gameNote}</p>}
+          {gameCanApply && <button className="updates-primary" onClick={applyGameUpdate}><Download size={16} aria-hidden="true" />Apply Game Update</button>}
           {/* Never gated on an update being available: the case this exists for
               is a host with no game files at all, where the Steam check itself
               fails and every "Update Available" condition is false. */}
-          <button className={assetsMissing ? "update-action" : ""} disabled={gameUpdateRunning} onClick={installGameAssets}>
-            {assetsMissing ? "Install Game Files" : "Reinstall Game Files"}
-          </button>
+          {assetsMissing && <button className="updates-primary" disabled={gameUpdateRunning} onClick={installGameAssets}><Download size={16} aria-hidden="true" />Install Game Files</button>}
+        </UpdateHandoff>
+        {gameUpdateTask && <GameUpdateProgress task={gameUpdateTask} repairing={gameRepairing} repairError={gameRepairError} onDismiss={() => { setGameUpdateTask(null); setGameRepairError(""); void refreshGameStatus(); }} onRetry={gameUpdateTask.operation === "updateInstallAssets" ? installGameAssets : applyGameUpdate} onFixSteamcmd={fixSteamcmdAndRetry} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
+        <div className="updates-card-links">
+          <button disabled={gameUpdateRunning || gameChecking} onClick={() => void refreshGameStatus({ fresh: true })}><RefreshCw size={15} aria-hidden="true" />Check Game Only</button>
+          {!assetsMissing && <button disabled={gameUpdateRunning} onClick={installGameAssets}><RotateCcw size={15} aria-hidden="true" />Reinstall Game Files</button>}
         </div>
-        {gameUpdateTask && <GameUpdateProgress task={gameUpdateTask} repairTask={gameSteamcmdFixTask} onDismiss={() => setGameUpdateTask(null)} onRetry={gameUpdateTask.operation === "updateInstallAssets" ? installGameAssets : applyGameUpdate} onFixSteamcmd={fixSteamcmd} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
       </section>
-      <section className="action-section">
-        <div className="panel-title">
-          <h4>Console Update</h4>
-          <div className="console-update-header-actions">
-            {stackReleaseNotes && <a href={stackReleaseNotes} target="_blank" rel="noreferrer">Patch Notes</a>}
-            <StatusPill value={stackStatus.status} />
+      <section className={`updates-card ${stackCanApply ? "available" : ""}`} aria-label="Console Update">
+        <div className="updates-card-title"><h3><SquareTerminal size={19} aria-hidden="true" />Console Update</h3><UpdateStatus status={stackStatus.status} /></div>
+        <UpdateHandoff checking={stackChecking} hasAction={stackCanApply}>
+          <UpdateVersions installedLabel="Installed Version" latestLabel="New Version" installed={updateDisplayValue(installedStack, "current", formatStackVersionLabel)} latest={stackStatus.latest && !sameUpdateVersion(installedStack.current, stackStatus.latest) ? formatStackVersionLabel(stackStatus.latest) : ""} />
+          {(stackStatus.status === "Check Failed" || (stackStatus.status === "Update Failed" && stackUpdateTask?.status !== "failed")) && stackStatus.reason && <p className="danger-note">{stackStatus.reason}</p>}
+          {stackStatus.status === "Version details unavailable" && <p className="muted">{stackStatus.reason}</p>}
+          {stackNote && <p>{stackNote}</p>}
+          {stackCanApply && <button className="updates-primary" onClick={() => void applyStackUpdate()}><Download size={16} aria-hidden="true" />Apply Console Update</button>}
+        </UpdateHandoff>
+        {stackUpdateTask && <StackUpdateProgress task={stackUpdateTask} helperProgress={stackHelperProgress} refreshCountdown={stackUpdateRefreshCountdown} onDismiss={() => { setStackUpdateTask(null); void refreshStackStatus(); }} onRetry={stackUpdateTask.operation === "selfUpdateQaApply" ? applyQaUpdate : applyStackUpdate} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
+        <div className="updates-card-footer">
+          <div className="updates-channel"><span>Update Channel</span><strong>{qaStatus?.channel.label || "Public Release"}</strong></div>
+          {qaAuthenticated && <div className="qa-build-row"><div><strong>Latest GitHub Pre-Release</strong><span>{qaBuild ? `${qaBuild.shortSha} · ${qaBuild.status}` : "Checking..."}</span>{qaBuild?.reason && !qaBuild.ready && <small>{qaBuild.reason}</small>}{qaBuild?.commitUrl && <a href={qaBuild.commitUrl} target="_blank" rel="noreferrer">View Commit</a>}</div><button className="qa-apply-button" disabled={stackUpdateRunning || !qaBuild?.ready || !qaBuild.updateAvailable} title={qaApplyReason} onClick={() => void applyQaUpdate()}>Apply Pre-Release</button></div>}
+          <div className="updates-card-links">
+            <button disabled={stackUpdateRunning || stackChecking} onClick={() => void refreshStackStatus()}><RefreshCw size={15} aria-hidden="true" />Check Console Only</button>
+            <button disabled={stackUpdateRunning} onClick={() => void applyStackUpdate(true)}><RotateCcw size={15} aria-hidden="true" />Reinstall Console Files</button>
+            {stackReleaseNotes && <a href={stackReleaseNotes} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />Patch Notes</a>}
           </div>
         </div>
-        <KeyValueGrid items={[["Current Console Version", updateDisplayValue(withInstalledVersion(stackStatus, installedConsoleVersion), "current", formatStackVersionLabel)], ["Latest Console Version", updateDisplayValue(stackStatus, "latest", formatStackVersionLabel)], ["Update Channel", qaStatus?.channel.label || "Public Release"], ["Status", stackStatus.status]]} />
-        {qaAuthenticated && <div className="qa-build-row"><div><strong>Latest GitHub Pre-Release</strong><span>{qaBuild ? `${qaBuild.shortSha} · ${qaBuild.status}` : "Checking..."}</span>{qaBuild?.reason && !qaBuild.ready && <small>{qaBuild.reason}</small>}</div>{qaBuild?.commitUrl && <a href={qaBuild.commitUrl} target="_blank" rel="noreferrer">View Commit</a>}</div>}
-        {(stackStatus.status === "Check Failed" || (stackStatus.status === "Update Failed" && stackUpdateTask?.status !== "failed")) && stackStatus.reason && <p className="danger-note">{stackStatus.reason}</p>}
-        {stackStatus.status === "Version details unavailable" && <p className="muted">{stackStatus.reason}</p>}
-        <div className="action-line">
-          <button disabled={stackUpdateRunning} onClick={checkStack}>Refresh Console Check</button>
-          {stackCanApply && <button className="update-action" onClick={() => void applyStackUpdate()}>Apply Console Update</button>}
-          <button disabled={stackUpdateRunning} onClick={() => void applyStackUpdate(true)}>Reinstall Console Files</button>
-          {qaAuthenticated && <button className="update-action qa-apply-button" disabled={stackUpdateRunning || !qaBuild?.ready || !qaBuild.updateAvailable} title={qaApplyReason} onClick={() => void applyQaUpdate()}>Apply Pre-Release</button>}
-        </div>
-        {stackUpdateTask && <StackUpdateProgress task={stackUpdateTask} helperProgress={stackHelperProgress} refreshCountdown={stackUpdateRefreshCountdown} onDismiss={() => setStackUpdateTask(null)} onRetry={stackUpdateTask.operation === "selfUpdateQaApply" ? applyQaUpdate : applyStackUpdate} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
       </section>
-      <div className={`playerAdmin_toggle auto-game-toggle ${autoGameOpen ? "open" : ""}`}>
-          <button className="playerAdmin_toggleHeader" aria-label={autoGameOpen ? "Collapse Automatic Game Updates" : "Expand Automatic Game Updates"} onClick={() => setAutoGameOpen(!autoGameOpen)}>{autoGameOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Automatic Game Updates</span></button>
-          {autoGameOpen && <div className="playerAdmin_toggleBody">
-        <div className="panel-title"><h4>Service Configuration</h4><label className={`switch-checkbox ${autoGameEnabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={autoGameLoading || autoGameSaving} checked={autoGameEnabled} onChange={(event) => saveAutoGame(event.target.checked)} /><span className="switch-label">Auto Updates</span><strong className="switch-state">{autoGameEnabled ? "ON" : "OFF"}</strong></label></div>
-        <KeyValueGrid items={[
-          ["Current Status", autoGameStatusLabel],
-          ["Check Interval", `Every ${autoGameValues.check_interval_minutes || autoGameIntervalMinutes} minutes`],
-          ["Apply Updates", enabledLabel(autoGameValues.apply_updates, autoGameApplyEnabled)],
-          ["Player Notice", enabledLabel(autoGameValues.notify_players, autoGameNotifyEnabled, `${formatAutoGameCheckpoints(autoGameValues.notify_minutes || autoGameNotifyMinutes)} Min`)],
-          ["Empty Server Policy", enabledLabel(autoGameValues.wait_until_empty, autoGameWaitUntilEmpty, `max ${autoGameValues.max_wait_minutes || autoGameMaxWaitMinutes} minutes`)],
-          ["Console Updates", enabledLabel(autoGameValues.update_console, autoGameUpdateConsole)],
-          ["Timer", autoGameDisplayTimerLabel]
-        ]} />
-        {commandStatusSummary(autoGame).reason && <p className="danger-note">{commandStatusSummary(autoGame).reason}</p>}
-        <div className="auto-update-policy-grid">
-          <section className="auto-update-policy-group">
-            <h5>Schedule</h5>
-            <label className="auto-update-settings-row"><span>Check for updates every</span><span className="number-unit-field"><input type="number" min="5" max="1440" step="1" disabled={autoGameSaving} value={autoGameIntervalMinutes} onChange={(event) => setAutoGameIntervalMinutes(event.target.value)} /><em>min</em></span><span className="auto-update-settings-spacer" /></label>
-          </section>
-          <section className="auto-update-policy-group">
-            <h5>Update Action</h5>
-            <label className="auto-update-settings-row auto-update-settings-boolean-row"><span>Apply update when found</span><strong>{autoGameApplyEnabled ? "Enabled" : "Disabled"}</strong><input type="checkbox" disabled={autoGameSaving} checked={autoGameApplyEnabled} onChange={(event) => setAutoGameApplyEnabled(event.target.checked)} /></label>
-          </section>
-          <section className="auto-update-policy-group">
-            <h5>Player Notice</h5>
-            <label className="auto-update-settings-row auto-update-settings-boolean-row"><span>Warn players before restart</span><strong>{autoGameNotifyEnabled ? "Enabled" : "Disabled"}</strong><input type="checkbox" disabled={autoGameSaving} checked={autoGameNotifyEnabled} onChange={(event) => setAutoGameNotifyEnabled(event.target.checked)} /></label>
-            <label className={`auto-update-settings-row ${autoGameNotifyEnabled ? "" : "is-disabled"}`}><span>Warning Times (Min)</span><input type="text" disabled={autoGameSaving || !autoGameNotifyEnabled} value={autoGameNotifyMinutes} onChange={(event) => setAutoGameNotifyMinutes(event.target.value)} placeholder="15, 10, 5, 1" /><span className="auto-update-settings-spacer" /></label>
-            <p className="muted auto-update-setting-help">Enter unique times from largest to smallest, separated by commas. Example: 15, 10, 5, 1.</p>
-          </section>
-          <section className="auto-update-policy-group">
-            <h5>Empty Server Policy</h5>
-            <label className="auto-update-settings-row auto-update-settings-boolean-row"><span>Wait until server is empty</span><strong>{autoGameWaitUntilEmpty ? "Enabled" : "Disabled"}</strong><input type="checkbox" disabled={autoGameSaving} checked={autoGameWaitUntilEmpty} onChange={(event) => setAutoGameWaitUntilEmpty(event.target.checked)} /></label>
-            <label className={`auto-update-settings-row ${autoGameWaitUntilEmpty ? "" : "is-disabled"}`}><span>Maximum wait</span><span className="number-unit-field"><input type="number" min="0" max="10080" step="1" disabled={autoGameSaving || !autoGameWaitUntilEmpty} value={autoGameMaxWaitMinutes} onChange={(event) => setAutoGameMaxWaitMinutes(event.target.value)} /><em>min</em></span><span className="auto-update-settings-spacer" /></label>
-          </section>
-          <section className="auto-update-policy-group">
-            <h5>Dune Docker Console</h5>
-            <label className="auto-update-settings-row auto-update-settings-boolean-row"><span>Update the Console after a game update</span><strong>{autoGameUpdateConsole ? "Enabled" : "Disabled"}</strong><input type="checkbox" aria-label="Update the Console after a game update" disabled={autoGameSaving} checked={autoGameUpdateConsole} onChange={(event) => setAutoGameUpdateConsole(event.target.checked)} /></label>
-            <p className="muted auto-update-setting-help">After the game files are updated, check RedBlink for a newer Dune Docker release and install it. Without this, the Console is never updated automatically.</p>
-          </section>
-          <section className="auto-update-policy-group">
-            <h5>Regis Tanks</h5>
-            <p className="muted auto-update-setting-help">When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.</p>
-            {autoGameValues.regis_tanks_restore && <p className="danger-note auto-update-setting-help">Regis Tanks restore: {autoGameValues.regis_tanks_restore}</p>}
-          </section>
-        </div>
-        <div className="auto-update-settings-divider" />
-        <div className="action-line schedule-action-line auto-game-action-line">
-          <button disabled={autoGameLoading || autoGameSaving} onClick={() => saveAutoGame()}>Save Auto Updates</button>
-          {autoGameResult && <span className={`inline-task-result result-${autoGameResult.status === "succeeded" ? "ok" : autoGameResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={autoGameResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(autoGameResult.title, autoGameResult.status === "running")}</strong>
-          </span>}
-        </div>
-          </div>}
-      </div>
     </div>
+    <AutoGameUpdates waitForTask={waitForTask} parseKeyValueText={parseKeyValueText} formatTimerStatus={formatTimerStatus} commandStatusSummary={commandStatusSummary} taskTechnicalDetails={taskTechnicalDetails} formatResultTitle={formatResultTitle} />
   </section>;
 }
 
-function validateAutoGameInteger(value: string, min: number, max: number) {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < min || n > max) return null;
-  return n;
+function UpdateStatus({ status }: { status: string }) {
+  let tone = "";
+  let icon: ReactNode = null;
+  if (/checking|updating|installing/i.test(status)) { tone = "running"; icon = <RefreshCw size={15} aria-hidden="true" />; }
+  else if (status === "Latest") { tone = "ok"; icon = <CircleCheck size={15} aria-hidden="true" />; }
+  else if (status === "Update Available") { tone = "available"; icon = <Download size={15} aria-hidden="true" />; }
+  else if (/failed|not installed/i.test(status)) { tone = "failed"; icon = <CircleAlert size={15} aria-hidden="true" />; }
+  return <span className={`updates-status ${tone}`} role="status"><span key={status}>{icon}{status === "Latest" ? "Up to Date" : status}</span></span>;
 }
 
-function parseAutoGameCheckpoints(value: string): number[] {
-  const raw = value.split(/[\s,]+/).filter(Boolean);
-  if (!raw.length || raw.length > 12) return [];
-  const parsed = raw.map((item) => Number(item));
-  if (parsed.some((minutes) => !Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) return [];
-  if (new Set(parsed).size !== parsed.length) return [];
-  if (parsed.some((minutes, index) => index > 0 && minutes >= parsed[index - 1])) return [];
-  return parsed;
-}
-
-function formatAutoGameCheckpoints(value: string): string {
-  const parsed = parseAutoGameCheckpoints(value);
-  return parsed.length ? parsed.join(", ") : value;
-}
-
-function enabledLabel(rawValue: string | undefined, fallback: boolean, detail = "") {
-  const enabled = rawValue ? /^(1|true|yes|enabled)$/i.test(rawValue) : fallback;
-  return enabled ? detail ? `Enabled (${detail})` : "Enabled" : "Disabled";
+function UpdateVersions({ installedLabel, latestLabel, installed, latest }: { installedLabel: string; latestLabel: string; installed: string; latest: string }) {
+  return <div className={`updates-versions ${latest ? "has-new" : ""}`}>
+    <div><span>{installedLabel}</span><strong>{installed}</strong></div>
+    {latest && <><ArrowRight size={18} aria-hidden="true" /><div><span>{latestLabel}</span><strong>{latest}</strong></div></>}
+  </div>;
 }
 
 function GameUpdateProgress({
   task,
-  repairTask,
+  repairing,
+  repairError,
   onRetry,
   onFixSteamcmd,
   onDismiss,
   formatResultTitle,
   formatResultMessage
-}: { task: Task; repairTask: Task | null; onRetry: () => Promise<void>; onFixSteamcmd: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
+}: { task: Task; repairing: boolean; repairError: string; onRetry: () => Promise<void>; onFixSteamcmd: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
   const blockedReason = gameUpdateBlockReason(task);
   if (blockedReason) return <div key={task.id} className="game-update-blocked-notice" role="status" style={{ animationDuration: `${UPDATE_RESULT_DISMISS_MS}ms` }}>
     <ShieldCheck size={18} aria-hidden="true" />
@@ -648,8 +544,6 @@ function GameUpdateProgress({
   </div>;
   const progress = summarizeGameUpdateProgress(task);
   const running = !isTerminalTask(task.status);
-  const repairRunning = Boolean(repairTask && !isTerminalTask(repairTask.status));
-  const repairSucceeded = repairTask?.status === "succeeded";
   const repairable = task.status === "failed" && isSteamcmdManifestFailure(task);
   const updateLog = task.logLines.slice(-160).map((line) => line.line).join("\n").trim();
   return <div className={`result-panel game-update-progress result-${task.status === "succeeded" ? "ok" : task.status === "failed" ? "fail" : "running"}`} aria-live="polite">
@@ -664,12 +558,12 @@ function GameUpdateProgress({
       <strong>{progress.percent}%</strong>
     </div>
     <p>{formatResultMessage(progress.message)}</p>
-    {repairRunning && <p className="muted loading-dots">{formatUiSentence("Fixing SteamCMD", true)}</p>}
-    {repairSucceeded && <p className="muted">{formatResultMessage("SteamCMD manifest reset. Retry the game update when ready.")}</p>}
+    {repairing && <p className="muted loading-dots">{formatUiSentence("Fixing SteamCMD", true)}</p>}
+    {repairError && <p className="danger-note" role="alert"><strong>The game update was not retried.</strong> <span>{repairError}</span></p>}
     {task.status === "failed" && <div className="action-line">
-      {repairable && <button disabled={repairRunning} onClick={onFixSteamcmd}>Fix SteamCMD</button>}
-      <button disabled={repairRunning} onClick={onRetry}>Retry Game Update</button>
-      <button onClick={onDismiss}>Dismiss</button>
+      {repairable && <button className="updates-primary" disabled={repairing} onClick={onFixSteamcmd}><Wrench size={16} aria-hidden="true" />Fix SteamCMD and Retry</button>}
+      <button disabled={repairing} onClick={onRetry}>Retry Game Update</button>
+      <button disabled={repairing} onClick={onDismiss}>Dismiss</button>
     </div>}
     {task.status === "cancelled" && <div className="action-line"><button onClick={onDismiss}>Dismiss</button></div>}
     <details className="task-technical-details update-log-details">
@@ -1056,13 +950,11 @@ function friendlyStackUpdateLine(line: string) {
   return "Working on the console update.";
 }
 
-async function waitForTaskWithUpdates(task: Task, setTask: (task: Task) => void) {
+async function waitForLongTask(task: Task) {
   let current = task;
-  setTask(current);
   for (let i = 0; i < 3600 && !isTerminalTask(current.status); i += 1) {
     await new Promise((resolvePromise) => window.setTimeout(resolvePromise, 1000));
     current = (await setupApi.task(current.id)).task;
-    setTask(current);
   }
   return current;
 }
