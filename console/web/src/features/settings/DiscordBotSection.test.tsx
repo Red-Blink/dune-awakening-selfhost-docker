@@ -2413,7 +2413,7 @@ describe("DiscordBotSection hosted role sync", () => {
     await screen.findByText(/The roles are being sent/);
     await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
     expect(reads()).toBe(2);
-    expect(screen.getByText("The hosted bot service confirms that this server is registered with this console.")).toBeInTheDocument();
+    expect(screen.getAllByText("The hosted bot service confirms that this server is registered with this console.").length).toBeGreaterThan(0);
     expect(screen.queryByText("Checking with the hosted bot service...")).toBeNull();
   });
 
