@@ -32,19 +32,11 @@ finding even when the flow still works — record the exact text you saw.
 `runtime/generated/console-second-factor.json.watermark`,
 `runtime/generated/web-admin-audit.jsonl`. Restart with `dune console restart`.
 
-**Putting the host into starting state A** (skip if it is a fresh install that has never had this feature):
-```bash
-cp -p runtime/generated/console-second-factor.json* ~/qa-2fa-backup/ 2>/dev/null   # keep whatever was there
-rm -f runtime/generated/console-second-factor.json runtime/generated/console-second-factor.json.watermark
-sed -i '/^CONSOLE_TOTP_ENABLED=/d' .env
-dune console restart
-```
-You should now be able to sign in with the password alone, and Settings should show no Two-Factor section. That is T01.
-
-**Before starting, take a backup** on the host:
-```bash
-mkdir -p ~/qa-2fa-backup && cp -p .env runtime/generated/console-second-factor.json* ~/qa-2fa-backup/ 2>/dev/null; ls ~/qa-2fa-backup
-```
+**Use an isolated test install with test credentials.** These checks change
+authentication settings and deliberately roll back state. For starting state A,
+use a fresh install with `CONSOLE_TOTP_ENABLED` unset and no existing pairing.
+Verify you can sign in with the password alone and Settings has no Two-Factor
+section (T01). Never delete a live watermark to prepare a test.
 
 ---
 
@@ -342,13 +334,16 @@ dune console restart
 *Host:* restore `"version": 1`; restart.
 
 ### T19 · Unreadable state file
-*Host:* replace the state file's content with `{ not json`; restart.
+*Host:* stop the test console and save a private copy of its current JSON state
+file. Leave the watermark in place. Replace the JSON with `{ not json` and
+restart the test console.
 1. Password. Sign In.
 
 **Expected**
 - Refused with a message that the state is unreadable and how to recover
   (restore from backup, or remove it to set up again). No session is created.
-*Host:* restore the file from `~/qa-2fa-backup/` (or the T17 result); restart.
+*Host:* stop the test console, restore only the JSON saved at the start of
+T19 with its original permissions and restart.
 
 ### T20 · Restored older backup is detected
 *Host:* copy the current state file to `~/qa-old.json`. In the browser, use one
@@ -449,5 +444,6 @@ stat -c %a runtime/generated/console-second-factor.json runtime/generated/web-ad
 **Tester:** ______  **Date:** ______  **Build:** ______
 **Verdict:** ☐ all pass  ☐ pass with findings filed: ______  ☐ blocked
 
-**After the run:** restore `.env` and the two state files from `~/qa-2fa-backup/`
-if the install is someone's real console, and restart.
+**After the run**, discard the test install and its private state copies.
+Restoring both files from an old snapshot can revive spent recovery codes.
+For a real recovery, follow the [backup restore steps](authentication-upgrade-guide.md#backups).

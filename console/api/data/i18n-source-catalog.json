@@ -6552,7 +6552,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 202,
+        "line": 210,
         "nearby": [
           "Can't scan? Enter this code manually:",
           "Authenticator Code",
@@ -10910,7 +10910,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 198,
+        "line": 206,
         "nearby": [
           "Authenticator QR code",
           "Can't scan? Enter this code manually:",
@@ -10934,7 +10934,7 @@
     "Authenticator QR code": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 191,
+        "line": 199,
         "nearby": [
           "Scan the QR code with your authenticator app, then enter its current 6-digit code.",
           "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
@@ -11654,7 +11654,7 @@
     "Back to sign in": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 216,
+        "line": 224,
         "nearby": [
           "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
           "Cancel",
@@ -14149,7 +14149,7 @@
     "Can't scan? Enter this code manually:": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 192,
+        "line": 200,
         "nearby": [
           "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
           "Authenticator QR code",
@@ -14283,7 +14283,7 @@
     "Cancel 2FA setup": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 113,
+        "line": 121,
         "nearby": [
           "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.",
           "Enable 2FA",
@@ -18243,7 +18243,7 @@
       },
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 205,
+        "line": 213,
         "nearby": [
           "Authenticator Code",
           "6-digit code",
@@ -25173,7 +25173,7 @@
     "Enable 2FA": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 113,
+        "line": 121,
         "nearby": [
           "That code was not accepted, and this has failed a few times in a row -- the most common cause is your device's clock being out of sync. Check that your phone or authenticator app has automatic time set on, then try the current code again.",
           "Cancel 2FA setup",
@@ -35891,7 +35891,7 @@
     "Loading setup": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 208,
+        "line": 216,
         "nearby": [
           "6-digit code",
           "Confirm",
@@ -51109,7 +51109,7 @@
     "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 187,
+        "line": 195,
         "nearby": [
           "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
           "Scan the QR code with your authenticator app, then enter its current 6-digit code.",
@@ -56070,7 +56070,7 @@
     "Scan the QR code with your authenticator app, then enter its current 6-digit code.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 181,
+        "line": 189,
         "nearby": [
           "Set up two-factor authentication",
           "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
@@ -58909,7 +58909,7 @@
     "Set up a new authenticator": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 177,
+        "line": 185,
         "nearby": [
           "Enable 2FA",
           "Cancel 2FA setup",
@@ -58955,7 +58955,7 @@
     "Set up two-factor authentication": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 177,
+        "line": 185,
         "nearby": [
           "Cancel 2FA setup",
           "Set up a new authenticator",
@@ -59901,7 +59901,7 @@
     "Sign In Again": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 217,
+        "line": 225,
         "nearby": [
           "Cancel",
           "Back to sign in"
@@ -59958,7 +59958,7 @@
     "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 213,
+        "line": 221,
         "nearby": [
           "Confirm",
           "Loading setup",
@@ -71371,7 +71371,7 @@
     "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 180,
+        "line": 188,
         "nearby": [
           "Set up a new authenticator",
           "Set up two-factor authentication",

@@ -202,9 +202,10 @@ that last ran. Your state is fine; **do not delete it**. Update the console
 forward again and sign in normally.
 
 **Sign-in says the two-factor state is unreadable.** The state file itself is
-damaged. Restore `runtime/generated/console-second-factor.json` from a backup,
-or — if you have no backup — remove it and enable two-factor again from
-Settings, exactly as in Step 3.
+damaged.
+Follow the [backup restore steps](#backups).
+If you have no usable backup, follow *Case 3* in
+[two-factor recovery](two-factor-recovery.md) and pair a new authenticator.
 
 **My recovery codes were rejected and the message mentions a restored backup.**
 The console noticed its state file is older than one it has seen before
@@ -214,17 +215,28 @@ app, then regenerate the codes from Settings.
 
 ## Backups
 
-Two files hold everything, both in `runtime/generated/` and both already
-ignored by git:
+Back up both files in `runtime/generated/` together. Protect the backup like
+your authenticator. Only the recovery codes are hashed.
 
-```
-console-second-factor.json             your authenticator + recovery codes (hashed)
-console-second-factor.json.watermark   a small integrity marker
-```
+- `console-second-factor.json` contains the authenticator secret and recovery
+  code hashes.
+- `console-second-factor.json.watermark` records the latest recovery state
+  the console has seen.
 
-Back them up together and restore them together. If you restore only the first
-from an old backup, expect the "restored backup" message above the first time
-you use a recovery code — that is the marker doing its job.
+Restrict access to the operator and stop the console before restoring the
+JSON file. **Keep the current watermark** if it exists. Never overwrite a
+newer watermark with an older copy. The console rejects recovery codes from
+a state older than the watermark. It can still accept an old authenticator.
+
+- If you kept the latest watermark and the backup contains your current
+  pairing, restart the console, sign in with your authenticator and
+  regenerate recovery codes in Settings.
+- If the latest watermark is missing or was rolled back, previously used
+  codes may work again. In that case, or if the pairing may have changed,
+  follow *Case 3* in [two-factor recovery](two-factor-recovery.md) and
+  pair a new authenticator.
+
+Save the new recovery codes before reopening access.
 
 ## Questions operators ask
 

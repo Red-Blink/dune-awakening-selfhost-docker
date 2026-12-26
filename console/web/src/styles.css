@@ -8155,7 +8155,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .login-password-toggle { background: none; border: none; color: #a89a80; cursor: pointer; font-size: 14px; padding: 4px; justify-self: center; }
 .login-password-toggle:hover { color: #c6a56e; }
 .login-password-fields { display: grid; gap: 10px; margin-top: 8px; }
-.totp-setup-qr { width: 200px; height: 200px; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
+.totp-setup-qr { width: min(200px, 100%); height: auto; aspect-ratio: 1; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
 .totp-enrollment-overlay { z-index: 1200; padding: 20px; overflow-y: auto; }
 .totp-enrollment-dialog { width: min(520px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
 .totp-dialog-content { display: grid; gap: 16px; min-width: 0; text-align: left; }
@@ -8167,8 +8167,8 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .totp-setup-secret-label { margin: 0; font-size: .78rem; color: #817763; }
 .totp-setup-secret { justify-self: center; padding: 6px 10px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .95rem; letter-spacing: .06em; word-break: break-all; }
 .totp-recovery-codes-panel { width: min(480px, calc(100vw - 32px)); }
-.totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.totp-recovery-codes-list code { display: block; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
+.totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.totp-recovery-codes-list code { display: block; overflow-wrap: anywhere; text-align: start; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
 .recovery-codes-actions { margin: 0; }
 .totp-ack-checkbox { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: .85rem; margin-top: 4px; }
 /* The recovery-codes block is rendered in two places with different chrome

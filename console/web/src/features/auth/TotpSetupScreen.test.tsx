@@ -5,7 +5,7 @@ import { post, setCsrfToken } from "../../api/client";
 
 vi.mock("../../api/client", () => ({ post: vi.fn(), setCsrfToken: vi.fn() }));
 
-const SETUP_RESPONSE = { secret: "AAAAAAAAAAAAAAAA", otpauthUri: "otpauth://totp/x", qrCodeDataUri: "data:image/png;base64,AA==" };
+const SETUP_RESPONSE = { secret: "A".repeat(16), otpauthUri: "otpauth://totp/x", qrCodeDataUri: "data:image/png;base64,AA==" };
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -235,6 +235,7 @@ describe("TotpSetupScreen", () => {
     vi.mocked(post).mockResolvedValueOnce({ authenticated: true, csrfToken: "rotated", recoveryCodes: ["aaaa-bbbb"] });
     await submitCode("123456");
     await screen.findByText("aaaa-bbbb");
+    expect(screen.getByRole("dialog")).toHaveFocus();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onCancel).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalledWith("/api/auth/2fa/cancel");
