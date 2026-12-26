@@ -516,8 +516,6 @@ const HOSTED_BOT_ATTEMPT_RETRY_MS = 60 * 1000;
 // Set while an attempt is open: until it is connected, or has ended.
 let hostedBotAttemptTimer = null;
 let hostedInviteTimer = null;
-// warnIfHostedAdapterClosed() says it once, until the adapter has been open again.
-let hostedAdapterClosedSaid = false;
 // Sends the saved role IDs to the hosted bot service and compares the two copies.
 const hostedRoleSync = createHostedRoleSync(config, {
   onResult: ({ trigger, result, control, req }) => audit(config, req, "hosted-bot.roles.sync", {
@@ -11285,8 +11283,10 @@ async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
   // Every other attempt sent the same token.
-  if (result.tokenReplaced) hostedBotAutoInvitePendingStates.clear();
-  warnIfHostedAdapterClosed();
+  if (result.tokenReplaced) {
+    hostedBotAutoInvitePendingStates.clear();
+    warnIfHostedAdapterClosed();
+  }
   // The service may still complete it.
   hostedBotAttemptOver();
   return result;
@@ -11294,11 +11294,9 @@ async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
 
 // A bot that is refused does not say why, so the log does.
 function warnIfHostedAdapterClosed() {
-  const closed = !savedDiscordSettingsUnreadable() && hostedAdapterClosed(config);
-  if (closed && !hostedAdapterClosedSaid) {
+  if (!savedDiscordSettingsUnreadable() && hostedAdapterClosed(config)) {
     console.warn("[discord] WARNING: Hosted Bot is selected but no Discord server is connected, so this console refuses every request from a bot, also from your own. To use your own bot, select Self Hosted in Settings, Discord Bot. If a connection attempt has replaced the token, select Regenerate Token after that. To use the hosted bot, connect a server there.");
   }
-  hostedAdapterClosedSaid = closed;
 }
 
 // Ends the hosted connection and any attempt to make one: the token that it sent goes too.

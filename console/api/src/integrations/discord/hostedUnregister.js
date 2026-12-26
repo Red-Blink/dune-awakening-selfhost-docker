@@ -47,11 +47,16 @@ const INVITE_OPEN_MS = 14 * MINUTE_MS;
 // owner has confirmed. So "not found" soon after "pending" is the end only when the time was
 // up or a newer invite may have replaced it. Otherwise it is "gone": ask again. Later than
 // that it is "unknown": the owner may have confirmed it without this console hearing of it.
-export function inviteOutcome(status, { heardAt, openedAt, newerAt, goneAt }, now) {
+// It was open, too, when the console got its id. A confirmation in its last minutes that a
+// restart wiped out cannot be told from one that ran out: that counts as the end.
+export function inviteOutcome(status, { heardAt = 0, openedAt = 0, newerAt, goneAt }, now) {
   if (INVITE_ENDED.has(status)) return "ended";
   if (status !== "not_found") return status === "confirmed" ? "confirmed" : "pending";
-  if (Math.abs(now - heardAt) >= INVITE_REMEMBERED_MS) return "unknown";
-  return newerAt >= heardAt || (goneAt || now) - openedAt >= INVITE_OPEN_MS ? "ended" : "gone";
+  const knownAt = Math.max(heardAt, openedAt);
+  if (Math.abs(now - knownAt) >= INVITE_REMEMBERED_MS) return "unknown";
+  // Without openedAt (an older version's entry) its time is not known to be up.
+  const timeUp = openedAt > 0 && (goneAt || now) - openedAt >= INVITE_OPEN_MS;
+  return newerAt >= knownAt || timeUp ? "ended" : "gone";
 }
 
 // The local change for each trigger, also used to finish one that was interrupted.

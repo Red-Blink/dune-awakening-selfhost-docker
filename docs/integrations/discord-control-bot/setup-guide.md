@@ -48,7 +48,7 @@ Roles in `DISCORD_OWNER_ROLE_IDS` are not sent: the service has no owner roles t
 - **Not confirmed yet** or **did not remove this server**, with the reason. The Console tries again by itself. **Try Again** asks at once; **Stop Trying** ends it and deletes the key that is needed to ask.
 - **On this console only:** you chose **Disable on This Console Only** or **Stop Trying**. The service may still have the server registered. Remove the bot in Discord by hand.
 - **Never confirmed:** 7 days have passed. Remove the bot in Discord by hand.
-- **An earlier connection attempt:** the Console could not find out whether a server owner still confirmed it. If the bot is in your Discord server, remove it by hand.
+- **An earlier connection attempt:** the Console could not find out whether a server owner still confirmed it. If the bot is in a Discord server that is not the connected one, remove it by hand.
 - **No key:** the connection was made before the Console could ask, or the key was lost. Remove the bot in Discord by hand.
 
 Without `MENTAT_LINK_CONSOLES_BASE_URL` these buttons change this Console only.
