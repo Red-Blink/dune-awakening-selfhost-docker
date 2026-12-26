@@ -7,7 +7,8 @@
 //                    the key that signed belongs to that registration
 //   suspended        registered, but the bot was removed from the server
 //   unregistered     the service ended the registration
-//   register_again   the connection has no key that can be used
+//   register_again   the connection has no key that can be used, and the service
+//                    could take a new one
 //   older_service    the service, or the proxy in front of it, has no such read
 //   unreachable      no answer; `reason` says how it failed
 //   refused          answered, but not with a registration; `reason` says why
@@ -23,6 +24,8 @@ import { createInFlightShare } from "../../inFlightShare.js";
 const NO_ANSWER = new Set(["timeout", "unreachable", "service_error"]);
 // A page waits for this. Each request gets one retry inside its budget.
 const CLIENT_LIMITS = { attemptTimeoutMs: 5000, budgetMs: 10_000 };
+// After this no further key is tried.
+const OVERALL_MS = 15_000;
 
 const connectedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
 const usableKeys = (config) => readHostedControlKeys(config).filter(({ tokenCurrent }) => tokenCurrent);
@@ -38,12 +41,13 @@ export function shareHostedRegistrationRead(config) {
 }
 
 // Returns { state, checkedAt?, reason?, keyState?, roleMappingHash?, registrationUpdatedAt? }.
-export async function readHostedRegistration(config, { now = Date.now, client: limits = {} } = {}) {
+export async function readHostedRegistration(config, { now = Date.now, client: limits = {}, overallMs = OVERALL_MS } = {}) {
   const status = hostedControlKeyStatus(config);
   if (status === "off" || status === "not_connected") return { state: status };
   const checkedAt = new Date(now()).toISOString();
   try {
-    return { ...await ask(config, status, createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, ...CLIENT_LIMITS, ...limits })), checkedAt };
+    const client = createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, ...CLIENT_LIMITS, ...limits });
+    return { ...await ask(config, client, overallMs), checkedAt };
   } catch (error) {
     if (error.name !== "ControlRequestError") throw error;
     if (error.code === "unsupported") return { state: "older_service", checkedAt };
@@ -55,7 +59,8 @@ export async function readHostedRegistration(config, { now = Date.now, client: l
 // is about something else.
 const CHANGED = Object.freeze({ state: "refused", reason: "changed" });
 
-async function ask(config, status, client) {
+async function ask(config, client, overallMs) {
+  const startedAt = performance.now();
   const guildId = connectedGuildId();
   const mark = connectionMark(config);
   // Asked first, also without a key: connecting again only helps with a service
@@ -66,12 +71,17 @@ async function ask(config, status, client) {
 
   // After an answer that got lost the service may hold a pending key instead of
   // the active one, so a key that is not accepted is not the end.
-  for (const { key, consoleUrl, state: keyState } of usableKeys(config)) {
+  const keys = usableKeys(config);
+  for (const [index, { key, consoleUrl, state: keyState }] of keys.entries()) {
+    if (index > 0 && performance.now() - startedAt > overallMs) return { state: "unreachable", reason: "timeout" };
     let answer;
     try {
       answer = await client.readRegistration({ guildId, key, consoleUrl });
     } catch (error) {
       if (error.code === "unauthorized") continue;
+      // The service works, but not for this server: the contract's case for
+      // connecting again when it lasts.
+      if (error.code === "unavailable") return { state: "refused", reason: "server_key_unavailable" };
       throw error;
     }
     if (connectionMark(config) !== mark) return CHANGED;
@@ -82,5 +92,5 @@ async function ask(config, status, client) {
     };
   }
   if (connectionMark(config) !== mark) return CHANGED;
-  return status === "registered" ? { state: "refused", reason: "unauthorized" } : { state: "register_again" };
+  return keys.length ? { state: "refused", reason: "unauthorized" } : { state: "register_again" };
 }

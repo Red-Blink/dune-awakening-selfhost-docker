@@ -156,21 +156,29 @@ type RegistrationRead = HostedRegistration | { state: "checking" | "failed"; che
 // Why the service did not confirm. One literal per case, as above.
 function refusedReasonText(reason: string | undefined): string {
   switch (reason) {
-    case "unauthorized": return "The hosted bot service does not accept this console's signature. Check that the clock of this machine is right. If it is, connect this server again: select Regenerate Token, then Connect Bot.";
+    case "unauthorized": return "The hosted bot service does not accept this console's signature. Check that the clock of the machine this console runs on is right. If it is, another console may have registered this server since. Connecting again takes the server over for this console.";
+    case "server_key_unavailable": return "The hosted bot service cannot use the key it stored for this server. Try again later. If this continues, connect this server again.";
+    case "console_mismatch": return "The hosted bot service has this server registered with another console address.";
     case "rate_limited": return "The hosted bot service is receiving too many requests. Try again in a minute.";
     case "unavailable": return "The hosted bot service cannot handle this request right now.";
     case "proxy_refused": return "The proxy in front of the hosted bot service refused the request.";
-    case "console_mismatch": return "The hosted bot service has this server registered with another console address.";
+    case "invalid_request":
+    case "conflict": return "The hosted bot service refused the request.";
     case "changed": return "The connection changed while it was being checked.";
     default: return "The hosted bot service sent an answer this console does not understand.";
   }
 }
+// The refusals that connecting the server again can end.
+const RECONNECT_REASONS = new Set(["unauthorized", "server_key_unavailable", "console_mismatch"]);
 
 // What the last read says, below the line that names the connected server.
-function HostedRegistrationStatus({ read, onRetry }: { read: RegistrationRead; onRetry: () => void }) {
+// Regenerate Token is only on the page of an enabled bot, not in the setup wizard.
+function HostedRegistrationStatus({ read, inWizard, onRetry }: { read: RegistrationRead; inWizard: boolean; onRetry: () => void }) {
   if (read.state === "off" || read.state === "not_connected") return null;
   const time = read.checkedAt ? formatAbsoluteDateTime(read.checkedAt) : "";
-  const again = <span>To connect this server again, select Regenerate Token, then Connect Bot.</span>;
+  const again = inWizard
+    ? <span>Finish this setup first. To connect this server again after that, select Regenerate Token, then Connect Bot.</span>
+    : <span>To connect this server again, select Regenerate Token, then Connect Bot.</span>;
   const retry = <button type="button" onClick={onRetry}>Retry</button>;
   const body = () => {
     switch (read.state) {
@@ -178,11 +186,11 @@ function HostedRegistrationStatus({ read, onRetry }: { read: RegistrationRead; o
       case "confirmed": return <p><span>Checked:</span> {time}. <span>This does not show that the bot can reach this console.</span></p>;
       case "suspended": return <><p><span>The hosted bot service says that the bot was removed from this Discord server.</span> {again}</p>{retry}</>;
       case "unregistered": return <><p><span>The hosted bot service no longer has this server registered with this console.</span> {again}</p>{retry}</>;
-      case "register_again": return <p><span>This connection was made before this console could ask for confirmation, or the bot token has changed since.</span> {again}</p>;
+      case "register_again": return <p><span>This console has no usable key for this connection. Either it was made before this console could ask for confirmation, or the bot token has changed since, or the key was lost.</span> {again}</p>;
       case "older_service": return <p>The hosted bot service does not support confirmation yet. This console shows only what is active here.</p>;
       case "unreachable": return <><p><span>The hosted bot service could not be reached to confirm this.</span> <span>Last tried:</span> {time}</p>{retry}</>;
       case "failed": return <><p>This console could not check with the hosted bot service.</p>{retry}</>;
-      default: return <><p><span>{refusedReasonText(read.reason)}</span> <span>Nothing was changed on this console.</span></p>{retry}</>;
+      default: return <><p><span>{refusedReasonText(read.reason)}</span> {RECONNECT_REASONS.has(read.reason || "") && <>{again} </>}<span>Nothing was changed on this console.</span></p>{retry}</>;
     }
   };
   return <div className="settings-hosted-status muted" role="status">{body()}</div>;
@@ -337,23 +345,24 @@ function DiscordBotSectionContent() {
   const [pickedGuild, setPickedGuild] = useState<OwnedDiscordGuild | null>(null);
   const [connectedGuildName, setConnectedGuildName] = useState<string | null>(null);
   // What the hosted bot service said about the connection, asked while this page
-  // is open. Never kept: null means not asked, and then nothing may be called
-  // confirmed. registrationRound goes up when the same server is connected again
-  // and on Retry.
-  const [registrationRead, setRegistrationRead] = useState<RegistrationRead | null>(null);
+  // is open and never kept. An answer counts only for the connection it was asked
+  // about (`about`). registrationRound goes up when the same server is connected
+  // again and on Retry.
+  const [registrationAnswer, setRegistrationAnswer] = useState<{ about: string; read: RegistrationRead } | null>(null);
   const [registrationRound, setRegistrationRound] = useState(0);
   const askRegistrationAgain = () => setRegistrationRound((round) => round + 1);
-  const registrationReadable = choice === "hosted" && Boolean(connectedGuildName) && state?.hostedControlConfigured === true;
+  const registrationAbout = choice === "hosted" && connectedGuildName && state?.hostedControlConfigured
+    ? JSON.stringify([state.hostedBotConnectedGuildId, connectedGuildName, registrationRound]) : "";
   useEffect(() => {
-    if (!registrationReadable) { setRegistrationRead(null); return undefined; }
+    if (!registrationAbout) { setRegistrationAnswer(null); return undefined; }
     let stale = false;
-    setRegistrationRead({ state: "checking" });
-    discordHostedBotApi.readRegistration()
-      .then((answer) => { if (!stale) setRegistrationRead(answer); })
-      .catch(() => { if (!stale) setRegistrationRead({ state: "failed" }); });
+    const show = (read: RegistrationRead) => { if (!stale) setRegistrationAnswer({ about: registrationAbout, read }); };
+    discordHostedBotApi.readRegistration().then(show, () => show({ state: "failed" }));
     return () => { stale = true; };
-  }, [registrationReadable, connectedGuildName, state?.hostedBotConnectedGuildId, registrationRound]);
-  const registrationConfirmed = registrationReadable && registrationRead?.state === "confirmed";
+  }, [registrationAbout]);
+  const registrationRead: RegistrationRead | null = !registrationAbout ? null
+    : registrationAnswer?.about === registrationAbout ? registrationAnswer.read : { state: "checking" };
+  const registrationConfirmed = registrationRead?.state === "confirmed";
   // The manual registration flow's own invite-acknowledgement checkbox
   // below is gated on connectedGuildName alone, on the assumption (stated
   // in that checkbox's own comment) that only the manual flow's
@@ -1103,6 +1112,8 @@ function DiscordBotSectionContent() {
       setSharedTokenReplaced(false);
       setRevealedToken(token);
       setTokenCopyResult("");
+      // The console has ended the connection with the token, also if the refresh fails.
+      setConnectedGuildName(null);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -1211,7 +1222,7 @@ function DiscordBotSectionContent() {
     <p className="settings-auto-invite-already-connected">This server is active on this console: <strong>{connectedGuildName}</strong>{registrationConfirmed
       ? <>. <span>The hosted bot service confirms that this server is registered with this console.</span></>
       : ". Not confirmed by the hosted bot service."}</p>
-    {registrationRead && <HostedRegistrationStatus read={registrationRead} onRetry={askRegistrationAgain} />}
+    {registrationRead && <HostedRegistrationStatus read={registrationRead} inWizard={phase === "disabled"} onRetry={askRegistrationAgain} />}
   </> : null;
 
   function renderAutoInviteConnection() {
