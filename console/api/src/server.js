@@ -3407,6 +3407,10 @@ function instantBuybackCatalogRoute(res, url) {
   }
 }
 
+// Multiple tabs can submit the same revision while the activation backup or
+// ledger lock is pending. Refuse a second activation without blocking Off edits.
+let instantBuybackActivating = false;
+
 async function instantBuybackSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.instant-buyback")) return;
@@ -3422,15 +3426,21 @@ async function instantBuybackSaveRoute(req, res) {
     const enabled = checkInstantBuyback(config, body).enabled;
     if (enabled) checkBuybackRestore(config);
     if (enabled && !readInstantBuyback(config).enabled && !config.mockMode) {
-      if (marketBotSafetyBackupsEnabled(config)) {
-        await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "instant-buyback" } });
-        backupCreated = true;
-        if (conflict()) return refuse();
+      if (instantBuybackActivating) return json(res, 409, { error: "Instant Buyback is already being enabled. Wait for the current activation to finish." });
+      instantBuybackActivating = true;
+      try {
+        if (marketBotSafetyBackupsEnabled(config)) {
+          await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "instant-buyback" } });
+          backupCreated = true;
+          if (conflict()) return refuse();
+        }
+        await createInstantBuybackLedger(db);
+        // Refuse stale edits and never start unprotected if the operator
+        // turned Safety Backups back on while the ledger was locked.
+        if (conflict() || (!backupCreated && marketBotSafetyBackupsEnabled(config))) return refuse();
+      } finally {
+        instantBuybackActivating = false;
       }
-      await createInstantBuybackLedger(db);
-      // Ledger creation can wait on another transaction. A parallel edit
-      // during that wait must not be overwritten or turn purchases back on.
-      if (conflict()) return refuse();
     }
     const result = saveInstantBuyback(config, body);
     // A purchase that already holds the lock still used the old settings; later

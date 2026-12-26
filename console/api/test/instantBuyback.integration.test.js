@@ -394,6 +394,14 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
         await until(async () => (await pool.query(
           "select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())"
         )).rowCount > 0);
+        // A second admin enabling the same revision must not start another
+        // dump or wait for the ledger. Make a stray dump fail immediately.
+        const attempts = backups().length;
+        writeFileSync(join(repoRoot, "fail-backup"), "");
+        const duplicate = await call("", { ...settings, revision: off.revision });
+        rmSync(join(repoRoot, "fail-backup"));
+        assert.equal(duplicate.status, 409);
+        assert.equal(backups().length, attempts, "only the first activation takes a backup");
         const changed = await call("", { ...settings, revision: off.revision, enabled: false, dailyLimit: 150 });
         assert.equal(changed.status, 200);
       } finally {
