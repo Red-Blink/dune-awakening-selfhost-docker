@@ -308,6 +308,9 @@ export const ROUTE_ACTIONS = {
   // Sends the saved role IDs to the hosted bot service again: the second half of
   // role-ids above, so it has the same action.
   "POST /api/integrations/discord/hosted-bot/roles/sync": "updates:apply",
+  // Both finish what disable started, so they have its owner-only action.
+  "POST /api/integrations/discord/hosted-bot/unregister/retry":  "settings:discord-bot-disable",
+  "POST /api/integrations/discord/hosted-bot/unregister/forget": "settings:discord-bot-disable",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",
   "DELETE /api/i18n/key":                      "settings:write",

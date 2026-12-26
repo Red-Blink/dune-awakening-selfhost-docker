@@ -171,6 +171,7 @@ services:
       DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID:-}"
       DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME:-}"
       DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED: "${DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED:-}"
+      DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED_FINGERPRINT: "${DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED_FINGERPRINT:-}"
       # Redirect URI for the hosted-bot "Advanced: use my own Discord
       # Application" fallback flow. That Application is FULLY INDEPENDENT of
       # the one used for console sign-in, not a second redirect URI on it.

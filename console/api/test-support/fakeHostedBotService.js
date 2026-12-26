@@ -25,6 +25,10 @@ export function fakeServiceRoleHash(roles) {
 }
 
 const noRoles = () => ({ playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [] });
+// As in the service: an invite waits 15 minutes for the owner, and what became of it can
+// be read for 5 more. After that, and after a restart, it is "not_found".
+const CONFIRM_MS = 15 * 60_000;
+const RESOLVED_MS = 5 * 60_000;
 const reply = (status, body, headers = {}) => ({ status, body, headers });
 const controlError = (status, code, headers) => reply(status, { error: { code, message: `service text for ${code}` } }, headers);
 
@@ -123,6 +127,11 @@ export async function startFakeHostedBotService(initial = {}) {
       const { items, ...rest } = tombstone.result;
       return reply(200, { ...rest, items: items.map(({ item, result }) => ({ item, result: ["skipped", "kept", "failed"].includes(result) ? result : "already_absent" })) });
     }
+    // Auto-invites that carry this console's URL and token must not bring it back.
+    const holds = (registration) => registration?.consoleUrl === guild.consoleUrl && registration.adapterToken === guild.adapterToken;
+    let dropped = 0;
+    for (const [state, registration] of staged) if (holds(registration)) { staged.delete(state); dropped += 1; }
+    for (const [id, entry] of confirmations) if (entry.status === "pending" && holds(entry.registration)) { confirmations.delete(id); dropped += 1; }
     const hadRoles = TIERS.some(([, name]) => guild.roles[name].length > 0);
     const result = {
       unregisterId: randomUUID(),
@@ -131,7 +140,7 @@ export async function startFakeHostedBotService(initial = {}) {
         { item: "registration", result: "revoked" },
         { item: "adapter_token", result: "revoked" },
         { item: "role_mapping", result: hadRoles ? "revoked" : "already_absent" },
-        { item: "pending_sessions", result: "already_absent" },
+        { item: "pending_sessions", result: dropped ? "revoked" : "already_absent" },
         { item: "stats_push_secret", result: "already_absent" },
         { item: "actor_signing_secret", result: "skipped" },
         { item: "bot_membership", result: leaveGuild ? options.leave : "kept" }
@@ -180,7 +189,10 @@ export async function startFakeHostedBotService(initial = {}) {
       return reply(200, { state, ...accepted });
     }
     if (request.method === "GET" && path === "/api/consoles/auto-invite/confirmation-status") {
-      const { status, guildId, guildName } = confirmations.get(url.searchParams.get("confirmationId")) || { status: "not_found" };
+      const id = url.searchParams.get("confirmationId");
+      const entry = confirmations.get(id);
+      if (entry && (entry.status === "pending" ? options.now() - entry.createdAt > CONFIRM_MS : options.now() - entry.resolvedAt > RESOLVED_MS)) confirmations.delete(id);
+      const { status, guildId, guildName } = confirmations.get(id) || { status: "not_found" };
       return reply(200, status === "confirmed" ? { status, guildId, guildName } : { status });
     }
     if (options.olderService) return reply(404, "Not Found");
@@ -195,7 +207,7 @@ export async function startFakeHostedBotService(initial = {}) {
     const [, guildId, action] = /^\/api\/consoles\/([^/]+)\/(registration|unregister|roles)$/.exec(path) || [];
     const method = { registration: "GET", unregister: "POST", roles: "PUT" }[action];
     if (!method || request.method !== method) return reply(404, "Not Found");
-    if (action === "roles" && options.withoutFeatures.includes("roles.v2")) return reply(404, "Not Found");
+    if (options.withoutFeatures.includes({ roles: "roles.v2", unregister: "unregister" }[action])) return reply(404, "Not Found");
     const auth = authenticate(request, guildId, action !== "roles");
     if (auth.refusal) return auth.refusal;
     if (action === "registration") return registrationRead(auth, url.searchParams);
@@ -251,6 +263,8 @@ export async function startFakeHostedBotService(initial = {}) {
 
   return {
     options, guilds, tombstones, requests, origin,
+    // The idempotency keys the service has seen for unregisters.
+    idempotencyKeys: () => requests.filter(({ url }) => url.endsWith("/unregister")).map(({ headers }) => headers["idempotency-key"]),
     baseUrl: `${origin}/api/consoles`,
     // The environment of a console that uses this service.
     env: () => ({
@@ -273,15 +287,20 @@ export async function startFakeHostedBotService(initial = {}) {
       const registration = staged.get(state);
       staged.delete(state);
       const confirmationId = randomBytes(16).toString("hex");
-      confirmations.set(confirmationId, { status: "pending", guildId, guildName, registration });
+      confirmations.set(confirmationId, { status: "pending", guildId, guildName, registration, createdAt: options.now() });
       return confirmationId;
     },
     // The server's owner answers the message from the bot.
     ownerAnswers(confirmationId, status = "confirmed") {
       const entry = confirmations.get(confirmationId);
       entry.status = status;
+      entry.resolvedAt = options.now();
       if (status === "confirmed") saveRegistration(entry.guildId, entry.registration);
     },
+    // The service keeps one invite for each server: a newer one replaces it.
+    dropInvite: (confirmationId) => { confirmations.delete(confirmationId); },
+    // A restart of the service: invites are only in its memory.
+    forgetInvites: () => { staged.clear(); confirmations.clear(); },
     async close() {
       server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));

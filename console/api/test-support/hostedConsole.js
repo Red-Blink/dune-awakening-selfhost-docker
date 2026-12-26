@@ -61,10 +61,10 @@ export async function withHostedConsole(env, run) {
     const rows = (action = "hosted-bot.registration.read") => readFileSync(auditLogPath(tempDir), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((row) => row.action === action);
     await run({ service, call, register, rows, tempDir });
 
-    const secrets = service.requestsTo("register").flatMap(({ body }) => { const { controlKey, adapterToken } = JSON.parse(body); return [controlKey, adapterToken]; })
+    const secrets = [...service.requestsTo("register"), ...service.requestsTo("start")].flatMap(({ body }) => { const { controlKey, adapterToken } = JSON.parse(body); return [controlKey, adapterToken]; })
       .concat(service.requests.flatMap(({ headers }) => [headers["x-mentat-console-signature"], headers["x-mentat-console-nonce"]])).filter(Boolean);
-    // The one answer that shows the adapter token is the enable's own.
-    const answers = shown.filter((text) => text.includes('"checkedAt"') || text.includes('"state"'));
+    // Enable and Regenerate Token show the new token once, in a field of its own.
+    const answers = shown.filter((text) => text.includes('"checkedAt"') || text.includes('"state"')).map((text) => text.replace(/"token":"[0-9a-f]+"/, ""));
     const written = [...answers, child.logs(), readFileSync(auditLogPath(tempDir), "utf8")].join("\n");
     assert.ok(secrets.length > 0, "nothing to look for");
     for (const secret of secrets) assert.equal(written.includes(secret), false, "a secret was shown or logged");
