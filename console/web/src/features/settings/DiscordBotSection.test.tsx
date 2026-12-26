@@ -2425,6 +2425,35 @@ describe("DiscordBotSection hosted role sync", () => {
     expect(await screen.findByText(/No roles are entered\. Saving also removes every role the hosted bot service holds\./)).toBeInTheDocument();
   });
 
+  it("a conflict that was corrected elsewhere does not stay on the page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "conflict" }, { state: "suspended" }), read({ state: "differs" })]);
+    const { container } = render(<DiscordBotSection />);
+    await waitFor(() => expect(status(container)?.textContent).toMatch(/more than one access level/));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: AGAIN })).toBeInTheDocument();
+    expect(status(container).textContent).not.toMatch(/more than one access level/);
+  });
+
+  it("an answer that the console could not use is asked about again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "unconfirmed", reason: "changed", recheckInSeconds: 5 }), read({ state: "synced" })]);
+    render(<DiscordBotSection />);
+    await screen.findByText(/could not check which roles the hosted bot service holds/);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(2);
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+  });
+
+  it("fields with nothing but separators count as no roles", async () => {
+    setup([read({ state: "differs" })], { ...connected, roleIds: { player: [], moderator: [], admin: [] } });
+    render(<DiscordBotSection />);
+    await screen.findByRole("button", { name: AGAIN });
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: " , ," } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    expect(await screen.findByText(/No roles are entered\./)).toBeInTheDocument();
+  });
+
   it("the setup wizard shows the roles next to the connection", async () => {
     setup([read({ state: "differs" })], { ...connected, enabled: false });
     const { container } = render(<DiscordBotSection />);

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { clearHostedBotConnectedGuild, mintHostedControlKey, persistHostedBotConnectedGuild, updateDiscordBotRoleIds } from "../src/integrations/discord/adapterSettings.js";
+import { readHostedControlKeys } from "../src/integrations/discord/hostedControlKey.js";
 import { createHostedControlClient } from "../src/integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync } from "../src/integrations/discord/hostedRoleSync.js";
 import { fakeServiceRoleHash, startFakeHostedBotService } from "../test-support/fakeHostedBotService.js";
@@ -319,6 +320,27 @@ test("a check about a connection that has ended asks nothing", async () => {
   });
 });
 
+test("a check from before a new connection of the same server sends nothing", async () => {
+  await withSync(async ({ service, config, sync, connect, save, later, held, stored }) => {
+    await connect();
+    await save({ player: [PLAYER] });
+    await sync.push("save");
+    await save({ admin: [ADMIN] });
+    service.fault("roles", "timeout", { times: 2 });
+    await sync.push("save");
+    // Disabled and set up again within the four minutes; no role is set yet.
+    await clearHostedBotConnectedGuild(config);
+    await save({});
+    await connect();
+    const sent = service.requestsTo("roles").length;
+    assert.deepEqual(await roleSyncOf(sync), { state: "differs", noRoles: true }, "the old request was signed with a key that has ended");
+    await later(241);
+    assert.equal(service.requestsTo("roles").length, sent);
+    assert.deepEqual(held().playerRoleIds, [PLAYER], "the roles the service kept are still there");
+    assert.equal(stored(), null);
+  });
+});
+
 test("the open check survives a restart of the console", async () => {
   await withSync(async ({ service, sync, create, connect, save, later, stored, armed }) => {
     const { key } = await connect();
@@ -365,7 +387,7 @@ test("a console that stops while it sends checks after the restart", async () =>
 });
 
 test("a damaged or far-off record of the open check does no harm", async () => {
-  await withSync(async ({ create, clock, connect, save, statePath }) => {
+  await withSync(async ({ config, create, clock, connect, save, statePath }) => {
     await connect();
     await save({});
     mkdirSync(join(statePath, ".."), { recursive: true });
@@ -373,7 +395,7 @@ test("a damaged or far-off record of the open check does no harm", async () => {
       writeFileSync(statePath, text);
       assert.equal((await roleSyncOf(create())).state, "synced", text);
     }
-    writeFileSync(statePath, JSON.stringify({ version: 1, guildId: GUILD, until: clock.ms + 9e9, nextAt: clock.ms + 9e9, rechecks: 0 }));
+    writeFileSync(statePath, JSON.stringify({ version: 1, guildId: GUILD, key: readHostedControlKeys(config)[0].fingerprint, until: clock.ms + 9e9, nextAt: clock.ms + 9e9, rechecks: 0 }));
     const { state, recheckInSeconds } = await roleSyncOf(create());
     assert.equal(state, "pending");
     assert.ok(recheckInSeconds <= 300, "a clock that was set back does not hold it for days");
@@ -525,7 +547,7 @@ test("an answer about a connection that ended meanwhile is not used", async () =
     const sending = sync.push("save");
     while (!service.requestsTo("roles").length) await new Promise((resolve) => setTimeout(resolve, 5));
     await clearHostedBotConnectedGuild(config);
-    assert.deepEqual(strip(await sending), { state: "unconfirmed", reason: "changed" }, "the service may have taken them");
+    assert.deepEqual(strip(await sending), { state: "unconfirmed", reason: "changed", recheckInSeconds: 5 }, "the service may have taken them");
   });
 });
 
