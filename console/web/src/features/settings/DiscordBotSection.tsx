@@ -280,12 +280,13 @@ function HostedRemovalStatus({ removal, disabled, onRetry, onForget }: { removal
       case "local_only": return <p><span>This server was removed on this console only. The hosted bot service may still have it registered.</span> {byHand}</p>;
       case "expired": return <p><span>The hosted bot service never confirmed that this server was removed. This console has stopped trying.</span> {byHand}</p>;
       case "not_asked": return <p><span>This console has no key for this connection, so it could not ask the hosted bot service to remove this server.</span> {byHand}</p>;
+      case "unknown": return <p><span>The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.</span> {byHand}</p>;
       default: return <p><span>The hosted bot service sent an answer this console does not understand.</span> {byHand}</p>;
     }
   };
   const open = Boolean(removal.nextTryAt);
   return <div className="settings-hosted-removal muted" role="status" tabIndex={-1} ref={statusRef}>
-    <p><strong>{removal.guildName}</strong></p>
+    <p><strong>{removal.guildName || <span>An earlier connection attempt</span>}</strong></p>
     {body()}
     {removal.unfinished ? <p>This console has not finished its own part, so the bot may still have access. It tries again by itself.</p> : <p>The bot can no longer use this console with the old token.</p>}
     <div className="action-row">
@@ -1824,7 +1825,7 @@ function DiscordBotSectionContent() {
           {hostedRoles}
           {choice === "hosted" && connectedGuildName && !hostedServiceMissing && !state.hostedControlConfigured && <p className="muted">Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.</p>}
           {choice === "hosted" && hostedNotVerifiedNotice}
-          {state.deploymentChoice === "hosted" && choice === "hosted" && !connectedGuildName && <p className="muted" role="status">No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot.</p>}
+          {state.deploymentChoice === "hosted" && choice === "hosted" && !connectedGuildName && <p className="muted" role="status">No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.</p>}
           {choice === "hosted" && endsAtService && <p className="muted">Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.</p>}
           {choice === "hosted" && !endsAtService && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}

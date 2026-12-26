@@ -11,13 +11,19 @@
 import { fetchJsonWithTimeoutAndRetry } from "../../services/httpWithRetry.js";
 import { beginHostedRemoval, disableDiscordBotAdapter, regenerateDiscordBotToken, setDeploymentChoice } from "./adapterSettings.js";
 import { createHostedControlClient, hostedControlConfigured, newIdempotencyKey } from "./hostedControlClient.js";
-import { MANAGED_ENV_KEYS } from "./managedEnv.js";
+import { MANAGED_ENV_KEYS, savedDiscordSettingsUnreadable } from "./managedEnv.js";
 import { ATTEMPT_WINDOW_MS, FIRST_RETRY_MS, isOpen, readRemovals, removalView, REMOVAL_RETRY_WINDOW_MS, updateRemoval } from "./hostedRemovals.js";
 
 const MINUTE_MS = 60 * 1000;
 const RETRY_MS = [FIRST_RETRY_MS, 5 * MINUTE_MS, 30 * MINUTE_MS, 120 * MINUTE_MS];
 const LAST_RETRY_MS = 360 * MINUTE_MS;
 const ATTEMPT_RETRY_MS = 5 * MINUTE_MS;
+// The service says for 5 minutes what became of an invite, and then no longer knows it.
+// Asked this often, one request may fail without a confirmation being missed.
+export const INVITE_POLL_MS = 2 * MINUTE_MS;
+const INVITE_REMEMBERED_MS = 5 * MINUTE_MS;
+// Before a removal expires. The clock alone could be wrong.
+const MIN_TRIES = 8;
 const MIN_TIMER_MS = 1000;
 // The owner waits for this. The bot may take 5 s to leave.
 const CLIENT_LIMITS = { attemptTimeoutMs: 10_000, budgetMs: 21_000 };
@@ -29,8 +35,8 @@ const REASONS = { disable: "console_disable", self_hosted: "switch_self_hosted",
 const PASSING = new Set(["timeout", "unreachable", "service_error", "unavailable", "rate_limited", "unregister_in_progress"]);
 const GONE = new Set(["revoked", "already_absent"]);
 const BOT_RESULTS = new Set(["left", "already_absent", "failed", "kept"]);
-// Where an invite stands when nobody can confirm it any more.
-const INVITE_OPEN = new Set(["pending", "confirmed"]);
+// The invite is over and nobody can confirm it any more.
+const INVITE_ENDED = new Set(["denied", "owner_changed", "timed_out", "failed", "expired"]);
 
 // The local change for each trigger, also used to finish one that was interrupted.
 const LOCAL = {
@@ -42,10 +48,13 @@ const LOCAL = {
 const GUILD_ID = /^\d{17,20}$/;
 const recordedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
 
-// onResult gets { source: "request"|"retry"|"start", trigger, outcome, req } for each try.
-export function createHostedUnregister(config, { now = Date.now, client: limits = {}, setTimer = setTimeout, clearTimer = clearTimeout, onResult = () => {} } = {}) {
+// onResult gets { source, trigger, outcome, req } for each try. connecting() says whether a
+// server is just being connected: it may be the one that a removal is about, and until the
+// owner has confirmed, the service still takes the old key. So nothing is removed then.
+export function createHostedUnregister(config, { now = Date.now, client: limits = {}, setTimer = setTimeout, clearTimer = clearTimeout, onResult = () => {}, connecting = () => false } = {}) {
   let ending = 0;                       // changes under way or waiting
   let endings = Promise.resolve();
+  let asking = false;                   // a background try is talking to the service
   let sweep = null;                     // the background tries under way
   let timer = null;
   let notBefore = 0;                    // while the file cannot be written
@@ -108,20 +117,31 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
   }
 
   // Whether the owner has confirmed an invite after its attempt had ended here.
-  // Returns the server, null when it was not confirmed and cannot be, or { state } "pending".
-  async function findServer({ confirmationId }) {
+  // Returns the server, null when it was not confirmed and cannot be, or a state: "pending",
+  // or "unknown" when the service no longer knows and may have completed it.
+  async function findServer({ confirmationId, heardAt }) {
+    // The Discord window has not come back (inviteReturned).
+    if (!confirmationId) return { state: "pending" };
     try {
       const { response, json } = await fetchJsonWithTimeoutAndRetry(`${config.mentatLinkConfirmationStatusUrl}?confirmationId=${encodeURIComponent(confirmationId)}`, { method: "GET" }, { timeoutMs: limits.attemptTimeoutMs || CLIENT_LIMITS.attemptTimeoutMs });
       const status = String(json?.status || "");
       if (!response.ok || !status) return { state: "pending" };
       if (status === "confirmed" && GUILD_ID.test(String(json.guildId || ""))) return { guildId: String(json.guildId), guildName: String(json.guildName || "").slice(0, 100) };
-      return INVITE_OPEN.has(status) ? { state: "pending" } : null;
+      if (status === "pending") return { state: "pending", heardAt: now() };
+      if (INVITE_ENDED.has(status)) return null;
+      // Not known there. It ran out if it was still waiting a moment ago; otherwise the
+      // owner may have confirmed it since, or the service was restarted.
+      if (status === "not_found") return Math.abs(now() - heardAt) < INVITE_REMEMBERED_MS ? null : { state: "unknown" };
+      return { state: "pending" };
     } catch {
       return { state: "pending" };
     }
   }
 
-  const waitAfter = ({ kind, tries }, { retryAfterSeconds = 0 }) => Math.max(kind === "attempt" ? ATTEMPT_RETRY_MS : RETRY_MS[tries] ?? LAST_RETRY_MS, retryAfterSeconds * 1000);
+  const waitAfter = ({ kind, guildId, tries, createdAt }, { retryAfterSeconds = 0 }) => Math.max(
+    !guildId ? INVITE_POLL_MS : kind === "attempt" && now() < createdAt + ATTEMPT_WINDOW_MS ? ATTEMPT_RETRY_MS : RETRY_MS[tries] ?? LAST_RETRY_MS,
+    retryAfterSeconds * 1000
+  );
 
   // Tries one open removal and stores what came of it. Returns it, or null when it has
   // gone from the file.
@@ -130,25 +150,31 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
     if (!current.guildId) {
       const server = await findServer(current);
       if (server === null) return updateRemoval(config, current.id, null);
-      if (server.state) return settle(current, server);
+      if (server.state) return settle(current, server, source, req);
       // Registered for certain: from here on it is a connection to end like any other.
-      current = updateRemoval(config, current.id, { ...server, kind: "connection", until: now() + REMOVAL_RETRY_WINDOW_MS });
+      current = updateRemoval(config, current.id, { ...server, kind: "connection", tries: 0, until: now() + REMOVAL_RETRY_WINDOW_MS });
       if (!current) return null;
     }
+    if (source !== "request" && connecting()) return updateRemoval(config, current.id, { nextAt: now() + FIRST_RETRY_MS });
     const outcome = await ask(current);
     return settle(current, outcome, source, req);
   }
 
   function settle(removal, outcome, source, req) {
     const at = now();
+    // The owner may have stopped it during the try. Only the service's word still counts then.
+    const onFile = readRemovals(config).find(({ id }) => id === removal.id);
+    if (onFile && !isOpen(onFile) && outcome.state !== "removed") return onFile;
     const { retryAfterSeconds: _wait, ...stored } = outcome;
-    // Shown now: the attempt did leave a registration behind.
-    const known = removal.kind === "attempt" && outcome.state === "removed" ? { kind: "connection" } : {};
-    // Also over: an attempt whose registration the service does not know after this long
-    // never got there.
-    const over = isOpen(outcome) && (at >= removal.until || (removal.kind === "attempt" && outcome.reason === "unauthorized" && at >= removal.createdAt + ATTEMPT_WINDOW_MS));
-    if (over && removal.kind === "attempt") return updateRemoval(config, removal.id, null);
-    const final = over ? { state: "expired" } : stored;
+    const enough = removal.tries + 1 >= MIN_TRIES;
+    // An attempt whose registration the service does not know after this long never got there.
+    if (removal.kind === "attempt" && outcome.reason === "unauthorized" && enough && at >= removal.createdAt + ATTEMPT_WINDOW_MS) return updateRemoval(config, removal.id, null);
+    const over = isOpen(outcome) && enough && at >= removal.until;
+    // Most invites whose window never comes back were closed by the operator.
+    if (over && !removal.guildId && !removal.confirmationId) return updateRemoval(config, removal.id, null);
+    const final = over ? { state: removal.guildId ? "expired" : "unknown" } : stored;
+    // Shown from now on: the attempt left a registration behind, or may have.
+    const known = isOpen(final) ? {} : { kind: "connection" };
     const change = { reason: undefined, ...final, ...known, lastTryAt: at, tries: removal.tries + 1, nextAt: at + waitAfter(removal, outcome) };
     const saved = updateRemoval(config, removal.id, change);
     // An attempt that the service does not know is not worth a line each time.
@@ -162,6 +188,8 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
   // still has the connection it was meant to end.
   async function finishLocal(removal) {
     if (!removal.local) return;
+    // Which connection there is cannot be told now.
+    if (savedDiscordSettingsUnreadable()) throw Object.assign(new Error("The saved settings could not be read."), { code: "settings_unreadable" });
     if (recordedGuildId() === removal.guildId) {
       await LOCAL[removal.local](config);
       report("local", removal, { state: removal.state });
@@ -184,7 +212,9 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
           updateRemoval(config, id, { nextAt: now() + FIRST_RETRY_MS });
           continue;
         }
-        if (isOpen(removal)) await attempt(removal, source, req);
+        if (!isOpen(removal)) continue;
+        asking = Boolean(removal.guildId);
+        try { await attempt(removal, source, req); } finally { asking = false; }
       }
     }).catch((error) => {
       console.warn(`[discord] WARNING: a server could not be removed from the hosted bot service (${error.code || "internal error"}).`);
@@ -257,7 +287,7 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
     },
 
     // True while a connection is being ended: no new one may start.
-    busy: () => ending > 0,
+    busy: () => ending > 0 || asking,
 
     // Finishes what was interrupted here, before any request is served, and goes on
     // with the rest.
@@ -275,6 +305,15 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
     // Looks at the file again: a connection attempt has just ended.
     arm,
 
+    // The Discord window of an invite has come back after its attempt had ended here.
+    // `ref` names the invite; without a confirmation id it was cancelled in Discord.
+    inviteReturned(ref, confirmationId) {
+      const removal = readRemovals(config).find((entry) => entry.ref === ref && !entry.guildId && !entry.confirmationId);
+      if (!removal) return;
+      updateRemoval(config, removal.id, confirmationId ? { confirmationId, heardAt: now(), nextAt: now() } : null);
+      arm();
+    },
+
     // An attempt that ended here turned out to be registered there.
     kick({ confirmationId, guildId }) {
       stamp();
@@ -284,9 +323,11 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
       arm();
     },
 
-    // Tries one now. False when there is no such open removal.
+    // Tries one now. False when there is no such open removal, "connecting" when it has to
+    // wait for a new connection.
     async retryNow(id, req = null) {
       if (!unfinished().some((removal) => removal.id === id)) return false;
+      if (connecting()) return "connecting";
       await trySome((removal) => removal.id === id, "owner", req);
       return true;
     },

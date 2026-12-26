@@ -35,7 +35,7 @@ export type HostedRemoval = {
   id: string;
   guildName: string;
   trigger: string;
-  state: "pending" | "failed" | "removed" | "local_only" | "expired" | "not_asked";
+  state: "pending" | "failed" | "removed" | "local_only" | "expired" | "not_asked" | "unknown";
   reason?: string;
   bot?: "left" | "already_absent" | "failed" | "kept";
   unfinished?: boolean;

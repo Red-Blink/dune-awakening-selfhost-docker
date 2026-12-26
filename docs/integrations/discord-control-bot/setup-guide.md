@@ -48,11 +48,12 @@ Roles in `DISCORD_OWNER_ROLE_IDS` are not sent: the service has no owner roles t
 - **Not confirmed yet** or **did not remove this server**, with the reason. The Console tries again by itself. **Try Again** asks at once; **Stop Trying** ends it and deletes the key that is needed to ask.
 - **On this console only:** you chose **Disable on This Console Only** or **Stop Trying**. The service may still have the server registered. Remove the bot in Discord by hand.
 - **Never confirmed:** 7 days have passed. Remove the bot in Discord by hand.
+- **An earlier connection attempt:** the Console could not find out whether a server owner still confirmed it. If the bot is in your Discord server, remove it by hand.
 - **No key:** the connection was made before the Console could ask, or the key was lost. Remove the bot in Discord by hand.
 
 Without `MENTAT_LINK_CONSOLES_BASE_URL` these buttons change this Console only.
 
-**Nothing connected.** While **Hosted Bot** is chosen and no server is connected, the Console refuses every request from a bot, also from your own. To use your own bot, select **Self Hosted**.
+**Nothing connected.** While **Hosted Bot** is chosen and no server is connected, the Console refuses every request from a bot, also from your own. To use your own bot, select **Self Hosted**. If you entered the current token on the hosted service's own page, select **Regenerate Token** as well: the Console cannot know about that, and the service would keep a working token.
 
 **The primary path is a single "Add & Connect Bot" button** in **Settings → Discord Bot**, wizard step 1 (or the equivalent action in the enabled-management view once the adapter is already configured). Click it, approve the single Discord consent screen (bot install + ownership verification in one screen), and the console handles the rest — no Discord Application of your own to create or configure. This flow needs a hosted bot service: the console has no built-in default, so an operator who uses one sets its endpoints and Discord Application ID in `.env` (`MENTAT_BACKEND_REGISTER_URL`, `MENTAT_LINK_AUTO_INVITE_START_URL`, `MENTAT_LINK_CONFIRMATION_STATUS_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI`, `AUTO_INVITE_DISCORD_CLIENT_ID`). `MENTAT_LINK_CONSOLES_BASE_URL` is an optional sixth value; a console that connected before it was set has to connect once more to use what depends on it (see `MENTAT_LINK_CONSOLES_BASE_URL` in [the API reference](../../console/API-REFERENCE.md)). While the first five are empty the wizard says "The hosted bot service is not configured on this console." and the hosted routes answer 503; the self-hosted bot choice is not affected.
 

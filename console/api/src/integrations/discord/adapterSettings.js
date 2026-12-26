@@ -7,7 +7,7 @@ import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
 import { hostedControlConfigured } from "./hostedControlClient.js";
-import { clearControlKeys, controlKeysToEnd, dropPendingControlKey, mintControlKey, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { clearControlKeys, controlKeysToEnd, dropPendingControlKey, mintControlKey, pendingInviteHeard, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
 import { readHostedConnection, tokenHash } from "./hostedConnection.js";
 import { addRemoval, dropRemovalsOf, newRemoval, readRemovals, removalViews } from "./hostedRemovals.js";
 
@@ -88,18 +88,22 @@ async function replaceTokenNow(config, entries) {
   return token;
 }
 
+// The keys of connections that beginHostedRemoval() has dealt with but could not put on
+// file. They are not to be filed later: the owner has been told what became of them.
+const decided = new Set();
+
 // The control keys end with the connection. Those of a registration that nobody has
 // ended yet go to the removals, so that the service can still be asked to end it
 // (hostedUnregister.js).
 function endControlKeys(config) {
   const guildId = process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
   const { connection, others } = controlKeysToEnd(config, guildId);
-  const known = new Set(readRemovals(config).flatMap(({ fingerprints }) => fingerprints));
+  const known = new Set([...decided, ...readRemovals(config).flatMap(({ fingerprints }) => fingerprints)]);
   const unended = (keys) => keys.filter(({ fingerprint }) => !known.has(fingerprint));
   try {
     const left = unended(connection);
     if (left.length) addRemoval(config, newRemoval({ trigger: "disable", guildId, guildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || guildId, keys: left }));
-    for (const key of unended(others)) addRemoval(config, newRemoval({ kind: "attempt", trigger: "attempt", guildId: key.guildId, confirmationId: key.confirmationId, keys: [key] }));
+    for (const key of unended(others)) addRemoval(config, newRemoval({ kind: "attempt", trigger: "attempt", guildId: key.guildId, ref: key.ref, confirmationId: key.confirmationId, heardAt: key.heardAt, keys: [key] }));
   } catch (error) {
     console.warn(`[discord] WARNING: a hosted bot registration that may still exist could not be put on file (${error.code || "write failed"}); it is not removed there.`);
   }
@@ -269,6 +273,7 @@ export function beginHostedRemoval(config, { trigger, localOnly = false, now }) 
       return { removal: addRemoval(config, removal), saved: true };
     } catch (error) {
       console.warn(`[discord] WARNING: the removal of a hosted bot connection could not be put on file (${error.code || "write failed"}); it is not tried again if it fails now.`);
+      for (const fingerprint of removal.fingerprints) decided.add(fingerprint);
       return { removal, saved: false };
     }
   });
@@ -281,8 +286,13 @@ export function mintHostedControlKey(config, registration) {
   return withStateLock(() => mintControlKey(config, registration));
 }
 
-export function followHostedControlKey(config, from, to, confirmationId) {
-  return withStateLock(() => renamePendingControlKey(config, from, to, confirmationId));
+export function followHostedControlKey(config, from, to, confirmationId, heardAt = Date.now()) {
+  return withStateLock(() => renamePendingControlKey(config, from, to, confirmationId, heardAt));
+}
+
+// The service has just said that this invite still waits for the owner.
+export function hostedInviteHeard(config, ref, heardAt = Date.now()) {
+  return withStateLock(() => pendingInviteHeard(config, ref, heardAt));
 }
 
 export function dropHostedControlKey(config, ref) {
@@ -323,13 +333,14 @@ export function markHostedBotTokenShared(config, token) {
 // An adapter with roles mapped stays enabled: the operator set that up.
 // Returns { tokenReplaced, disabled }.
 //
-// sharedWith is the hash of the token that the ended attempt sent, when it is known: the
-// token of a newer attempt is then left alone.
+// sharedWith is the hash of the token that the ended attempt sent: the token of a newer
+// attempt is then left alone. null: not known any more, so it is not the one in force.
+// undefined: whichever attempt is open.
 export function revokeUnconfirmedHostedBotToken(config, sharedWith) {
   return withStateLock(async () => {
     const token = readDiscordBotApiToken(config);
     const { shared, guildId } = readHostedConnection(token);
-    if (!shared || guildId || (sharedWith && sharedWith !== tokenHash(token))) return { tokenReplaced: false, disabled: false };
+    if (!shared || guildId || (sharedWith !== undefined && sharedWith !== tokenHash(token))) return { tokenReplaced: false, disabled: false };
     await regenerateTokenNow(config);
     const disabled = enabledOnlyByHostedSetup(config);
     if (disabled) await disableAdapterNow(config);
@@ -349,12 +360,13 @@ function enabledOnlyByHostedSetup(config) {
 
 // Switching to self-hosted ends any hosted bot connection and makes the adapter the
 // operator's own. A token the hosted service has been given is replaced, in the same
-// change as the choice; either way the connection shown in the console is cleared.
+// change as the choice; either way the connection shown in the console is cleared. Any
+// trace of a connection is enough: a release that does not know the hash leaves an old one
+// beside the marker for its own token.
 // Returns whether the token was replaced.
 async function leaveHostedBotNow(config, entries) {
   const all = { ...entries, [MANAGED_ENV_KEYS.deploymentChoice]: "self-hosted", [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: "" };
-  const { shared, guildId } = currentConnection(config);
-  if (shared || guildId) {
+  if (Object.keys(NO_CONNECTION).some((key) => process.env[key])) {
     await regenerateTokenNow(config, all);
     return true;
   }

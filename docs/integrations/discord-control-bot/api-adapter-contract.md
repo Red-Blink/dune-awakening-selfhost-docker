@@ -93,7 +93,7 @@ A hosted bot service serves many Discord servers with one bot, so the token does
 | Hosted chosen, or token given to the service, and no connected server stored | 403 `guild_mismatch` for every request on every route, `health`, `version` and `catalog` included, until a connection is confirmed. |
 | The saved settings could not be read at start-up | 503 for every request until they are read again. |
 
-The third row also covers two connections the Console cannot know about: a token entered by hand in the hosted service's own setup portal, and an attempt made with an older version that was confirmed after the browser tab was closed. Connect from **Settings → Discord Bot** to use the hosted bot. To use your own bot, select **Self Hosted**.
+The third row also covers two connections the Console cannot know about: a token entered by hand in the hosted service's own setup portal, and an attempt made with an older version that was confirmed after the browser tab was closed. Connect from **Settings → Discord Bot** to use the hosted bot. To use your own bot, select **Self Hosted**, and **Regenerate Token** as well: the Console does not know that the service holds the token, so it does not replace it by itself.
 
 A stored server counts only for the token it was connected with. With a server connected, the check applies to every route that takes an actor and runs before the role check. A missing `actor.guildId` is then still 400 `invalid_actor`. Replacing the token or switching to self-hosted clears the connected server, and the old token then answers 401. After **Disable** the adapter answers 404.
 

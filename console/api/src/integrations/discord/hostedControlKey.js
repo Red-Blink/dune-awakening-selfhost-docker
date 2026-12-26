@@ -128,11 +128,22 @@ export function mintControlKey(config, { registerUrl, consoleUrl, adapterToken, 
   return { ref: minted.ref, key: minted.key };
 }
 
-// The attempt goes on under another name. With its confirmation id the console can still
+// The auto-invite goes on under another name. With its confirmation id the console can still
 // ask what became of it after it has ended here; that id gives no access to anything.
-export function renamePendingControlKey(config, from, to, confirmationId) {
+// heardAt: when the service was last known to be waiting for the owner.
+export function renamePendingControlKey(config, from, to, confirmationId, heardAt) {
   const entries = readPending(config);
-  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to, ...(confirmationId ? { confirmationId } : {}) } : entry)));
+  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt } : {}) } : entry)));
+}
+
+// The invites that went out with the token in force and wait for the owner.
+export function pendingInvites(config) {
+  const current = tokenHash(readDiscordBotApiToken(config));
+  return readPending(config).filter((entry) => entry.confirmationId && entry.tokenHash === current).map(({ ref, confirmationId }) => ({ ref, confirmationId }));
+}
+
+export function pendingInviteHeard(config, ref, heardAt) {
+  replacePending(config, readPending(config).map((entry) => (entry.ref === ref ? { ...entry, heardAt } : entry)));
 }
 
 // The hash of the token that the attempt sent, or null when it carried no key.
@@ -161,7 +172,7 @@ export function settleControlKey(config, guildId, ref) {
   const pending = readPending(config);
   const accepted = ref ? pending.find((entry) => entry.ref === ref) : undefined;
   if (accepted) {
-    const { ref: _ref, confirmationId: _confirmationId, ...kept } = accepted;
+    const { ref: _ref, confirmationId: _confirmationId, invite: _invite, heardAt: _heardAt, ...kept } = accepted;
     const settled = [...(active?.settled || []), ref].slice(-MAX_SETTLED);
     const others = pending.filter((entry) => entry !== accepted);
     if (active?.guildId === guildId && active.seq > accepted.seq) {
@@ -193,12 +204,14 @@ const fingerprint = (key) => createHmac("sha256", key).update("fingerprint").dig
 export function controlKeysToEnd(config, guildId) {
   const active = readActive(config);
   const current = active !== null && active.tokenHash === tokenHash(readDiscordBotApiToken(config));
-  const entry = ({ key, consoleUrl, guildId: target, confirmationId }) => ({ key, consoleUrl, fingerprint: fingerprint(key), ...(target ? { guildId: target } : {}), ...(confirmationId ? { confirmationId } : {}) });
+  const entry = ({ ref, key, consoleUrl, guildId: target, invite, confirmationId, heardAt }) => ({
+    key, consoleUrl, fingerprint: fingerprint(key), ...(target ? { guildId: target } : {}), ...(invite ? { ref } : {}), ...(confirmationId ? { confirmationId, heardAt } : {})
+  });
   const pending = readPending(config).reverse();
-  const mine = guildId ? pending.filter((item) => (item.guildId ? item.guildId === guildId : !item.confirmationId)).map(entry) : [];
+  const mine = guildId ? pending.filter((item) => (item.guildId ? item.guildId === guildId : !item.invite)).map(entry) : [];
   const own = active && active.guildId === guildId ? [entry(active)] : [];
-  // A key without a server or a confirmation is one that nobody can confirm.
-  const others = pending.filter((item) => (item.guildId ? item.guildId !== guildId : item.confirmationId)).map(entry);
+  // Left out: a key whose request to start an invite was not answered. Nobody can open it.
+  const others = pending.filter((item) => (item.guildId ? item.guildId !== guildId : item.invite)).map(entry);
   return { connection: current ? [...own, ...mine] : [...mine, ...own], others };
 }
 

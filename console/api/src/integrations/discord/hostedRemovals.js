@@ -17,6 +17,7 @@
 //         "local_only"  the owner chose not to ask, or to stop asking
 //         "expired"     not confirmed within REMOVAL_RETRY_WINDOW_MS
 //         "not_asked"   there was no control key to ask with
+//         "unknown"     an attempt: whether the service completed it can no longer be found out
 // Only the first two keep keys and are tried again.
 //
 // Every function reads and writes the file without waiting in between, so callers
@@ -39,6 +40,7 @@ const FILE = "runtime/secrets/discord-hosted-bot-removals.json";
 const FILE_VERSION = 1;
 const MAX_FINISHED = 3;
 const MAX_OPEN = 20;
+const MAX_ATTEMPTS = 10;
 
 export const isOpen = ({ state }) => state === "pending" || state === "failed";
 
@@ -47,21 +49,27 @@ function isEntry(entry) {
     && entry.keys.every(({ key } = {}) => parseControlKey(key)) && [entry.createdAt, entry.until, entry.nextAt, entry.tries].every(Number.isFinite);
 }
 
-export function readRemovals(config) {
+// { entries, error }: error is "" or why the file could not be read.
+function readFile(config) {
+  let error = "invalid content";
   try {
     const saved = JSON.parse(readFileSync(resolve(config.repoRoot, FILE), "utf8"));
-    if (saved?.version === FILE_VERSION && Array.isArray(saved.entries)) return saved.entries.filter(isEntry);
-    console.warn(`[discord] WARNING: ${FILE} could not be read (invalid content).`);
-  } catch (error) {
-    if (error.code !== "ENOENT") console.warn(`[discord] WARNING: ${FILE} could not be read (${error.code || "invalid content"}).`);
+    if (saved?.version === FILE_VERSION && Array.isArray(saved.entries)) return { entries: saved.entries.filter(isEntry), error: "" };
+  } catch (thrown) {
+    if (thrown.code === "ENOENT") return { entries: [], error: "" };
+    if (thrown.code) error = thrown.code;
   }
-  return [];
+  console.warn(`[discord] WARNING: ${FILE} could not be read (${error}).`);
+  return { entries: [], error };
 }
+
+export const readRemovals = (config) => readFile(config).entries;
 
 // Throws when it cannot be written; the old file then stays.
 function writeRemovals(config, entries) {
   const path = resolve(config.repoRoot, FILE);
-  const kept = [...entries.filter(isOpen).slice(-MAX_OPEN), ...entries.filter((entry) => !isOpen(entry)).slice(-MAX_FINISHED)];
+  const open = (attempts) => entries.filter((entry) => isOpen(entry) && (entry.kind === "attempt") === attempts);
+  const kept = [...open(false).slice(-MAX_OPEN), ...open(true).slice(-MAX_ATTEMPTS), ...entries.filter((entry) => !isOpen(entry)).slice(-MAX_FINISHED)];
   if (!kept.length) return rmSync(path, { force: true });
   mkdirSync(dirname(path), { recursive: true });
   const staged = `${path}.${randomBytes(6).toString("hex")}.tmp`;
@@ -76,9 +84,9 @@ function writeRemovals(config, entries) {
 }
 
 // `now` is 0 when the caller has no clock: hostedUnregister.js then starts the time.
-export function newRemoval({ kind = "connection", trigger, guildId = "", guildName = "", confirmationId, keys, state = "pending", reason, local, now = 0 }) {
+export function newRemoval({ kind = "connection", trigger, guildId = "", guildName = "", ref, confirmationId, heardAt = 0, keys, state = "pending", reason, local, now = 0 }) {
   return {
-    id: randomBytes(9).toString("base64url"), kind, trigger, guildId, guildName, ...(confirmationId ? { confirmationId } : {}),
+    id: randomBytes(9).toString("base64url"), kind, trigger, guildId, guildName, ...(ref ? { ref } : {}), ...(confirmationId ? { confirmationId, heardAt } : {}),
     keys: state === "pending" ? keys.map(({ key, consoleUrl }) => ({ key, consoleUrl })) : [], fingerprints: keys.map(({ fingerprint }) => fingerprint),
     idempotencyKey: newIdempotencyKey(), createdAt: now, until: now + (guildId ? REMOVAL_RETRY_WINDOW_MS : ATTEMPT_WINDOW_MS), nextAt: now + FIRST_RETRY_MS,
     tries: 0, state, ...(reason ? { reason } : {}), ...(local ? { local } : {})
@@ -88,7 +96,13 @@ export function newRemoval({ kind = "connection", trigger, guildId = "", guildNa
 // Adds a removal. One of the same server that is still open is replaced, and its keys
 // are tried too.
 export function addRemoval(config, removal) {
-  const entries = readRemovals(config);
+  const { entries, error } = readFile(config);
+  // It may hold the keys of other removals: never write over what could not be read.
+  if (error) {
+    const path = resolve(config.repoRoot, FILE);
+    if (error !== "invalid content") throw Object.assign(new Error(`${FILE} could not be read.`), { code: error });
+    renameSync(path, `${path}.damaged`);
+  }
   const same = removal.guildId ? entries.filter(({ guildId }) => guildId === removal.guildId) : [];
   const known = new Set(removal.fingerprints);
   const earlier = isOpen(removal) ? same.filter(isOpen) : [];
