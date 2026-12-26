@@ -159,7 +159,9 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { clearRestartHistory, readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
+import { controlKeyRef } from "./integrations/discord/hostedControlKey.js";
+import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -3449,26 +3451,34 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.register", { ok: false, reason: "guild_not_owned" });
       return json(res, 403, { error: "Could not verify you own that Discord server -- please try connecting again." });
     }
+    const keySupport = await hostedControlKeySupport();
+    // Read again: the settings may have changed while the service was asked.
+    const currentState = readDiscordBotSettingsState(config);
+    if (currentState.deploymentChoice !== "hosted") {
+      res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "not_hosted_choice" });
+      return json(res, 403, { error: "This console isn't configured for the hosted bot." });
+    }
     // The adapter is enabled, and its token minted, here: when the registration
     // is made, not when "Hosted Bot" was picked in the wizard. Nothing is
     // changed on the console by an attempt that never gets this far, and one
     // that fails below is undone like the auto-invite start does.
-    const setup = { mintedToken: "", choiceChanged: false, previousChoice: botSettingsState.deploymentChoice };
+    const setup = { mintedToken: "", choiceChanged: false, previousChoice: currentState.deploymentChoice };
     const undoSetup = async (reason) => {
       const reverted = await revertHostedBotSetup(config, setup);
       if (reverted.disabled) audit(config, req, "settings.discord-bot.disabled", { reason });
     };
-    if (!botSettingsState.tokenConfigured) {
+    if (!currentState.tokenConfigured) {
       let enabled;
       try {
-        enabled = await applyDiscordBotEnableRequest(config, botSettingsState.roleIds, { deploymentChoice: "hosted", byHostedSetup: true });
+        enabled = await applyDiscordBotEnableRequest(config, currentState.roleIds, { deploymentChoice: "hosted", byHostedSetup: true });
       } catch (error) {
         res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
         await undoSetup("register_enable_failed");
         throw error;
       }
       if (enabled.tokenMinted) setup.mintedToken = enabled.token;
-      const { player, moderator, admin } = botSettingsState.roleIds;
+      const { player, moderator, admin } = currentState.roleIds;
       audit(config, req, "settings.discord-bot.enable", { playerCount: player.length, moderatorCount: moderator.length, adminCount: admin.length, tokenMinted: enabled.tokenMinted });
     }
     const adapterToken = readDiscordAdapterTokenForHostedBot(config);
@@ -3478,21 +3488,24 @@ async function handleApi(req, res) {
       await undoSetup("register_no_adapter_token");
       return json(res, 500, { error: "Could not prepare this console's adapter token." });
     }
+    let controlKey;
     try {
+      controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatBackendRegisterUrl, consoleUrl, adapterToken }) : null;
       await recordHostedBotTokenShared();
     } catch (error) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
-      audit(config, req, "hosted-bot.register", { ok: false, reason: "token_share_not_recorded" });
+      audit(config, req, "hosted-bot.register", { ok: false, reason: controlKey === undefined ? "control_key_not_saved" : "token_share_not_recorded" });
+      if (controlKey) await dropHostedControlKey(config, controlKey.ref);
       await undoSetup("register_token_share_not_recorded");
       throw error;
     }
-    let mentatResponse;
+    let mentatResponse, mentatAnswer;
     try {
       // fetchJsonWithTimeoutAndRetry() keeps the request's abort bound alive
-      // until the body is read (or discarded unread, as here);
+      // until the body is read;
       // fetchWithTimeoutAndRetry() alone clears its timer once headers
       // resolve, leaving the body read unbounded.
-      ({ response: mentatResponse } = await fetchJsonWithTimeoutAndRetry(
+      ({ response: mentatResponse, json: mentatAnswer } = await fetchJsonWithTimeoutAndRetry(
         config.mentatBackendRegisterUrl,
         {
           method: "POST",
@@ -3504,7 +3517,8 @@ async function handleApi(req, res) {
             // (verifyAndRegisterConsole); Core checks the scheme above and
             // forwards the value verbatim.
             consoleUrl,
-            adapterToken
+            adapterToken,
+            ...(controlKey ? { controlKey: controlKey.key } : {})
           })
         },
         { timeoutMs: 15000 }
@@ -3520,6 +3534,10 @@ async function handleApi(req, res) {
     if (!mentatResponse.ok) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
       audit(config, req, "hosted-bot.register", { ok: false, reason: "mentat_rejected", status: mentatResponse.status });
+      // Refused, so the service does not hold the key. After a server error or no
+      // answer at all it may: the key then stays pending beside that of an existing
+      // connection. Without one, the revoke below ends the attempt and its key.
+      if (controlKey && mentatResponse.status < 500) await dropHostedControlKey(config, controlKey.ref);
       const revoked = await revokeAfterUnconfirmedAttempt(req);
       return json(res, 502, { error: `Could not verify you own that Discord server -- please try connecting again.${revoked.tokenReplaced ? ` ${hostedTokenReplacedMessage(revoked)}` : ""}` });
     }
@@ -3528,9 +3546,13 @@ async function handleApi(req, res) {
     // OAuth-verified (checked against consumed.entry.ownedGuildIds above);
     // guildName is a caller-supplied display label only, never used for
     // authorization (see persistHostedBotConnectedGuild's own comment).
-    await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName });
+    // An older service connects without taking the control key. An answer that
+    // could not be read does not say, so the key then stays pending.
+    const keyTaken = mentatAnswer?.controlKeyAccepted === true;
+    if (controlKey && mentatAnswer && !keyTaken) await dropHostedControlKey(config, controlKey.ref);
+    const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: keyTaken ? controlKey?.ref : undefined });
     res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
-    audit(config, req, "hosted-bot.register", { ok: true, guildId });
+    audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: keyTaken ? connected.controlKey : mentatAnswer ? "none" : "unknown" } : keySupport === "unsupported" ? { control: keySupport } : {}) });
     return json(res, 200, { ok: true });
   }
 
@@ -3578,9 +3600,11 @@ async function handleApi(req, res) {
   }
 
   async function startHostedBotAutoInvite(req, res, consoleUrl) {
+    const keySupport = await hostedControlKeySupport();
     const currentState = readDiscordBotSettingsState(config);
     // What this attempt changes, so that a failure can put it back.
     const setup = { mintedToken: "", choiceChanged: false, previousChoice: currentState.deploymentChoice };
+    let controlKey;
     const undoSetup = async () => {
       const reverted = await revertHostedBotSetup(config, setup);
       const detail = { reason: "auto_invite_start_failed" };
@@ -3589,6 +3613,8 @@ async function handleApi(req, res) {
     };
     const fail = async (status, error, detail) => {
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, ...detail });
+      // Nobody can confirm an attempt that never reached the consent screen.
+      if (controlKey) await dropHostedControlKey(config, controlKey.ref);
       await undoSetup();
       // A token this attempt did not mint, but may have sent, is still in force.
       const revoked = await revokeAfterUnconfirmedAttempt(req);
@@ -3627,9 +3653,11 @@ async function handleApi(req, res) {
 
     // Nothing is sent unless the share is on record first.
     try {
+      controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatLinkAutoInviteStartUrl, consoleUrl, adapterToken }) : null;
       await recordHostedBotTokenShared();
     } catch (error) {
-      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "token_share_not_recorded" });
+      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: controlKey === undefined ? "control_key_not_saved" : "token_share_not_recorded" });
+      if (controlKey) await dropHostedControlKey(config, controlKey.ref);
       await undoSetup();
       throw error;
     }
@@ -3647,7 +3675,7 @@ async function handleApi(req, res) {
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ consoleUrl, adapterToken })
+          body: JSON.stringify({ consoleUrl, adapterToken, ...(controlKey ? { controlKey: controlKey.key } : {}) })
         },
         { timeoutMs: 15000 }
       ));
@@ -3670,9 +3698,13 @@ async function handleApi(req, res) {
     if (!pendingState) {
       return fail(429, "Too many connection attempts in progress. Try again in a moment.", { reason: "too_many_pending" });
     }
+    // The key counts once the owner has confirmed this attempt, so it is kept
+    // under the attempt's state. An older service does not take it.
+    if (controlKey && mentatLinkJson.controlKeyAccepted === true) await followHostedControlKey(config, controlKey.ref, controlKeyRef("state", mentatState));
+    else if (controlKey) await dropHostedControlKey(config, controlKey.ref);
     res.setHeader("Set-Cookie", autoInviteStateCookie(mentatState, config.secureCookies));
     const authorizeUrl = buildAutoInviteAuthorizeUrl({ redirectUri: config.autoInviteDiscordRedirectUri, state: mentatState, clientId: config.autoInviteDiscordClientId });
-    audit(config, req, "hosted-bot.auto-invite.start", { ok: true });
+    audit(config, req, "hosted-bot.auto-invite.start", { ok: true, ...(keySupport === "unsupported" ? { control: keySupport } : {}) });
     return json(res, 200, { authorizeUrl });
   }
 
@@ -3721,6 +3753,8 @@ async function handleApi(req, res) {
     if (ok && confirmationId) cookiesToSet.push(autoInviteConfirmationIdCookie(confirmationId, config.secureCookies));
     res.setHeader("Set-Cookie", cookiesToSet);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), "hosted-bot.auto-invite.complete", { ok, reason: ok ? undefined : reason, reclaimed });
+    if (ok && confirmationId) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId));
+    else if (!ok) await dropHostedControlKey(config, controlKeyRef("state", state));
     // The wait for the owner's confirmation starts here.
     if (ok) watchHostedBotAttempt();
     else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
@@ -3783,7 +3817,7 @@ async function handleApi(req, res) {
       // which accepts a comma-separated list and would let "111...,222..."
       // through as a single guildId.
       if (guildId && DISCORD_SNOWFLAKE_RE.test(guildId)) {
-        const recorded = await confirmHostedBotConnection(config, { guildId, guildName });
+        const recorded = await confirmHostedBotConnection(config, { guildId, guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId) });
         if (recorded.reason === "token_replaced") {
           audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: recorded.reason });
           // Tells the page that the attempt is over, so it offers to start again.
@@ -3796,7 +3830,10 @@ async function handleApi(req, res) {
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: true, status });
     // "pending" and "not_found" (also the default for an unreadable answer) do
     // not say the attempt is over.
-    if (HOSTED_BOT_ENDED_UNCONFIRMED.has(status)) await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"));
+    if (HOSTED_BOT_ENDED_UNCONFIRMED.has(status)) {
+      await dropHostedControlKey(config, controlKeyRef("confirmation", confirmationId));
+      await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"));
+    }
     return json(res, 200, { status, guildName: status === "confirmed" ? String(statusBody?.guildName || "") : undefined });
   }
 
@@ -3841,7 +3878,7 @@ async function handleApi(req, res) {
           audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "confirmed_without_usable_guild" });
           return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, unverified: true });
         }
-        const recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName });
+        const recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId) });
         if (recorded.reason !== "token_replaced") {
           audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "already_confirmed" });
           return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
@@ -11099,6 +11136,21 @@ async function revokeAfterUnconfirmedAttempt(req) {
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
   return result;
+}
+
+// Whether to send a control key with a registration: "off", "unsupported" or "send".
+// A service that cannot store one refuses the whole registration, so it is asked
+// first; when it cannot say, the key is sent, as the contract allows with any
+// service. Takes up to 5 seconds: call it before the adapter token is read, so that
+// a token replaced meanwhile is not the one sent.
+async function hostedControlKeySupport() {
+  if (!hostedControlConfigured(config)) return "off";
+  try {
+    const client = createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, attemptTimeoutMs: 5000, budgetMs: 5000 });
+    return (await client.capabilities()).features.includes("control.v1") ? "send" : "unsupported";
+  } catch {
+    return "send";
+  }
 }
 
 // Call before the current token is sent to the hosted bot service.

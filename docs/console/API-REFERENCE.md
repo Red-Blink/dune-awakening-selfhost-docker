@@ -1671,6 +1671,10 @@ The `player` field on `inventory`, `storage`, `find` and `inventory-search` look
 
 The hosted bot service's endpoints have no built-in default. When they are not set, `POST /api/integrations/discord/hosted-bot/register` (needs `MENTAT_BACKEND_REGISTER_URL`), `POST /api/integrations/discord/hosted-bot/auto-invite/start` (needs `MENTAT_LINK_AUTO_INVITE_START_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI` and `AUTO_INVITE_DISCORD_CLIENT_ID`) and `GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status` (needs `MENTAT_LINK_CONFIRMATION_STATUS_URL`) answer `503` with `{ "error": "The hosted bot service is not configured on this console. Ask the console owner to set it up.", "reason": "hosted_service_not_configured" }` before doing any other work or making any outbound request. `GET /api/settings/discord-bot` reports `hostedServiceConfigured` (`true` only when all five are set).
 
+`MENTAT_LINK_CONSOLES_BASE_URL` is an optional sixth value: the `https://` address of the service's console API, ending in `/api/consoles`. While it is empty nothing changes. When it is set, `register` and `auto-invite/start` also send a new control key with the registration, with which the Console can later sign requests about its own registration. The key is stored only in `runtime/secrets/discord-hosted-bot-control-key.json` (mode 0600; `...-control-key-pending.json` until the registration is known to be in force). No route returns it, and it is deleted with the connection. A Console that connected before this was set has no key and has to connect once more to get one; until then everything else keeps working. The service is asked first whether it supports control keys; if not, the registration is sent without one. No route uses the key yet.
+
+A release from before this feature does not know these two files. After going back to one, delete both. After the next upgrade the Console then counts as connected without a key, until it connects once more.
+
 ---
 
 ## Implementation Details

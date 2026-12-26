@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, chownSync } from "node:fs";
 import { parseRoleIdList, requiredMfaTiers, roleTierConflicts } from "./integrations/discord/roleTiers.js";
 import { loadSavedDiscordSettings, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
+import { parseConsolesBaseUrl } from "./integrations/discord/hostedControlClient.js";
 import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
@@ -232,6 +233,14 @@ function portValue(value, fallback) {
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535 ? parsed : fallback;
 }
 
+// The value itself is not logged: a mistyped address can hold a password.
+function consolesBaseUrl(value) {
+  if (!String(value || "").trim()) return "";
+  const baseUrl = parseConsolesBaseUrl(value);
+  if (!baseUrl) console.warn("MENTAT_LINK_CONSOLES_BASE_URL was ignored: it must be an https:// address that ends in /api/consoles. Signed control requests to the hosted bot service are off.");
+  return baseUrl || "";
+}
+
 export function loadConfig() {
   const repoRoot = resolve(process.env.DUNE_DOCKER_DIR || process.env.RUNTIME_DIR || process.cwd());
   const generatedDir = resolve(repoRoot, "runtime/generated");
@@ -430,6 +439,10 @@ export function loadConfig() {
     // The completion-signal poll target (same proxy and same reasoning as the
     // start endpoint above).
     mentatLinkConfirmationStatusUrl: process.env.MENTAT_LINK_CONFIRMATION_STATUS_URL || "",
+    // Optional, and not one of the five values above: where signed control
+    // requests go (integrations/discord/hostedControlClient.js). Empty turns
+    // them off, and registrations are then sent without a control key.
+    mentatLinkConsolesBaseUrl: consolesBaseUrl(process.env.MENTAT_LINK_CONSOLES_BASE_URL),
     // The redirect_uri embedded in the Discord authorize URL this flow builds
     // (the hosted service's own callback route).
     autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "",

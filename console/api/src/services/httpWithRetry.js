@@ -11,7 +11,7 @@ const METHODS_SAFE_TO_REPEAT = new Set(["GET", "HEAD", "OPTIONS"]);
 // True only when no connection was established, so nothing can have been sent:
 // the name did not resolve, or connecting failed or timed out. fetch() reports
 // these as the error's cause, one per address when several were tried.
-function failedBeforeSending(error) {
+export function failedBeforeSending(error) {
   const cause = error?.cause;
   const failures = Array.isArray(cause?.errors) ? cause.errors : [cause];
   return failures.length > 0 && failures.every((failure) =>
