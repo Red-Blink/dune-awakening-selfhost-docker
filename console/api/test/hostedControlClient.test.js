@@ -33,7 +33,7 @@ async function withService(options, run, clientOptions = {}) {
 }
 
 const read = (client, extra = {}) => client.readRegistration({ guildId: GUILD, key: KEY, consoleUrl: CONSOLE_URL, ...extra });
-const unregister = (client, extra = {}) => client.unregister({ guildId: GUILD, key: KEY, consoleUrl: CONSOLE_URL, reason: "console_disable", idempotencyKey: "idempotency-key-0001", ...extra });
+const unregister = (client, extra = {}) => client.unregister({ guildId: GUILD, key: KEY, consoleUrl: CONSOLE_URL, reason: "console_disable", idempotencyKey: "a".repeat(32), ...extra });
 
 async function refusal(promise) {
   try {
