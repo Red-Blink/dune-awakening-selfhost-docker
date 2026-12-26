@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Settings } from "lucide-react";
 import { liveMapApi, type LiveMapConfig, type LiveMapMarker, type LiveMapPartition, type LiveMapPoiYield } from "../../api/liveMap";
+import { useActiveShipwrecks } from "./useActiveShipwrecks";
 import { mapsApi } from "../../api/maps";
 import type { Task } from "../../api/setup";
 import { DataTable } from "../../components/common/DataTable";
@@ -139,7 +140,7 @@ type LegendItem =
 const LEGEND_LAYOUT: LegendItem[] = [
   { key: "player" }, { key: "vehicle" }, { key: "base" }, { key: "storage" },
   { header: "Spice & Resources" },
-  { key: "spice" }, { key: "spice_active" }, { key: "flour_sand" },
+  { key: "spice" }, { key: "spice_active" }, { key: "flour_sand" }, { key: "shipwreck_active" },
   { key: "ore" }, { key: "scrap" }, { key: "flora" },
   { header: "World" },
   { key: "poi" }, { key: "house_representative" }, { key: "trainer" }, { key: "fortress" }, { key: "hazard" }, { key: "enemy" }
@@ -151,7 +152,7 @@ const LEGEND_LAYOUT: LegendItem[] = [
 // exact same values instead of drifting apart.
 const DEFAULT_LAYER_FILTERS: Record<string, boolean> = {
   player: true, player_online: true, player_offline: true, vehicle: true, base: true, storage: false,
-  spice: true, spice_active: true, flour_sand: true, ore: false, scrap: false, flora: false,
+  spice: true, spice_active: true, flour_sand: true, shipwreck_active: true, ore: false, scrap: false, flora: false,
   poi: true, house_representative: true, trainer: true, fortress: false, hazard: false, enemy: false
 };
 
@@ -508,10 +509,25 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
         ? "Offline"
         : "Unknown";
   const partitionIsOffline = activePartition?.ready === false && activePartition?.alive === false;
+  const hasWreckLayer = capabilities.shipwreck_active === true && activeMap?.key === mapKey && activeMap.actorMap === "HaggaBasin";
+  const wrecksEnabled = hasWreckLayer && filters.shipwreck_active !== false;
+  const wreckPartition = wrecksEnabled && activePartition?.alive && activePartition.ready ? partitionId : "";
+  const wrecks = useActiveShipwrecks(wreckPartition, autoRefresh);
+  const wreckNote = !wrecksEnabled ? "" : !wreckPartition ? "Waiting for map"
+    : wrecks.status === "unsupported" ? "Unsupported game build"
+    : wrecks.status === "unavailable" ? "Live positions unavailable"
+    : wrecks.status === "loading" ? "Checking..." : "";
+  useEffect(() => {
+    const keepCurrent = (marker: LiveMapMarker | null) =>
+      marker?.type === "shipwreck_active" && !wrecks.rows.some(row => row.id === marker.id) ? null : marker;
+    setSelected(keepCurrent);
+    setHoveredMarker(keepCurrent);
+    setTeleportPickerFor(keepCurrent);
+  }, [wrecks.rows]);
   // Partition-filtered but not yet subtype-filtered -- the base population
   // subtype counts are measured against, so a sub-item's own count doesn't
   // change/disappear just because the user unchecked it.
-  const partitionFiltered = markers
+  const partitionFiltered = markers.concat(wrecks.rows)
     // Static-pool spice and POI markers have no partition_id at all (they're
     // not tied to a specific live dimension), so a marker without one should
     // never be dropped by the partition filter. spice_active markers do
@@ -544,6 +560,11 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // presence (which persists across map/partition switches all session, so
   // a category seen once stays "known" even after its current view has none).
   const rawCategoryCounts = countMarkers(partitionFiltered);
+  function layerAvailable(key: string) {
+    if (key === "shipwreck_active") return hasWreckLayer;
+    if (GATED_LAYER_KEYS.has(key) && capabilities[key] === false) return false;
+    return (rawCategoryCounts[key] || 0) > 0 || Boolean(knownSubtypes[key]?.length);
+  }
   // Same principle one tier down -- a sub-type/sub-group row should only
   // hide when it truly has nothing right now, never because the user
   // unchecked its own or its parent category's checkbox.
@@ -1316,7 +1337,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
               const sectionName = item.header;
               currentSection = sectionName;
               const sectionExpanded = expandedSections[sectionName] !== false;
-              const memberKeys = (SECTION_MEMBERS[sectionName] || []).filter((memberKey) => !(GATED_LAYER_KEYS.has(memberKey) && capabilities[memberKey] === false) && ((rawCategoryCounts[memberKey] || 0) > 0 || Boolean(knownSubtypes[memberKey]?.length)));
+              const memberKeys = (SECTION_MEMBERS[sectionName] || []).filter(layerAvailable);
               if (memberKeys.length === 0) return null;
               const sectionAllOn = memberKeys.length > 0 && memberKeys.every(keyFullyOn);
               const sectionAllOff = memberKeys.length > 0 && memberKeys.every(keyFullyOff);
@@ -1352,8 +1373,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             // label under the same section header.
             const chevronSpacer = currentSection ? <span className="live-map-layer-expand-spacer" aria-hidden="true" /> : null;
             const key = item.key;
-            if (GATED_LAYER_KEYS.has(key) && capabilities[key] === false) return null;
-            if ((rawCategoryCounts[key] || 0) === 0 && !(knownSubtypes[key]?.length)) return null;
+            if (!layerAvailable(key)) return null;
             if (key === "player") {
               const statusKeys = ["online", "offline"];
               const checkedCount = statusKeys.filter((status) => filters[`player_${status}`] !== false).length;
@@ -1388,7 +1408,16 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             }
             const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}).sort() : [];
             if (subtypes.length === 0) {
-              return indent(<label className="checkbox-row live-map-layer">{chevronSpacer}<span className="live-map-layer-label">{friendlyMarkerType(key)}</span><span className="muted">{markerCounts[key] || 0}</span><span className={`live-map-legend-dot marker-${key}`} /><input type="checkbox" checked={filters[key]} onChange={() => setFilters({ ...filters, [key]: !filters[key] })} /></label>, key);
+              const note = key === "shipwreck_active" ? wreckNote : "";
+              return indent(<label className="checkbox-row live-map-layer">
+                {chevronSpacer}
+                <span className="live-map-layer-label">{friendlyMarkerType(key)}
+                  {note && <small className="live-map-layer-note">{note}</small>}
+                </span>
+                <span className="muted">{note || (key === "shipwreck_active" && !wrecksEnabled) ? "—" : markerCounts[key] || 0}</span>
+                <span className={`live-map-legend-dot marker-${key}`} />
+                <input type="checkbox" checked={filters[key]} onChange={() => setFilters({ ...filters, [key]: !filters[key] })} />
+              </label>, key);
             }
             const checkedCount = subtypes.filter((subtype) => subtypeFilters[key][subtype] !== false).length;
             const allChecked = checkedCount === subtypes.length;
@@ -1750,6 +1779,7 @@ export function liveMapMarkerMatchesSearch(marker: LiveMapMarker, search: string
   if (!query) return true;
   const searchable = [
     friendlyMarkerName(marker),
+    marker.type === "shipwreck_active" ? friendlyMarkerType(marker.type) : undefined,
     marker.name,
     marker.owner_name,
     marker.character_name,
@@ -1859,6 +1889,7 @@ function friendlyMarkerType(type: string) {
     spice: "Possible Spice Locations",
     spice_active: "Active Spice Fields",
     flour_sand: "Flour Sand",
+    shipwreck_active: "Active Shipwrecks",
     ore: "Ores & Metals",
     scrap: "Scrap & Wrecks",
     flora: "Plants & Fibers",

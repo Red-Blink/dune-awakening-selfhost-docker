@@ -6,7 +6,7 @@ export type LiveMapMarker = {
   // "picked_location" is the one member the API never sends: the Live Map builds
   // a marker-shaped value for a double-clicked point so it can reuse the marker
   // overlay and the marker teleport flow unchanged. It never enters the rows.
-  type: "player" | "vehicle" | "base" | "storage" | "spice" | "spice_active" | "flour_sand" | "ore" | "scrap" | "flora" | "poi" | "house_representative" | "trainer" | "fortress" | "hazard" | "enemy" | "picked_location";
+  type: "player" | "vehicle" | "base" | "storage" | "spice" | "spice_active" | "flour_sand" | "shipwreck_active" | "ore" | "scrap" | "flora" | "poi" | "house_representative" | "trainer" | "fortress" | "hazard" | "enemy" | "picked_location";
   name?: string;
   owner_name?: string;
   base_type?: string;
@@ -71,6 +71,9 @@ export type LiveMapPartition = {
 };
 
 export const liveMapApi = {
+  shipwrecks: (partitionId: string) => api<{ status: "ready" | "unavailable" | "unsupported"; rows: LiveMapMarker[] }>(
+    `/api/map/shipwrecks?partitionId=${encodeURIComponent(partitionId)}`
+  ),
   capabilities: () => api<Record<string, unknown>>("/api/map/capabilities"),
   markers: (map = "", partitionId = "", includeStatic = true) => {
     const params = new URLSearchParams();

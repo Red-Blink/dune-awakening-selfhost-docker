@@ -63,7 +63,7 @@ const cycleCache = new Map();
 // farm-wide overmap/survival-1 fallback) means a self-hoster running
 // several Deep Desert instances gets each one's real countdown rather than
 // always reading whichever happens to be Hagga Basin's.
-function partitionContainerCandidates(map, partitionId, deepDesertPartitionIds = []) {
+export function partitionContainerCandidates(map, partitionId, deepDesertPartitionIds = []) {
   const id = partitionId === undefined || partitionId === null ? "" : String(partitionId).trim();
   const selected = PARTITION_ID.test(id);
   if (map === "HaggaBasin") {

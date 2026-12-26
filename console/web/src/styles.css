@@ -3713,7 +3713,7 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
 .live-map-marker.marker-spice:hover, .live-map-marker.marker-spice_active:hover { width: 60px; height: 60px; }
 .live-map-marker.marker-spice { background: url("/images/maps/spicefieldlarge.webp") center / contain no-repeat; border: none; border-radius: 0; box-shadow: none; }
 .live-map-marker.marker-spice_active { background: url("/images/maps/spicefieldlarge.webp") center / contain no-repeat; border: none; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 7px rgba(232, 135, 30, .95)); }
-.live-map-marker.marker-spice::after, .live-map-marker.marker-spice_active::after {
+.live-map-marker.marker-spice::after, .live-map-marker.marker-spice_active::after, .live-map-marker.marker-shipwreck_active::after {
   position: absolute;
   top: -8px;
   right: -12px;
@@ -3730,7 +3730,7 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
   pointer-events: none;
 }
 .live-map-marker.marker-spice::after { content: "?"; background: #59636d; }
-.live-map-marker.marker-spice_active::after { content: "LIVE"; background: #b85d0b; }
+.live-map-marker.marker-spice_active::after, .live-map-marker.marker-shipwreck_active::after { content: "LIVE"; background: #b85d0b; }
 /* Active/pool spice markers are sized by tier (subtype) -- the base
    marker-spice/marker-spice_active rules above are the Large tier's size;
    these modifiers step Medium/Small down so a whole bloom's yield reads at
@@ -3742,6 +3742,11 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
 .live-map-marker.marker-flour_sand, .live-map-legend-dot.marker-flour_sand { background: url("/images/maps/floursand.webp") center / contain no-repeat; border: none; border-radius: 0; box-shadow: none; }
 .live-map-marker.marker-flour_sand { width: 24px; height: 24px; }
 .live-map-marker.marker-flour_sand:hover { width: 32px; height: 32px; }
+.live-map-marker.marker-shipwreck_active, .live-map-legend-dot.marker-shipwreck_active { background: url("/images/maps/active-shipwreck.svg") center / contain no-repeat; border: none; box-shadow: none; }
+.live-map-marker.marker-shipwreck_active { width: 36px; height: 36px; z-index: 3; }
+.live-map-marker.marker-shipwreck_active:hover, .live-map-marker.marker-shipwreck_active:focus-visible { width: 44px; height: 44px; }
+.live-map-marker.marker-shipwreck_active:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.live-map-layer-label .live-map-layer-note { display: block; font-weight: normal; line-height: 1.25; white-space: normal; color: var(--muted); }
 .live-map-marker.marker-ore { color: #9ca3af; background: #9ca3af; }
 .live-map-marker.marker-scrap { color: #b45309; background: #b45309; }
 .live-map-marker.marker-flora, .live-map-legend-dot.marker-flora { background: url("/images/maps/plantfiber.webp") center / contain no-repeat; border: none; border-radius: 0; box-shadow: none; }
@@ -3791,9 +3796,10 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
 .live-map-legend-dot.marker-spice, .live-map-legend-dot.marker-spice_active { position: relative; border: none; border-radius: 0; background: url("/images/maps/spicefieldlarge.webp") center / contain no-repeat; }
 .live-map-legend-dot.marker-spice { box-shadow: none; }
 .live-map-legend-dot.marker-spice_active { box-shadow: none; filter: drop-shadow(0 0 4px rgba(232, 135, 30, .9)); }
-.live-map-legend-dot.marker-spice::after, .live-map-legend-dot.marker-spice_active::after { position: absolute; right: -9px; top: -7px; min-width: 13px; height: 12px; padding: 0 2px; border: 1px solid #090b0d; border-radius: 999px; color: #fff; font: 800 7px/10px "IBM Plex Mono", ui-monospace, monospace; text-align: center; }
+.live-map-legend-dot.marker-shipwreck_active { position: relative; }
+.live-map-legend-dot.marker-spice::after, .live-map-legend-dot.marker-spice_active::after, .live-map-legend-dot.marker-shipwreck_active::after { position: absolute; right: -9px; top: -7px; min-width: 13px; height: 12px; padding: 0 2px; border: 1px solid #090b0d; border-radius: 999px; color: #fff; font: 800 7px/10px "IBM Plex Mono", ui-monospace, monospace; text-align: center; }
 .live-map-legend-dot.marker-spice::after { content: "?"; background: #59636d; }
-.live-map-legend-dot.marker-spice_active::after { content: "LIVE"; background: #b85d0b; }
+.live-map-legend-dot.marker-spice_active::after, .live-map-legend-dot.marker-shipwreck_active::after { content: "LIVE"; background: #b85d0b; }
 .live-map-legend-dot.marker-ore { color: #9ca3af; background: #9ca3af; }
 .live-map-legend-dot.marker-scrap { color: #b45309; background: #b45309; }
 .live-map-legend-dot.marker-poi { color: #60a5fa; background: #60a5fa; }

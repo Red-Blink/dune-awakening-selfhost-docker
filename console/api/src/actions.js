@@ -409,6 +409,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/map/capabilities":                 "maps:read",
   "GET /api/map/partitions":                   "maps:read",
   "GET /api/map/markers":                      "maps:read",
+  "GET /api/map/shipwrecks":                   "maps:read",
   "GET /api/map/players":                      "maps:read",
   "GET /api/map/bases":                        "maps:read",
   "GET /api/map/storage":                      "maps:read",

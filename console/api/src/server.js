@@ -86,6 +86,7 @@ import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePla
 import * as restartQueue from "./services/restartQueue.js";
 import { persistSpicefieldOverride } from "./services/spicefieldOverrides.js";
 import { liveMapSpice } from "./services/liveMapSpice.js";
+import { liveMapShipwrecks } from "./services/liveMapShipwrecks.js";
 import { resolveCoriolisCycle } from "./services/coriolisSeed.js";
 import { liveMapPoi } from "./services/liveMapPoi.js";
 import { deliverMapChatToRecipients } from "./services/mapChatDelivery.js";
@@ -1630,6 +1631,11 @@ async function handleApi(req, res) {
   if (path === "/api/map/teleport-player" && req.method === "POST") return liveMapTeleportPlayerRoute(req, res);
   if (path === "/api/map/partitions") return dbJson(res, () => duneDb.liveMapPartitions(db));
   if (path === "/api/map/markers") return liveMapMarkersRoute(res, url);
+  if (path === "/api/map/shipwrecks" && req.method === "GET") return dbJson(res, async () => {
+    const { rows } = await duneDb.liveMapPartitions(db);
+    const { map } = duneDb.liveMapConfigPayload("HaggaBasin");
+    return liveMapShipwrecks(url.searchParams.get("partitionId"), rows, map.teleportBounds);
+  }, { "cache-control": "private, no-store" });
   if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
@@ -2287,7 +2293,7 @@ async function liveMapMarkersRoute(res, url) {
     return {
       ...markers,
       ...configPayload,
-      capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities },
+      capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities, shipwreck_active: activeMap === "HaggaBasin" },
       knownSubtypes: poi.knownSubtypes || {},
       subtypeLabels: poi.subtypeLabels || {},
       poiYields: poi.poiYields || {},

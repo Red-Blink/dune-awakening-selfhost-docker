@@ -182,6 +182,24 @@ the far edge of the map silently wraps and there is no way to detect a
 wrapped result from `field_id` alone. This is why the committed archive's
 ground-truth position always wins over the decode when both are available.
 
+**Active Shipwrecks** shows orange LIVE icons for small crashed ships in the
+selected Hagga Basin sietch. Select an icon to see the sietch and world
+coordinates. Search for `shipwreck` to narrow the view. The layer starts on
+and follows your default layers and Auto-Refresh settings. Switch it off to
+stop checking for wrecks.
+
+With Auto-Refresh on, the Console checks every 20 seconds while the map is
+visible. Only wrecks still present at an active encounter appear. A count of
+zero means the check completed and found none. The layer reports when the
+map is offline, the game build is unsupported or live positions are unavailable.
+An unavailable reading clears old pins and leaves the other layers working.
+
+This layer reads encounter and wreck positions from the running map process
+using a read-only, build-specific check inside the map container. It currently
+supports Linux server build `2207598-0-shipping`. No extra installation or
+permission changes are required. After a game update the reader needs to be
+verified against the new server build before it can show positions again.
+
 **Ores & Metals**, **Scrap & Wrecks**, and **Plants & Fibers** come from
 `dune.markers` through the same POI registry described next.
 

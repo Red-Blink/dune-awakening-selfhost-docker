@@ -38,6 +38,13 @@ const pictureFile = (category: string, type: string): string | undefined =>
 const allTypes = Object.entries(MARKER_TYPES).flatMap(([category, types]) => types.map((type) => ({ category, type })));
 
 describe("live map marker pictures", () => {
+  it("distinguishes active wrecks from fixed shipwreck POIs on the map and legend", () => {
+    const file = pictureBySelector.get(".live-map-marker.marker-shipwreck_active");
+    expect(file).toBe("active-shipwreck.svg");
+    expect(file).not.toBe(pictureFile("poi", "Shipwreck"));
+    expect(pictureBySelector.get(".live-map-legend-dot.marker-shipwreck_active")).toBe(file);
+  });
+
   it("lists each marker type once", () => {
     expect(new Set(allTypes.map((entry) => entry.type.toLowerCase())).size).toBe(allTypes.length);
   });

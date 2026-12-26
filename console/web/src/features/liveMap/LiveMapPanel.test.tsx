@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Task } from "../../api/setup";
@@ -57,6 +57,7 @@ vi.mock("./terrain/DeepDesertTerrain", () => ({
 vi.mock("../../api/liveMap", () => ({
   liveMapApi: {
     markers: vi.fn(),
+    shipwrecks: vi.fn(),
     teleportPlayer: vi.fn()
   }
 }));
@@ -102,6 +103,79 @@ beforeEach(() => {
     defaultMap: "HaggaBasin",
     partitions: [{ map: "HaggaBasin", partition_id: 1, name: "Sietch New", marker_count: 4 }]
   });
+});
+
+function enableWrecks() {
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    map, maps: { HaggaBasin: map }, defaultMap: "HaggaBasin",
+    rows: [{ id: "scrap", name: "Salvaged Metal", type: "scrap", subtype: "ScrapMetalWreckage", x: 300, y: 300 }],
+    overlays: {}, capabilities: { shipwreck_active: true },
+    partitions: [1, 2].map(id => ({
+      map: "HaggaBasin", partition_id: id, name: "Sietch " + id, marker_count: 1, alive: true, ready: true
+    }))
+  });
+}
+
+const crash = { id: "wreck-1", type: "shipwreck_active" as const, name: "Crashed Ship",
+  map: "HaggaBasin", partition_id: 1, x: 500, y: 500, z: 120 };
+
+it("plots live wrecks independently of scrap, with a position and a usable empty layer", async () => {
+  enableWrecks();
+  vi.mocked(liveMapApi.shipwrecks).mockResolvedValueOnce({ status: "ready", rows: [crash] })
+    .mockResolvedValue({ status: "ready", rows: [] });
+  const { container } = renderPanel();
+  const marker = await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" });
+  expect(liveMapApi.shipwrecks).toHaveBeenCalledWith("1");
+  expect(screen.getByText("Scrap & Wrecks")).toBeInTheDocument();
+  expect(liveMapMarkerMatchesSearch(crash, "active shipwreck")).toBe(true);
+  expect(container.querySelector(".live-map-legend-dot.marker-shipwreck_active")).toBeInTheDocument();
+  fireEvent.keyDown(marker, { key: "Enter" });
+  expect(screen.getByText("500, 500, 120")).toBeInTheDocument();
+  const layer = screen.getByRole("checkbox", { name: /Active Shipwrecks/ });
+  fireEvent.click(layer);
+  expect(marker).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(layer);
+  await waitFor(() => expect(layer.closest("label")).toHaveTextContent("Active Shipwrecks0"));
+  expect(screen.queryByRole("button", { name: /Crashed Ship/ })).toBeNull();
+});
+
+it("discards a late wreck from another sietch and distinguishes an unsupported build from zero", async () => {
+  enableWrecks();
+  let finish!: (value: Awaited<ReturnType<typeof liveMapApi.shipwrecks>>) => void;
+  vi.mocked(liveMapApi.shipwrecks).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValue({ status: "unsupported", rows: [] });
+  const { container } = renderPanel();
+  await waitFor(() => expect(liveMapApi.shipwrecks).toHaveBeenCalledWith("1"));
+  fireEvent.change(partitionSelect(container), { target: { value: "2" } });
+  const note = await screen.findByText("Unsupported game build");
+  finish({ status: "ready", rows: [crash] });
+  await act(async () => { await Promise.resolve(); });
+  expect(note.closest("label")).toHaveTextContent("—");
+  expect(container.querySelector(".live-map-marker.marker-shipwreck_active")).toBeNull();
+});
+
+it("removes expired wrecks on auto-refresh and pauses reads with the rest of the map", async () => {
+  enableWrecks();
+  vi.useFakeTimers();
+  try {
+    vi.mocked(liveMapApi.shipwrecks).mockResolvedValueOnce({ status: "ready", rows: [crash] })
+      .mockRejectedValue(new Error("unavailable"));
+    const { container } = renderPanel();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const marker = container.querySelector(".live-map-marker.marker-shipwreck_active")!;
+    fireEvent.click(marker);
+    await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
+    expect(marker).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Live positions unavailable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Auto-Refresh/ }));
+    const count = vi.mocked(liveMapApi.shipwrecks).mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
+    expect(liveMapApi.shipwrecks).toHaveBeenCalledTimes(count);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("retains static markers during live-only refreshes without carrying them across maps", () => {
