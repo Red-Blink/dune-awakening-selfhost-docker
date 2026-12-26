@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { api, post } from "../../api/client";
 import { discordHostedBotApi } from "../../api/discordHostedBotApi";
@@ -1984,5 +1984,180 @@ describe("DiscordBotSection hosted path is not verified end to end", () => {
     render(<DiscordBotSection />);
     await screen.findByText(/The hosted bot service is not configured on this console/i);
     expect(screen.queryByText(NOT_VERIFIED)).toBeNull();
+  });
+});
+
+// The signed registration read (#1852). What may be said depends only on a read made while this
+// page is open, and never goes further than what the service confirmed.
+describe("DiscordBotSection registration read", () => {
+  const ROUTE = "/api/integrations/discord/hosted-bot/registration";
+  const CHECKED_AT = "2027-01-15T08:00:00.000Z";
+  const CONFIRMED = /The hosted bot service confirms that this server is registered with this console\./;
+  const NOT_CONFIRMED = /Not confirmed by the hosted bot service\./;
+  const NAME = "A-very-long-Discord-server-name-without-any-spaces-that-has-to-wrap-on-a-small-phone-screen-somewhere";
+  const connected = {
+    enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true,
+    hostedControlConfigured: true, hostedBotConnectedGuildId: SYNTHETIC_DISCORD_ID, hostedBotConnectedGuildName: NAME
+  };
+  const confirmed = { state: "confirmed", checkedAt: CHECKED_AT, roleMappingHash: "a".repeat(64), registrationUpdatedAt: CHECKED_AT };
+  const answers = (...reads: unknown[]) => {
+    let settings: unknown = connected;
+    let next = 0;
+    mockApi.mockImplementation(((path: string) => {
+      if (path !== ROUTE) return Promise.resolve(settings);
+      const read = reads[Math.min(next, reads.length - 1)];
+      next += 1;
+      return read instanceof Error ? Promise.reject(read) : Promise.resolve(read);
+    }) as never);
+    return { setSettings: (value: unknown) => { settings = value; } };
+  };
+  const reads = () => mockApi.mock.calls.filter(([path]) => path === ROUTE).length;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it("asks nothing and keeps today's text while the control address is not set", async () => {
+    answers(confirmed).setSettings({ ...connected, hostedControlConfigured: false });
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText(/This server is active on this console:/);
+    expect(reads()).toBe(0);
+    expect(screen.getAllByText(NOT_CONFIRMED).length).toBeGreaterThan(0);
+    expect(container.querySelector(".settings-hosted-status")).toBeNull();
+    expect(screen.getByText(/cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there/)).toBeInTheDocument();
+  });
+
+  it("asks nothing without a connected server or on the self-hosted path", async () => {
+    answers(confirmed).setSettings({ ...connected, hostedBotConnectedGuildId: null, hostedBotConnectedGuildName: null });
+    const view = render(<DiscordBotSection />);
+    await screen.findByRole("button", { name: "Connect Bot" });
+    view.unmount();
+    answers(confirmed).setSettings({ ...connected, deploymentChoice: "self-hosted" });
+    render(<DiscordBotSection />);
+    await screen.findByText("Connect Your Bot");
+    expect(reads()).toBe(0);
+  });
+
+  it("says not confirmed until the answer is there", async () => {
+    let answer: (value: unknown) => void = () => {};
+    mockApi.mockImplementation(((path: string) => path === ROUTE ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve(connected)) as never);
+    render(<DiscordBotSection />);
+    expect(await screen.findByText("Checking with the hosted bot service...")).toBeInTheDocument();
+    expect(screen.getAllByText(NOT_CONFIRMED).length).toBeGreaterThan(0);
+    await act(async () => { answer(confirmed); });
+    expect(screen.getAllByText(CONFIRMED).length).toBeGreaterThan(0);
+    expect(screen.queryByText(NOT_CONFIRMED)).toBeNull();
+  });
+
+  const cases: Array<[string, unknown, RegExp[], boolean]> = [
+    ["confirmed", confirmed, [CONFIRMED, /This does not show that the bot can reach this console\./], false],
+    ["unreachable", { state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT }, [/could not be reached to confirm this\./, /Last tried:/], true],
+    ["older service", { state: "older_service", checkedAt: CHECKED_AT }, [/does not support confirmation yet\./], false],
+    ["register again", { state: "register_again", checkedAt: CHECKED_AT }, [/made before this console could ask for confirmation, or the bot token has changed since\./, /select Regenerate Token, then Connect Bot\./], false],
+    ["suspended", { ...confirmed, state: "suspended" }, [/says that the bot was removed from this Discord server\./, /select Regenerate Token, then Connect Bot\./], true],
+    ["unregistered", { ...confirmed, state: "unregistered", roleMappingHash: null }, [/no longer has this server registered with this console\./, /select Regenerate Token, then Connect Bot\./], true],
+    ["refused signature", { state: "refused", reason: "unauthorized", checkedAt: CHECKED_AT }, [/does not accept this console's signature\./, /Nothing was changed on this console\./], true],
+    ["refused, rate limit", { state: "refused", reason: "rate_limited", checkedAt: CHECKED_AT }, [/too many requests\./], true],
+    ["refused, unavailable", { state: "refused", reason: "unavailable", checkedAt: CHECKED_AT }, [/cannot handle this request right now\./], true],
+    ["refused by the proxy", { state: "refused", reason: "proxy_refused", checkedAt: CHECKED_AT }, [/The proxy in front of the hosted bot service refused the request\./], true],
+    ["another console", { state: "refused", reason: "console_mismatch", checkedAt: CHECKED_AT }, [/registered with another console address\./], true],
+    ["changed meanwhile", { state: "refused", reason: "changed", checkedAt: CHECKED_AT }, [/connection changed while it was being checked\./], true],
+    ["an unknown reason", { state: "refused", reason: "<b>odd</b>", checkedAt: CHECKED_AT }, [/sent an answer this console does not understand\./], true],
+    ["an unknown state", { state: "brand_new", checkedAt: CHECKED_AT }, [/sent an answer this console does not understand\./], true],
+    ["a failed request to this console", new Error("offline"), [/This console could not check with the hosted bot service\./], true]
+  ];
+  // Phone widths: 320 and 390, as in browser-tests/responsive.mjs. jsdom has no layout, so this checks
+  // that no text or button depends on the width and that a long server name is allowed to wrap.
+  for (const width of [320, 390, 1280]) {
+    for (const [name, read, texts, retry] of cases) {
+      it(`${name} at ${width}px`, async () => {
+        vi.spyOn(window, "innerWidth", "get").mockReturnValue(width);
+        answers(read);
+        const { container } = render(<DiscordBotSection />);
+        for (const text of texts) expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
+        const status = container.querySelector(".settings-hosted-status") as HTMLElement;
+        expect(status).toHaveAttribute("role", "status");
+        expect(status.textContent).not.toMatch(/undefined|Invalid Date|<b>/);
+        expect(status.querySelector("[style]")).toBeNull();
+        expect(within(status).queryAllByRole("button", { name: "Retry" })).toHaveLength(retry ? 1 : 0);
+        expect(container.querySelector(".settings-auto-invite-already-connected")?.textContent).toContain(NAME);
+        // Only a confirmed read replaces "Not confirmed", at every place that shows the connection.
+        const isConfirmed = name === "confirmed";
+        expect(screen.queryAllByText(NOT_CONFIRMED)).toHaveLength(isConfirmed ? 0 : 2);
+        expect(screen.queryAllByText(CONFIRMED)).toHaveLength(isConfirmed ? 2 : 0);
+        // The notice stays in every state, and nothing claims a removal, a revoked access or roles.
+        const notice = container.querySelector(".settings-hosted-not-verified") as HTMLElement;
+        expect(notice.textContent).toMatch(/Not verified end to end\./);
+        expect(notice.textContent).toMatch(isConfirmed ? /confirms only that this server is registered with this console\. This console cannot yet have a disconnect, a revoked access or a role change confirmed\./ : /cannot yet confirm to this console/);
+        expect(container.textContent).not.toMatch(/fully verified|confirmed it removed|roles? (is|are|was|were) confirmed/i);
+      });
+    }
+  }
+
+  it("Retry asks again and replaces the text", async () => {
+    answers({ state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT }, confirmed);
+    render(<DiscordBotSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect((await screen.findAllByText(CONFIRMED)).length).toBe(2);
+    expect(reads()).toBe(2);
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("does not remember a confirmation: opening the page again asks again", async () => {
+    answers(confirmed, { state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT });
+    const view = render(<DiscordBotSection />);
+    await screen.findAllByText(CONFIRMED);
+    view.unmount();
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/could not be reached to confirm this\./)).toBeInTheDocument();
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
+  });
+
+  it("drops the confirmation with the connection when the token is regenerated", async () => {
+    const { setSettings } = answers(confirmed);
+    mockPost.mockResolvedValue({ ok: true, token: "synthetic-new-token" } as never);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findAllByText(CONFIRMED);
+    setSettings({ ...connected, hostedBotConnectedGuildId: null, hostedBotConnectedGuildName: null });
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate Token" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
+    await screen.findByRole("button", { name: "Connect Bot" });
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
+    expect(container.querySelector(".settings-hosted-status")).toBeNull();
+    expect(container.textContent).toMatch(/cannot yet confirm to this console/);
+  });
+
+  it("asks again after the same server was registered again, and ignores the older answer", async () => {
+    const pending: Array<(value: unknown) => void> = [];
+    mockApi.mockImplementation(((path: string) => path === ROUTE ? new Promise((resolve) => { pending.push(resolve); }) : Promise.resolve(connected)) as never);
+    mockPost.mockResolvedValue({ ok: true } as never);
+    seedOwnedGuilds([{ id: SYNTHETIC_DISCORD_ID, name: NAME, owner: true }]);
+    render(<DiscordBotSection />);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    fireEvent.click(screen.getByText("Manual Connection"));
+    fireEvent.click(screen.getByRole("button", { name: NAME }));
+    fireEvent.click(screen.getByRole("button", { name: "Register" }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await act(async () => { pending[0](confirmed); });
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
+    await act(async () => { pending[1](confirmed); });
+    expect(screen.getAllByText(CONFIRMED)).toHaveLength(2);
+  });
+
+  it("the setup wizard shows the same confirmation", async () => {
+    answers(confirmed).setSettings({ ...connected, enabled: false });
+    render(<DiscordBotSection />);
+    await screen.findByText(/Add bot to Discord/i);
+    expect(await screen.findAllByText(CONFIRMED)).toHaveLength(2);
+    expect(screen.queryByText(NOT_CONFIRMED)).toBeNull();
   });
 });
