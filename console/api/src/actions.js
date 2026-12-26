@@ -924,9 +924,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
 //   database:execute -- the write half of POST /api/database/query, which
 //     resolves to the read-shaped database:query at the route level. Kept as
 //     its own action so that holding the route action never implies writes.
-//     Both are reserved for owner (policy.js). Selection is best-effort (see
-//     duneDb.runSql); the read path is enforced by Postgres, not by this
-//     action.
+//     Admin can query, but only Owner can execute writes (policy.js). See
+//     duneDb.runSql for the additional read-only enforcement in Postgres.
 export const CONTENT_CONDITIONAL_ACTIONS = [
   "database:execute",
 ];
@@ -972,9 +971,9 @@ export const REMOVED_ACTION_ALIASES = Object.freeze({
 
 // ---- Routes that moved to another action ----
 //
-// A route listed in v1.4.70 under one action and resolving to another now asks
-// for both. A stored policy or API key written for that release therefore never
-// reaches such a route without holding what the release asked for. The gate in
+// When a route moves to a different action, require both actions to preserve
+// existing restrictions. This includes routes added after v1.4.70, such as
+// the network controls previously guarded by server:write-config. The gate in
 // server.js checks this after the action actionForRoute returns.
 
 export const EARLIER_ROUTE_ACTIONS = Object.freeze({
@@ -986,6 +985,9 @@ export const EARLIER_ROUTE_ACTIONS = Object.freeze({
   "POST /api/setup/save-oauth-secret":         "setup:write",
   "POST /api/setup/write-oauth-config":        "setup:write",
   "POST /api/server/funcom-token":             "server:write-config",
+  "GET /api/server/local-ips":                 "server:write-config",
+  "GET /api/server/private-network":           "server:write-config",
+  "POST /api/server/private-network":          "server:write-config",
   "POST /api/server/ip-change-restart":        "server:write-config",
   "POST /api/server/ip-change-restart/check":  "server:write-config"
 });

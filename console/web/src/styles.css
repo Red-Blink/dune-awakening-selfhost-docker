@@ -7857,12 +7857,12 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .login-password-toggle { background: none; border: none; color: #a89a80; cursor: pointer; font-size: 14px; padding: 4px; justify-self: center; }
 .login-password-toggle:hover { color: #c6a56e; }
 .login-password-fields { display: grid; gap: 10px; margin-top: 8px; }
-.totp-setup-qr { width: 200px; height: 200px; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
+.totp-setup-qr { width: min(200px, 100%); height: auto; aspect-ratio: 1; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
 .totp-setup-secret-label { margin: 0; font-size: .78rem; color: #817763; }
 .totp-setup-secret { justify-self: center; padding: 6px 10px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .95rem; letter-spacing: .06em; word-break: break-all; }
 .totp-recovery-codes-panel { width: min(480px, calc(100vw - 32px)); }
-.totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.totp-recovery-codes-list code { display: block; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
+.totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.totp-recovery-codes-list code { display: block; overflow-wrap: anywhere; text-align: start; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
 .totp-ack-checkbox { display: flex; align-items: center; gap: 8px; justify-content: flex-start; font-size: .85rem; margin-top: 4px; }
 .totp-ack-checkbox input[type="checkbox"] { flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; margin: 0; align-self: center; }
 /* The recovery-codes block is rendered in two places with different chrome
@@ -8519,7 +8519,7 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .login-password-toggle { background: none; border: none; color: #a89a80; cursor: pointer; font-size: 14px; padding: 4px; justify-self: center; }
 .login-password-toggle:hover { color: #c6a56e; }
 .login-password-fields { display: grid; gap: 10px; margin-top: 8px; }
-.totp-setup-qr { width: 200px; height: 200px; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
+.totp-setup-qr { width: min(200px, 100%); height: auto; aspect-ratio: 1; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
 .totp-enrollment-overlay { z-index: 1200; padding: 20px; overflow-y: auto; }
 .totp-enrollment-dialog { width: min(520px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
 .totp-dialog-content { display: grid; gap: 16px; min-width: 0; text-align: left; }
@@ -8531,8 +8531,8 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .totp-setup-secret-label { margin: 0; font-size: .78rem; color: #817763; }
 .totp-setup-secret { justify-self: center; padding: 6px 10px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .95rem; letter-spacing: .06em; word-break: break-all; }
 .totp-recovery-codes-panel { width: min(480px, calc(100vw - 32px)); }
-.totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.totp-recovery-codes-list code { display: block; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
+.totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.totp-recovery-codes-list code { display: block; overflow-wrap: anywhere; text-align: start; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
 .totp-ack-checkbox { display: flex; align-items: center; gap: 8px; justify-content: flex-start; font-size: .85rem; margin-top: 4px; }
 .recovery-codes-actions { margin: 0; }
 /* The recovery-codes block is rendered in two places with different chrome
@@ -10880,4 +10880,19 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 }
 @media (prefers-reduced-motion: reduce) {
   .market-group-name > svg, button.market-switch::after { transition: none; }
+}
+
+/* A sticky save bar can cover the focused permission at phone widths. */
+.iam-policy-editor :is(.iam-editor-body, .iam-editor-tabs) :focus { scroll-margin-block-end: 7rem; }
+.iam-policy-editor :is(.iam-tier-btn, .iam-editor-tabs button, .iam-editor-footer > button, .iam-perm-label) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 640px), (max-height: 480px) {
+  .iam-policy-editor .iam-editor-footer { position: static; }
+}
+@media (max-width: 640px) {
+  .iam-policy-editor .iam-editor-footer > button { width: 100%; }
+  .iam-policy-editor :is(.iam-tier-btn, .iam-editor-footer > button, .iam-perm-row) { min-height: 44px; }
 }
