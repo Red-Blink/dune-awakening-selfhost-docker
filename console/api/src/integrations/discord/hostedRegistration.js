@@ -35,23 +35,41 @@ const connectionMark = (config) => [connectedGuildId(), ...usableKeys(config).ma
 const reads = createInFlightShare();
 
 // The same read for callers that ask at the same time about the same connection:
-// several tabs opened together, for example.
-export function shareHostedRegistrationRead(config) {
-  return reads.share(`${config.mentatLinkConsolesBaseUrl} ${connectionMark(config)}`, () => readHostedRegistration(config));
+// several tabs opened together, for example. `round` separates reads that must not
+// share an answer.
+export function shareHostedRegistrationRead(config, round = 0, options = {}) {
+  return reads.share(`${config.mentatLinkConsolesBaseUrl} ${round} ${connectionMark(config)}`, () => readHostedRegistration(config, options));
 }
 
-// Returns { state, checkedAt?, reason?, keyState?, roleMappingHash?, registrationUpdatedAt? }.
-export async function readHostedRegistration(config, { now = Date.now, client: limits = {}, overallMs = OVERALL_MS } = {}) {
+// Returns { state, checkedAt?, reason?, keyState?, roleMappingHash?, registrationUpdatedAt?, takesRoles? }.
+// takesRoles: the service can be sent a role mapping (hostedRoleSync.js).
+export async function readHostedRegistration(config, { now = Date.now, client = {}, overallMs = OVERALL_MS } = {}) {
   const status = hostedControlKeyStatus(config);
   if (status === "off" || status === "not_connected") return { state: status };
   const checkedAt = new Date(now()).toISOString();
+  const { answer, keyState, features, ...refusal } = await askHostedService(
+    config, { feature: "registration.read", client, overallMs }, (service, connection) => service.readRegistration(connection)
+  );
+  if (!answer) return { ...refusal, checkedAt };
+  if (answer.status === "active" && !answer.keyMatches) return { state: "refused", reason: "bad_response", checkedAt };
+  return {
+    state: answer.status === "active" ? "confirmed" : answer.status, checkedAt,
+    keyState, roleMappingHash: answer.roleMappingHash, registrationUpdatedAt: answer.updatedAt, takesRoles: features.includes("roles.v2")
+  };
+}
+
+// Makes one signed request about the connected server: `request` gets the control
+// client and { guildId, key, consoleUrl }. Returns { answer, keyState, features }, or
+// { state, reason? } with one of the states above. Call it only while a connection is
+// recorded.
+export async function askHostedService(config, { feature, client: limits = {}, overallMs = OVERALL_MS }, request) {
   try {
     const client = createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, ...CLIENT_LIMITS, ...limits });
-    return { ...await ask(config, client, overallMs), checkedAt };
+    return await ask(config, client, { feature, overallMs }, request);
   } catch (error) {
     if (error.name !== "ControlRequestError") throw error;
-    if (error.code === "unsupported") return { state: "older_service", checkedAt };
-    return { state: NO_ANSWER.has(error.code) ? "unreachable" : "refused", reason: error.code, checkedAt };
+    if (error.code === "unsupported") return { state: "older_service" };
+    return { state: NO_ANSWER.has(error.code) ? "unreachable" : "refused", reason: error.code };
   }
 }
 
@@ -59,7 +77,7 @@ export async function readHostedRegistration(config, { now = Date.now, client: l
 // is about something else.
 const CHANGED = Object.freeze({ state: "refused", reason: "changed" });
 
-async function ask(config, client, overallMs) {
+async function ask(config, client, { feature, overallMs }, request) {
   const startedAt = performance.now();
   const guildId = connectedGuildId();
   const mark = connectionMark(config);
@@ -68,7 +86,7 @@ async function ask(config, client, overallMs) {
   const { supported, available, features } = await client.capabilities();
   if (connectionMark(config) !== mark) return CHANGED;
   if (supported && !available) return { state: "refused", reason: "unavailable" };
-  if (!features.includes("registration.read")) return { state: "older_service" };
+  if (!features.includes(feature)) return { state: "older_service" };
 
   // After an answer that got lost the service may hold a pending key instead of
   // the active one, so a key that is not accepted is not the end.
@@ -77,7 +95,7 @@ async function ask(config, client, overallMs) {
     if (index > 0 && performance.now() - startedAt > overallMs) return { state: "unreachable", reason: "timeout" };
     let answer;
     try {
-      answer = await client.readRegistration({ guildId, key, consoleUrl });
+      answer = await request(client, { guildId, key, consoleUrl });
     } catch (error) {
       if (connectionMark(config) !== mark) return CHANGED;
       if (error.code === "unauthorized") continue;
@@ -87,11 +105,7 @@ async function ask(config, client, overallMs) {
       throw error;
     }
     if (connectionMark(config) !== mark) return CHANGED;
-    if (answer.status === "active" && !answer.keyMatches) return { state: "refused", reason: "bad_response" };
-    return {
-      state: answer.status === "active" ? "confirmed" : answer.status,
-      keyState, roleMappingHash: answer.roleMappingHash, registrationUpdatedAt: answer.updatedAt
-    };
+    return { answer, keyState, features };
   }
   return keys.length ? { state: "refused", reason: "unauthorized" } : { state: "register_again" };
 }

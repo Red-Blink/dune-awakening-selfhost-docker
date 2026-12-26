@@ -305,6 +305,9 @@ export const ROUTE_ACTIONS = {
   // nothing and adds to what GET /api/settings/discord-bot shows, so it has the
   // same owner-only action.
   "GET /api/integrations/discord/hosted-bot/registration": "settings:discord-bot-read",
+  // Sends the saved role IDs to the hosted bot service again: the second half of
+  // role-ids above, so it has the same action.
+  "POST /api/integrations/discord/hosted-bot/roles/sync": "updates:apply",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",
   "DELETE /api/i18n/key":                      "settings:write",

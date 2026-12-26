@@ -4,14 +4,28 @@ export type OwnedDiscordGuild = { id: string; name: string; owner: true };
 
 // What the hosted bot service holds for this console's server, as the console
 // worked it out from a signed request (hostedRegistration.js). Only `confirmed`
-// may be shown as confirmed. roleMappingHash is what the service holds; it is not
-// compared with this console's roles.
+// may be shown as confirmed. roleSync compares the roles the service holds with the
+// ones saved here.
 export type HostedRegistration = {
   state: "off" | "not_connected" | "confirmed" | "suspended" | "unregistered" | "register_again" | "older_service" | "unreachable" | "refused";
   checkedAt?: string;
   reason?: string;
   roleMappingHash?: string | null;
   registrationUpdatedAt?: string;
+  roleSync?: HostedRoleSync;
+};
+
+// How the roles saved on this console compare with the hosted bot service's copy
+// (hostedRoleSync.js). Only `synced` may be shown as the same roles, and it does not
+// say that the bot works.
+export type HostedRoleSync = {
+  state: "off" | "not_connected" | "synced" | "pending" | "differs" | "unconfirmed" | "conflict" | "failed" | "older_service" | "register_again";
+  reason?: string;
+  checkedAt?: string;
+  recheckInSeconds?: number;
+  noRoles?: boolean;
+  unknownRoles?: number;
+  rolesNotChecked?: boolean;
 };
 
 const OWNED_GUILDS_SESSION_STORAGE_KEY = "hostedBotOwnedGuilds";
@@ -73,6 +87,8 @@ export const discordHostedBotApi = {
     );
   },
   readRegistration: () => api<HostedRegistration>("/api/integrations/discord/hosted-bot/registration"),
+  // Sends the saved roles to the hosted bot service again.
+  sendRoles: () => post<{ roleSync: HostedRoleSync }>("/api/integrations/discord/hosted-bot/roles/sync", {}),
   // Tells the console that an attempt ended without an answer (the Discord
   // window was closed, or the wait ran out), so that it replaces the token
   // the hosted bot service was given and switches off what the hosted setup

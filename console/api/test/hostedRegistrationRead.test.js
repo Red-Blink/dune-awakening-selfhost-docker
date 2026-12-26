@@ -80,7 +80,7 @@ test("confirmed: the service has this server registered with this console, and s
     service.guilds.get(GUILD).roles = roles;
     assert.deepEqual(await read(), {
       state: "confirmed", checkedAt: CHECKED_AT, keyState: "active",
-      roleMappingHash: fakeServiceRoleHash(roles), registrationUpdatedAt: service.guilds.get(GUILD).updatedAt
+      roleMappingHash: fakeServiceRoleHash(roles), registrationUpdatedAt: service.guilds.get(GUILD).updatedAt, takesRoles: true
     });
     const [request] = service.requestsTo("registration");
     assert.equal(request.method, "GET");
@@ -110,7 +110,7 @@ test("suspended and unregistered are not confirmed", async () => {
 
     service.guilds.delete(GUILD);
     service.tombstones.set(GUILD, { controlKey: key, consoleUrl: CONSOLE_URL, result: { unregisteredAt: "2027-01-14T08:00:00.000Z" } });
-    assert.deepEqual(await read(), { state: "unregistered", checkedAt: CHECKED_AT, keyState: "active", roleMappingHash: null, registrationUpdatedAt: "2027-01-14T08:00:00.000Z" });
+    assert.deepEqual(await read(), { state: "unregistered", checkedAt: CHECKED_AT, keyState: "active", roleMappingHash: null, registrationUpdatedAt: "2027-01-14T08:00:00.000Z", takesRoles: true });
   });
 });
 

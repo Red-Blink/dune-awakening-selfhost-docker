@@ -235,7 +235,7 @@ export async function startFakeHostedBotService(initial = {}) {
           res.writeHead(200, { "content-type": "application/json", "content-length": "500" });
           return res.write("{", () => req.socket.destroy());
         }
-        case "answer": return send(fault.answer);
+        case "answer": setTimeout(() => send(fault.answer), fault.delayMs || 0); return undefined;
         case "delay": setTimeout(() => send(answer(request, url)), fault.delayMs); return undefined;
         default: {
           const result = answer(request, url);

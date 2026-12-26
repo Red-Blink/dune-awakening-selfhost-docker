@@ -18,7 +18,7 @@ const MODERATOR = "900000000000000002";
 const ADMIN = "1000000000000000003";
 const STATE_FILE = "runtime/generated/discord-hosted-bot-role-sync.json";
 const OLD_ENV = { ...process.env };
-const FAST = { attemptTimeoutMs: 300, budgetMs: 1500, retryDelayMs: 5, minAttemptMs: 50 };
+const FAST = { attemptTimeoutMs: 600, budgetMs: 2500, retryDelayMs: 5, minAttemptMs: 50 };
 const unavailable = { answer: { status: 503, body: { error: { code: "unavailable", message: "x" } } } };
 
 // One clock for the console and the service, moved by the test. Timers do not run
@@ -372,7 +372,7 @@ test("a damaged or far-off record of the open check does no harm", async () => {
 test("saves are sent one at a time, and the last one wins", async () => {
   await withSync(async ({ service, sync, connect, save, held }) => {
     await connect();
-    service.fault("roles", "delay", { delayMs: 100 });
+    service.fault("roles", "delay", { delayMs: 400 });
     await save({ player: [PLAYER] });
     const first = sync.push("save");
     while (!service.requestsTo("roles").length) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -391,8 +391,9 @@ test("a read that was overtaken by a save does not report drift", async () => {
   await withSync(async ({ service, sync, connect, save }) => {
     await connect();
     await save({ player: [PLAYER] });
-    service.fault("registration", "answer", { answer: { status: 200, body: { status: "active", keyMatches: true, roleMappingHash: fakeServiceRoleHash({ playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [] }), updatedAt: "2027-01-15T08:00:00.000Z" } } });
+    service.fault("registration", "answer", { delayMs: 400, answer: { status: 200, body: { status: "active", keyMatches: true, roleMappingHash: fakeServiceRoleHash({ playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [] }), updatedAt: "2027-01-15T08:00:00.000Z" } } });
     const reading = sync.readRegistration();
+    while (!service.requestsTo("registration").length) await new Promise((resolve) => setTimeout(resolve, 5));
     await sync.push("save");
     assert.equal((await reading).roleSync.state, "synced");
     assert.equal((await roleSyncOf(sync)).state, "synced");

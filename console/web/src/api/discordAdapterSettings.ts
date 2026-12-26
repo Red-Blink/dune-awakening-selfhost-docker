@@ -1,4 +1,5 @@
 import { api, post } from "./client";
+import type { HostedRoleSync } from "./discordHostedBotApi";
 
 export type DiscordBotSettingsState = {
   enabled: boolean;
@@ -55,11 +56,12 @@ export const discordAdapterSettingsApi = {
   // applyDiscordBotEnableRequest() -- see server.js's /enable handler,
   // which only sets `responseBody.token` when `result.tokenMinted`).
   enable: (roleIds: { playerRoleIds: string; moderatorRoleIds: string; adminRoleIds: string; deploymentChoice?: "hosted" | "self-hosted" | null }) =>
-    post<{ token?: string; tokenReplaced?: boolean }>("/api/settings/discord-bot/enable", roleIds),
+    post<{ token?: string; tokenReplaced?: boolean; roleSync?: HostedRoleSync }>("/api/settings/discord-bot/enable", roleIds),
   // Applies immediately (the role IDs are mirrored straight into the running
-  // process, with no container-recreate task), so this just returns ok.
+  // process, with no container-recreate task). roleSync says what became of them at
+  // the hosted bot service; it is left out when they are not sent there.
   updateRoleIds: (roleIds: { playerRoleIds: string; moderatorRoleIds: string; adminRoleIds: string; deploymentChoice?: "hosted" | "self-hosted" | null }) =>
-    post<{ ok: boolean; tokenReplaced?: boolean }>("/api/settings/discord-bot/role-ids", roleIds),
+    post<{ ok: boolean; tokenReplaced?: boolean; roleSync?: HostedRoleSync }>("/api/settings/discord-bot/role-ids", roleIds),
   regenerateToken: () => post<{ ok: boolean; token: string }>("/api/settings/discord-bot/regenerate-token", {}),
   // Does not restart the console: /enable and /role-ids already mirror every
   // setting they touch straight into the running process
