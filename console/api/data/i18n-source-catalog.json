@@ -10082,7 +10082,7 @@
     "Also remove this device from my Tailscale account": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 243,
+        "line": 244,
         "nearby": [
           "Server check complete. A player joining from another network is the final connection test.",
           "Tailscale removed from this server and your account.",
@@ -10628,7 +10628,7 @@
     "Apply and Restart": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 222,
+        "line": 223,
         "nearby": [
           "Sign In With Tailscale",
           "Reconnect",
@@ -10925,7 +10925,7 @@
     "Applying this change restarts running game services and disconnects players on affected maps.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 207,
+        "line": 208,
         "nearby": [
           "Use Tailscale for Dune",
           "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.",
@@ -11005,7 +11005,7 @@
     "Approve this machine in the Tailscale dashboard. This page checks automatically.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 195,
+        "line": 196,
         "nearby": [
           "Open Tailscale Sign-In",
           "Open the link or scan the code on your phone. Keep both private. This page updates after approval.",
@@ -11944,7 +11944,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 230,
+        "line": 231,
         "nearby": [
           "Tailscale IP",
           "Saved Local IP",
@@ -16494,7 +16494,7 @@
     "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 211,
+        "line": 212,
         "nearby": [
           "Invite friends",
           "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
@@ -16528,7 +16528,7 @@
     "Check Connection": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 258,
+        "line": 259,
         "nearby": [
           "Create API Access Token",
           "Checking",
@@ -16630,7 +16630,7 @@
     "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 202,
+        "line": 203,
         "nearby": [
           "Waiting for the Tailscale service to start.",
           "The managed Tailscale service is stopped.",
@@ -19163,7 +19163,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 175,
+        "line": 176,
         "nearby": [
           "Done",
           "Private Network Setup",
@@ -19529,7 +19529,7 @@
     "Connect Tailscale on the server, then check again.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 198,
+        "line": 199,
         "nearby": [
           "Reconnect Tailscale to use this server’s private address again.",
           "Tailscale is installed outside the Console. Manage its connection and access rules on the host.",
@@ -19541,7 +19541,7 @@
     "Connect this server": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 181,
+        "line": 182,
         "nearby": [
           "Private Network Setup",
           "Complete",
@@ -19632,7 +19632,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 155,
+        "line": 156,
         "nearby": [
           "Let friends join your server over a private network without opening router ports.",
           "Installing",
@@ -20645,7 +20645,7 @@
     "Copy Instructions": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 212,
+        "line": 213,
         "nearby": [
           "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.",
           "Instructions Copied",
@@ -21094,7 +21094,7 @@
     "Create API Access Token": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 253,
+        "line": 254,
         "nearby": [
           "Tailscale API Access Token",
           "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.",
@@ -24177,7 +24177,7 @@
     "Different Address": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Not Connected",
           "Using Tailscale",
@@ -24975,7 +24975,7 @@
     "Disconnect": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 260,
+        "line": 261,
         "nearby": [
           "Checking",
           "Check Connection",
@@ -24987,7 +24987,7 @@
     "Disconnect this server from Tailscale? Anyone using this connection will lose access.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 137,
+        "line": 138,
         "nearby": [
           "Remove Both",
           "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.",
@@ -25613,7 +25613,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 169,
+        "line": 170,
         "nearby": [
           "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
           "Remove From Tailscale Account",
@@ -31041,7 +31041,7 @@
     "Game Ports": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 232,
+        "line": 233,
         "nearby": [
           "Stopped",
           "Unverified",
@@ -31053,7 +31053,7 @@
     "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 203,
+        "line": 204,
         "nearby": [
           "The managed Tailscale service is stopped.",
           "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.",
@@ -31097,7 +31097,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Saved Local IP",
           "Automatic",
@@ -31109,7 +31109,7 @@
     "Game servers are still using Tailscale. Wait for the restart to finish, then check the connection.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 268,
+        "line": 269,
         "nearby": [
           "Removing",
           "Switch the game to another address before disconnecting or removing Tailscale."
@@ -32955,7 +32955,7 @@
     "Hide Instructions": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 213,
+        "line": 214,
         "nearby": [
           "Instructions Copied",
           "Copy Instructions",
@@ -33705,7 +33705,7 @@
     "If you signed in, check the Machines page. Only remove a device you can identify as this server.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 164,
+        "line": 165,
         "nearby": [
           "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
           "Tailscale IP",
@@ -34635,7 +34635,7 @@
     "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 136,
+        "line": 137,
         "nearby": [
           "Waiting for Connection",
           "Remove Both",
@@ -34669,7 +34669,7 @@
     "Installing": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 155,
+        "line": 156,
         "nearby": [
           "Tailscale",
           "Let friends join your server over a private network without opening router ports.",
@@ -34819,7 +34819,7 @@
     "Instructions Copied": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 212,
+        "line": 213,
         "nearby": [
           "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
           "Check access rules before sharing. Allow only the game ports listed here. Keep the Console, SSH and database private.",
@@ -34985,7 +34985,7 @@
     "Invite friends": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 209,
+        "line": 210,
         "nearby": [
           "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.",
           "Applying this change restarts running game services and disconnects players on affected maps.",
@@ -36936,7 +36936,7 @@
     "Let friends join your server over a private network without opening router ports.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 152,
+        "line": 153,
         "nearby": [
           "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
           "Tailscale",
@@ -44288,7 +44288,7 @@
     "Not Connected": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Automatic",
           "Game Servers",
@@ -45810,7 +45810,7 @@
     "Only the device at": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 246,
+        "line": 247,
         "nearby": [
           "Tailscale removed from this server and your account.",
           "Also remove this device from my Tailscale account",
@@ -46099,7 +46099,7 @@
     "Open Tailscale Sign-In": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 190,
+        "line": 191,
         "nearby": [
           "Use the account you want to manage this server with. Your password stays with Tailscale.",
           "Scan to sign in to Tailscale",
@@ -46135,7 +46135,7 @@
     "Open the link or scan the code on your phone. Keep both private. This page updates after approval.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 191,
+        "line": 192,
         "nearby": [
           "Scan to sign in to Tailscale",
           "Open Tailscale Sign-In",
@@ -46159,7 +46159,7 @@
     "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 210,
+        "line": 211,
         "nearby": [
           "Applying this change restarts running game services and disconnects players on affected maps.",
           "Invite friends",
@@ -50185,7 +50185,7 @@
     "Private Network Setup": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 172,
+        "line": 173,
         "nearby": [
           "Remove From Tailscale Account",
           "Done",
@@ -51865,7 +51865,7 @@
     "Reconnect": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "Start Tailscale",
           "Sign In With Tailscale",
@@ -51877,7 +51877,7 @@
     "Reconnect Tailscale to use this server’s private address again.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 196,
+        "line": 197,
         "nearby": [
           "Open the link or scan the code on your phone. Keep both private. This page updates after approval.",
           "Approve this machine in the Tailscale dashboard. This page checks automatically.",
@@ -53639,7 +53639,7 @@
     "Remove Both": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 131,
+        "line": 132,
         "nearby": [
           "Starting",
           "Waiting for Connection",
@@ -53685,7 +53685,7 @@
     "Remove From Server and Account": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 263,
+        "line": 264,
         "nearby": [
           "Check Connection",
           "Disconnect",
@@ -53719,7 +53719,7 @@
     "Remove From Tailscale Account": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 167,
+        "line": 168,
         "nearby": [
           "Tailscale IP",
           "If you signed in, check the Machines page. Only remove a device you can identify as this server.",
@@ -53833,7 +53833,7 @@
     "Remove Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 263,
+        "line": 264,
         "nearby": [
           "Disconnect",
           "Remove From Server and Account",
@@ -53845,7 +53845,7 @@
     "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 138,
+        "line": 139,
         "nearby": [
           "Install the Tailscale container on this Linux server? It needs host networking and permission to manage its tunnel and traffic rules. Your game address will stay the same.",
           "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
@@ -53936,7 +53936,7 @@
     "Removing": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 262,
+        "line": 263,
         "nearby": [
           "Remove From Server and Account",
           "Remove Tailscale",
@@ -57712,7 +57712,7 @@
     "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 182,
+        "line": 183,
         "nearby": [
           "Complete",
           "Connect this server",
@@ -58935,7 +58935,7 @@
     "Saved Local IP": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 230,
+        "line": 231,
         "nearby": [
           "Tailscale Dashboard",
           "Tailscale IP",
@@ -59706,7 +59706,7 @@
     "Scan to sign in to Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 189,
+        "line": 190,
         "nearby": [
           "Sign in to Tailscale",
           "Use the account you want to manage this server with. Your password stays with Tailscale.",
@@ -61711,7 +61711,7 @@
     "Server check complete. A player joining from another network is the final connection test.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 237,
+        "line": 238,
         "nearby": [
           "Start With Docker",
           "Enabled",
@@ -62680,7 +62680,7 @@
     "Set Up Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 218,
+        "line": 219,
         "nearby": [
           "Hide Instructions",
           "Show Instructions",
@@ -63211,7 +63211,7 @@
     "Show Instructions": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 213,
+        "line": 214,
         "nearby": [
           "Copy Instructions",
           "Hide Instructions",
@@ -63719,7 +63719,7 @@
     "Sign in to Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 186,
+        "line": 187,
         "nearby": [
           "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.",
           "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.",
@@ -63743,7 +63743,7 @@
     "Sign In With Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 220,
+        "line": 221,
         "nearby": [
           "Set Up Tailscale",
           "Start Tailscale",
@@ -65067,7 +65067,7 @@
     "Start Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 219,
+        "line": 220,
         "nearby": [
           "Show Instructions",
           "Set Up Tailscale",
@@ -65091,7 +65091,7 @@
     "Start With Docker": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 233,
+        "line": 234,
         "nearby": [
           "Unverified",
           "Game Ports",
@@ -65686,7 +65686,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Using Tailscale",
           "Different Address",
@@ -66300,7 +66300,7 @@
     "Switch the game to another address before disconnecting or removing Tailscale.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 267,
+        "line": 268,
         "nearby": [
           "Remove Tailscale",
           "Removing",
@@ -66311,7 +66311,7 @@
     "Switch to Automatic": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 223,
+        "line": 224,
         "nearby": [
           "Reconnect",
           "Apply and Restart",
@@ -66323,7 +66323,7 @@
     "Switch to Local mode and use the Tailscale IP for the server listing and game traffic. All players will need access to this network.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 206,
+        "line": 207,
         "nearby": [
           "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
           "Use Tailscale for Dune",
@@ -66672,7 +66672,7 @@
     "Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 151,
+        "line": 152,
         "nearby": [
           "Disconnect this server from Tailscale? Anyone using this connection will lose access.",
           "Remove Tailscale and its saved sign-in from this server? You can remove the device from your Tailscale account afterwards.",
@@ -66694,7 +66694,7 @@
     "Tailscale API Access Token": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 248,
+        "line": 249,
         "nearby": [
           "will be removed. Friends will need a new invitation.",
           "The Console will use the API token configured on this server.",
@@ -66706,7 +66706,7 @@
     "Tailscale Dashboard": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 224,
+        "line": 225,
         "nearby": [
           "Apply and Restart",
           "Switch to Automatic",
@@ -66729,7 +66729,7 @@
     "Tailscale IP": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 163,
+        "line": 164,
         "nearby": [
           "Tailscale removed from this server.",
           "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.",
@@ -66739,7 +66739,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 229,
+        "line": 230,
         "nearby": [
           "Switch to Automatic",
           "Tailscale Dashboard",
@@ -66751,7 +66751,7 @@
     "Tailscale is installed outside the Console. Manage its connection and access rules on the host.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 197,
+        "line": 198,
         "nearby": [
           "Approve this machine in the Tailscale dashboard. This page checks automatically.",
           "Reconnect Tailscale to use this server’s private address again.",
@@ -66763,7 +66763,7 @@
     "Tailscale removed from this server and your account.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 238,
+        "line": 239,
         "nearby": [
           "Enabled",
           "Server check complete. A player joining from another network is the final connection test.",
@@ -66775,7 +66775,7 @@
     "Tailscale removed from this server.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 160,
+        "line": 161,
         "nearby": [
           "Unavailable",
           "Checking",
@@ -67840,7 +67840,7 @@
     "The Console will use the API token configured on this server.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 247,
+        "line": 248,
         "nearby": [
           "Only the device at",
           "will be removed. Friends will need a new invitation.",
@@ -68348,7 +68348,7 @@
     "The managed Tailscale service is stopped.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 201,
+        "line": 202,
         "nearby": [
           "Waiting for Tailscale to come online with an active IPv4 address.",
           "Waiting for the Tailscale service to start.",
@@ -70205,7 +70205,7 @@
     "To remove it from your account too, find this IP on the Machines page and choose Remove from the device menu.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 162,
+        "line": 163,
         "nearby": [
           "Checking",
           "Tailscale removed from this server.",
@@ -71414,7 +71414,7 @@
       },
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 155,
+        "line": 156,
         "nearby": [
           "Installing",
           "Connecting",
@@ -72374,7 +72374,7 @@
     "Unverified": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Different Address",
           "Stopped",
@@ -73045,7 +73045,7 @@
     "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 252,
+        "line": 253,
         "nearby": [
           "The Console will use the API token configured on this server.",
           "Tailscale API Access Token",
@@ -73187,7 +73187,7 @@
     "Use Tailscale for Dune": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 205,
+        "line": 206,
         "nearby": [
           "Check Linux TUN support and Docker permissions for IPv4 and IPv6 traffic rules.",
           "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
@@ -73199,7 +73199,7 @@
     "Use the account you want to manage this server with. Your password stays with Tailscale.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 187,
+        "line": 188,
         "nearby": [
           "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.",
           "Sign in to Tailscale",
@@ -73369,7 +73369,7 @@
     "Using Tailscale": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Game Servers",
           "Not Connected",
@@ -74396,7 +74396,7 @@
     "Waiting for Tailscale to come online with an active IPv4 address.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 199,
+        "line": 200,
         "nearby": [
           "Tailscale is installed outside the Console. Manage its connection and access rules on the host.",
           "Connect Tailscale on the server, then check again.",
@@ -74420,7 +74420,7 @@
     "Waiting for the Tailscale service to start.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 200,
+        "line": 201,
         "nearby": [
           "Connect Tailscale on the server, then check again.",
           "Waiting for Tailscale to come online with an active IPv4 address.",
@@ -75096,7 +75096,7 @@
     "will be removed. Friends will need a new invitation.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 246,
+        "line": 247,
         "nearby": [
           "Also remove this device from my Tailscale account",
           "Only the device at",
@@ -75516,7 +75516,7 @@
     "You’ll sign in with Tailscale in your browser. You decide when to switch the game over.": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
-        "line": 183,
+        "line": 184,
         "nearby": [
           "Connect this server",
           "Running Dune in a virtual machine? Set up Tailscale here, even if your desktop is already connected. The server gets its own address.",
