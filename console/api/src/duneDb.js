@@ -2132,6 +2132,14 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     .slice(0, 2000);
   const values = [normalizedBannedFlsIds];
   const bannedExpression = `lower(${resolvedFlsId}) = any($1::text[])`;
+  // The status counts below apply these same conditions, so a filter's count
+  // and the list it opens cannot drift apart.
+  const recentCondition = (weeksParameter) => `(${hasOnlineStatus ? "coalesce(ps.online_status::text, '') = 'Online' or " : ""}(
+      nullif(trim(coalesce(${lastSeenSelect}, '')), '') is not null
+      and nullif(trim(coalesce(${lastSeenSelect}, '')), '')::timestamp with time zone
+          >= current_timestamp - ($${weeksParameter}::int * interval '1 week')
+    ))`;
+  const searchCondition = (fuzzyParameter, exactParameter) => `(ps.character_name ilike $${fuzzyParameter} or ${rosterFlsId} ilike $${fuzzyParameter} or a.id::text = $${exactParameter} or a.owner_account_id::text = $${exactParameter})`;
   let where = baseWhere;
   if (hasOnlineStatus) {
     if (status === "online") where += ` and not (${bannedExpression}) and coalesce(ps.online_status::text, '') = 'Online'`;
@@ -2147,19 +2155,14 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
   // permanently occupying the Active Players table.
   if (safeInactiveWeeks !== null && status !== "banned") {
     values.push(safeInactiveWeeks);
-    const inactiveWeeksParameter = values.length;
-    where += ` and (${hasOnlineStatus ? "coalesce(ps.online_status::text, '') = 'Online' or " : ""}(
-      nullif(trim(coalesce(${lastSeenSelect}, '')), '') is not null
-      and nullif(trim(coalesce(${lastSeenSelect}, '')), '')::timestamp with time zone
-          >= current_timestamp - ($${inactiveWeeksParameter}::int * interval '1 week')
-    ))`;
+    where += ` and ${recentCondition(values.length)}`;
   }
   if (q) {
     values.push(`%${q}%`);
     const fuzzySearchParameter = values.length;
     values.push(String(q));
     const exactIdParameter = values.length;
-    where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${rosterFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
+    where += ` and ${searchCondition(fuzzySearchParameter, exactIdParameter)}`;
   }
   if (actorIds) {
     values.push(actorIds);
@@ -2235,11 +2238,20 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       order by dedupe_key, row_priority, online_priority, actor_id desc
     ),
     totals as (
+      ${includeTotals && hasOnlineStatus && where === baseWhere ? `
+      -- A status filter runs before deduplication. Count the controllers in
+      -- each matching set, even if a different pawn wins the All Players row.
+      select count(distinct p.dedupe_key)::int as total_count,
+             count(distinct p.dedupe_key) filter (where not is_banned and actual_online_status = 'Online')::int as online_count,
+             count(distinct p.dedupe_key) filter (where not is_banned and actual_online_status <> 'Online')::int as offline_count,
+             count(distinct p.dedupe_key) filter (where is_banned)::int as banned_count
+      from player_rows p` : `
       select count(*)::int as total_count,
-             count(*) filter (where online_status = 'Online')::int as online_count
-      from deduped_players
+             count(*) filter (where online_status = 'Online')::int as online_count,
+             null::int as offline_count, null::int as banned_count
+      from deduped_players`}
     )
-    select paged.*, totals.total_count, totals.online_count
+    select paged.*, totals.total_count, totals.online_count, totals.offline_count, totals.banned_count
     from totals
     left join lateral (
       select *
@@ -2250,21 +2262,49 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     order by ${pagedOrder}`, values);
 
   let totalsResult = null;
+  let statusCounts;
+  // How many players each status filter would list right now, with the current
+  // search and inactive-player setting. Like the list, Banned ignores the
+  // inactive-player setting.
+  const readStatusCounts = (row) => hasOnlineStatus && row
+    ? { all: Number(row.all_count || 0), online: Number(row.online_count || 0), offline: Number(row.offline_count || 0), banned: Number(row.banned_count || 0) }
+    : undefined;
   if (includeTotals) {
     if (where === baseWhere && result.rows[0] && result.rows[0].actor_id !== null && result.rows[0].actor_id !== undefined) {
       totalsResult = { rows: [{ total_players: Number(result.rows[0].total_count || 0) }] };
+      statusCounts = readStatusCounts({ ...result.rows[0], all_count: result.rows[0].total_count });
     } else {
+      const countValues = [normalizedBannedFlsIds];
+      let recent = "true";
+      let matches = "true";
+      if (safeInactiveWeeks !== null) {
+        countValues.push(safeInactiveWeeks);
+        recent = `coalesce(${recentCondition(countValues.length)}, false)`;
+      }
+      if (q) {
+        countValues.push(`%${q}%`, String(q));
+        matches = `coalesce(${searchCondition(countValues.length - 1, countValues.length)}, false)`;
+      }
       totalsResult = await db.query(`
         with player_rows as (
-          select coalesce(nullif(ps.player_controller_id, 0), nullif(a.owner_account_id, 0), a.id) as dedupe_key
+          select coalesce(nullif(ps.player_controller_id, 0), nullif(a.owner_account_id, 0), a.id) as dedupe_key,
+                 (${bannedExpression}) as is_banned,
+                 ${hasOnlineStatus ? "coalesce(ps.online_status::text, '') = 'Online'" : "false"} as is_online,
+                 ${recent} as is_recent,
+                 ${matches} as is_match
           from dune.actors a
           left join dune.player_state ps on ps.account_id = a.owner_account_id
           left join dune.accounts ac on ac.id = a.owner_account_id
           ${encryptedAccountsJoin}
           where ${baseWhere}
         )
-        select count(distinct dedupe_key)::int as total_players
-        from player_rows`);
+        select count(distinct dedupe_key)::int as total_players,
+               count(distinct dedupe_key) filter (where is_match and is_recent)::int as all_count,
+               count(distinct dedupe_key) filter (where is_match and is_recent and is_online and not is_banned)::int as online_count,
+               count(distinct dedupe_key) filter (where is_match and is_recent and not is_online and not is_banned)::int as offline_count,
+               count(distinct dedupe_key) filter (where is_match and is_banned)::int as banned_count
+        from player_rows`, countValues);
+      statusCounts = readStatusCounts(totalsResult.rows[0]);
     }
   }
 
@@ -2282,9 +2322,10 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       ? Number(result.rows[0]?.online_count ?? 0)
       : undefined,
     totalPlayers: totalsResult ? (totalsResult.rows[0] ? Number(totalsResult.rows[0].total_players) : 0) : undefined,
+    statusCounts: actorIds ? undefined : statusCounts,
     rows: result.rows
       .filter((row) => row.actor_id !== null && row.actor_id !== undefined)
-      .map(({ total_count, online_count, partition_map, dimension_index, ...row }) => ({
+      .map(({ total_count, online_count, offline_count, banned_count, partition_map, dimension_index, ...row }) => ({
         ...row,
         partition_id: Number(row.partition_id || 0),
         partitionMap: String(partition_map || ""),

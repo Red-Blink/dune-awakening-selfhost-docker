@@ -738,7 +738,7 @@ main { padding: 22px; min-width: 0; }
 .action-section p { margin: 0; color: var(--muted); }
 .player-summary { gap: 14px; }
 .summary-hero { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
-.summary-hero-text { display: grid; gap: 6px; min-width: 0; }
+.summary-hero-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .summary-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .summary-hero-actions > button { width: auto; min-height: 34px; padding: 0 14px; }
 .summary-overview { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
@@ -747,7 +747,7 @@ main { padding: 22px; min-width: 0; }
 .summary-identity-dialog { box-sizing: border-box; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .summary-identity-dialog td { overflow-wrap: anywhere; }
 .summary-hero-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.summary-hero-name { font-size: 18px; font-weight: 600; color: var(--text-strong); }
+.summary-hero-name { min-width: 0; font-size: 18px; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
 .summary-hero-sub { display: flex; flex-wrap: wrap; gap: 18px; color: var(--muted); font-size: 13px; }
 .summary-hero-meta { display: inline-flex; align-items: center; gap: 6px; }
 .summary-hero-icon { color: var(--ink-v, #8a7f6d); flex: 0 0 auto; }
@@ -1806,7 +1806,6 @@ body.debug .technical-details { display: block; }
 .player-status-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--success-text); box-shadow: 0 0 0 2px rgba(155, 230, 189, .16); }
 .playerAdmin_container { border: 1px solid var(--tint-aa, rgba(255, 208, 138, .34)); background: var(--tint-o, rgba(13, 15, 17, .72)); border-radius: 8px; padding: 14px; margin: 14px 0 18px; display: grid; gap: 12px; }
 .playerAdmin_header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-.playerAdmin_header h3 { margin: 0; color: var(--title); }
 .playerAdmin_header span, .playerAdmin_container p, .playerAdmin_note { color: var(--muted); }
 .playerAdmin_summaryActions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--tint-a, rgba(214, 185, 140, .14)); padding-top: 12px; }
 .playerAdmin_summaryActions button { width: auto; }
@@ -10269,6 +10268,201 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 }
 @media (prefers-reduced-motion: reduce) {
   .market-group-name > svg, button.market-switch::after { transition: none; }
+}
+
+/* Players: the roster is its own page and a player opens as a full-page dossier with grouped sections. */
+.players-page { display: grid; gap: 16px; }
+.players-page-header { display: grid; gap: 12px; }
+.players-page-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.players-page-heading h2 { margin: 0; }
+.players-page-summary { margin: 0; color: var(--muted); font-size: 13px; }
+.players-online-pill { display: inline-flex; align-items: center; gap: 6px; color: var(--success-text); font-weight: 700; }
+.players-online-pill .player-status-dot { width: 7px; height: 7px; }
+.segmented-control.players-view-tabs { width: 100%; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; justify-content: flex-start; }
+.players-view-tabs .segmented-control-segment { flex: 0 0 auto; border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 10px 16px; color: var(--muted); }
+.players-view-tabs .segmented-control-segment:hover { background: transparent; color: var(--text-strong); }
+.players-view-tabs .segmented-control-segment:has(input:checked) { background: transparent; color: var(--text-strong); border-bottom-color: var(--accent-strong); font-weight: 700; }
+
+
+.players-roster-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.segmented-control.players-status-segments { margin: 0; }
+.players-search-field { position: relative; display: flex; align-items: center; flex: 1 1 280px; min-width: 220px; margin: 0; }
+.players-search-field > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.players-search-field input { width: 100%; padding-left: 36px; padding-right: 40px; }
+.players-search-clear { position: absolute; right: 4px; width: 34px; height: 34px; min-height: 34px; padding: 0; border-color: transparent; background: transparent; }
+.players-roster-toolbar .players-inactive-filter { margin: 0; }
+.players-roster-name { display: grid; gap: 1px; min-width: 0; }
+.players-roster-name strong { color: var(--title); overflow: hidden; text-overflow: ellipsis; }
+.players-roster-fls { color: var(--text-faint); font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 11px; }
+/* The width below which tableLayout.ts turns six columns into cards, so tablets never scroll sideways. */
+.players-roster-table { min-width: 43.5rem; }
+.players-pagination-footer .database-pagination-controls button { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .players-pagination-footer .database-pagination-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .players-pagination-footer .database-page-indicator { align-self: center; }
+  .players-roster-toolbar > :is(.players-inactive-filter, button) { width: 100%; }
+  .players-roster-toolbar .players-inactive-filter select { margin-inline-start: auto; }
+}
+.players-roster-table th[data-column="character_name"] { width: 27%; }
+.players-roster-table th[data-column="map"] { width: 17%; }
+.players-roster-table th[data-column="last_seen"] { width: 22%; }
+.players-roster-table th[data-column="actor_id"] { width: 10%; }
+
+.players-page-dossier .playerAdmin_container { margin: 0; border-color: var(--border); background: transparent; padding: 0; gap: 16px; }
+.playerAdmin_header { border-bottom: 0; padding-bottom: 0; grid-template-columns: auto; }
+.playerAdmin_back { justify-self: start; min-height: 34px; padding: 0 12px; background: transparent; border-color: transparent; color: var(--muted); }
+.playerAdmin_back:hover { color: var(--text-strong); border-color: var(--border-strong); }
+
+/* Player dossier sections: one header per section, the same cards, toolbars and action rows in every section. */
+.playerAdmin_container { container: player-dossier / inline-size; }
+.playerAdmin_dossier { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.playerAdmin_dossierMain { display: grid; gap: 14px; min-width: 0; }
+
+/* No box of its own here, so the bar or sidebar below stays the sticky grid item. */
+.playerAdmin_sectionMenu { display: contents; }
+.playerAdmin_sectionToggle { display: none; }
+
+/* Narrow dossier: the sections sit in one bar above the content, so tables keep their full width. */
+.playerAdmin_tabs.playerAdmin_sideNav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-soft, var(--panel)); box-shadow: 0 8px 18px rgba(0, 0, 0, .28); }
+.playerAdmin_sideNavGroup { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.playerAdmin_sideNavGroup + .playerAdmin_sideNavGroup { padding-left: 8px; border-left: 1px solid var(--border); }
+.playerAdmin_sideNavLabel { padding: 0 6px 0 4px; color: var(--text-faint); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.playerAdmin_sideNav button { position: relative; width: auto; min-height: 36px; justify-content: flex-start; gap: 7px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-subtle, var(--text)); font-weight: 500; white-space: nowrap; }
+.playerAdmin_sideNav button svg { color: var(--muted); }
+.playerAdmin_sideNav button:hover { border-color: transparent; background: rgba(255, 255, 255, .035); color: var(--text-strong); }
+.playerAdmin_sideNav button.active { border-color: var(--tint-aa, rgba(255, 208, 138, .34)); background: var(--tint-i, rgba(198, 139, 74, .16)); color: var(--title); font-weight: 700; }
+.playerAdmin_sideNav button.active svg { color: var(--title); }
+
+/* Wide dossier: a sidebar beside the content. */
+@container player-dossier (min-width: 1240px) {
+  .playerAdmin_dossier { grid-template-columns: 208px minmax(0, 1fr); gap: 18px; }
+  .playerAdmin_tabs.playerAdmin_sideNav { top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px; box-shadow: none; }
+  .playerAdmin_sideNavGroup { display: grid; gap: 2px; }
+  .playerAdmin_sideNavGroup + .playerAdmin_sideNavGroup { margin-top: 10px; padding-left: 0; border-left: 0; }
+  .playerAdmin_sideNavLabel { padding: 4px 10px 4px; }
+  .playerAdmin_sideNav button { width: 100%; }
+  .playerAdmin_sideNav button.active::before { content: ""; position: absolute; inset-inline-start: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--accent-strong); }
+}
+
+.playerAdmin_sectionTop { height: 0; scroll-margin-top: 70px; }
+.playerAdmin_sectionHeader { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(180deg, var(--tint-o, rgba(198, 139, 74, .07)), transparent 85%), var(--panel); }
+.playerAdmin_sectionIcon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--tint-i, rgba(198, 139, 74, .16)); color: var(--title); }
+.playerAdmin_sectionText { display: grid; gap: 2px; min-width: 0; }
+.playerAdmin_sectionGroup { color: var(--text-faint); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.playerAdmin_sectionText h3 { margin: 0; color: var(--text-strong); font-size: 20px; line-height: 1.2; }
+.playerAdmin_container .playerAdmin_sectionText p { margin: 0; color: var(--muted); font-size: 13px; }
+.playerAdmin_sectionAvailability { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.playerAdmin_sectionAvailability::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
+.playerAdmin_sectionAvailability.ready { border-color: rgba(61, 139, 98, .55); background: rgba(61, 139, 98, .14); color: var(--success-text); }
+.playerAdmin_sectionAvailability.blocked { border-color: rgba(169, 121, 50, .6); background: rgba(169, 121, 50, .16); color: #f0c98a; }
+.playerAdmin_sectionAvailability.info { color: var(--muted-warm, var(--muted)); }
+@container player-dossier (max-width: 720px) {
+  .playerAdmin_sectionHeader { grid-template-columns: auto minmax(0, 1fr); }
+  .playerAdmin_sectionAvailability { grid-column: 1 / -1; justify-self: start; white-space: normal; }
+}
+
+/* Cards: the same frame, title and spacing for every block inside a section. */
+.playerAdmin_dossierMain .playerAdmin_content { gap: 14px; }
+.playerAdmin_dossierMain .playerAdmin_box,
+.playerAdmin_dossierMain .playerAdmin_toggle,
+.playerAdmin_dossierMain .player-bases-panel,
+.playerAdmin_dossierMain .player-vehicles-panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.playerAdmin_dossierMain .playerAdmin_box { padding: 18px; gap: 14px; }
+.playerAdmin_dossierMain .playerAdmin_box h4,
+.playerAdmin_dossierMain .player-bases-panel .panel-title h2,
+.playerAdmin_dossierMain .player-vehicles-panel .panel-title h2 { color: var(--text-strong); font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+.playerAdmin_dossierMain .playerAdmin_section h5 { color: var(--title); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.playerAdmin_dossierMain .playerAdmin_section + .playerAdmin_section { padding-top: 14px; border-top: 1px solid var(--border); }
+
+/* Notes read as help text, not as warnings in italics. */
+.playerAdmin_dossierMain .playerAdmin_box > p,
+.playerAdmin_dossierMain .playerAdmin_boxHeaderLine > p,
+.playerAdmin_dossierMain .playerAdmin_repairLabel em,
+.playerAdmin_dossierMain .playerAdmin_actionLabel em,
+.playerAdmin_dossierMain .playerAdmin_actionLabel small,
+.playerAdmin_dossierMain .playerAdmin_quickRewardsSection > p,
+.playerAdmin_dossierMain .playerAdmin_section > p { font-style: normal; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.playerAdmin_dossierMain .playerAdmin_repairLabel em,
+.playerAdmin_dossierMain .playerAdmin_actionLabel em,
+.playerAdmin_dossierMain .playerAdmin_actionLabel small { font-size: 12px; font-weight: 500; }
+
+/* Collapsible cards: a real header bar with the chevron on the right. */
+.playerAdmin_dossierMain .playerAdmin_toggle { padding: 0; gap: 0; }
+.playerAdmin_dossierMain .playerAdmin_toggleHeader { min-height: 52px; padding: 0 18px; flex-direction: row-reverse; justify-content: space-between; border-radius: 12px; background: transparent; color: var(--text-strong); font-size: 15px; }
+.playerAdmin_dossierMain .playerAdmin_toggleHeader:hover { background: rgba(255, 255, 255, .025); }
+.playerAdmin_dossierMain .playerAdmin_toggleHeader svg { color: var(--muted); }
+.playerAdmin_dossierMain .playerAdmin_toggle.open > .playerAdmin_toggleHeader { border-radius: 12px 12px 0 0; }
+.playerAdmin_dossierMain .playerAdmin_toggleBody { padding: 16px 18px 18px; gap: 14px; }
+
+/* Toolbars: filter field grows, counts and reload sit at the end. */
+.playerAdmin_dossierMain .playerAdmin_filterRow { gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-soft, rgba(0, 0, 0, .12)); }
+.playerAdmin_dossierMain .playerAdmin_filterRow input:not([type="checkbox"]),
+.playerAdmin_dossierMain .playerAdmin_filterTextInput { flex: 1 1 260px; max-width: none; }
+.playerAdmin_dossierMain .playerAdmin_filterRow .playerAdmin_note { margin-left: auto; color: var(--muted-warm, var(--muted)); font-size: 13px; font-weight: 600; }
+
+/* Action rows: label and help on the left, controls, then the button, on one grid line. */
+.playerAdmin_dossierMain .playerAdmin_repairRow { grid-template-columns: minmax(200px, 1fr) minmax(0, auto) auto; padding: 12px 0; }
+.playerAdmin_dossierMain .playerAdmin_repairRow + .playerAdmin_repairRow { padding-top: 12px; }
+.playerAdmin_dossierMain .playerAdmin_actionRow { padding: 10px 0; }
+.playerAdmin_dossierMain .playerAdmin_actionRow + .playerAdmin_actionRow,
+.playerAdmin_dossierMain .playerAdmin_actionGroup > .playerAdmin_actionRow + .playerAdmin_actionRow { border-top: 1px solid var(--tint-a, rgba(214, 185, 140, .1)); }
+.playerAdmin_dossierMain .playerAdmin_quickButtonRow { padding-bottom: 4px; }
+.playerAdmin_dossierMain .playerAdmin_quickRewardsSection .playerAdmin_actionLabel em { white-space: normal; overflow-wrap: anywhere; }
+.playerAdmin_dossierMain .playerAdmin_teleportModeRow button { overflow-wrap: anywhere; hyphens: auto; }
+
+/* Tables inside a section: quiet header, more air in rows. */
+.playerAdmin_dossierMain .table-wrap { border-radius: 10px; }
+.playerAdmin_dossierMain .data-table:not([data-layout="cards"]):not([data-layout="narrow"]) thead th { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.playerAdmin_dossierMain .data-table:not([data-layout="cards"]):not([data-layout="narrow"]) tbody td { padding-top: 11px; padding-bottom: 11px; }
+
+/* Danger Zone: red frame and equal buttons. */
+.playerAdmin_dossierMain .playerAdmin_dangerSection { border: 1px solid var(--danger-strong, #8d3434); border-radius: 12px; padding: 16px; background: linear-gradient(180deg, rgba(167, 73, 73, .12), transparent 75%); }
+.playerAdmin_dossierMain .playerAdmin_dangerSection h5 { color: var(--danger-text, #ffb4a8); }
+.playerAdmin_dossierMain .playerAdmin_dangerSection .playerAdmin_buttonRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.playerAdmin_dossierMain .playerAdmin_dangerSection .playerAdmin_buttonRow > button { width: 100%; }
+.playerAdmin_dossierMain .playerAdmin_dangerSection .playerAdmin_buttonRow > .inline-action-result-wrap { grid-column: 1 / -1; }
+.playerAdmin_dossierMain :is(p, em, small, .playerAdmin_note) { font-style: normal; }
+/* Skill cards: room for whole words; the combat toolbar sits right once its title is hidden. */
+.playerAdmin_dossierMain .playerAdmin_cardGrid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.playerAdmin_dossierMain .playerAdmin_skillCardTitle strong { overflow-wrap: break-word; word-break: normal; hyphens: auto; }
+.playerAdmin_dossierMain .playerAdmin_card { border-radius: 10px; padding: 14px; }
+.playerAdmin_dossierMain .combat-panel .combat-heading { justify-content: flex-end; }
+/* A wrapped sticky bar can cover the selected section on tablets and short screens.
+   Use a disclosure whenever the sidebar will not fit. */
+@container player-dossier (width < 1240px) {
+  .playerAdmin_dossier { display: flex; flex-direction: column; align-items: stretch; }
+  .playerAdmin_sectionMenu { position: sticky; top: 8px; z-index: 6; display: block; min-width: 0; }
+  @media (max-width: 900px) and (height > 480px) {
+    .playerAdmin_sectionMenu { top: 77px; }
+  }
+  .playerAdmin_sectionTop { scroll-margin-top: 56px; }
+  .playerAdmin_sectionToggle { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 52px; padding: 6px 14px; border-radius: 12px; background: var(--panel); box-shadow: 0 8px 18px rgba(0, 0, 0, .28); text-align: left; }
+  .playerAdmin_sectionToggle > svg:first-child { color: var(--title); }
+  .playerAdmin_sectionToggleText { display: grid; flex: 1 1 auto; min-width: 0; color: var(--text-strong); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .playerAdmin_sectionToggleText small { color: var(--text-faint); font-size: 11px; font-weight: 600; }
+  .playerAdmin_tabs.playerAdmin_sideNav { display: none; }
+  .playerAdmin_tabs.playerAdmin_sideNav.open { position: static; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: calc(100dvh - 156px); margin-top: 8px; padding: 12px; overflow-y: auto; }
+  .playerAdmin_tabs.playerAdmin_sideNav > .playerAdmin_sideNavGroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 6px; padding-left: 0; border-left: 0; }
+  .playerAdmin_sideNavLabel { grid-column: 1 / -1; padding: 0 2px; }
+  .playerAdmin_tabs.playerAdmin_sideNav button { flex-direction: row; width: 100%; min-width: 0; min-height: 44px; border-color: var(--border); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+}
+@container player-dossier (max-width: 320px) {
+  .playerAdmin_dossierMain .playerAdmin_box { padding-inline: 12px; }
+  .playerAdmin_dossierMain .playerAdmin_box h4 { font-size: 14px; letter-spacing: normal; }
+}
+@container player-dossier (max-width: 720px) {
+  .playerAdmin_dossierMain .summary-faction-metrics > span { white-space: normal; }
+  .playerAdmin_dossierMain :is(.playerAdmin_buttonRow, .playerAdmin_actionRow, .playerAdmin_coordinateInputs) > button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  /* Actions sit below their description, at full width. */
+  .playerAdmin_dossierMain .playerAdmin_repairRow { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .playerAdmin_dossierMain .playerAdmin_repairRow > button { width: 100%; justify-self: stretch; }
+  .playerAdmin_dossierMain .playerAdmin_factionControls { display: flex; flex-wrap: wrap; width: 100%; }
+  .playerAdmin_dossierMain .playerAdmin_factionControls > * { flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .playerAdmin_dossierMain .playerAdmin_factionField { flex-wrap: wrap; }
+  .playerAdmin_dossierMain .playerAdmin_factionField select { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; }
 }
 
 /* Updates page: two version cards, the automatic update flow and its settings. */

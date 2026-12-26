@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as MapIcon, Microscope, Minus, Palette, Plus, ScrollText, ShieldCheck, Star, UserRound } from "lucide-react";
+import { ArrowLeft, Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as MapIcon, Microscope, Minus, Palette, Plus, ScrollText, ShieldCheck, Star, UserRound } from "lucide-react";
 import { adminApi } from "../../api/admin";
 import { playersApi, type CharacterRecoveryInspection } from "../../api/players";
 import type { Task } from "../../api/setup";
@@ -103,25 +103,49 @@ function playerAdmin_effectiveGrade(value: unknown, item?: { itemId?: string; id
   return Math.max(catalogItemMinimumGrade(item), normalizeItemGrade(value));
 }
 
+const PLAYER_ADMIN_TABS = [
+  { label: "Character", icon: UserRound, group: "Character", description: "Give rewards and items, and look through the inventory.", needs: "mixed" as const },
+  { label: "Combat", icon: ShieldCheck, group: "Activity", description: "PvP kills and deaths recorded for this character.", needs: "read" as const },
+  { label: "Crafting", icon: Hammer, group: "Progression", description: "Unlock or check crafting schematics.", needs: "offline" as const },
+  { label: "Research", icon: Microscope, group: "Progression", description: "Unlock research entries and the build recipes they add.", needs: "offline" as const },
+  { label: "Building Sets", icon: Building2, group: "Possessions", description: "Deliver building set patents to the character.", needs: undefined },
+  { label: "Customizations", icon: Palette, group: "Possessions", description: "Unlock cosmetic customizations directly.", needs: "mixed" as const },
+  { label: "Skills", icon: Brain, group: "Progression", description: "Skill points and the skill trees of every school.", needs: "mixed" as const },
+  { label: "Specialization", icon: Star, group: "Progression", description: "XP, levels and keystones of the five specialization tracks.", needs: "offline" as const },
+  { label: "Journey", icon: MapIcon, group: "Progression", description: "Story, contracts, codex and tutorial progress.", needs: "offline" as const },
+  { label: "Blueprints", icon: ScrollText, group: "Possessions", description: "Blueprints saved by this character.", needs: undefined },
+  { label: "Bases", icon: House, group: "Possessions", description: "Bases this character owns or shares, and their backups.", needs: undefined },
+  { label: "Vehicles", icon: Car, group: "Possessions", description: "Vehicles this character owns or shares.", needs: undefined },
+  { label: "Admin", icon: ShieldCheck, group: "Admin", description: "Faction, repairs, movement and high-impact actions.", needs: "mixed" as const }
+];
+// The sidebar shows the sections in these groups, in this order.
+const PLAYER_ADMIN_TAB_GROUPS = ["Character", "Progression", "Possessions", "Activity", "Admin"].map((group) => ({
+  group,
+  tabs: PLAYER_ADMIN_TABS.filter((tab) => tab.group === group)
+}));
+
 export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId, playerName, initialTab, onError, onRefresh, onClose, confirmAction, waitForTask, formatMutationResult, restartGate }: { detail: Record<string, unknown> | null; fallback: Record<string, unknown>; dbPlayerId: string; actionPlayerId: string; playerName: string; initialTab?: "Combat"; onError: (text: string) => void; onRefresh: () => void; onClose: () => void; confirmAction: ConfirmAction; waitForTask: (task: Task) => Promise<Task>; formatMutationResult: (result: unknown) => string; restartGate: RestartGate }) {
-  const playerAdmin_tabs = [
-    { label: "Character", icon: UserRound },
-    { label: "Combat", icon: ShieldCheck },
-    { label: "Crafting", icon: Hammer },
-    { label: "Research", icon: Microscope },
-    { label: "Building Sets", icon: Building2 },
-    { label: "Customizations", icon: Palette },
-    { label: "Skills", icon: Brain },
-    { label: "Specialization", icon: Star },
-    { label: "Journey", icon: MapIcon },
-    { label: "Blueprints", icon: ScrollText },
-    { label: "Bases", icon: House },
-    { label: "Vehicles", icon: Car },
-    { label: "Admin", icon: ShieldCheck }
-  ];
   const [playerAdmin_activeTab, playerAdmin_setActiveTab] = useState<string>(initialTab ?? "Character");
+  const playerAdmin_activeSection = PLAYER_ADMIN_TABS.find((tab) => tab.label === playerAdmin_activeTab);
   const [playerAdmin_teleportFocusKey, playerAdmin_setTeleportFocusKey] = useState(0);
   const playerAdmin_teleportRef = useRef<HTMLDivElement>(null);
+  // The summary above the sections is tall, so choosing a section in the
+  // sidebar brings that section's top into view.
+  const playerAdmin_sectionTopRef = useRef<HTMLDivElement>(null);
+  function playerAdmin_openSection(label: string) {
+    playerAdmin_setActiveTab(label);
+    window.requestAnimationFrame(() => playerAdmin_sectionTopRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  }
+  // Phones collapse the sections behind one button, see .playerAdmin_sectionToggle.
+  const [playerAdmin_sectionMenuOpen, playerAdmin_setSectionMenuOpen] = useState(false);
+  const playerAdmin_sectionToggleRef = useRef<HTMLButtonElement>(null);
+  function playerAdmin_closeSectionMenu() {
+    if (!playerAdmin_sectionMenuOpen) return;
+    playerAdmin_setSectionMenuOpen(false);
+    // The focused section button is about to be hidden with the menu.
+    playerAdmin_sectionToggleRef.current?.focus({ preventScroll: true });
+  }
+  const PlayerAdmin_activeSectionIcon = playerAdmin_activeSection?.icon;
   const playerAdmin_teleportScrollPending = useRef(false);
   useEffect(() => {
     if (!playerAdmin_teleportScrollPending.current || playerAdmin_activeTab !== "Admin") return undefined;
@@ -1509,12 +1533,26 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
 
   return (
     <section className="playerAdmin_container" aria-label="Player admin layout">
-      <div className="playerAdmin_header"><h3>Player Summary</h3><button onClick={onClose}>Close</button></div>
+      <div className="playerAdmin_header"><button type="button" className="playerAdmin_back" onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /><span>Players</span></button></div>
+      <div className="playerAdmin_dossier">
+      <div className="playerAdmin_sectionMenu" onKeyDown={(event) => { if (event.key === "Escape") playerAdmin_closeSectionMenu(); }}>
+      <button ref={playerAdmin_sectionToggleRef} type="button" className="playerAdmin_sectionToggle" aria-expanded={playerAdmin_sectionMenuOpen} aria-controls="player-admin-sections" onClick={() => playerAdmin_setSectionMenuOpen((current) => !current)}>
+        {PlayerAdmin_activeSectionIcon && <PlayerAdmin_activeSectionIcon size={18} aria-hidden="true" />}
+        <span className="playerAdmin_sectionToggleText"><small>Section</small> <span>{playerAdmin_activeTab}</span></span>
+        {playerAdmin_sectionMenuOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+      </button>
+      <nav id="player-admin-sections" className={`playerAdmin_tabs playerAdmin_sideNav${playerAdmin_sectionMenuOpen ? " open" : ""}`} role="group" aria-label="Player admin sections">{PLAYER_ADMIN_TAB_GROUPS.map(({ group, tabs }) => <div className="playerAdmin_sideNavGroup" key={group}>
+        <span className="playerAdmin_sideNavLabel" aria-hidden="true">{group}</span>
+        {tabs.map((playerAdmin_tab) => {
+          const TabIcon = playerAdmin_tab.icon;
+          return <button key={playerAdmin_tab.label} aria-pressed={playerAdmin_activeTab === playerAdmin_tab.label} className={playerAdmin_activeTab === playerAdmin_tab.label ? "active" : ""} onClick={() => { playerAdmin_closeSectionMenu(); playerAdmin_openSection(playerAdmin_tab.label); }}><TabIcon size={17} aria-hidden="true" /><span>{playerAdmin_tab.label}</span></button>;
+        })}
+      </div>)}</nav>
+      </div>
+      <div className="playerAdmin_dossierMain">
       <PlayerSummary detail={detail} fallback={fallback} dbPlayerId={dbPlayerId} refreshKey={playerAdmin_summaryRefreshKey} onRepairFactionReputation={playerAdmin_repairFactionReputation} factionRepairDisabled={!dbPlayerId || playerAdmin_isOnline} factionRepairResult={playerAdmin_actionResult?.key === "repairFactionReputation" ? playerAdmin_actionResult : null} actions={playerAdmin_summaryActions} />
-      <div className="playerAdmin_tabs" role="group" aria-label="Player admin sections">{playerAdmin_tabs.map((playerAdmin_tab) => {
-        const TabIcon = playerAdmin_tab.icon;
-        return <button key={playerAdmin_tab.label} aria-pressed={playerAdmin_activeTab === playerAdmin_tab.label} className={playerAdmin_activeTab === playerAdmin_tab.label ? "active" : ""} onClick={() => playerAdmin_setActiveTab(playerAdmin_tab.label)}><TabIcon size={17} aria-hidden="true" /><span>{playerAdmin_tab.label}</span></button>;
-      })}</div>
+      <div ref={playerAdmin_sectionTopRef} className="playerAdmin_sectionTop" aria-hidden="true" />
+      {playerAdmin_activeSection && <PlayerSectionHeader section={playerAdmin_activeSection} status={playerStatus} />}
       {playerAdmin_activeTab === "Character" && <div className="playerAdmin_content">
         {playerAdmin_toggleBox("quick_rewards", "Quick Rewards", <div className="playerAdmin_section playerAdmin_quickRewardsSection">
           <div className="playerAdmin_quickButtonRow">
@@ -1677,8 +1715,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         </div>
       )}
       {playerAdmin_activeTab === "Journey" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Journey Browser</h4><div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine"><p>Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.</p><div className="playerAdmin_filterToolsRow"><input className="playerAdmin_filterTextInput" value={playerAdmin_journeyFilter} onChange={(event) => playerAdmin_setJourneyFilter(event.target.value)} placeholder="Filter by name, ID, status, or dependency" aria-label="Filter Journey Browser" />{playerAdmin_journeyFilter && <button type="button" onClick={() => playerAdmin_setJourneyFilter("")}>Clear</button>}<span className="playerAdmin_note">{playerAdmin_journeyFilterTerms.length ? `${playerAdmin_filteredJourneyEntryCount} of ${playerAdmin_journeyEntryCount}` : playerAdmin_journeyEntryCount} Journey Entr{(playerAdmin_journeyFilterTerms.length ? playerAdmin_filteredJourneyEntryCount : playerAdmin_journeyEntryCount) === 1 ? "y" : "ies"} Detected</span></div></div>{playerAdmin_journeyError && <p className="playerAdmin_note danger">{playerAdmin_journeyError}</p>}<PlayerCategoryIconRail options={playerAdmin_journeyRailOptions} value={playerAdmin_journeyCategory} onChange={(category) => { playerAdmin_setJourneyCategory(category); if (category) playerAdmin_setOpenToggles((current) => ({ ...current, [`journey_${category}`]: true })); }} />{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "story") && playerAdmin_toggleBox("journey_story", `Story (${playerAdmin_filteredJourneyRows.story.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.story.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.story, playerAdmin_journeyFilterTerms.length ? "No story entries match this filter." : "No story entries were found.", playerAdmin_journeySortStory, playerAdmin_journeyResizeStory))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "contract") && playerAdmin_toggleBox("journey_contract", `Contracts (${playerAdmin_filteredJourneyRows.contract.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.contract.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.contract, playerAdmin_journeyFilterTerms.length ? "No contract entries match this filter." : "No contract entries were found.", playerAdmin_journeySortContract, playerAdmin_journeyResizeContract))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "codex") && playerAdmin_toggleBox("journey_codex", `Codex (${playerAdmin_filteredJourneyRows.codex.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.codex.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.codex, playerAdmin_journeyFilterTerms.length ? "No codex entries match this filter." : "No codex entries were found.", playerAdmin_journeySortCodex, playerAdmin_journeyResizeCodex))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "tutorial") && playerAdmin_toggleBox("journey_tutorial", `Tutorial (${playerAdmin_filteredJourneyRows.tutorial.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.tutorial.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.tutorial, playerAdmin_journeyFilterTerms.length ? "No tutorial entries match this filter." : "No tutorial entries were found.", playerAdmin_journeySortTutorial, playerAdmin_journeyResizeTutorial))}</section></div>}
-      {playerAdmin_activeTab === "Combat" && <div className="playerAdmin_content"><section className="playerAdmin_box">{Number(playerAdmin_profile.player_controller_id) > 0 ? <CombatPanel controllerId={String(playerAdmin_profile.player_controller_id)} playerName={playerName} /> : <p className="empty">Combat history is not available for this character.</p>}</section></div>}
-      {playerAdmin_activeTab === "Blueprints" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Blueprints</h4><BlueprintsPanel dbPlayerId={dbPlayerId} playerName={playerName} onError={onError} confirmAction={confirmAction} /></section></div>}
+      {playerAdmin_activeTab === "Combat" && <div className="playerAdmin_content"><section className="playerAdmin_box">{Number(playerAdmin_profile.player_controller_id) > 0 ? <CombatPanel controllerId={String(playerAdmin_profile.player_controller_id)} playerName={playerName} hideTitle /> : <p className="empty">Combat history is not available for this character.</p>}</section></div>}
+      {playerAdmin_activeTab === "Blueprints" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4 className="sr-only">Blueprints</h4><BlueprintsPanel dbPlayerId={dbPlayerId} playerName={playerName} onError={onError} confirmAction={confirmAction} /></section></div>}
       {playerAdmin_activeTab === "Bases" && <div className="playerAdmin_content"><Suspense fallback={<section className="playerAdmin_box"><div className="loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Bases</strong></div></section>}><PlayerBasesPanel key={dbPlayerId} playerId={dbPlayerId} playerName={playerName} embedded onError={onError} confirmAction={confirmAction} restartGate={restartGate} formatMutationResult={formatMutationResult} /></Suspense>{/* Picked-up bases sit with the player's bases rather than in a 13th tab. */}<BaseBackupsView key={`backups-${dbPlayerId}`} playerId={dbPlayerId} playerName={playerName} playerOnline={playerAdmin_isOnline} embedded onError={onError} confirmAction={confirmAction} /></div>}
       {playerAdmin_activeTab === "Vehicles" && <PlayerVehiclesTab playerId={dbPlayerId} playerName={playerName} confirmAction={confirmAction} />}
       {playerAdmin_activeTab === "Admin" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Player Admin Actions</h4><p>Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.</p><PlayerFactionAssignment playerId={dbPlayerId} playerName={playerName} currentFaction={String(playerAdmin_profile.faction || "Neutral")} guild={playerAdmin_profile.guild} supported={playerAdmin_capabilities.assignFaction === true} confirmAction={confirmAction} onRefresh={() => { onRefresh(); playerAdmin_setSummaryRefreshKey((current) => current + 1); }} onActionLog={(actionType, target, amount, notes) => playerAdmin_addLog(actionType, target, amount, notes)} /><div className="playerAdmin_section playerAdmin_repairSection"><h5>Repair</h5><div className="playerAdmin_repairRow playerAdmin_characterRecoveryRow"><span className="playerAdmin_repairLabel"><span>Recover Deleted Character</span><em>{playerAdmin_isOnline ? "The player must be offline." : playerAdmin_characterRecoveryLoading ? "Checking deleted character history..." : playerAdmin_characterRecoveryError || (playerAdmin_characterRecovery?.candidates.some((candidate) => candidate.recoverable) ? "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included." : "No recoverable deleted character was detected.")}</em></span><span className="playerAdmin_characterRecoveryControls">{playerAdmin_characterRecovery?.candidates.some((candidate) => candidate.recoverable) && <select aria-label="Deleted character to recover" value={playerAdmin_recoveryCandidateId} onChange={(event) => playerAdmin_setRecoveryCandidateId(event.target.value)}>{playerAdmin_characterRecovery.candidates.filter((candidate) => candidate.recoverable).map((candidate) => <option key={candidate.characterStateId} value={candidate.characterStateId}>{candidate.characterName} · {candidate.itemCount} Items · {candidate.deletedAt ? new Date(candidate.deletedAt).toLocaleString() : "Unknown Date"}</option>)}</select>}<button disabled={!dbPlayerId || playerAdmin_isOnline || playerAdmin_characterRecoveryLoading || !playerAdmin_recoveryCandidateId || playerAdmin_actionResult?.pending} onClick={() => void playerAdmin_recoverDeletedCharacter()}>Recover Character</button></span><InlineActionResult result={playerAdmin_actionResult} resultKey="recoverDeletedCharacter" /></div><div className="playerAdmin_repairRow"><span className="playerAdmin_repairLabel"><span>Repair Faction</span><em>{playerAdmin_isOnline ? "The player must be offline." : "Restores earned story progression and synchronizes reputation. Relog required."}</em></span><button disabled={!dbPlayerId || playerAdmin_isOnline || playerAdmin_actionResult?.pending} onClick={() => void playerAdmin_repairFactionReputation()}>Repair Faction</button><InlineActionResult result={playerAdmin_actionResult} resultKey="repairFactionReputation" /></div>
@@ -1778,10 +1816,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         }))) return;
         void playerAdmin_runAction("adminBan", `Banning ${playerName}`, async () => { const result = await playersApi.ban(dbPlayerId); onRefresh(); return result; }, `${playerName} was permanently banned.`, { actionType: "Ban Player", target: playerName, amount: "Permanent" }, "danger");
       }}>{playerAdmin_isBanned ? "Unban Player" : "Ban Player"}</button><button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
-        if (!(await confirmAction(`Wipe ${playerName}'s inventory?`))) return;
+        if (!(await confirmAction(`Wipe ${playerName}'s inventory? The game empties the character's inventory. This cannot be undone.`, { title: "Wipe Inventory", confirmLabel: "Wipe Inventory", danger: true, details: [{ label: "Player", value: playerName, tone: "accent" }, { label: "Command", value: "CleanPlayerInventory", tone: "danger" }] }))) return;
         void playerAdmin_runAction("adminWipe", `Wiping ${playerName}'s inventory`, () => playerAdmin_runTask(() => playersApi.cleanInventory(actionPlayerId, "CLEAN INVENTORY")), `${playerName}'s inventory was wiped.`, { actionType: "Wipe Inventory", target: playerName, amount: "1" }, "danger");
       }}>Wipe Inventory</button><button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
-        if (!(await confirmAction(`Reset ${playerName}'s progression?`))) return;
+        if (!(await confirmAction(`Reset ${playerName}'s progression? This runs the game's progression reset for the character and cannot be undone.`, { title: "Reset Progression", confirmLabel: "Reset Progression", danger: true, details: [{ label: "Player", value: playerName, tone: "accent" }, { label: "Command", value: "ResetProgression", tone: "danger" }] }))) return;
         void playerAdmin_runAction("adminReset", `Resetting ${playerName}'s progression`, () => playerAdmin_runTask(() => playersApi.resetProgression(actionPlayerId, "RESET PROGRESSION")), `${playerName}'s progression was reset.`, { actionType: "Reset Progression", target: playerName, amount: "1" }, "danger");
       }}>Reset Progression</button><InlineActionResult result={playerAdmin_actionResult} resultKey="repairLoginQueue" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminKick" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminBan" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminUnban" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminWipe" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminReset" /></div></div></section><section className="playerAdmin_box"><h4>Movement / Vehicles</h4><div ref={playerAdmin_teleportRef} className="playerAdmin_teleportAnchor"><PlayerTeleportControls playerId={dbPlayerId} playerName={playerName} isOnline={playerAdmin_isOnline} confirmAction={confirmAction} onRefresh={onRefresh} onActionLog={playerAdmin_addLog} /></div><div className="playerAdmin_actionRow playerAdmin_spawnVehicleRow"><span>Spawn Vehicle</span><select value={playerAdmin_vehicleId} onChange={(event) => { const nextVehicle = event.target.value; playerAdmin_setVehicleId(nextVehicle); playerAdmin_setVehicleTemplate([...(playerAdmin_vehicleCatalog[nextVehicle] || [])].sort((a, b) => friendlyVehicleTemplateName(a).localeCompare(friendlyVehicleTemplateName(b)))[0] || ""); }}>{playerAdmin_vehicleIds.length === 0 && <option value="">Manual Vehicle ID</option>}{playerAdmin_vehicleIds.map((id) => <option key={id} value={id}>{friendlyVehicleName(id)}</option>)}</select><select value={playerAdmin_vehicleTemplate} onChange={(event) => playerAdmin_setVehicleTemplate(event.target.value)}>{playerAdmin_selectedTemplates.length === 0 && <option value="">Manual Template</option>}{playerAdmin_selectedTemplates.map((template) => <option key={template} value={template}>{friendlyVehicleTemplateName(template)}</option>)}</select><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
         const knownTemplates = Object.values(playerAdmin_vehicleCatalog).flat();
@@ -1796,6 +1834,35 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         if (!(await confirmAction(`Spawn ${vehicleLabel} / ${templateLabel} ${spawnDistance} in front of ${playerName}?`))) return;
         void playerAdmin_runAction("adminVehicle", `Spawning ${vehicleLabel} for ${playerName}`, () => playerAdmin_runTask(() => playersApi.spawnVehicle(actionPlayerId, { vehicleId: playerAdmin_vehicleId, template: playerAdmin_vehicleTemplate, offset: spawnOffset })), `${vehicleLabel} (${templateLabel}) was spawned ${spawnDistance} in front of ${playerName}.`, { actionType: "Spawn Vehicle", target: playerName, amount: vehicleLabel });
       }}>Spawn</button><InlineActionResult result={playerAdmin_actionResult} resultKey="adminVehicle" /></div><details className="technical-details"><summary>Advanced manual override</summary><div className="actions-grid"><label>Manual Vehicle ID<input value={playerAdmin_vehicleId} onChange={(event) => playerAdmin_setVehicleId(event.target.value)} placeholder="Sandbike" /></label><label>Manual Template<input value={playerAdmin_vehicleTemplate} onChange={(event) => playerAdmin_setVehicleTemplate(event.target.value)} placeholder="T1_ExtraSeat" /></label></div></details></section>{playerAdmin_toggleBox("admin_log", "Admin Action Log", <div className="playerAdmin_logSection">{playerAdmin_adminLog.length > 0 && <div className="action-row admin-history-actions"><button onClick={() => playerAdmin_setAdminLog([])}>Clear</button></div>}{playerAdmin_adminLog.length ? playerAdmin_table(["Date / Time", "Admin", "Action Type", "Target", "Amount", "Notes"], playerAdmin_adminLog) : <p>No admin actions have been recorded in this layout yet.</p>}</div>)}</div>}
+      </div>
+      </div>
     </section>
   );
+}
+
+type PlayerSectionNeeds = "online" | "offline" | "mixed" | "read";
+
+// What a section needs from the player, said once at the top instead of under every control.
+function playerSectionAvailability(needs: PlayerSectionNeeds | undefined, status: string): { tone: "ready" | "blocked" | "info"; text: string } | null {
+  if (needs === "read") return { tone: "info", text: "Read Only" };
+  if (needs && status !== "online" && status !== "offline") return { tone: "info", text: "Status Unknown" };
+  const isOnline = status === "online";
+  if (needs === "offline") return isOnline ? { tone: "blocked", text: "Player Must Log Out First" } : { tone: "ready", text: "Player Is Offline · Changes Allowed" };
+  if (needs === "online") return isOnline ? { tone: "ready", text: "Player Is Online · Changes Allowed" } : { tone: "blocked", text: "Player Must Be Online" };
+  if (needs === "mixed") return { tone: "info", text: isOnline ? "Player Is Online · Offline Actions Are Locked" : "Player Is Offline · Live Actions Are Locked" };
+  return null;
+}
+
+function PlayerSectionHeader({ section, status }: { section: { label: string; icon: typeof UserRound; group: string; description: string; needs?: PlayerSectionNeeds }; status: string }) {
+  const Icon = section.icon;
+  const availability = playerSectionAvailability(section.needs, status);
+  return <header className="playerAdmin_sectionHeader">
+    <span className="playerAdmin_sectionIcon" aria-hidden="true"><Icon size={20} /></span>
+    <div className="playerAdmin_sectionText">
+      <span className="playerAdmin_sectionGroup">{section.group}</span>
+      <h3>{section.label}</h3>
+      <p>{section.description}</p>
+    </div>
+    {availability && <span className={`playerAdmin_sectionAvailability ${availability.tone}`} role="status">{availability.text}</span>}
+  </header>;
 }
