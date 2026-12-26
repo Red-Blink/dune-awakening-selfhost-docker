@@ -200,8 +200,8 @@ test("a read ends after its overall limit, however many keys there are", async (
     await connected();
     for (let count = 0; count < 3; count += 1) await mint();
     registerAtService(Buffer.alloc(32, 7).toString("base64url"));
-    service.fault("registration", "delay", { times: 9, delayMs: 120 });
-    const answer = await readHostedRegistration(config, { now: () => NOW, client: FAST, overallMs: 200 });
+    service.fault("registration", "delay", { times: 9, delayMs: 150 });
+    const answer = await readHostedRegistration(config, { now: () => NOW, client: FAST, overallMs: 250 });
     assert.deepEqual(answer, { state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT });
     assert.equal(service.requestsTo("registration").length, 2);
   });
