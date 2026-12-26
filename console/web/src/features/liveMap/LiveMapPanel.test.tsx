@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Task } from "../../api/setup";
@@ -1348,4 +1348,71 @@ it("shows a marker the terrain is covering once it is searched for", async () =>
 
   fireEvent.change(search, { target: { value: "" } });
   expect(screen.queryByRole("button", { name: "Base: Low" })).toBeNull();
+});
+
+function presetMaps() {
+  const maps = { HaggaBasin: map, DeepDesert: deepDesert, PolarCap: { ...polarSink, defaultPartitionId: 70 } };
+  const partitions = Object.values(maps).map(m => ({ map: m.actorMap, partition_id: m.defaultPartitionId, name: m.label, marker_count: 1 }));
+  const response = (key = "HaggaBasin") => {
+    const current = maps[key as keyof typeof maps];
+    return {
+      map: current, maps, partitions, defaultMap: "HaggaBasin", capabilities: { shipwreck_active: key === "HaggaBasin" }, overlays: {},
+      knownSubtypes: { vehicle: key === "PolarCap" ? ["PolarVehicle"] : ["Tank", "Sandbike"] },
+      rows: [{ id: 1, type: "base" as const, name: current.label + " Home", map: current.actorMap, partition_id: current.defaultPartitionId, x: 10, y: 10 }]
+    };
+  };
+  vi.mocked(liveMapApi.markers).mockImplementation(async key => response(key));
+  return response;
+}
+
+it("saves several scopes at once, applies them on map switches, and discards cancelled edits", async () => {
+  presetMaps();
+  const { container } = renderPanel();
+  const open = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Default layer settings" }));
+    return within(screen.getByRole("dialog", { name: "Layer Presets" }));
+  };
+  const base = () => Array.from(container.querySelectorAll("label.live-map-layer"))
+    .find(el => el.querySelector(".live-map-layer-label")?.textContent === "Base")?.querySelector("input");
+  try {
+    const dd = await screen.findByRole("button", { name: "The Deep Desert" });
+    const dialog = open();
+    fireEvent.click(dialog.getByRole("checkbox", { name: "Base" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Polar Sink" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Vehicle" }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: "Polar Vehicle" }));
+    expect(dialog.queryByText("Active Shipwrecks")).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Save Changes" }));
+    expect(base()).not.toBeChecked();
+    fireEvent.click(dd);
+    await waitFor(() => expect(base()).toBeChecked());
+    fireEvent.click(screen.getByRole("button", { name: "Hagga Basin" }));
+    await waitFor(() => expect(base()).not.toBeChecked());
+    const again = open();
+    fireEvent.click(again.getByText("Use Global Defaults"));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(base()).not.toBeChecked();
+    const revert = open();
+    fireEvent.click(revert.getByText("Use Global Defaults"));
+    fireEvent.click(revert.getByText("Save Changes"));
+    expect(base()).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("duneLiveMapLayerPresets")!).PolarCap.filters.vehicle).toBe(false);
+  } finally {
+    localStorage.removeItem("duneLiveMapLayerPresets");
+  }
+});
+
+it("ignores a late marker response after switching maps", async () => {
+  const response = presetMaps();
+  const { container } = renderPanel();
+  const dd = await screen.findByRole("button", { name: "The Deep Desert" });
+  let finish!: (value: ReturnType<typeof response>) => void;
+  vi.mocked(liveMapApi.markers).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  fireEvent.click(dd);
+  fireEvent.click(screen.getByRole("button", { name: "Polar Sink" }));
+  const selection = () => container.querySelector<HTMLSelectElement>(".live-map-partition-field select")?.value;
+  await waitFor(() => expect(selection()).toBe("70"));
+  await act(async () => finish(response("DeepDesert")));
+  expect(selection()).toBe("70");
+  expect(container.querySelector(".live-map-loading-overlay")).toBeNull();
 });

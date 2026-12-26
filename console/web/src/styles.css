@@ -3453,39 +3453,136 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
   .memory-info-box, .bases-auto-refill .memory-info-box { position: fixed; top: auto; right: 14px; bottom: 14px; left: 14px; width: auto; }
 }
 .live-map-layers-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.live-map-layers-settings-btn { width: 26px; height: 26px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; background: var(--surface-as, #252017); border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted-warm); cursor: pointer; }
+.live-map-layers-settings-btn { width: var(--ui-target); height: var(--ui-target); flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; background: var(--surface-as, #252017); border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted-warm); cursor: pointer; }
 .live-map-layers-settings-btn:hover { color: var(--title); border-color: var(--surface-r, #6a5842); }
-.live-map-layers-popover { position: absolute; top: 100%; right: 0; z-index: 10; width: 320px; max-width: calc(100vw - 32px); margin-top: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
-/* `.action-section p { margin: 0; }` (class+element, 0-1-1) otherwise beats
-   these plain-class rules (0-1-0) regardless of source order, since the
-   popover's <p> tags all live inside an .action-section -- qualifying with
-   the popover's own class matches the same specificity trap fixed
-   elsewhere in this file for the legend rows. */
-.live-map-layers-popover .live-map-layers-popover-title { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--text-strong); }
-.live-map-layers-popover .live-map-layers-popover-hint { margin: 0 0 16px; font-size: 11px; color: var(--muted); }
-/* scrollbar-gutter reserves the track's own width instead of overlaying it
-   on the content, so the last column (the checkboxes) doesn't sit under a
-   scrollbar thumb the way it did with plain overflow-y. The extra
-   padding-right is a generous buffer on top of that for browsers/OS
-   scrollbar styles gutter doesn't fully account for (e.g. always-visible
-   classic scrollbars can still render a few px wider than reserved). */
-.live-map-layers-popover-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; max-height: 360px; overflow-y: auto; padding-right: 18px; scrollbar-gutter: stable; }
-.live-map-layers-popover-list .live-map-layers-popover-section { margin: 8px 0 0; font-size: 13px; color: var(--ink-u, #a99d89); }
-.live-map-layers-popover-list .live-map-layers-popover-section:first-child { margin-top: 0; }
-/* Settings rows keep no counts/icons (just name + checkbox), so nothing
-   here should render smaller -- or in a different font size, or take more
-   vertical room -- than any other row. The live legend's rows are sized
-   for icon thumbnails (40px/32px/30px depending on tier) and its own
-   between-row gaps (6px/4px/4px); none of that space is earning its keep
-   here with no icons in play, so every tier collapses to one compact,
-   uniform row height with no gap between rows at all. */
-.live-map-layers-popover-list .checkbox-row.live-map-layer,
-.live-map-layers-popover-list .live-map-layer-subgroup,
-.live-map-layers-popover-list .live-map-layer-sub { min-height: 26px; font-size: 13px; color: var(--text-subtle); }
-.live-map-layers-popover-list .live-map-layer-group,
-.live-map-layers-popover-list .live-map-layer-sublist { gap: 0; }
-.live-map-layers-popover-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-.live-map-layers-popover-actions button { flex: 1 1 auto; min-height: 32px; padding: 6px; font-size: 12px; }
+.layer-presets .layer-presets-panel {
+  width: min(39rem, 100%);
+  height: min(48rem, 100%);
+  grid-template: auto auto minmax(min(7rem, 38dvh), 1fr) auto / minmax(0, 1fr);
+  gap: .75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.layer-presets h3, .layer-presets button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.layer-presets h3 svg { color: var(--accent); flex: none; }
+.layer-presets button { font-size: .9375rem; padding: .5rem .75rem; }
+.layer-presets .confirm-modal-title .exchange-config-close {
+  width: var(--ui-target);
+  height: var(--ui-target);
+  padding: 0;
+}
+.layer-presets-scopes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .375rem;
+}
+.layer-presets-scopes button { position: relative; padding-inline: .375rem; }
+.layer-preset-edited {
+  position: absolute;
+  inset-block-start: .25rem;
+  inset-inline-end: .25rem;
+  width: .375rem;
+  height: .375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.layer-presets-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: .25rem .5rem;
+  scroll-padding-block: .5rem;
+  scrollbar-width: thin;
+}
+.layer-presets-summary, .layer-presets-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+}
+.layer-presets-summary {
+  padding-block: .25rem .625rem;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.layer-presets-summary button, .layer-preset-row button, .layer-presets-footer button:first-of-type {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--title);
+  padding-inline: .25rem;
+}
+.layer-presets-summary button:hover, .layer-presets-footer button:first-of-type:hover { text-decoration: underline; }
+.layer-presets-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.layer-presets-list h4 {
+  padding: 1.25rem .5rem .5rem;
+  font-size: .9375rem;
+  margin: 0;
+}
+.layer-preset-row, .layer-presets-list label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--ui-target);
+  margin: 0;
+  cursor: pointer;
+  gap: .625rem;
+  padding-inline: .5rem .75rem;
+}
+.layer-preset-row, .layer-presets-list label.layer-preset-row {
+  border-block-start: 1px solid var(--ui-line);
+  padding-inline: .5rem 0;
+  color: var(--text);
+  font-size: 1rem;
+}
+.layer-preset-row:hover, .layer-preset-options label:hover { background: var(--ui-tint); }
+.layer-preset-row button, .layer-preset-row button:hover {
+  flex: 1;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding-inline: 0;
+  font-size: inherit;
+  text-align: start;
+  justify-content: flex-start;
+}
+.layer-preset-row button small { margin-inline-start: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.layer-preset-row button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.layer-presets-list input[type=checkbox] { width: 1.125rem; height: 1.125rem; margin: 0; flex: none; accent-color: var(--accent); }
+.layer-presets-list label.layer-preset-row { padding-inline-end: .75rem; }
+.layer-preset-row label { justify-content: end; min-width: var(--ui-target); }
+.layer-preset-options { padding-inline-start: 1rem; border-inline-start: 2px solid var(--ui-rule); }
+.layer-preset-options label { font-size: .9375rem; color: var(--text-subtle); }
+.layer-preset-options div label:not(.layer-preset-group) { padding-inline-start: 1.5rem; }
+.layer-preset-options label.layer-preset-group { color: var(--title); }
+.layer-presets-footer { padding-block-start: .75rem; border-top: 1px solid var(--ui-line); }
+.layer-presets-footer [role=alert] { flex-basis: 100%; color: var(--danger-text); }
+@media (max-width: 36rem) {
+  .layer-presets-scopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .layer-presets-summary { align-items: start; flex-direction: column; }
+  .layer-presets-summary button, .layer-presets-footer button { font-size: .875rem; }
+  .layer-presets-summary button { text-align: start; }
+  .layer-presets-footer button { flex: 1 1 7rem; padding-inline: .125rem; }
+  .layer-presets-footer button:first-of-type { flex-grow: 1.25; padding-inline: 0; }
+  .layer-presets-footer button svg { display: none; }
+  .layer-preset-row button { gap: .375rem; }
+}
+@media (max-height: 33rem) {
+  .layer-presets .layer-presets-panel { display: block; }
+  .layer-presets-body { overflow: visible; }
+  .layer-presets-scopes { margin-block: .625rem; }
+}
 /* min-width: 0 alone wasn't enough: it fixes how this element shrinks
    against its own parent, but says nothing about its *own* implicit grid
    track, which defaults to auto (content-based) sizing -- so once row text
