@@ -288,7 +288,10 @@ test("the settings state never holds a key", async () => {
   const config = newConsole();
   const { minted } = await connect(config);
   const next = await mint(config);
-  const state = JSON.stringify(readDiscordBotSettingsState(config));
+  // The one thing it says about control: whether the setting is filled in.
+  const { hostedControlConfigured, ...rest } = readDiscordBotSettingsState(config);
+  assert.equal(hostedControlConfigured, true);
+  const state = JSON.stringify(rest);
   assert.equal(state.includes(minted.key) || state.includes(next.key), false);
   assert.equal(/control/i.test(state), false);
 });
