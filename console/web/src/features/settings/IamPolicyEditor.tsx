@@ -1,3 +1,4 @@
+import { moveOptionFocus } from "../../components/common/accessibility";
 import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { CheckCircle2, Code2, LockKeyhole, Save, Search, ShieldCheck } from "lucide-react";
@@ -455,6 +456,7 @@ export function IamPolicyEditor() {
   };
 
   const runTest = () => {
+    setTestResults(null);
     const valid = validateJson(jsonText);
     if (!valid || !catalog) return;
     setTestError("");
@@ -486,10 +488,10 @@ export function IamPolicyEditor() {
       </div>
       <div className="iam-tier-summary"><div><h3>{capitalize(selectedTier)} Access</h3><p>{TIER_DESCRIPTIONS[selectedTier]}</p></div><span className="iam-summary-count">{allowedActions.size} {allowedActions.size === 1 ? "Permission" : "Permissions"} Allowed</span></div>
 
-      <div className="iam-editor-tabs" role="tablist" aria-label="Policy editor view">
-        <button role="tab" id="iam-tab-builder" aria-selected={editorTab === "builder"} aria-controls="iam-panel-builder" className={editorTab === "builder" ? "active" : ""} onClick={() => setEditorTab("builder")}>Permissions</button>
-        <button role="tab" id="iam-tab-json" aria-selected={editorTab === "json"} aria-controls="iam-panel-json" className={editorTab === "json" ? "active" : ""} onClick={() => setEditorTab("json")}>Advanced JSON</button>
-        <button role="tab" id="iam-tab-test" aria-selected={editorTab === "test"} aria-controls="iam-panel-test" className={editorTab === "test" ? "active" : ""} onClick={() => { runTest(); setEditorTab("test"); }}>Preview</button>
+      <div className="iam-editor-tabs" role="tablist" onKeyDown={moveOptionFocus} aria-label="Policy editor view">
+        <button role="tab" id="iam-tab-builder" tabIndex={editorTab === "builder" ? 0 : -1} aria-selected={editorTab === "builder"} aria-controls="iam-panel-builder" className={editorTab === "builder" ? "active" : ""} onClick={() => setEditorTab("builder")}>Permissions</button>
+        <button role="tab" id="iam-tab-json" tabIndex={editorTab === "json" ? 0 : -1} aria-selected={editorTab === "json"} aria-controls="iam-panel-json" className={editorTab === "json" ? "active" : ""} onClick={() => setEditorTab("json")}>Advanced JSON</button>
+        <button role="tab" id="iam-tab-test" tabIndex={editorTab === "test" ? 0 : -1} aria-selected={editorTab === "test"} aria-controls="iam-panel-test" className={editorTab === "test" ? "active" : ""} onClick={() => { runTest(); setEditorTab("test"); }}>Preview</button>
       </div>
 
       <div className="iam-editor-body">
@@ -555,6 +557,7 @@ export function IamPolicyEditor() {
         {editorTab === "json" && (
           <div className="iam-json-editor" id="iam-panel-json" role="tabpanel" aria-labelledby="iam-tab-json">
             <textarea
+              aria-labelledby="iam-tab-json"
               className={`iam-json-textarea ${jsonError ? "has-error" : ""}`}
               value={jsonText}
               onChange={(e) => { setJsonText(e.target.value); setSaved(false); setJsonError(""); }}

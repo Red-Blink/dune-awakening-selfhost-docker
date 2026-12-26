@@ -5305,6 +5305,8 @@
     "Roles saved on this console.",
     "Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.",
     "Switch to Self Hosted",
+    "Switch to Hosted Bot",
+    "Your own bot will stop working with this console immediately. Connect your Discord server to the hosted bot to resume commands, or switch back to Self Hosted.",
     "Switch",
     "Disable on This Console Only",
     "Try Again",

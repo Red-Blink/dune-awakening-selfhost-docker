@@ -9,11 +9,18 @@ import { SecretInput } from "../../components/SecretInput";
 import { Cloud, Server } from "lucide-react";
 import { StatusPill } from "../../components/common/DisplayPrimitives";
 
-function BotHostingOptions({ selected, onSelect, disabled = false }: { selected: "hosted" | "self-hosted" | null; onSelect: (choice: "hosted" | "self-hosted") => void; disabled?: boolean }) {
+function BotHostingOptions({ selected, onSelect, disabled = false, hostedUnavailable = false }: {
+  selected: Choice;
+  onSelect: (choice: NonNullable<Choice>) => void;
+  disabled?: boolean;
+  hostedUnavailable?: boolean;
+}) {
   return <><div className="bot-hosting-options" role="group" aria-label="Bot Hosting">
     <button type="button" aria-label="Self Hosted" aria-pressed={selected === "self-hosted"} disabled={disabled} onClick={() => onSelect("self-hosted")}><Server size={16} aria-hidden="true" /><strong>Self Hosted</strong></button>
-    <button type="button" aria-label="Hosted Bot" aria-pressed={selected === "hosted"} disabled={disabled} onClick={() => onSelect("hosted")}><Cloud size={16} aria-hidden="true" /><strong>Hosted Bot</strong></button>
-  </div><p className="muted">{selected === "self-hosted" ? "Run your own bot and connect it to this Console." : selected === "hosted" ? "Use the hosted bot without running another service." : "Choose where your bot will run."}</p></>;
+    <button type="button" aria-label="Hosted Bot" aria-pressed={selected === "hosted"} disabled={disabled || hostedUnavailable} onClick={() => onSelect("hosted")}><Cloud size={16} aria-hidden="true" /><strong>Hosted Bot</strong></button>
+  </div><p className="muted">{selected === "self-hosted" ? "Run your own bot and connect it to this Console." : selected === "hosted" ? "Use the hosted bot without running another service." : "Choose where your bot will run."}</p>
+    {hostedUnavailable && <p className="muted">The hosted bot service is not configured on this console.</p>}
+  </>;
 }
 
 const CHOICE_KEY = "arrakis.discordAdapterChoice";
@@ -910,19 +917,6 @@ function DiscordBotSectionContent() {
     persistChoice(value);
   }
 
-  // The "enabled" management view's own choice toggle (below) must not call
-  // plain updateChoice(), which only touches local state/localStorage,
-  // never the server. The "Authorize" UI (the auto-invite flow and the
-  // Advanced manual-connect disclosure) renders based on that same local
-  // `choice` value, appearing immediately on click, well before
-  // deploymentChoice is actually persisted server-side (only "Save Roles"
-  // does that, via handleUpdateRoleIds). An operator who clicked
-  // "Authorize" in that window would hit a real 403 from /oauth/start's
-  // server-side deploymentChoice gate (server.js), which reads the real,
-  // saved value, not what the button just showed. Mirrors
-  // chooseAndAdvance()'s own pattern (used by the wizard's step-1 picker):
-  // persist immediately, so the UI is never ahead of what the server will
-  // actually accept.
   // The connection that Disable Bot, Regenerate Token and Self Hosted end at the service
   // too. Without an address to ask there, they end it on this console only.
   const endsAtService = Boolean(connectedGuildName && state?.hostedControlConfigured);
@@ -995,22 +989,42 @@ function DiscordBotSectionContent() {
     setConnectedGuildName(null);
   }
 
-  async function updateChoiceAndPersist(value: Choice) {
+  // In the enabled view the server changes which bot can issue commands as
+  // soon as the choice is saved. Keep the active mode visible until then.
+  async function updateChoiceAndPersist(value: NonNullable<Choice>) {
+    if (submitting || autoInvitePending || value === state?.deploymentChoice) return;
     if (value === "self-hosted" && connectedGuildName) { await switchToSelfHosted(); return; }
-    updateChoice(value);
+    if (value === "hosted" && hostedServiceMissing) return;
+    setSubmitting(true);
     setError("");
     try {
-      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted"));
+      if (value === "hosted") {
+        const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
+          setConfirmRequest({
+            title: "Switch to Hosted Bot",
+            message: "Your own bot will stop working with this console immediately. Connect your Discord server to the hosted bot to resume commands, or switch back to Self Hosted.",
+            confirmLabel: "Switch",
+            cancelLabel: "Cancel",
+            danger: true,
+            resolve
+          });
+        });
+        setConfirmRequest(null);
+        if (outcome !== "confirm") return;
+      }
+      const result = await discordAdapterSettingsApi.setChoice(value);
+      noteSharedTokenReplaced(result);
+      updateChoice(value);
+      setState((current) => current && { ...current, deploymentChoice: value });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmitting(false);
     }
   }
 
   // Picking a choice on the wizard's first step advances self-hosted straight to
   // role config, and records that choice on the console.
-  // The choice buttons in the ongoing-management view (phase === "enabled")
-  // use plain updateChoice() instead, since that view isn't part of the
-  // step-1..3 wizard at all.
   //
   // "Hosted bot" STAYS on step 1: step 1's own content switches from the
   // picker to "Add bot to Discord" (see the render below), giving the step
@@ -1043,13 +1057,10 @@ function DiscordBotSectionContent() {
   async function refresh(options?: { preserveInputs?: boolean }) {
     const nextState = await discordAdapterSettingsApi.getState();
     setState(nextState);
-    // The backend's persisted deploymentChoice is authoritative once
-    // available, but only overwrite the localStorage-seeded choice when the
-    // backend actually has a value; a null/undefined response (nothing ever
-    // persisted server-side yet) must not clobber a value an operator
-    // already set, or one already selected in this session that hasn't been
-    // submitted yet.
+    // A running adapter with no saved mode accepts the operator's own bot.
+    // A draft from the disabled wizard must never turn it into hosted mode.
     if (nextState.deploymentChoice) setChoice(nextState.deploymentChoice);
+    else if (nextState.enabled && nextState.deploymentChoice === null) setChoice("self-hosted");
     // The persisted hosted-bot connection (adapterSettings.js's
     // persistHostedBotConnectedGuild(), written by the /register route on a
     // successful mentat response) is the source of truth for "Connected to
@@ -1213,7 +1224,9 @@ function DiscordBotSectionContent() {
         playerRoleIds,
         moderatorRoleIds,
         adminRoleIds,
-        deploymentChoice: choice
+        // An enabled adapter has a separate, confirmed hosting control.
+        // Resending an old choice here could undo a change in another tab.
+        ...(phase === "disabled" ? { deploymentChoice: choice } : {})
       }));
       noteSharedTokenReplaced(saved);
 
@@ -1760,9 +1773,9 @@ function DiscordBotSectionContent() {
               <h4>Access Roles</h4>
               <p className="muted">Choose which Discord roles can use bot commands. These fields are optional.</p>
               <div className="settings-bot-role-grid">
-              <label>Player Role ID (Optional)<input value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
-              <label>Moderator Role ID (Optional)<input value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
-              <label>Admin Role ID (Optional)<input value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Player Role ID (Optional)<input disabled={submitting} value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Moderator Role ID (Optional)<input disabled={submitting} value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Admin Role ID (Optional)<input disabled={submitting} value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
               </div>
               <div className="action-row">
               <button onClick={() => setWizardStep(1)}>Back</button>
@@ -1812,20 +1825,12 @@ function DiscordBotSectionContent() {
       {phase === "enabled" && state && (
         <>
           <p><StatusPill value="Enabled" /></p>
-          {/* This toggle renders here as well as in phase === "disabled":
-              if it only rendered in the disabled phase, a console that was
-              already enabled would have no UI to ever set deploymentChoice
-              server-side. The client's `choice` state falls back to
-              localStorage (which may be empty), and the server-side
-              /oauth/start, /oauth/callback, and /register gates would stay
-              closed forever unless the operator happened to also touch
-              "Save Roles" with a `choice` already set some other way.
-              Rendering it here too, wired to the same Save Roles submit
-              (handleUpdateRoleIds already sends `deploymentChoice:
-              choice`), lets an already-enabled operator set it
-              retroactively and immediately see "Authorize" appear once
-              it's persisted as "hosted". */}
-          <BotHostingOptions selected={choice} onSelect={value => { void updateChoiceAndPersist(value); }} disabled={submitting || autoInvitePending} />
+          <BotHostingOptions
+            selected={choice}
+            onSelect={value => { void updateChoiceAndPersist(value); }}
+            disabled={submitting || autoInvitePending}
+            hostedUnavailable={hostedServiceMissing && choice !== "hosted"}
+          />
           {/* The real, one-time reveal (plaintext value + Copy button)
               lives in the hoisted block above, so it also survives a
               transition into phase === "failed". This masked
@@ -1839,9 +1844,9 @@ function DiscordBotSectionContent() {
             </label>
           )}
           <div className="settings-bot-role-grid">
-            <label>Player Role ID<input value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} /></label>
-            <label>Moderator Role ID<input value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} /></label>
-            <label>Admin Role ID<input value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Player Role ID<input disabled={submitting} value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Moderator Role ID<input disabled={submitting} value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Admin Role ID<input disabled={submitting} value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} /></label>
           </div>
           <div className="action-row">
             <PermissionGate action="updates:apply"><button disabled={submitting || autoInvitePending} onClick={() => { void handleUpdateRoleIds(); }}>Save Roles</button></PermissionGate>

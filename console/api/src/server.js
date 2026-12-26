@@ -3063,15 +3063,18 @@ async function handleApi(req, res) {
     if (!(fieldName in body)) return { ok: true, roleIds: currentTierIds };
     return validateDiscordRoleIds(body[fieldName]);
   }
-  // deploymentChoice is persisted the moment the operator picks "Hosted bot",
-  // before role config or enabling the adapter: step 1 of the wizard ("Add bot
-  // to Discord") needs the hosted-bot OAuth routes' deploymentChoice gate to
-  // already pass. No restart task -- see setDeploymentChoice()'s own comment
-  // for why none is needed.
+  // An enabled adapter checks this setting on every command. Older clients
+  // also send it with role changes. Refuse an unusable cutover on every path.
+  function unavailableHostedSwitch(choice, current = readDiscordBotSettingsState(config)) {
+    return choice === "hosted" && current.enabled && current.deploymentChoice !== "hosted" && !current.hostedServiceConfigured;
+  }
   if (path === "/api/settings/discord-bot/choice" && req.method === "POST") {
     const body = await readJson(req);
     if (body.deploymentChoice !== "hosted" && body.deploymentChoice !== "self-hosted") {
       return json(res, 400, { error: "deploymentChoice must be \"hosted\" or \"self-hosted\"" });
+    }
+    if (unavailableHostedSwitch(body.deploymentChoice)) {
+      return refuseHostedServiceNotConfigured(req, res, "settings.discord-bot.choice-updated");
     }
     const { result, removal } = await changeDeploymentChoice(req, body.deploymentChoice, () => setDeploymentChoice(config, body.deploymentChoice));
     audit(config, req, "settings.discord-bot.choice-updated", { deploymentChoice: body.deploymentChoice });
@@ -3113,6 +3116,9 @@ async function handleApi(req, res) {
     // settings:discord-bot-regenerate-token action reserves.
     // Choosing the hosted bot while enabling is the hosted setup's own enable (recorded, so that a
     // failed attempt may switch it off again); an adapter enabled with any other choice is the operator's.
+    if (unavailableHostedSwitch(body.deploymentChoice, currentState)) {
+      return refuseHostedServiceNotConfigured(req, res, "settings.discord-bot.enable");
+    }
     const { result, removal } = await changeDeploymentChoice(req, body.deploymentChoice, () => applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice, byHostedSetup: body.deploymentChoice === "hosted" }));
     audit(config, req, "settings.discord-bot.enable", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length, tokenMinted: result.tokenMinted });
     // Persisting (.env + token file, above) and applying are two separate
@@ -3173,6 +3179,9 @@ async function handleApi(req, res) {
       return json(res, 403, { error: "Changing admin-tier Discord role mappings requires owner access." });
     }
 
+    if (unavailableHostedSwitch(body.deploymentChoice, currentState)) {
+      return refuseHostedServiceNotConfigured(req, res, "settings.discord-bot.role-ids-updated");
+    }
     const { result, removal } = await changeDeploymentChoice(req, body.deploymentChoice, () => updateDiscordBotRoleIds(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice }));
     audit(config, req, "settings.discord-bot.role-ids-updated", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length });
     if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "left_hosted_bot");

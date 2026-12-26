@@ -16,6 +16,12 @@ vi.mock("../../api/client", () => ({
   post: vi.fn(),
 }));
 
+const exampleValue1 = crypto.randomUUID();
+const exampleValue2 = crypto.randomUUID();
+const exampleValue3 = crypto.randomUUID();
+const exampleValue4 = crypto.randomUUID();
+const exampleValue5 = crypto.randomUUID();
+const exampleValue6 = crypto.randomUUID();
 const mockApi = vi.mocked(api);
 const mockPost = vi.mocked(post);
 const CONFIRMATION_POLL_KEY = "arrakis.discordAutoInviteConfirmationPoll";
@@ -156,63 +162,67 @@ describe("DiscordBotSection", () => {
     // genuinely enabled -- that's the guarantee this test exists for. It
     // does not also assert "Which are you using?" is absent: the
     // hosted/self-hosted toggle deliberately renders in the Enabled phase
-    // too (wired to Save Roles), so an already-enabled console has a way to
+    // too, so an already-enabled console has a way to
     // set deploymentChoice retroactively -- see the dedicated test for that
     // below.
     expect(screen.queryByRole("button", { name: /Enable Bot/i })).toBeNull();
     expect(screen.getByDisplayValue("111111111111111111")).toBeInTheDocument();
   });
 
-  // An operator whose console is already enabled needs a UI to set
-  // deploymentChoice server-side once past the Disabled phase. Confirms the
-  // toggle renders in Enabled too, and that picking "Hosted bot" there and
-  // saving persists it the same way the Disabled-phase toggle does (via
-  // handleUpdateRoleIds' own deploymentChoice: choice payload).
-  it("renders the hosted/self-hosted toggle in the Enabled phase too, and Save Roles persists a choice made there", async () => {
-    mockApi.mockResolvedValue({
-      enabled: true,
-      roleIds: { player: [], moderator: [], admin: [] },
-      tokenConfigured: true,
-      deploymentChoice: null
-    } as never);
-    mockPost.mockResolvedValue({ ok: true } as never);
-    render(<DiscordBotSection />);
-    await screen.findByText(/Enabled/i);
-    expect(screen.getByRole("group", { name: "Bot Hosting" })).toBeInTheDocument();
+  const selfHosted = {
+    enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true,
+    deploymentChoice: "self-hosted", hostedServiceConfigured: true
+  };
 
-    fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Save Roles/i }));
-    await screen.findByText(/This takes effect immediately/i);
-    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
-    await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
-      "/api/settings/discord-bot/role-ids",
-      expect.objectContaining({ deploymentChoice: "hosted" })
-    ));
+  it("prevents a change to unavailable hosting without disabling local role changes", async () => {
+    mockApi.mockResolvedValue({ ...selfHosted, hostedServiceConfigured: false } as never);
+    render(<DiscordBotSection />);
+    const hosted = await screen.findByRole("button", { name: "Hosted Bot" });
+    expect(hosted).toBeDisabled();
+    expect(screen.getByText("The hosted bot service is not configured on this console.")).toBeInTheDocument();
+    fireEvent.click(hosted);
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save Roles" })).toBeEnabled();
   });
 
-  // Clicking a choice button in the Enabled phase must not only touch local
-  // state/localStorage -- the "Connect to hosted bot" UI (gated on that same
-  // local `choice` value) appears immediately, well before deploymentChoice
-  // would be saved server-side (if only Save Roles did that). An operator
-  // who clicked through in that window would hit a real 403 from
-  // /oauth/start's server-side gate, which reads the real persisted value,
-  // not what the UI just showed. Confirms the choice is persisted
-  // immediately on click, with no separate Save Roles step required first.
-  it("persists the choice server-side immediately when picked in the Enabled phase, before Save Roles is ever clicked", async () => {
-    mockApi.mockResolvedValue({
-      enabled: true,
-      roleIds: { player: [], moderator: [], admin: [] },
-      tokenConfigured: true,
-      deploymentChoice: null
-    } as never);
+  it("requires confirmation before interrupting an enabled self-hosted bot", async () => {
+    mockApi.mockResolvedValue(selfHosted as never);
     mockPost.mockResolvedValue({ ok: true } as never);
     render(<DiscordBotSection />);
-    await screen.findByText(/Enabled/i);
+    const hosted = await screen.findByRole("button", { name: "Hosted Bot" });
+    fireEvent.click(hosted);
+    await screen.findByText(/your own bot will stop/i);
+    expect(hosted).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(hosted).toBeEnabled());
+    expect(mockPost).not.toHaveBeenCalled();
+    fireEvent.click(hosted);
+    fireEvent.click(await screen.findByRole("button", { name: "Switch" }));
+    await waitFor(() => expect(hosted).toHaveAttribute("aria-pressed", "true"));
+    expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/choice", { deploymentChoice: "hosted" });
+    expect(window.localStorage.getItem("arrakis.discordAdapterChoice")).toBe("hosted");
+    expect(screen.getByText(/No Discord server is connected/i)).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
+  it("keeps the active mode and role edits on a failed change, even after reload with a stale wizard draft", async () => {
+    window.localStorage.setItem("arrakis.discordAdapterChoice", "hosted");
+    mockApi.mockResolvedValue({ ...selfHosted, deploymentChoice: null } as never);
+    mockPost.mockRejectedValueOnce(new Error("Hosting unavailable")).mockResolvedValue({ ok: true } as never);
+    render(<DiscordBotSection />);
+    const hosted = await screen.findByRole("button", { name: "Hosted Bot" });
+    expect(hosted).toHaveAttribute("aria-pressed", "false");
+    const player = screen.getByLabelText(/Player Role ID/i);
+    fireEvent.change(player, { target: { value: "222222222222222222" } });
+    fireEvent.click(hosted);
+    fireEvent.click(await screen.findByRole("button", { name: "Switch" }));
+    await screen.findByText("Hosting unavailable");
+    expect(hosted).toHaveAttribute("aria-pressed", "false");
+    expect(player).toHaveValue("222222222222222222");
+    expect(screen.queryByRole("button", { name: "Authorize" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
-      "/api/settings/discord-bot/choice",
-      { deploymentChoice: "hosted" }
+      "/api/settings/discord-bot/role-ids", { playerRoleIds: "222222222222222222", adminRoleIds: "", moderatorRoleIds: "" }
     ));
   });
 
@@ -263,7 +273,7 @@ describe("DiscordBotSection", () => {
         hostedBotConnectedGuildId: null,
         hostedBotConnectedGuildName: null
       } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "new-token-value" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue1 } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Active on this console for hosted bot server My Test Guild/i);
     expect(screen.queryByRole("button", { name: /Authorize/i })).toBeNull();
@@ -359,6 +369,9 @@ describe("DiscordBotSection", () => {
     await screen.findByText(/This takes effect immediately/i);
     expect(saveButton).toBeDisabled();
     expect(regenButton).toBeDisabled();
+    for (const role of ["Player", "Moderator", "Admin"]) {
+      expect(screen.getByLabelText(new RegExp(role + " Role ID", "i"))).toBeDisabled();
+    }
   });
 
   it("re-enables the trigger button after the confirm dialog is cancelled", async () => {
@@ -384,7 +397,7 @@ describe("DiscordBotSection", () => {
 
   it("offers a Copy button for the one-time revealed token", async () => {
     mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "the-plaintext-token" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue2 } as never);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
 
@@ -393,10 +406,10 @@ describe("DiscordBotSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /Regenerate Token/i }));
     await screen.findByText(/cannot be undone/i);
     fireEvent.click(screen.getByRole("button", { name: /Regenerate$/i }));
-    await screen.findByDisplayValue("the-plaintext-token");
+    await screen.findByDisplayValue(exampleValue2);
 
     fireEvent.click(screen.getByRole("button", { name: /^Copy$/i }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("the-plaintext-token"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(exampleValue2));
   });
 
   // Picking "Hosted bot" used to save the choice and enable the adapter with a
@@ -406,7 +419,7 @@ describe("DiscordBotSection", () => {
   // started and puts that back when the attempt ends without a connection.
   it("writes nothing on the console when Hosted bot is picked: no choice, no enable, no token", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue3 } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
@@ -451,15 +464,18 @@ describe("DiscordBotSection", () => {
   });
 
   it("exposes the Enabled-phase hosted/self-hosted toggle's selected state to assistive tech via aria-pressed", async () => {
-    mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: null } as never);
+    mockApi.mockResolvedValue({ ...selfHosted, deploymentChoice: null } as never);
+    mockPost.mockResolvedValue({ ok: true } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Enabled/i);
     const hostedButton = screen.getByRole("button", { name: /^Hosted bot$/i });
     const selfHostedButton = screen.getByRole("button", { name: /Self Hosted/i });
     expect(hostedButton).toHaveAttribute("aria-pressed", "false");
-    expect(selfHostedButton).toHaveAttribute("aria-pressed", "false");
+    expect(selfHostedButton).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(hostedButton);
-    expect(hostedButton).toHaveAttribute("aria-pressed", "true");
+    expect(selfHostedButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(await screen.findByRole("button", { name: "Switch" }));
+    await waitFor(() => expect(hostedButton).toHaveAttribute("aria-pressed", "true"));
     expect(selfHostedButton).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -653,7 +669,7 @@ describe("DiscordBotSection", () => {
   // "Restart Now" click threaded through the existing role-ids tests above.
   it("reveals the token immediately after confirming Enable", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
-    mockPost.mockResolvedValue({ token: "abc" } as never);
+    mockPost.mockResolvedValue({ token: exampleValue3 } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /Self Hosted/i }));
@@ -664,7 +680,7 @@ describe("DiscordBotSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Enable$/i }));
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/enable", expect.anything()));
-    expect(await screen.findByDisplayValue("abc")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue(exampleValue3)).toBeInTheDocument();
   });
 
   // Disable gives the operator a way back to "never configured" after
@@ -823,7 +839,7 @@ describe("DiscordBotSection", () => {
   // renders.
   it("opens the real Discord bot-invite link in a popup from wizard step 1's Add bot to Discord content, and shows a welcome-back message once the operator returns", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, hostedServiceConfigured: true, autoInviteDiscordClientId: SYNTHETIC_DISCORD_ID } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue3 } as never);
     const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
     vi.useFakeTimers();
 
@@ -890,7 +906,7 @@ describe("DiscordBotSection", () => {
       mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
       mockPost.mockImplementation((path: string) => {
         if (path === "/api/settings/discord-bot/choice") return Promise.resolve({ ok: true });
-        if (path === "/api/settings/discord-bot/enable") return Promise.resolve({ ok: true, token: "abc" });
+        if (path === "/api/settings/discord-bot/enable") return Promise.resolve({ ok: true, token: exampleValue3 });
         if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=" + SYNTHETIC_DISCORD_ID + "&state=real-state" });
         return Promise.resolve({ ok: true });
       });
@@ -1542,7 +1558,7 @@ describe("DiscordBotSection", () => {
       seedOwnedGuilds([{ id: "111111111111111111", name: "My Test Guild", owner: true }]);
       mockPost.mockImplementation((path: string) => {
         if (path === "/api/settings/discord-bot/choice") return Promise.resolve({ ok: true });
-        if (path === "/api/settings/discord-bot/enable") return Promise.resolve({ ok: true, token: "abc" });
+        if (path === "/api/settings/discord-bot/enable") return Promise.resolve({ ok: true, token: exampleValue3 });
         if (path === "/api/integrations/discord/hosted-bot/register") return Promise.resolve({ ok: true });
         return Promise.resolve({ ok: true });
       });
@@ -1604,7 +1620,7 @@ describe("DiscordBotSection", () => {
     expect(screen.getByDisplayValue("999999999999999999")).toBeInTheDocument();
     expect(screen.getByDisplayValue("https://example.com/callback")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText(/Discord application client secret/i), { target: { value: "a-real-looking-client-secret-value" } });
+    fireEvent.change(screen.getByPlaceholderText(/Discord application client secret/i), { target: { value: exampleValue4 } });
     fireEvent.click(screen.getByRole("button", { name: /^Save Connection$/i }));
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
@@ -1613,12 +1629,12 @@ describe("DiscordBotSection", () => {
     ));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
       "/api/settings/discord-bot/oauth-secret",
-      { secret: "a-real-looking-client-secret-value" }
+      { secret: exampleValue4 }
     ));
     await screen.findByText(/^Saved\.$/i);
     // The secret field clears after a successful save -- it's never
     // echoed back, so nothing should linger in the input either.
-    expect(screen.queryByDisplayValue("a-real-looking-client-secret-value")).toBeNull();
+    expect(screen.queryByDisplayValue(exampleValue4)).toBeNull();
   });
 
   // "Add bot to Discord" is step 1 -- this confirms the OAuth config
@@ -1628,7 +1644,7 @@ describe("DiscordBotSection", () => {
   // configured" text, not a gate blocking the rest of the step.
   it("never requires the hosted-bot OAuth config to be filled in before the Discord-connection buttons are reachable -- the two are independent", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue3 } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
@@ -1645,7 +1661,7 @@ describe("DiscordBotSection", () => {
   it("Continue on step 1 stays disabled until a guild is actually registered, then unlocks the rest of the 3-step flow", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
     seedOwnedGuilds([{ id: "111111111111111111", name: "My Test Guild", owner: true }]);
-    mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue3 } as never);
 
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
@@ -1695,7 +1711,7 @@ describe("DiscordBotSection", () => {
   // indicator" tests above, which only exercise the self-hosted path).
   it("Change on step 1's Add bot to Discord content genuinely returns to the picker, not just steps 2/3", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue3 } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
@@ -1717,13 +1733,13 @@ describe("DiscordBotSection", () => {
   // server-side).
   it("does not reveal the token banner for the silent hosted-path mint", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, deploymentChoice: null } as never);
-    mockPost.mockResolvedValue({ ok: true, token: "should-not-be-shown" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue5 } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
     fireEvent.click(screen.getByRole("button", { name: /^Hosted bot$/i }));
 
     await screen.findByText(/Add bot to Discord/i);
-    expect(screen.queryByDisplayValue("should-not-be-shown")).toBeNull();
+    expect(screen.queryByDisplayValue(exampleValue5)).toBeNull();
     expect(screen.queryByText(/copy it before leaving this page/i)).toBeNull();
   });
 
@@ -2130,7 +2146,7 @@ describe("DiscordBotSection registration read", () => {
 
   it("drops the confirmation with the connection when the token is regenerated", async () => {
     const { setSettings } = answers(confirmed);
-    mockPost.mockResolvedValue({ ok: true, token: "synthetic-new-token" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue6 } as never);
     const { container } = render(<DiscordBotSection />);
     await screen.findAllByText(CONFIRMED);
     setSettings({ ...connected, hostedBotConnectedGuildId: null, hostedBotConnectedGuildName: null });
@@ -2144,7 +2160,7 @@ describe("DiscordBotSection registration read", () => {
 
   it("drops the confirmation when the token was regenerated but the settings could not be read again", async () => {
     answers(confirmed);
-    mockPost.mockResolvedValue({ ok: true, token: "synthetic-new-token" } as never);
+    mockPost.mockResolvedValue({ ok: true, token: exampleValue6 } as never);
     render(<DiscordBotSection />);
     await screen.findAllByText(CONFIRMED);
     mockApi.mockRejectedValue(new Error("offline"));

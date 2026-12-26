@@ -371,9 +371,10 @@ in normally. (The Owner's Settings page lists the same fault once signed in.)
 **Sign-in says it is not available right now, with a reference code.** Find the
 code in the console log or the audit log (`auth.login` row, `ref` field): the
 text under it says whether the two-factor state is unreadable or could not be
-saved. If it is unreadable, the state file itself is damaged. Restore `runtime/generated/console-second-factor.json` from a backup,
-or — if you have no backup — remove it and enable two-factor again from
-Settings, exactly as in Step 3.
+saved. If it is unreadable, the state file itself is damaged.
+Follow the [backup restore steps](#backups).
+If you have no usable backup, follow *Case 3* in
+[two-factor recovery](two-factor-recovery.md) and pair a new authenticator.
 
 **My recovery codes were rejected and the message mentions a restored backup.**
 The console noticed its state file is older than one it has seen before
@@ -383,17 +384,28 @@ app, then regenerate the codes from Settings.
 
 ## Backups
 
-Two files hold everything, both in `runtime/generated/` and both already
-ignored by git:
+Back up both files in `runtime/generated/` together. Protect the backup like
+your authenticator. Only the recovery codes are hashed.
 
-```
-console-second-factor.json             your authenticator + recovery codes (hashed)
-console-second-factor.json.watermark   a small integrity marker
-```
+- `console-second-factor.json` contains the authenticator secret and recovery
+  code hashes.
+- `console-second-factor.json.watermark` records the latest recovery state
+  the console has seen.
 
-Back them up together and restore them together. If you restore only the first
-from an old backup, expect the "restored backup" message above the first time
-you use a recovery code — that is the marker doing its job.
+Restrict access to the operator and stop the console before restoring the
+JSON file. **Keep the current watermark** if it exists. Never overwrite a
+newer watermark with an older copy. The console rejects recovery codes from
+a state older than the watermark. It can still accept an old authenticator.
+
+- If you kept the latest watermark and the backup contains your current
+  pairing, restart the console, sign in with your authenticator and
+  regenerate recovery codes in Settings.
+- If the latest watermark is missing or was rolled back, previously used
+  codes may work again. In that case, or if the pairing may have changed,
+  follow *Case 3* in [two-factor recovery](two-factor-recovery.md) and
+  pair a new authenticator.
+
+Save the new recovery codes before reopening access.
 
 ## Sign in with Discord (role-based access)
 
@@ -418,16 +430,14 @@ does **not** change password sign-in — it adds a second button.
 
   | Console tier | What it can do (default policy) | Comes from |
   |---|---|---|
-  | Owner | **everything** — the only tier that can change Settings, rotate credentials (the Funcom token, passwords), change the server IP, apply updates, restore backups, install addons, run write SQL, or set the economy | the server's owner — automatic |
-  | Admin | **operate and moderate** — start/stop/restart the server and its map shards, kick/ban/teleport players, broadcast, take backups, and read everything (including the database table browser; the SQL console is Owner only) — but **cannot** change any config, apply updates, restore backups, install addons, run destructive SQL, or touch the economy | the role you map as Admin (required) |
-  | Moderator | read the live game world (server, players, guilds, bases, storage, blueprints, vehicles, exchange, landsraad, sietches, deep desert, live map, logs) and moderate individuals — kick, ban, teleport, broadcast, map chat; no database, backups, updates, addons or settings, no config, no economy | the role you map as Moderator |
+  | Owner | Full access by default. Only Owner can rotate credentials, change the server IP, apply updates, restore system or database backups, install addons, run SQL writes or manage permissions. | The server's owner, automatically |
+  | Admin | Operate the server and maps, manage players and guilds, grant items, manage base backups and settings, run read-only SQL queries, export the database, and check for updates. Assign this role only to trusted operators. | The role you map as Admin (required) |
+  | Moderator | View the live game world and logs, broadcast, use map chat and kick all players. Individual kick, ban and teleport actions require an explicit grant. | The role you map as Moderator |
   | Player | read-only and **own data only**: Home health, their own character, their guild and its roster, the bases, vehicles and storage they own (not ones they co-own or share), and nothing else (no Live Map). Never another player's information. Everything else (exchange, landsraad, settings, diagnostics, details and exports) is refused. If you saved a custom player policy, add `bases:read`, `vehicles:read` and `storage:read` to it for those pages to work; the route restrictions apply whatever the policy says | the role you map as Player |
 
   A person holding several mapped roles gets the **highest** one. One role can
-  be mapped to only one level — the console refuses anything else. These
-  defaults are deliberately strict (anything that could break or compromise the
-  server is owner-only); an owner can loosen any tier under **Access Control**
-  (see below).
+  be mapped to only one level. The console refuses conflicting mappings.
+  Owners can adjust permissions in **Access Control** within each tier's limits.
 
 ### Create your Discord application (one-time)
 
@@ -552,17 +562,10 @@ You can change the role mapping or the two-factor option later under
   Moderator or Player, or the two-factor requirement, after setup. (There is no
   owner field: the owner is always the Discord server's owner.) Changes take a
   `dune console restart` to load.
-- **Access Control** (sidebar, owner only) — edit what each tier is actually
-  allowed to do. The defaults are deliberately **strict**: Admin can operate and
-  moderate but cannot change config, apply updates, install addons, restore
-  backups, run destructive SQL, or touch the economy — anything that could
-  compromise or break the deployment is owner-only, and any capability added in
-  a future update defaults to owner-only until you grant it. Most operators
-  never need to change this. When you *do* want to loosen a tier for how you run
-  your server — say, let your Admins apply game updates or export the database —
-  this is where you grant it, per tier, per action. It is hidden from everyone
-  below owner, because deciding who-can-do-what is an owner's job, not an
-  admin's.
+- **Access Control** (sidebar, Owner only) lets you adjust each tier's permissions.
+  For example, you can allow Moderators to kick or ban individual players with
+  `players:moderate` and grant teleport separately with `players:teleport`.
+  Owner-only permissions, including applying updates, cannot be delegated.
 
 ### What people will see
 
@@ -622,64 +625,36 @@ has no two-factor enabled (and names the Discord setting to fix it).
   care package cycle, care package grants and settings, exchange market
   writes, and restoring, importing or deleting database backups. Check your
   integrations before updating; see [API keys](api-keys.md).
-- **Owner-only actions can no longer be given to a lower tier.** These include
-  `settings:*`, `storage:mutate`, `bases:give-item`, `bases:fill-item`,
-  `bases:add-item`, `carepackage:scan`, `database:query` (the SQL console) and
-  `addons:bridge`. A saved policy that grants any of them to Admin, Moderator or
-  Player, by name or through a wildcard, gets an explicit Deny for just those
-  actions at startup, with a line in the console log. The rest of the tier stays
-  as you wrote it, and saving such a grant is refused. The file as it was is kept
-  beside it (see *Going back to an earlier release*).
+- **Some permissions are restricted by tier.** Only Owner can hold
+  `settings:*`, `server:write-credentials`, `updates:apply`, `database:execute`,
+  `carepackage:scan` or `addons:bridge`. Admin retains access to player and
+  container item grants, read-only SQL queries and database export. API keys
+  have separate restrictions. If a saved policy grants a restricted action
+  to a tier that cannot hold it, the console adds an explicit Deny for that
+  action at startup and logs the change. Access Control refuses new grants of
+  those actions. See *Going back to an earlier release* for the original file.
 - **A saved policy file that does not pass validation** (for example an action
   written with capital letters) is applied only as far as it can be read. Each
   lower tier keeps only what its own entry grants: an unreadable Allow entry is
   ignored, and a tier with an unreadable document or Deny gets nothing. Owner
   uses the built-in owner policy. The console log names what was left out, and
   the file is unchanged until you save Access Control.
-- **Upgrading a *hand-authored* IAM policy?** Player moderation was split into
-  its own permissions: `players:moderate` (kick/ban) and `players:teleport`
-  are now separate from `players:mutate` (give-item / add-currency /
-  reset-progression), so a moderator can police a griefer without touching the
-  economy. The default Admin and Moderator policies already grant both, so a
-  normal upgrade needs no action. **But if you wrote a custom policy that
-  granted `players:mutate` to a tier expecting it to cover kick/ban/teleport,
-  add `players:moderate` and `players:teleport` to that tier after
-  upgrading** — otherwise that tier keeps the economy actions but loses
-  kick/ban/teleport. Open **Access Control** (sidebar, owner only), pick the
-  tier, and tick those two (or add them to the tier's `Allow` in the JSON
-  tab).
-- **Never customized the Admin policy? Its *default* just got much narrower.**
-  Before this release, Admin's shipped default granted broad namespace
-  wildcards — `server:*`, `backups:*`, `updates:*`, `players:*`, `guilds:*`,
-  `bases:*`, `storage:*`, `blueprints:*`, `vehicles:*`, `exchange:*`, `maps:*`,
-  `sietches:*`, `deepdesert:*`, `admin:*`, `landsraad:*`, `addons:*`,
-  `carepackage:*`, `setup:*`, `logs:*`. As of this release the shipped Admin
-  default is deliberately narrowed to an explicit allow list (day-to-day
-  server operation and moderation) plus a Deny block on economy/credential/
-  destructive actions — see `console/api/src/policy.js`'s `DEFAULT_POLICIES`
-  comment for the exact reasoning. **If you never opened Access Control and
-  never saved a custom policy, this narrowing applies to you on upgrade**: any
-  admin-tier account (session or role-mapped) loses namespace-wide access to
-  everything not on the new explicit list — most notably `updates:*`
-  (deploying updates from the console), `backups:restore`/`backups:import`
-  (data-loss-risk restore/import operations were always owner-only in
-  practice, but are now also *unreachable*, not just discouraged, for admin),
-  and the economy-write actions (`carepackage:grant`, `carepackage:write-config`,
-  `exchange:market`, `exchange:market-write`) — `carepackage:read` itself is
-  still granted, same as every other namespace's read-only visibility. If
-  your admin accounts need any of these, open **Access Control** (sidebar,
-  owner only), pick **admin**, and add back exactly what you need — do not
-  restore the old wildcard grants wholesale, since several of the actions
-  they covered are now intentionally owner-only "crown jewels" the Deny block
-  keeps unreachable by design.
-- **Deny-side consequence of the `players:mutate` split above:** if you wrote
-  a custom policy with an explicit `Deny` on `players:mutate` specifically to
-  block kick/ban/teleport for some tier, that Deny no longer covers them after
-  this upgrade — it now only blocks the economy actions (give-item /
-  add-currency / reset-progression) `players:mutate` still means. A tier that
-  relied on that Deny to block moderation actions gains the ability to
-  kick/ban/teleport unless you also add an explicit `Deny` on
-  `players:moderate` and `players:teleport` to that tier.
+- **Review custom policies before saving.** Existing Allow and Deny entries for
+  `players:mutate` still match the replacement actions, including
+  `players:moderate` and `players:teleport`. The same rule applies to
+  `guilds:mutate`, `blueprints:mutate` and `addons:mutate`. When you edit a
+  policy, replace the old names with the individual actions listed by Access
+  Control. Keep any Deny entries you still need, especially if the policy also
+  includes a wildcard Allow.
+- **Check the Admin role after upgrading.** Without a saved policy, the
+  updated defaults apply. Admin can check for updates and create backups.
+  Applying updates, restoring or importing database backups, granting care
+  packages and writing to the exchange market are reserved for Owner.
+  A saved Admin policy keeps its own grants within the tier's limits.
+- **Network controls require both permissions.** Listing local IP addresses,
+  viewing or changing the private network and changing the server IP require
+  both `server:write-config` and `server:write-credentials`. A custom Owner
+  policy that denies either action continues to block those controls.
 
 ### How long a Discord sign-in lasts, and what happens when someone loses a role
 

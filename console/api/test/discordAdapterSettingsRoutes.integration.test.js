@@ -17,6 +17,7 @@
 // That test stays where it is; this file builds alongside it.
 
 import test from "node:test";
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
@@ -26,7 +27,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
-const ADMIN_PASSWORD = "correct-password";
+const ADMIN_PASSWORD = randomUUID();
 
 function getFreePort() {
   return new Promise((resolve, reject) => {
@@ -524,10 +525,42 @@ test("POST /api/settings/discord-bot/enable persists deploymentChoice over the r
   }
 });
 
+test("settings writes cannot switch a running self-hosted bot to an unconfigured service", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-hosted-cutover-"));
+  const console = startConsole(port, tempDir, { MENTAT_BACKEND_REGISTER_URL: "" });
+  try {
+    await waitForHealth(port);
+    const { cookie, csrf } = await login(port, ADMIN_PASSWORD);
+    const base = "/api/settings/discord-bot";
+    const save = (action, body) => api(port, base + "/" + action, { cookie, csrf, body });
+    assert.equal((await save("enable", { deploymentChoice: "self-hosted" })).status, 200);
+    for (const route of ["choice", "role-ids", "enable"]) {
+      const response = await save(route, { deploymentChoice: "hosted", playerRoleIds: "111111111111111111" });
+      assert.equal(response.status, 503, route);
+      assert.equal((await response.json()).reason, "hosted_service_not_configured");
+    }
+    const settings = await (await api(port, base, { cookie })).json();
+    assert.equal(settings.deploymentChoice, "self-hosted");
+    assert.equal(settings.enabled, true);
+    assert.deepEqual(settings.roleIds.player, []);
+    assert.equal((await save("role-ids", { playerRoleIds: "111111111111111111" })).status, 200);
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("POST /api/settings/discord-bot/role-ids persists a changed deploymentChoice over the real HTTP route, without touching the live token", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-roleids-"));
-  const console = startConsole(port, tempDir);
+  const console = startConsole(port, tempDir, {
+    MENTAT_BACKEND_REGISTER_URL: "https://hosted.invalid/register",
+    MENTAT_LINK_AUTO_INVITE_START_URL: "https://hosted.invalid/start",
+    MENTAT_LINK_CONFIRMATION_STATUS_URL: "https://hosted.invalid/status",
+    AUTO_INVITE_DISCORD_REDIRECT_URI: "https://hosted.invalid/callback",
+    AUTO_INVITE_DISCORD_CLIENT_ID: "111111111111111111"
+  });
   try {
     await waitForHealth(port);
     const session = await login(port, ADMIN_PASSWORD);

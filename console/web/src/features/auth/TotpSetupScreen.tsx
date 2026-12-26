@@ -70,6 +70,14 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
     return () => { document.body.style.overflow = overflow; previous?.focus(); };
   }, [dialog]);
 
+  useEffect(() => {
+    // Confirm removes the focused input. Start at the new content so keyboard
+    // navigation stays inside the dialog and the first codes are visible.
+    if (!recoveryCodes || !dialogRef.current) return;
+    dialogRef.current.scrollTop = 0;
+    dialogRef.current.focus({ preventScroll: true });
+  }, [recoveryCodes]);
+
   async function cancel() {
     if (confirming || recoveryCodes) return;
     if (!dialog) { onCancel(); return; }
