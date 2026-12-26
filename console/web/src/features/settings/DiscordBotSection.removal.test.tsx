@@ -257,9 +257,25 @@ describe("an own bot that this console refuses (#1856)", () => {
     expect(sent()).toEqual([[`${SETTINGS}/restart`, {}], [`${SETTINGS}/restart`, {}]]);
   });
 
+  it("reading them again waits while an invite waits for the owner: it would end the invite", async () => {
+    window.localStorage.setItem("arrakis.discordAutoInviteConfirmationPoll", JSON.stringify({ confirmationId: "abc", deadline: Date.now() + 600_000 }));
+    settings = { ...unconnected, settingsUnreadable: true };
+    render(<DiscordBotSection />);
+    expect(await screen.findByRole("button", { name: "Read Settings Again" })).toBeDisabled();
+  });
+
   it("no such notice when they were read", async () => {
     render(<DiscordBotSection />);
     await screen.findByText("Enabled");
     expect(screen.queryByRole("button", { name: "Read Settings Again" })).toBeNull();
+  });
+});
+
+describe("an attempt whose end is not known, while a server is connected (#1856)", () => {
+  it("does not say that the token was replaced, nor to remove the connected server's bot", async () => {
+    settings = { ...connected, hostedBotRemovals: [removal({ guildName: "", trigger: "attempt", state: "unknown" })] };
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/Do not remove it from the server that is connected now/)).toBeInTheDocument();
+    expect(screen.queryByText(/with the old token/)).toBeNull();
   });
 });

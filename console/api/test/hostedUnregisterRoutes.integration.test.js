@@ -301,3 +301,31 @@ test("the owner declines while the console was used with an own bot: the log say
     assert.equal((await settings(call)).enabled, true);
   });
 });
+
+test("an invite that is replaced before it was asked about does not count as open either", async () => {
+  await withHostedConsole(SOON, async ({ service, call, tempDir }) => {
+    const first = await startInvite({ service, call });
+    assert.equal((await first.comeBack()).status, 200);
+    const second = await startInvite({ service, call });
+    assert.equal((await second.comeBack()).status, 200);
+    service.dropInvite(first.confirmationId);
+    service.ownerAnswers(second.confirmationId);
+    await until(async () => (await settings(call)).hostedBotConnectedGuildId === GUILD, "the second invite was never recorded");
+    await until(() => !existsSync(join(tempDir, "runtime/secrets/discord-hosted-bot-control-key-pending.json")), "the replaced invite still counts as open");
+    assert.deepEqual((await settings(call)).hostedBotRemovals, []);
+  });
+});
+
+test("the log says again that the adapter is closed when a later attempt closes it again", async () => {
+  await withHostedConsole(SOON, async ({ service, call, logs }) => {
+    await call(`${SETTINGS}/enable`, { body: { deploymentChoice: "self-hosted", playerRoleIds: "900000000000000001" } });
+    const said = () => logs().split("Hosted Bot is selected but no Discord server is connected").length - 1;
+    for (const times of [1, 2]) {
+      assert.equal((await call(`${SETTINGS}/choice`, { body: { deploymentChoice: "self-hosted" } })).status, 200);
+      const { confirmationId, comeBack } = await startInvite({ service, call });
+      assert.equal((await comeBack()).status, 200);
+      service.ownerAnswers(confirmationId, "denied");
+      await until(() => said() >= times, `not said after attempt ${times}`);
+    }
+  });
+});

@@ -12,7 +12,7 @@ import {
 import { controlKeyRef } from "../src/integrations/discord/hostedControlKey.js";
 import { REMOVAL_RETRY_WINDOW_MS } from "../src/integrations/discord/hostedRemovals.js";
 import { loadSavedDiscordSettings } from "../src/integrations/discord/managedEnv.js";
-import { createHostedUnregister } from "../src/integrations/discord/hostedUnregister.js";
+import { createHostedUnregister, inviteOutcome } from "../src/integrations/discord/hostedUnregister.js";
 import { readDiscordBotApiToken } from "../src/integrations/discord/routes.js";
 import { startFakeHostedBotService } from "../test-support/fakeHostedBotService.js";
 
@@ -927,4 +927,16 @@ test("an invite that a newer one has replaced is forgotten without a message", a
     assert.deepEqual(ctx.views(), []);
     assert.equal(ctx.stored(), "");
   });
+});
+
+test("what 'not found' means depends on when the invite was last known to be open", () => {
+  const at = 1_800_000_000_000;
+  const after = (minutes) => at + minutes * MINUTE * 1000;
+  const outcome = (invite, minutes) => inviteOutcome("not_found", invite, after(minutes));
+  assert.equal(outcome({ heardAt: 0, openedAt: at, newerAt: after(1) }, 2), "ended", "replaced before it was first asked about");
+  assert.equal(outcome({ heardAt: 0, openedAt: at }, 2), "gone", "never asked about, but it was open two minutes ago");
+  assert.equal(outcome({ heardAt: 0, openedAt: at }, 6), "unknown");
+  assert.equal(outcome({ heardAt: after(2), openedAt: at, goneAt: after(4), newerAt: after(8) }, 9), "unknown", "it had gone before the newer one");
+  assert.equal(outcome({ heardAt: after(14), openedAt: at }, 16), "ended", "its time was up");
+  assert.equal(outcome({}, 0), "unknown", "written by a version that did not note any of this");
 });
