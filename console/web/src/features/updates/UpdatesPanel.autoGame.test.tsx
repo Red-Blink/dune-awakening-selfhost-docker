@@ -174,4 +174,43 @@ test("an active timer without a next check is reported and can be repaired", asy
   expect(screen.queryByText("Active")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Repair Timer" }));
   await waitFor(() => expect(updatesApi.saveAutoGame).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, intervalMinutes: 10 })));
+  // The host still reports a stalled timer after a successful command.
+  expect(await screen.findByText("Timer Install Failed")).toBeVisible();
+  expect(screen.queryByText("Auto Updates Saved Successfully")).toBeNull();
+});
+
+test("a failed settings check cannot enable default values over the stored policy", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockRejectedValueOnce(new Error("Host unavailable")).mockResolvedValue(status(""));
+  mount();
+  const retry = await screen.findByRole("button", { name: "Retry Status Check" });
+  expect(screen.getByRole("switch", { name: "Automatic Game Updates" })).toBeDisabled();
+  expect(screen.queryByText(/Off. Your server/)).toBeNull();
+  fireEvent.click(retry);
+  expect(await settingSwitch("Automatic Game Updates")).toBeChecked();
+  expect(screen.getByLabelText("Check for Updates Every")).toHaveValue(10);
+  expect(updatesApi.saveAutoGame).not.toHaveBeenCalled();
+});
+
+test("a stale readback keeps the draft and retry verifies the actual stored settings", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status(""));
+  mount();
+  const wait = await settingSwitch("Wait Until Server Is Empty");
+  fireEvent.click(wait);
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  expect(await screen.findByText("Auto Updates Save Failed")).toBeVisible();
+  expect(wait).toBeChecked();
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status("Wait until empty: 1"));
+  fireEvent.click(screen.getByRole("button", { name: "Save Auto Updates" }));
+  expect(await screen.findByText("Auto Updates Saved Successfully")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Save Auto Updates" })).toBeNull();
+});
+
+test("repair cannot silently save unrelated edits", async () => {
+  vi.mocked(updatesApi.autoGameStatus).mockResolvedValue(status("WARN Auto-update timer has no future check scheduled."));
+  mount();
+  fireEvent.click(await settingSwitch("Wait Until Server Is Empty"));
+  expect(screen.queryByRole("button", { name: "Repair Timer" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  expect(screen.getByRole("button", { name: "Repair Timer" })).toBeEnabled();
+  expect(updatesApi.saveAutoGame).not.toHaveBeenCalled();
 });

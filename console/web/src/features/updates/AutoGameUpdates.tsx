@@ -33,6 +33,8 @@ type AutoGameUpdatesProps = {
 export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerStatus, commandStatusSummary, taskTechnicalDetails, formatResultTitle }: AutoGameUpdatesProps) {
   const id = useId();
   const [status, setStatus] = useState<CommandResult | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [checkAttempt, setCheckAttempt] = useState(0);
   const [saved, setSaved] = useState<AutoGameSettings>(AUTO_GAME_DEFAULTS);
   const [draft, setDraft] = useState<AutoGameSettings>(AUTO_GAME_DEFAULTS);
   const [result, setResult] = useState<SaveResult | null>(null);
@@ -59,7 +61,6 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
   const maxWaitError = maxWaitMinutes === null ? "Enter a whole number from 0 to 10080." : "";
   const timesError = timeError || (next.times.length ? "" : "Add at least one warning time.");
   const invalid = Boolean(intervalError || maxWaitError || !next.times.length);
-  const reason = status ? commandStatusSummary(status).reason : "";
 
   const update = (patch: Partial<AutoGameSettings>) => {
     setTimeError("");
@@ -67,21 +68,30 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
   };
 
   function applyStatus(nextStatus: CommandResult) {
-    const settings = readAutoGameSettings(parseKeyValueText(nextStatus.stdout || ""));
+    const fields = parseKeyValueText(nextStatus.stdout || "");
+    // A failed command can still return HTTP 200. Never offer the default
+    // policy for editing when the host could not read its saved preferences.
+    if (nextStatus.exitCode || !fields.auto_updates_enabled && !fields.enabled) {
+      throw new Error(commandStatusSummary(nextStatus).reason || "Could not load this section.");
+    }
+    const settings = readAutoGameSettings(fields);
     setStatus(nextStatus);
     setSaved(settings);
-    return settings;
+    return { settings, fields };
   }
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
-        setDraft(applyStatus(await updatesApi.autoGameStatus()));
+        const response = await updatesApi.autoGameStatus();
+        if (!cancelled) setDraft(applyStatus(response).settings);
       } catch (error) {
-        setStatus({ stdout: "", stderr: error instanceof Error ? error.message : String(error), exitCode: 1 });
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error));
       }
     })();
-  }, []);
+    return () => { cancelled = true; };
+  }, [checkAttempt]);
 
   useEffect(() => {
     if (result?.status !== "succeeded") return;
@@ -90,7 +100,7 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
   }, [result]);
 
   async function save() {
-    if (invalid || intervalMinutes === null || maxWaitMinutes === null) return;
+    if (locked || invalid || intervalMinutes === null || maxWaitMinutes === null) return;
     setResult({ status: "running", title: "Saving Auto Updates" });
     try {
       const final = await waitForTask((await updatesApi.saveAutoGame({
@@ -107,14 +117,16 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
       })).task);
       const details = taskTechnicalDetails(final);
       const nextStatus = await updatesApi.autoGameStatus();
-      const settings = applyStatus(nextStatus);
-      const nextTimerReady = readAutoGameTimer(parseKeyValueText(nextStatus.stdout || "")).ready;
-      if (final.status === "succeeded" && nextTimerReady === next.enabled) {
+      const { settings, fields } = applyStatus(nextStatus);
+      const verified = readAutoGameTimer(fields, nextStatus.stdout);
+      const timerMatches = !verified.warnings.length && (next.enabled ? verified.ready : /^(inactive|disabled|not installed)$/i.test(fields.systemd_timer));
+      const expected = { ...next, interval: String(intervalMinutes), maxWait: String(maxWaitMinutes) };
+      if (final.status === "succeeded" && timerMatches && !countAutoGameChanges(expected, settings)) {
         setDraft(settings);
         setResult({ status: "succeeded", title: "Auto Updates Saved Successfully" });
       } else {
         // The draft stays, so nothing has to be entered again before a retry.
-        setResult({ status: "failed", title: next.enabled && final.status === "succeeded" ? "Timer Install Failed" : "Auto Updates Save Failed", details: details || nextStatus.stderr || "" });
+        setResult({ status: "failed", title: !timerMatches && next.enabled && final.status === "succeeded" ? "Timer Install Failed" : "Auto Updates Save Failed", details: details || nextStatus.stderr || "" });
       }
     } catch (error) {
       setResult({ status: "failed", title: "Auto Updates Save Failed", details: error instanceof Error ? error.message : String(error) });
@@ -141,7 +153,8 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
     { title: "Install and Restart", on: draft.apply, detail: draft.enabled && draft.apply ? "Game servers restart" : "You install it yourself" },
     { title: "Update Console", on: editable.updateConsole && draft.updateConsole, detail: editable.updateConsole && draft.updateConsole ? "If a newer release exists" : "Skipped" }
   ];
-  const summary = !status ? "Checking the current settings."
+  const summary = loadError ? "Could not load this section."
+    : !status ? "Checking the current settings."
     : !draft.enabled ? "Off. Your server is not checked or updated on its own."
     : timerMissing || timerStalled ? "On, but not running."
     : draft.apply ? "On. New game builds are installed automatically."
@@ -169,13 +182,16 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
       <div><h3 id={`${id}-title`}>Automatic Game Updates</h3><p>{summary}</p></div>
       <SettingSwitch labelledBy={`${id}-title`} checked={draft.enabled} disabled={locked} onChange={(enabled) => update({ enabled })} />
     </div>
-    {reason && <p className="danger-note">{reason}</p>}
+    {loadError && <div className="updates-notice" role="alert">
+      {loadError !== summary && <p>{loadError}</p>}
+      <button onClick={() => { setLoadError(""); setCheckAttempt((attempt) => attempt + 1); }}>Retry Status Check</button>
+    </div>}
     {(timerMissing || timerUnhealthy) && <div className="updates-notice" role="status">
       <TriangleAlert size={18} aria-hidden="true" />
       {timerMissing
         ? <p><strong>The update timer is not running, so no checks happen.</strong> <span>Timer status: {values.systemd_timer ? formatTimerStatus(values.systemd_timer) : "Not Installed"}</span></p>
         : <p><strong>The update timer needs a repair.</strong> {timer.warnings.map((warning) => <span key={warning}>{warning} </span>)}</p>}
-      <button disabled={locked || invalid} onClick={() => void save()}>{timerMissing ? "Install Timer" : "Repair Timer"}</button>
+      {changes === 0 && <button disabled={locked || invalid} onClick={() => void save()}>{timerMissing ? "Install Timer" : "Repair Timer"}</button>}
     </div>}
     <ol className="updates-flow" aria-label="What Happens When an Update Is Found">
       {steps.map((step) => {

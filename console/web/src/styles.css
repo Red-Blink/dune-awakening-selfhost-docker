@@ -270,9 +270,10 @@ h1, h2, h3, h4, h5 { color: var(--title); line-height: 1.2; letter-spacing: 0; }
 .app-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
 .setup-only-shell { grid-template-columns: 1fr; }
 .sidebar { position: relative; z-index: 2; border-right: 1px solid var(--surface-f, #2f2a25); background: var(--tint-m, rgba(14, 15, 17, .88)); padding: 22px; }
-.sidebar-brand { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; margin: 0 0 24px; }
+.sidebar-brand { display: flex; flex-wrap: wrap; align-items: start; gap: 10px; margin: 0 0 24px; }
 .sidebar h1 { font-size: 20px; line-height: 1.2; margin: 0; }
 .sidebar-home-button {
+  flex: 1 1 6rem;
   width: auto;
   min-width: 0;
   justify-content: flex-start;
@@ -286,16 +287,15 @@ h1, h2, h3, h4, h5 { color: var(--title); line-height: 1.2; letter-spacing: 0; }
 .stack-version-button {
   width: auto;
   min-width: 0;
-  max-width: 118px;
+  max-width: 100%;
   padding: 6px 8px;
   border-color: var(--tint-am, rgba(155, 88, 162, .55));
   background: rgba(37, 150, 190, .12);
   color: #d9f3ff;
   font-size: 11px;
   line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .stack-version-button-qa {
   border-color: rgba(240, 199, 96, .35);
@@ -7426,6 +7426,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   }
   .sidebar:has(.sidebar-nav.mobile-open) { position: relative; }
   .sidebar-brand {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     margin: 0;
@@ -7438,8 +7439,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
     min-height: 44px;
     padding: 0;
   }
-  .stack-version-button { min-height: 40px; max-width: min(118px, 26vw); }
-  .stack-version-button-qa { max-width: min(118px, 32vw); }
+  .stack-version-button { min-height: 40px; max-width: min(136px, 42vw); }
   .sidebar-nav { display: none; margin-top: 12px; padding: 2px 2px 12px; }
   .sidebar-nav.mobile-open {
     display: grid;
@@ -10272,7 +10272,14 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 }
 
 /* Updates page: two version cards, the automatic update flow and its settings. */
-.updates-panel { container-type: inline-size; }
+.updates-panel { container-type: inline-size; overflow-wrap: anywhere; }
+.updates-panel button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+.updates-panel button svg { flex: 0 0 auto; }
+.updates-panel .setting-switch { width: fit-content; }
+.updates-panel .setting-switch-text { text-align: start; }
+.updates-heading :is(.qa-login-actions, .qa-authenticated) { flex-wrap: wrap; min-inline-size: 0; max-inline-size: 100%; }
+.updates-heading .qa-authenticated > svg { flex: none; }
+.updates-heading .qa-authenticated { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
 :where(.updates-panel) p { margin: 0; }
 .updates-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px; }
 .updates-heading h2 { margin: 0; }
@@ -10280,7 +10287,7 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 button.updates-primary { border-color: var(--accent); background: var(--accent); color: var(--ink-w, #1a130a); font-weight: 600; }
 button.updates-primary:hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent-strong); }
 .updates-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.updates-card { display: flex; flex-direction: column; align-items: stretch; gap: 14px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.updates-card { container-type: inline-size; display: flex; flex-direction: column; align-items: stretch; gap: 14px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .updates-card.available { border-color: var(--warning); }
 .update-handoff { display: grid; }
 .update-handoff > * { grid-area: 1 / 1; min-width: 0; }
@@ -10314,10 +10321,12 @@ button.updates-primary:hover:not(:disabled) { border-color: var(--accent-strong)
 .updates-status.failed { color: var(--danger-text); }
 .updates-status.running { color: var(--state-motion); }
 .updates-status.running svg { animation: spin 1.4s linear infinite; }
-.updates-versions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 18px; }
+.updates-versions { display: flex; align-items: flex-end; gap: 6px 18px; max-width: 100%; }
+.updates-versions > div { min-inline-size: 0; }
+.updates-versions > svg:dir(rtl) { transform: scaleX(-1); }
 .updates-versions > svg { margin-bottom: 7px; color: var(--muted); }
 .updates-versions span { display: block; color: var(--muted); font-size: 13px; }
-.updates-versions strong { display: block; color: var(--text); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; overflow-wrap: anywhere; }
+.updates-versions strong { display: block; color: var(--text); font-size: clamp(17px, 5cqi, 22px); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; overflow-wrap: anywhere; }
 .updates-versions.has-new strong { color: var(--text-subtle); }
 .updates-versions.has-new > div:last-child strong { color: var(--title); }
 .updates-card > .updates-card-links, .updates-card-footer { margin-top: auto; }
@@ -10383,6 +10392,10 @@ button.updates-primary:hover:not(:disabled) { border-color: var(--accent-strong)
 .updates-save-result.failed { color: var(--danger-text); }
 .updates-save-result svg { flex: 0 0 auto; margin-top: 2px; }
 .updates-save-result p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@container (max-width: 920px) {
+  .updates-setting:has(.updates-times) { grid-template-columns: minmax(0, 1fr); }
+  .updates-times { max-width: none; justify-content: flex-start; }
+}
 @container (max-width: 760px) {
   .updates-cards, .updates-flow { grid-template-columns: minmax(0, 1fr); }
   .updates-flow li { min-height: 62px; padding: 0 0 20px; padding-inline-start: 44px; }
@@ -10398,9 +10411,29 @@ button.updates-primary:hover:not(:disabled) { border-color: var(--accent-strong)
   .update-handoff-content > .updates-primary, .update-skeleton .action { width: 100%; justify-content: center; }
   .updates-setting { gap: 10px 14px; padding: 14px; }
   .updates-setting.sub { padding-block-start: 0; padding-inline-start: 14px; }
-  .updates-setting:has(.updates-times) { grid-template-columns: minmax(0, 1fr); }
-  .updates-times { justify-content: flex-start; }
-  .updates-card-links :is(button, a), .updates-panel .setting-switch { min-height: 44px; }
+  .updates-card-links :is(button, a), .updates-panel button:not(.updates-time button) { min-height: 44px; }
+  .updates-heading .qa-login-actions { flex: 1 1 100%; justify-content: space-between; }
+  .updates-heading .qa-login-button { width: 100%; justify-content: center; }
+  .updates-time { gap: 0; padding-inline: 7px 0; }
+  .updates-time button { width: 36px; min-height: 40px; }
+  .updates-card:first-child .updates-versions { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .updates-card:first-child .updates-versions > svg { display: none; }
+}
+@container (max-width: 410px) {
+  .updates-setting { grid-template-columns: minmax(0, 1fr); }
+  .updates-heading .qa-authenticated { grid-template-columns: auto minmax(0, 1fr); }
+  .updates-heading .qa-auth-role { grid-column: 2; justify-self: start; }
+  .updates-heading .qa-login-actions button, .updates-save-bar button, .updates-card .action-line button { width: 100%; justify-content: center; }
+  .updates-card .qa-build-row { align-items: stretch; flex-direction: column; }
+  .updates-card .qa-apply-button { justify-content: center; }
+}
+@container (max-width: 290px) {
+  .updates-versions { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .updates-versions > svg { display: none; }
+  .updates-card-links :is(button, a) { width: 100%; justify-content: center; }
+}
+@media (max-height: 500px) {
+  .updates-save-bar { position: static; }
 }
 /* The global rule shortens animations but keeps their delays. */
 @media (prefers-reduced-motion: reduce) {

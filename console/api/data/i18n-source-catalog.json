@@ -7545,7 +7545,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 184,
+        "line": 200,
         "nearby": [
           "Repair Timer",
           "What Happens When an Update Is Found",
@@ -7683,7 +7683,7 @@
     "Add": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 198,
+        "line": 214,
         "nearby": [
           "Min",
           "New Warning Time in Minutes",
@@ -10911,7 +10911,7 @@
     "Auto Updates Save Failed": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 117,
+        "line": 129,
         "nearby": [
           "Auto Updates Saved Successfully",
           "Timer Install Failed",
@@ -10920,7 +10920,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 120,
+        "line": 132,
         "nearby": [
           "Timer Install Failed",
           "Check Steam",
@@ -10931,7 +10931,7 @@
     "Auto Updates Saved Successfully": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 114,
+        "line": 126,
         "nearby": [
           "Saving Auto Updates",
           "Timer Install Failed",
@@ -11249,12 +11249,12 @@
     "Automatic Game Updates": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 169,
+        "line": 182,
         "nearby": [
           "Skipped",
           "min",
-          "The update timer is not running, so no checks happen.",
-          "Timer status:"
+          "Retry Status Check",
+          "The update timer is not running, so no checks happen."
         ]
       }
     ],
@@ -15662,7 +15662,7 @@
     "Check Steam": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 138,
+        "line": 150,
         "nearby": [
           "Auto Updates Save Failed",
           "Skipped",
@@ -22929,7 +22929,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 213,
+        "line": 229,
         "nearby": [
           "Unsaved Auto Update Changes",
           "The Last Save Failed",
@@ -28529,7 +28529,7 @@
     "Game servers restart": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 141,
+        "line": 153,
         "nearby": [
           "No time limit",
           "Install and Restart",
@@ -30798,7 +30798,7 @@
     "If a newer release exists": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 142,
+        "line": 154,
         "nearby": [
           "You install it yourself",
           "Update Console",
@@ -31673,7 +31673,7 @@
     "Install and Restart": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 141,
+        "line": 153,
         "nearby": [
           "Limit missing",
           "No time limit",
@@ -31802,7 +31802,7 @@
     "Install Timer": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 178,
+        "line": 194,
         "nearby": [
           "Not Installed",
           "The update timer needs a repair.",
@@ -32078,7 +32078,7 @@
     "Interval missing": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 138,
+        "line": 150,
         "nearby": [
           "Check Steam",
           "Skipped",
@@ -34130,7 +34130,7 @@
     "Limit missing": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 140,
+        "line": 152,
         "nearby": [
           "Wait for Empty Server",
           "Skipped",
@@ -37776,17 +37776,17 @@
     "min": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 164,
+        "line": 177,
         "nearby": [
           "If a newer release exists",
           "Skipped",
           "Automatic Game Updates",
-          "The update timer is not running, so no checks happen."
+          "Retry Status Check"
         ]
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 195,
+        "line": 211,
         "nearby": [
           "Active",
           "Off",
@@ -37798,7 +37798,7 @@
     "Min": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 197,
+        "line": 213,
         "nearby": [
           "min",
           "Remove {count0} min",
@@ -37810,7 +37810,7 @@
     "min before": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 139,
+        "line": 151,
         "nearby": [
           "Skipped",
           "No times set",
@@ -38844,7 +38844,7 @@
     "New Warning Time in Minutes": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 197,
+        "line": 213,
         "nearby": [
           "Remove {count0} min",
           "Min",
@@ -40782,7 +40782,7 @@
     "No time limit": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 140,
+        "line": 152,
         "nearby": [
           "Skipped",
           "Limit missing",
@@ -40794,7 +40794,7 @@
     "No times set": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 139,
+        "line": 151,
         "nearby": [
           "Warn Players",
           "Skipped",
@@ -41288,7 +41288,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 176,
+        "line": 192,
         "nearby": [
           "The update timer is not running, so no checks happen.",
           "Timer status:",
@@ -41845,7 +41845,7 @@
     "Off": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 184,
+        "line": 200,
         "nearby": [
           "What Happens When an Update Is Found",
           "Active",
@@ -49448,7 +49448,7 @@
     "Regis Tanks": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 206,
+        "line": 222,
         "nearby": [
           "New Warning Time in Minutes",
           "Add",
@@ -49512,7 +49512,7 @@
     "Regis Tanks restore:": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 208,
+        "line": 224,
         "nearby": [
           "Regis Tanks",
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
@@ -49836,7 +49836,7 @@
     "Remove {count0} min": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 195,
+        "line": 211,
         "nearby": [
           "Off",
           "min",
@@ -50434,7 +50434,7 @@
     "Repair Timer": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 178,
+        "line": 194,
         "nearby": [
           "The update timer needs a repair.",
           "Install Timer",
@@ -52871,6 +52871,16 @@
           "Server Overview",
           "Battlegroup Status:"
         ]
+      },
+      {
+        "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
+        "line": 187,
+        "nearby": [
+          "min",
+          "Automatic Game Updates",
+          "The update timer is not running, so no checks happen.",
+          "Timer status:"
+        ]
       }
     ],
     "Retrying automatically.": [
@@ -54293,7 +54303,7 @@
     "Save Auto Updates": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 214,
+        "line": 230,
         "nearby": [
           "The Last Save Failed",
           "Discard Changes"
@@ -55045,7 +55055,7 @@
     "Saving Auto Updates": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 94,
+        "line": 104,
         "nearby": [
           "Auto Updates Saved Successfully",
           "Timer Install Failed"
@@ -59616,7 +59626,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 138,
+        "line": 150,
         "nearby": [
           "Auto Updates Save Failed",
           "Check Steam",
@@ -59626,7 +59636,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 139,
+        "line": 151,
         "nearby": [
           "Interval missing",
           "Warn Players",
@@ -59636,7 +59646,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 140,
+        "line": 152,
         "nearby": [
           "min before",
           "Wait for Empty Server",
@@ -59646,7 +59656,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 142,
+        "line": 154,
         "nearby": [
           "Update Console",
           "If a newer release exists",
@@ -63735,7 +63745,7 @@
     "The Last Save Failed": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 212,
+        "line": 228,
         "nearby": [
           "Regis Tanks restore:",
           "Unsaved Auto Update Changes",
@@ -64470,10 +64480,10 @@
     "The update timer is not running, so no checks happen.": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 176,
+        "line": 192,
         "nearby": [
-          "min",
           "Automatic Game Updates",
+          "Retry Status Check",
           "Timer status:",
           "Not Installed"
         ]
@@ -64482,7 +64492,7 @@
     "The update timer needs a repair.": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 177,
+        "line": 193,
         "nearby": [
           "Timer status:",
           "Not Installed",
@@ -65481,7 +65491,7 @@
       },
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 117,
+        "line": 129,
         "nearby": [
           "Saving Auto Updates",
           "Auto Updates Saved Successfully",
@@ -65492,9 +65502,9 @@
     "Timer status:": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 176,
+        "line": 192,
         "nearby": [
-          "Automatic Game Updates",
+          "Retry Status Check",
           "The update timer is not running, so no checks happen.",
           "Not Installed",
           "The update timer needs a repair."
@@ -67425,7 +67435,7 @@
     "Unsaved Auto Update Changes": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 211,
+        "line": 227,
         "nearby": [
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
           "Regis Tanks restore:",
@@ -67821,7 +67831,7 @@
     "Update Console": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 142,
+        "line": 154,
         "nearby": [
           "Game servers restart",
           "You install it yourself",
@@ -69418,7 +69428,7 @@
     "Wait for Empty Server": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 140,
+        "line": 152,
         "nearby": [
           "No times set",
           "min before",
@@ -69736,7 +69746,7 @@
     "Warn Players": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 139,
+        "line": 151,
         "nearby": [
           "Skipped",
           "Interval missing",
@@ -70092,7 +70102,7 @@
     "What Happens When an Update Is Found": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 180,
+        "line": 196,
         "nearby": [
           "Install Timer",
           "Repair Timer",
@@ -70176,7 +70186,7 @@
     "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 207,
+        "line": 223,
         "nearby": [
           "Add",
           "Regis Tanks",
@@ -70643,7 +70653,7 @@
     "You install it yourself": [
       {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
-        "line": 141,
+        "line": 153,
         "nearby": [
           "Install and Restart",
           "Game servers restart",
