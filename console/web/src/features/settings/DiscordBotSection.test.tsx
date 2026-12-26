@@ -2196,7 +2196,7 @@ describe("DiscordBotSection hosted role sync", () => {
   const SEND = "/api/integrations/discord/hosted-bot/roles/sync";
   const SAVE = "/api/settings/discord-bot/role-ids";
   const CHECKED_AT = "2027-01-15T08:00:00.000Z";
-  const SAME = /The hosted bot service holds the same roles as this console\./;
+  const SAME = /The hosted bot service holds the same Player, Moderator and Admin roles as this console\./;
   const AGAIN = "Send Roles Again";
   const connected = {
     enabled: true, roleIds: { player: ["900000000000000001"], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true,
@@ -2249,7 +2249,8 @@ describe("DiscordBotSection hosted role sync", () => {
     ["drift", { state: "differs" }, [/The hosted bot service holds other roles than this console\./], true],
     ["not checked", { state: "unconfirmed", reason: "timeout" }, [/could not check which roles the hosted bot service holds\./], false],
     ["conflict", { state: "conflict" }, [/the same role has more than one access level\. Give each role one level, then select Save Roles\./], false],
-    ["failed, unreachable", { state: "failed", reason: "timeout", checkedAt: CHECKED_AT }, [/The hosted bot service does not have the roles saved on this console\./, /could not be reached\./], true],
+    ["drift, no roles here", { state: "differs", noRoles: true }, [/No roles are set on this console\. Set them, then select Save Roles\./], false],
+    ["failed, unreachable", { state: "failed", reason: "timeout", checkedAt: CHECKED_AT }, [/The hosted bot service did not confirm that it took the roles saved on this console, so it may hold other ones\./, /could not be reached\./], true],
     ["failed, busy", { state: "failed", reason: "rate_limited" }, [/too many requests\. Try again in a minute\./], true],
     ["failed, signature", { state: "failed", reason: "unauthorized" }, [/does not accept this console's signature\./, /select Regenerate Token, then Connect Bot\./], true],
     ["failed, everyone", { state: "failed", reason: "everyone_role" }, [/cannot be a Moderator or Admin role/], false],
@@ -2288,10 +2289,10 @@ describe("DiscordBotSection hosted role sync", () => {
     const { container } = render(<DiscordBotSection />);
     await screen.findByText(SAME);
     fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
-    expect(await screen.findByText(/The roles are then sent to the hosted bot service, which can take some seconds\./)).toBeInTheDocument();
+    expect(await screen.findByText(/The roles are then sent to the hosted bot service and replace the ones it holds\. That can take some seconds\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Roles saved on this console.")).toBeInTheDocument();
-    expect(status(container).textContent).toMatch(/does not have the roles saved on this console\./);
+    expect(status(container).textContent).toMatch(/did not confirm that it took the roles saved on this console/);
     expect(screen.queryByText(SAME)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -2346,6 +2347,82 @@ describe("DiscordBotSection hosted role sync", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(250_000); });
     expect(reads()).toBe(2);
     expect(await screen.findByText(SAME)).toBeInTheDocument();
+  });
+
+  it("a read that ends while the Save dialog is open does not hide the answer of the save", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "pending", reason: "unanswered", recheckInSeconds: 20 }), read({ state: "synced" })]);
+    posts({ [SAVE]: { ok: true, roleSync: { state: "conflict" } } });
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText("Not confirmed yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    const confirm = await screen.findByRole("button", { name: "Save" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(26_000); });
+    expect(reads()).toBe(2);
+    fireEvent.click(confirm);
+    await screen.findByText("Roles saved on this console.");
+    expect(status(container).textContent).toMatch(/more than one access level/);
+    expect(screen.queryByText(SAME)).toBeNull();
+  });
+
+  it("a read that started before a save and ends after it does not hide the answer of the save", async () => {
+    let answerRead: (value: unknown) => void = () => {};
+    mockApi.mockImplementation(((path: string) => (path === READ ? new Promise((resolve) => { answerRead = resolve; }) : Promise.resolve(connected))) as never);
+    posts({ [SAVE]: { ok: true, roleSync: { state: "conflict" } } });
+    const { container } = render(<DiscordBotSection />);
+    await save();
+    await screen.findByText("Roles saved on this console.");
+    await act(async () => { answerRead(read({ state: "synced" })); });
+    expect(status(container).textContent).toMatch(/more than one access level/);
+    expect(screen.queryByText(SAME)).toBeNull();
+  });
+
+  it("the reason of a failed save stays when the settings are loaded again and the service holds other roles", async () => {
+    let settings: unknown = { ...connected, hostedBotConnectedGuildId: null };
+    mockApi.mockImplementation(((path: string) => Promise.resolve(path === READ ? read({ state: "differs" }) : settings)) as never);
+    mockPost.mockImplementation((() => { settings = connected; return Promise.resolve({ ok: true, roleSync: { state: "failed", reason: "rate_limited" } }); }) as never);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByRole("button", { name: AGAIN });
+    await save();
+    await screen.findByText("Roles saved on this console.");
+    await waitFor(() => expect(reads()).toBe(2));
+    expect(status(container).textContent).toMatch(/too many requests/);
+  });
+
+  it("the roles line stays, and is asked about again, while and after this console cannot be read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "pending", reason: "sending", recheckInSeconds: 5 }), new Error("offline"), read({ state: "synced" })]);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText(/The roles are being sent/);
+    const line = status(container);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(2);
+    expect(status(container)).toBe(line);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(3);
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+    expect(status(container)).toBe(line);
+  });
+
+  it("the confirmed registration does not flicker while the page asks about the roles", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let next = 0;
+    mockApi.mockImplementation(((path: string) => (path !== READ ? Promise.resolve(connected)
+      : next++ ? new Promise(() => {}) : Promise.resolve(read({ state: "pending", reason: "sending", recheckInSeconds: 5 })))) as never);
+    render(<DiscordBotSection />);
+    await screen.findByText(/The roles are being sent/);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(2);
+    expect(screen.getByText("The hosted bot service confirms that this server is registered with this console.")).toBeInTheDocument();
+    expect(screen.queryByText("Checking with the hosted bot service...")).toBeNull();
+  });
+
+  it("saving no roles at all says that the service then has none either", async () => {
+    setup([read({ state: "differs", noRoles: true })], { ...connected, roleIds: { player: [], moderator: [], admin: [] } });
+    render(<DiscordBotSection />);
+    await screen.findByText(/No roles are set on this console\./);
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    expect(await screen.findByText(/No roles are entered\. Saving also removes every role the hosted bot service holds\./)).toBeInTheDocument();
   });
 
   it("the setup wizard shows the roles next to the connection", async () => {

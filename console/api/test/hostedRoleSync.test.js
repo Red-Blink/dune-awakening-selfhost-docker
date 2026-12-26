@@ -33,11 +33,11 @@ async function withSync(run, options = {}) {
   const config = { repoRoot, mentatLinkConsolesBaseUrl: service.baseUrl };
   const results = [];
   let timer = null;
-  const create = () => {
+  const create = (more = {}) => {
     timer = null;
     return createHostedRoleSync(config, {
       now: () => clock.ms, client: FAST, onResult: (entry) => results.push(entry),
-      setTimer: (fn, ms) => (timer = { fn, at: clock.ms + ms }), clearTimer: (old) => { if (timer === old) timer = null; }
+      setTimer: (fn, ms) => (timer = { fn, at: clock.ms + ms }), clearTimer: (old) => { if (timer === old) timer = null; }, ...more
     });
   };
   const mint = () => mintHostedControlKey(config, { registerUrl: `${service.baseUrl}/register`, consoleUrl: CONSOLE_URL, adapterToken: process.env.DUNE_DISCORD_ADAPTER_TOKEN });
@@ -340,15 +340,26 @@ test("the open check survives a restart of the console", async () => {
 });
 
 test("a console that stops while it sends checks after the restart", async () => {
-  await withSync(async ({ service, sync, create, connect, save, stored }) => {
+  await withSync(async ({ service, sync, create, connect, save, later, stored, statePath }) => {
     await connect();
     await save({ player: [PLAYER] });
     service.fault("roles", "delay", { delayMs: 150 });
     const sending = sync.push("save");
     while (!service.requestsTo("roles").length) await new Promise((resolve) => setTimeout(resolve, 5));
     assert.notEqual(stored(), null, "on record before the request is sent");
-    assert.equal((await roleSyncOf(create())).state, "pending");
+    const onFile = JSON.stringify(stored());
     await sending;
+    assert.equal(stored(), null);
+
+    // As if it had stopped before the answer: a new process finds that file.
+    writeFileSync(statePath, onFile);
+    service.guilds.get(GUILD).roles = { playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [ADMIN] };
+    const restarted = create();
+    restarted.start();
+    assert.equal((await roleSyncOf(restarted)).state, "pending");
+    await later(300);
+    assert.equal((await roleSyncOf(restarted)).state, "synced");
+    assert.deepEqual(service.guilds.get(GUILD).roles.playerRoleIds, [PLAYER]);
     assert.equal(stored(), null);
   });
 });
@@ -400,6 +411,97 @@ test("a read that was overtaken by a save does not report drift", async () => {
   });
 });
 
+test("a read that starts while the roles are sent, and is answered after that, does not report drift", async () => {
+  await withSync(async ({ service, sync, connect, save }) => {
+    await connect();
+    await save({ player: [PLAYER] });
+    service.fault("roles", "delay", { delayMs: 200 });
+    const sending = sync.push("save");
+    while (!service.requestsTo("roles").length) await new Promise((resolve) => setTimeout(resolve, 5));
+    service.fault("registration", "answer", { delayMs: 450, answer: { status: 200, body: { status: "active", keyMatches: true, roleMappingHash: fakeServiceRoleHash({ playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [] }), updatedAt: "2027-01-15T08:00:00.000Z" } } });
+    const reading = sync.readRegistration();
+    assert.equal((await sending).state, "synced");
+    assert.equal((await reading).roleSync.state, "synced");
+  });
+});
+
+test("a correction that the service cannot take right now is tried again", async () => {
+  for (const [route, kind, fault] of [["roles", "answer", { times: 2, ...unavailable }], ["capabilities", "drop", { times: 2 }]]) {
+    await withSync(async ({ service, sync, connect, save, later, held, armed }) => {
+      await connect();
+      await save({ player: [PLAYER] });
+      service.fault("roles", "timeout", { times: 2 });
+      await sync.push("save");
+      if (route === "capabilities") {
+        // The read of the check is answered; what fails is the request after it.
+        service.fault("registration", "delay", { delayMs: 300 });
+        const checking = later(241);
+        while (!service.requestsTo("registration").length) await new Promise((resolve) => setTimeout(resolve, 5));
+        service.fault(route, kind, fault);
+        await checking;
+      } else {
+        service.fault(route, kind, fault);
+        await later(241);
+      }
+      assert.deepEqual(held().playerRoleIds, [], route);
+      assert.equal(armed(), true, `${route}: still being looked after`);
+      assert.deepEqual(await roleSyncOf(sync), { state: "differs" }, "and said until then");
+      await later(241);
+      assert.deepEqual(held().playerRoleIds, [PLAYER], route);
+      assert.equal((await roleSyncOf(sync)).state, "synced");
+      assert.equal(armed(), false);
+    });
+  }
+});
+
+test("a clock that is set back while the console runs does not hold the check for days", async () => {
+  await withSync(async ({ service, sync, clock, connect, save }) => {
+    await connect();
+    await save({ player: [PLAYER] });
+    service.fault("roles", "lost", { times: 2 });
+    await sync.push("save");
+    clock.ms -= 86_400_000;
+    const { state, recheckInSeconds } = await roleSyncOf(sync);
+    assert.equal(state, "pending");
+    assert.ok(recheckInSeconds <= 300, `${recheckInSeconds}`);
+  });
+});
+
+test("the caller does not wait longer than the limit; the request goes on", async () => {
+  await withSync(async ({ service, create, connect, save, held }) => {
+    const sync = create({ waitMs: 100 });
+    await connect();
+    await save({ player: [PLAYER] });
+    service.fault("roles", "delay", { delayMs: 400 });
+    assert.deepEqual(await sync.push("save"), { state: "pending", reason: "sending", recheckInSeconds: 5 });
+    while (!held().playerRoleIds.length) await new Promise((resolve) => setTimeout(resolve, 5));
+    while ((await roleSyncOf(sync)).state !== "synced") await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+});
+
+test("an open check ends without a word when the control address is taken away", async () => {
+  await withSync(async ({ service, config, sync, connect, save, later, stored, results }) => {
+    await connect();
+    await save({ player: [PLAYER] });
+    service.fault("roles", "timeout", { times: 2 });
+    await sync.push("save");
+    config.mentatLinkConsolesBaseUrl = "";
+    const reported = results.length;
+    await later(241);
+    assert.equal(results.length, reported);
+    assert.equal(stored(), null);
+  });
+});
+
+test("a difference says when no role is set here", async () => {
+  await withSync(async ({ service, sync, connect, save }) => {
+    await connect();
+    await save({});
+    service.guilds.get(GUILD).roles = { playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [ADMIN] };
+    assert.deepEqual(await roleSyncOf(sync), { state: "differs", noRoles: true });
+  });
+});
+
 test("a read that was overtaken by a check without a result does not repeat an old state", async () => {
   await withSync(async ({ service, sync, connect, save, later }) => {
     await connect();
@@ -423,7 +525,7 @@ test("an answer about a connection that ended meanwhile is not used", async () =
     const sending = sync.push("save");
     while (!service.requestsTo("roles").length) await new Promise((resolve) => setTimeout(resolve, 5));
     await clearHostedBotConnectedGuild(config);
-    assert.deepEqual(strip(await sending), { state: "failed", reason: "changed" });
+    assert.deepEqual(strip(await sending), { state: "unconfirmed", reason: "changed" }, "the service may have taken them");
   });
 });
 

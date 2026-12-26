@@ -56,7 +56,7 @@ test("connecting with no roles set sends none, and the difference is shown", asy
     service.guilds.get(GUILD).roles = { playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [ADMIN] };
     await register({ playerRoleIds: "" });
     assert.equal(service.requestsTo("roles").length, 0);
-    assert.deepEqual((await call(READ)).json().roleSync, { state: "differs" });
+    assert.deepEqual((await call(READ)).json().roleSync, { state: "differs", noRoles: true });
   });
 });
 
