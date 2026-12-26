@@ -304,7 +304,7 @@ try {
         const buttons=await pagination.locator('button').all();
         const boxes=await Promise.all(buttons.map(button=>button.boundingBox()));
         assert.ok(Math.max(...boxes.map(r=>r.y))-Math.min(...boxes.map(r=>r.y))<2,'paging buttons remain on the same row');
-        const search=page.locator(tab==='Players'?'.players-search-row':'.bases-search-row');
+        const search=page.locator(tab==='Players'?'.players-search-field':'.bases-search-row');
         assert.ok((await search.locator('input').boundingBox()).width>width*.7,'phone search field has readable width');
         for(const button of await search.locator('button').all())assert.ok((await button.boundingBox()).width>=100,'search actions retain readable captions');
       }
@@ -486,6 +486,24 @@ try {
     if(tab==='Players'){
       await page.getByText('Desert Explorer With A Long Name',{exact:true}).first().click();
       await page.locator('.playerAdmin_tabs').waitFor();
+      for(const [width,height] of [[320,740],[844,390],[1024,600],[1280,720]]) {
+        await page.setViewportSize({width,height});
+        const toggle=page.locator('.playerAdmin_sectionToggle');
+        await toggle.tap();
+        const menu=page.locator('.playerAdmin_tabs');
+        assert.equal(await menu.getByRole('button').count(),13,'all player sections are available');
+        await menu.getByRole('button',{name:'Admin',exact:true}).tap();
+        await menu.waitFor({state:'hidden'});
+        await page.waitForFunction(()=>{
+          const header=document.querySelector('.playerAdmin_sectionHeader');
+          const rect=header.getBoundingClientRect();
+          return header.querySelector('h3').textContent==='Admin' && rect.top>=document.querySelector('.playerAdmin_sectionToggle').getBoundingClientRect().bottom && rect.top<innerHeight;
+        },null,{timeout:3000});
+        await toggle.tap();
+        await page.keyboard.press('Escape');
+        assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      }
+      await page.setViewportSize({width:2560,height:1440});
       for(const [section,selector] of [['Character','.player-inventory-table'],['Crafting','.playerAdmin_craftingTable'],['Research','.playerAdmin_researchTable'],['Specialization','.playerAdmin_specializationTable'],['Blueprints','.blueprints-table']]){
         await page.locator('.playerAdmin_tabs').getByRole('button',{name:section,exact:true}).click();
         if(section==='Character')await page.getByRole('button',{name:/^Inventory \(/}).click();
@@ -498,6 +516,7 @@ try {
           for(const control of await table.locator('button,input,select').all())assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('td,th').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),`${section} controls are not clipped by their cells`);
           for(const cell of await table.locator('th').all())assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} ${await cell.textContent()} heading fits at ${width}px`);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${section} detail panel fits ${width}px`);
+          assert.ok(await page.locator('.playerAdmin_dossierMain').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} content fits ${width}px`);
           if(section==='Research'){
             const states=await table.locator('.playerAdmin_stateActionButton').evaluateAll(buttons=>buttons.map(b=>[b.disabled,b.getBoundingClientRect().width]));
             assert.equal(new Set(states.map(([disabled])=>disabled)).size,2,'locked and unlocked fixtures');
@@ -547,6 +566,8 @@ try {
           }
         }
       }
+      const sectionToggle=page.locator('.playerAdmin_sectionToggle');
+      if(await sectionToggle.isVisible())await sectionToggle.click();
       await page.locator('.playerAdmin_tabs').getByRole('button',{name:'Admin',exact:true}).click();
       await page.getByRole('combobox',{name:'Deleted character to recover'}).waitFor();
       for(const [width,height]of sizes){

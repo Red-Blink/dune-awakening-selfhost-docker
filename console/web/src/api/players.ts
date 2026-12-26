@@ -10,7 +10,11 @@ export type DungeonRun = {
   party: { controllerId: number; actorId: number | null; characterName: string | null }[];
 };
 
-type PlayersListResult = { rows: Record<string, unknown>[]; totalCount: number; totalPlayers: number; onlineCount?: number; capabilities: Record<string, unknown>; reason?: string };
+// How many players each status filter lists with the current search and
+// inactive-player setting. Absent when the database cannot filter by status.
+export type PlayerStatusCounts = { all: number; online: number; offline: number; banned: number };
+
+type PlayersListResult = { rows: Record<string, unknown>[]; totalCount: number; totalPlayers: number; onlineCount?: number; statusCounts?: PlayerStatusCounts; capabilities: Record<string, unknown>; reason?: string };
 
 export type InventoryRepairSummary = {
   previewId: string;
