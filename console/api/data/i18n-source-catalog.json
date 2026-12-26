@@ -332,6 +332,7 @@
     "Always On Worlds stay running. Extra worlds start on demand and stop when idle.",
     "Always-On Startup",
     "Amount",
+    "An earlier connection attempt",
     "An existing token is already saved. Paste a new one only if you want to replace it.",
     "An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed.",
     "Analyze Source Server",
@@ -2586,7 +2587,7 @@
     "No Changes to Save",
     "No Combat Recorded",
     "No Details Recorded",
-    "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot.",
+    "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.",
     "No Exchanges Found",
     "No Landsraad term found in the database.",
     "No Listings Yet",
@@ -4401,6 +4402,7 @@
     "The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.",
     "The hosted bot service confirms that this server is registered with this console.",
     "The hosted bot service confirms that this server was removed.",
+    "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.",
     "The hosted bot service could not be reached to confirm this.",
     "The hosted bot service could not be reached, or gave no usable answer, to check whether the connection finished, so nothing was changed. This console ends the attempt by itself if no connection is confirmed. Select Connect Bot to try again.",
     "The hosted bot service could not be reached.",
@@ -4550,6 +4552,7 @@
     "This console has no way to tell the hosted bot service that the bot is disabled. The bot stays in your Discord server until you remove it there: Server Settings, then Integrations.",
     "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
     "This console now requires an authenticator app. Scan the code below with an app like Google Authenticator or Authy, then enter the 6-digit code it shows.",
+    "This console refuses requests from this Discord server.",
     "This console tries again by itself until",
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
     "This container does not accept these items, so they were skipped:",
@@ -5955,7 +5958,7 @@
     ". Not confirmed by the hosted bot service.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1472,
+        "line": 1473,
         "nearby": [
           "The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.",
           "This server is active on this console:",
@@ -5965,7 +5968,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1573,
+        "line": 1574,
         "nearby": [
           "Welcome back. Click Authorize once you've invited the bot.",
           "Active on this console for hosted bot server",
@@ -6229,7 +6232,7 @@
     "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1509,
+        "line": 1510,
         "nearby": [
           "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.",
           "Start Again",
@@ -7864,7 +7867,7 @@
     "Access Roles": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1732,
+        "line": 1733,
         "nearby": [
           "Continue unlocks once the bot is connected above.",
           "Continue unlocks once you confirm you've invited the bot.",
@@ -8329,7 +8332,7 @@
     "Active on this console for hosted bot server": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1571,
+        "line": 1572,
         "nearby": [
           "Authorize",
           "Welcome back. Click Authorize once you've invited the bot.",
@@ -8560,7 +8563,7 @@
     "Add bot to Discord": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1680,
+        "line": 1681,
         "nearby": [
           "Change",
           "Which are you using?",
@@ -8743,7 +8746,7 @@
     "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1560,
+        "line": 1561,
         "nearby": [
           "Discord application client secret",
           "Redirect URI",
@@ -8779,7 +8782,7 @@
     "Add To Discord": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1566,
+        "line": 1567,
         "nearby": [
           "Saving...",
           "Save Connection",
@@ -9311,7 +9314,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1816,
+        "line": 1817,
         "nearby": [
           "Player Role ID",
           "Moderator Role ID",
@@ -9323,7 +9326,7 @@
     "Admin Role ID (Optional)": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1737,
+        "line": 1738,
         "nearby": [
           "Moderator Role ID (Optional)",
           "Discord Role ID",
@@ -10599,6 +10602,18 @@
         ]
       }
     ],
+    "An earlier connection attempt": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 289,
+        "nearby": [
+          "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.",
+          "The hosted bot service sent an answer this console does not understand.",
+          "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
+          "This console refuses requests from this Discord server."
+        ]
+      }
+    ],
     "An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed.": [
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
@@ -10838,7 +10853,7 @@
     "Application Details": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1548,
+        "line": 1549,
         "nearby": [
           "Your browser blocked the popup.",
           "Click here to continue in a new tab",
@@ -11444,7 +11459,7 @@
     "Asking the hosted bot service to remove this console. This can take up to a minute.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1608,
+        "line": 1609,
         "nearby": [
           "Register",
           "Manage Discord bot commands, notifications and access to in-game data.",
@@ -12007,7 +12022,7 @@
     "Authorize": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1394,
+        "line": 1395,
         "nearby": [
           "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
           "Regenerate",
@@ -12017,7 +12032,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "Save Connection",
           "Add To Discord",
@@ -12727,7 +12742,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1740,
+        "line": 1741,
         "nearby": [
           "Admin Role ID (Optional)",
           "Discord Role ID",
@@ -12737,7 +12752,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1756,
+        "line": 1757,
         "nearby": [
           "Save",
           "Your bot is connected. Save these role permissions to finish setup.",
@@ -12747,7 +12762,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1767,
+        "line": 1768,
         "nearby": [
           "Enable",
           "Enable the connection, then copy the token into your bot configuration.",
@@ -14717,7 +14732,7 @@
     "Bot Setup Progress": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1636,
+        "line": 1637,
         "nearby": [
           "Copy",
           "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
@@ -16104,7 +16119,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1659,
+        "line": 1660,
         "nearby": [
           "Hosted Bot",
           "Self Hosted",
@@ -17873,7 +17888,7 @@
     "Choose which Discord roles can use bot commands. These fields are optional.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1733,
+        "line": 1734,
         "nearby": [
           "Continue unlocks once you confirm you've invited the bot.",
           "Access Roles",
@@ -18503,7 +18518,7 @@
     "Click here to continue in a new tab": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1525,
+        "line": 1526,
         "nearby": [
           "Finish in the Discord popup, then come back here.",
           "Your browser blocked the popup.",
@@ -18557,7 +18572,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1554,
+        "line": 1555,
         "nearby": [
           "Application Details",
           "Use a Discord application for this bot connection. Console sign-in is configured separately.",
@@ -18601,7 +18616,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1555,
+        "line": 1556,
         "nearby": [
           "Client ID",
           "Discord application client ID",
@@ -20028,7 +20043,7 @@
     "Connect": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1396,
+        "line": 1397,
         "nearby": [
           "Authorize",
           "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
@@ -20040,7 +20055,7 @@
     "Connect Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1518,
+        "line": 1519,
         "nearby": [
           "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
           "Connecting…",
@@ -20076,7 +20091,7 @@
     "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1684,
+        "line": 1685,
         "nearby": [
           "Which are you using?",
           "Add bot to Discord",
@@ -20124,7 +20139,7 @@
     "Connect Your Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1851,
+        "line": 1852,
         "nearby": [
           "Manual Connection",
           "Use your own Discord application to connect the same hosted bot.",
@@ -20247,7 +20262,7 @@
     "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1516,
+        "line": 1517,
         "nearby": [
           "Start Again",
           "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.",
@@ -20271,7 +20286,7 @@
     "Connecting…": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1518,
+        "line": 1519,
         "nearby": [
           "\"Start Again\" only resets this screen. The request already sent may still complete if the server owner confirms it later.",
           "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
@@ -20634,7 +20649,7 @@
     "Console URL": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1853,
+        "line": 1854,
         "nearby": [
           "Connect Your Bot",
           "Use this Console URL and the token above in your bot configuration.",
@@ -20927,7 +20942,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1724,
+        "line": 1725,
         "nearby": [
           "Use your own Discord application to connect the same hosted bot.",
           "I've invited the bot to this Discord server",
@@ -20937,7 +20952,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1741,
+        "line": 1742,
         "nearby": [
           "Discord Role ID",
           "Back",
@@ -20949,7 +20964,7 @@
     "Continue unlocks once the bot is connected above.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1725,
+        "line": 1726,
         "nearby": [
           "I've invited the bot to this Discord server",
           "Continue",
@@ -20961,7 +20976,7 @@
     "Continue unlocks once you confirm you've invited the bot.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1726,
+        "line": 1727,
         "nearby": [
           "Continue",
           "Continue unlocks once the bot is connected above.",
@@ -21251,7 +21266,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1627,
+        "line": 1628,
         "nearby": [
           "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.",
           "New Bot Token",
@@ -21389,7 +21404,7 @@
     "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1629,
+        "line": 1630,
         "nearby": [
           "New Bot Token",
           "Copy",
@@ -21549,7 +21564,7 @@
     "Could not connect. Try again, or use the advanced setup below.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 854,
+        "line": 855,
         "nearby": [
           "This connection attempt expired. Try again.",
           "Could not reach Discord. Try again in a moment.",
@@ -21629,7 +21644,7 @@
     "Could not reach Discord. Try again in a moment.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 853,
+        "line": 854,
         "nearby": [
           "Discord says you don't own this server. Only the server owner can connect it.",
           "This connection attempt expired. Try again.",
@@ -25022,7 +25037,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1255,
+        "line": 1256,
         "nearby": [
           "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.",
           "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
@@ -25057,7 +25072,7 @@
     "Disable Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1248,
+        "line": 1249,
         "nearby": [
           "This takes effect immediately for new bot commands.",
           "Save",
@@ -25067,7 +25082,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1821,
+        "line": 1822,
         "nearby": [
           "Save Roles",
           "Regenerate Token",
@@ -25079,10 +25094,10 @@
     "Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1828,
+        "line": 1829,
         "nearby": [
           "Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.",
-          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot.",
+          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.",
           "This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.",
           "Role/token actions are paused while a Discord connection request is in progress."
         ]
@@ -25214,7 +25229,7 @@
     "Disable on This Console Only": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1257,
+        "line": 1258,
         "nearby": [
           "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.",
           "Disable",
@@ -25851,7 +25866,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1554,
+        "line": 1555,
         "nearby": [
           "Use a Discord application for this bot connection. Console sign-in is configured separately.",
           "Client ID",
@@ -25863,7 +25878,7 @@
     "Discord application client secret": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1555,
+        "line": 1556,
         "nearby": [
           "Client Secret",
           "Paste new to replace",
@@ -25937,7 +25952,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1735,
+        "line": 1736,
         "nearby": [
           "Choose which Discord roles can use bot commands. These fields are optional.",
           "Player Role ID (Optional)",
@@ -25946,7 +25961,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1736,
+        "line": 1737,
         "nearby": [
           "Moderator Role ID (Optional)",
           "Admin Role ID (Optional)"
@@ -25954,7 +25969,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1737,
+        "line": 1738,
         "nearby": [
           "Admin Role ID (Optional)",
           "Back",
@@ -25965,7 +25980,7 @@
     "Discord says you don't own this server. Only the server owner can connect it.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 851,
+        "line": 852,
         "nearby": [
           "idle",
           "You cancelled on Discord's consent screen. Try again whenever you're ready.",
@@ -27962,7 +27977,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1141,
+        "line": 1142,
         "nearby": [
           "Enable Bot",
           "This lets the configured Discord roles issue bot commands against this console.",
@@ -27972,7 +27987,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1764,
+        "line": 1765,
         "nearby": [
           "Back",
           "Save Roles",
@@ -28038,7 +28053,7 @@
     "Enable Bot": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1139,
+        "line": 1140,
         "nearby": [
           "This ends the hosted connection on this console and replaces the current bot token. This cannot be undone.",
           "Switch",
@@ -28048,7 +28063,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1768,
+        "line": 1769,
         "nearby": [
           "Enable the connection, then copy the token into your bot configuration.",
           "Back",
@@ -28215,7 +28230,7 @@
     "Enable the connection, then copy the token into your bot configuration.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1765,
+        "line": 1766,
         "nearby": [
           "Save Roles",
           "Enable",
@@ -30732,7 +30747,7 @@
     "Finish in the Discord popup, then come back here.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1520,
+        "line": 1521,
         "nearby": [
           "Connecting…",
           "Connect Bot",
@@ -34211,7 +34226,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1658,
+        "line": 1659,
         "nearby": [
           "Bot Setup Progress",
           "The bot is disabled on this console. This console has no way to tell the hosted bot service. If the bot was added to your Discord server, it is still there. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.",
@@ -34466,7 +34481,7 @@
     "I've invited the bot to this Discord server": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1721,
+        "line": 1722,
         "nearby": [
           "Manual Connection",
           "Use your own Discord application to connect the same hosted bot.",
@@ -34544,9 +34559,9 @@
     "idle": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 572,
+        "line": 573,
         "nearby": [
-          "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
+          "This console refuses requests from this Discord server.",
           "The bot can no longer use this console with the old token.",
           "You cancelled on Discord's consent screen. Try again whenever you're ready.",
           "Discord says you don't own this server. Only the server owner can connect it."
@@ -35616,7 +35631,7 @@
     "Installation Guide": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1854,
+        "line": 1855,
         "nearby": [
           "Use this Console URL and the token above in your bot configuration.",
           "Console URL"
@@ -40267,7 +40282,7 @@
     "Manage Discord bot commands, notifications and access to in-game data.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1599,
+        "line": 1600,
         "nearby": [
           "Which server is this for?",
           "Register",
@@ -40350,7 +40365,7 @@
     "Manual Connection": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1697,
+        "line": 1698,
         "nearby": [
           "Add bot to Discord",
           "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.",
@@ -40360,7 +40375,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1842,
+        "line": 1843,
         "nearby": [
           "This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.",
           "Role/token actions are paused while a Discord connection request is in progress.",
@@ -42023,7 +42038,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1815,
+        "line": 1816,
         "nearby": [
           "Token",
           "Player Role ID",
@@ -42035,7 +42050,7 @@
     "Moderator Role ID (Optional)": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1736,
+        "line": 1737,
         "nearby": [
           "Player Role ID (Optional)",
           "Discord Role ID",
@@ -42827,7 +42842,7 @@
     "New Bot Token": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1625,
+        "line": 1626,
         "nearby": [
           "Asking the hosted bot service to remove this console. This can take up to a minute.",
           "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.",
@@ -43751,10 +43766,10 @@
         ]
       }
     ],
-    "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot.": [
+    "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1827,
+        "line": 1828,
         "nearby": [
           "Roles saved.",
           "Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.",
@@ -44767,7 +44782,7 @@
     "No roles are entered. Saving also removes every role the hosted bot service holds.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1194,
+        "line": 1195,
         "nearby": [
           "Save Discord Bot Role IDs",
           "This takes effect on this console immediately. The roles are then sent to the hosted bot service and replace the ones it holds. That can take some seconds.",
@@ -45773,7 +45788,7 @@
     "Not verified end to end.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1460,
+        "line": 1461,
         "nearby": [
           "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
           "Connect",
@@ -48960,7 +48975,7 @@
     "Paste new to replace": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1555,
+        "line": 1556,
         "nearby": [
           "Discord application client ID",
           "Client Secret",
@@ -50086,7 +50101,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1814,
+        "line": 1815,
         "nearby": [
           "Retry",
           "Token",
@@ -50098,7 +50113,7 @@
     "Player Role ID (Optional)": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1735,
+        "line": 1736,
         "nearby": [
           "Access Roles",
           "Choose which Discord roles can use bot commands. These fields are optional.",
@@ -53500,7 +53515,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1557,
+        "line": 1558,
         "nearby": [
           "Paste new to replace",
           "Discord application client secret",
@@ -54295,7 +54310,7 @@
     "Regenerate": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1348,
+        "line": 1349,
         "nearby": [
           "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current token is replaced, also when the service does not answer. To use the hosted bot again, connect the server again. This cannot be undone.",
           "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.",
@@ -54307,7 +54322,7 @@
     "Regenerate Discord Bot Token": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1344,
+        "line": 1345,
         "nearby": [
           "Disable",
           "Disable on This Console Only",
@@ -54331,7 +54346,7 @@
     "Regenerate Token": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1820,
+        "line": 1821,
         "nearby": [
           "Admin Role ID",
           "Save Roles",
@@ -54513,7 +54528,7 @@
     "Register": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1590,
+        "line": 1591,
         "nearby": [
           "The hosted bot service confirms that this server is registered with this console.",
           "Which server is this for?",
@@ -58439,7 +58454,7 @@
     "Role/token actions are paused while a Discord connection request is in progress.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1830,
+        "line": 1831,
         "nearby": [
           "Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.",
           "This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.",
@@ -58451,7 +58466,7 @@
     "Roles saved on this console.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1823,
+        "line": 1824,
         "nearby": [
           "Regenerate Token",
           "Disable Bot",
@@ -58463,12 +58478,12 @@
     "Roles saved.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1823,
+        "line": 1824,
         "nearby": [
           "Disable Bot",
           "Roles saved on this console.",
           "Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.",
-          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot."
+          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well."
         ]
       }
     ],
@@ -59749,7 +59764,7 @@
     "Save Connection": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1561,
+        "line": 1562,
         "nearby": [
           "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.",
           "Saving...",
@@ -59773,7 +59788,7 @@
     "Save Discord Bot Role IDs": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1190,
+        "line": 1191,
         "nearby": [
           "This lets the configured Discord roles issue bot commands against this console.",
           "Enable",
@@ -60001,7 +60016,7 @@
     "Save Roles": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1757,
+        "line": 1758,
         "nearby": [
           "Your bot is connected. Save these role permissions to finish setup.",
           "Back",
@@ -60011,7 +60026,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1819,
+        "line": 1820,
         "nearby": [
           "Moderator Role ID",
           "Admin Role ID",
@@ -60023,11 +60038,11 @@
     "Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1825,
+        "line": 1826,
         "nearby": [
           "Roles saved on this console.",
           "Roles saved.",
-          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot.",
+          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.",
           "Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server."
         ]
       }
@@ -60918,7 +60933,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1561,
+        "line": 1562,
         "nearby": [
           "Redirect URI",
           "Add this redirect URI to your Discord application. Change it only if you use a different public Console address.",
@@ -62772,7 +62787,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1658,
+        "line": 1659,
         "nearby": [
           "The bot is disabled on this console. This console has no way to tell the hosted bot service. If the bot was added to your Discord server, it is still there. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.",
           "Hosted Bot",
@@ -66379,7 +66394,7 @@
     "Start Again": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1502,
+        "line": 1503,
         "nearby": [
           "The hosted bot service is not configured on this console.",
           "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.",
@@ -67720,7 +67735,7 @@
     "Switch": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 965,
+        "line": 966,
         "nearby": [
           "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current bot token is replaced, also when the service does not answer. This cannot be undone.",
           "This ends the hosted connection on this console and replaces the current bot token. This cannot be undone.",
@@ -67767,7 +67782,7 @@
     "Switch to Self Hosted": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 961,
+        "line": 962,
         "nearby": [
           "Could not reach Discord. Try again in a moment.",
           "Could not connect. Try again, or use the advanced setup below.",
@@ -69084,10 +69099,10 @@
     "The bot can no longer use this console with the old token.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 290,
+        "line": 291,
         "nearby": [
-          "The hosted bot service sent an answer this console does not understand.",
           "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
+          "This console refuses requests from this Discord server.",
           "idle",
           "You cancelled on Discord's consent screen. Try again whenever you're ready."
         ]
@@ -69120,7 +69135,7 @@
     "The bot is disabled on this console. This console has no way to tell the hosted bot service. If the bot was added to your Discord server, it is still there. To remove it, open Server Settings in Discord, then Integrations, and remove the bot.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1655,
+        "line": 1656,
         "nearby": [
           "Copy this now. It won't be shown again. Use Regenerate Token to get a new one if you lose it.",
           "Bot Setup Progress",
@@ -69156,7 +69171,7 @@
     "The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1612,
+        "line": 1613,
         "nearby": [
           "Manage Discord bot commands, notifications and access to in-game data.",
           "Asking the hosted bot service to remove this console. This can take up to a minute.",
@@ -69912,7 +69927,7 @@
     "The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1462,
+        "line": 1463,
         "nearby": [
           "Not verified end to end.",
           "What this page calls confirmed only repeats what the hosted bot service answered. This console cannot check the Discord server itself, or whether the bot works there.",
@@ -69924,7 +69939,7 @@
     "The hosted bot service confirms that this server is registered with this console.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1471,
+        "line": 1472,
         "nearby": [
           "This server is active on this console:",
           ". Not confirmed by the hosted bot service.",
@@ -69934,7 +69949,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1572,
+        "line": 1573,
         "nearby": [
           "Active on this console for hosted bot server",
           ". Not confirmed by the hosted bot service.",
@@ -69952,6 +69967,18 @@
           "This console tries again by itself until",
           "The bot left the Discord server.",
           "The bot was not in the Discord server any more."
+        ]
+      }
+    ],
+    "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 283,
+        "nearby": [
+          "The hosted bot service never confirmed that this server was removed. This console has stopped trying.",
+          "This console has no key for this connection, so it could not ask the hosted bot service to remove this server.",
+          "The hosted bot service sent an answer this console does not understand.",
+          "An earlier connection attempt"
         ]
       }
     ],
@@ -70172,7 +70199,7 @@
     "The hosted bot service is not configured on this console.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1479,
+        "line": 1480,
         "nearby": [
           ". Not confirmed by the hosted bot service.",
           "The hosted bot service confirms that this server is registered with this console.",
@@ -70225,7 +70252,7 @@
           "The hosted bot service did not remove this server.",
           "This server was removed on this console only. The hosted bot service may still have it registered.",
           "This console has no key for this connection, so it could not ask the hosted bot service to remove this server.",
-          "The hosted bot service sent an answer this console does not understand."
+          "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered."
         ]
       }
     ],
@@ -70278,12 +70305,12 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 283,
+        "line": 284,
         "nearby": [
-          "The hosted bot service never confirmed that this server was removed. This console has stopped trying.",
           "This console has no key for this connection, so it could not ask the hosted bot service to remove this server.",
-          "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
-          "The bot can no longer use this console with the old token."
+          "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.",
+          "An earlier connection attempt",
+          "This console has not finished its own part, so the bot may still have access. It tries again by itself."
         ]
       }
     ],
@@ -71512,7 +71539,7 @@
     "This connection attempt expired. Try again.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 852,
+        "line": 853,
         "nearby": [
           "You cancelled on Discord's consent screen. Try again whenever you're ready.",
           "Discord says you don't own this server. Only the server owner can connect it.",
@@ -71600,8 +71627,8 @@
         "nearby": [
           "This server was removed on this console only. The hosted bot service may still have it registered.",
           "The hosted bot service never confirmed that this server was removed. This console has stopped trying.",
-          "The hosted bot service sent an answer this console does not understand.",
-          "This console has not finished its own part, so the bot may still have access. It tries again by itself."
+          "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.",
+          "The hosted bot service sent an answer this console does not understand."
         ]
       }
     ],
@@ -71620,9 +71647,9 @@
     "This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1829,
+        "line": 1830,
         "nearby": [
-          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot.",
+          "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.",
           "Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.",
           "Role/token actions are paused while a Discord connection request is in progress.",
           "Manual Connection"
@@ -71632,10 +71659,22 @@
     "This console has not finished its own part, so the bot may still have access. It tries again by itself.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 290,
+        "line": 291,
         "nearby": [
-          "This console has no key for this connection, so it could not ask the hosted bot service to remove this server.",
           "The hosted bot service sent an answer this console does not understand.",
+          "An earlier connection attempt",
+          "This console refuses requests from this Discord server.",
+          "The bot can no longer use this console with the old token."
+        ]
+      }
+    ],
+    "This console refuses requests from this Discord server.": [
+      {
+        "file": "console/web/src/features/settings/DiscordBotSection.tsx",
+        "line": 291,
+        "nearby": [
+          "An earlier connection attempt",
+          "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
           "The bot can no longer use this console with the old token.",
           "idle"
         ]
@@ -71783,7 +71822,7 @@
     "This ends the hosted connection on this console and replaces the current bot token. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 964,
+        "line": 965,
         "nearby": [
           "Switch to Self Hosted",
           "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current bot token is replaced, also when the service does not answer. This cannot be undone.",
@@ -71807,7 +71846,7 @@
     "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current adapter token is invalidated and your saved role mappings and hosted/self-hosted choice are cleared, also when the service does not answer. You'll go through setup again to re-enable it. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1251,
+        "line": 1252,
         "nearby": [
           "Save",
           "Disable Bot",
@@ -71819,7 +71858,7 @@
     "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current bot token is replaced, also when the service does not answer. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 963,
+        "line": 964,
         "nearby": [
           "Could not connect. Try again, or use the advanced setup below.",
           "Switch to Self Hosted",
@@ -71831,7 +71870,7 @@
     "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current token is replaced, also when the service does not answer. To use the hosted bot again, connect the server again. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1346,
+        "line": 1347,
         "nearby": [
           "Disable on This Console Only",
           "Regenerate Discord Bot Token",
@@ -71926,7 +71965,7 @@
     "This immediately invalidates the current token. Your bot will stop working until you paste the new token wherever it's configured. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1347,
+        "line": 1348,
         "nearby": [
           "Regenerate Discord Bot Token",
           "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current token is replaced, also when the service does not answer. To use the hosted bot again, connect the server again. This cannot be undone.",
@@ -71950,7 +71989,7 @@
     "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1254,
+        "line": 1255,
         "nearby": [
           "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current adapter token is invalidated and your saved role mappings and hosted/self-hosted choice are cleared, also when the service does not answer. You'll go through setup again to re-enable it. This cannot be undone.",
           "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.",
@@ -71962,7 +72001,7 @@
     "This invalidates the current adapter token and clears your saved role mappings and hosted/self-hosted choice. You'll go through setup again to re-enable it. This cannot be undone. This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1253,
+        "line": 1254,
         "nearby": [
           "Disable Bot",
           "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current adapter token is invalidated and your saved role mappings and hosted/self-hosted choice are cleared, also when the service does not answer. You'll go through setup again to re-enable it. This cannot be undone.",
@@ -72049,7 +72088,7 @@
     "This lets the configured Discord roles issue bot commands against this console.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1140,
+        "line": 1141,
         "nearby": [
           "Switch",
           "Enable Bot",
@@ -72227,7 +72266,7 @@
     "This server is active on this console:": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1470,
+        "line": 1471,
         "nearby": [
           "What this page calls confirmed only repeats what the hosted bot service answered. This console cannot check the Discord server itself, or whether the bot works there.",
           "The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.",
@@ -72239,7 +72278,7 @@
     "This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1493,
+        "line": 1494,
         "nearby": [
           "The hosted bot service confirms that this server is registered with this console.",
           "The hosted bot service is not configured on this console.",
@@ -72369,7 +72408,7 @@
     "This takes effect immediately for new bot commands.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1195,
+        "line": 1196,
         "nearby": [
           "This takes effect on this console immediately. The roles are then sent to the hosted bot service and replace the ones it holds. That can take some seconds.",
           "No roles are entered. Saving also removes every role the hosted bot service holds.",
@@ -72381,7 +72420,7 @@
     "This takes effect on this console immediately. The roles are then sent to the hosted bot service and replace the ones it holds. That can take some seconds.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1193,
+        "line": 1194,
         "nearby": [
           "Enable",
           "Save Discord Bot Role IDs",
@@ -72693,7 +72732,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1809,
+        "line": 1810,
         "nearby": [
           "Enable Bot",
           "Retry",
@@ -75511,7 +75550,7 @@
     "Use a Discord application for this bot connection. Console sign-in is configured separately.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1553,
+        "line": 1554,
         "nearby": [
           "Click here to continue in a new tab",
           "Application Details",
@@ -75713,7 +75752,7 @@
     "Use this Console URL and the token above in your bot configuration.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1852,
+        "line": 1853,
         "nearby": [
           "Use your own Discord application to connect the same hosted bot.",
           "Connect Your Bot",
@@ -75737,7 +75776,7 @@
     "Use your own Discord application to connect the same hosted bot.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1698,
+        "line": 1699,
         "nearby": [
           "Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.",
           "Manual Connection",
@@ -75747,7 +75786,7 @@
       },
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1843,
+        "line": 1844,
         "nearby": [
           "Role/token actions are paused while a Discord connection request is in progress.",
           "Manual Connection",
@@ -77454,7 +77493,7 @@
     "Welcome back. Click Authorize once you've invited the bot.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1568,
+        "line": 1569,
         "nearby": [
           "Add To Discord",
           "Authorize",
@@ -77490,7 +77529,7 @@
     "What this page calls confirmed only repeats what the hosted bot service answered. This console cannot check the Discord server itself, or whether the bot works there.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1461,
+        "line": 1462,
         "nearby": [
           "Connect",
           "Not verified end to end.",
@@ -77610,7 +77649,7 @@
     "Which are you using?": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1673,
+        "line": 1674,
         "nearby": [
           "Self Hosted",
           "Change",
@@ -77622,7 +77661,7 @@
     "Which server is this for?": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1576,
+        "line": 1577,
         "nearby": [
           ". Not confirmed by the hosted bot service.",
           "The hosted bot service confirms that this server is registered with this console.",
@@ -78043,7 +78082,7 @@
     "You cancelled on Discord's consent screen. Try again whenever you're ready.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 850,
+        "line": 851,
         "nearby": [
           "The bot can no longer use this console with the old token.",
           "idle",
@@ -78196,7 +78235,7 @@
     "Your bot is connected. Save these role permissions to finish setup.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1754,
+        "line": 1755,
         "nearby": [
           "Continue",
           "Save",
@@ -78208,7 +78247,7 @@
     "Your browser blocked the popup.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1524,
+        "line": 1525,
         "nearby": [
           "Connect Bot",
           "Finish in the Discord popup, then come back here.",
@@ -78299,7 +78338,7 @@
     "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.": [
       {
         "file": "console/web/src/features/settings/DiscordBotSection.tsx",
-        "line": 1395,
+        "line": 1396,
         "nearby": [
           "Regenerate",
           "Authorize",
