@@ -15,7 +15,8 @@ function fixture() {
   const bin = join(scratch, "bin");
   mkdirSync(scripts, { recursive: true });
   mkdirSync(bin);
-  for (const name of ["dune", "console.sh", "compose-project.sh"]) {
+  mkdirSync(join(scripts, "lib"));
+  for (const name of ["dune", "console.sh", "compose-project.sh", "lib/console-leftovers.sh"]) {
     copyFileSync(join(repoRoot, "runtime/scripts", name), join(scripts, name));
     chmodSync(join(scripts, name), 0o755);
   }
@@ -24,7 +25,7 @@ function fixture() {
   writeFileSync(join(bin, "docker"), `#!/bin/sh
 printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
 if [ "$1" = ps ]; then
-  printf 'redblink-dune-docker-console   Up 7 hours\\n'
+  case "$*" in *'{{.State}}'*) ;; *) printf 'redblink-dune-docker-console   Up 7 hours\\n' ;; esac
 fi
 `);
   chmodSync(join(bin, "docker"), 0o755);

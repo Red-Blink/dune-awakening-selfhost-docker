@@ -22,6 +22,7 @@ import { friendlyServiceName } from "../../lib/serviceDisplay";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { QueueBadges, queueCountsSummary, queueCountsTotal, type QueueCounts } from "../../components/common/QueueBadges";
 import { childAccessPieceCount, usePendingQueues } from "../../lib/usePendingRefills";
+import { PermissionGate, useConsoleAccess } from "../../lib/consoleAccess";
 import { returnFocusAfterCancel } from "../../components/common/accessibility";
 export type HomeLoadResult = { statusLoaded: boolean; readinessLoaded: boolean; statusError: string; readinessError: string; statusText: string; readinessText: string; sampledAtMs: number };
 export type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
@@ -639,9 +640,9 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
           </dl>
           <div className="action-row battlegroup-actions">
             <button className={loading ? "refresh-status-button refreshing" : "refresh-status-button"} disabled={refreshDisabled} onClick={() => refresh(undefined, { fresh: true })}>{loading ? <span className="loading-dots">Refreshing</span> : "Refresh Status"}</button>
-            <button disabled={startDisabled} title={controlsState.running ? "Battlegroup is already running." : ""} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
-            <button className="danger-button" disabled={stopDisabled} onClick={() => runServerAction("stop")}>Stop</button>
-            <button disabled={restartDisabled} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button>
+            <PermissionGate action="server:start"><button disabled={startDisabled} title={controlsState.running ? "Battlegroup is already running." : ""} onClick={() => runServerAction("start")}><Play size={16} /> Start</button></PermissionGate>
+            <PermissionGate action="server:stop"><button className="danger-button" disabled={stopDisabled} onClick={() => runServerAction("stop")}>Stop</button></PermissionGate>
+            <PermissionGate action="server:restart"><button disabled={restartDisabled} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button></PermissionGate>
           </div>
           <StatusFreshness sampledAtMs={sampledAtMs} />
           <PendingRefillNote />
@@ -649,9 +650,9 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
           {localError && <p className="error">{localError}</p>}
         </article>
       </LayoutWidget>
-      <LayoutWidget id="home.highlights" widgetTitle="Feature Highlights">
+      <PermissionGate action="settings:read"><LayoutWidget id="home.highlights" widgetTitle="Feature Highlights">
         <HomeHighlights />
-      </LayoutWidget>
+      </LayoutWidget></PermissionGate>
       <LayoutWidget id="home.subsystems" widgetTitle="Readiness & Health">
         <HomeSubsystemList items={summary.health} details={homeRowDetails(status, readiness, funcomTokenAuthFailure)} onNavigate={onNavigate} />
       </LayoutWidget>
@@ -959,13 +960,18 @@ export function ServerPanel(props: {
   const [cleanupScheduleSaving, setCleanupScheduleSaving] = useState(false);
   const [cleanupScheduleError, setCleanupScheduleError] = useState("");
   const [cleanupScheduleLoadError, setCleanupScheduleLoadError] = useState("");
-  const serverTabs = usePageTabs("arrakis.serverControlTab", SERVER_CONTROL_TABS);
+  // Choosing the address the game advertises and managing the private network
+  // change who can reach the server, so they follow the server IP change: the
+  // credential action, owner-only and never granted to an API key.
+  const canManageNetwork = useConsoleAccess().can("server:write-credentials");
+  const serverControlTabs = canManageNetwork ? SERVER_CONTROL_TABS : SERVER_CONTROL_TABS.filter(tab => tab.id !== "private-network");
+  const serverTabs = usePageTabs("arrakis.serverControlTab", serverControlTabs);
   const [skin] = useSkinConfig();
   // Keep the token widget available independently in custom layouts and the editor.
   const combineServerSettings = skin.id === "default" && !serverTabs.layoutEditMode;
   const shows = serverTabs.shows;
-  const localIp = useLocalIp(serverMode === "local" && shows("server.config"));
-  const needsLocalIp = serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);
+  const localIp = useLocalIp(canManageNetwork && serverMode === "local" && shows("server.config"));
+  const needsLocalIp = canManageNetwork && serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);
   const doctorVisible = shows("server.doctor");
   const cleanupScheduleFacts: [string, string][] = [];
   if (cleanupSchedule?.nextRunAt) cleanupScheduleFacts.push(["Next Cleanup", new Date(cleanupSchedule.nextRunAt).toLocaleString()]);
@@ -1525,7 +1531,7 @@ export function ServerPanel(props: {
   const funcomTokenForm = (
     <div className="action-line funcom-token-action-line">
       <label className="funcom-token-field"><SecretInput aria-label="Funcom token" value={funcomToken} onChange={(event) => setFuncomToken(event.target.value)} placeholder="Paste new token" /></label>
-      <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={saveFuncomToken}>Save Token</button>
+      <PermissionGate allOf={["server:write-credentials","server:write-config"]}><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={saveFuncomToken}>Save Token</button></PermissionGate>
       {funcomTokenResult && <span className={`inline-task-result result-${funcomTokenResult.status === "succeeded" ? "ok" : funcomTokenResult.status === "failed" ? "fail" : "running"}`}>
         <strong className={funcomTokenResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(funcomTokenResult.title, funcomTokenResult.status === "running")}</strong>
         {funcomTokenResult.message && <span className="inline-task-message">{formatResultMessage(funcomTokenResult.message)}</span>}
@@ -1535,8 +1541,8 @@ export function ServerPanel(props: {
   return (
     <LayoutZone page="Server Control" className="panel server-control-panel">
       <h2 className="wide">Server Control</h2>
-      {!serverTabs.layoutEditMode && <PageTabBar tabs={SERVER_CONTROL_TABS} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
-      {shows("server.privateNetwork") && <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network">
+      {!serverTabs.layoutEditMode && <PageTabBar tabs={serverControlTabs} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
+      {canManageNetwork && shows("server.privateNetwork") && <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network">
         {serverTabs.layoutEditMode ? <h4>Private Network</h4> : <PrivateNetwork
           confirm={confirmAction} apply={saveServerConfig} result={settingsResult} serverTitle={savedServerTitle}
           disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving} />}
@@ -1545,25 +1551,25 @@ export function ServerPanel(props: {
         <section className="action-section">
           <h4>Battlegroup &amp; Service Controls</h4>
           <div className="action-row battlegroup-actions">
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.running || serverState.starting} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
-            <button disabled={titleSaving || funcomTokenSaving || scheduleSaving || serviceRestartRunning || runningAction === "stop" || (!actionRunning && serverState.stopped)} onClick={() => runServerAction("stop")}>Stop</button>
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.stopped} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button>
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={props.onRedeploy}>Redeploy</button>
+            <PermissionGate action="server:start"><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.running || serverState.starting} onClick={() => runServerAction("start")}><Play size={16} /> Start</button></PermissionGate>
+            <PermissionGate action="server:stop"><button disabled={titleSaving || funcomTokenSaving || scheduleSaving || serviceRestartRunning || runningAction === "stop" || (!actionRunning && serverState.stopped)} onClick={() => runServerAction("stop")}>Stop</button></PermissionGate>
+            <PermissionGate action="server:restart"><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.stopped} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button></PermissionGate>
+            <PermissionGate action="setup:write"><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={props.onRedeploy}>Redeploy</button></PermissionGate>
           </div>
           <PendingRefillNote />
           {taskResult && <HomeTaskResultCard result={taskResult} />}
           <div className="action-line restart-service-line">
-            <label className="compact-select">Restart Service<select value={service} onChange={(event) => setService(event.target.value)}>
+            <PermissionGate action="server:restart-service"><label className="compact-select">Restart Service<select value={service} onChange={(event) => setService(event.target.value)}>
               {RESTARTABLE_SERVICES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select></label>
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={restartSelectedService}>Restart Service</button>
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={restartSelectedService}>Restart Service</button></PermissionGate>
             {serviceRestartResult && <span className={`inline-task-result result-${serviceRestartResult.status === "succeeded" ? "ok" : serviceRestartResult.status === "failed" ? "fail" : "running"}`}>
               <strong className={serviceRestartResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(serviceRestartResult.title, serviceRestartResult.status === "running")}</strong>
             </span>}
           </div>
         </section>
       </LayoutWidget>}
-      {shows("server.config") && <LayoutWidget id="server.config" widgetTitle="Server Settings">
+      {shows("server.config") && <PermissionGate action="server:write-config"><LayoutWidget id="server.config" widgetTitle="Server Settings">
         <section className="action-section server-title-section">
           <h4>Server Settings</h4>
           <div className={`action-line title-action-line${serverMode === "local" ? " with-local-ip" : ""}`}>
@@ -1572,23 +1578,23 @@ export function ServerPanel(props: {
               <option value="public">Public</option>
               <option value="local">Local</option>
             </select></label>
-            {serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || serviceRestartRunning || titleSaving} onSetup={() => serverTabs.select("private-network")} />}
+            {canManageNetwork && serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || serviceRestartRunning || titleSaving} onSetup={() => serverTabs.select("private-network")} />}
             <ServerHostnameSetting hostname={hostname} disabled={actionRunning || serviceRestartRunning || titleSaving} />
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)} onClick={() => saveServerConfig()}>Save Settings</button>
+            <PermissionGate action="server:write-config"><button disabled={actionRunning || serviceRestartRunning || titleSaving || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)} onClick={() => saveServerConfig()}>Save Settings</button></PermissionGate>
             {settingsResult}
           </div>
-          {combineServerSettings && <div className="server-settings-token">
+          {combineServerSettings && <PermissionGate action="server:write-credentials"><div className="server-settings-token">
             <h5>Change Funcom Token</h5>
             {funcomTokenForm}
-          </div>}
+          </div></PermissionGate>}
         </section>
-      </LayoutWidget>}
-      {!combineServerSettings && shows("server.token") && <LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
+      </LayoutWidget></PermissionGate>}
+      {!combineServerSettings && shows("server.token") && <PermissionGate allOf={["server:write-credentials","server:write-config"]}><LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
         <section className="action-section">
           <h4>Change Funcom Token</h4>
           {funcomTokenForm}
         </section>
-      </LayoutWidget>}
+      </LayoutWidget></PermissionGate>}
       {shows("server.history") && <LayoutWidget id="server.history" widgetTitle="Restart History">
         <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} confirmAction={confirmAction} />
       </LayoutWidget>}
@@ -1966,15 +1972,15 @@ function DoctorSummary({ text, readiness, loading, error, onFixBinding, onCleanu
           <strong>{advice.title}</strong>
           <p>{advice.message}</p>
           {advice.nextStep && <span className="muted">{advice.nextStep}</span>}
-          {canFixBinding && <div className="action-row compact-action-row">
+          {canFixBinding && <PermissionGate action="server:network-fix"><div className="action-row compact-action-row">
             <button disabled={fixingBinding || fixDisabled} onClick={onFixBinding}>{fixingBinding ? "Fixing..." : "Fix Binding"}</button>
-          </div>}
-          {canCleanupImages && <div className="action-row compact-action-row">
+          </div></PermissionGate>}
+          {canCleanupImages && <PermissionGate action="server:storage-cleanup"><div className="action-row compact-action-row">
             <button disabled={Boolean(cleanupOperation) || fixDisabled || cleanupDisabled} onClick={onCleanupImages}><Trash2 size={15} /> {cleanupOperation === "images" ? "Cleaning..." : "Clean Images"}</button>
-          </div>}
-          {canCleanupBuildCache && <div className="action-row compact-action-row">
+          </div></PermissionGate>}
+          {canCleanupBuildCache && <PermissionGate action="server:storage-cleanup"><div className="action-row compact-action-row">
             <button disabled={Boolean(cleanupOperation) || fixDisabled || cleanupDisabled} onClick={onCleanupBuildCache}><Trash2 size={15} /> {cleanupOperation === "build-cache" ? "Cleaning..." : "Clean Build Cache"}</button>
-          </div>}
+          </div></PermissionGate>}
         </div>
         <StatusPill value="WARN" />
       </article>;

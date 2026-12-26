@@ -14,6 +14,10 @@ This setup path validates the read-only Discord companion bot command layer and 
 
 The actual network Discord client is still deferred. Use the smoke runner to validate command behavior before connecting to Discord.
 
+### Production Discord Adapter Setup
+
+**As of this version, the Discord adapter token and settings can be generated and managed from the console's Settings → Discord Bot section.** This replaces the previous fully-manual `.env`-edit-and-container-recreate process for a bot you run yourself. The manual steps documented below remain available as a fallback for troubleshooting or if the UI path is unavailable.
+
 ## Prerequisites
 
 - Dune Docker Console repository checked out.
@@ -77,7 +81,7 @@ From `console/api`:
 ```bash
 DUNE_DOCKER_DIR="$HOME/dune-awakening-selfhost-docker-WSL" \
 DUNE_BOT_API_TOKEN_FILE="$HOME/.config/dune-console/dune-bot-api-token.txt" \
-DISCORD_OBSERVER_ROLE_IDS=role-observer \
+DISCORD_PLAYER_ROLE_IDS=role-player \
 DISCORD_ADMIN_ROLE_IDS=role-admin \
 DISCORD_OWNER_ROLE_IDS=role-owner \
 npm run start:discord-adapter
@@ -91,7 +95,7 @@ sudo env \
   HOME="$HOME" \
   DUNE_DOCKER_DIR="$HOME/dune-awakening-selfhost-docker-WSL" \
   DUNE_BOT_API_TOKEN_FILE="$HOME/.config/dune-console/dune-bot-api-token.txt" \
-  DISCORD_OBSERVER_ROLE_IDS=role-observer \
+  DISCORD_PLAYER_ROLE_IDS=role-player \
   DISCORD_ADMIN_ROLE_IDS=role-admin \
   DISCORD_OWNER_ROLE_IDS=role-owner \
   npm run start:discord-adapter
@@ -107,7 +111,7 @@ npm ci --ignore-scripts
 export DUNE_CONSOLE_API_URL=http://127.0.0.1:8088
 export DUNE_BOT_API_TOKEN_FILE="$HOME/.config/dune-console/dune-bot-api-token.txt"
 export DISCORD_GUILD_ID=local-guild
-export DISCORD_OBSERVER_ROLE_IDS=role-observer
+export DISCORD_PLAYER_ROLE_IDS=role-player
 export DISCORD_ADMIN_ROLE_IDS=role-admin
 export DISCORD_OWNER_ROLE_IDS=role-owner
 
@@ -186,13 +190,13 @@ artifacts/security/vulnerability-report.json
 
 ### 403 on Readiness or Services
 
-The observer role is not aligned.
+The player role is not aligned.
 
 Check:
 
-- `actorRoleIdsSent` includes `role-observer`.
-- `consoleRolePolicy.observerConfigured` is `true`.
-- The Console adapter was started with `DISCORD_OBSERVER_ROLE_IDS=role-observer`.
+- `actorRoleIdsSent` includes `role-player`.
+- `consoleRolePolicy.playerConfigured` is `true`.
+- The Console adapter was started with `DISCORD_PLAYER_ROLE_IDS=role-player`.
 
 ### 403 on Detailed Status
 

@@ -62,7 +62,7 @@ export function planPlayerItemGrant(ctx, playerId, item, target) {
 // items. Items without augments keep the target of the plan (accepted: the window is the length of one set). Items without augments are not re-read: a player who logs in during the set still receives them
 // through the database grant, as before this change. A change of online state or actor id seen after the plan re-plans the whole set, so it is still
 // all-or-nothing.
-export async function runGiveItemsSet({ ctx, playerId, items, target, grant, redact = (message) => message, refreshTarget = null }) {
+export async function runGiveItemsSet({ ctx, playerId, items, target, grant, redact = (message) => message, refreshTarget = null, errorText = (error) => redact(error?.message || "Unexpected error.") }) {
   const planAll = (current) => {
     const plans = [];
     for (const [index, item] of items.entries()) {
@@ -127,7 +127,7 @@ export async function runGiveItemsSet({ ctx, playerId, items, target, grant, red
         results.push({ index, ...outcome });
       } catch (error) {
         if (transaction) throw error;
-        results.push({ index, ok: false, item, error: redact(error?.message || "Unexpected error.") });
+        results.push({ index, ok: false, item, error: errorText(error) });
       }
     }
     return results;
@@ -162,7 +162,8 @@ export async function handleGiveItems(deps, req, res, path) {
   const target = await deps.resolvePlayerGrantTarget(playerId);
   const outcome = await runGiveItemsSet({
     ctx: deps.grantContext, playerId, items: body.items, target, grant: deps.grant, redact: deps.redact,
-    refreshTarget: () => deps.resolvePlayerGrantTarget(playerId)
+    refreshTarget: () => deps.resolvePlayerGrantTarget(playerId),
+    ...(deps.errorText ? { errorText: deps.errorText } : {})
   });
   const friendly = body.historyFriendly || "Grant Items";
   if (outcome.refused) {

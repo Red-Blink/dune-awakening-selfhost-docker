@@ -16,6 +16,33 @@ import { allKnownActions, OWNER_BACKUP_ACTIONS } from "./policy.js";
 // Community submissions are interactive Console actions, not automation scopes.
 export const KEY_DENIED_NAMESPACES = new Set(["settings", "database", "setup", "community"]);
 
+// Never reachable by a key at the ACTION level, regardless of the namespace's
+// scope grant. server:write-credentials rewrites the Funcom game-server token
+// and the server IP -- credential/identity writes that are owner-only for
+// tiered sessions and must not be reachable through an external API key either
+// (a key granting `server: write` still cannot rotate the game credential).
+//
+// This list is the whole key-side deny. policy.js's CROWN_JEWEL_DENY_ACTIONS is the
+// owner-only backstop for tiered (Discord) sessions and is NOT applied to keys: a key
+// that holds a scope reaches the same actions it reached on upstream main (Market Board
+// writes, storage and item grants, Care Package operations, character-transfer settings),
+// because the operator hands a key its scopes one by one and a key is not a tiered session.
+export const KEY_DENIED_ACTIONS = new Set([
+  // Funcom game-server token + server IP -- credential/identity writes.
+  "server:write-credentials",
+  // Destructive/whole-DB backup operations. `backups: write` is granted for
+  // backup CREATION automation, but the namespace-coarse scope would otherwise
+  // also grant: restore (overwrite the entire live DB with an attacker-supplied
+  // import, and adopt the backup's battlegroup identity), import (stage that
+  // untrusted file), and delete (destroy the recovery path). These
+  // are owner-only for tiered sessions and must not be key-reachable either;
+  // backups:create / backups:read / backups:write-config stay reachable.
+  "backups:restore",
+  "backups:import",
+  "backups:delete",
+]);
+// Backup import and restore replace the whole installation, so they are also
+// refused to any API key (OWNER_BACKUP_ACTIONS, from the policy engine).
 const INTERACTIVE_ONLY_ACTIONS = new Set([
   ...OWNER_BACKUP_ACTIONS,
   "admin:activity:read", "admin:activity:configure", "admin:restart-history:clear"
@@ -124,6 +151,7 @@ export function actionsByNamespace() {
   for (const action of allKnownActions()) {
     const namespace = namespaceOf(action);
     if (!namespace || KEY_DENIED_NAMESPACES.has(namespace) || INTERACTIVE_ONLY_ACTIONS.has(action)) continue;
+    if (KEY_DENIED_ACTIONS.has(action)) continue; // action-level deny (credential/identity)
     const bucket = isReadAction(action) ? "read" : "write";
     // A write-denied namespace's write actions are not part of what a key can
     // be granted, so they are absent from the catalog rather than listed and
@@ -225,6 +253,12 @@ export function normalizeScopes(input) {
 // Does this stored scope value reach this action? The single place the two
 // scope forms are interpreted, so keyAllows() and any UI preview cannot drift.
 export function scopeAllowsAction(namespace, value, action) {
+  // The action-level key deny (KEY_DENIED_ACTIONS) also holds for a hand-edited
+  // api-keys.json that names such an action in an action list: it bypasses
+  // actionsByNamespace()'s catalog filtering (that only stops normalizeScopes() at
+  // save time), so this is the one place both callers (keyAllows() and any UI
+  // preview) cannot drift.
+  if (KEY_DENIED_ACTIONS.has(action)) return false;
   if (INTERACTIVE_ONLY_ACTIONS.has(action)) return false;
   if (Array.isArray(value)) {
     if (!value.includes(action)) return false;

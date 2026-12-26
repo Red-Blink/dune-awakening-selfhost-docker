@@ -203,7 +203,7 @@ test("the landsraad route is a read: players:read, reachable by a read-only key"
 
 test("server registers the route as a GET through the shared player route helper", () => {
   const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/server.js"), "utf8");
-  assert.match(source, /\/api\\\/players\\\/\[\^\/\]\+\\\/landsraad\$\/\) && req\.method === "GET"\) return dbPlayerRoute\(res, path, duneDb\.playerLandsraad\)/);
+  assert.match(source, /\/api\\\/players\\\/\[\^\/\]\+\\\/landsraad\$\/\) && req\.method === "GET"\) return dbPlayerRoute\(req, res, path, duneDb\.playerLandsraad\)/);
 });
 
 test("player landsraad marks a tier reached when the contribution equals its threshold exactly", async () => {

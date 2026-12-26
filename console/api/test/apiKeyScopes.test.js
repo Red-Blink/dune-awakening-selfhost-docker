@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allKnownActions } from "../src/policy.js";
+import { allKnownActions, isCrownJewelAction } from "../src/policy.js";
 import { actionForRoute } from "../src/actions.js";
 import {
   EXTRA_READ_ACTIONS,
@@ -22,6 +22,7 @@ import {
   normalizeScopes,
   scopeAllowsAction,
   scopeCatalog,
+  KEY_DENIED_ACTIONS,
   selectableNamespaces
 } from "../src/apiKeyScopes.js";
 import { createApiKeyStore, keyAllows } from "../src/apiKeys.js";
@@ -61,6 +62,22 @@ test("Landsraad history and rotation require the Landsraad read scope", () => {
     assert.equal(keyAllows({ scopes: { landsraad: "read" } }, action), true);
     assert.equal(keyAllows({ scopes: { players: "read" } }, action), false);
     assert.notEqual(actionForRoute(path, "POST"), action);
+  }
+});
+
+test("the private network and local address routes are owner-only and refused to every key", () => {
+  // Choosing the address the game advertises and signing the host into a
+  // private network change who can reach the server: the same class as the
+  // server IP change, so a `server: write` key must not reach them.
+  for (const [method, path] of [
+    ["GET", "/api/server/local-ips"],
+    ["GET", "/api/server/private-network"],
+    ["POST", "/api/server/private-network"],
+  ]) {
+    const action = actionForRoute(path, method);
+    assert.equal(action, "server:write-credentials", `${method} ${path}`);
+    assert.equal(keyAllows({ scopes: { server: "write" } }, action), false, `${method} ${path}`);
+    assert.ok(isCrownJewelAction(action), `${method} ${path}`);
   }
 });
 
@@ -120,6 +137,26 @@ test("setup is denied outright, not merely write-denied", () => {
   const forged = { scopes: { setup: "read" } };
   assert.equal(keyAllows(forged, "setup:read"), false);
   assert.equal(keyAllows({ scopes: { setup: "write" } }, "setup:write"), false);
+});
+
+// policy.js's CROWN_JEWEL_DENY_ACTIONS is the owner-only backstop for tiered (Discord) sessions. It is not
+// applied to keys: a key holding a scope reaches what it reached on upstream main, and only KEY_DENIED_ACTIONS,
+// the denied namespaces and the interactive-only actions are held back (see apiKeyReach.test.js).
+test("a crown-jewel action that is not key-denied stays in the key scope catalog", () => {
+  for (const action of ["players:give-item", "players:reset", "storage:mutate", "exchange:market-write", "carepackage:grant"]) {
+    assert.ok(isCrownJewelAction(action), `${action} is a crown-jewel action for tiered sessions`);
+    const entry = actionsByNamespace().get(namespaceOf(action));
+    assert.ok(entry.write.includes(action), `${action} is offered to keys`);
+    assert.ok(grantableActions(namespaceOf(action)).includes(action), `${action} is grantable`);
+  }
+});
+
+test("scopeAllowsAction refuses a key-denied action even via a hand-edited explicit action list naming it directly", () => {
+  // normalizeScopes() would already drop this on save (it filters against grantableActions) -- this is the
+  // defensive check for a stored api-keys.json edited around that.
+  assert.equal(scopeAllowsAction("backups", ["backups:delete"], "backups:delete"), false);
+  assert.equal(scopeAllowsAction("server", ["server:write-credentials"], "server:write-credentials"), false);
+  assert.equal(scopeAllowsAction("players", ["players:give-item"], "players:give-item"), true);
 });
 
 test("denied namespaces are absent from the selectable catalog entirely", () => {
@@ -477,7 +514,7 @@ test("every action in the catalog is grantable by name", () => {
 // as { "backups": "write" } gained whole-host takeover on upgrade, with no
 // re-save and nothing for the operator to review.
 test("a stored write level does not reach the whole-host backup actions", () => {
-  for (const action of ["backups:download-system", "backups:import-system", "backups:restore-system", "backups:set-system-passphrase"]) {
+  for (const action of ["backups:download-system", "backups:import-system", "backups:restore-system", "backups:set-system-passphrase", "backups:import-transfer"]) {
     assert.equal(scopeAllowsAction("backups", "write", action), false, `write must not cover ${action}`);
     assert.equal(scopeAllowsAction("backups", "read", action), false, `read must not cover ${action}`);
   }
@@ -510,9 +547,14 @@ test("a stored vehicles write level does not reach the stored-vehicle delete", (
 
 test("the excluded actions can still be granted by naming them", () => {
   // The point is that the operator has to choose them, not that they are
-  // unreachable -- an explicit action list is a deliberate act.
-  for (const action of ["backups:download-database", "backups:download-system", "backups:set-system-passphrase"]) {
+  // unreachable -- an explicit action list is a deliberate act. The two archive
+  // restore actions (OWNER_BACKUP_ACTIONS) are interactive-only and stay refused.
+  for (const action of ["backups:download-database", "backups:download-system", "backups:set-system-passphrase", "backups:import-transfer"]) {
     assert.equal(scopeAllowsAction("backups", [action], action), true, `an explicit grant of ${action} must work`);
+    assert.equal(scopeAllowsAction("backups", "write", action), false, `no level grants ${action}`);
+  }
+  for (const action of ["backups:import-system", "backups:restore-system"]) {
+    assert.equal(scopeAllowsAction("backups", [action], action), false, `${action} is interactive-only`);
   }
 });
 
@@ -529,5 +571,49 @@ test("every level-excluded action is a real action", () => {
   const known = allKnownActions();
   for (const action of LEVEL_EXCLUDED_ACTIONS) {
     assert.ok(known.has(action), `${action} is not in the action catalog`);
+  }
+});
+
+// Regression coverage for the action-level key deny (found in an independent
+// review of the v1.4.4 merge). Because a key session is synthesized as tier "owner", the
+// policy engine is a no-op for keys and KEY_DENIED_ACTIONS is the SOLE barrier
+// on these actions -- an empty set or a dropped keyAllows() line ships green
+// otherwise. Both halves matter: keyAllows() (enforcement) AND scopeCatalog()
+// (the UI would otherwise offer the grant).
+
+const CREDENTIAL_AND_DESTRUCTIVE = [
+  "server:write-credentials", // Funcom token + server IP
+  "backups:restore",          // overwrite the whole live DB + adopt its identity
+  "backups:import",           // stage an untrusted backup for that overwrite
+  "backups:delete",           // destroy the recovery path
+];
+
+test("credential/identity/whole-DB actions are action-denied to every key, even with the namespace write scope", () => {
+  for (const action of CREDENTIAL_AND_DESTRUCTIVE) {
+    const ns = action.split(":")[0];
+    for (const level of ["read", "write"]) {
+      assert.equal(keyAllows({ scopes: { [ns]: level } }, action), false,
+        `a key with ${ns}: ${level} reached ${action}`);
+    }
+  }
+  // ...but the namespace stays usable for its safe operations.
+  assert.equal(keyAllows({ scopes: { server: "write" } }, "server:write-config"), true);
+  assert.equal(keyAllows({ scopes: { backups: "write" } }, "backups:create"), true);
+  assert.equal(keyAllows({ scopes: { backups: "write" } }, "backups:write-config"), true);
+});
+
+test("action-denied capabilities are absent from the grantable scope catalog", () => {
+  const byNs = new Map(scopeCatalog().map((e) => [e.namespace, e]));
+  for (const action of CREDENTIAL_AND_DESTRUCTIVE) {
+    const ns = action.split(":")[0];
+    const entry = byNs.get(ns);
+    assert.ok(entry && !entry.writeActions.includes(action) && !entry.readActions.includes(action),
+      `${action} is offered as a grantable ${ns} scope`);
+  }
+});
+
+test("KEY_DENIED_ACTIONS is not silently empty", () => {
+  for (const action of CREDENTIAL_AND_DESTRUCTIVE) {
+    assert.ok(KEY_DENIED_ACTIONS.has(action), `${action} missing from KEY_DENIED_ACTIONS`);
   }
 });

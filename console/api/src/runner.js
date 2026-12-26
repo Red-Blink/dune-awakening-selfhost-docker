@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { isIPv4 } from "node:net";
 import { existsSync } from "node:fs";
 import { redact } from "./redact.js";
+import { markBackendError } from "./errorDisclosure.js";
 
 const MAX_CAPTURED_OUTPUT_CHARS = 4 * 1024 * 1024;
 const OUTPUT_TRUNCATED_MARKER = "\n[... earlier output truncated ...]\n";
@@ -480,7 +481,7 @@ function validateSettingsScope(value) {
 
 export function runDune(config, args, options = {}) {
   if (!existsSync(config.duneScript)) {
-    return Promise.reject(new Error(`Missing dune command: ${config.duneScript}`));
+    return Promise.reject(markBackendError(new Error(`Missing dune command: ${config.duneScript}`)));
   }
 
   let command = config.duneScript;
@@ -510,13 +511,13 @@ export function runDune(config, args, options = {}) {
       stderr = appendBoundedOutput(stderr, text);
       options.onLine?.(text, "stderr");
     }, options.redactOutput === false ? text => text : redact);
-    child.on("error", reject);
+    child.on("error", (error) => reject(markBackendError(error)));
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
       const result = { code, signal, stdout, stderr, args: commandArgs };
       const allowedExitCodes = options.allowedExitCodes || [0];
       if (allowedExitCodes.includes(code)) resolve(result);
-      else reject(Object.assign(new Error(`dune ${args[0]} failed with exit ${code}`), result));
+      else reject(markBackendError(Object.assign(new Error(`dune ${args[0]} failed with exit ${code}`), result)));
     });
   });
 }
@@ -565,13 +566,13 @@ export function runDockerLogs(service, options = {}) {
       if (captureOutput) stderr = appendBoundedOutput(stderr, text);
       options.onLine?.(text, "stderr");
     });
-    child.on("error", reject);
+    child.on("error", (error) => reject(markBackendError(error)));
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
       options.signal?.removeEventListener("abort", stop);
       const result = { code, signal, stdout, stderr, args: ["docker", ...args] };
       if (code === 0 || signal === "SIGTERM") resolve(result);
-      else reject(Object.assign(new Error(`docker ${args.join(" ")} failed with exit ${code}`), result));
+      else reject(markBackendError(Object.assign(new Error(`docker ${args.join(" ")} failed with exit ${code}`), result)));
     });
     if (options.signal?.aborted) stop();
     else options.signal?.addEventListener("abort", stop, { once: true });
@@ -623,12 +624,12 @@ export function runDockerCurrentGameLog(service, options = {}) {
     let stderr = "";
     readOutputLines(child.stdout, text => { stdout = appendBoundedOutput(stdout, text); });
     readOutputLines(child.stderr, text => { stderr = appendBoundedOutput(stderr, text); });
-    child.on("error", reject);
+    child.on("error", (error) => reject(markBackendError(error)));
     child.on("close", (code, signal) => {
       clearTimeout(timeout);
       const result = { code, signal, stdout, stderr, args: ["docker", ...args] };
       if (code === 0) resolve(result);
-      else reject(Object.assign(new Error(`docker exec could not read the current game log from ${container}`), result));
+      else reject(markBackendError(Object.assign(new Error(`docker exec could not read the current game log from ${container}`), result)));
     });
   });
 }
