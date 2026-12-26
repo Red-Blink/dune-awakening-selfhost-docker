@@ -900,7 +900,7 @@ backup_db() {
   # authoritative but not visible without opening it), e.g.
   # kovalt-sietch-market-bot-buyback-20260819-020000.backup
   case "${DB_BACKUP_ORIGIN:-manual}" in
-    market-bot-*|vehicle-delete)
+    market-bot-*|vehicle-delete|instant-buyback)
       artifact_id="$server_slug-$(printf '%s' "${DB_BACKUP_ORIGIN}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')"
       ;;
   esac
@@ -1004,6 +1004,9 @@ backup_db() {
   case "${DB_BACKUP_ORIGIN:-manual}" in
     market-bot-*)
       prune_market_bot_backups "$out_dir"
+      ;;
+    instant-buyback)
+      prune_instant_buyback_backups "$out_dir"
       ;;
     vehicle-delete)
       prune_vehicle_delete_backups "$out_dir"
@@ -2272,6 +2275,7 @@ restore_system() {
 
   restore_system_cleanup
   prune_restore_safety_copies
+  write_buyback_restore_state ready
 
   echo
   echo "System backup restored."
@@ -2570,6 +2574,7 @@ delete_all_backups() {
 MARKET_BOT_BACKUP_KEEP="${DUNE_MARKET_BOT_BACKUP_KEEP:-5}"
 VEHICLE_DELETE_BACKUP_KEEP="${DUNE_VEHICLE_DELETE_BACKUP_KEEP:-10}"
 BASE_DELETE_BACKUP_KEEP="${DUNE_BASE_DELETE_BACKUP_KEEP:-10}"
+INSTANT_BUYBACK_BACKUP_KEEP="${DUNE_INSTANT_BUYBACK_BACKUP_KEEP:-5}"
 
 backup_origin_value() {
   local backup_file="$1"
@@ -2585,6 +2590,10 @@ backup_is_market_bot() {
     market-bot-*) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+backup_is_instant_buyback() {
+  [ "$(backup_origin_value "$1" | tr '[:upper:]' '[:lower:]')" = "instant-buyback" ]
 }
 
 backup_is_vehicle_delete() {
@@ -2676,6 +2685,8 @@ prune_base_delete_backups() {
 prune_market_bot_backups() {
   local backup_dir="${1:-$BACKUP_DIR_DEFAULT}"
   local keep="${2:-$MARKET_BOT_BACKUP_KEEP}"
+  local matches="${3:-backup_is_market_bot}"
+  local label="${4:-Market Bot}"
   local removed=0
   local index=0
   local name
@@ -2694,7 +2705,7 @@ prune_market_bot_backups() {
     iter_valid_backup_names "$backup_dir" \
       | while IFS= read -r candidate; do
           [ -n "$candidate" ] || continue
-          backup_is_market_bot "$(backup_path_for_name "$candidate" "$backup_dir")" || continue
+          "$matches" "$(backup_path_for_name "$candidate" "$backup_dir")" || continue
           printf '%s\t%s\n' "$(backup_timestamp_from_name "$candidate")" "$candidate"
         done \
       | sort -r \
@@ -2702,8 +2713,14 @@ prune_market_bot_backups() {
   )
 
   if [ "$removed" -gt 0 ]; then
-    echo "Pruned $removed Market Bot backup(s); the newest $keep are kept."
+    echo "Pruned $removed $label backup(s); the newest $keep are kept."
   fi
+}
+
+# Taken only when an admin turns Instant Buyback on. Counted apart from the
+# scheduled Market Bot backups, which would otherwise push it out within hours.
+prune_instant_buyback_backups() {
+  prune_market_bot_backups "${1:-$BACKUP_DIR_DEFAULT}" "$INSTANT_BUYBACK_BACKUP_KEEP" backup_is_instant_buyback "Instant Buyback"
 }
 
 prune_old_db_backups() {
@@ -3156,6 +3173,31 @@ detect_funcom_token_battlegroup_mismatch() {
   return 0
 }
 
+# A failed or interrupted restore must block Instant Buyback even after the
+# normal maintenance trap runs and the Console restarts. Keep the marker out
+# of generated/ (replaced by restore-system). The unique suffix also rejects
+# requests that started against a previous copy of the database.
+write_buyback_restore_state() {
+  local marker="runtime/backups/.instant-buyback-restore" tmp
+  tmp="$(mktemp "$marker.XXXXXXXXXXXX")"
+  printf '%s %s\n' "$1" "${tmp##*.}" > "$tmp"
+  chmod 644 "$tmp"
+  mv -fT -- "$tmp" "$marker"
+}
+
+# Older backups have no spending record. They already require reactivation.
+pause_instant_buyback_after_restore() {
+  docker exec dune-postgres psql -U postgres -d dune -v ON_ERROR_STOP=1 -q -c '
+do $$ begin
+  if to_regclass($q$console_instant_buyback.guard$q$) is not null then
+    update console_instant_buyback.guard set paused_at = clock_timestamp(), pause_reason = $q$restore$q$;
+    if not found then
+      raise exception $q$Missing Instant Buyback guard row$q$;
+    end if;
+  end if;
+end $$;' >/dev/null
+}
+
 import_db() {
   local backup_file="${1:-}"
   local backup_name
@@ -3286,6 +3328,7 @@ import_db() {
   # is dropped; otherwise a periodic Console/addon migration can recreate an
   # archived trigger while pg_restore is still replaying the same object.
   begin_db_restore_maintenance
+  write_buyback_restore_state pending
   stop_db_dependents
   recreate_dune_database
 
@@ -3294,12 +3337,13 @@ import_db() {
   docker cp "$backup_file" "dune-postgres:$tmp_file"
 
   echo "Restoring database..."
+  local restore_status=0
   case "$backup_file" in
     *.backup|*.dump)
-      docker exec dune-postgres pg_restore -U postgres -d dune "$tmp_file"
+      docker exec dune-postgres pg_restore -U postgres -d dune "$tmp_file" || restore_status=$?
       ;;
     *.sql)
-      docker exec dune-postgres psql -U postgres -d dune -v ON_ERROR_STOP=1 -f "$tmp_file"
+      docker exec dune-postgres psql -U postgres -d dune -v ON_ERROR_STOP=1 -f "$tmp_file" || restore_status=$?
       ;;
     *)
       docker exec dune-postgres rm -f "$tmp_file" >/dev/null 2>&1 || true
@@ -3308,6 +3352,12 @@ import_db() {
       ;;
   esac
   docker exec dune-postgres rm -f "$tmp_file" >/dev/null 2>&1 || true
+
+  [ "$restore_status" -eq 0 ] || exit "$restore_status"
+  if ! pause_instant_buyback_after_restore; then
+    echo "Could not pause Instant Buyback in the restored database. Purchases remain blocked. Correct the database error and retry the restore." >&2
+    exit 1
+  fi
 
   adapt_imported_battlegroup "$backup_file"
   auto_relink_restored_accounts "$identity_snapshot"
@@ -3357,6 +3407,9 @@ import_db() {
     esac
   fi
 
+  if [ "${DUNE_DB_SKIP_RESTART:-0}" != "1" ]; then
+    write_buyback_restore_state ready
+  fi
   end_db_restore_maintenance
 }
 
@@ -4111,6 +4164,15 @@ handle_auto_backup() {
 # archives and their sidecars; and outside runtime/generated, which is archived.
 SYSTEM_BACKUP_LOCK_FILE="runtime/backups/.system-backup.lock"
 SYSTEM_BACKUP_LOCK_FD=""
+# Plain imports and full restores both replace the database and its guard.
+acquire_restore_lock() {
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "Database restore requires flock. Install util-linux and try again." >&2
+    exit 1
+  fi
+  acquire_system_backup_lock
+}
+
 acquire_system_backup_lock() {
   if ! command -v flock >/dev/null 2>&1; then
     echo "Warning: flock is not installed; concurrent system backups and restores are not prevented." >&2
@@ -4736,7 +4798,7 @@ case "$cmd" in
     # A preview only decrypts into a private staging dir, so it can run beside
     # a backup; an apply cannot.
     if ! system_restore_args_are_dry_run "${@:3}"; then
-      acquire_system_backup_lock || exit $?
+      acquire_restore_lock
     fi
     restore_system "${2:-}" "${@:3}"
     ;;
@@ -4751,6 +4813,7 @@ case "$cmd" in
     health_db
     ;;
   import|restore)
+    acquire_restore_lock
     shift || true
     import_db "$@"
     ;;

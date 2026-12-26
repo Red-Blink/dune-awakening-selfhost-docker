@@ -105,6 +105,7 @@
     "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
     "A system backup bundles the database together with",
     "A system backup with that name is already stored on this host. Keep both by storing the upload under a new name, or replace the stored one.",
+    "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.",
     "ABCD-EF12-3456",
     "AMP Instance",
     "AMP database (source)",
@@ -165,6 +166,7 @@
     "Adapting imported backup to this Docker battlegroup.",
     "Add",
     "Add Bot Item",
+    "Add Instant Buyback Item",
     "Add Item",
     "Add Item to Container",
     "Add Member",
@@ -505,6 +507,7 @@
     "Before Import",
     "Before You Start",
     "Before every write",
+    "Before reseed and buyback",
     "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
     "Bene Gesserit",
     "Bene Gesserit starter skills",
@@ -552,6 +555,7 @@
     "Bot User IDs",
     "Bot only",
     "Both servers run the same game database patch level (",
+    "Bought",
     "Broadcast Body",
     "Broadcast Checkpoints (Min)",
     "Broadcast Message",
@@ -580,6 +584,7 @@
     "Bulgarian",
     "Bulk Delete Controls",
     "Bulk delete acts on whole stacks. To remove part of a stack, select it and use the Remove amount instead.",
+    "Buy",
     "Buy Back Vendor-Only Schematics",
     "Buyback",
     "Buyback Diagnostics",
@@ -1028,7 +1033,10 @@
     "Daily Restart",
     "Daily Restart Time",
     "Daily Sessions",
+    "Daily Solari Limit",
+    "Daily Solari Limit (0 = No Limit)",
     "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
+    "Daily limit reached",
     "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
     "Damage Type",
     "Danger Zone",
@@ -1358,6 +1366,7 @@
     "Enable Matches",
     "Enable Memory Swap",
     "Enable Regis Tanks",
+    "Enable Safety Backups",
     "Enable all {count0} matching items",
     "Enable or disable all items on this page",
     "Enable weekly cleanup of unused images and build cache across this Docker host? Docker keeps images used by running or stopped containers and configured startup images. Future builds may need to download or rebuild removed images.",
@@ -1470,6 +1479,7 @@
     "Expires",
     "Exploration",
     "Export",
+    "Export 30 Days",
     "Export All",
     "Export CSV",
     "Export JSON",
@@ -1772,6 +1782,7 @@
     "Hours",
     "House Credit",
     "How Bot Items Work",
+    "How Instant Buyback Works",
     "How it works",
     "How long the banner stays on screen — applies to both message types.",
     "How to Get One",
@@ -1875,6 +1886,10 @@
     "Installs a newer Dune Docker release once the game files are updated. When off, the Console is never updated automatically.",
     "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
     "Instances",
+    "Instant Buyback",
+    "Instant Buyback Could Not Be Loaded",
+    "Instant Buyback Settings",
+    "Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.",
     "Instructions Copied",
     "Instructions for Your Setup",
     "Intel — replaces the current values)",
@@ -2064,6 +2079,7 @@
     "Loading Deleted Characters",
     "Loading Encrypted API Access...",
     "Loading Guilds",
+    "Loading Instant Buyback",
     "Loading Items...",
     "Loading Landsraad",
     "Loading Landsraad data...",
@@ -2218,6 +2234,7 @@
     "Max Level",
     "Maximum Active Contracts",
     "Maximum Daily Bonus",
+    "Maximum Price per Unit",
     "Maximum Vertical Level",
     "Maximum Wait",
     "Maximum Worlds",
@@ -2377,6 +2394,7 @@
     "No Combat Recorded",
     "No Details Recorded",
     "No Exchanges Found",
+    "No Instant Buyback Items",
     "No Landsraad term found in the database.",
     "No Listings Yet",
     "No Matching Death Record",
@@ -2735,6 +2753,8 @@
     "Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.",
     "Patch Notes",
     "Pause",
+    "Pause After Purchases per Hour",
+    "Pause Now",
     "Paused",
     "Paused after",
     "Peak Online",
@@ -2760,6 +2780,7 @@
     "Personal DeepL API Key (AES-256-GCM Encrypted Host Vault)",
     "Phrases",
     "Physical RAM Reserve",
+    "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable.",
     "Pick at least one map type and one trigger, or no map message is sent.",
     "Pick at least one scope and one trigger, or no restart is sent.",
     "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.",
@@ -2874,6 +2895,7 @@
     "Price",
     "Price Basis",
     "Price Multiplier",
+    "Price per Unit",
     "Pricing",
     "Pricing and Limits",
     "Private Messages",
@@ -2942,6 +2964,7 @@
     "RabbitMQ Game",
     "RabbitMQ Game Connections",
     "RabbitMQ command",
+    "Raise Instant Buyback Prices",
     "Rank",
     "Ranked Armor Multiplier",
     "Ranked Weapon Multiplier",
@@ -2976,6 +2999,7 @@
     "Reason Unrecorded",
     "Rebuild Agent",
     "Rebuilding and restarting the web console container.",
+    "Recent Instant Purchases",
     "Recent Kills",
     "Recent Kills Rows",
     "Recent NPC Deaths",
@@ -3151,6 +3175,7 @@
     "Requests per Minute",
     "Required",
     "Required World Service",
+    "Required to turn on",
     "Requires",
     "Research",
     "Research Cards Detected",
@@ -3356,6 +3381,7 @@
     "Safety",
     "Safety Backups",
     "Safety Backups Off",
+    "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
     "Safety backups are off.",
     "Safety backups are on.",
     "Sales",
@@ -3401,6 +3427,7 @@
     "Save Password",
     "Save Plan Name",
     "Save Position",
+    "Save Prices",
     "Save Protection Settings",
     "Save Queue",
     "Save Reseed Schedule",
@@ -3570,6 +3597,7 @@
     "Select all system backups",
     "Select all visible bases",
     "Select all visible players",
+    "Select an Exchange",
     "Select an online character",
     "Select blueprint",
     "Select faction",
@@ -3809,6 +3837,7 @@
     "Specialization Tracks",
     "Specialization XP",
     "Specializations",
+    "Spent Today (UTC)",
     "Spice Addiction",
     "Spice Field Settings view",
     "Spice Field settings are under Gameplay Modifiers.",
@@ -4023,7 +4052,9 @@
     "The archive's admin password replaces this one. You may need to sign in again.",
     "The backend is using the repository path configured by",
     "The backup file must end with .backup.",
+    "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.",
     "The bot cannot seed until an available plan is active.",
+    "The bot keeps using the saved settings until you save.",
     "The bundled market seed plan is missing. Repair or reinstall the console release.",
     "The character's library holds 1 unlocked customization id.",
     "The console cannot unlock the pieces left",
@@ -4036,6 +4067,7 @@
     "The container/server is up, but travel should wait until farm readiness is true.",
     "The countdown remaining, e.g. “15 minutes” or “1 minute”.",
     "The current owner must be offline to change a backup. The game only lets a backup be redeployed on the map it was saved on, so moving it to another map changes where it can be placed.",
+    "The current state could not be refreshed.",
     "The default password is \"dune\".",
     "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
     "The entry itself is marked purchased",
@@ -4118,6 +4150,8 @@
     "The source database cannot be reached. AMP's database only listens on 127.0.0.1 of the AMP host: enter 127.0.0.1 as Source Host (not the public IP) and the DUNE_PG_PORT value from duneawakening/server/state/ports.env as Port. The port changes when AMP restarts the instance.",
     "The source server has no active characters.",
     "The source server has no placed bases.",
+    "The spending record cannot be read right now, so nothing is bought.",
+    "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.",
     "The standard console look.",
     "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
@@ -4184,6 +4218,7 @@
     "This is how players will see your server.",
     "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.",
     "This is the port guidance most users need.",
+    "This item cannot be traded on the Exchange, so it is never bought.",
     "This item's stored maximum durability is invalid and cannot be edited safely.",
     "This key has expired. Create a new key to restore access.",
     "This location is from the nearby death record. The game flag has no location.",
@@ -4288,6 +4323,7 @@
     "Turkish",
     "Turn Off",
     "Turn On",
+    "Turn On Instant Buyback",
     "Turn off automatic system backups first",
     "Turning Off Schedule",
     "Tutorial",
@@ -4552,6 +4588,7 @@
     "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
     "When enabled and players are online, restart requests hold in a countdown queue with in-game warnings before the server cycles. Restarts requested while no players are online run immediately.",
     "When off, updates are only detected. You install them yourself above.",
+    "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP).",
     "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
     "Where does the AMP server run?",
     "Whether per-player loot is regenerated each time a player interacts with a loot container. Field-confirmed. Enabling this can make a single container farmable indefinitely.",
@@ -4565,6 +4602,7 @@
     "Windtraps: queue a refill below",
     "Winning Faction",
     "Wipe Inventory",
+    "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
     "Working",
     "Working on the console update.",
     "Working on the game update.",
@@ -4583,6 +4621,7 @@
     "Yes",
     "You are using the latest public release.",
     "You have read-only access to Bot Items.",
+    "You have read-only access to Instant Buyback.",
     "You have read-only access to these settings.",
     "You have the option to enter and use your own personal DeepL API key here if you own one. Otherwise, please leave this setting untouched — the console already includes a pre-populated 53-language database, automatic fallback translation, and Dune-Docker peer synchronization.",
     "You have unsaved Landsraad changes.",
@@ -6244,7 +6283,7 @@
     "% threshold using the": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 798,
+        "line": 799,
         "nearby": [
           "Read-only probe for exchange",
           "at the",
@@ -6867,6 +6906,16 @@
         ]
       }
     ],
+    "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 52,
+        "nearby": [
+          "This item cannot be traded on the Exchange, so it is never bought.",
+          "Instant Buyback Could Not Be Loaded"
+        ]
+      }
+    ],
     "ABCD-EF12-3456": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -6952,7 +7001,7 @@
     "About Exchange Selection": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 706,
+        "line": 707,
         "nearby": [
           "Upload CSV",
           "Exchange",
@@ -7045,7 +7094,7 @@
     "About Market Bot": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 649,
+        "line": 650,
         "nearby": [
           "Market Bot Settings",
           "Market Bot",
@@ -7152,7 +7201,7 @@
     "Above Price Threshold": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 804,
+        "line": 805,
         "nearby": [
           "Eligible to Buy",
           "Waiting Beyond Sweep Limit",
@@ -7649,7 +7698,7 @@
     "Activity": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 748,
+        "line": 749,
         "nearby": [
           "Buyback",
           "Reseed",
@@ -7727,12 +7776,12 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 67,
+        "line": 80,
         "nearby": [
-          "No matching items.",
+          "Other",
           "Added",
-          "Adjust Plan Prices",
-          "Cancel"
+          "Close",
+          "Search Item Name"
         ]
       },
       {
@@ -7807,16 +7856,6 @@
         ]
       }
     ],
-    "Add Bot Item": [
-      {
-        "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 50,
-        "nearby": [
-          "Close",
-          "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable."
-        ]
-      }
-    ],
     "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -7826,6 +7865,17 @@
           "Community Addons",
           "Addon catalog lifecycle summary",
           "Loading..."
+        ]
+      }
+    ],
+    "Add Instant Buyback Item": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 292,
+        "nearby": [
+          "Saving…",
+          "Save Changes",
+          "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable."
         ]
       }
     ],
@@ -7848,6 +7898,16 @@
           "Quantity",
           "Care Package items are granted as live-safe Grade 0 rewards. Use Give Items for graded or augmented gear.",
           "Preview"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 246,
+        "nearby": [
+          "Resume",
+          "Pause Now",
+          "No Instant Buyback Items",
+          "Item"
         ]
       },
       {
@@ -8025,12 +8085,11 @@
     "Added": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 67,
+        "line": 80,
         "nearby": [
-          "Loading…",
-          "No matching items.",
-          "Add",
-          "Adjust Plan Prices"
+          "Close",
+          "Other",
+          "Add"
         ]
       }
     ],
@@ -8385,10 +8444,10 @@
     "Adjust Plan Prices": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 92,
+        "line": 127,
         "nearby": [
-          "Added",
-          "Add",
+          "Loading…",
+          "No matching items.",
           "Cancel",
           "Apply to Selection"
         ]
@@ -8861,7 +8920,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 55,
+        "line": 89,
         "nearby": [
           "Search Item Name",
           "Category",
@@ -9272,7 +9331,7 @@
     "Allow Buyback": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 477,
+        "line": 478,
         "nearby": [
           "Safety backups are off.",
           "Allow Vendor-Only Buyback",
@@ -9284,7 +9343,7 @@
     "Allow Vendor-Only Buyback": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 477,
+        "line": 478,
         "nearby": [
           "Safety backups are on.",
           "Safety backups are off.",
@@ -10163,7 +10222,7 @@
     "Apply to Selection": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 94,
+        "line": 129,
         "nearby": [
           "Adjust Plan Prices",
           "Cancel",
@@ -10394,7 +10453,7 @@
     "Ask / Unit": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 241,
+        "line": 242,
         "nearby": [
           "Item",
           "Grade",
@@ -10557,7 +10616,7 @@
     "at the": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 798,
+        "line": 799,
         "nearby": [
           "Why Listings Were Not Bought",
           "Read-only probe for exchange",
@@ -10665,7 +10724,7 @@
     "Augment Multiplier": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 48,
+        "line": 49,
         "nearby": [
           "Ranked Armor Multiplier",
           "Ranked Weapon Multiplier"
@@ -10675,7 +10734,7 @@
     "Augment Pricing": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 832,
+        "line": 833,
         "nearby": [
           "Price Multiplier",
           "Seed Price Multiplier",
@@ -10684,7 +10743,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 833,
+        "line": 834,
         "nearby": [
           "Seed Price Multiplier",
           "Cheaper Than Patterns",
@@ -11518,7 +11577,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 137,
+        "line": 172,
         "nearby": [
           "Off",
           "Review Changes",
@@ -11547,30 +11606,6 @@
           "Repair Items",
           "The Console will create a backup first. Keep the player offline until the repair finishes.",
           "Player"
-        ]
-      }
-    ],
-    "Back Up Before Every Write": [
-      {
-        "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 721,
-        "nearby": [
-          "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
-          "Back Up the Database Before Every Write",
-          "Market Bot writes run without a restore point. Scheduled and manual runs are affected.",
-          "Optional Content"
-        ]
-      }
-    ],
-    "Back Up the Database Before Every Write": [
-      {
-        "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 720,
-        "nearby": [
-          "Safety Backups Off",
-          "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
-          "Back Up Before Every Write",
-          "Market Bot writes run without a restore point. Scheduled and manual runs are affected."
         ]
       }
     ],
@@ -12879,18 +12914,6 @@
         ]
       }
     ],
-    "Before every write": [
-      {
-        "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
-        "line": 39,
-        "nearby": [
-          "On",
-          "Off",
-          "No restore point",
-          "Running…"
-        ]
-      }
-    ],
     "Before Import": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
@@ -12900,6 +12923,18 @@
           "Source",
           "After Import",
           "Imported Bases"
+        ]
+      }
+    ],
+    "Before reseed and buyback": [
+      {
+        "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
+        "line": 39,
+        "nearby": [
+          "On",
+          "Off",
+          "No restore point",
+          "Running…"
         ]
       }
     ],
@@ -13421,11 +13456,11 @@
     "Bot Items": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Exchange",
-          "Transactions",
-          "Market Board"
+          "Instant Buyback",
+          "Transactions"
         ]
       }
     ],
@@ -13486,6 +13521,18 @@
           "Not reachable.",
           "patches).",
           "The servers run different game database patch levels (source"
+        ]
+      }
+    ],
+    "Bought": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 275,
+        "nearby": [
+          "Price per Unit",
+          "Total",
+          "Unsaved Changes",
+          "The bot keeps using the saved settings until you save."
         ]
       }
     ],
@@ -13841,10 +13888,21 @@
         ]
       }
     ],
+    "Buy": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 255,
+        "nearby": [
+          "Grade",
+          "Maximum Price per Unit",
+          "Remove"
+        ]
+      }
+    ],
     "Buy Back Vendor-Only Schematics": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 738,
+        "line": 739,
         "nearby": [
           "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.",
           "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.",
@@ -13853,7 +13911,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 739,
+        "line": 740,
         "nearby": [
           "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.",
           "Market Bot Sections",
@@ -13864,7 +13922,7 @@
     "Buyback": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 746,
+        "line": 747,
         "nearby": [
           "Buy Back Vendor-Only Schematics",
           "Market Bot Sections",
@@ -13876,7 +13934,7 @@
     "Buyback Diagnostics": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 796,
+        "line": 797,
         "nearby": [
           "Running…",
           "Run Sweep Now",
@@ -13888,7 +13946,7 @@
     "Buyback includes vendor-only schematics you switch on.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 483,
+        "line": 484,
         "nearby": [
           "Allow Vendor-Only Buyback",
           "Allow Buyback",
@@ -13900,7 +13958,7 @@
     "Buyback Interval Minutes": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 759,
+        "line": 760,
         "nearby": [
           "Schedule",
           "Interval (Minutes)",
@@ -13912,7 +13970,7 @@
     "Buyback Percent": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 773,
+        "line": 774,
         "nearby": [
           "Price Multiplier",
           "Buyback Price Multiplier",
@@ -13921,7 +13979,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 774,
+        "line": 775,
         "nearby": [
           "Buyback Price Multiplier",
           "Price Basis",
@@ -13932,7 +13990,7 @@
     "Buyback Price Basis": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 777,
+        "line": 778,
         "nearby": [
           "Buyback Percent",
           "Price Basis",
@@ -13944,7 +14002,7 @@
     "Buyback Price Multiplier": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 771,
+        "line": 772,
         "nearby": [
           "Pricing and Limits",
           "Price Multiplier",
@@ -13955,7 +14013,7 @@
     "Buyback schedule saved (disabled).": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 424,
+        "line": 425,
         "nearby": [
           "No additional detail was recorded.",
           "No player sell listings on this exchange.",
@@ -13967,7 +14025,7 @@
     "Buyback skips vendor-only schematics.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 483,
+        "line": 484,
         "nearby": [
           "Allow Buyback",
           "Buyback includes vendor-only schematics you switch on.",
@@ -13979,7 +14037,7 @@
     "Buyback Sweep Log": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 215,
+        "line": 216,
         "nearby": [
           "No runs yet.",
           "Exchange unknown",
@@ -13989,7 +14047,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 228,
+        "line": 229,
         "nearby": [
           "Clear Log",
           "No buyback sweep attempts logged yet.",
@@ -14001,7 +14059,7 @@
     "Buyback sweep log cleared.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 521,
+        "line": 522,
         "nearby": [
           "Include Optional Content",
           "Include Items",
@@ -14013,7 +14071,7 @@
     "Buyback Sweeps": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 754,
+        "line": 755,
         "nearby": [
           "Reseed",
           "Activity",
@@ -14025,7 +14083,7 @@
     "Buys complete player-listed stacks when the per-unit ask is within the configured percentage of the selected price basis. A sweep checks eligibility first and, with Safety Backups on, creates a backup only when something qualifies. Seeded pricing follows the reseed augment-pricing choice; category multipliers may be tuned independently.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 754,
+        "line": 755,
         "nearby": [
           "Activity",
           "Buyback Sweeps",
@@ -14429,7 +14487,7 @@
     "Cap": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 243,
+        "line": 244,
         "nearby": [
           "Ask / Unit",
           "Stack",
@@ -14703,9 +14761,9 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 54,
+        "line": 88,
         "nearby": [
-          "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.",
+          "Close",
           "Search Item Name",
           "All Categories",
           "Loading…"
@@ -14725,7 +14783,7 @@
     "Category Price Tuning": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 788,
+        "line": 789,
         "nearby": [
           "Max Buys Per Sweep",
           "Saving…",
@@ -14734,7 +14792,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 840,
+        "line": 841,
         "nearby": [
           "Cheaper Than Patterns",
           "Original Plan Prices",
@@ -14798,7 +14856,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 97,
+        "line": 132,
         "nearby": [
           "Cancel",
           "Apply to Selection",
@@ -15503,7 +15561,7 @@
     "Cheaper Than Patterns": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 834,
+        "line": 835,
         "nearby": [
           "Augment Pricing",
           "Original Plan Prices",
@@ -16843,7 +16901,7 @@
     "Clear Log": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "Refresh Log (Dry-Run)",
           "Clearing…",
@@ -16935,7 +16993,7 @@
     "Clearing…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "Refreshing…",
           "Refresh Log (Dry-Run)",
@@ -17001,7 +17059,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 650,
+        "line": 651,
         "nearby": [
           "Market Bot",
           "About Market Bot",
@@ -17011,7 +17069,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 860,
+        "line": 861,
         "nearby": [
           "Removing…",
           "Remove NPC Listings"
@@ -17298,7 +17356,7 @@
     "Code": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 237,
+        "line": 238,
         "nearby": [
           "Buyback Sweep Log",
           "Run a buyback sweep or Refresh log (dry-run) to classify player sell listings.",
@@ -17834,7 +17892,7 @@
     "Commodity Stack Quantities": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 841,
+        "line": 842,
         "nearby": [
           "Original Plan Prices",
           "Category Price Tuning",
@@ -20392,6 +20450,18 @@
         ]
       }
     ],
+    "Daily limit reached": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 240,
+        "nearby": [
+          "Spent Today (UTC)",
+          "Unknown",
+          "Resume",
+          "Pause Now"
+        ]
+      }
+    ],
     "Daily Restart Time": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -20425,6 +20495,26 @@
           "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
           "Session history starts with the first successful sample.",
           "Recent Sessions"
+        ]
+      }
+    ],
+    "Daily Solari Limit": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 230,
+        "nearby": [
+          "Exchange",
+          "Select an Exchange",
+          "Required to turn on"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 231,
+        "nearby": [
+          "Select an Exchange",
+          "Required to turn on",
+          "Pause After Purchases per Hour"
         ]
       }
     ],
@@ -20938,7 +21028,7 @@
     "Decrease by Percent": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 99,
+        "line": 134,
         "nearby": [
           "Apply to Selection",
           "Change",
@@ -22631,7 +22721,7 @@
     "Disable Backups": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 460,
+        "line": 461,
         "nearby": [
           "Reseed schedule saved (disabled).",
           "Disable Safety Backups",
@@ -22709,7 +22799,7 @@
     "Disable Safety Backups": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 460,
+        "line": 461,
         "nearby": [
           "Buyback schedule saved (disabled).",
           "Reseed schedule saved (disabled).",
@@ -22979,6 +23069,16 @@
       }
     ],
     "Discard Changes": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 288,
+        "nearby": [
+          "Unsaved Changes",
+          "The bot keeps using the saved settings until you save.",
+          "Saving…",
+          "Save Changes"
+        ]
+      },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 529,
@@ -23743,7 +23843,7 @@
     "Download CSV": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 690,
+        "line": 691,
         "nearby": [
           "Save as New Plan",
           "Downloading…",
@@ -23922,7 +24022,7 @@
     "Downloading…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 690,
+        "line": 691,
         "nearby": [
           "Saving…",
           "Save as New Plan",
@@ -24798,7 +24898,7 @@
     "Eligible to Buy": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 802,
+        "line": 803,
         "nearby": [
           "Player Listings Checked",
           "Recognized in Seed Plan",
@@ -25044,6 +25144,18 @@
           "Six Tier 6 Presets · Hagga Basin",
           "Settings → Experimental Features → Regis Tanks. Enable and wait for Hagga to finish restarting.",
           "Spawn Your Tank"
+        ]
+      }
+    ],
+    "Enable Safety Backups": [
+      {
+        "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
+        "line": 722,
+        "nearby": [
+          "Safety Backups Off",
+          "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP).",
+          "Market Bot writes run without a restore point. Scheduled and manual runs are affected.",
+          "Optional Content"
         ]
       }
     ],
@@ -25806,10 +25918,10 @@
       },
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "Bot Items",
-          "Transactions"
+          "Instant Buyback"
         ]
       },
       {
@@ -25833,8 +25945,18 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 219,
+        "nearby": [
+          "On",
+          "Off",
+          "Select an Exchange",
+          "Daily Solari Limit"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 706,
+        "line": 707,
         "nearby": [
           "Upload CSV",
           "About Exchange Selection",
@@ -25843,7 +25965,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 707,
+        "line": 708,
         "nearby": [
           "About Exchange Selection",
           "Exchanges with access points appear first because players can reach them in game. Saving a schedule binds it to the exchange selected here.",
@@ -25905,7 +26027,7 @@
     "Exchange unknown": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 190,
+        "line": 191,
         "nearby": [
           "units",
           "No runs yet.",
@@ -25917,7 +26039,7 @@
     "Exchanges with access points appear first because players can reach them in game. Saving a schedule binds it to the exchange selected here.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 706,
+        "line": 707,
         "nearby": [
           "Exchange",
           "About Exchange Selection",
@@ -26296,6 +26418,17 @@
           "Construction",
           "Vehicles",
           "Augmentations"
+        ]
+      }
+    ],
+    "Export 30 Days": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 273,
+        "nearby": [
+          "Recent Instant Purchases",
+          "Item",
+          "Units"
         ]
       }
     ],
@@ -28128,7 +28261,7 @@
     "Friendly name": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 678,
+        "line": 679,
         "nearby": [
           "Seed Plan Name",
           "Name for a new plan",
@@ -29389,6 +29522,14 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/display.ts",
+        "line": 30,
+        "nearby": [
+          "Vehicles",
+          "Weapons"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/modifierTopics.ts",
         "line": 89,
         "nearby": [
@@ -29463,8 +29604,18 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 253,
+        "nearby": [
+          "No Instant Buyback Items",
+          "Item",
+          "Maximum Price per Unit",
+          "Buy"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 240,
+        "line": 241,
         "nearby": [
           "Result",
           "Item",
@@ -29530,15 +29681,6 @@
           "All Categories",
           "All Grades",
           "Content"
-        ]
-      },
-      {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 332,
-        "nearby": [
-          "Augments",
-          "Edit Inventory Item",
-          "Max Durability (Read-only)"
         ]
       }
     ],
@@ -30661,6 +30803,17 @@
         ]
       }
     ],
+    "How Instant Buyback Works": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 216,
+        "nearby": [
+          "Instant Buyback Settings",
+          "Instant Buyback",
+          "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups."
+        ]
+      }
+    ],
     "How it works": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -31602,7 +31755,7 @@
     "Include Items": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 491,
+        "line": 492,
         "nearby": [
           "Buyback skips vendor-only schematics.",
           "Include Optional Content",
@@ -31614,7 +31767,7 @@
     "Include Optional Content": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 491,
+        "line": 492,
         "nearby": [
           "Buyback includes vendor-only schematics you switch on.",
           "Buyback skips vendor-only schematics.",
@@ -31650,7 +31803,7 @@
     "Increase by Percent": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 100,
+        "line": 135,
         "nearby": [
           "Change",
           "Decrease by Percent",
@@ -31682,7 +31835,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 245,
+        "line": 246,
         "nearby": [
           "Cap",
           "Order",
@@ -32076,6 +32229,74 @@
         ]
       }
     ],
+    "Instant Buyback": [
+      {
+        "file": "console/web/src/features/exchange/ExchangePanel.tsx",
+        "line": 28,
+        "nearby": [
+          "Exchange",
+          "Bot Items",
+          "Transactions",
+          "Market Board"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 216,
+        "nearby": [
+          "The spending record cannot be read right now, so nothing is bought.",
+          "Instant Buyback Settings",
+          "How Instant Buyback Works",
+          "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups."
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 217,
+        "nearby": [
+          "How Instant Buyback Works",
+          "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.",
+          "On",
+          "Off"
+        ]
+      }
+    ],
+    "Instant Buyback Could Not Be Loaded": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 109,
+        "nearby": [
+          "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.",
+          "This item cannot be traded on the Exchange, so it is never bought.",
+          "Try Again",
+          "Loading Instant Buyback"
+        ]
+      }
+    ],
+    "Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 209,
+        "nearby": [
+          "The current state could not be refreshed.",
+          "Retry",
+          "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.",
+          "The spending record cannot be read right now, so nothing is bought."
+        ]
+      }
+    ],
+    "Instant Buyback Settings": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 214,
+        "nearby": [
+          "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.",
+          "The spending record cannot be read right now, so nothing is bought.",
+          "Instant Buyback",
+          "How Instant Buyback Works"
+        ]
+      }
+    ],
     "Instructions Copied": [
       {
         "file": "console/web/src/features/server/PrivateNetwork.tsx",
@@ -32161,7 +32382,7 @@
     "Interval (Minutes)": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 758,
+        "line": 759,
         "nearby": [
           "Buys complete player-listed stacks when the per-unit ask is within the configured percentage of the selected price basis. A sweep checks eligibility first and, with Safety Backups on, creates a backup only when something qualifies. Seeded pricing follows the reseed augment-pricing choice; category multipliers may be tuned independently.",
           "Schedule",
@@ -32171,7 +32392,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 817,
+        "line": 818,
         "nearby": [
           "Replaces only the bot's NPC sell listings from the active seed plan. Each write run creates a backup (when Safety Backups are on), clears the bot listings on the selected exchange, and seeds fresh stock; player listings are never touched. Augments use bottom-of-range rolls, with either discounted or original plan pricing.",
           "Schedule",
@@ -32194,7 +32415,7 @@
     "Invalid Price or Empty Stack": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 806,
+        "line": 807,
         "nearby": [
           "Above Price Threshold",
           "Unknown Template",
@@ -32427,8 +32648,28 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 252,
+        "nearby": [
+          "Add Item",
+          "No Instant Buyback Items",
+          "Grade",
+          "Maximum Price per Unit"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 275,
+        "nearby": [
+          "Recent Instant Purchases",
+          "Export 30 Days",
+          "Units",
+          "Price per Unit"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 239,
+        "line": 240,
         "nearby": [
           "Code",
           "Result",
@@ -32979,7 +33220,7 @@
     "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 730,
+        "line": 731,
         "nearby": [
           "Market Bot writes run without a restore point. Scheduled and manual runs are affected.",
           "Optional Content",
@@ -34367,7 +34608,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 119,
+        "line": 154,
         "nearby": [
           "Value",
           "Plan Price",
@@ -34465,7 +34706,7 @@
     "Live Market Average": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 779,
+        "line": 780,
         "nearby": [
           "Buyback Price Basis",
           "Seeded NPC Price",
@@ -34477,7 +34718,7 @@
     "Live Market Lowest": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 780,
+        "line": 781,
         "nearby": [
           "Seeded NPC Price",
           "Live Market Average",
@@ -35095,6 +35336,18 @@
           "Loading Player Details",
           "Loading Bases",
           "Loading Vehicles"
+        ]
+      }
+    ],
+    "Loading Instant Buyback": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 110,
+        "nearby": [
+          "Instant Buyback Could Not Be Loaded",
+          "Try Again",
+          "Turn On Instant Buyback",
+          "Turn On"
         ]
       }
     ],
@@ -35885,7 +36138,7 @@
     "Loading…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 653,
+        "line": 654,
         "nearby": [
           "Close",
           "You have read-only access to these settings.",
@@ -35905,12 +36158,12 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 60,
+        "line": 94,
         "nearby": [
           "Category",
           "All Categories",
           "No matching items.",
-          "Added"
+          "Adjust Plan Prices"
         ]
       },
       {
@@ -37006,9 +37259,9 @@
     "Market Board": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 99,
+        "line": 102,
         "nearby": [
-          "Bot Items",
+          "Instant Buyback",
           "Transactions",
           "Seller Filters",
           "Market Bot Settings"
@@ -37018,7 +37271,7 @@
     "Market Board Sections": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 107,
+        "line": 110,
         "nearby": [
           "Seller Filters",
           "Market Bot Settings"
@@ -37028,7 +37281,7 @@
     "Market Bot": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 649,
+        "line": 650,
         "nearby": [
           "No NPC listings to remove; no backup was taken.",
           "Market Bot Settings",
@@ -37051,7 +37304,7 @@
     "Market Bot Sections": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 745,
+        "line": 746,
         "nearby": [
           "Buy Back Vendor-Only Schematics",
           "Buyback",
@@ -37062,7 +37315,7 @@
     "Market Bot Settings": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 102,
+        "line": 105,
         "nearby": [
           "Market Board",
           "Seller Filters",
@@ -37071,7 +37324,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 646,
+        "line": 647,
         "nearby": [
           "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.",
           "No NPC listings to remove; no backup was taken.",
@@ -37095,10 +37348,10 @@
     "Market Bot writes run without a restore point. Scheduled and manual runs are affected.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 724,
+        "line": 725,
         "nearby": [
-          "Back Up the Database Before Every Write",
-          "Back Up Before Every Write",
+          "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP).",
+          "Enable Safety Backups",
           "Optional Content",
           "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed."
         ]
@@ -37118,7 +37371,7 @@
     "Market Reseed": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 813,
+        "line": 814,
         "nearby": [
           "Unknown Template",
           "Invalid Price or Empty Stack",
@@ -37199,7 +37452,7 @@
     "Max Buys Per Sweep": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 783,
+        "line": 784,
         "nearby": [
           "Live Market Average",
           "Live Market Lowest",
@@ -37208,7 +37461,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 784,
+        "line": 785,
         "nearby": [
           "Live Market Lowest",
           "Category Price Tuning",
@@ -37271,6 +37524,18 @@
           "N/A",
           "Saving...",
           "Save Item"
+        ]
+      }
+    ],
+    "Maximum Price per Unit": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 254,
+        "nearby": [
+          "Item",
+          "Grade",
+          "Buy",
+          "Remove"
         ]
       }
     ],
@@ -38329,7 +38594,7 @@
     "Name for a new plan": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 678,
+        "line": 679,
         "nearby": [
           "Plan Name",
           "Seed Plan Name",
@@ -38409,7 +38674,7 @@
     "Named seed plans are CSV-backed lists the Market Bot can stock. The bundled catalog stays read-only. Set one plan as active to use it for reseeds and buyback price caps. Download CSV exports the selected plan with your Items edits (prices, listings, on/off switches, added items) applied; Upload CSV imports a UTF-8 CSV of names and numbers only (no extra columns, SQL, JSON, or formulas). Save as New Plan stores the selected plan with your Items edits under the name you enter.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 661,
+        "line": 662,
         "nearby": [
           "The active seed plan could not be read. Choose another plan or upload a CSV.",
           "Seed Plans",
@@ -38743,7 +39008,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 148,
+        "line": 183,
         "nearby": [
           "Save Changes",
           "Removed",
@@ -39176,7 +39441,7 @@
     "No additional detail was recorded.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 259,
+        "line": 260,
         "nearby": [
           "Order",
           "Info",
@@ -39362,7 +39627,7 @@
     "No buyback sweep attempts logged yet.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 226,
+        "line": 227,
         "nearby": [
           "Clearing…",
           "Clear Log",
@@ -39691,7 +39956,7 @@
     "No Exchanges Found": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 708,
+        "line": 709,
         "nearby": [
           "Exchanges with access points appear first because players can reach them in game. Saving a schedule binds it to the exchange selected here.",
           "Exchange",
@@ -39757,6 +40022,18 @@
           "Clear",
           "Disband guild",
           "Showing"
+        ]
+      }
+    ],
+    "No Instant Buyback Items": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 249,
+        "nearby": [
+          "Pause Now",
+          "Add Item",
+          "Item",
+          "Grade"
         ]
       }
     ],
@@ -39957,12 +40234,12 @@
     "No matching items.": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 61,
+        "line": 95,
         "nearby": [
           "All Categories",
           "Loading…",
-          "Added",
-          "Add"
+          "Adjust Plan Prices",
+          "Cancel"
         ]
       },
       {
@@ -40154,7 +40431,7 @@
     "No NPC listings to remove; no backup was taken.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 543,
+        "line": 544,
         "nearby": [
           "Remove Listings",
           "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.",
@@ -40336,7 +40613,7 @@
     "No player sell listings on this exchange.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 262,
+        "line": 263,
         "nearby": [
           "Info",
           "No additional detail was recorded.",
@@ -40617,7 +40894,7 @@
         "line": 39,
         "nearby": [
           "Off",
-          "Before every write",
+          "Before reseed and buyback",
           "Running…",
           "Run Buyback"
         ]
@@ -40670,7 +40947,7 @@
     "No runs yet.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 170,
+        "line": 171,
         "nearby": [
           "Ranked Weapon Multiplier",
           "units",
@@ -40726,7 +41003,7 @@
     "No seed plan selected.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 683,
+        "line": 684,
         "nearby": [
           "Name for a new plan",
           "Friendly name",
@@ -40738,7 +41015,7 @@
     "No Seed Plans": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 665,
+        "line": 666,
         "nearby": [
           "Seed Plan",
           "Plan Name",
@@ -41961,6 +42238,16 @@
     ],
     "Off": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 217,
+        "nearby": [
+          "Instant Buyback",
+          "On",
+          "Exchange",
+          "Select an Exchange"
+        ]
+      },
+      {
         "file": "console/web/src/features/updates/AutoGameUpdates.tsx",
         "line": 200,
         "nearby": [
@@ -41982,7 +42269,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 123,
+        "line": 158,
         "nearby": [
           "Sell",
           "On",
@@ -42004,7 +42291,7 @@
         "nearby": [
           "Safety Backups",
           "On",
-          "Before every write",
+          "Before reseed and buyback",
           "No restore point"
         ]
       }
@@ -42266,6 +42553,16 @@
     ],
     "On": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 217,
+        "nearby": [
+          "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.",
+          "Instant Buyback",
+          "Off",
+          "Exchange"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 19,
         "nearby": [
@@ -42276,7 +42573,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 123,
+        "line": 158,
         "nearby": [
           "Listings",
           "Sell",
@@ -42291,7 +42588,7 @@
           "Next Buyback",
           "Safety Backups",
           "Off",
-          "Before every write"
+          "Before reseed and buyback"
         ]
       }
     ],
@@ -43030,9 +43327,9 @@
     "Optional Content": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 730,
+        "line": 731,
         "nearby": [
-          "Back Up Before Every Write",
+          "Enable Safety Backups",
           "Market Bot writes run without a restore point. Scheduled and manual runs are affected.",
           "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.",
           "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default."
@@ -43146,7 +43443,7 @@
     "Order": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 244,
+        "line": 245,
         "nearby": [
           "Stack",
           "Cap",
@@ -43182,7 +43479,7 @@
     "Original Plan Prices": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 835,
+        "line": 836,
         "nearby": [
           "Augment Pricing",
           "Cheaper Than Patterns",
@@ -43242,6 +43539,15 @@
           "Door",
           "Set Base Permissions",
           "Save Changes"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
+        "line": 71,
+        "nearby": [
+          "Close",
+          "Added",
+          "Add"
         ]
       }
     ],
@@ -44615,6 +44921,38 @@
         ]
       }
     ],
+    "Pause After Purchases per Hour": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 234,
+        "nearby": [
+          "Daily Solari Limit",
+          "Required to turn on",
+          "Spent Today (UTC)"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 235,
+        "nearby": [
+          "Required to turn on",
+          "Spent Today (UTC)",
+          "Unknown"
+        ]
+      }
+    ],
+    "Pause Now": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 245,
+        "nearby": [
+          "Daily limit reached",
+          "Resume",
+          "Add Item",
+          "No Instant Buyback Items"
+        ]
+      }
+    ],
     "Paused": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
@@ -44947,6 +45285,16 @@
         ]
       }
     ],
+    "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 292,
+        "nearby": [
+          "Save Changes",
+          "Add Instant Buyback Item"
+        ]
+      }
+    ],
     "Pick at least one map type and one trigger, or no map message is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
@@ -44968,18 +45316,6 @@
           "Only failed restarts",
           "Map instances",
           "Map started"
-        ]
-      }
-    ],
-    "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.": [
-      {
-        "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 51,
-        "nearby": [
-          "Add Bot Item",
-          "Close",
-          "Search Item Name",
-          "Category"
         ]
       }
     ],
@@ -45168,7 +45504,7 @@
     "Plan Name": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 671,
+        "line": 672,
         "nearby": [
           "Seed Plan",
           "No Seed Plans",
@@ -45190,7 +45526,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 119,
+        "line": 154,
         "nearby": [
           "Set to a Fixed Price",
           "Value",
@@ -45503,7 +45839,7 @@
     "Player Listings Checked": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 800,
+        "line": 801,
         "nearby": [
           "% threshold using the",
           "price basis.",
@@ -45875,7 +46211,7 @@
     "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 737,
+        "line": 738,
         "nearby": [
           "Optional Content",
           "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.",
@@ -46621,7 +46957,7 @@
     "Price Basis": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 776,
+        "line": 777,
         "nearby": [
           "Buyback Percent",
           "Buyback Price Basis",
@@ -46632,7 +46968,7 @@
     "price basis.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 798,
+        "line": 799,
         "nearby": [
           "at the",
           "% threshold using the",
@@ -46644,7 +46980,7 @@
     "Price Multiplier": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 770,
+        "line": 771,
         "nearby": [
           "Run Automatically",
           "Pricing and Limits",
@@ -46654,7 +46990,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 829,
+        "line": 830,
         "nearby": [
           "Run Automatically",
           "Pricing",
@@ -46663,10 +46999,22 @@
         ]
       }
     ],
+    "Price per Unit": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 275,
+        "nearby": [
+          "Item",
+          "Units",
+          "Total",
+          "Bought"
+        ]
+      }
+    ],
     "Pricing": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 827,
+        "line": 828,
         "nearby": [
           "Run Reseed on a Schedule",
           "Run Automatically",
@@ -46678,7 +47026,7 @@
     "Pricing and Limits": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 768,
+        "line": 769,
         "nearby": [
           "Run Buyback on a Schedule",
           "Run Automatically",
@@ -46770,7 +47118,7 @@
     "Probe Eligibility": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 792,
+        "line": 793,
         "nearby": [
           "Save Buyback Schedule",
           "Probing…",
@@ -46782,7 +47130,7 @@
     "Probing…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 792,
+        "line": 793,
         "nearby": [
           "Saving…",
           "Save Buyback Schedule",
@@ -47785,6 +48133,18 @@
         ]
       }
     ],
+    "Raise Instant Buyback Prices": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 146,
+        "nearby": [
+          "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
+          "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
+          "Save Prices",
+          "You have read-only access to Instant Buyback."
+        ]
+      }
+    ],
     "RAM usage": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -47824,7 +48184,7 @@
     "Ranked Armor Multiplier": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 49,
+        "line": 50,
         "nearby": [
           "Augment Multiplier",
           "Ranked Weapon Multiplier",
@@ -47847,7 +48207,7 @@
     "Ranked Weapon Multiplier": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 50,
+        "line": 51,
         "nearby": [
           "Augment Multiplier",
           "Ranked Armor Multiplier",
@@ -47919,7 +48279,7 @@
     "Read-only probe for exchange": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 798,
+        "line": 799,
         "nearby": [
           "Buyback Diagnostics",
           "Why Listings Were Not Bought",
@@ -48192,6 +48552,25 @@
         ]
       }
     ],
+    "Recent Instant Purchases": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 272,
+        "nearby": [
+          "Remove",
+          "Export 30 Days"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 273,
+        "nearby": [
+          "Remove",
+          "Export 30 Days",
+          "Item"
+        ]
+      }
+    ],
     "Recent Kills": [
       {
         "file": "console/web/src/features/players/CombatPanel.tsx",
@@ -48335,7 +48714,7 @@
     "Recognized in Seed Plan": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 801,
+        "line": 802,
         "nearby": [
           "price basis.",
           "Player Listings Checked",
@@ -49294,7 +49673,7 @@
     "Refresh Log (Dry-Run)": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 220,
+        "line": 221,
         "nearby": [
           "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
           "Refreshing…",
@@ -49491,7 +49870,7 @@
     "Refreshing…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 220,
+        "line": 221,
         "nearby": [
           "Buyback Sweep Log",
           "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
@@ -49864,6 +50243,23 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 256,
+        "nearby": [
+          "Maximum Price per Unit",
+          "Buy",
+          "Recent Instant Purchases"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 268,
+        "nearby": [
+          "Buy",
+          "Recent Instant Purchases"
+        ]
+      },
+      {
         "file": "console/web/src/features/guilds/GuildsPanel.tsx",
         "line": 217,
         "nearby": [
@@ -49929,26 +50325,6 @@
           "Delete",
           "Base",
           "Container"
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1632,
-        "nearby": [
-          "Grade",
-          "Augments:",
-          "Delete stack",
-          "Enter an amount between 1 and"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
-        "line": 335,
-        "nearby": [
-          "Removed when you save",
-          "Undo",
-          "Not Sold",
-          "After Saving"
         ]
       }
     ],
@@ -50058,7 +50434,7 @@
     "Remove Listings": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 535,
+        "line": 536,
         "nearby": [
           "Buyback sweep log cleared.",
           "Remove NPC Listings",
@@ -50082,7 +50458,7 @@
     "Remove NPC Listings": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 534,
+        "line": 535,
         "nearby": [
           "Include Items",
           "Buyback sweep log cleared.",
@@ -50092,7 +50468,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 846,
+        "line": 847,
         "nearby": [
           "Run Reseed Now",
           "Removing…",
@@ -50216,7 +50592,7 @@
     "Removed": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 147,
+        "line": 182,
         "nearby": [
           "Saving…",
           "Save Changes",
@@ -50329,7 +50705,7 @@
     "Removing…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 846,
+        "line": 847,
         "nearby": [
           "Running…",
           "Run Reseed Now",
@@ -50772,7 +51148,7 @@
     "Replaces only the bot's NPC sell listings from the active seed plan. Each write run creates a backup (when Safety Backups are on), clears the bot listings on the selected exchange, and seeds fresh stock; player listings are never touched. Augments use bottom-of-range rolls, with either discounted or original plan pricing.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 813,
+        "line": 814,
         "nearby": [
           "Invalid Price or Empty Stack",
           "Market Reseed",
@@ -50868,6 +51244,16 @@
           "Nullable",
           "No matching tables found.",
           "Type"
+        ]
+      }
+    ],
+    "Required to turn on": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 232,
+        "nearby": [
+          "Daily Solari Limit",
+          "Pause After Purchases per Hour"
         ]
       }
     ],
@@ -51093,7 +51479,7 @@
     "Reseed": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 747,
+        "line": 748,
         "nearby": [
           "Market Bot Sections",
           "Buyback",
@@ -51125,7 +51511,7 @@
     "Reseed schedule saved (disabled).": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 441,
+        "line": 442,
         "nearby": [
           "No player sell listings on this exchange.",
           "Buyback schedule saved (disabled).",
@@ -52741,7 +53127,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 238,
+        "line": 239,
         "nearby": [
           "Run a buyback sweep or Refresh log (dry-run) to classify player sell listings.",
           "Code",
@@ -52781,6 +53167,16 @@
       }
     ],
     "Resume": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 244,
+        "nearby": [
+          "Unknown",
+          "Daily limit reached",
+          "Pause Now",
+          "Add Item"
+        ]
+      },
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
         "line": 148,
@@ -52845,6 +53241,16 @@
           "Retry Grant",
           "Package",
           "Player"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 207,
+        "nearby": [
+          "You have read-only access to Instant Buyback.",
+          "The current state could not be refreshed.",
+          "Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.",
+          "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record."
         ]
       },
       {
@@ -52921,15 +53327,6 @@
         "nearby": [
           "Loading water storage…",
           "Auto-refill state could not be read."
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 130,
-        "nearby": [
-          "Auto-refill state could not be read.",
-          "About Auto-Refill",
-          "Auto-Refill"
         ]
       }
     ],
@@ -53155,7 +53552,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 136,
+        "line": 171,
         "nearby": [
           "On",
           "Off",
@@ -53539,7 +53936,7 @@
     "Run a buyback sweep or Refresh log (dry-run) to classify player sell listings.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 229,
+        "line": 230,
         "nearby": [
           "No buyback sweep attempts logged yet.",
           "Buyback Sweep Log",
@@ -53575,7 +53972,7 @@
     "Run Automatically": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 763,
+        "line": 764,
         "nearby": [
           "Buyback Interval Minutes",
           "Run Buyback on a Schedule",
@@ -53585,7 +53982,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 822,
+        "line": 823,
         "nearby": [
           "Seed Interval Minutes",
           "Run Reseed on a Schedule",
@@ -53608,7 +54005,7 @@
     "Run Buyback on a Schedule": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 762,
+        "line": 763,
         "nearby": [
           "Interval (Minutes)",
           "Buyback Interval Minutes",
@@ -53719,7 +54116,7 @@
     "Run Reseed Now": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 845,
+        "line": 846,
         "nearby": [
           "Save Reseed Schedule",
           "Running…",
@@ -53731,7 +54128,7 @@
     "Run Reseed on a Schedule": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 821,
+        "line": 822,
         "nearby": [
           "Interval (Minutes)",
           "Seed Interval Minutes",
@@ -53767,7 +54164,7 @@
     "Run Sweep Now": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 793,
+        "line": 794,
         "nearby": [
           "Probe Eligibility",
           "Running…",
@@ -53874,7 +54271,7 @@
     "Running…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 793,
+        "line": 794,
         "nearby": [
           "Probing…",
           "Probe Eligibility",
@@ -53884,7 +54281,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 845,
+        "line": 846,
         "nearby": [
           "Saving…",
           "Save Reseed Schedule",
@@ -53906,7 +54303,7 @@
         "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
         "line": 42,
         "nearby": [
-          "Before every write",
+          "Before reseed and buyback",
           "No restore point",
           "Run Buyback"
         ]
@@ -53994,12 +54391,12 @@
     "Safety Backups": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 718,
+        "line": 719,
         "nearby": [
           "Exchange",
           "No Exchanges Found",
           "Safety Backups Off",
-          "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept."
+          "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP)."
         ]
       },
       {
@@ -54016,7 +54413,7 @@
     "Safety backups are off.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 466,
+        "line": 467,
         "nearby": [
           "Disable Backups",
           "Safety backups are on.",
@@ -54025,10 +54422,22 @@
         ]
       }
     ],
+    "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 140,
+        "nearby": [
+          "Turn On",
+          "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
+          "Raise Instant Buyback Prices",
+          "Save Prices"
+        ]
+      }
+    ],
     "Safety backups are on.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 466,
+        "line": 467,
         "nearby": [
           "Disable Safety Backups",
           "Disable Backups",
@@ -54040,12 +54449,12 @@
     "Safety Backups Off": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 718,
+        "line": 719,
         "nearby": [
           "No Exchanges Found",
           "Safety Backups",
-          "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
-          "Back Up the Database Before Every Write"
+          "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP).",
+          "Enable Safety Backups"
         ]
       }
     ],
@@ -54407,7 +54816,7 @@
     "Save as New Plan": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 689,
+        "line": 690,
         "nearby": [
           "Save Plan Name",
           "Saving…",
@@ -54441,7 +54850,7 @@
     "Save Buyback Schedule": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 791,
+        "line": 792,
         "nearby": [
           "Category Price Tuning",
           "Saving…",
@@ -54482,6 +54891,16 @@
     ],
     "Save Changes": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 289,
+        "nearby": [
+          "Discard Changes",
+          "Saving…",
+          "Add Instant Buyback Item",
+          "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable."
+        ]
+      },
+      {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 179,
         "nearby": [
@@ -54521,7 +54940,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 138,
+        "line": 173,
         "nearby": [
           "Back",
           "Saving…",
@@ -54702,7 +55121,7 @@
     "Save Plan Name": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 688,
+        "line": 689,
         "nearby": [
           "Set as Active Plan",
           "Saving…",
@@ -54719,6 +55138,18 @@
           "Saving...",
           "Working...",
           "Reset to Default"
+        ]
+      }
+    ],
+    "Save Prices": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 147,
+        "nearby": [
+          "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
+          "Raise Instant Buyback Prices",
+          "You have read-only access to Instant Buyback.",
+          "The current state could not be refreshed."
         ]
       }
     ],
@@ -54749,7 +55180,7 @@
     "Save Reseed Schedule": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 844,
+        "line": 845,
         "nearby": [
           "Commodity Stack Quantities",
           "Saving…",
@@ -55593,8 +56024,18 @@
     ],
     "Saving…": [
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 289,
+        "nearby": [
+          "The bot keeps using the saved settings until you save.",
+          "Discard Changes",
+          "Save Changes",
+          "Add Instant Buyback Item"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 688,
+        "line": 689,
         "nearby": [
           "Setting…",
           "Set as Active Plan",
@@ -55603,7 +56044,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 689,
+        "line": 690,
         "nearby": [
           "Save Plan Name",
           "Save as New Plan",
@@ -55612,7 +56053,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 791,
+        "line": 792,
         "nearby": [
           "Max Buys Per Sweep",
           "Category Price Tuning",
@@ -55622,7 +56063,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 844,
+        "line": 845,
         "nearby": [
           "Category Price Tuning",
           "Commodity Stack Quantities",
@@ -55650,7 +56091,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 138,
+        "line": 173,
         "nearby": [
           "Review Changes",
           "Back",
@@ -55724,7 +56165,7 @@
     "Schedule": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 756,
+        "line": 757,
         "nearby": [
           "Buyback Sweeps",
           "Buys complete player-listed stacks when the per-unit ask is within the configured percentage of the selected price basis. A sweep checks eligibility first and, with Safety Backups on, creates a backup only when something qualifies. Seeded pricing follows the reseed augment-pricing choice; category multipliers may be tuned independently.",
@@ -55734,7 +56175,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 815,
+        "line": 816,
         "nearby": [
           "Market Reseed",
           "Replaces only the bot's NPC sell listings from the active seed plan. Each write run creates a backup (when Safety Backups are on), clears the bot listings on the selected exchange, and seeds fresh stock; player listings are never touched. Augments use bottom-of-range rolls, with either discounted or original plan pricing.",
@@ -56339,10 +56780,10 @@
     "Search Item Name": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 53,
+        "line": 87,
         "nearby": [
+          "Add",
           "Close",
-          "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.",
           "Category",
           "All Categories"
         ]
@@ -56678,7 +57119,7 @@
     "Seed Interval Minutes": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 818,
+        "line": 819,
         "nearby": [
           "Schedule",
           "Interval (Minutes)",
@@ -56690,7 +57131,7 @@
     "Seed Plan": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 663,
+        "line": 664,
         "nearby": [
           "Seed Plans",
           "Named seed plans are CSV-backed lists the Market Bot can stock. The bundled catalog stays read-only. Set one plan as active to use it for reseeds and buyback price caps. Download CSV exports the selected plan with your Items edits (prices, listings, on/off switches, added items) applied; Upload CSV imports a UTF-8 CSV of names and numbers only (no extra columns, SQL, JSON, or formulas). Save as New Plan stores the selected plan with your Items edits under the name you enter.",
@@ -56699,7 +57140,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 664,
+        "line": 665,
         "nearby": [
           "Named seed plans are CSV-backed lists the Market Bot can stock. The bundled catalog stays read-only. Set one plan as active to use it for reseeds and buyback price caps. Download CSV exports the selected plan with your Items edits (prices, listings, on/off switches, added items) applied; Upload CSV imports a UTF-8 CSV of names and numbers only (no extra columns, SQL, JSON, or formulas). Save as New Plan stores the selected plan with your Items edits under the name you enter.",
           "No Seed Plans",
@@ -56710,7 +57151,7 @@
     "Seed Plan Name": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 673,
+        "line": 674,
         "nearby": [
           "No Seed Plans",
           "Plan Name",
@@ -56732,7 +57173,7 @@
     "Seed Plans": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 661,
+        "line": 662,
         "nearby": [
           "The bundled market seed plan is missing. Repair or reinstall the console release.",
           "The active seed plan could not be read. Choose another plan or upload a CSV.",
@@ -56744,7 +57185,7 @@
     "Seed Price Multiplier": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 830,
+        "line": 831,
         "nearby": [
           "Pricing",
           "Price Multiplier",
@@ -56755,7 +57196,7 @@
     "Seeded NPC Price": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 778,
+        "line": 779,
         "nearby": [
           "Price Basis",
           "Buyback Price Basis",
@@ -56983,6 +57424,17 @@
           "Search new players",
           "All",
           "Deselect all visible players"
+        ]
+      }
+    ],
+    "Select an Exchange": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 221,
+        "nearby": [
+          "Off",
+          "Exchange",
+          "Daily Solari Limit"
         ]
       }
     ],
@@ -57366,7 +57818,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 119,
+        "line": 154,
         "nearby": [
           "Plan Price",
           "Listings",
@@ -57378,7 +57830,7 @@
     "Seller Filters": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 101,
+        "line": 104,
         "nearby": [
           "Transactions",
           "Market Board",
@@ -58338,7 +58790,7 @@
     "Set as Active Plan": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 687,
+        "line": 688,
         "nearby": [
           "The bot cannot seed until an available plan is active.",
           "Setting…",
@@ -58505,7 +58957,7 @@
     "Set to a Fixed Price": [
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 101,
+        "line": 136,
         "nearby": [
           "Decrease by Percent",
           "Increase by Percent",
@@ -58611,7 +59063,7 @@
     "Setting…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 687,
+        "line": 688,
         "nearby": [
           "No seed plan selected.",
           "The bot cannot seed until an available plan is active.",
@@ -60443,6 +60895,17 @@
         ]
       }
     ],
+    "Spent Today (UTC)": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 238,
+        "nearby": [
+          "Pause After Purchases per Hour",
+          "Unknown",
+          "Daily limit reached"
+        ]
+      }
+    ],
     "Spice Addiction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
@@ -60666,7 +61129,7 @@
     "Stack": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 242,
+        "line": 243,
         "nearby": [
           "Grade",
           "Ask / Unit",
@@ -63165,7 +63628,7 @@
     "The active seed plan could not be read. Choose another plan or upload a CSV.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 656,
+        "line": 657,
         "nearby": [
           "The Market Bot is unsupported by the detected database schema.",
           "The bundled market seed plan is missing. Repair or reinstall the console release.",
@@ -63269,10 +63732,21 @@
         ]
       }
     ],
+    "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 216,
+        "nearby": [
+          "Instant Buyback",
+          "How Instant Buyback Works",
+          "On"
+        ]
+      }
+    ],
     "The bot cannot seed until an available plan is active.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 684,
+        "line": 685,
         "nearby": [
           "Friendly name",
           "No seed plan selected.",
@@ -63281,10 +63755,22 @@
         ]
       }
     ],
+    "The bot keeps using the saved settings until you save.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 286,
+        "nearby": [
+          "Bought",
+          "Unsaved Changes",
+          "Discard Changes",
+          "Saving…"
+        ]
+      }
+    ],
     "The bundled market seed plan is missing. Repair or reinstall the console release.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 655,
+        "line": 656,
         "nearby": [
           "Loading…",
           "The Market Bot is unsupported by the detected database schema.",
@@ -63521,6 +64007,18 @@
           "Map",
           "Saving...",
           "Save"
+        ]
+      }
+    ],
+    "The current state could not be refreshed.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 207,
+        "nearby": [
+          "Save Prices",
+          "You have read-only access to Instant Buyback.",
+          "Retry",
+          "Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore."
         ]
       }
     ],
@@ -64059,7 +64557,7 @@
     "The Market Bot is unsupported by the detected database schema.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 654,
+        "line": 655,
         "nearby": [
           "You have read-only access to these settings.",
           "Loading…",
@@ -64362,7 +64860,7 @@
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 537,
+        "line": 538,
         "nearby": [
           "Remove NPC Listings",
           "Remove Listings",
@@ -64483,6 +64981,30 @@
           "The source server has no active characters.",
           "Start Dry Run",
           "Run Import"
+        ]
+      }
+    ],
+    "The spending record cannot be read right now, so nothing is bought.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 211,
+        "nearby": [
+          "Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.",
+          "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.",
+          "Instant Buyback Settings",
+          "Instant Buyback"
+        ]
+      }
+    ],
+    "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 210,
+        "nearby": [
+          "Retry",
+          "Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.",
+          "The spending record cannot be read right now, so nothing is bought.",
+          "Instant Buyback Settings"
         ]
       }
     ],
@@ -65269,6 +65791,17 @@
         ]
       }
     ],
+    "This item cannot be traded on the Exchange, so it is never bought.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 53,
+        "nearby": [
+          "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.",
+          "Instant Buyback Could Not Be Loaded",
+          "Try Again"
+        ]
+      }
+    ],
     "This item's stored maximum durability is invalid and cannot be edited safely.": [
       {
         "file": "console/web/src/features/players/inventoryDurability.ts",
@@ -65976,6 +66509,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 275,
+        "nearby": [
+          "Units",
+          "Price per Unit",
+          "Bought",
+          "Unsaved Changes"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/SalesChart.tsx",
         "line": 96,
         "nearby": [
@@ -66170,10 +66713,10 @@
     "Transactions": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 27,
+        "line": 29,
         "nearby": [
-          "Exchange",
           "Bot Items",
+          "Instant Buyback",
           "Market Board",
           "Seller Filters"
         ]
@@ -66468,6 +67011,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 109,
+        "nearby": [
+          "This item cannot be traded on the Exchange, so it is never bought.",
+          "Instant Buyback Could Not Be Loaded",
+          "Loading Instant Buyback",
+          "Turn On Instant Buyback"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangeBoardTab.tsx",
         "line": 174,
         "nearby": [
@@ -66543,6 +67096,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 137,
+        "nearby": [
+          "Loading Instant Buyback",
+          "Turn On Instant Buyback",
+          "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
+          "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress."
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 417,
         "nearby": [
@@ -66550,6 +67113,18 @@
           "Clear Selection",
           "Turn Off",
           "Adjust Prices"
+        ]
+      }
+    ],
+    "Turn On Instant Buyback": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 136,
+        "nearby": [
+          "Try Again",
+          "Loading Instant Buyback",
+          "Turn On",
+          "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress."
         ]
       }
     ],
@@ -66963,7 +67538,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 151,
+        "line": 186,
         "nearby": [
           "Removed",
           "New"
@@ -67066,7 +67641,7 @@
     "units": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 120,
+        "line": 121,
         "nearby": [
           "Ranked Armor Multiplier",
           "Ranked Weapon Multiplier",
@@ -67093,6 +67668,16 @@
           "Time",
           "Item",
           "Unit Price",
+          "Total"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 275,
+        "nearby": [
+          "Export 30 Days",
+          "Item",
+          "Price per Unit",
           "Total"
         ]
       }
@@ -67343,7 +67928,7 @@
     "Unknown Template": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 805,
+        "line": 806,
         "nearby": [
           "Waiting Beyond Sweep Limit",
           "Above Price Threshold",
@@ -67705,6 +68290,18 @@
           "Already shared with this vehicle",
           "Revert",
           "Saving…"
+        ]
+      }
+    ],
+    "Unsaved Changes": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 286,
+        "nearby": [
+          "Total",
+          "Bought",
+          "The bot keeps using the saved settings until you save.",
+          "Discard Changes"
         ]
       }
     ],
@@ -68361,7 +68958,7 @@
     "Upload CSV": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 692,
+        "line": 693,
         "nearby": [
           "Download CSV",
           "Uploading…",
@@ -68370,7 +68967,7 @@
       },
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 698,
+        "line": 699,
         "nearby": [
           "Uploading…",
           "Exchange",
@@ -68429,7 +69026,7 @@
     "Uploading…": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 692,
+        "line": 693,
         "nearby": [
           "Downloading…",
           "Download CSV",
@@ -68819,7 +69416,7 @@
       },
       {
         "file": "console/web/src/features/exchange/BotItemDialogs.tsx",
-        "line": 104,
+        "line": 139,
         "nearby": [
           "Increase by Percent",
           "Set to a Fixed Price",
@@ -69119,7 +69716,8 @@
         "nearby": [
           "Resources",
           "Schematics",
-          "Weapons"
+          "Weapons",
+          "Global"
         ]
       },
       {
@@ -69681,7 +70279,7 @@
     "Waiting Beyond Sweep Limit": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 803,
+        "line": 804,
         "nearby": [
           "Recognized in Seed Plan",
           "Eligible to Buy",
@@ -70189,7 +70787,8 @@
         "line": 16,
         "nearby": [
           "Schematics",
-          "Vehicles"
+          "Vehicles",
+          "Global"
         ]
       }
     ],
@@ -70381,15 +70980,15 @@
         ]
       }
     ],
-    "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.": [
+    "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP).": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 718,
+        "line": 719,
         "nearby": [
           "Safety Backups",
           "Safety Backups Off",
-          "Back Up the Database Before Every Write",
-          "Back Up Before Every Write"
+          "Enable Safety Backups",
+          "Market Bot writes run without a restore point. Scheduled and manual runs are affected."
         ]
       }
     ],
@@ -70454,7 +71053,7 @@
     "Why Listings Were Not Bought": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 797,
+        "line": 798,
         "nearby": [
           "Run Sweep Now",
           "Buyback Diagnostics",
@@ -70562,6 +71161,18 @@
           "No generators have queued fuel",
           "Lowest Queued Reserve",
           "Refill Generators"
+        ]
+      }
+    ],
+    "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 139,
+        "nearby": [
+          "Turn On Instant Buyback",
+          "Turn On",
+          "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
+          "Raise Instant Buyback Prices"
         ]
       }
     ],
@@ -70719,7 +71330,7 @@
     "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 217,
+        "line": 218,
         "nearby": [
           "Exchange unknown",
           "Buyback Sweep Log",
@@ -70846,10 +71457,22 @@
         ]
       }
     ],
+    "You have read-only access to Instant Buyback.": [
+      {
+        "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
+        "line": 206,
+        "nearby": [
+          "Raise Instant Buyback Prices",
+          "Save Prices",
+          "The current state could not be refreshed.",
+          "Retry"
+        ]
+      }
+    ],
     "You have read-only access to these settings.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
-        "line": 652,
+        "line": 653,
         "nearby": [
           "About Market Bot",
           "Close",

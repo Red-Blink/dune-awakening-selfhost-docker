@@ -117,6 +117,10 @@ export type MarketSeedPlanImportResult = {
 
 export type MarketExchange = {
   exchangeId: string;
+  // The game's internal name, such as HarkoVillage_EX. Empty when unknown.
+  name?: string;
+  // Open player listings, without payments that are still to be collected.
+  playerListings?: number;
   isGlobal: boolean;
   accessPoints: number;
   orderCount: number;

@@ -90,6 +90,16 @@ LEFT JOIN LATERAL (
 GROUP BY k.exchange_id
 ORDER BY is_global ASC NULLS LAST, k.exchange_id ASC`;
 
+// The game's own name and the open player listings of each exchange. Order
+// counts also include payments a seller has not collected yet.
+const EXCHANGE_DETAILS_SQL = `
+SELECT x.id::text AS exchange_id, x.exchange_name,
+    (SELECT COUNT(*) FROM dune.dune_exchange_orders o
+     JOIN dune.dune_exchange_sell_orders s ON s.order_id = o.id
+     WHERE o.exchange_id = x.id AND COALESCE(o.is_npc_order, FALSE) = FALSE
+       AND NOT EXISTS (SELECT 1 FROM dune.actors b WHERE b.id = o.owner_id AND b.class = 'Revy'))::text AS player_listings
+FROM dune.dune_exchanges x`;
+
 export async function listMarketExchanges(db) {
   if (!(await marketSupported(db))) {
     return { capabilities: { exchangeMarket: false }, rows: [] };
@@ -102,8 +112,12 @@ export async function listMarketExchanges(db) {
     // fall back to discovery without the Global marker.
     result = await db.query(EXCHANGE_DISCOVERY_SQL("global_exchange AS (SELECT NULL::bigint AS exchange_id),"));
   }
+  // Optional: a schema without the names table still lists its exchanges.
+  const details = new Map(((await db.query(EXCHANGE_DETAILS_SQL).catch(() => null))?.rows || []).map((row) => [String(row.exchange_id), row]));
   const rows = (result.rows || []).map((row) => ({
     exchangeId: String(row.exchange_id || ""),
+    name: String(details.get(String(row.exchange_id))?.exchange_name || ""),
+    playerListings: Number(details.get(String(row.exchange_id))?.player_listings ?? row.player_order_count ?? 0),
     isGlobal: row.is_global === true,
     accessPoints: Number(row.access_point_count || 0),
     orderCount: Number(row.order_count || 0),

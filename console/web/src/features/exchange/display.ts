@@ -25,6 +25,12 @@ export function exchangeDisplayLabel(value: unknown, humanizeSeparators = false)
   return label.replace(/(^|[\s-])(\p{L})/gu, (_match, prefix: string, letter: string) => `${prefix}${letter.toLocaleUpperCase()}`);
 }
 
+// "HarkoVillage_EX" is shown as "Harko Village (ID 11)".
+export function exchangeName({ exchangeId, isGlobal, name = "" }: { exchangeId: string; isGlobal?: boolean; name?: string }) {
+  const label = isGlobal ? "Global" : name.replace(/_EX$/i, "").replace(/_/g, " ").replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").trim();
+  return label ? `${label} (ID ${exchangeId})` : `Exchange ${exchangeId}`;
+}
+
 export function itemMeta(category: string, tier?: number | null) {
   return [exchangeDisplayLabel(category, true), tier ? `Tier ${tier}` : ""].filter(Boolean).join(" · ");
 }

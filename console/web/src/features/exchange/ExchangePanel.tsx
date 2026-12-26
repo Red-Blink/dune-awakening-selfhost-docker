@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, ReceiptText, Settings, Store, UserRoundX } from "lucide-react";
+import { Bot, ReceiptText, Settings, Store, UserRoundX, Zap } from "lucide-react";
 import { exchangeApi } from "../../api/exchange";
 import { marketBotApi, type MarketBotStatus } from "../../api/marketBot";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { BotItemsTab } from "./BotItemsTab";
 import { ExchangeBoardTab } from "./ExchangeBoardTab";
 import { ExchangeConfigOverlay } from "./ExchangeConfigOverlay";
+import { InstantBuybackTab } from "./InstantBuybackTab";
 import { ExchangeTransactionsTab } from "./ExchangeTransactionsTab";
 import { MarketBotOverlay } from "./MarketBotOverlay";
 import { MarketBotStrip } from "./MarketBotStrip";
@@ -24,6 +25,7 @@ type ExchangePanelProps = {
 const TABS: PageTab[] = [
   { id: "exchange", label: "Exchange", icon: Store, widgets: ["exchange.board"] },
   { id: "bot-items", label: "Bot Items", icon: Bot, widgets: ["exchange.botItems"] },
+  { id: "instant-buyback", label: "Instant Buyback", icon: Zap, widgets: ["exchange.instantBuyback"] },
   { id: "transactions", label: "Transactions", icon: ReceiptText, widgets: ["exchange.transactions"] }
 ];
 const STATUS_REFRESH_MS = 60_000;
@@ -41,6 +43,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [unsaved, setUnsaved] = useState(0);
+  const [instantUnsaved, setInstantUnsaved] = useState(false);
   const [marketVersion, setMarketVersion] = useState(0);
   const [boardJump, setBoardJump] = useState<MarketJump>(null);
   const [botJump, setBotJump] = useState<MarketJump>(null);
@@ -88,7 +91,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
 
   const canManageBot = botStatus?.canWrite === true;
   const canEditBot = canManageBot && botStatus?.capabilities.exchangeMarket === true;
-  const tabList = TABS.map((tab) => tab.id === "bot-items" && unsaved ? { ...tab, badge: `${formatCount(unsaved)} Unsaved` } : tab);
+  const tabList = TABS.map((tab) => tab.id === "bot-items" && unsaved ? { ...tab, badge: `${formatCount(unsaved)} Unsaved` } : tab.id === "instant-buyback" && instantUnsaved ? { ...tab, badge: "Unsaved" } : tab);
   // Opened tabs stay mounted, so filters and unsaved Bot Items survive a switch.
   const pane = (id: string, widget: string, content: React.ReactNode) => (visited.has(id) || tabs.layoutEditMode) &&
     <div key={id} id={`exchange-panel-${id}`} role="tabpanel" aria-labelledby={`exchange-tab-${id}`} hidden={!tabs.shows(widget)}>{content}</div>;
@@ -109,6 +112,8 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
         onEditBotItem={(item) => jumpTo("bot-items", setBotJump, item)} onShowTransactions={(item) => jumpTo("transactions", setSalesJump, item)} onSellersChanged={marketChanged} />)}
       {pane("bot-items", "exchange.botItems", <BotItemsTab onError={onError} canWrite={canEditBot} refreshKey={marketVersion} jump={botJump} onDirtyChange={setUnsaved}
         reseed={botStatus?.seed} onReseed={canEditBot && botStatus?.seed?.exchangeId ? () => void runBot("seed") : undefined} />)}
+      {pane("instant-buyback", "exchange.instantBuyback", <InstantBuybackTab onError={onError} confirmAction={confirmAction} canWrite={canEditBot} active={tabs.shows("exchange.instantBuyback")}
+        safetyBackups={botStatus?.settings?.safetyBackups !== false} defaultExchangeId={botStatus?.buyback?.exchangeId || botStatus?.seed?.exchangeId || ""} onDirtyChange={setInstantUnsaved} />)}
       {pane("transactions", "exchange.transactions", <ExchangeTransactionsTab onError={onError} active={tabs.shows("exchange.transactions")} refreshKey={marketVersion} jump={salesJump} onOpenItem={(item) => jumpTo("exchange", setBoardJump, item)} />)}
       {configOpen && <ExchangeConfigOverlay canWrite={canConfigure} onClose={() => setConfigOpen(false)} onError={onError} onSaved={marketChanged} />}
       {marketBotOpen && botStatus && <MarketBotOverlay canWrite={canManageBot} onClose={() => { setMarketBotOpen(false); marketChanged(); void loadStatus(); }} onError={onError} confirmAction={confirmAction} />}

@@ -175,6 +175,12 @@ try {
       if (url.pathname === '/api/exchange/transactions') body = {capabilities:{exchangeHistory:true},rows:[],totalCount:0,summary:{events:0,units:'0',solari:'0',firstCapturedAt:null},retentionDays:90};
       if (url.pathname === '/api/exchange/transactions/overview') body = {capabilities:{exchangeHistory:true},unit:'day',buckets:[],previous:null,topItems:[],parties:{all:0,player:0,bot:0,npc:0},exchangeIds:[]};
       if (url.pathname === '/api/exchange/market/items') body = {capabilities:{exchangeMarket:true},revision:'fixture',rows:[{templateId:'FixtureWeapon',displayName:'Advanced Desert Infantry Weapon',category:'ranked_weapons',qualityLevel:3,price:123456789,listings:2,enabled:true,overridden:false,isNew:false,unsafe:false}]};
+      if (url.pathname === '/api/exchange/market/exchanges') body = {rows:[{exchangeId:'10',name:'HarkoVillage_EX',playerListings:12345}]};
+      if (url.pathname === '/api/exchange/market/instant-buyback') {
+        const item = { templateId:'FixtureWeapon', displayName:'Advanced Desert Infantry Weapon', category:'ranked_weapons', qualityLevel:0, price:999999999, enabled:true, vendorCap:100, botPrice:null };
+        body = { enabled:true, exchangeId:'10', dailyLimit:999999999999, hourlyPurchases:10000, ledger:'ready', revision:'fixture', items:[item], today:{spent:'999999999999',purchases:1,lastHour:1},
+          recent:[{...item, at:new Date().toISOString(), orderId:'1', units:'1000', unitPrice:'999999999', total:'999999999000'}] };
+      }
       if (url.pathname === '/api/bases') body = { rows: [{base_id:'6001',name:'Southern Basin Crafting Outpost',owner_name:'Desert Explorer With A Long Name',base_type:'Advanced Sub-Fief',shared_with:[],map:'HaggaBasin',partition_id:1,piece_count:10000,placeable_count:1200,generatorCount:3,generatorRuntimeSeconds:360000,generators:[]}], totalCount:1, totalBases:1, capabilities:{bases:true,baseDelete:true,baseDeleteQueue:true,generatorRefillQueue:true,waterRefillQueue:true,baseChildAccessQueue:true} };
       if (url.pathname === '/api/bases/6001/water') body = {
         supported: true, containers: [{ type: 'waterTower', name: 'Water Tower', count: 12, stored: 3345667, capacity: 9000000, percent: 37.2 }],
@@ -290,6 +296,25 @@ try {
         }
       }
       await detail.getByRole('button',{name:'Close Details'}).click();
+      await page.getByRole('tab',{name:'Instant Buyback',exact:true}).click();
+      const buyback = page.locator('#exchange-panel-instant-buyback');
+      await buyback.getByText('12,345 Player Listings').waitFor();
+      for (const [width,height] of [[320,740],[390,844],[480,800],[844,390],[1024,600],[1440,900]]) {
+        await page.setViewportSize({width,height});
+        await checkPanelFit(page,`Instant Buyback at ${width}px`);
+        const help = buyback.getByRole('button',{name:'How Instant Buyback Works'});
+        await help.evaluate(el=>el.scrollIntoView({block:'center'}));
+        await help.tap();
+        const box = await page.locator('#instant-buyback-help').boundingBox();
+        assert.ok(box.x >= 0 && box.x+box.width <= width+1,`Buyback help stays on screen at ${width}px`);
+        await page.keyboard.press('Escape');
+        for (const input of await buyback.getByRole('spinbutton').all()) {
+          assert.ok(await input.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Buyback amount is readable at ${width}px`);
+        }
+        const remove = buyback.getByRole('button',{name:/^Remove /});
+        await remove.evaluate(el=>el.scrollIntoView({block:'center'}));
+        await remove.click({trial:true});
+      }
       await page.getByRole('tab',{name:'Bot Items',exact:true}).click();
       await page.getByLabel('Advanced Desert Infantry Weapon Grade 3 Price',{exact:true}).waitFor();
     }

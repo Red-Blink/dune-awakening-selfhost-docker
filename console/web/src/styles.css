@@ -10081,6 +10081,36 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .market-strip-cell .market-strip-ok { color: var(--success-text); }
 .market-strip-cell .market-strip-failed { color: var(--danger-text); }
 .market-strip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.market-strip label.market-strip-cell { min-inline-size: 0; gap: .25rem; }
+.market-strip label.market-strip-cell :is(select,input) { inline-size: 100%; min-inline-size: 0; min-block-size: 2.75rem; }
+.market-strip .instant-exchange { flex: 1 1 15rem; max-inline-size: 24rem; }
+.market-strip .instant-buyback-toggle { display: flex; align-items: center; gap: 8px; }
+.market-table .market-note.error-text { margin-inline-start: auto; max-width: 320px; color: var(--danger-text); }
+#exchange-panel-instant-buyback {
+  container-type: inline-size;
+  & .market-strip label.market-strip-cell { align-self: start; }
+  & .market-strip-actions { margin-inline: auto 0; }
+  & .market-table :is(select,input) { inline-size: 100%; min-block-size: 2.75rem; }
+  /* A grade and nine-digit price each need more room than a generic card field. */
+  & table[data-layout="narrow"] { --field-width: 10.25rem; }
+  & table[data-layout]:not([data-layout="table"]) > tbody > tr > td:first-child { grid-column: 1 / -1; }
+  & table[data-layout]:not([data-layout="table"]) .market-note { margin-inline: 0; }
+}
+@container (max-width: 23rem) {
+  #exchange-panel-instant-buyback table[data-layout="narrow"] > tbody > tr:has(.market-sell) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & > td:has(input,select) { grid-column: 1 / -1; }
+    & > td:last-child > button:not(.market-switch) { inline-size: 100%; }
+  }
+}
+@container (max-width: 27rem) {
+  #exchange-panel-instant-buyback .market-strip :is(label.market-strip-cell,.market-strip-actions) {
+    flex: 1 1 100%;
+    max-inline-size: none;
+  }
+  #exchange-panel-instant-buyback .market-strip-actions button { flex: 1 1 8rem; }
+  #exchange-panel-instant-buyback .panel-title button { inline-size: 100%; }
+}
 fieldset.market-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .market-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 .market-tile { display: grid; justify-content: stretch; justify-items: start; align-content: start; gap: 3px; min-width: 0; padding: 9px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); text-align: left; }
@@ -10215,6 +10245,18 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 .market-picker li { display: flex; align-items: center; gap: 10px; padding: 5px; }
 .market-picker .market-item-text { flex: 1; }
 .market-picker button { width: auto; min-width: 72px; }
+.market-picker li.market-picker-group { display: block; padding: 0; }
+.market-picker-group > ul { display: grid; gap: 4px; margin: 4px 0 8px; padding: 0; padding-inline-start: .625rem; list-style: none; }
+.market-picker button.market-picker-category { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; text-align: left; }
+.market-picker-category > .muted { margin-inline-start: auto; }
+.market-picker-category > span { overflow-wrap: anywhere; }
+@media (max-width: 30rem) {
+  .market-picker-group > ul { padding-inline-start: 0; }
+  .market-picker li:not(.market-picker-group) { display: grid; grid-template-columns: auto minmax(0,1fr); }
+  .market-picker li:not(.market-picker-group) > button { grid-column: 1 / -1; inline-size: 100%; }
+}
+.market-picker-category > svg { flex: none; transition: transform .15s; }
+.market-picker-category[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .market-review { max-height: 50vh; overflow-y: auto; }
 
 .market-charts { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
