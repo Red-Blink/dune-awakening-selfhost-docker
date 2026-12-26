@@ -276,6 +276,18 @@ test("a 503 about a connection that ended meanwhile gives no advice about it", a
   });
 });
 
+test("a connection that ended during the first question is not reported as one without a key", async () => {
+  await withService(async ({ service, config, connected, read }) => {
+    await connected();
+    service.fault("capabilities", "delay", { delayMs: 150 });
+    const reading = read();
+    while (!service.requestsTo("capabilities").length) await new Promise((resolve) => setTimeout(resolve, 5));
+    await clearHostedBotConnectedGuild(config);
+    assert.equal((await reading).reason, "changed");
+    assert.equal(service.requestsTo("registration").length, 0);
+  });
+});
+
 test("the settings state says whether the service can be asked", () => {
   assert.equal(readDiscordBotSettingsState({}).hostedControlConfigured, false);
   assert.equal(readDiscordBotSettingsState({ mentatLinkConsolesBaseUrl: "https://bot.example/api/consoles" }).hostedControlConfigured, true);
