@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProp
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Download, Grid2X2, Info, List, Lock, Map as MapIcon, MapPin, MemoryStick, RotateCcw, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+import { SettingSwitch } from "../../components/common/SettingSwitch";
 import { mapsApi, type ChoamTransform, type ChoamCaptureBaseline, type ActiveSpicefieldRow, type ChoamCapturedPlacement, type ChoamTerminalOverview, type ChoamTradeCenter, type ChoamSietch, type LiveMapMemoryRow, type MapCombatStateResult, type MapRuntimeSettings, type MemoryBalancerState, type MemorySwapState, type PartitionCombatStateRow, type UserSettingField, type UserSettingsSchema } from "../../api/maps";
 import { CombatSettingsNotice } from "./CombatSettingsNotice";
 import { playersApi } from "../../api/players";
@@ -4156,14 +4157,6 @@ function booleanSettingValues(field: UserSettingField): [string, string] | null 
     return field.options.length === 2 && on && off ? [on, off] : null;
   }
   return field.type === "boolean" ? ["True", "False"] : null;
-}
-
-function SettingSwitch({ inputId, checked, onLabel, offLabel, disabled, onChange }: { inputId: string; checked: boolean; onLabel: string; offLabel: string; disabled?: boolean; onChange: (checked: boolean) => void }) {
-  return <button type="button" id={inputId} role="switch" aria-checked={checked} disabled={disabled}
-    className={`setting-switch ${checked ? "on" : "off"}`} onClick={() => onChange(!checked)}>
-    <span className="setting-switch-track" aria-hidden="true"><span className="setting-switch-thumb" /></span>
-    <span className="setting-switch-text">{checked ? onLabel : offLabel}</span>
-  </button>;
 }
 
 function SettingInput({ field, value, inputId, onChange, disabled }: { field: UserSettingField; value: string; inputId: string; onChange: (value: string) => void; disabled?: boolean }) {
