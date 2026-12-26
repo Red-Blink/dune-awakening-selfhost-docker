@@ -25,6 +25,10 @@ export function fakeServiceRoleHash(roles) {
 }
 
 const noRoles = () => ({ playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [] });
+// As in the service: an invite waits 15 minutes for the owner, and what became of it can
+// be read for 5 more. After that, and after a restart, it is "not_found".
+const CONFIRM_MS = 15 * 60_000;
+const RESOLVED_MS = 5 * 60_000;
 const reply = (status, body, headers = {}) => ({ status, body, headers });
 const controlError = (status, code, headers) => reply(status, { error: { code, message: `service text for ${code}` } }, headers);
 
@@ -185,7 +189,10 @@ export async function startFakeHostedBotService(initial = {}) {
       return reply(200, { state, ...accepted });
     }
     if (request.method === "GET" && path === "/api/consoles/auto-invite/confirmation-status") {
-      const { status, guildId, guildName } = confirmations.get(url.searchParams.get("confirmationId")) || { status: "not_found" };
+      const id = url.searchParams.get("confirmationId");
+      const entry = confirmations.get(id);
+      if (entry && (entry.status === "pending" ? options.now() - entry.createdAt > CONFIRM_MS : options.now() - entry.resolvedAt > RESOLVED_MS)) confirmations.delete(id);
+      const { status, guildId, guildName } = confirmations.get(id) || { status: "not_found" };
       return reply(200, status === "confirmed" ? { status, guildId, guildName } : { status });
     }
     if (options.olderService) return reply(404, "Not Found");
@@ -280,15 +287,18 @@ export async function startFakeHostedBotService(initial = {}) {
       const registration = staged.get(state);
       staged.delete(state);
       const confirmationId = randomBytes(16).toString("hex");
-      confirmations.set(confirmationId, { status: "pending", guildId, guildName, registration });
+      confirmations.set(confirmationId, { status: "pending", guildId, guildName, registration, createdAt: options.now() });
       return confirmationId;
     },
     // The server's owner answers the message from the bot.
     ownerAnswers(confirmationId, status = "confirmed") {
       const entry = confirmations.get(confirmationId);
       entry.status = status;
+      entry.resolvedAt = options.now();
       if (status === "confirmed") saveRegistration(entry.guildId, entry.registration);
     },
+    // A restart of the service: invites are only in its memory.
+    forgetInvites: () => { staged.clear(); confirmations.clear(); },
     async close() {
       server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));

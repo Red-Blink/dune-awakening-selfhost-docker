@@ -2,6 +2,7 @@
 // with a real console process and the stand-in for the hosted bot service.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cookieFrom } from "../test-support/consoleHarness.js";
 import { GUILD, withHostedConsole } from "../test-support/hostedConsole.js";
 
 const SETTINGS = "/api/settings/discord-bot";
@@ -108,5 +109,59 @@ test("while a server is being removed, no new connection starts", async () => {
     while (!service.requestsTo("unregister").length) await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal((await call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: "https://console.example.test" } })).status, 409);
     assert.equal((await disabling).status, 200);
+  });
+});
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(check, message) {
+  for (let waited = 0; !(await check()); waited += 100) {
+    assert.ok(waited < 15000, message);
+    await pause(100);
+  }
+}
+// The console asks for the state of an open invite every 2 minutes; here twice a second.
+const SOON = { NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(`const real = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms === ${2 * 60 * 1000} ? 500 : ms, ...rest);`)}` };
+
+async function startInvite({ service, call }) {
+  const start = await call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: "https://console.example.test" } });
+  assert.equal(start.status, 200, start.text);
+  const state = cookieFrom(start.res, "auto_invite_state");
+  const confirmationId = service.consent(state, { guildId: GUILD });
+  const comeBack = () => call(`${HOSTED}/auto-invite/complete?state=${encodeURIComponent(state)}&ok=true&confirmationId=${confirmationId}`, { cookies: `auto_invite_state=${state}` });
+  return { confirmationId, comeBack };
+}
+
+test("the owner confirms after the console's page was closed: the console connects by itself", async () => {
+  await withHostedConsole(SOON, async ({ service, call, rows }) => {
+    const { confirmationId, comeBack } = await startInvite({ service, call });
+    assert.equal((await comeBack()).status, 200);
+    service.ownerAnswers(confirmationId);
+    await until(async () => (await settings(call)).hostedBotConnectedGuildId === GUILD, "the confirmation was never heard");
+    assert.equal(service.guilds.has(GUILD), true);
+    assert.equal(rows("hosted-bot.auto-invite.confirmed").length, 1);
+    assert.deepEqual((await settings(call)).hostedBotRemovals, []);
+  });
+});
+
+test("the token is replaced while the Discord window is open: it returns as expired, and a confirmation is removed", async () => {
+  await withHostedConsole(SOON, async ({ service, call }) => {
+    const { confirmationId, comeBack } = await startInvite({ service, call });
+    assert.equal((await call(`${SETTINGS}/regenerate-token`, { body: {} })).status, 200);
+    service.ownerAnswers(confirmationId);
+    assert.equal((await comeBack()).status, 400);
+    await until(() => !service.guilds.has(GUILD), "the registration with the dead token was never removed");
+    assert.equal((await settings(call)).hostedBotConnectedGuildId, null);
+  });
+});
+
+test("Try Again while a server is being connected is refused", async () => {
+  await withHostedConsole({}, async ({ service, call, register }) => {
+    await register();
+    service.fault("unregister", "drop", { times: 2 });
+    const { removal } = (await call(`${SETTINGS}/regenerate-token`, { body: {} })).json();
+    await startInvite({ service, call });
+    const before = sent(service).length;
+    assert.equal((await call(`${HOSTED}/unregister/retry`, { body: { id: removal.id } })).status, 409);
+    assert.equal(sent(service).length, before);
   });
 });

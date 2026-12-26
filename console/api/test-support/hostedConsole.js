@@ -61,7 +61,7 @@ export async function withHostedConsole(env, run) {
     const rows = (action = "hosted-bot.registration.read") => readFileSync(auditLogPath(tempDir), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((row) => row.action === action);
     await run({ service, call, register, rows, tempDir });
 
-    const secrets = service.requestsTo("register").flatMap(({ body }) => { const { controlKey, adapterToken } = JSON.parse(body); return [controlKey, adapterToken]; })
+    const secrets = [...service.requestsTo("register"), ...service.requestsTo("start")].flatMap(({ body }) => { const { controlKey, adapterToken } = JSON.parse(body); return [controlKey, adapterToken]; })
       .concat(service.requests.flatMap(({ headers }) => [headers["x-mentat-console-signature"], headers["x-mentat-console-nonce"]])).filter(Boolean);
     // Enable and Regenerate Token show the new token once, in a field of its own.
     const answers = shown.filter((text) => text.includes('"checkedAt"') || text.includes('"state"')).map((text) => text.replace(/"token":"[0-9a-f]+"/, ""));

@@ -211,3 +211,18 @@ it("the notice claims no more than an answer of the service", async () => {
   expect(notice.textContent).toMatch(/only repeats what the hosted bot service answered/);
   expect(notice.textContent).toMatch(/cannot check the Discord server itself/);
 });
+
+it("a server that the console cannot name is not claimed to be registered", async () => {
+  settings = { ...disabled, hostedBotRemovals: [removal({ guildName: "", trigger: "attempt", state: "unknown" })] };
+  const { container } = render(<DiscordBotSection />);
+  await waitFor(() => expect(block(container)?.textContent).toMatch(/An earlier connection attempt/));
+  expect(block(container).textContent).toMatch(/does not know whether/);
+  expect(block(container).textContent).not.toMatch(/confirms/);
+  expect(within(block(container)).getByRole("button", { name: "Dismiss" })).toBeTruthy();
+});
+
+it("with nothing connected it says what to do about a token that was handed over by hand", async () => {
+  settings = unconnected;
+  const { container } = render(<DiscordBotSection />);
+  await waitFor(() => expect(container.textContent).toMatch(/select Regenerate Token as well/));
+});

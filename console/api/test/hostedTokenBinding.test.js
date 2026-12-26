@@ -138,6 +138,26 @@ test("the end of an old attempt leaves the token of a newer one alone", async ()
   assert.equal((await revokeUnconfirmedHostedBotToken(config, second)).tokenReplaced, true);
 });
 
+test("the end of an attempt whose token is not known any more changes nothing", async () => {
+  const token = await enable();
+  await markHostedBotTokenShared(config);
+  assert.equal((await revokeUnconfirmedHostedBotToken(config, null)).tokenReplaced, false);
+  assert.equal(readDiscordBotApiToken(config), token);
+});
+
+test("leaving the hosted bot replaces a token that an older release has shared beside a stale hash", async () => {
+  const token = await connect();
+  process.env[FINGERPRINT] = "0".repeat(64);
+  for (const change of [() => setDeploymentChoice(config, "self-hosted"), () => updateDiscordBotRoleIds(config, { admin: [ROLE] }, { deploymentChoice: "self-hosted" })]) {
+    process.env[FINGERPRINT] = "0".repeat(64);
+    process.env[SHARED] = "true";
+    const before = readDiscordBotApiToken(config);
+    assert.equal((await change()).tokenReplaced, true);
+    assert.notEqual(readDiscordBotApiToken(config), before);
+  }
+  assert.equal((await call(token, GUILD_B)).status, 401);
+});
+
 test("only the token that is sent can be marked as shared", async () => {
   const token = await enable();
   await regenerateDiscordBotToken(config);

@@ -1,7 +1,7 @@
 // Ending a hosted connection: the service is asked first, this console is cleaned
 // up whatever it says, and a removal it did not confirm is tried again (#1773, #1770).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -11,6 +11,7 @@ import {
 } from "../src/integrations/discord/adapterSettings.js";
 import { controlKeyRef } from "../src/integrations/discord/hostedControlKey.js";
 import { REMOVAL_RETRY_WINDOW_MS } from "../src/integrations/discord/hostedRemovals.js";
+import { loadSavedDiscordSettings } from "../src/integrations/discord/managedEnv.js";
 import { createHostedUnregister } from "../src/integrations/discord/hostedUnregister.js";
 import { readDiscordBotApiToken } from "../src/integrations/discord/routes.js";
 import { startFakeHostedBotService } from "../test-support/fakeHostedBotService.js";
@@ -37,10 +38,11 @@ async function withConsole(run, options = {}) {
   const config = { repoRoot, mentatLinkConsolesBaseUrl: service.baseUrl, mentatLinkConfirmationStatusUrl: `${service.baseUrl}/auto-invite/confirmation-status` };
   const results = [];
   let timer = null;
+  const connection = { open: false };
   const create = () => {
     timer = null;
     return createHostedUnregister(config, {
-      now: () => clock.ms, client: FAST, onResult: (entry) => results.push(entry),
+      now: () => clock.ms, client: FAST, onResult: (entry) => results.push(entry), connecting: () => connection.open,
       setTimer: (fn, ms) => (timer = { fn, at: clock.ms + ms }), clearTimer: (old) => { if (timer === old) timer = null; }
     });
   };
@@ -59,7 +61,7 @@ async function withConsole(run, options = {}) {
   };
   const path = join(repoRoot, FILE);
   const ctx = {
-    service, config, clock, create, mint, connect, later, results, path,
+    service, config, clock, connection, create, mint, connect, later, results, path,
     stored: () => (existsSync(path) ? readFileSync(path, "utf8") : ""),
     views: () => readDiscordBotSettingsState(config).hostedBotRemovals,
     armed: () => timer !== null,
@@ -440,15 +442,16 @@ test("a registration that the service never took is forgotten without a message"
   });
 });
 
-async function stagedInvite({ service, config, mint }) {
+async function stagedInvite({ service, config, mint, clock }, { returned = true } = {}) {
   const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted", byHostedSetup: true });
   const minted = await mint();
   await markHostedBotTokenShared(config);
   const start = await fetch(`${service.baseUrl}/auto-invite/start`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ consoleUrl: CONSOLE_URL, adapterToken: token, controlKey: minted.key }) });
   const { state } = await start.json();
   const confirmationId = service.consent(state, { guildId: GUILD });
-  await followHostedControlKey(config, minted.ref, controlKeyRef("confirmation", confirmationId), confirmationId);
-  return confirmationId;
+  await followHostedControlKey(config, minted.ref, controlKeyRef("state", state));
+  if (returned) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId, clock.ms);
+  return returned ? confirmationId : { confirmationId, ref: controlKeyRef("state", state), key: minted.key };
 }
 
 test("an owner who confirms after the attempt has ended: the registration it makes is removed", async () => {
@@ -496,5 +499,198 @@ test("a confirmation seen here for a replaced token is refused and removed at on
     assert.ok(dueInSeconds() <= 1);
     await later(1);
     assert.equal(service.guilds.has(GUILD), false);
+  });
+});
+
+test("an attempt that nobody confirmed in time is forgotten without a message", async () => {
+  await withConsole(async (ctx) => {
+    await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    while (ctx.armed()) await ctx.later(ctx.dueInSeconds());
+    assert.deepEqual(ctx.views(), []);
+    assert.equal(ctx.stored(), "");
+  });
+});
+
+for (const [name, outage] of [
+  ["the service could not be asked for longer than it remembers", async ({ clock, service }, id) => { service.ownerAnswers(id); clock.ms += 10 * MINUTE * 1000; }],
+  ["the service restarted after a confirmation nobody heard of", async ({ clock, service }, id) => { service.ownerAnswers(id); service.forgetInvites(); clock.ms += 10 * MINUTE * 1000; }]
+]) {
+  test(`${name}: the owner is told that the server may still be registered`, async () => {
+    await withConsole(async (ctx) => {
+      const id = await stagedInvite(ctx);
+      await revokeUnconfirmedHostedBotToken(ctx.config);
+      await outage(ctx, id);
+      await ctx.create().start();
+      await ctx.later(MINUTE);
+      assert.equal(ctx.service.guilds.has(GUILD), true);
+      const [view] = ctx.views();
+      assert.equal(view.state, "unknown");
+      assert.equal(view.guildName, "");
+      assert.equal(ctx.armed(), false);
+      assert.equal(ctx.stored().includes('"key"'), false);
+    });
+  });
+}
+
+test("the status of an invite is asked often enough to hear a confirmation before the service forgets it", async () => {
+  await withConsole(async (ctx) => {
+    const id = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE);
+    ctx.service.ownerAnswers(id);
+    ctx.service.fault("confirmation-status", "answer", { answer: { status: 502, body: "Bad Gateway" }, times: 1 });
+    await ctx.later(ctx.dueInSeconds());
+    await ctx.later(ctx.dueInSeconds());
+    assert.equal(ctx.service.guilds.has(GUILD), false);
+    assert.equal(ctx.views()[0].state, "removed");
+  });
+});
+
+test("an invite that returns from Discord after its attempt has ended here is still followed", async () => {
+  await withConsole(async (ctx) => {
+    const { service, config, hosted, later, views } = ctx;
+    const { confirmationId, ref } = await stagedInvite(ctx, { returned: false });
+    await regenerateDiscordBotToken(config);
+    hosted.arm();
+    await later(MINUTE);
+    hosted.inviteReturned(ref, confirmationId);
+    service.ownerAnswers(confirmationId);
+    await later(MINUTE);
+    assert.equal(service.guilds.has(GUILD), false);
+    assert.equal(views()[0].state, "removed");
+  });
+});
+
+test("an invite that was cancelled in Discord is forgotten", async () => {
+  await withConsole(async (ctx) => {
+    const { ref, key } = await stagedInvite(ctx, { returned: false });
+    await regenerateDiscordBotToken(ctx.config);
+    assert.equal(ctx.stored().includes(key), true);
+    ctx.hosted.inviteReturned(ref, "");
+    assert.equal(ctx.stored(), "");
+  });
+});
+
+test("while a server is being connected no removal is sent, neither by itself nor by Try Again", async () => {
+  await withConsole(async ({ service, connect, hosted, views, later, connection }) => {
+    await connect();
+    service.fault("unregister", "drop", { times: 2 });
+    const { removal } = await hosted.end({ trigger: "rotate" });
+    const before = unregisters(service).length;
+    connection.open = true;
+    await later(MINUTE);
+    assert.equal(await hosted.retryNow(removal.id), "connecting");
+    await later(5 * MINUTE);
+    assert.equal(unregisters(service).length, before);
+    assert.equal(views()[0].state, "pending");
+    connection.open = false;
+    await later(MINUTE);
+    assert.equal(views()[0].state, "removed");
+  });
+});
+
+test("while a retry talks to the service, no new connection may start", async () => {
+  await withConsole(async ({ service, connect, hosted, later }) => {
+    await connect();
+    service.fault("unregister", "drop", { times: 2 });
+    await hosted.end({ trigger: "rotate" });
+    service.fault("unregister", "delay", { delayMs: 100 });
+    const retry = later(MINUTE);
+    while (unregisters(service).length < 3) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(hosted.busy(), true);
+    await retry;
+    assert.equal(hosted.busy(), false);
+  });
+});
+
+test("Stop Trying during a try that gets no answer stays stopped", async () => {
+  await withConsole(async ({ service, connect, hosted, views, later, armed }) => {
+    await connect();
+    service.fault("unregister", "drop", { times: 2 });
+    const { removal } = await hosted.end({ trigger: "disable" });
+    service.fault("unregister", "timeout", { times: 2 });
+    const retry = later(MINUTE);
+    while (unregisters(service).length < 3) await new Promise((resolve) => setTimeout(resolve, 5));
+    hosted.forget(removal.id);
+    await retry;
+    assert.equal(views()[0].state, "local_only");
+    assert.equal(armed(), false);
+  });
+});
+
+test("a clock that jumps ahead does not end a removal after a single try", async () => {
+  await withConsole(async ({ service, connect, hosted, views, later, clock, dueInSeconds }) => {
+    await connect();
+    service.fault("unregister", "drop", { times: 4 });
+    await hosted.end({ trigger: "disable" });
+    clock.ms += 30 * DAY * 1000;
+    await later(MINUTE);
+    assert.equal(views()[0].state, "pending");
+    clock.ms -= 30 * DAY * 1000;
+    await later(dueInSeconds());
+    assert.equal(service.guilds.has(GUILD), false);
+  });
+});
+
+test("a clock that jumps ahead does not end the search for a lost registration after a single try", async () => {
+  await withConsole(async ({ service, config, hosted, mint, later, clock, stored }) => {
+    const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted", byHostedSetup: true });
+    const minted = await mint({ guildId: GUILD });
+    await markHostedBotTokenShared(config);
+    service.register(GUILD, { consoleUrl: CONSOLE_URL, adapterToken: token, controlKey: minted.key });
+    await revokeUnconfirmedHostedBotToken(config);
+    hosted.arm();
+    service.fault("unregister", "answer", refusal(401, "unauthorized"));
+    clock.ms += 30 * DAY * 1000;
+    await later(MINUTE);
+    assert.equal(stored().includes(minted.key), true);
+  });
+});
+
+test("an interrupted disable is not forgotten while .env cannot be read", async () => {
+  await withConsole(async ({ config, connect, hosted, create }) => {
+    await connect();
+    await assert.rejects(hosted.end({ trigger: "disable", change: async () => { throw new Error("stopped"); } }));
+    const env = join(config.repoRoot, ".env");
+    renameSync(env, `${env}.away`);
+    mkdirSync(env);
+    for (const key of Object.keys(process.env)) if (key.startsWith("DUNE_DISCORD_")) delete process.env[key];
+    loadSavedDiscordSettings(config.repoRoot);
+    const next = create();
+    await next.start();
+    rmSync(env, { recursive: true });
+    renameSync(`${env}.away`, env);
+    loadSavedDiscordSettings(config.repoRoot);
+    assert.equal(readDiscordBotSettingsState(config).hostedBotConnectedGuildId, GUILD);
+    await next.start();
+    assertDisabledHere(config);
+  });
+});
+
+test("on this console only stays that way when the choice could not be put on file at first", async () => {
+  await withConsole(async ({ service, config, connect, hosted, path, later, armed }) => {
+    await connect();
+    mkdirSync(join(path, "x"), { recursive: true });
+    const { removal } = await hosted.end({ trigger: "disable", localOnly: true, change: async () => {
+      rmSync(path, { recursive: true });
+      return disableDiscordBotAdapter(config);
+    } });
+    assert.equal(removal.state, "local_only");
+    if (armed()) await later(MINUTE);
+    assert.equal(unregisters(service).length, 0);
+    assert.equal(service.guilds.has(GUILD), true);
+  });
+});
+
+test("a damaged file is set aside, not overwritten", async () => {
+  await withConsole(async ({ service, connect, hosted, path }) => {
+    await connect();
+    writeFileSync(path, "{damaged");
+    service.fault("unregister", "drop", { times: 2 });
+    await hosted.end({ trigger: "disable" });
+    assert.equal(readFileSync(`${path}.damaged`, "utf8"), "{damaged");
   });
 });
