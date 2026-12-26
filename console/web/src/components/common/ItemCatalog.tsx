@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Grid2X2, List } from "lucide-react";
 import { adminApi } from "../../api/admin";
 import { titleCase } from "../../lib/display";
@@ -184,11 +184,11 @@ export function ItemCatalogCombobox({
     return () => { cancelled = true; };
   }, []);
 
-  // Keeps the visible text in sync when a parent clears the selection (e.g.
-  // after a successful give/fill resets the form) without fighting the
-  // user's own typing the rest of the time -- only reacts to value becoming
-  // null/changing identity from outside, not to local query edits.
-  useEffect(() => {
+  // Sync an external selection or reset before the input can receive user
+  // events. A passive reset can erase the first search after mounting and
+  // let Enter submit the first unfiltered item. Keep the user's query when
+  // typing itself cleared the selection.
+  useLayoutEffect(() => {
     if (!editingSelection.current) setQuery(value?.name || "");
     editingSelection.current = false;
   }, [value]);

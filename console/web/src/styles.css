@@ -8731,7 +8731,7 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .settings-account-group .settings-hosted-guild-picker ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 
 /* Access Control uses the same panels, accents and control sizes as Settings. */
-.iam-policy-editor { --iam-pad: 22px; display: grid; gap: 16px; min-width: 0; padding: var(--iam-pad); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; }
+.iam-policy-editor { container: access-editor / inline-size; --iam-pad: 22px; display: grid; gap: 16px; min-width: 0; padding: var(--iam-pad); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; }
 .iam-page-heading { display: flex; align-items: flex-start; gap: 10px; }
 .iam-page-heading > svg { flex: 0 0 24px; color: var(--accent-strong); margin-top: 3px; }
 .iam-page-heading h2 { margin: 0; color: var(--title); font-size: 22px; }
@@ -8772,12 +8772,19 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
    the editor's padding so nothing shows through at the sides. */
 .iam-policy-editor .iam-editor-footer { position: sticky; bottom: 0; z-index: 3; margin: 0 calc(var(--iam-pad) * -1) calc(var(--iam-pad) * -1); padding: 12px var(--iam-pad); background: var(--panel); border-radius: 0 0 10px 10px; }
 .iam-policy-editor .iam-editor-footer > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; width: auto; padding: 8px 12px; border: 1px solid #6a553a; border-radius: 6px; color: #d4b57e; }
+@container access-editor (width < 34rem) {
+  .iam-policy-editor .iam-tier-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iam-policy-editor .iam-tier-selector button { width: 100%; min-width: 0; padding-inline: 6px; }
+  /* Give the longer tab labels the space left by Preview on narrow phones. */
+  .iam-policy-editor .iam-editor-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) fit-content(33%); }
+  .iam-policy-editor .iam-editor-tabs button { min-width: 0; min-height: 46px; padding: 5px; font-size: 12px; }
+}
+@container access-editor (width < 14rem) {
+  .iam-policy-editor .iam-tier-selector,
+  .iam-policy-editor .iam-editor-tabs { grid-template-columns: 1fr; }
+}
 @media (max-width: 560px) {
   .iam-policy-editor { --iam-pad: 14px; }
-  .iam-policy-editor .iam-tier-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .iam-policy-editor .iam-tier-selector button { width: 100%; min-width: 0; }
-  .iam-policy-editor .iam-editor-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .iam-policy-editor .iam-editor-tabs button { min-width: 0; min-height: 46px; padding: 5px; font-size: 12px; }
   .iam-policy-editor .iam-search-bar input, .iam-policy-editor .iam-search-bar select { flex: 1 1 100%; }
   .iam-search-bar > svg { display: none; }
   .settings-wizard-progress > li { flex-direction: column; text-align: center; padding: 6px 3px; gap: 5px; }

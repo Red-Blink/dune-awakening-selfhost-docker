@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, RefreshCw, ShieldCheck, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { api, post } from "../../api/client";
@@ -63,7 +63,8 @@ export function PrivateNetwork({ apply, confirm, result, disabled, serverTitle }
     setEntered(false);
     setRemoveProof("");
   }
-  useEffect(() => {
+  // Clear the previous device selection before the new controls become interactive.
+  useLayoutEffect(() => {
     resetRemoval();
   }, [data?.removalProof, data?.serverToken, usingTunnel, stillBound]);
   useEffect(() => {
