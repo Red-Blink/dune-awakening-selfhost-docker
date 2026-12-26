@@ -20,7 +20,7 @@ The actual network Discord client is still deferred. Use the smoke runner to val
 
 ## Connecting to a Hosted Bot Service
 
-**The hosted path is not verified end to end.** The Console cannot yet have the hosted bot service confirm that a disconnect or a revoked access has taken effect on its side, so the hosted setup always shows a "Not verified end to end" notice. What the Console can ask, when `MENTAT_LINK_CONSOLES_BASE_URL` is set, is whether the service has this server registered with this Console and holds the same roles. Settings then says so, but only after the service has answered while the page is open; until then, and whenever the value is empty, it shows what is active on this Console and "Not confirmed by the hosted bot service". Neither shows that the bot can reach the Console. The self-hosted path is not affected.
+**The hosted path is not verified end to end.** With `MENTAT_LINK_CONSOLES_BASE_URL` set, the Console can have the hosted bot service confirm three things: that this server is registered with this Console, that the service holds the same roles, and that a registration was removed. Each is what the service answered. The Console cannot look at Discord itself or see whether the bot works there, so the hosted setup always shows a "Not verified end to end" notice. The requests are tested against a stand-in for the service; they have not been run against a real service, its proxy or Discord. Without the value nothing can be confirmed, and Settings shows only what is active on this Console and "Not confirmed by the hosted bot service". The self-hosted path is not affected.
 
 When the Console can ask the service, Settings shows one of these below the connected server:
 
@@ -42,6 +42,18 @@ Below **Save Roles**, Settings shows one of these:
 
 Roles in `DISCORD_OWNER_ROLE_IDS` are not sent: the service has no owner roles that a Console can set.
 
+**Ending a connection.** With `MENTAT_LINK_CONSOLES_BASE_URL` set, **Disable Bot**, **Regenerate Token** and switching to **Self Hosted** first ask the service to remove this Console's registration, and the bot then leaves the Discord server. The change on the Console is made whatever the service answers, so the old token stops working in any case. What the service did not confirm is shown in Settings and tried again for 7 days. Settings then shows one of these, with the name of the server:
+
+- **Removed:** the service confirmed it. It also says whether the bot left the Discord server. If it could not, remove the bot in Discord: **Server Settings**, then **Integrations**.
+- **Not confirmed yet** or **did not remove this server**, with the reason. The Console tries again by itself. **Try Again** asks at once; **Stop Trying** ends it and deletes the key that is needed to ask.
+- **On this console only:** you chose **Disable on This Console Only** or **Stop Trying**. The service may still have the server registered. Remove the bot in Discord by hand.
+- **Never confirmed:** 7 days have passed. Remove the bot in Discord by hand.
+- **No key:** the connection was made before the Console could ask, or the key was lost. Remove the bot in Discord by hand.
+
+Without `MENTAT_LINK_CONSOLES_BASE_URL` these buttons change this Console only.
+
+**Nothing connected.** While **Hosted Bot** is chosen and no server is connected, the Console refuses every request from a bot, also from your own. To use your own bot, select **Self Hosted**.
+
 **The primary path is a single "Add & Connect Bot" button** in **Settings → Discord Bot**, wizard step 1 (or the equivalent action in the enabled-management view once the adapter is already configured). Click it, approve the single Discord consent screen (bot install + ownership verification in one screen), and the console handles the rest — no Discord Application of your own to create or configure. This flow needs a hosted bot service: the console has no built-in default, so an operator who uses one sets its endpoints and Discord Application ID in `.env` (`MENTAT_BACKEND_REGISTER_URL`, `MENTAT_LINK_AUTO_INVITE_START_URL`, `MENTAT_LINK_CONFIRMATION_STATUS_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI`, `AUTO_INVITE_DISCORD_CLIENT_ID`). `MENTAT_LINK_CONSOLES_BASE_URL` is an optional sixth value; a console that connected before it was set has to connect once more to use what depends on it (see `MENTAT_LINK_CONSOLES_BASE_URL` in [the API reference](../../console/API-REFERENCE.md)). While the first five are empty the wizard says "The hosted bot service is not configured on this console." and the hosted routes answer 503; the self-hosted bot choice is not affected.
 
 ### Advanced: using your own Discord Application (fallback, not required)
@@ -59,7 +71,7 @@ The console also offers a manual flow with your own Discord Application, reachab
 2. Add a redirect URI: `https://<your-console-domain>/api/integrations/discord/hosted-bot/oauth/callback`
 3. Enter that same value in Settings → Discord Bot's Redirect URI field (pre-filled from this console's own address by default — only change it if this console is reachable at a different public address, e.g. behind a reverse proxy)
 
-The hosted bot's setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide. This console does not know about a connection made that way, so it cannot refuse requests for other Discord servers (see [Server binding](api-adapter-contract.md#server-binding-on-a-hosted-connection)). Prefer the button above.
+The hosted bot's setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide. This console does not know about a connection made that way, so it refuses its requests while **Hosted Bot** is chosen (see [Server binding](api-adapter-contract.md#server-binding-on-a-hosted-connection)). Prefer the button above.
 
 ## Prerequisites
 
