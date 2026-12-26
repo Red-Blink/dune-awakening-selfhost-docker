@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { playersApi, type PlayerStatusCounts } from "../../api/players";
 import { DataTable, type SortDirection } from "../../components/common/DataTable";
+import { PageTabBar, type PageTab } from "../../components/common/PageTabs";
 import { SegmentedControl } from "../../components/common/SegmentedControl";
 import { DeletedCharacterAssets } from "./DeletedCharacterAssets";
 import { CombatPanel } from "./CombatPanel";
@@ -10,7 +11,7 @@ import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
 import { formatAbsoluteDateTime, formatCell, formatRelativeAge } from "../../lib/display";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
 import { NamedInput } from "../../components/common/accessibility";
-import { Search, X } from "lucide-react";
+import { Castle, Search, Swords, UserRoundX, UsersRound, X } from "lucide-react";
 export type CharacterAdminRenderProps = {
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
@@ -43,11 +44,11 @@ type PlayerStatusFilter = "all" | "online" | "offline" | "banned";
 type PlayersViewMode = "active" | "deleted" | "pvp" | "dungeons";
 
 const PLAYERS_VIEW_MODES = [
-  { value: "active", label: "Active Players" },
-  { value: "deleted", label: "Deleted Characters" },
-  { value: "pvp", label: "PvP" },
-  { value: "dungeons", label: "Dungeon Runs" }
-] as const satisfies ReadonlyArray<{ value: PlayersViewMode; label: string }>;
+  { id: "active", label: "Active Players", icon: UsersRound, widgets: [] },
+  { id: "deleted", label: "Deleted Characters", icon: UserRoundX, widgets: [] },
+  { id: "pvp", label: "PvP", icon: Swords, widgets: [] },
+  { id: "dungeons", label: "Dungeon Runs", icon: Castle, widgets: [] }
+] satisfies (PageTab & { id: PlayersViewMode })[];
 
 const PLAYERS_AUTO_REFRESH_MS = 10_000;
 const PLAYERS_SEARCH_DEBOUNCE_MS = 350;
@@ -71,7 +72,7 @@ type PlayersLoadParams = { q: string; page: number; pageSize: number; status: Pl
 export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount, onlineCount, combatFocus, onCombatFocusHandled }: PlayersPanelProps) {
   const [viewMode, setViewMode] = useState<PlayersViewMode>("active");
   const [pvpVisible, setPvpVisible] = useState(false);
-  const viewModes = PLAYERS_VIEW_MODES.filter(mode => mode.value !== 'pvp' || pvpVisible);
+  const viewModes = PLAYERS_VIEW_MODES.filter(mode => mode.id !== 'pvp' || pvpVisible);
   const [q, setQ] = useState("");
   const [submittedQ, setSubmittedQ] = useState("");
   const [playerFilter, setPlayerFilter] = useState<PlayerStatusFilter>("all");
@@ -395,14 +396,15 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   // Leaving the players list closes the open character detail: its refresh
   // callback reloads the players list, which is exactly what this view mode is
   // meant to stop doing.
-  function handleViewModeChange(next: PlayersViewMode) {
-    if (next === viewMode) return;
+  function handleViewModeChange(id: string) {
+    const next = viewModes.find(mode => mode.id === id);
+    if (!next || next.id === viewMode) return;
     selectedPlayerIdRef.current = "";
     profileRequestIdRef.current += 1;
     setSelected(null);
     setDetail(null);
     setInitialTab(undefined);
-    setViewMode(next);
+    setViewMode(next.id);
   }
 
   function openFromDungeonRuns(member: { actorId: number; characterName: string | null }) {
@@ -424,6 +426,11 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   // The roster only counts who is online for an unfiltered list, so prefer the
   // console's live count, which keeps updating under Offline, Banned or a search.
   const shownOnlineTotal = onlineTotal === null ? null : onlineCount ?? onlineTotal;
+  const panelProps = {
+    role: "tabpanel",
+    id: "players-view-panel",
+    "aria-labelledby": `players-view-${viewMode}`
+  };
   const header = (
     <div className="players-page-header">
       <div className="players-page-heading">
@@ -436,13 +443,13 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
           {!statusFilterSupported && " · Status filtering isn't available on this database version."}
         </p>}
       </div>
-      <SegmentedControl
-        name="players-view-mode"
-        ariaLabel="Players view"
-        value={viewMode}
-        options={viewModes}
-        onChange={handleViewModeChange}
-        groupClassName="segmented-control players-view-segments players-view-tabs"
+      <PageTabBar
+        label="Players view"
+        tabs={viewModes}
+        active={viewMode}
+        idPrefix="players-view"
+        panelId={panelProps.id}
+        onSelect={handleViewModeChange}
       />
     </div>
   );
@@ -451,11 +458,13 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     return (
       <section className="panel players-page">
         {header}
-        {viewMode === "pvp"
-          ? <CombatPanel />
-          : viewMode === "dungeons"
-            ? <DungeonRunsPanel onOpenPlayer={openFromDungeonRuns} onError={onError} />
-            : <DeletedCharacterAssets onOpenBase={onOpenBase} onError={onError} confirmAction={confirmAction} />}
+        <div {...panelProps}>
+          {viewMode === "pvp"
+            ? <CombatPanel />
+            : viewMode === "dungeons"
+              ? <DungeonRunsPanel onOpenPlayer={openFromDungeonRuns} onError={onError} />
+              : <DeletedCharacterAssets onOpenBase={onOpenBase} onError={onError} confirmAction={confirmAction} />}
+        </div>
       </section>
     );
   }
@@ -466,7 +475,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     return (
       <section className="panel players-page players-page-dossier">
         {header}
-        <div ref={playerDetailRef} className="players-detail-anchor" data-testid="players-dossier">
+        <div {...panelProps} ref={playerDetailRef} className="players-detail-anchor" data-testid="players-dossier">
           {renderCharacterAdmin({
             detail,
             fallback: selected,
@@ -504,92 +513,94 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   return (
     <section className="panel players-page" ref={rosterRef}>
       {header}
-      <div className="players-roster-toolbar">
-        <SegmentedControl
-          name="players-status"
-          ariaLabel="Status"
-          value={playerFilter}
-          options={statusOptions}
-          onChange={setPlayerFilter}
-          groupClassName="segmented-control players-status-segments"
-        />
-        <label className="players-search-field">
-          <Search size={16} aria-hidden="true" />
-          <NamedInput
-            value={q}
-            onChange={(event) => setQ(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") submitSearch();
-              if (event.key === "Escape") handleClearSearch();
-            }}
-            placeholder="Search Character, FLS ID, Account ID, or Actor ID"
+      <div {...panelProps} className="players-roster-content">
+        <div className="players-roster-toolbar">
+          <SegmentedControl
+            name="players-status"
+            ariaLabel="Status"
+            value={playerFilter}
+            options={statusOptions}
+            onChange={setPlayerFilter}
+            groupClassName="segmented-control players-status-segments"
           />
-          {(q || submittedQ) && <button type="button" className="players-search-clear icon-action" aria-label="Clear search" onClick={handleClearSearch}><X size={16} /></button>}
-        </label>
-        <label className="inline-filter-label players-inactive-filter">
-          Hide Inactive Players After
-          <select
-            value={inactiveWeeks === null ? "never" : String(inactiveWeeks)}
-            disabled={visibilitySaving || !canConfigureVisibility || playerFilter === "banned"}
-            onChange={(event) => void changeInactiveFilter(event.target.value)}
-          >
-            <option value="never">Never</option>
-            {inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.includes(inactiveWeeks as typeof INACTIVE_PLAYER_WEEK_OPTIONS[number]) && <option value={inactiveWeeks}>{inactiveWeeks} Weeks</option>}
-            <option value="1">1 Week</option>
-            <option value="2">2 Weeks</option>
-            <option value="3">3 Weeks</option>
-            <option value="4">1 Month</option>
-            <option value="8">2 Months</option>
-          </select>
-        </label>
-        <button onClick={() => void load({ q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive })}>Refresh</button>
-      </div>
-      <DataTable
-        rows={rows}
-        columns={["character_name", "online_status", "map", "last_seen", "total_playtime_seconds", "actor_id"]}
-        columnLabels={{
-          actor_id: "DB Player ID",
-          character_name: "Character",
-          last_seen: "Last Online",
-          total_playtime_seconds: "Total Playtime",
-          online_status: "Status",
-          map: "Location"
-        }}
-        tableClassName="players-table players-roster-table"
-        wrapClassName="players-table-wrap players-table-wrap-expanded"
-        onRowClick={open}
-        emptyMessage={playersEmptyMessage}
-        sortColumn={sortColumn}
-        sortDirection={sortDirection}
-        onSort={handleSort}
-        resizableColumns
-        rowKey={(row) => String(row.actor_id)}
-        renderCell={(row, col) => {
-          if (col === "character_name") return <span className="players-roster-name">
-            <strong data-no-translate>{formatCell(row[col]) || "Unknown Character"}</strong>
-            <span className="players-roster-fls" data-column="fls_id" data-no-translate>{formatCell(row.fls_id) || "—"}</span>
-          </span>;
-          if (col === "online_status") return <PlayerStatusCell value={row[col]} />;
-          if (col === "last_seen") return formatLastOnline(row);
-          if (col === "total_playtime_seconds") return formatTotalPlaytime(row[col]);
-          if (col === "map") return formatPlayerMap(row, instanceNames);
-          return formatCell(row[col]);
-        }}
-      />
-      <div className="panel-title players-pagination-footer">
-        <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount.toLocaleString()}</p>
-        <div className="database-pagination-controls">
-          <label className="compact-select">
-            Rows
-            <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
-              {PLAYERS_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+          <label className="players-search-field">
+            <Search size={16} aria-hidden="true" />
+            <NamedInput
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") submitSearch();
+                if (event.key === "Escape") handleClearSearch();
+              }}
+              placeholder="Search Character, FLS ID, Account ID, or Actor ID"
+            />
+            {(q || submittedQ) && <button type="button" className="players-search-clear icon-action" aria-label="Clear search" onClick={handleClearSearch}><X size={16} /></button>}
+          </label>
+          <label className="inline-filter-label players-inactive-filter">
+            Hide Inactive Players After
+            <select
+              value={inactiveWeeks === null ? "never" : String(inactiveWeeks)}
+              disabled={visibilitySaving || !canConfigureVisibility || playerFilter === "banned"}
+              onChange={(event) => void changeInactiveFilter(event.target.value)}
+            >
+              <option value="never">Never</option>
+              {inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.includes(inactiveWeeks as typeof INACTIVE_PLAYER_WEEK_OPTIONS[number]) && <option value={inactiveWeeks}>{inactiveWeeks} Weeks</option>}
+              <option value="1">1 Week</option>
+              <option value="2">2 Weeks</option>
+              <option value="3">3 Weeks</option>
+              <option value="4">1 Month</option>
+              <option value="8">2 Months</option>
             </select>
           </label>
-          <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
-          <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
-          <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
-          <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
-          <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
+          <button onClick={() => void load({ q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive })}>Refresh</button>
+        </div>
+        <DataTable
+          rows={rows}
+          columns={["character_name", "online_status", "map", "last_seen", "total_playtime_seconds", "actor_id"]}
+          columnLabels={{
+            actor_id: "DB Player ID",
+            character_name: "Character",
+            last_seen: "Last Online",
+            total_playtime_seconds: "Total Playtime",
+            online_status: "Status",
+            map: "Location"
+          }}
+          tableClassName="players-table players-roster-table"
+          wrapClassName="players-table-wrap players-table-wrap-expanded"
+          onRowClick={open}
+          emptyMessage={playersEmptyMessage}
+          sortColumn={sortColumn}
+          sortDirection={sortDirection}
+          onSort={handleSort}
+          resizableColumns
+          rowKey={(row) => String(row.actor_id)}
+          renderCell={(row, col) => {
+            if (col === "character_name") return <span className="players-roster-name">
+              <strong data-no-translate>{formatCell(row[col]) || "Unknown Character"}</strong>
+              <span className="players-roster-fls" data-column="fls_id" data-no-translate>{formatCell(row.fls_id) || "—"}</span>
+            </span>;
+            if (col === "online_status") return <PlayerStatusCell value={row[col]} />;
+            if (col === "last_seen") return formatLastOnline(row);
+            if (col === "total_playtime_seconds") return formatTotalPlaytime(row[col]);
+            if (col === "map") return formatPlayerMap(row, instanceNames);
+            return formatCell(row[col]);
+          }}
+        />
+        <div className="panel-title players-pagination-footer">
+          <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount.toLocaleString()}</p>
+          <div className="database-pagination-controls">
+            <label className="compact-select">
+              Rows
+              <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
+                {PLAYERS_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
+            <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
+            <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
+            <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
+            <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
+          </div>
         </div>
       </div>
     </section>

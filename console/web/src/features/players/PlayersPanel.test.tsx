@@ -57,6 +57,26 @@ it("reports the server's online total even when the Players table is paginated",
   expect(onOnlineCount).not.toHaveBeenCalled();
 });
 
+it("keeps the icon tabs connected to the selected Players view and supports keyboard navigation", async () => {
+  render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
+  const views = await screen.findByRole("tablist", { name: "Players view" });
+  const tabs = Array.from(views.querySelectorAll("button"));
+  expect(tabs.map(tab => tab.textContent)).toEqual(["Active Players", "Deleted Characters", "PvP", "Dungeon Runs"]);
+  for (const tab of tabs) {
+    expect(tab.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    expect(tab).toHaveAttribute("aria-controls", screen.getByRole("tabpanel").id);
+  }
+  tabs[0].focus();
+  fireEvent.keyDown(tabs[0], { key: "End" });
+  expect(tabs[3]).toHaveFocus();
+  expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Active Players");
+  fireEvent.keyDown(tabs[3], { key: "Home" });
+  fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
+  expect(tabs[1]).toHaveFocus();
+  fireEvent.click(tabs[1]);
+  expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Deleted Characters");
+});
+
 it('hides PvP on a confirmed PvE-only server in both Players views', async () => {
   vi.mocked(playersApi.listSettings).mockResolvedValue({
     settings: { inactiveWeeks: null }, defaults: { inactiveWeeks: null },
@@ -65,23 +85,23 @@ it('hides PvP on a confirmed PvE-only server in both Players views', async () =>
   render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
   expect(await screen.findByText('Vixen')).toBeInTheDocument();
   await waitFor(() => expect(playersApi.listSettings).toHaveBeenCalled());
-  expect(screen.queryByRole('radio', { name: 'PvP' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('radio', { name: 'Deleted Characters' }));
-  expect(screen.queryByRole('radio', { name: 'PvP' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: 'PvP' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Deleted Characters' }));
+  expect(screen.queryByRole('tab', { name: 'PvP' })).not.toBeInTheDocument();
 });
 
 it('removes an open PvP view after modes change without resetting the player filter', async () => {
   vi.useFakeTimers();
   render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
   await act(async () => { await Promise.resolve(); });
-  fireEvent.click(screen.getByRole('radio', { name: 'PvP' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'PvP' }));
   vi.mocked(playersApi.listSettings).mockResolvedValue({
     settings: { inactiveWeeks: null }, defaults: { inactiveWeeks: null },
     limits: { inactiveWeeks: { min: 1, max: 8 } }, source: 'default', pvpVisible: false
   });
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-  expect(screen.queryByRole('radio', { name: 'PvP' })).not.toBeInTheDocument();
-  expect(screen.getByRole('radio', { name: 'Active Players' })).toBeChecked();
+  expect(screen.queryByRole('tab', { name: 'PvP' })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Active Players' })).toHaveAttribute("aria-selected", "true");
 });
 
 beforeEach(() => {
@@ -144,7 +164,7 @@ it("opens PvP inside Players without continuing the hidden roster poll", async (
   vi.mocked(combatApi.history).mockResolvedValue({ supported: true, status: "recording", reason: "", selfOnly: false, recordingStartedAt: null, recordedSince: null, lastCapturedAt: null, leaderboard: [], recentKills: [] });
   render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
   await screen.findByText("Vixen");
-  fireEvent.click(screen.getByRole("radio", { name: "PvP" }));
+  fireEvent.click(screen.getByRole("tab", { name: "PvP" }));
   expect(await screen.findByText("No PvP kills have been recorded yet.")).toBeVisible();
   expect(screen.queryByText("Vixen")).toBeNull();
   expect(combatApi.history).toHaveBeenCalledWith(undefined, { leaderboardLimit: 10, killsLimit: 10 });
@@ -297,7 +317,7 @@ describe("PlayersPanel view mode", () => {
     render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
     expect(await screen.findByText("Vixen")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Deleted Characters" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Deleted Characters" }));
 
     await waitFor(() => expect(screen.getByText("Unattributed Orphans")).toBeInTheDocument());
     // The players table, its filter and its search are gone, not merely hidden.
@@ -305,7 +325,7 @@ describe("PlayersPanel view mode", () => {
     expect(screen.queryByRole("radiogroup", { name: "Status" })).not.toBeInTheDocument();
     expect(playersApi.deletedCharacters).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("radio", { name: "Active Players" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Active Players" }));
     expect(await screen.findByText("Vixen")).toBeInTheDocument();
   });
 
@@ -315,7 +335,7 @@ describe("PlayersPanel view mode", () => {
     await act(async () => { await Promise.resolve(); });
 
     const callsBefore = vi.mocked(playersApi.list).mock.calls.length;
-    fireEvent.click(screen.getByRole("radio", { name: "Deleted Characters" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Deleted Characters" }));
     await act(async () => { await Promise.resolve(); });
 
     // Three full refresh intervals with nobody looking at the players list.
@@ -335,10 +355,10 @@ describe("PlayersPanel view mode", () => {
     fireEvent.click(screen.getByText("Vixen"));
     await waitFor(() => expect(screen.getByTestId("player-detail")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("radio", { name: "Deleted Characters" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Deleted Characters" }));
     await waitFor(() => expect(screen.queryByTestId("player-detail")).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("radio", { name: "Active Players" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Active Players" }));
     expect(await screen.findByText("Vixen")).toBeInTheDocument();
     expect(screen.queryByTestId("player-detail")).not.toBeInTheDocument();
   });
@@ -355,9 +375,9 @@ describe("PlayersPanel Dungeon Runs view", () => {
     vi.mocked(playersApi.profile).mockImplementation(() => new Promise((resolve) => { resolveProfile = resolve; }) as never);
     render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
     await screen.findByText("Vixen");
-    fireEvent.click(screen.getByRole("radio", { name: "Dungeon Runs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Dungeon Runs" }));
     fireEvent.click(await screen.findByRole("button", { name: "Vixen" }));
-    expect(screen.getByRole("radio", { name: "Active Players" })).toBeChecked();
+    expect(screen.getByRole("tab", { name: "Active Players" })).toHaveAttribute("aria-selected", "true");
     expect(playersApi.profile).toHaveBeenCalledWith("82");
     const beforeProfile = scrolled.length;
     await act(async () => { resolveProfile({ player: bannedPlayer }); });

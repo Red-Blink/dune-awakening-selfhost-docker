@@ -61,10 +61,10 @@ try{
   }
   for(const summary of await page.locator('main details:not([open]) > summary').all()){if(await summary.isVisible())await summary.click();}
  }
- async function roleTabs(label){
-  const names=await page.locator('main').getByRole('tab').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')||node.textContent));
+ async function roleTabs(label,scope=page.locator('main')){
+  const names=await scope.getByRole('tab').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')||node.textContent));
   for(const name of [...new Set(names)]){
-   const tab=page.locator('main').getByRole('tab',{name:name.trim(),exact:true}).first();
+   const tab=scope.getByRole('tab',{name:name.trim(),exact:true}).first();
    if(await tab.count()&&await tab.isVisible()&&!await tab.isDisabled()){
      await tab.click();if(!label.startsWith('Map Modifiers'))await expand();
      if(label==='Server Control'&&name.trim()==='Private Network'){
@@ -99,15 +99,15 @@ try{
   }
   if(name==='Players'){
    assert.equal(await page.locator('main').getByText(/^D0C0A11A[0-9A-F]{8}$/).count(),12,'FLS IDs render in native uppercase hexadecimal format');
-   await page.getByRole('radio',{name:'Deleted Characters',exact:true}).check({force:true});await report('Deleted Characters');
-   await page.getByRole('radio',{name:'Active Players',exact:true}).check({force:true});
+   await page.getByRole('tab',{name:'Deleted Characters',exact:true}).click();await report('Deleted Characters');
+   await page.getByRole('tab',{name:'Active Players',exact:true}).click();
    await page.locator('.players-roster-name').getByText('Aster Vale',{exact:true}).click();
    await page.locator('.playerAdmin_tabs').waitFor({state:'attached'});
    for(const section of await page.locator('.playerAdmin_tabs button').allTextContents()){
     const toggle=page.locator('.playerAdmin_sectionToggle');
     if(await toggle.isVisible())await toggle.click();
     await page.locator('.playerAdmin_tabs').getByRole('button',{name:section.trim(),exact:true}).click();
-    await expand();await roleTabs('Player/'+section);await report('Player/'+section);
+    await expand();await roleTabs('Player/'+section,page.locator('.players-detail-anchor'));await report('Player/'+section);
     if(['Building Sets','Customizations'].includes(section.trim())){
      const table=page.locator('.playerAdmin_previewTable');
      for(const column of ['unlockName','itemId'])for(const cell of await table.locator(`tbody td[data-column="${column}"]`).all())assert.ok((await cell.boundingBox()).width>=90,section+' '+column+' has readable width');

@@ -1533,21 +1533,26 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
 
   return (
     <section className="playerAdmin_container" aria-label="Player admin layout">
-      <div className="playerAdmin_header"><button type="button" className="playerAdmin_back" onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /><span>Players</span></button></div>
       <div className="playerAdmin_dossier">
-      <div className="playerAdmin_sectionMenu" onKeyDown={(event) => { if (event.key === "Escape") playerAdmin_closeSectionMenu(); }}>
-      <button ref={playerAdmin_sectionToggleRef} type="button" className="playerAdmin_sectionToggle" aria-expanded={playerAdmin_sectionMenuOpen} aria-controls="player-admin-sections" onClick={() => playerAdmin_setSectionMenuOpen((current) => !current)}>
-        {PlayerAdmin_activeSectionIcon && <PlayerAdmin_activeSectionIcon size={18} aria-hidden="true" />}
-        <span className="playerAdmin_sectionToggleText"><small>Section</small> <span>{playerAdmin_activeTab}</span></span>
-        {playerAdmin_sectionMenuOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-      </button>
-      <nav id="player-admin-sections" className={`playerAdmin_tabs playerAdmin_sideNav${playerAdmin_sectionMenuOpen ? " open" : ""}`} role="group" aria-label="Player admin sections">{PLAYER_ADMIN_TAB_GROUPS.map(({ group, tabs }) => <div className="playerAdmin_sideNavGroup" key={group}>
-        <span className="playerAdmin_sideNavLabel" aria-hidden="true">{group}</span>
-        {tabs.map((playerAdmin_tab) => {
-          const TabIcon = playerAdmin_tab.icon;
-          return <button key={playerAdmin_tab.label} aria-pressed={playerAdmin_activeTab === playerAdmin_tab.label} className={playerAdmin_activeTab === playerAdmin_tab.label ? "active" : ""} onClick={() => { playerAdmin_closeSectionMenu(); playerAdmin_openSection(playerAdmin_tab.label); }}><TabIcon size={17} aria-hidden="true" /><span>{playerAdmin_tab.label}</span></button>;
-        })}
-      </div>)}</nav>
+      <div className="playerAdmin_navigation">
+        <button type="button" className="playerAdmin_back" onClick={onClose}>
+          <ArrowLeft size={18} aria-hidden="true" />
+          <span>Back to Players</span>
+        </button>
+        <div className="playerAdmin_sectionMenu" onKeyDown={(event) => { if (event.key === "Escape") playerAdmin_closeSectionMenu(); }}>
+        <button ref={playerAdmin_sectionToggleRef} type="button" className="playerAdmin_sectionToggle" aria-expanded={playerAdmin_sectionMenuOpen} aria-controls="player-admin-sections" onClick={() => playerAdmin_setSectionMenuOpen((current) => !current)}>
+          {PlayerAdmin_activeSectionIcon && <PlayerAdmin_activeSectionIcon size={18} aria-hidden="true" />}
+          <span className="playerAdmin_sectionToggleText"><small>Section</small> <span>{playerAdmin_activeTab}</span></span>
+          {playerAdmin_sectionMenuOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+        </button>
+        <nav id="player-admin-sections" className={`playerAdmin_tabs playerAdmin_sideNav${playerAdmin_sectionMenuOpen ? " open" : ""}`} role="group" aria-label="Player admin sections">{PLAYER_ADMIN_TAB_GROUPS.map(({ group, tabs }) => <div className="playerAdmin_sideNavGroup" key={group}>
+          <span className="playerAdmin_sideNavLabel" aria-hidden="true">{group}</span>
+          {tabs.map((playerAdmin_tab) => {
+            const TabIcon = playerAdmin_tab.icon;
+            return <button key={playerAdmin_tab.label} aria-pressed={playerAdmin_activeTab === playerAdmin_tab.label} className={playerAdmin_activeTab === playerAdmin_tab.label ? "active" : ""} onClick={() => { playerAdmin_closeSectionMenu(); playerAdmin_openSection(playerAdmin_tab.label); }}><TabIcon size={17} aria-hidden="true" /><span>{playerAdmin_tab.label}</span></button>;
+          })}
+        </div>)}</nav>
+        </div>
       </div>
       <div className="playerAdmin_dossierMain">
       <PlayerSummary detail={detail} fallback={fallback} dbPlayerId={dbPlayerId} refreshKey={playerAdmin_summaryRefreshKey} onRepairFactionReputation={playerAdmin_repairFactionReputation} factionRepairDisabled={!dbPlayerId || playerAdmin_isOnline} factionRepairResult={playerAdmin_actionResult?.key === "repairFactionReputation" ? playerAdmin_actionResult : null} actions={playerAdmin_summaryActions} />

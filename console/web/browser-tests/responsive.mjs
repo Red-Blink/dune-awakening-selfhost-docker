@@ -539,8 +539,47 @@ try {
       }
     }
     if(tab==='Players'){
+      const views = page.getByRole('tablist', { name: 'Players view' });
+      const activePlayers = views.getByRole('tab', { name: 'Active Players' });
+      await activePlayers.focus();
+      await page.keyboard.press('End');
+      assert.ok(await views.getByRole('tab', { name: 'Dungeon Runs' }).evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Home');
+      assert.ok(await activePlayers.evaluate(el => el === document.activeElement));
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const rects = await views.getByRole('tab').evaluateAll(tabs => tabs.map(tab => {
+          const {x, y, width, height} = tab.getBoundingClientRect();
+          return {x, y, width, height, fits: tab.scrollWidth <= tab.clientWidth + 1 && !!tab.querySelector('svg')};
+        }));
+        assert.equal(rects.length, 4);
+        assert.ok(rects.every(r => r.fits && r.height >= 44 && r.x >= 0 && r.x + r.width <= width + 1), 'Player view tabs fit at ' + width);
+        if (width <= 390) {
+          assert.equal(rects[0].y, rects[1].y);
+          assert.equal(rects[2].y, rects[3].y);
+          assert.ok(rects[2].y >= rects[0].y + rects[0].height);
+        }
+        if (width >= 1920) {
+          const box = await views.boundingBox();
+          assert.ok(box.width < width / 2 && rects.every(r => r.y === rects[0].y), 'Player tabs stay compact on wide screens');
+        }
+      }
       await page.getByText('Desert Explorer With A Long Name',{exact:true}).first().click();
       await page.locator('.playerAdmin_tabs').waitFor();
+      // Measure the resting layout before narrow-screen navigation scrolls to a section.
+      await page.setViewportSize({width:2560,height:1440});
+      await page.locator('.playerAdmin_dossier').evaluate(dossier => {
+        for (let node = dossier; node; node = node.parentElement) node.scrollTo({top: 0, behavior: 'instant'});
+      });
+      const back = page.getByRole('button', { name: 'Back to Players', exact: true });
+      assert.ok(await back.evaluate(button => {
+        const nav = button.closest('.playerAdmin_navigation').getBoundingClientRect();
+        const summary = document.querySelector('.playerAdmin_dossierMain').getBoundingClientRect();
+        const bounds = button.getBoundingClientRect();
+        const active = document.querySelector('.playerAdmin_sideNav button.active').getBoundingClientRect();
+        return Math.abs(nav.top - summary.top) < 1 && bounds.top - nav.top >= 8 &&
+          [bounds, active].every(rect => rect.left - nav.left >= 8 && nav.right - rect.right >= 8);
+      }), 'player navigation aligns with the summary and keeps its controls inset');
       for(const [width,height] of [[320,740],[844,390],[1024,600],[1280,720]]) {
         await page.setViewportSize({width,height});
         const toggle=page.locator('.playerAdmin_sectionToggle');
@@ -559,6 +598,16 @@ try {
         assert.equal(await toggle.getAttribute('aria-expanded'),'false');
       }
       await page.setViewportSize({width:2560,height:1440});
+      for (const section of ['Crafting', 'Research', 'Skills', 'Journey']) {
+        await page.locator('.playerAdmin_tabs').getByRole('button', { name: section, exact: true }).click();
+        const icons = page.locator('.playerAdmin_iconRailButton:has(img)');
+        await icons.first().waitFor();
+        await icons.last().hover();
+        assert.ok(await icons.evaluateAll(buttons => buttons.every(button => {
+          const style = getComputedStyle(button);
+          return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none';
+        })), section + ' icons have no square backplates, even when selected or hovered');
+      }
       for(const [section,selector] of [['Character','.player-inventory-table'],['Crafting','.playerAdmin_craftingTable'],['Research','.playerAdmin_researchTable'],['Specialization','.playerAdmin_specializationTable'],['Blueprints','.blueprints-table']]){
         await page.locator('.playerAdmin_tabs').getByRole('button',{name:section,exact:true}).click();
         if(section==='Character')await page.getByRole('button',{name:/^Inventory \(/}).click();
@@ -634,6 +683,10 @@ try {
           assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('.playerAdmin_content').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),'Player Admin controls stay inside the panel');
         }
       }
+      await back.focus();
+      await page.keyboard.press('Enter');
+      await page.locator('.players-roster-name').first().waitFor();
+      assert.ok(await page.locator('.players-roster-table tr.clickable:focus').count(), 'return restores focus to the player row');
     }
   }
   updatesFixture = false;

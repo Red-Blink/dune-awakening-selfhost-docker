@@ -4914,7 +4914,8 @@
     "The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.",
     "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress.",
     "Enable Safety Backups",
-    "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP)."
+    "When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP).",
+    "Back to Players"
   ],
   "translations": {
     "FR": {
