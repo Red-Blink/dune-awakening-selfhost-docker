@@ -39,6 +39,9 @@ export type DiscordBotSettingsState = {
   // (they have no built-in default); the wizard then shows a plain note
   // instead of offering a hosted action that would be refused.
   hostedServiceConfigured?: boolean;
+  // Whether the console can ask the hosted bot service what it holds for the
+  // connected server (discordHostedBotApi.readRegistration).
+  hostedControlConfigured?: boolean;
 };
 
 export const discordAdapterSettingsApi = {

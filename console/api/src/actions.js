@@ -301,6 +301,10 @@ export const ROUTE_ACTIONS = {
   // Ends an attempt the page saw end without an answer (a closed popup, a wait
   // that ran out): the same trust tier, since it replaces the same token.
   "POST /api/integrations/discord/hosted-bot/auto-invite/abandon": "settings:discord-bot-hosted-oauth",
+  // What the hosted bot service holds for this console's server. It changes
+  // nothing and adds to what GET /api/settings/discord-bot shows, so it has the
+  // same owner-only action.
+  "GET /api/integrations/discord/hosted-bot/registration": "settings:discord-bot-read",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",
   "DELETE /api/i18n/key":                      "settings:write",

@@ -162,6 +162,7 @@ import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSe
 import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
 import { controlKeyRef } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
+import { shareHostedRegistrationRead } from "./integrations/discord/hostedRegistration.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -3892,6 +3893,26 @@ async function handleApi(req, res) {
     // The audit log redacts any field named after a token, hence "replaced".
     audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: tokenReplaced, disabled });
     return json(res, 200, { ok: true, tokenReplaced, disabled });
+  }
+
+  // What the hosted bot service holds for this console's server, by a request
+  // signed with the control key (hostedRegistration.js). Every outcome is a 200
+  // with a state; the page words it.
+  if (path === "/api/integrations/discord/hosted-bot/registration" && req.method === "GET") {
+    const auditReq = sanitizedUrl(req, path);
+    // A GET has no CSRF check, and the service limits how often it answers.
+    if (isCrossSiteNavigation(req)) {
+      audit(config, auditReq, "hosted-bot.registration.read", { ok: false, reason: "cross_site_navigation" });
+      return json(res, 403, { error: "Open this from the console's Settings page." });
+    }
+    const { keyState, ...answer } = await shareHostedRegistrationRead(config);
+    if (answer.state !== "off" && answer.state !== "not_connected") {
+      audit(config, auditReq, "hosted-bot.registration.read", {
+        ok: answer.state === "confirmed", state: answer.state,
+        ...(answer.reason ? { reason: answer.reason } : {}), ...(keyState ? { control: keyState } : {})
+      });
+    }
+    return json(res, 200, answer, { "cache-control": "no-store" });
   }
 
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);

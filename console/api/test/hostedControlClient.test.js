@@ -87,20 +87,20 @@ test("the base URL must be https and end in /api/consoles; loopback may use http
 
 test("capabilities: a current service, one that cannot store keys, and an older one", async () => {
   await withService({}, async ({ service, client }) => {
-    assert.deepEqual(await client.capabilities(), { supported: true, features: ["control.v1", "registration.read", "unregister", "roles.v2"] });
+    assert.deepEqual(await client.capabilities(), { supported: true, available: true, features: ["control.v1", "registration.read", "unregister", "roles.v2"] });
     const [request] = service.requests;
     assert.equal(Object.keys(request.headers).some((name) => name.startsWith("x-mentat")), false, "the probe is not signed");
     service.options.controlAvailable = false;
-    assert.deepEqual(await client.capabilities(), { supported: true, features: [] });
+    assert.deepEqual(await client.capabilities(), { supported: true, available: false, features: [] });
     service.options.olderService = true;
-    assert.deepEqual(await client.capabilities(), { supported: false, features: [] });
+    assert.deepEqual(await client.capabilities(), { supported: false, available: false, features: [] });
   });
 });
 
 test("capabilities: an answer of another contract is not used, and a broken one is an error", async () => {
   await withService({}, async ({ service, client }) => {
     service.fault("capabilities", "answer", { answer: { status: 200, body: { contract: 2, features: ["unregister"] } } });
-    assert.deepEqual(await client.capabilities(), { supported: false, features: [] });
+    assert.deepEqual(await client.capabilities(), { supported: false, available: false, features: [] });
     service.fault("capabilities", "answer", { answer: { status: 200, body: { contract: 1, features: "unregister" } } });
     assert.equal((await refusal(client.capabilities())).code, "bad_response");
   });

@@ -8150,6 +8150,9 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .settings-account-group :is(.settings-auto-invite, .settings-auto-invite-waiting, .settings-hosted-bot-oauth-config, .settings-hosted-guild-picker, .settings-wizard-step) > :is(button, a.button-link) { width: fit-content; max-width: 100%; justify-self: start; }
 .settings-account-group .settings-auto-invite-waiting { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border-strong); border-radius: 8px; }
 .settings-account-group .settings-hosted-guild-picker ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.settings-account-group .settings-hosted-status { display: grid; gap: 10px; min-width: 0; }
+.settings-account-group .settings-hosted-status button { width: fit-content; max-width: 100%; justify-self: start; }
+.settings-account-group :is(.settings-auto-invite-already-connected, .settings-hosted-active) { overflow-wrap: anywhere; }
 .settings-account-group .settings-self-hosted-handoff { padding: 16px; border: 1px solid var(--border-strong); border-radius: 8px; }
 @media(max-width: 760px) { .bot-hosting-options { grid-template-columns: minmax(0, 1fr); } }
 .settings-account-group .settings-https-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 8px; width: fit-content; max-width: min(100%, 640px); justify-self: start; }
