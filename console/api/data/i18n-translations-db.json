@@ -5273,7 +5273,7 @@
     "The hosted bot service sent an answer this console does not understand.",
     "The proxy in front of the hosted bot service refused the request.",
     "This console has no usable key for this connection. Either it was made before this console could ask for confirmation, or the bot token has changed since, or the key was lost.",
-    "The hosted bot service cannot use the key it stored for this server. Try again later. If this continues, connect this server again.",
+    "The hosted bot service is working but could not check this server. Try again later. If this continues, connect this server again.",
     "The hosted bot service refused the request.",
     "Finish this setup first. To connect this server again after that, select Regenerate Token, then Connect Bot.",
     "This console could not check with the hosted bot service.",

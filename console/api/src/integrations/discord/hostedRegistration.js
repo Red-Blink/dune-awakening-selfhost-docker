@@ -78,10 +78,11 @@ async function ask(config, client, overallMs) {
     try {
       answer = await client.readRegistration({ guildId, key, consoleUrl });
     } catch (error) {
+      if (connectionMark(config) !== mark) return CHANGED;
       if (error.code === "unauthorized") continue;
-      // The service works, but not for this server: the contract's case for
-      // connecting again when it lasts.
-      if (error.code === "unavailable") return { state: "refused", reason: "server_key_unavailable" };
+      // The service says it works, but could not check this server: its stored key
+      // or its database. When it lasts, the contract says to connect again.
+      if (error.code === "unavailable") return { state: "refused", reason: "server_check_failed" };
       throw error;
     }
     if (connectionMark(config) !== mark) return CHANGED;
@@ -91,6 +92,5 @@ async function ask(config, client, overallMs) {
       keyState, roleMappingHash: answer.roleMappingHash, registrationUpdatedAt: answer.updatedAt
     };
   }
-  if (connectionMark(config) !== mark) return CHANGED;
   return keys.length ? { state: "refused", reason: "unauthorized" } : { state: "register_again" };
 }

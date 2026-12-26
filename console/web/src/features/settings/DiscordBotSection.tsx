@@ -157,7 +157,7 @@ type RegistrationRead = HostedRegistration | { state: "checking" | "failed"; che
 function refusedReasonText(reason: string | undefined): string {
   switch (reason) {
     case "unauthorized": return "The hosted bot service does not accept this console's signature. Check that the clock of the machine this console runs on is right. If it is, another console may have registered this server since. Connecting again takes the server over for this console.";
-    case "server_key_unavailable": return "The hosted bot service cannot use the key it stored for this server. Try again later. If this continues, connect this server again.";
+    case "server_check_failed": return "The hosted bot service is working but could not check this server. Try again later. If this continues, connect this server again.";
     case "console_mismatch": return "The hosted bot service has this server registered with another console address.";
     case "rate_limited": return "The hosted bot service is receiving too many requests. Try again in a minute.";
     case "unavailable": return "The hosted bot service cannot handle this request right now.";
@@ -169,17 +169,19 @@ function refusedReasonText(reason: string | undefined): string {
   }
 }
 // The refusals that connecting the server again can end.
-const RECONNECT_REASONS = new Set(["unauthorized", "server_key_unavailable", "console_mismatch"]);
+const RECONNECT_REASONS = new Set(["unauthorized", "server_check_failed", "console_mismatch"]);
 
 // What the last read says, below the line that names the connected server.
 // Regenerate Token is only on the page of an enabled bot, not in the setup wizard.
 function HostedRegistrationStatus({ read, inWizard, onRetry }: { read: RegistrationRead; inWizard: boolean; onRetry: () => void }) {
+  const statusRef = useRef<HTMLDivElement | null>(null);
   if (read.state === "off" || read.state === "not_connected") return null;
   const time = read.checkedAt ? formatAbsoluteDateTime(read.checkedAt) : "";
   const again = inWizard
     ? <span>Finish this setup first. To connect this server again after that, select Regenerate Token, then Connect Bot.</span>
     : <span>To connect this server again, select Regenerate Token, then Connect Bot.</span>;
-  const retry = <button type="button" onClick={onRetry}>Retry</button>;
+  // The button goes away while the service is asked, so the focus moves to the status.
+  const retry = <button type="button" onClick={() => { statusRef.current?.focus({ preventScroll: true }); onRetry(); }}>Retry</button>;
   const body = () => {
     switch (read.state) {
       case "checking": return <p>Checking with the hosted bot service...</p>;
@@ -193,7 +195,7 @@ function HostedRegistrationStatus({ read, inWizard, onRetry }: { read: Registrat
       default: return <><p><span>{refusedReasonText(read.reason)}</span> {RECONNECT_REASONS.has(read.reason || "") && <>{again} </>}<span>Nothing was changed on this console.</span></p>{retry}</>;
     }
   };
-  return <div className="settings-hosted-status muted" role="status">{body()}</div>;
+  return <div className="settings-hosted-status muted" role="status" tabIndex={-1} ref={statusRef}>{body()}</div>;
 }
 
 type Choice = "hosted" | "self-hosted" | null;

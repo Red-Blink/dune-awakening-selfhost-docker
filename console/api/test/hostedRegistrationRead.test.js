@@ -185,13 +185,13 @@ test("refused: the service does not accept the key of a connection that has one"
   });
 });
 
-// Capabilities says the service is fine, but the key it stored for this server is not
-// usable: only connecting again helps, so this is not the same as "unavailable".
+// Capabilities says the service is fine, but it cannot check this server. When that lasts
+// only connecting again helps, so it is not the same as "unavailable".
 test("refused: a lasting 503 for this server only", async () => {
   await withService(async ({ service, connected, read }) => {
     await connected();
     service.fault("registration", "answer", { times: 2, answer: { status: 503, body: { error: { code: "unavailable", message: "x" } } } });
-    assert.deepEqual(await read(), { state: "refused", reason: "server_key_unavailable", checkedAt: CHECKED_AT });
+    assert.deepEqual(await read(), { state: "refused", reason: "server_check_failed", checkedAt: CHECKED_AT });
   });
 });
 
