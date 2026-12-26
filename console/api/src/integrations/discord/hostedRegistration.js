@@ -28,7 +28,8 @@ const CLIENT_LIMITS = { attemptTimeoutMs: 5000, budgetMs: 10_000 };
 const OVERALL_MS = 15_000;
 
 const connectedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
-const usableKeys = (config) => readHostedControlKeys(config).filter(({ tokenCurrent }) => tokenCurrent);
+// The keys that went out with the token in force now.
+export const usableKeys = (config) => readHostedControlKeys(config).filter(({ tokenCurrent }) => tokenCurrent);
 // Changes with everything a read depends on: the server, the keys and the token.
 const connectionMark = (config) => [connectedGuildId(), ...usableKeys(config).map(({ fingerprint }) => fingerprint)].join(" ");
 
@@ -59,7 +60,7 @@ export async function readHostedRegistration(config, { now = Date.now, client = 
 }
 
 // Makes one signed request about the connected server: `request` gets the control
-// client and { guildId, key, consoleUrl }. Returns { answer, keyState, features }, or
+// client and { guildId, key, consoleUrl, fingerprint }. Returns { answer, keyState, features }, or
 // { state, reason? } with one of the states above. Call it only while a connection is
 // recorded.
 export async function askHostedService(config, { feature, client: limits = {}, overallMs = OVERALL_MS }, request) {
@@ -91,11 +92,11 @@ async function ask(config, client, { feature, overallMs }, request) {
   // After an answer that got lost the service may hold a pending key instead of
   // the active one, so a key that is not accepted is not the end.
   const keys = usableKeys(config);
-  for (const [index, { key, consoleUrl, state: keyState }] of keys.entries()) {
+  for (const [index, { key, consoleUrl, fingerprint, state: keyState }] of keys.entries()) {
     if (index > 0 && performance.now() - startedAt > overallMs) return { state: "unreachable", reason: "timeout" };
     let answer;
     try {
-      answer = await request(client, { guildId, key, consoleUrl });
+      answer = await request(client, { guildId, key, consoleUrl, fingerprint });
     } catch (error) {
       if (connectionMark(config) !== mark) return CHANGED;
       if (error.code === "unauthorized") continue;

@@ -27,7 +27,7 @@ import { dirname, resolve } from "node:path";
 import { discordRoleMappingFromEnv } from "./adapter.js";
 import { roleMappingHash } from "./hostedControlClient.js";
 import { hostedControlKeyStatus } from "./hostedControlKey.js";
-import { askHostedService, readHostedRegistration, shareHostedRegistrationRead } from "./hostedRegistration.js";
+import { askHostedService, readHostedRegistration, shareHostedRegistrationRead, usableKeys } from "./hostedRegistration.js";
 import { MANAGED_ENV_KEYS } from "./managedEnv.js";
 
 const STATE_FILE = "runtime/generated/discord-hosted-bot-role-sync.json";
@@ -88,16 +88,18 @@ export function createHostedRoleSync(config, {
   let round = 0;        // changes when a request to the service starts and ends
   let timer = null;
   let last = null;      // { guildId, hash, result, details, round } of the newest attempt or check that has a result
-  // The open check: { guildId, until, nextAt, rechecks }. Until `until` a request
+  // The open check: { guildId, key, until, nextAt, rechecks }. `key` is the fingerprint
+  // of the control key that signed the request: once this console no longer has it, the
+  // connection was ended or made anew and the check is void. Until `until` a request
   // without an answer may still be accepted; at `nextAt` this console looks again.
   let open = load();
 
   function load() {
     try {
       const saved = JSON.parse(readFileSync(path, "utf8"));
-      const valid = saved?.version === FILE_VERSION && typeof saved.guildId === "string" && [saved.until, saved.nextAt, saved.rechecks].every(Number.isFinite);
+      const valid = saved?.version === FILE_VERSION && typeof saved.guildId === "string" && typeof saved.key === "string" && [saved.until, saved.nextAt, saved.rechecks].every(Number.isFinite);
       if (!valid) return null;
-      return { guildId: saved.guildId, until: saved.until, nextAt: saved.nextAt, rechecks: saved.rechecks };
+      return { guildId: saved.guildId, key: saved.key, until: saved.until, nextAt: saved.nextAt, rechecks: saved.rechecks };
     } catch (error) {
       if (error.code !== "ENOENT") console.warn(`[discord] WARNING: ${STATE_FILE} could not be read (${error.code || "invalid content"}).`);
       return null;
@@ -125,9 +127,10 @@ export function createHostedRoleSync(config, {
     const latest = now() + SENDING_MS + LATE_MS;
     if (open && (open.until > latest || open.nextAt > latest)) setOpen({ ...open, until: Math.min(open.until, latest), nextAt: Math.min(open.nextAt, latest) });
   }
+  const sameConnection = ({ guildId, key }) => guildId === connectedGuildId() && usableKeys(config).some(({ fingerprint }) => fingerprint === key);
   function mayStillArrive() {
     checkClock();
-    return open !== null && open.guildId === connectedGuildId() && now() < open.until;
+    return open !== null && now() < open.until && sameConnection(open);
   }
   const sending = () => ({ state: "pending", reason: "sending", recheckInSeconds: SENDING_RECHECK_SECONDS });
   const pending = () => ({ state: "pending", reason: "unanswered", recheckInSeconds: Math.max(SENDING_RECHECK_SECONDS, Math.ceil((open.nextAt - now()) / 1000)) });
@@ -193,11 +196,13 @@ export function createHostedRoleSync(config, {
     const before = mayStillArrive() ? open : null;
     let asked = false;
     let unanswered = false;
-    const { answer, keyState: control, state, reason } = await askHostedService(config, { feature: "roles.v2", client: limits, overallMs }, async (service, connection) => {
+    let key = "";
+    const { answer, keyState: control, state, reason } = await askHostedService(config, { feature: "roles.v2", client: limits, overallMs }, async (service, { fingerprint, ...connection }) => {
       // On file before it is sent: this console may stop before the answer comes.
       asked = true;
+      key = fingerprint;
       const until = now() + SENDING_MS + LATE_MS;
-      setOpen({ guildId, until, nextAt: until, rechecks: 0 });
+      setOpen({ guildId, key, until, nextAt: until, rechecks: 0 });
       try {
         const stored = await service.replaceRoles({ ...connection, ...mapping });
         unanswered ||= stored.unanswered;
@@ -207,7 +212,7 @@ export function createHostedRoleSync(config, {
         throw error;
       }
     });
-    if (unanswered) setOpen({ guildId, until: now() + LATE_MS, nextAt: now() + LATE_MS, rechecks: 0 });
+    if (unanswered) setOpen({ guildId, key, until: now() + LATE_MS, nextAt: now() + LATE_MS, rechecks: 0 });
     else if (asked) setOpen(before);
 
     if (!answer) {
@@ -215,7 +220,8 @@ export function createHostedRoleSync(config, {
       if (state === "older_service" || state === "register_again") return note({ state, checkedAt });
       if (reason === "role_conflict") return note({ state: "conflict", checkedAt });
       // The connection changed meanwhile: the service may have taken them.
-      return note({ state: reason === "changed" ? "unconfirmed" : "failed", reason, checkedAt });
+      if (reason === "changed") return note({ state: "unconfirmed", reason, recheckInSeconds: SENDING_RECHECK_SECONDS, checkedAt });
+      return note({ state: "failed", reason, checkedAt });
     }
     if (answer.roleMappingHash !== hash) return note({ state: "failed", reason: "hash_mismatch", checkedAt }, { control });
     const unknownRoles = answer.items.filter((item) => item.result === "unknown_role").length;
@@ -227,13 +233,13 @@ export function createHostedRoleSync(config, {
   async function recheck() {
     checkClock();
     if (!open || now() < open.nextAt) return undefined;
-    const { guildId, rechecks } = open;
-    if (guildId !== connectedGuildId() || rechecks >= MAX_RECHECKS) return setOpen(null);
+    const { guildId, key, rechecks } = open;
+    if (!sameConnection(open) || rechecks >= MAX_RECHECKS) return setOpen(null);
     // Looks once more later, unless it has done so often enough.
-    const later = () => setOpen(rechecks + 1 < MAX_RECHECKS ? { guildId, until: open?.until ?? now(), nextAt: now() + LATE_MS, rechecks: rechecks + 1 } : null);
+    const later = () => setOpen(rechecks + 1 < MAX_RECHECKS ? { guildId, key, until: open?.until ?? now(), nextAt: now() + LATE_MS, rechecks: rechecks + 1 } : null);
     const read = await readHostedRegistration(config, { now, client: limits, overallMs });
     if (read.state === "off" || read.state === "not_connected") return setOpen(null);
-    if (read.roleMappingHash && guildId === connectedGuildId()) {
+    if (read.roleMappingHash && sameConnection({ guildId, key })) {
       const mapping = savedMapping();
       const hash = roleMappingHash(mapping);
       setOpen(null);

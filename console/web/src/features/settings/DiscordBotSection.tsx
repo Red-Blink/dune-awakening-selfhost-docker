@@ -420,7 +420,8 @@ function DiscordBotSectionContent() {
       const sync = (read as HostedRegistration).roleSync;
       setRoleView((shown) => {
         // "Holds other roles" is what a failed save leads to; its reason says more.
-        if (sync?.state === "differs" && shown?.server === connectedGuildName && (shown.sync.state === "failed" || shown.sync.state === "conflict")) return shown;
+        // Not for a reason that the console checks itself: it would have said so again.
+        if (sync?.state === "differs" && shown?.server === connectedGuildName && shown.sync.state === "failed" && !FIX_ROLES_REASONS.has(shown.sync.reason || "")) return shown;
         return sync ? { server: connectedGuildName || "", sync } : null;
       });
     };
@@ -449,7 +450,7 @@ function DiscordBotSectionContent() {
     }
   }
   // The console checks by itself; this page then asks how that went.
-  const recheckInSeconds = roleSync?.state === "pending" ? roleSync.recheckInSeconds ?? 0 : 0;
+  const recheckInSeconds = roleSync?.recheckInSeconds ?? 0;
   useEffect(() => {
     if (!recheckInSeconds) return undefined;
     const timer = window.setTimeout(() => setRolesRound((round) => round + 1), (recheckInSeconds + 5) * 1000);
@@ -1060,7 +1061,7 @@ function DiscordBotSectionContent() {
         setConfirmRequest({
           title: "Save Discord Bot Role IDs",
           message: registrationAbout
-            ? (playerRoleIds + moderatorRoleIds + adminRoleIds).trim()
+            ? /\d/.test(playerRoleIds + moderatorRoleIds + adminRoleIds)
               ? "This takes effect on this console immediately. The roles are then sent to the hosted bot service and replace the ones it holds. That can take some seconds."
               : "No roles are entered. Saving also removes every role the hosted bot service holds."
             : "This takes effect immediately for new bot commands.",
