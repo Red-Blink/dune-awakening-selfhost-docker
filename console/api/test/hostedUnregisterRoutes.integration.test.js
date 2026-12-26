@@ -122,11 +122,11 @@ async function until(check, message) {
 // The console asks for the state of an open invite every 2 minutes; here twice a second.
 const SOON = { NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(`const real = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms === ${2 * 60 * 1000} ? 500 : ms, ...rest);`)}` };
 
-async function startInvite({ service, call }) {
+async function startInvite({ service, call }, guildId = GUILD) {
   const start = await call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: "https://console.example.test" } });
   assert.equal(start.status, 200, start.text);
   const state = cookieFrom(start.res, "auto_invite_state");
-  const confirmationId = service.consent(state, { guildId: GUILD });
+  const confirmationId = service.consent(state, { guildId });
   const comeBack = () => call(`${HOSTED}/auto-invite/complete?state=${encodeURIComponent(state)}&ok=true&confirmationId=${confirmationId}`, { cookies: `auto_invite_state=${state}` });
   return { confirmationId, comeBack };
 }
@@ -163,5 +163,52 @@ test("Try Again while a server is being connected is refused", async () => {
     const before = sent(service).length;
     assert.equal((await call(`${HOSTED}/unregister/retry`, { body: { id: removal.id } })).status, 409);
     assert.equal(sent(service).length, before);
+  });
+});
+
+test("the token is replaced while the service is asked to start an invite: the invite is not opened", async () => {
+  await withHostedConsole({}, async ({ service, call }) => {
+    service.fault("start", "delay", { delayMs: 1500 });
+    const starting = call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: "https://console.example.test" } });
+    while (!service.requestsTo("start").length) await pause(20);
+    assert.equal((await call(`${SETTINGS}/regenerate-token`, { body: {} })).status, 200);
+    const answer = await starting;
+    assert.equal(answer.status, 409, answer.text);
+    assert.equal(answer.json().authorizeUrl, undefined);
+  });
+});
+
+test("of two open invites one is confirmed: removals still wait for the other", async () => {
+  await withHostedConsole(SOON, async ({ service, call, register }) => {
+    await register();
+    service.fault("unregister", "drop", { times: 2 });
+    const { removal } = (await call(`${SETTINGS}/regenerate-token`, { body: {} })).json();
+    const other = "444444444444444444";
+    const first = await startInvite({ service, call }, other);
+    assert.equal((await first.comeBack()).status, 200);
+    const second = await startInvite({ service, call });
+    assert.equal((await second.comeBack()).status, 200);
+    service.ownerAnswers(first.confirmationId);
+    await until(async () => (await settings(call)).hostedBotConnectedGuildId === other, "the first invite was never recorded");
+    assert.equal((await call(`${HOSTED}/unregister/retry`, { body: { id: removal.id } })).status, 409);
+  });
+});
+
+test("an attempt that is given up while a server is connected holds nothing back", async () => {
+  await withHostedConsole(SOON, async ({ service, call, register }) => {
+    await register();
+    service.fault("unregister", "drop", { times: 2 });
+    const { removal } = (await call(`${SETTINGS}/regenerate-token`, { body: {} })).json();
+    const other = "444444444444444444";
+    const first = await startInvite({ service, call }, other);
+    await first.comeBack();
+    service.ownerAnswers(first.confirmationId);
+    await until(async () => (await settings(call)).hostedBotConnectedGuildId === other, "the invite was never recorded");
+    const start = await call(`${HOSTED}/auto-invite/start`, { body: { consoleUrl: "https://console.example.test" } });
+    const cookies = `auto_invite_state=${cookieFrom(start.res, "auto_invite_state")}`;
+    assert.equal((await call(`${HOSTED}/auto-invite/abandon`, { body: {}, cookies })).status, 200);
+    assert.equal((await call(`${HOSTED}/unregister/retry`, { body: { id: removal.id } })).status, 200);
+    assert.equal(service.guilds.has(GUILD), false);
+    assert.equal(service.guilds.has(other), true);
   });
 });

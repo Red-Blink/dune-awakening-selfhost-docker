@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1363,6 +1363,20 @@ test("a confirmation that arrives after the token was replaced records no connec
     assert.deepEqual(await poll.json(), { status: "timed_out" });
     const settings = await (await call("/api/settings/discord-bot")).json();
     assert.equal(settings.hostedBotConnectedGuildId, null);
+  });
+});
+
+test("an attempt from before a start that could not read .env ends when the settings are read again", async () => {
+  await withSharedToken("unreadable-env", {}, async ({ port, tempDir, call, restart, token }) => {
+    const env = join(tempDir, ".env");
+    renameSync(env, `${env}.away`);
+    mkdirSync(env);
+    await restart();
+    assert.notEqual(await tokenStatus(port, token), 200);
+    rmSync(env, { recursive: true });
+    renameSync(`${env}.away`, env);
+    assert.equal((await call("/api/settings/discord-bot/restart", { body: {} })).status, 200);
+    assert.equal(await tokenStatus(port, token), 401);
   });
 });
 

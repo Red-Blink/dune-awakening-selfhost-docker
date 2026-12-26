@@ -226,3 +226,10 @@ it("with nothing connected it says what to do about a token that was handed over
   const { container } = render(<DiscordBotSection />);
   await waitFor(() => expect(container.textContent).toMatch(/select Regenerate Token as well/));
 });
+
+it("a server that another one replaced is not said to have lost an old token", async () => {
+  settings = { ...connected, hostedBotRemovals: [removal({ guildName: "First", trigger: "other_server", bot: "left" })] };
+  const { container } = render(<DiscordBotSection />);
+  await waitFor(() => expect(block(container)?.textContent).toMatch(/refuses requests from this Discord server/));
+  expect(block(container).textContent).not.toMatch(/old token/);
+});

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  confirmHostedBotConnection, disableDiscordBotAdapter, enableDiscordBotAdapter, followHostedControlKey, markHostedBotTokenShared, mintHostedControlKey,
+  confirmHostedBotConnection, disableDiscordBotAdapter, enableDiscordBotAdapter, endHostedInvites, followHostedControlKey, markHostedBotTokenShared, mintHostedControlKey,
   persistHostedBotConnectedGuild, readDiscordBotSettingsState, regenerateDiscordBotToken, revokeUnconfirmedHostedBotToken
 } from "../src/integrations/discord/adapterSettings.js";
 import { controlKeyRef } from "../src/integrations/discord/hostedControlKey.js";
@@ -442,7 +442,7 @@ test("a registration that the service never took is forgotten without a message"
   });
 });
 
-async function stagedInvite({ service, config, mint, clock }, { returned = true } = {}) {
+async function stagedInvite({ service, config, mint }, { returned = true } = {}) {
   const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted", byHostedSetup: true });
   const minted = await mint();
   await markHostedBotTokenShared(config);
@@ -450,7 +450,7 @@ async function stagedInvite({ service, config, mint, clock }, { returned = true 
   const { state } = await start.json();
   const confirmationId = service.consent(state, { guildId: GUILD });
   await followHostedControlKey(config, minted.ref, controlKeyRef("state", state));
-  if (returned) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId, clock.ms);
+  if (returned) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId);
   return returned ? confirmationId : { confirmationId, ref: controlKeyRef("state", state), key: minted.key };
 }
 
@@ -692,5 +692,129 @@ test("a damaged file is set aside, not overwritten", async () => {
     service.fault("unregister", "drop", { times: 2 });
     await hosted.end({ trigger: "disable" });
     assert.equal(readFileSync(`${path}.damaged`, "utf8"), "{damaged");
+  });
+});
+
+// --- Review round 2 ---
+
+test("an earlier invite for the server that is connected now does not remove it; its key ends with the connection", async () => {
+  await withConsole(async (ctx) => {
+    const { service, config, hosted, later, views, connect } = ctx;
+    const id = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(config);
+    await connect();
+    service.ownerAnswers(id); // the service now holds the invite's key and its dead token
+    hosted.arm();
+    await later(MINUTE);
+    assert.equal(unregisters(service).length, 0);
+    assert.deepEqual(views(), []);
+    assert.equal(readDiscordBotSettingsState(config).hostedBotConnectedGuildId, GUILD);
+    const { removal } = await hosted.end({ trigger: "disable" });
+    assert.equal(removal.state, "removed");
+    assert.equal(service.guilds.has(GUILD), false);
+  });
+});
+
+test("no new connection may start while a registration found through an invite is being removed", async () => {
+  await withConsole(async (ctx) => {
+    const id = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.service.ownerAnswers(id);
+    ctx.hosted.arm();
+    ctx.service.fault("unregister", "delay", { delayMs: 100 });
+    const retry = ctx.later(MINUTE);
+    while (!unregisters(ctx.service).length) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(ctx.hosted.busy(), true);
+    await retry;
+    assert.equal(ctx.views()[0].state, "removed");
+  });
+});
+
+test("connecting another server ends the connection of the first one there too", async () => {
+  await withConsole(async ({ service, config, connect, hosted, mint, later, views }) => {
+    const { token } = await connect();
+    const minted = await mint({ guildId: OTHER_GUILD });
+    service.register(OTHER_GUILD, { consoleUrl: CONSOLE_URL, adapterToken: token, controlKey: minted.key });
+    await persistHostedBotConnectedGuild(config, { guildId: OTHER_GUILD, guildName: "Second", controlKeyRef: minted.ref });
+    hosted.arm();
+    assert.deepEqual(views().map(({ guildName, trigger, state }) => [guildName, trigger, state]), [["Fleetyard", "other_server", "pending"]]);
+    await later(MINUTE);
+    assert.equal(service.guilds.has(GUILD), false);
+    assert.equal(service.guilds.has(OTHER_GUILD), true);
+    assert.equal(views()[0].state, "removed");
+    assert.equal(readDiscordBotSettingsState(config).hostedBotConnectedGuildId, OTHER_GUILD);
+  });
+});
+
+test("an invite that returns too late to be asked about is reported, not forgotten", async () => {
+  await withConsole(async (ctx) => {
+    const { confirmationId, ref } = await stagedInvite(ctx, { returned: false });
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.service.ownerAnswers(confirmationId);
+    ctx.clock.ms += 10 * MINUTE * 1000;
+    ctx.hosted.inviteReturned(ref, confirmationId);
+    await ctx.later(1);
+    assert.equal(ctx.views()[0].state, "unknown");
+  });
+});
+
+test("an invite that is given up while a server is connected is followed like any other", async () => {
+  await withConsole(async (ctx) => {
+    const { service, config, hosted, connect, mint, later, views } = ctx;
+    const { token } = await connect();
+    const minted = await mint();
+    const start = await fetch(`${service.baseUrl}/auto-invite/start`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ consoleUrl: CONSOLE_URL, adapterToken: token, controlKey: minted.key }) });
+    const id = service.consent((await start.json()).state, { guildId: OTHER_GUILD, guildName: "Second" });
+    const ref = controlKeyRef("confirmation", id);
+    await followHostedControlKey(config, minted.ref, ref, id);
+    await endHostedInvites(config, ref);
+    service.ownerAnswers(id);
+    hosted.arm();
+    await later(MINUTE);
+    assert.equal(service.guilds.has(OTHER_GUILD), false);
+    assert.equal(service.guilds.has(GUILD), true);
+    assert.equal(views()[0].guildName, "Second");
+  });
+});
+
+test("the key of an attempt that cannot be put on file is kept and filed later", async () => {
+  await withConsole(async (ctx) => {
+    const { service, config, path, create, later } = ctx;
+    const id = await stagedInvite(ctx);
+    mkdirSync(join(path, "x"), { recursive: true });
+    await revokeUnconfirmedHostedBotToken(config);
+    rmSync(path, { recursive: true });
+    service.ownerAnswers(id);
+    await endHostedInvites(config); // as at the next start
+    await create().start();
+    await later(MINUTE);
+    assert.equal(service.guilds.has(GUILD), false);
+  });
+});
+
+test("a replaced Idempotency-Key is used again when the try with it got no answer", async () => {
+  await withConsole(async ({ service, connect, hosted, later }) => {
+    await connect();
+    service.fault("unregister", "answer", refusal(409, "idempotency_key_reused"));
+    service.fault("unregister", "drop", { times: 2 });
+    await hosted.end({ trigger: "disable" });
+    const second = service.idempotencyKeys().at(-1);
+    await later(MINUTE);
+    assert.notEqual(service.idempotencyKeys()[0], second);
+    assert.equal(service.idempotencyKeys().at(-1), second);
+    assert.equal(service.guilds.has(GUILD), false);
+  });
+});
+
+test("ending a connection that is only left in .env does not lose the key of its open removal", async () => {
+  await withConsole(async ({ service, config, connect, hosted, stored, views }) => {
+    const { key } = await connect();
+    service.fault("unregister", "drop", { times: 4 });
+    await hosted.end({ trigger: "rotate" });
+    process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID = GUILD; // clearing it had failed, and the console restarted
+    await hosted.end({ trigger: "disable" });
+    assert.equal(stored().includes(key), true);
+    assert.equal(views()[0].state, "pending");
+    assertDisabledHere(config);
   });
 });
