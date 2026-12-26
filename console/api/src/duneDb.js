@@ -2238,11 +2238,18 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       order by dedupe_key, row_priority, online_priority, actor_id desc
     ),
     totals as (
+      ${includeTotals && hasOnlineStatus && where === baseWhere ? `
+      -- A status filter runs before deduplication. Count the controllers in
+      -- each matching set, even if a different pawn wins the All Players row.
+      select count(distinct p.dedupe_key)::int as total_count,
+             count(distinct p.dedupe_key) filter (where not is_banned and actual_online_status = 'Online')::int as online_count,
+             count(distinct p.dedupe_key) filter (where not is_banned and actual_online_status <> 'Online')::int as offline_count,
+             count(distinct p.dedupe_key) filter (where is_banned)::int as banned_count
+      from player_rows p` : `
       select count(*)::int as total_count,
              count(*) filter (where online_status = 'Online')::int as online_count,
-             count(*) filter (where online_status not in ('Online', 'Banned'))::int as offline_count,
-             count(*) filter (where online_status = 'Banned')::int as banned_count
-      from deduped_players
+             null::int as offline_count, null::int as banned_count
+      from deduped_players`}
     )
     select paged.*, totals.total_count, totals.online_count, totals.offline_count, totals.banned_count
     from totals

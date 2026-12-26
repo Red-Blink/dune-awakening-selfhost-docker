@@ -101,9 +101,11 @@ try{
    assert.equal(await page.locator('main').getByText(/^D0C0A11A[0-9A-F]{8}$/).count(),12,'FLS IDs render in native uppercase hexadecimal format');
    await page.getByRole('radio',{name:'Deleted Characters',exact:true}).check({force:true});await report('Deleted Characters');
    await page.getByRole('radio',{name:'Active Players',exact:true}).check({force:true});
-   await page.getByRole('cell',{name:'Aster Vale',exact:true}).first().click();
-   await page.locator('.playerAdmin_tabs').waitFor();
+   await page.locator('.players-roster-name').getByText('Aster Vale',{exact:true}).click();
+   await page.locator('.playerAdmin_tabs').waitFor({state:'attached'});
    for(const section of await page.locator('.playerAdmin_tabs button').allTextContents()){
+    const toggle=page.locator('.playerAdmin_sectionToggle');
+    if(await toggle.isVisible())await toggle.click();
     await page.locator('.playerAdmin_tabs').getByRole('button',{name:section.trim(),exact:true}).click();
     await expand();await roleTabs('Player/'+section);await report('Player/'+section);
     if(['Building Sets','Customizations'].includes(section.trim())){

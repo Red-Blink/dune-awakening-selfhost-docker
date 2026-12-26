@@ -10393,6 +10393,15 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 /* The width below which tableLayout.ts turns six columns into cards, so tablets never scroll sideways. */
 .players-roster-table { min-width: 43.5rem; }
 .players-pagination-footer .database-pagination-controls button { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .players-pagination-footer .database-pagination-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .players-pagination-footer .database-page-indicator { align-self: center; }
+  .players-roster-toolbar > :is(.players-inactive-filter, button) { width: 100%; }
+  .players-roster-toolbar .players-inactive-filter select { margin-inline-start: auto; }
+}
 .players-roster-table th[data-column="character_name"] { width: 27%; }
 .players-roster-table th[data-column="map"] { width: 17%; }
 .players-roster-table th[data-column="last_seen"] { width: 22%; }
@@ -10431,7 +10440,7 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
   .playerAdmin_sideNavGroup + .playerAdmin_sideNavGroup { margin-top: 10px; padding-left: 0; border-left: 0; }
   .playerAdmin_sideNavLabel { padding: 4px 10px 4px; }
   .playerAdmin_sideNav button { width: 100%; }
-  .playerAdmin_sideNav button.active::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-strong); }
+  .playerAdmin_sideNav button.active::before { content: ""; position: absolute; inset-inline-start: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--accent-strong); }
 }
 
 .playerAdmin_sectionTop { height: 0; scroll-margin-top: 70px; }
@@ -10497,6 +10506,8 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 .playerAdmin_dossierMain .playerAdmin_actionRow + .playerAdmin_actionRow,
 .playerAdmin_dossierMain .playerAdmin_actionGroup > .playerAdmin_actionRow + .playerAdmin_actionRow { border-top: 1px solid var(--tint-a, rgba(214, 185, 140, .1)); }
 .playerAdmin_dossierMain .playerAdmin_quickButtonRow { padding-bottom: 4px; }
+.playerAdmin_dossierMain .playerAdmin_quickRewardsSection .playerAdmin_actionLabel em { white-space: normal; overflow-wrap: anywhere; }
+.playerAdmin_dossierMain .playerAdmin_teleportModeRow button { overflow-wrap: anywhere; hyphens: auto; }
 
 /* Tables inside a section: quiet header, more air in rows. */
 .playerAdmin_dossierMain .table-wrap { border-radius: 10px; }
@@ -10515,12 +10526,15 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 .playerAdmin_dossierMain .playerAdmin_skillCardTitle strong { overflow-wrap: break-word; word-break: normal; hyphens: auto; }
 .playerAdmin_dossierMain .playerAdmin_card { border-radius: 10px; padding: 14px; }
 .playerAdmin_dossierMain .combat-panel .combat-heading { justify-content: flex-end; }
-/* Phone: one button names the open section and unfolds all of them, so none needs sideways scrolling.
-   It stays below the console's own sticky top bar (69px). */
-@container player-dossier (max-width: 720px) {
+/* A wrapped sticky bar can cover the selected section on tablets and short screens.
+   Use a disclosure whenever the sidebar will not fit. */
+@container player-dossier (width < 1240px) {
   .playerAdmin_dossier { display: flex; flex-direction: column; align-items: stretch; }
-  .playerAdmin_sectionMenu { position: sticky; top: 77px; z-index: 6; display: block; min-width: 0; }
-  .playerAdmin_sectionTop { scroll-margin-top: 44px; }
+  .playerAdmin_sectionMenu { position: sticky; top: 8px; z-index: 6; display: block; min-width: 0; }
+  @media (max-width: 900px) and (height > 480px) {
+    .playerAdmin_sectionMenu { top: 77px; }
+  }
+  .playerAdmin_sectionTop { scroll-margin-top: 56px; }
   .playerAdmin_sectionToggle { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 52px; padding: 6px 14px; border-radius: 12px; background: var(--panel); box-shadow: 0 8px 18px rgba(0, 0, 0, .28); text-align: left; }
   .playerAdmin_sectionToggle > svg:first-child { color: var(--title); }
   .playerAdmin_sectionToggleText { display: grid; flex: 1 1 auto; min-width: 0; color: var(--text-strong); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
@@ -10529,13 +10543,16 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
   .playerAdmin_tabs.playerAdmin_sideNav.open { position: static; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: calc(100dvh - 156px); margin-top: 8px; padding: 12px; overflow-y: auto; }
   .playerAdmin_tabs.playerAdmin_sideNav > .playerAdmin_sideNavGroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 6px; padding-left: 0; border-left: 0; }
   .playerAdmin_sideNavLabel { grid-column: 1 / -1; padding: 0 2px; }
+  .playerAdmin_tabs.playerAdmin_sideNav button { flex-direction: row; width: 100%; min-width: 0; min-height: 44px; border-color: var(--border); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+}
+@container player-dossier (max-width: 720px) {
   .playerAdmin_dossierMain .summary-faction-metrics > span { white-space: normal; }
   .playerAdmin_dossierMain :is(.playerAdmin_buttonRow, .playerAdmin_actionRow, .playerAdmin_coordinateInputs) > button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   /* Actions sit below their description, at full width. */
   .playerAdmin_dossierMain .playerAdmin_repairRow { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .playerAdmin_dossierMain .playerAdmin_repairRow > button { width: 100%; justify-self: stretch; }
-  .playerAdmin_dossierMain .playerAdmin_factionControls { display: flex; width: 100%; }
-  .playerAdmin_dossierMain .playerAdmin_factionControls > * { flex: 1 1 100%; }
+  .playerAdmin_dossierMain .playerAdmin_factionControls { display: flex; flex-wrap: wrap; width: 100%; }
+  .playerAdmin_dossierMain .playerAdmin_factionControls > * { flex: 1 1 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .playerAdmin_dossierMain .playerAdmin_factionField { flex-wrap: wrap; }
   .playerAdmin_dossierMain .playerAdmin_factionField select { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; }
-  .playerAdmin_tabs.playerAdmin_sideNav button { flex-direction: row; width: 100%; min-width: 0; min-height: 44px; border-color: var(--border); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 }
