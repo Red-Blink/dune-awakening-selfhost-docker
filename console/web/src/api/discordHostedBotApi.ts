@@ -2,6 +2,18 @@ import { api, post } from "./client";
 
 export type OwnedDiscordGuild = { id: string; name: string; owner: true };
 
+// What the hosted bot service holds for this console's server, as the console
+// worked it out from a signed request (hostedRegistration.js). Only `confirmed`
+// may be shown as confirmed. roleMappingHash is what the service holds; it is not
+// compared with this console's roles.
+export type HostedRegistration = {
+  state: "off" | "not_connected" | "confirmed" | "suspended" | "unregistered" | "register_again" | "older_service" | "unreachable" | "refused";
+  checkedAt?: string;
+  reason?: string;
+  roleMappingHash?: string | null;
+  registrationUpdatedAt?: string;
+};
+
 const OWNED_GUILDS_SESSION_STORAGE_KEY = "hostedBotOwnedGuilds";
 
 export const discordHostedBotApi = {
@@ -60,6 +72,7 @@ export const discordHostedBotApi = {
       `/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=${encodeURIComponent(confirmationId)}`
     );
   },
+  readRegistration: () => api<HostedRegistration>("/api/integrations/discord/hosted-bot/registration"),
   // Tells the console that an attempt ended without an answer (the Discord
   // window was closed, or the wait ran out), so that it replaces the token
   // the hosted bot service was given and switches off what the hosted setup

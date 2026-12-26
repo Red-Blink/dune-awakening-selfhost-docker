@@ -253,18 +253,19 @@ export function createHostedControlClient({
 
   return {
     // What the service can do. supported: false is an older service, or one with
-    // a contract this console does not know.
+    // a contract this console does not know. available: false is one that cannot
+    // handle signed requests now.
     async capabilities() {
       let answer;
       try {
         answer = await send({ method: "GET", path: `${API_PATH}/capabilities` });
       } catch (error) {
-        if (error.code === "unsupported") return { supported: false, features: [] };
+        if (error.code === "unsupported") return { supported: false, available: false, features: [] };
         throw error;
       }
-      if (answer.contract !== CONTRACT) return { supported: false, features: [] };
+      if (answer.contract !== CONTRACT) return { supported: false, available: false, features: [] };
       checked(answer, Array.isArray(answer.features) && answer.features.every((name) => typeof name === "string"), false);
-      return { supported: true, features: [...answer.features] };
+      return { supported: true, available: answer.control?.available !== false, features: [...answer.features] };
     },
 
     async readRegistration({ guildId, key, consoleUrl }) {

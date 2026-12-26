@@ -186,12 +186,14 @@ const fingerprint = (key) => createHmac("sha256", key).update("fingerprint").dig
 // The keys to sign with, in the order to try them: the connection's own ("active"),
 // then "pending" ones, newest first. Last a "stale" one: the connection's, but the
 // adapter token has changed since, so the service may no longer take it. Each comes with the console URL to send with it.
-// Only the fingerprint may be logged or audited.
+// tokenCurrent: the registration it went out with carried the adapter token that is
+// in force now. Only the fingerprint may be logged or audited.
 export function readHostedControlKeys(config) {
   const active = readActive(config);
   const connection = active && active.guildId === connectedGuildId() ? [active] : [];
   const current = currentActive(config) !== null;
-  const describe = (state) => ({ key, consoleUrl }) => ({ key, consoleUrl, state, fingerprint: fingerprint(key) });
+  const currentToken = tokenHash(readDiscordBotApiToken(config));
+  const describe = (state) => ({ key, consoleUrl, tokenHash: sentWith }) => ({ key, consoleUrl, state, tokenCurrent: sentWith === currentToken, fingerprint: fingerprint(key) });
   const pending = readPending(config).reverse().map(describe("pending"));
   return current ? [...connection.map(describe("active")), ...pending] : [...pending, ...connection.map(describe("stale"))];
 }

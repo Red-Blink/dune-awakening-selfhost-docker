@@ -1,0 +1,86 @@
+// What the hosted bot service holds for this console's server, as one state that
+// can be shown and logged as it is. Reads only: nothing changes here or there.
+//
+//   off              the control address is not configured; nothing is asked
+//   not_connected    no hosted connection is recorded; nothing is asked
+//   confirmed        the service has the server registered with this console, and
+//                    the key that signed belongs to that registration
+//   suspended        registered, but the bot was removed from the server
+//   unregistered     the service ended the registration
+//   register_again   the connection has no key that can be used
+//   older_service    the service, or the proxy in front of it, has no such read
+//   unreachable      no answer; `reason` says how it failed
+//   refused          answered, but not with a registration; `reason` says why
+//
+// "confirmed" does not say that the bot can reach this console. The service's
+// keyMatches is about the control key and stays true after the adapter token has
+// changed here, so only keys that went out with the current token are used.
+import { createHostedControlClient } from "./hostedControlClient.js";
+import { hostedControlKeyStatus, readHostedControlKeys } from "./hostedControlKey.js";
+import { MANAGED_ENV_KEYS } from "./managedEnv.js";
+import { createInFlightShare } from "../../inFlightShare.js";
+
+const NO_ANSWER = new Set(["timeout", "unreachable", "service_error"]);
+// A page waits for this. Each request gets one retry inside its budget.
+const CLIENT_LIMITS = { attemptTimeoutMs: 5000, budgetMs: 10_000 };
+
+const connectedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
+const usableKeys = (config) => readHostedControlKeys(config).filter(({ tokenCurrent }) => tokenCurrent);
+// Changes with everything a read depends on: the server, the keys and the token.
+const connectionMark = (config) => [connectedGuildId(), ...usableKeys(config).map(({ fingerprint }) => fingerprint)].join(" ");
+
+const reads = createInFlightShare();
+
+// The same read for callers that ask at the same time about the same connection:
+// several tabs opened together, for example.
+export function shareHostedRegistrationRead(config) {
+  return reads.share(`${config.mentatLinkConsolesBaseUrl} ${connectionMark(config)}`, () => readHostedRegistration(config));
+}
+
+// Returns { state, checkedAt?, reason?, keyState?, roleMappingHash?, registrationUpdatedAt? }.
+export async function readHostedRegistration(config, { now = Date.now, client: limits = {} } = {}) {
+  const status = hostedControlKeyStatus(config);
+  if (status === "off" || status === "not_connected") return { state: status };
+  const checkedAt = new Date(now()).toISOString();
+  try {
+    return { ...await ask(config, status, createHostedControlClient({ baseUrl: config.mentatLinkConsolesBaseUrl, ...CLIENT_LIMITS, ...limits })), checkedAt };
+  } catch (error) {
+    if (error.name !== "ControlRequestError") throw error;
+    if (error.code === "unsupported") return { state: "older_service", checkedAt };
+    return { state: NO_ANSWER.has(error.code) ? "unreachable" : "refused", reason: error.code, checkedAt };
+  }
+}
+
+// The connection or its token changed while the service was asked, so the answer
+// is about something else.
+const CHANGED = Object.freeze({ state: "refused", reason: "changed" });
+
+async function ask(config, status, client) {
+  const guildId = connectedGuildId();
+  const mark = connectionMark(config);
+  // Asked first, also without a key: connecting again only helps with a service
+  // that can take one.
+  const { supported, available, features } = await client.capabilities();
+  if (supported && !available) return { state: "refused", reason: "unavailable" };
+  if (!features.includes("registration.read")) return { state: "older_service" };
+
+  // After an answer that got lost the service may hold a pending key instead of
+  // the active one, so a key that is not accepted is not the end.
+  for (const { key, consoleUrl, state: keyState } of usableKeys(config)) {
+    let answer;
+    try {
+      answer = await client.readRegistration({ guildId, key, consoleUrl });
+    } catch (error) {
+      if (error.code === "unauthorized") continue;
+      throw error;
+    }
+    if (connectionMark(config) !== mark) return CHANGED;
+    if (answer.status === "active" && !answer.keyMatches) return { state: "refused", reason: "bad_response" };
+    return {
+      state: answer.status === "active" ? "confirmed" : answer.status,
+      keyState, roleMappingHash: answer.roleMappingHash, registrationUpdatedAt: answer.updatedAt
+    };
+  }
+  if (connectionMark(config) !== mark) return CHANGED;
+  return status === "registered" ? { state: "refused", reason: "unauthorized" } : { state: "register_again" };
+}

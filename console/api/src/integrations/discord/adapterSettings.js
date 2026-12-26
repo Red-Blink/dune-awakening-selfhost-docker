@@ -6,6 +6,7 @@ import { readDiscordBotApiToken } from "./routes.js";
 import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
+import { hostedControlConfigured } from "./hostedControlClient.js";
 import { clearControlKeys, dropPendingControlKey, mintControlKey, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
 
 const SNOWFLAKE_PATTERN = /^\d{15,21}$/;
@@ -90,7 +91,10 @@ export function readDiscordBotSettingsState(config) {
     // False while the hosted bot service's endpoints are not set on this
     // console (they have no built-in default); the wizard then shows a plain
     // note instead of offering a hosted action that would be refused.
-    hostedServiceConfigured: hostedServiceConfigured(config)
+    hostedServiceConfigured: hostedServiceConfigured(config),
+    // Whether the service can be asked about this connection
+    // (hostedRegistration.js). The page asks only then.
+    hostedControlConfigured: hostedControlConfigured(config)
   };
 }
 
