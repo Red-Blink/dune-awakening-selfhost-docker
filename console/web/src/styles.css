@@ -10545,6 +10545,10 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
   .playerAdmin_sideNavLabel { grid-column: 1 / -1; padding: 0 2px; }
   .playerAdmin_tabs.playerAdmin_sideNav button { flex-direction: row; width: 100%; min-width: 0; min-height: 44px; border-color: var(--border); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 }
+@container player-dossier (max-width: 320px) {
+  .playerAdmin_dossierMain .playerAdmin_box { padding-inline: 12px; }
+  .playerAdmin_dossierMain .playerAdmin_box h4 { font-size: 14px; letter-spacing: normal; }
+}
 @container player-dossier (max-width: 720px) {
   .playerAdmin_dossierMain .summary-faction-metrics > span { white-space: normal; }
   .playerAdmin_dossierMain :is(.playerAdmin_buttonRow, .playerAdmin_actionRow, .playerAdmin_coordinateInputs) > button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
