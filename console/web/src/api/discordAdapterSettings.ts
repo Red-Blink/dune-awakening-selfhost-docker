@@ -1,5 +1,5 @@
 import { api, post } from "./client";
-import type { HostedRoleSync } from "./discordHostedBotApi";
+import type { HostedRemoval, HostedRoleSync } from "./discordHostedBotApi";
 
 export type DiscordBotSettingsState = {
   enabled: boolean;
@@ -43,8 +43,12 @@ export type DiscordBotSettingsState = {
   // Whether the console can ask the hosted bot service what it holds for the
   // connected server (discordHostedBotApi.readRegistration).
   hostedControlConfigured?: boolean;
+  // Servers this console has left, and what the hosted bot service said to it.
+  hostedBotRemovals?: HostedRemoval[];
 };
 
+// `removal` is in an answer when the change ended a hosted connection. The service is
+// asked before the console answers, which can take up to a minute.
 export const discordAdapterSettingsApi = {
   getState: () => api<DiscordBotSettingsState>("/api/settings/discord-bot"),
   // enable() only persists config (.env + token file) and mints the token,
@@ -56,13 +60,13 @@ export const discordAdapterSettingsApi = {
   // applyDiscordBotEnableRequest() -- see server.js's /enable handler,
   // which only sets `responseBody.token` when `result.tokenMinted`).
   enable: (roleIds: { playerRoleIds: string; moderatorRoleIds: string; adminRoleIds: string; deploymentChoice?: "hosted" | "self-hosted" | null }) =>
-    post<{ token?: string; tokenReplaced?: boolean; roleSync?: HostedRoleSync }>("/api/settings/discord-bot/enable", roleIds),
+    post<{ token?: string; tokenReplaced?: boolean; removal?: HostedRemoval; roleSync?: HostedRoleSync }>("/api/settings/discord-bot/enable", roleIds),
   // Applies immediately (the role IDs are mirrored straight into the running
   // process, with no container-recreate task). roleSync says what became of them at
   // the hosted bot service; it is left out when they are not sent there.
   updateRoleIds: (roleIds: { playerRoleIds: string; moderatorRoleIds: string; adminRoleIds: string; deploymentChoice?: "hosted" | "self-hosted" | null }) =>
-    post<{ ok: boolean; tokenReplaced?: boolean; roleSync?: HostedRoleSync }>("/api/settings/discord-bot/role-ids", roleIds),
-  regenerateToken: () => post<{ ok: boolean; token: string }>("/api/settings/discord-bot/regenerate-token", {}),
+    post<{ ok: boolean; tokenReplaced?: boolean; removal?: HostedRemoval; roleSync?: HostedRoleSync }>("/api/settings/discord-bot/role-ids", roleIds),
+  regenerateToken: () => post<{ ok: boolean; token: string; removal?: HostedRemoval }>("/api/settings/discord-bot/regenerate-token", {}),
   // Does not restart the console: /enable and /role-ids already mirror every
   // setting they touch straight into the running process
   // (process.env/config), so the change is already live by the time this is
@@ -73,7 +77,8 @@ export const discordAdapterSettingsApi = {
   // disableDiscordBotAdapter()'s own comment in adapterSettings.js for
   // exactly what it wipes). Like enable(), does not restart itself --
   // the caller follows up with restart() once ready.
-  disable: () => post<{ ok: boolean }>("/api/settings/discord-bot/disable", {}),
+  // localOnly leaves the hosted bot service out.
+  disable: (options?: { localOnly?: boolean }) => post<{ ok: boolean; removal?: HostedRemoval }>("/api/settings/discord-bot/disable", options?.localOnly ? { localOnly: true } : {}),
   // The hosted-bot connection's own, independent Discord Application
   // config -- see this file's own
   // DiscordBotSettingsState comment for why it's separate from Settings ->
@@ -87,5 +92,5 @@ export const discordAdapterSettingsApi = {
   // persisted immediately on picking "Hosted bot" -- see server.js's own
   // comment on this route for why.
   setChoice: (deploymentChoice: "hosted" | "self-hosted") =>
-    post<{ ok: boolean; tokenReplaced?: boolean }>("/api/settings/discord-bot/choice", { deploymentChoice })
+    post<{ ok: boolean; tokenReplaced?: boolean; removal?: HostedRemoval }>("/api/settings/discord-bot/choice", { deploymentChoice })
 };

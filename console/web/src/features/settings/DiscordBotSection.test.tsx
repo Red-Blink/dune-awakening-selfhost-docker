@@ -2099,7 +2099,7 @@ describe("DiscordBotSection registration read", () => {
         // The notice stays in every state, and nothing claims a removal, a revoked access or roles.
         const notice = container.querySelector(".settings-hosted-not-verified") as HTMLElement;
         expect(notice.textContent).toMatch(/Not verified end to end\./);
-        expect(notice.textContent).toMatch(isConfirmed ? /confirms only that this server is registered with this console\. This console cannot yet have a disconnect or a revoked access confirmed\./ : /cannot yet confirm to this console/);
+        expect(notice.textContent).toMatch(/only repeats what the hosted bot service answered/);
         expect(container.textContent).not.toMatch(/fully verified|confirmed it removed|roles? (is|are|was|were) confirmed/i);
       });
     }
@@ -2139,7 +2139,7 @@ describe("DiscordBotSection registration read", () => {
     await screen.findByRole("button", { name: "Connect Bot" });
     expect(screen.queryByText(CONFIRMED)).toBeNull();
     expect(container.querySelector(".settings-hosted-status")).toBeNull();
-    expect(container.textContent).toMatch(/cannot yet confirm to this console/);
+    expect(container.textContent).toMatch(/only repeats what the hosted bot service answered/);
   });
 
   it("drops the confirmation when the token was regenerated but the settings could not be read again", async () => {

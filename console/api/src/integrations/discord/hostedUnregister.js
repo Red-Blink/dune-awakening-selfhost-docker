@@ -240,7 +240,7 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
     const result = await change();
     if (removal && begun.saved) removal = updateRemoval(config, removal.id, { local: undefined }) || removal;
     if (!removal) return { result, removal: null };
-    const view = removalView(removal);
+    const view = removalView({ ...removal, local: undefined });
     if (!begun.saved) { delete view.nextTryAt; delete view.until; }
     return { result, removal: view };
   }

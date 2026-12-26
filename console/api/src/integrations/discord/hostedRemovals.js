@@ -134,11 +134,12 @@ export function dropRemovalsOf(config, guildId) {
   }
 }
 
-// What the page may see: no key, no id of the server.
-export function removalView({ id, guildName, trigger, state, reason, bot, createdAt, lastTryAt, nextAt, until }) {
+// What the page may see: no key, no id of the server. unfinished: this console has not
+// made its own change yet, so the bot may still have access.
+export function removalView({ id, guildName, trigger, state, reason, bot, local, createdAt, lastTryAt, nextAt, until }) {
   const time = (value) => new Date(value).toISOString();
   return {
-    id, guildName, trigger, state, ...(reason ? { reason } : {}), ...(bot ? { bot } : {}), requestedAt: time(createdAt),
+    id, guildName, trigger, state, ...(reason ? { reason } : {}), ...(bot ? { bot } : {}), ...(local ? { unfinished: true } : {}), requestedAt: time(createdAt),
     ...(lastTryAt ? { lastTryAt: time(lastTryAt) } : {}), ...(isOpen({ state }) ? { nextTryAt: time(nextAt), until: time(until) } : {})
   };
 }

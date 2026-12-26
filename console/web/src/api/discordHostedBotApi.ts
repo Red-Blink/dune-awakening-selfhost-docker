@@ -28,6 +28,23 @@ export type HostedRoleSync = {
   rolesNotChecked?: boolean;
 };
 
+// A server that was removed, or is still to be removed, at the hosted bot service
+// (hostedRemovals.js). Only `removed` may be shown as confirmed. nextTryAt and until are
+// there while the console tries again by itself.
+export type HostedRemoval = {
+  id: string;
+  guildName: string;
+  trigger: string;
+  state: "pending" | "failed" | "removed" | "local_only" | "expired" | "not_asked";
+  reason?: string;
+  bot?: "left" | "already_absent" | "failed" | "kept";
+  unfinished?: boolean;
+  requestedAt: string;
+  lastTryAt?: string;
+  nextTryAt?: string;
+  until?: string;
+};
+
 const OWNED_GUILDS_SESSION_STORAGE_KEY = "hostedBotOwnedGuilds";
 
 export const discordHostedBotApi = {
@@ -89,6 +106,10 @@ export const discordHostedBotApi = {
   readRegistration: () => api<HostedRegistration>("/api/integrations/discord/hosted-bot/registration"),
   // Sends the saved roles to the hosted bot service again.
   sendRoles: () => post<{ roleSync: HostedRoleSync }>("/api/integrations/discord/hosted-bot/roles/sync", {}),
+  // Asks the service again to remove a server, or stops asking. The second also takes
+  // away the message about a finished removal.
+  retryRemoval: (id: string) => post<{ hostedBotRemovals: HostedRemoval[] }>("/api/integrations/discord/hosted-bot/unregister/retry", { id }),
+  forgetRemoval: (id: string) => post<{ hostedBotRemovals: HostedRemoval[] }>("/api/integrations/discord/hosted-bot/unregister/forget", { id }),
   // Tells the console that an attempt ended without an answer (the Discord
   // window was closed, or the wait ran out), so that it replaces the token
   // the hosted bot service was given and switches off what the hosted setup
