@@ -324,6 +324,7 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
     // The Discord window of an invite has come back after its attempt had ended here.
     // `ref` names the invite; without a confirmation id it was cancelled in Discord.
     inviteReturned(ref, confirmationId) {
+      stamp();
       const removal = readRemovals(config).find((entry) => entry.ref === ref && !entry.guildId && !entry.confirmationId);
       if (!removal) return;
       updateRemoval(config, removal.id, confirmationId ? { confirmationId, nextAt: now() } : null);

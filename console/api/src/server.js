@@ -164,9 +164,8 @@ import { controlKeyRef, pendingInvites, pendingTokenHash } from "./integrations/
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
 import { readHostedConnection, tokenHash } from "./integrations/discord/hostedConnection.js";
-import { savedDiscordSettingsUnreadable } from "./integrations/discord/managedEnv.js";
 import { createHostedUnregister, INVITE_POLL_MS, inviteOutcome } from "./integrations/discord/hostedUnregister.js";
-import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
+import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings, savedDiscordSettingsUnreadable } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
 setHostRoots([config.repoRoot, config.generatedDir, config.secretsDir, config.staticDir, config.duneScript, config.spiceLocationsFile]);
@@ -3833,7 +3832,8 @@ async function handleApi(req, res) {
       await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId);
     } else if (!ok) await dropHostedControlKey(config, controlKeyRef("state", state));
     // The wait for the owner's confirmation starts here.
-    if (ok) { watchHostedBotAttempt(); watchHostedInvites(); }
+    if (ok) watchHostedInvites();
+    if (ok) watchHostedBotAttempt();
     else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), hostedAttemptTokens.get(controlKeyRef("state", state)));
     return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }), inlineScriptHeaders(AUTO_INVITE_COMPLETE_SCRIPT));
   }
