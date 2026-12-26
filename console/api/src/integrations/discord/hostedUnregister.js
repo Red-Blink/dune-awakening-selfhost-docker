@@ -38,6 +38,15 @@ const GONE = new Set(["revoked", "already_absent"]);
 const BOT_RESULTS = new Set(["left", "already_absent", "failed", "kept"]);
 // The invite is over and nobody can confirm it any more.
 const INVITE_ENDED = new Set(["denied", "owner_changed", "timed_out", "failed", "expired"]);
+// What the service says about an invite, `heardAt` being when it last said "pending":
+// "confirmed", "pending", "ended", or "unknown" when it no longer knows and may have
+// completed it. One that still waited a moment ago has run out or was replaced by a newer
+// one; otherwise the owner may have confirmed it since.
+export function inviteOutcome(status, heardAt, now) {
+  if (INVITE_ENDED.has(status)) return "ended";
+  if (status === "not_found") return Math.abs(now - heardAt) < INVITE_REMEMBERED_MS ? "ended" : "unknown";
+  return status === "confirmed" ? "confirmed" : "pending";
+}
 
 // The local change for each trigger, also used to finish one that was interrupted.
 const LOCAL = {
@@ -129,11 +138,8 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
       if (!response.ok || !status) return { state: "pending" };
       if (status === "confirmed" && GUILD_ID.test(String(json.guildId || ""))) return { guildId: String(json.guildId), guildName: String(json.guildName || "").slice(0, 100) };
       if (status === "pending") return { state: "pending", heardAt: now() };
-      if (INVITE_ENDED.has(status)) return null;
-      // Not known there. It ran out if it was still waiting a moment ago; otherwise the
-      // owner may have confirmed it since, or the service was restarted.
-      if (status === "not_found") return Math.abs(now() - heardAt) < INVITE_REMEMBERED_MS ? null : { state: "unknown" };
-      return { state: "pending" };
+      const outcome = inviteOutcome(status, heardAt, now());
+      return outcome === "ended" ? null : { state: outcome === "unknown" ? "unknown" : "pending" };
     } catch {
       return { state: "pending" };
     }
@@ -212,6 +218,8 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
   // Tries what `isDue` accepts, one after the other. Never rejects.
   function trySome(isDue, source, req) {
     const work = (sweep || Promise.resolve()).then(async () => {
+      // Which server is connected cannot be told now.
+      if (savedDiscordSettingsUnreadable()) return;
       for (const { id } of unfinished().filter(isDue)) {
         const removal = readRemovals(config).find((entry) => entry.id === id);
         if (!removal || ending) continue; // a change by the owner goes first

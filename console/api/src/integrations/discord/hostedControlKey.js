@@ -139,7 +139,7 @@ export function renamePendingControlKey(config, from, to, confirmationId) {
 // The invites that went out with the token in force and wait for the owner.
 export function pendingInvites(config) {
   const current = tokenHash(readDiscordBotApiToken(config));
-  return readPending(config).filter((entry) => entry.confirmationId && entry.tokenHash === current).map(({ ref, confirmationId }) => ({ ref, confirmationId }));
+  return readPending(config).filter((entry) => entry.confirmationId && entry.tokenHash === current).map(({ ref, confirmationId, heardAt = 0 }) => ({ ref, confirmationId, heardAt }));
 }
 
 export function pendingInviteHeard(config, ref, heardAt) {
@@ -156,6 +156,10 @@ export function dropPendingControlKey(config, dropped) {
   const entries = readPending(config);
   if (entries.some(({ ref }) => ref === dropped)) replacePending(config, entries.filter(({ ref }) => ref !== dropped));
 }
+
+// Whether this registration was recorded before, for the server that is connected or for an
+// earlier one.
+export const controlKeySettled = (config, ref) => connectedGuildId(config) !== "" && readActive(config)?.settled.includes(ref) === true;
 
 // A connection was recorded. `ref` names the key that its registration carried.
 // Without one, the key of an earlier registration is no longer valid either.

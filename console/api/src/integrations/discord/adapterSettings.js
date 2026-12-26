@@ -4,10 +4,10 @@ import { dirname, resolve } from "node:path";
 import { discordAdapterEnabled, discordRoleMappingFromEnv } from "./adapter.js";
 import { readDiscordBotApiToken } from "./routes.js";
 import { updateEnvFileValues } from "../../services/envFile.js";
-import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
+import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings, savedDiscordSettingsUnreadable } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
 import { hostedControlConfigured } from "./hostedControlClient.js";
-import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, mintControlKey, pendingInviteHeard, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeySettled, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, mintControlKey, pendingInviteHeard, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
 import { readHostedConnection, tokenHash } from "./hostedConnection.js";
 import { addRemoval, dropRemovalsOf, newRemoval, readRemovals, removalViews } from "./hostedRemovals.js";
 
@@ -128,6 +128,8 @@ function fileAttempts(config, keys) {
 // still, when a server is connected with it. The service may yet complete them.
 export function endHostedInvites(config, ref) {
   return withStateLock(() => {
+    // Which server is connected cannot be told now, so neither can whose keys these are.
+    if (savedDiscordSettingsUnreadable()) return;
     for (const key of controlKeysToEnd(config, connectedGuildId(config)).others) {
       if ((!ref || key.ref === ref) && fileAttempts(config, [key])) dropPendingKeys(config, [key]);
     }
@@ -261,6 +263,8 @@ async function persistConnectedGuildNow(config, { guildId, guildName, controlKey
     const token = readDiscordBotApiToken(config);
     if (!token || !discordAdapterEnabled(config) || !readHostedConnection(token).shared || tokenHash(token) !== sharedWith) return { ok: false, reason: "token_replaced" };
   }
+  // A poll that repeats an earlier confirmation; another server may be connected since.
+  if (controlKeyRef && controlKeySettled(config, controlKeyRef)) return { ok: true, controlKey: "kept" };
   const before = currentConnection(config);
   await saveSettings(config, {
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: safeGuildId,

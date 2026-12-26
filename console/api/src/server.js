@@ -163,9 +163,9 @@ import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEna
 import { controlKeyRef, pendingInvites, pendingTokenHash } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
-import { tokenHash } from "./integrations/discord/hostedConnection.js";
+import { readHostedConnection, tokenHash } from "./integrations/discord/hostedConnection.js";
 import { savedDiscordSettingsUnreadable } from "./integrations/discord/managedEnv.js";
-import { createHostedUnregister, INVITE_POLL_MS } from "./integrations/discord/hostedUnregister.js";
+import { createHostedUnregister, INVITE_POLL_MS, inviteOutcome } from "./integrations/discord/hostedUnregister.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -3768,6 +3768,7 @@ async function handleApi(req, res) {
       hostedUnregister.inviteReturned(controlKeyRef("state", mentatState), "");
       await dropHostedControlKey(config, controlKeyRef("state", mentatState));
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "token_replaced" });
+      await undoSetup();
       return json(res, 409, { error: HOSTED_BOT_TOKEN_CHANGED_MESSAGE });
     }
     // The end of an earlier attempt may have stopped the time of this one.
@@ -3952,8 +3953,10 @@ async function handleApi(req, res) {
     // console has not polled yet (the grace after the popup closes, a throttled tab). Ask
     // the hosted service first, with the confirmation id this browser was given, and never
     // replace a token that a confirmed connection is using.
+    let stillWaiting = false;
     if (confirmationId && hostedConfirmationStatusConfigured(config)) {
       const hosted = await readHostedConfirmationStatus(confirmationId);
+      stillWaiting = hosted.status === "pending";
       if (!hosted.reachable) {
         // Unknown is not "not confirmed": leave everything as it is. The console's own time
         // limit ends a dead attempt, and the page says so.
@@ -3979,6 +3982,9 @@ async function handleApi(req, res) {
     }
     const attempt = inDiscord ? controlKeyRef("state", stateCookie) : controlKeyRef("confirmation", confirmationId);
     const sharedWith = inDiscord ? hostedAttemptTokens.get(attempt) : attemptTokenHash(confirmationId);
+    // Abandoned while the service said that it still waits: a replaced invite is then not
+    // taken for one that may have been confirmed.
+    if (stillWaiting) await hostedInviteHeard(config, attempt);
     // With a server connected the token stays, but this attempt is over all the same.
     await endHostedInvites(config, attempt);
     const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req, sharedWith);
@@ -11272,6 +11278,8 @@ async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
   if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
+  // Every other attempt sent the same token.
+  if (result.tokenReplaced) hostedBotAutoInvitePendingStates.clear();
   // The service may still complete it.
   hostedBotAttemptOver();
   return result;
@@ -11353,7 +11361,9 @@ function watchHostedBotAttempt(delayMs = HOSTED_BOT_ATTEMPT_TTL_MS) {
 
 // One attempt is over. Removals that waited for it go on, unless another is open.
 function hostedBotAttemptOver() {
-  if (!hostedBotAutoInvitePendingStates.open() && !pendingInvites(config).length) stopHostedBotAttemptTimer();
+  // Shared and nothing connected: an attempt without a control key may still be waiting.
+  const { shared, guildId } = readHostedConnection(readDiscordAdapterTokenForHostedBot(config));
+  if (!(shared && !guildId) && !hostedBotAutoInvitePendingStates.open() && !pendingInvites(config).length) stopHostedBotAttemptTimer();
   hostedUnregister.arm();
 }
 
@@ -11375,10 +11385,17 @@ function watchHostedInvites() {
 
 async function askForHostedInvites() {
   if (!hostedConfirmationStatusConfigured(config)) return;
-  for (const { ref, confirmationId } of pendingInvites(config)) {
+  for (const { ref, confirmationId, heardAt } of pendingInvites(config)) {
     try {
       const { reachable, status, guildId, guildName } = await readHostedConfirmationStatus(confirmationId);
       if (reachable && status === "pending") await hostedInviteHeard(config, ref);
+      if (reachable && inviteOutcome(status, heardAt, Date.now()) === "ended") {
+        const sharedWith = attemptTokenHash(confirmationId);
+        await dropHostedControlKey(config, ref);
+        // A newer attempt with the same token goes on: only the last one ends the token.
+        if (pendingInvites(config).length || hostedBotAutoInvitePendingStates.open() || hostedBotAutoInviteStartInFlight) continue;
+        await revokeAfterUnconfirmedAttempt(null, sharedWith);
+      }
       if (!reachable || status !== "confirmed" || !DISCORD_SNOWFLAKE_RE.test(guildId) || hostedUnregister.busy()) continue;
       const recorded = await confirmHostedBotConnection(config, { guildId, guildName, controlKeyRef: ref, sharedWith: attemptTokenHash(confirmationId, guildId) });
       if (recorded.reason === "token_replaced") hostedUnregister.kick({ confirmationId });
@@ -11395,7 +11412,14 @@ async function askForHostedInvites() {
 
 async function endUnconfirmedHostedBotAttempt() {
   // Before the token goes: the owner may have confirmed since it was last asked.
-  if (hostedBotAttemptTimer !== null) await askForHostedInvites();
+  const timer = hostedBotAttemptTimer;
+  if (timer !== null) await askForHostedInvites();
+  // It was settled, or a new attempt has started meanwhile, with a time of its own.
+  if (hostedBotAttemptTimer !== timer) return;
+  if (hostedBotAutoInviteStartInFlight) {
+    watchHostedBotAttempt(HOSTED_BOT_ATTEMPT_RETRY_MS);
+    return;
+  }
   try {
     await revokeAfterUnconfirmedAttempt(null);
     // Those that a connected server keeps the token of.
