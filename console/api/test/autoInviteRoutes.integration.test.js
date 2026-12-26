@@ -1038,7 +1038,7 @@ test("a completion request with an unknown state leaves the token alone", async 
 
 for (const [status, expected] of [["denied", 401], ["owner_changed", 401], ["timed_out", 401], ["pending", LIVE_UNCONNECTED], ["not_found", LIVE_UNCONNECTED]]) {
   test(`a confirmation status of ${status} ${expected === 401 ? "refuses" : "keeps"} the shared token`, async () => {
-    await withSharedToken(`status-${status}`, { confirmation: { status } }, async ({ port, call, token }) => {
+    await withSharedToken(`status-${status}`, { returned: true, confirmation: { status } }, async ({ port, call, token }) => {
       const poll = await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
       assert.equal(poll.status, 200);
       assert.equal(await tokenStatus(port, token), expected);
@@ -1132,7 +1132,7 @@ test("an attempt that ends without a connection leaves an adapter with mapped ro
 
 for (const status of ["denied", "owner_changed", "timed_out", "failed", "expired"]) {
   test(`a confirmation status of ${status} switches off the adapter that the setup had enabled`, async () => {
-    await withSharedToken(`status-undo-${status}`, { roles: false, confirmation: { status } }, async (ctx) => {
+    await withSharedToken(`status-undo-${status}`, { returned: true, roles: false, confirmation: { status } }, async (ctx) => {
       const poll = await ctx.call(...confirmationPoll);
       assert.equal(poll.status, 200);
       assert.equal((await poll.json()).status, status);
@@ -1247,7 +1247,7 @@ test("abandoning while the hosted service cannot say changes nothing", async () 
 });
 
 test("abandoning while the hosted service says the attempt is still pending ends it", async () => {
-  await withSharedToken("abandon-hosted-pending", { roles: false }, async (ctx) => {
+  await withSharedToken("abandon-hosted-pending", { returned: true, roles: false }, async (ctx) => {
     const res = await ctx.call(abandonRoute, withConfirmationCookie);
     assert.deepEqual(await res.json(), { ok: true, tokenReplaced: true, disabled: true });
     assert.equal(ctx.statusService.hits(), 1);
