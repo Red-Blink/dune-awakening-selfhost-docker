@@ -3806,7 +3806,7 @@ async function handleApi(req, res) {
     } else if (!ok) await dropHostedControlKey(config, controlKeyRef("state", state));
     // The wait for the owner's confirmation starts here.
     if (ok) watchHostedBotAttempt();
-    else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
+    else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), hostedAttemptTokens.get(controlKeyRef("state", state)));
     return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }), inlineScriptHeaders(AUTO_INVITE_COMPLETE_SCRIPT));
   }
 
@@ -3885,8 +3885,9 @@ async function handleApi(req, res) {
     // "pending" and "not_found" (also the default for an unreadable answer) do
     // not say the attempt is over.
     if (HOSTED_BOT_ENDED_UNCONFIRMED.has(status)) {
+      const sharedWith = attemptTokenHash(confirmationId);
       await dropHostedControlKey(config, controlKeyRef("confirmation", confirmationId));
-      await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"));
+      await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), sharedWith);
     }
     return json(res, 200, { status, guildName: status === "confirmed" ? String(statusBody?.guildName || "") : undefined });
   }
@@ -3945,7 +3946,7 @@ async function handleApi(req, res) {
         hostedUnregister.kick({ confirmationId });
       }
     }
-    const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req);
+    const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req, attemptTokenHash(confirmationId));
     // The attempt is over: a Discord window that returns later must not complete it.
     if (stateCookie) hostedBotAutoInvitePendingStates.consume(stateCookie, stateCookie);
     res.setHeader("Set-Cookie", [clearAutoInviteConfirmationIdCookie(config.secureCookies), clearAutoInviteStateCookie(config.secureCookies)]);
@@ -11228,8 +11229,9 @@ async function readHostedConfirmationStatus(confirmationId) {
   }
 }
 
-async function revokeAfterUnconfirmedAttempt(req) {
-  const result = await revokeUnconfirmedHostedBotToken(config);
+// sharedWith: what the attempt sent, when that is known (attemptTokenHash).
+async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
+  const result = await revokeUnconfirmedHostedBotToken(config, sharedWith);
   if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });

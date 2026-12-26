@@ -322,10 +322,14 @@ export function markHostedBotTokenShared(config, token) {
 // at step 1 instead of showing a bot that is enabled but connected to nothing.
 // An adapter with roles mapped stays enabled: the operator set that up.
 // Returns { tokenReplaced, disabled }.
-export function revokeUnconfirmedHostedBotToken(config) {
+//
+// sharedWith is the hash of the token that the ended attempt sent, when it is known: the
+// token of a newer attempt is then left alone.
+export function revokeUnconfirmedHostedBotToken(config, sharedWith) {
   return withStateLock(async () => {
-    const { shared, guildId } = currentConnection(config);
-    if (!shared || guildId) return { tokenReplaced: false, disabled: false };
+    const token = readDiscordBotApiToken(config);
+    const { shared, guildId } = readHostedConnection(token);
+    if (!shared || guildId || (sharedWith && sharedWith !== tokenHash(token))) return { tokenReplaced: false, disabled: false };
     await regenerateTokenNow(config);
     const disabled = enabledOnlyByHostedSetup(config);
     if (disabled) await disableAdapterNow(config);

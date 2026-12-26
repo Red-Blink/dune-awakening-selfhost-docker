@@ -740,7 +740,7 @@ test("GET .../auto-invite/confirmation-status forwards confirmationId to mentat-
 // connection succeeded, and persisting it the same way the manual
 // registration flow's own /register route does.
 test("GET .../auto-invite/confirmation-status persists the connected guild via persistHostedBotConnectedGuild when mentat-link reports confirmed", async () => {
-  await withSharedToken("persist", { confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ call }) => {
+  await withSharedToken("persist", { returned: true, confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ call }) => {
     const res = await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
     assert.equal(res.status, 200);
     const body = await res.json();
@@ -946,13 +946,18 @@ test("a second .../auto-invite/start is refused while one is still waiting for t
 // ─── The adapter token sent to the hosted service stops working when a
 // connection ends without being confirmed, or when the console leaves it. ───
 
+// 200: a connected server is served. LIVE_UNCONNECTED: the token is in force, but no
+// server is connected, so every request is refused. 401: the token was replaced.
+const LIVE_UNCONNECTED = 403;
 async function tokenStatus(port, token) {
   return (await fetch(`http://127.0.0.1:${port}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${token}` } })).status;
 }
 
+const completeAttempt = (call) => call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=true&confirmationId=abc123", { extraCookie: "auto_invite_state=token-state-value" });
+
 // roles: false leaves no role mapped, which is how the wizard's first step leaves
 // the adapter: an attempt that ends then switches it off again.
-async function withSharedToken(label, { confirmation = { status: "pending" }, confirmationHttpStatus = 200, nodeArgs = [], roles = true, operatorEnabled = false } = {}, check) {
+async function withSharedToken(label, { confirmation = { status: "pending" }, confirmationHttpStatus = 200, nodeArgs = [], roles = true, operatorEnabled = false, returned = false } = {}, check) {
   const port = await getFreePort();
   const startPort = await getFreePort();
   const statusPort = await getFreePort();
@@ -984,7 +989,9 @@ async function withSharedToken(label, { confirmation = { status: "pending" }, co
     const start = await call("/api/integrations/discord/hosted-bot/auto-invite/start", { body: { consoleUrl: "https://console.example.test" } });
     assert.equal(start.status, 200);
     const token = startService.requests()[0].adapterToken;
-    assert.equal(await tokenStatus(port, token), 200, "sanity check: the shared token works while the attempt is open");
+    assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED, "sanity check: the shared token is in force while the attempt is open");
+    // The Discord window returns: the owner can now confirm.
+    if (returned) assert.equal((await completeAttempt(call)).status, 200);
     await check({ port, tempDir, call, token, restart, statusService });
   } finally {
     await stopProcess(console_.child);
@@ -1025,11 +1032,11 @@ test("a completion request with an unknown state leaves the token alone", async 
   await withSharedToken("complete-unknown", {}, async ({ port, call, token }) => {
     const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=unknown&ok=false", { extraCookie: "auto_invite_state=unknown" });
     assert.equal(complete.status, 400);
-    assert.equal(await tokenStatus(port, token), 200);
+    assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED);
   });
 });
 
-for (const [status, expected] of [["denied", 401], ["owner_changed", 401], ["timed_out", 401], ["pending", 200], ["not_found", 200]]) {
+for (const [status, expected] of [["denied", 401], ["owner_changed", 401], ["timed_out", 401], ["pending", LIVE_UNCONNECTED], ["not_found", LIVE_UNCONNECTED]]) {
   test(`a confirmation status of ${status} ${expected === 401 ? "refuses" : "keeps"} the shared token`, async () => {
     await withSharedToken(`status-${status}`, { confirmation: { status } }, async ({ port, call, token }) => {
       const poll = await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
@@ -1040,9 +1047,10 @@ for (const [status, expected] of [["denied", 401], ["owner_changed", 401], ["tim
 }
 
 test("a confirmed connection keeps its token, also when a later attempt is reported as denied", async () => {
-  await withSharedToken("confirmed", { confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ port, call, token }) => {
+  await withSharedToken("confirmed", { returned: true, confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ port, call, token }) => {
     await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
     assert.equal(await tokenStatus(port, token), 200);
+    assert.equal((await call("/api/integrations/discord/hosted-bot/auto-invite/start", { body: { consoleUrl: "https://console.example.test" } })).status, 200);
     await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=false&reason=denied", { extraCookie: "auto_invite_state=token-state-value" });
     assert.equal(await tokenStatus(port, token), 200);
   });
@@ -1174,7 +1182,7 @@ test("the abandon route refuses a caller that holds no attempt cookie and change
       assert.equal(res.status, 409);
       assert.match((await res.json()).error, /this browser/);
     }
-    assert.equal(await tokenStatus(port, token), 200, "the other operator's shared token keeps working");
+    assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED, "the other operator's shared token keeps working");
     assert.equal((await (await call("/api/settings/discord-bot")).json()).enabled, true);
     assert.deepEqual(replacementAudits(tempDir), []);
     const row = auditRows(tempDir).filter((entry) => entry.action === "hosted-bot.auto-invite.abandon").at(-1);
@@ -1189,7 +1197,7 @@ for (const [label, confirmation] of [["no guild id", { status: "confirmed" }], [
       const res = await call(abandonRoute, withConfirmationCookie);
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false, unverified: true });
-      assert.equal(await tokenStatus(port, token), 200, "a connection that may be real keeps its token");
+      assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED, "a connection that may be real keeps its token");
       const settings = await (await call("/api/settings/discord-bot")).json();
       assert.equal(settings.enabled, true);
       assert.ok(!settings.hostedBotConnectedGuildId, "nothing was recorded as the connected server");
@@ -1199,7 +1207,7 @@ for (const [label, confirmation] of [["no guild id", { status: "confirmed" }], [
 }
 
 test("reporting an abandoned attempt leaves a confirmed connection and its token alone", async () => {
-  await withSharedToken("abandon-confirmed", { roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir }) => {
+  await withSharedToken("abandon-confirmed", { returned: true, roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir }) => {
     await call(...confirmationPoll);
     const res = await call(abandonRoute, withConfirmationCookie);
     assert.equal(res.status, 200);
@@ -1213,7 +1221,7 @@ test("reporting an abandoned attempt leaves a confirmed connection and its token
 });
 
 test("abandoning while the hosted service already has the owner's confirmation records the connection and replaces nothing", async () => {
-  await withSharedToken("abandon-hosted-confirmed", { roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir, statusService }) => {
+  await withSharedToken("abandon-hosted-confirmed", { returned: true, roles: false, confirmation: confirmedGuild }, async ({ port, call, token, tempDir, statusService }) => {
     // The page gave up (grace after the popup closed) before the console ever polled.
     const res = await call(abandonRoute, withConfirmationCookie);
     assert.equal(res.status, 200);
@@ -1232,7 +1240,7 @@ test("abandoning while the hosted service cannot say changes nothing", async () 
     const res = await call(abandonRoute, withConfirmationCookie);
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true, tokenReplaced: false, disabled: false, unverified: true });
-    assert.equal(await tokenStatus(port, token), 200);
+    assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED);
     assert.equal((await (await call("/api/settings/discord-bot")).json()).enabled, true);
     assert.deepEqual(replacementAudits(tempDir), []);
   });
@@ -1263,7 +1271,7 @@ test("the abandon route needs a real session", async () => {
   await withSharedToken("abandon-anonymous", {}, async ({ port, token }) => {
     const res = await fetch(`http://127.0.0.1:${port}${abandonRoute}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     assert.equal(res.status, 401);
-    assert.equal(await tokenStatus(port, token), 200, "an anonymous caller must not end the attempt");
+    assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED, "an anonymous caller must not end the attempt");
   });
 });
 
@@ -1300,13 +1308,13 @@ test("an attempt left waiting for the owner's confirmation also ends when its ti
   await withSharedToken("waiting", { nodeArgs: shortAttemptWindow }, async ({ port, call, token }) => {
     const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=true&confirmationId=abc123", { extraCookie: "auto_invite_state=token-state-value" });
     assert.equal(complete.status, 200);
-    assert.equal(await tokenStatus(port, token), 200, "the token keeps working while the owner can still confirm");
+    assert.equal(await tokenStatus(port, token), LIVE_UNCONNECTED, "the token stays in force while the owner can still confirm");
     assert.equal(await waitForRefusal(port, token), true);
   });
 });
 
 test("a connection confirmed in time keeps its token after the attempt window", async () => {
-  await withSharedToken("in-time", { confirmation: confirmedGuild, nodeArgs: shortAttemptWindow }, async ({ port, call, token }) => {
+  await withSharedToken("in-time", { returned: true, confirmation: confirmedGuild, nodeArgs: shortAttemptWindow }, async ({ port, call, token }) => {
     await call(...confirmationPoll);
     await pause(ATTEMPT_WINDOW_MS + 1000);
     assert.equal(await tokenStatus(port, token), 200);
@@ -1324,7 +1332,7 @@ test("restarting the console during an attempt stops the token it sent", async (
 });
 
 test("a confirmed hosted connection is unchanged by a restart", async () => {
-  await withSharedToken("restart-confirmed", { confirmation: confirmedGuild }, async ({ port, tempDir, call, token, restart }) => {
+  await withSharedToken("restart-confirmed", { returned: true, confirmation: confirmedGuild }, async ({ port, tempDir, call, token, restart }) => {
     await call(...confirmationPoll);
     const saved = readFileSync(adapterTokenPath(tempDir), "utf8");
     await restart();
@@ -1333,12 +1341,22 @@ test("a confirmed hosted connection is unchanged by a restart", async () => {
     const settings = await (await call("/api/settings/discord-bot")).json();
     assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
     assert.equal(settings.hostedBotConnectedGuildName, "Fleetyard");
+    // A page that still polls hears the same as before the restart.
+    assert.equal((await (await call(...confirmationPoll)).json()).status, "confirmed");
     assert.deepEqual(replacementAudits(tempDir), []);
   });
 });
 
+test("a confirmation for an attempt this console did not start records no connection", async () => {
+  await withSharedToken("unknown-attempt", { confirmation: confirmedGuild }, async ({ call }) => {
+    const poll = await call(...confirmationPoll);
+    assert.deepEqual(await poll.json(), { status: "timed_out" });
+    assert.equal((await (await call("/api/settings/discord-bot")).json()).hostedBotConnectedGuildId, null);
+  });
+});
+
 test("a confirmation that arrives after the token was replaced records no connection", async () => {
-  await withSharedToken("late-confirmation", { confirmation: confirmedGuild }, async ({ call, restart }) => {
+  await withSharedToken("late-confirmation", { returned: true, confirmation: confirmedGuild }, async ({ call, restart }) => {
     await restart();
     const poll = await call(...confirmationPoll);
     assert.equal(poll.status, 200);

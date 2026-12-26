@@ -221,7 +221,7 @@ test("retries follow the schedule, survive a restart, and end after the window w
     const waits = [];
     for (let index = 0; index < 6; index += 1) { waits.push(dueInSeconds()); await later(dueInSeconds()); }
     assert.deepEqual(waits, [MINUTE, 5 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR, 6 * HOUR]);
-    create().start();
+    await create().start();
     assert.ok(armed(), "a restart goes on with it");
     while (armed()) await later(dueInSeconds());
     assert.ok(clock.ms - startedAt >= REMOVAL_RETRY_WINDOW_MS && clock.ms - startedAt < REMOVAL_RETRY_WINDOW_MS + 6 * HOUR * 1000);
@@ -238,7 +238,7 @@ test("a clock that was wrong does not hold a removal back for longer than one wa
     service.fault("unregister", "drop", { times: 2 });
     await hosted.end({ trigger: "disable" });
     clock.ms -= 400 * DAY * 1000;
-    create().start();
+    await create().start();
     assert.ok(dueInSeconds() <= 6 * HOUR);
   });
 });

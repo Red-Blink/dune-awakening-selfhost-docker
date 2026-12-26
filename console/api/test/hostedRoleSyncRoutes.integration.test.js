@@ -115,8 +115,9 @@ test("with no control address, or on a self-hosted bot, Save Roles answers as be
   await withHostedConsole({}, async ({ service, call, register }) => {
     await register();
     const sent = service.requestsTo("roles").length;
-    const left = (await call(SAVE, { body: { playerRoleIds: MODERATOR, deploymentChoice: "self-hosted" } })).json();
+    const { removal, ...left } = (await call(SAVE, { body: { playerRoleIds: MODERATOR, deploymentChoice: "self-hosted" } })).json();
     assert.deepEqual(left, { ok: true, tokenReplaced: true });
+    assert.equal(removal.state, "removed");
     assert.equal(service.requestsTo("roles").length, sent);
   });
 });

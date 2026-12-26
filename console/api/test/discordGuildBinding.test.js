@@ -164,14 +164,14 @@ test("not hosted: any server id is served, even with a server left over from an 
   assert.deepEqual(mismatchRows(), []);
 });
 
-test("hosted chosen but the token never shared and nothing connected: the operator's own bot keeps working", async () => {
+test("hosted chosen but the token never shared and nothing connected: refused, since a token entered by hand at the service looks the same", async () => {
   const token = await enable("self-hosted");
   await setDeploymentChoice(config, "hosted");
-  assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200);
+  assertRefused(await call(token, { actor: actor(GUILD_B) }));
+  assert.equal(mismatchRows()[0].detail.reason, "no_connected_guild");
 });
 
-// The switch stores the choice first and replaces the token last. If that last step
-// fails, the hosted service still holds a live token.
+// If the token cannot be replaced, the hosted service still holds a live one.
 test("a switch to self-hosted that fails before the token is replaced keeps the shared token bound", async () => {
   const token = await connectHosted();
   process.env.DUNE_DISCORD_ADAPTER_TOKEN = token;
@@ -179,7 +179,7 @@ test("a switch to self-hosted that fails before the token is replaced keeps the 
   rmSync(secrets, { recursive: true });
   writeFileSync(secrets, "in the way");
   await assert.rejects(setDeploymentChoice(config, "self-hosted"));
-  assert.equal(process.env[CHOICE], "self-hosted");
+  assert.equal(process.env[CHOICE], "hosted", "the choice changes with the token");
   assertRefused(await call(token, { actor: actor(GUILD_B) }));
   assert.equal((await call(token, { actor: actor(GUILD_A) })).status, 200);
   rmSync(secrets);
@@ -195,15 +195,17 @@ test("a restart keeps the binding: it is read back from .env", async () => {
   assertRefused(await call(token, { actor: actor(GUILD_B) }));
 });
 
-test("rotated: the shared token is dead, and the new one belongs to the operator until it is shared", async () => {
+test("rotated: the shared token is dead, and the new one is refused until a server is connected with it", async () => {
   const oldToken = await connectHosted();
   const { token } = await regenerateDiscordBotToken(config);
   const old = await call(oldToken, { actor: actor(GUILD_A) });
   assert.equal(old.status, 401);
   assert.equal(old.body.code, "invalid_bot_token");
-  assert.equal((await call(token, { actor: actor(GUILD_B) })).status, 200);
+  assertRefused(await call(token, { actor: actor(GUILD_B) }));
   await markHostedBotTokenShared(config);
   assertRefused(await call(token, { actor: actor(GUILD_A) }));
+  await persistHostedBotConnectedGuild(config, { guildId: GUILD_A, guildName: "Server" });
+  assert.equal((await call(token, { actor: actor(GUILD_A) })).status, 200);
 });
 
 test("disconnected: disable answers 404 and switching to self-hosted kills the shared token", async () => {

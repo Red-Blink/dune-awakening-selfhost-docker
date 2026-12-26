@@ -9,7 +9,7 @@ import test from "node:test";
 import { DISCORD_ADAPTER_ROUTES, DISCORD_LIVE_ADAPTER_ROUTES } from "../src/integrations/discord/adapter.js";
 import {
   confirmHostedBotConnection, disableDiscordBotAdapter, enableDiscordBotAdapter, markHostedBotTokenShared, persistHostedBotConnectedGuild,
-  readDiscordBotSettingsState, regenerateDiscordBotToken, reloadDiscordBotSettings, setDeploymentChoice, updateDiscordBotRoleIds
+  readDiscordBotSettingsState, regenerateDiscordBotToken, reloadDiscordBotSettings, revokeUnconfirmedHostedBotToken, setDeploymentChoice, updateDiscordBotRoleIds
 } from "../src/integrations/discord/adapterSettings.js";
 import { guildMismatchAuditLimiter } from "../src/integrations/discord/guildBinding.js";
 import { loadSavedDiscordSettings } from "../src/integrations/discord/managedEnv.js";
@@ -128,6 +128,16 @@ test("a late confirmation is matched to the token its own attempt sent, not to a
   assert.equal((await confirmHostedBotConnection(config, { guildId: GUILD_A, guildName: "x", sharedWith: second })).ok, true);
 });
 
+test("the end of an old attempt leaves the token of a newer one alone", async () => {
+  await enable();
+  const first = await markHostedBotTokenShared(config);
+  const { token } = await regenerateDiscordBotToken(config);
+  const second = await markHostedBotTokenShared(config);
+  assert.deepEqual(await revokeUnconfirmedHostedBotToken(config, first), { tokenReplaced: false, disabled: false });
+  assert.equal(readDiscordBotApiToken(config), token);
+  assert.equal((await revokeUnconfirmedHostedBotToken(config, second)).tokenReplaced, true);
+});
+
 test("only the token that is sent can be marked as shared", async () => {
   const token = await enable();
   await regenerateDiscordBotToken(config);
@@ -201,7 +211,7 @@ test("saved settings that exist but cannot be read at start-up close the adapter
   try { loadSavedDiscordSettings(config.repoRoot); } finally { console.warn = warn; }
   assert.deepEqual(Object.keys(process.env).filter(isDiscordKey).sort(), Object.keys(container).filter(isDiscordKey).sort());
   for (const [path, method] of [[DISCORD_ADAPTER_ROUTES.STATUS, "POST"], [DISCORD_ADAPTER_ROUTES.HEALTH, "GET"]]) {
-    assert.deepEqual(await call(token, GUILD_B, { path, method }), { status: 503, code: "settings_unreadable" });
+    assert.deepEqual(await call(token, GUILD_B, { path, method }), { status: 503, code: "adapter_error" });
   }
   rmSync(join(config.repoRoot, ".env"), { recursive: true });
   writeFileSync(join(config.repoRoot, ".env"), env);
