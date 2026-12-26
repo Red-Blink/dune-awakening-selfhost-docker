@@ -400,6 +400,21 @@ test("a read that was overtaken by a save does not report drift", async () => {
   });
 });
 
+test("a read that was overtaken by a check without a result does not repeat an old state", async () => {
+  await withSync(async ({ service, sync, connect, save, later }) => {
+    await connect();
+    await save({ player: [PLAYER] });
+    service.fault("roles", "timeout", { times: 2 });
+    await sync.push("save");
+    service.fault("registration", "answer", { delayMs: 400, answer: { status: 404, body: "Not Found" } });
+    const reading = sync.readRegistration();
+    while (!service.requestsTo("registration").length) await new Promise((resolve) => setTimeout(resolve, 5));
+    service.fault("capabilities", "drop", { times: 2 });
+    await later(241);
+    assert.notEqual((await reading).roleSync.state, "pending");
+  });
+});
+
 test("an answer about a connection that ended meanwhile is not used", async () => {
   await withSync(async ({ service, config, sync, connect, save }) => {
     await connect();

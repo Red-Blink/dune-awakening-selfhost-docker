@@ -84,7 +84,7 @@ export function createHostedRoleSync(config, {
   let busy = false;
   let round = 0;        // changes when a request to the service starts and ends
   let timer = null;
-  let last = null;      // { guildId, hash, result, details } of the newest attempt or check
+  let last = null;      // { guildId, hash, result, details, round } of the newest attempt or check that has a result
   // The open check: { guildId, until, nextAt, rechecks }. Until `until` a request
   // without an answer may still be accepted; at `nextAt` this console looks again.
   let open = load();
@@ -172,7 +172,7 @@ export function createHostedRoleSync(config, {
     const mapping = savedMapping();
     const hash = roleMappingHash(mapping);
     const note = (result, { control, details = {} } = {}) => {
-      last = { guildId, hash, result, details };
+      last = { guildId, hash, result, details, round };
       return { result, control };
     };
     const problem = mappingProblem(mapping, guildId);
@@ -223,7 +223,7 @@ export function createHostedRoleSync(config, {
       setOpen(null);
       if (read.roleMappingHash === hash) {
         const result = { ...syncedResult(guildId, hash, mapping), checkedAt: read.checkedAt };
-        last = { guildId, hash, result, details: last?.hash === hash ? last.details : {} };
+        last = { guildId, hash, result, details: last?.hash === hash ? last.details : {}, round };
         return report("recheck", { result, control: read.keyState });
       }
       const sent = await send();
@@ -274,7 +274,7 @@ export function createHostedRoleSync(config, {
       const started = round;
       const { takesRoles, ...read } = await shareHostedRegistrationRead(config, started, { now, client: { now, ...client }, overallMs });
       // Roles were sent meanwhile, so the hash that was read may be the one before.
-      const overtaken = round !== started && !busy && last?.guildId === connectedGuildId() && last.result;
+      const overtaken = !busy && last?.round > started && last.guildId === connectedGuildId();
       const roleSync = overtaken ? (mayStillArrive() ? pending() : last.result) : compare({ ...read, takesRoles });
       return roleSync ? { ...read, roleSync } : read;
     }
