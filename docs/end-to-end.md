@@ -358,7 +358,7 @@ broadcast stays disabled (403 `writes_disabled`) until you forward it on purpose
 
 ### 7.2 Hosted bot (the hosted service runs the bot)
 
-**The hosted path is not verified end to end.** The hosted bot service cannot yet confirm to the Console that a disconnect, a revoked access or a role change has taken effect on its side. The Console therefore shows what is active on this Console ("Active on this console") and never says the hosted service has confirmed it; the hosted setup shows a "Not verified end to end" notice. The self-hosted path is not affected. See the [setup guide](integrations/discord-control-bot/setup-guide.md#connecting-to-a-hosted-bot-service).
+**The hosted path is not verified end to end.** The Console cannot yet have the hosted bot service confirm that a disconnect, a revoked access or a role change has taken effect on its side, so the hosted setup always shows a "Not verified end to end" notice. What the Console can ask, when `MENTAT_LINK_CONSOLES_BASE_URL` is set, is whether the service has this server registered with this Console. Settings then says so, but only after the service has answered while the page is open; until then, and whenever the value is empty, it shows what is active on this Console and "Not confirmed by the hosted bot service". A confirmed registration does not show that the bot can reach the Console or that its roles match. The self-hosted path is not affected. See the [setup guide](integrations/discord-control-bot/setup-guide.md#connecting-to-a-hosted-bot-service).
 
 ## 8. Commands per tier
 
