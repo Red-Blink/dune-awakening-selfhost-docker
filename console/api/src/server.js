@@ -159,10 +159,12 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { clearRestartHistory, readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, hostedInviteHeard, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, endHostedInvites, followHostedControlKey, hostedInviteHeard, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
 import { controlKeyRef, pendingInvites, pendingTokenHash } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
+import { tokenHash } from "./integrations/discord/hostedConnection.js";
+import { savedDiscordSettingsUnreadable } from "./integrations/discord/managedEnv.js";
 import { createHostedUnregister, INVITE_POLL_MS } from "./integrations/discord/hostedUnregister.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
@@ -3136,14 +3138,18 @@ async function handleApi(req, res) {
   // .env, as the console does when it starts (see
   // integrations/discord/managedEnv.js).
   if (path === "/api/settings/discord-bot/restart" && req.method === "POST") {
+    const wereUnreadable = savedDiscordSettingsUnreadable();
     try {
       await reloadDiscordBotSettings(config);
     } catch {
       audit(config, req, "settings.discord-bot.restart", { ok: false });
       return json(res, 500, { error: "Failed to reload the Discord Bot settings. Check the console's filesystem permissions and try again." });
     }
-    // A change that was interrupted could not be finished while the settings were unreadable.
-    await hostedUnregister.start();
+    // What the start of the console could not do while the settings were unreadable.
+    if (wereUnreadable) {
+      await endUnconfirmedHostedBotAttempt();
+      await hostedUnregister.start();
+    }
     audit(config, req, "settings.discord-bot.restart", {});
     return json(res, 200, { ok: true, applied: true });
   }
@@ -3755,6 +3761,17 @@ async function handleApi(req, res) {
     // under the attempt's state. An older service does not take it.
     if (controlKey && mentatLinkJson.controlKeyAccepted === true) await followHostedControlKey(config, controlKey.ref, controlKeyRef("state", mentatState));
     else if (controlKey) await dropHostedControlKey(config, controlKey.ref);
+    // Replaced or deleted while the service was asked. The invite is not opened, so nobody
+    // can confirm it.
+    if (tokenHash(readDiscordAdapterTokenForHostedBot(config)) !== sharedWith) {
+      hostedBotAutoInvitePendingStates.consume(mentatState, mentatState);
+      hostedUnregister.inviteReturned(controlKeyRef("state", mentatState), "");
+      await dropHostedControlKey(config, controlKeyRef("state", mentatState));
+      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "token_replaced" });
+      return json(res, 409, { error: HOSTED_BOT_TOKEN_CHANGED_MESSAGE });
+    }
+    // The end of an earlier attempt may have stopped the time of this one.
+    watchHostedBotAttempt();
     // The confirmation cookie of an earlier attempt would be taken for this one's.
     res.setHeader("Set-Cookie", [autoInviteStateCookie(mentatState, config.secureCookies), clearAutoInviteConfirmationIdCookie(config.secureCookies)]);
     const authorizeUrl = buildAutoInviteAuthorizeUrl({ redirectUri: config.autoInviteDiscordRedirectUri, state: mentatState, clientId: config.autoInviteDiscordClientId });
@@ -3960,9 +3977,14 @@ async function handleApi(req, res) {
         hostedUnregister.kick({ confirmationId });
       }
     }
-    const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req, inDiscord ? hostedAttemptTokens.get(controlKeyRef("state", stateCookie)) : attemptTokenHash(confirmationId));
+    const attempt = inDiscord ? controlKeyRef("state", stateCookie) : controlKeyRef("confirmation", confirmationId);
+    const sharedWith = inDiscord ? hostedAttemptTokens.get(attempt) : attemptTokenHash(confirmationId);
+    // With a server connected the token stays, but this attempt is over all the same.
+    await endHostedInvites(config, attempt);
+    const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req, sharedWith);
     // The attempt is over: a Discord window that returns later must not complete it.
     if (stateCookie) hostedBotAutoInvitePendingStates.consume(stateCookie, stateCookie);
+    hostedBotAttemptOver();
     res.setHeader("Set-Cookie", [clearAutoInviteConfirmationIdCookie(config.secureCookies), clearAutoInviteStateCookie(config.secureCookies)]);
     // The audit log redacts any field named after a token, hence "replaced".
     audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: tokenReplaced, disabled });
@@ -11250,9 +11272,8 @@ async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
   if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
-  if (result.tokenReplaced) hostedBotAttemptOver();
   // The service may still complete it.
-  hostedUnregister.arm();
+  hostedBotAttemptOver();
   return result;
 }
 
@@ -11330,7 +11351,13 @@ function watchHostedBotAttempt(delayMs = HOSTED_BOT_ATTEMPT_TTL_MS) {
   hostedBotAttemptTimer.unref?.();
 }
 
+// One attempt is over. Removals that waited for it go on, unless another is open.
 function hostedBotAttemptOver() {
+  if (!hostedBotAutoInvitePendingStates.open() && !pendingInvites(config).length) stopHostedBotAttemptTimer();
+  hostedUnregister.arm();
+}
+
+function stopHostedBotAttemptTimer() {
   clearTimeout(hostedBotAttemptTimer);
   hostedBotAttemptTimer = null;
 }
@@ -11371,12 +11398,15 @@ async function endUnconfirmedHostedBotAttempt() {
   if (hostedBotAttemptTimer !== null) await askForHostedInvites();
   try {
     await revokeAfterUnconfirmedAttempt(null);
+    // Those that a connected server keeps the token of.
+    await endHostedInvites(config);
   } catch (error) {
     console.warn(`[discord] WARNING: the token shared with the hosted bot service could not be replaced (${error.code || "write failed"}); trying again shortly.`);
     watchHostedBotAttempt(HOSTED_BOT_ATTEMPT_RETRY_MS);
     return;
   }
-  hostedBotAttemptOver();
+  stopHostedBotAttemptTimer();
+  hostedUnregister.arm();
 }
 
 function isHttpsUrl(value) {

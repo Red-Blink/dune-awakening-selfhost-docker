@@ -130,10 +130,10 @@ export function mintControlKey(config, { registerUrl, consoleUrl, adapterToken, 
 
 // The auto-invite goes on under another name. With its confirmation id the console can still
 // ask what became of it after it has ended here; that id gives no access to anything.
-// heardAt: when the service was last known to be waiting for the owner.
-export function renamePendingControlKey(config, from, to, confirmationId, heardAt) {
+// heardAt: when the service last said that it is waiting for the owner; 0: not yet.
+export function renamePendingControlKey(config, from, to, confirmationId) {
   const entries = readPending(config);
-  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt } : {}) } : entry)));
+  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt: 0 } : {}) } : entry)));
 }
 
 // The invites that went out with the token in force and wait for the owner.
@@ -192,9 +192,20 @@ export function settleControlKey(config, guildId, ref) {
   return "none";
 }
 
-export function clearControlKeys(config) {
+// The service may hold this key, from an earlier invite, instead of the connection's own.
+// It is tried after that one. Throws when it cannot be saved.
+export function addKeyOfConnection(config, guildId, { key, consoleUrl }) {
+  writePending(config, [...readPending(config), { ref: randomBytes(16).toString("hex"), seq: 0, key, consoleUrl, tokenHash: "", guildId }]);
+}
+
+export function dropPendingKeys(config, keys) {
+  const dropped = new Set(keys.map(({ key }) => key));
+  if (dropped.size) replacePending(config, readPending(config).filter(({ key }) => !dropped.has(key)));
+}
+
+export function clearControlKeys(config, { keepPending = false } = {}) {
   removeFile(config, ACTIVE_FILE);
-  removeFile(config, PENDING_FILE);
+  if (!keepPending) removeFile(config, PENDING_FILE);
 }
 
 const fingerprint = (key) => createHmac("sha256", key).update("fingerprint").digest("hex").slice(0, 12);

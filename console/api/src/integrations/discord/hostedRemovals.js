@@ -104,6 +104,9 @@ export function addRemoval(config, removal) {
     renameSync(path, `${path}.damaged`);
   }
   const same = removal.guildId ? entries.filter(({ guildId }) => guildId === removal.guildId) : [];
+  // Nothing to ask with now, but an earlier removal of the server still has its key.
+  const kept = removal.state === "not_asked" ? same.find(isOpen) : undefined;
+  if (kept) return updateRemoval(config, kept.id, { local: removal.local });
   const known = new Set(removal.fingerprints);
   const earlier = isOpen(removal) ? same.filter(isOpen) : [];
   const added = {

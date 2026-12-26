@@ -9,8 +9,9 @@
 // "removed" needs two things: the unregister was answered with every part removed, and
 // a registration read signed with the same key then says "unregistered".
 import { fetchJsonWithTimeoutAndRetry } from "../../services/httpWithRetry.js";
-import { beginHostedRemoval, disableDiscordBotAdapter, regenerateDiscordBotToken, setDeploymentChoice } from "./adapterSettings.js";
+import { beginHostedRemoval, disableDiscordBotAdapter, keepKeysOfConnection, regenerateDiscordBotToken, setDeploymentChoice } from "./adapterSettings.js";
 import { createHostedControlClient, hostedControlConfigured, newIdempotencyKey } from "./hostedControlClient.js";
+import { connectedGuildId } from "./hostedControlKey.js";
 import { MANAGED_ENV_KEYS, savedDiscordSettingsUnreadable } from "./managedEnv.js";
 import { ATTEMPT_WINDOW_MS, FIRST_RETRY_MS, isOpen, readRemovals, removalView, REMOVAL_RETRY_WINDOW_MS, updateRemoval } from "./hostedRemovals.js";
 
@@ -54,7 +55,7 @@ const recordedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGui
 export function createHostedUnregister(config, { now = Date.now, client: limits = {}, setTimer = setTimeout, clearTimer = clearTimeout, onResult = () => {}, connecting = () => false } = {}) {
   let ending = 0;                       // changes under way or waiting
   let endings = Promise.resolve();
-  let asking = false;                   // a background try is talking to the service
+  let asking = false;                   // a try is asking the service to remove a server
   let sweep = null;                     // the background tries under way
   let timer = null;
   let notBefore = 0;                    // while the file cannot be written
@@ -106,7 +107,7 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
         } catch (error) {
           if (error.name !== "ControlRequestError") throw error;
           if (error.code === "unauthorized") break;
-          if (error.code !== "idempotency_key_reused" || renewed) return unconfirmed(error);
+          if (error.code !== "idempotency_key_reused" || renewed) return { ...unconfirmed(error), idempotencyKey: current.idempotencyKey };
           // The key belongs to an earlier registration of this server.
           renewed = true;
           current = { ...current, idempotencyKey: newIdempotencyKey() };
@@ -151,13 +152,22 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
       const server = await findServer(current);
       if (server === null) return updateRemoval(config, current.id, null);
       if (server.state) return settle(current, server, source, req);
+      // An invite from before that connection. The service holds whichever came last.
+      if (server.guildId === connectedGuildId(config)) {
+        await keepKeysOfConnection(config, server.guildId, current.keys);
+        return updateRemoval(config, current.id, null);
+      }
       // Registered for certain: from here on it is a connection to end like any other.
       current = updateRemoval(config, current.id, { ...server, kind: "connection", tries: 0, until: now() + REMOVAL_RETRY_WINDOW_MS });
       if (!current) return null;
     }
     if (source !== "request" && connecting()) return updateRemoval(config, current.id, { nextAt: now() + FIRST_RETRY_MS });
-    const outcome = await ask(current);
-    return settle(current, outcome, source, req);
+    asking = true;
+    try {
+      return settle(current, await ask(current), source, req);
+    } finally {
+      asking = false;
+    }
   }
 
   function settle(removal, outcome, source, req) {
@@ -212,9 +222,7 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
           updateRemoval(config, id, { nextAt: now() + FIRST_RETRY_MS });
           continue;
         }
-        if (!isOpen(removal)) continue;
-        asking = Boolean(removal.guildId);
-        try { await attempt(removal, source, req); } finally { asking = false; }
+        if (isOpen(removal)) await attempt(removal, source, req);
       }
     }).catch((error) => {
       console.warn(`[discord] WARNING: a server could not be removed from the hosted bot service (${error.code || "internal error"}).`);
@@ -310,7 +318,7 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
     inviteReturned(ref, confirmationId) {
       const removal = readRemovals(config).find((entry) => entry.ref === ref && !entry.guildId && !entry.confirmationId);
       if (!removal) return;
-      updateRemoval(config, removal.id, confirmationId ? { confirmationId, heardAt: now(), nextAt: now() } : null);
+      updateRemoval(config, removal.id, confirmationId ? { confirmationId, nextAt: now() } : null);
       arm();
     },
 

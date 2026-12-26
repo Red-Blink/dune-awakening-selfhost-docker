@@ -7,7 +7,7 @@ import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
 import { hostedControlConfigured } from "./hostedControlClient.js";
-import { clearControlKeys, controlKeysToEnd, dropPendingControlKey, mintControlKey, pendingInviteHeard, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, mintControlKey, pendingInviteHeard, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
 import { readHostedConnection, tokenHash } from "./hostedConnection.js";
 import { addRemoval, dropRemovalsOf, newRemoval, readRemovals, removalViews } from "./hostedRemovals.js";
 
@@ -98,16 +98,46 @@ const decided = new Set();
 function endControlKeys(config) {
   const guildId = process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
   const { connection, others } = controlKeysToEnd(config, guildId);
-  const known = new Set([...decided, ...readRemovals(config).flatMap(({ fingerprints }) => fingerprints)]);
-  const unended = (keys) => keys.filter(({ fingerprint }) => !known.has(fingerprint));
+  const left = connection.filter(({ fingerprint }) => !filedFingerprints(config).has(fingerprint));
+  if (left.length) fileRemoval(config, { trigger: "disable", guildId, guildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || guildId, keys: left });
+  // Those that could not be filed stay where they are, for the next time.
+  clearControlKeys(config, { keepPending: !fileAttempts(config, others) });
+}
+
+const filedFingerprints = (config) => new Set([...decided, ...readRemovals(config).flatMap(({ fingerprints }) => fingerprints)]);
+
+// Returns whether it is on file.
+function fileRemoval(config, removal) {
   try {
-    const left = unended(connection);
-    if (left.length) addRemoval(config, newRemoval({ trigger: "disable", guildId, guildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || guildId, keys: left }));
-    for (const key of unended(others)) addRemoval(config, newRemoval({ kind: "attempt", trigger: "attempt", guildId: key.guildId, ref: key.ref, confirmationId: key.confirmationId, heardAt: key.heardAt, keys: [key] }));
+    addRemoval(config, newRemoval(removal));
+    return true;
   } catch (error) {
     console.warn(`[discord] WARNING: a hosted bot registration that may still exist could not be put on file (${error.code || "write failed"}); it is not removed there.`);
+    return false;
   }
-  clearControlKeys(config);
+}
+
+function fileAttempts(config, keys) {
+  const filed = filedFingerprints(config);
+  return keys.filter(({ fingerprint }) => !filed.has(fingerprint))
+    .map((key) => fileRemoval(config, { kind: "attempt", trigger: "attempt", guildId: key.guildId, ref: key.ref, confirmationId: key.confirmationId, heardAt: key.heardAt, keys: [key] }))
+    .every(Boolean);
+}
+
+// Attempts are over here: the one named `ref`, or all. The token they sent may be in force
+// still, when a server is connected with it. The service may yet complete them.
+export function endHostedInvites(config, ref) {
+  return withStateLock(() => {
+    for (const key of controlKeysToEnd(config, connectedGuildId(config)).others) {
+      if ((!ref || key.ref === ref) && fileAttempts(config, [key])) dropPendingKeys(config, [key]);
+    }
+  });
+}
+
+// An invite turned out to be for the server that is connected: its key belongs to that
+// connection now, and ends with it.
+export function keepKeysOfConnection(config, guildId, keys) {
+  return withStateLock(() => { for (const key of keys) addKeyOfConnection(config, guildId, key); });
 }
 
 // Server-side allowlist for the persisted deployment choice -- never trust
@@ -231,11 +261,17 @@ async function persistConnectedGuildNow(config, { guildId, guildName, controlKey
     const token = readDiscordBotApiToken(config);
     if (!token || !discordAdapterEnabled(config) || !readHostedConnection(token).shared || tokenHash(token) !== sharedWith) return { ok: false, reason: "token_replaced" };
   }
+  const before = currentConnection(config);
   await saveSettings(config, {
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: safeGuildId,
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildName]: safeGuildName
   });
   dropRemovalsOf(config, safeGuildId);
+  // A console has one connection: the service is asked to end that of another server.
+  if (before.guildId && before.guildId !== safeGuildId) {
+    const keys = controlKeysToEnd(config, before.guildId).connection;
+    fileRemoval(config, { trigger: "other_server", guildId: before.guildId, guildName: before.guildName || before.guildId, keys, ...(keys.length ? {} : { state: "not_asked", reason: "no_key" }) });
+  }
   const controlKey = settleControlKey(config, safeGuildId, controlKeyRef);
   return controlKeyRef ? { ok: true, controlKey } : { ok: true };
 }
@@ -286,8 +322,8 @@ export function mintHostedControlKey(config, registration) {
   return withStateLock(() => mintControlKey(config, registration));
 }
 
-export function followHostedControlKey(config, from, to, confirmationId, heardAt = Date.now()) {
-  return withStateLock(() => renamePendingControlKey(config, from, to, confirmationId, heardAt));
+export function followHostedControlKey(config, from, to, confirmationId) {
+  return withStateLock(() => renamePendingControlKey(config, from, to, confirmationId));
 }
 
 // The service has just said that this invite still waits for the owner.

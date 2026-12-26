@@ -5318,6 +5318,7 @@
     "Asking the hosted bot service to remove this console. This can take up to a minute.",
     "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.",
     "An earlier connection attempt",
+    "This console refuses requests from this Discord server.",
     "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.",
     "Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.",
     "The hosted bot service answered, but this console could not check that the server is gone there.",

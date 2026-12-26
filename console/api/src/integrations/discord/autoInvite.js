@@ -132,7 +132,8 @@ export function createAutoInvitePendingStateStore({
   }
 
   // The token these attempts sent has been replaced: none may be completed any more.
-  return { issue, consume, has, clear: () => pending.clear(), size: () => pending.size };
+  const open = (timestamp = now()) => [...pending.values()].filter(({ createdAt }) => timestamp - createdAt <= ttlMs).length;
+  return { issue, consume, has, open, clear: () => pending.clear(), size: () => pending.size };
 }
 
 // Distinct cookie name/path from hostedBotOAuthStateCookie() (the manual
