@@ -7,10 +7,11 @@
 //   pending          `reason` "sending": a request is under way; "unanswered": one got
 //                    no answer and may still take effect. Checked again after
 //                    recheckInSeconds
-//   differs          the service holds other roles
+//   differs          the service holds other roles; `noRoles`: none are set here
 //   unconfirmed      the service could not be asked; `reason` says why
 //   conflict         the same role is in more than one tier; not stored there
-//   failed           the last request was not sent or not accepted; `reason` says why
+//   failed           the last request was not sent, or the service did not confirm that it
+//                    took the roles; `reason` says why. It may still hold the same ones
 //   older_service    the service takes no roles from a console
 //   register_again   the connection has no key that can be used
 //
@@ -40,10 +41,12 @@ const SENDING_RECHECK_SECONDS = 5;
 // Checks by the console itself. After that the owner can send the roles again.
 const MAX_RECHECKS = 5;
 const MIN_TIMER_MS = 1_000;
-// Save Roles waits for this: at most about 12 s with one key.
+// With one key at most about 12 s. A caller such as Save Roles may also have to wait
+// for the request before its own, so it is told "sending" after MAX_WAIT_MS.
 const CLIENT_LIMITS = { attemptTimeoutMs: 5000, budgetMs: 6000 };
-// Refusals that can pass by themselves.
-const PASSING = new Set(["rate_limited", "unavailable", "server_check_failed"]);
+const MAX_WAIT_MS = 15_000;
+// Reasons that can pass by themselves.
+const PASSING = new Set(["timeout", "unreachable", "service_error", "rate_limited", "unavailable", "server_check_failed"]);
 
 const ROLE_ID = /^\d{17,20}$/;
 const MAX_ROLES_PER_TIER = 250;
@@ -75,7 +78,7 @@ function mappingProblem(mapping, guildId) {
 
 // onResult gets { trigger, result, control, req } after each attempt and each check.
 export function createHostedRoleSync(config, {
-  now = Date.now, client = {}, overallMs, setTimer = setTimeout, clearTimer = clearTimeout, onResult = () => {}
+  now = Date.now, client = {}, overallMs, waitMs = MAX_WAIT_MS, setTimer = setTimeout, clearTimer = clearTimeout, onResult = () => {}
 } = {}) {
   const limits = { ...CLIENT_LIMITS, now, ...client };
   const path = resolve(config.repoRoot, STATE_FILE);
@@ -94,9 +97,7 @@ export function createHostedRoleSync(config, {
       const saved = JSON.parse(readFileSync(path, "utf8"));
       const valid = saved?.version === FILE_VERSION && typeof saved.guildId === "string" && [saved.until, saved.nextAt, saved.rechecks].every(Number.isFinite);
       if (!valid) return null;
-      // A clock that was set back must not hold the check for longer than it can take.
-      const latest = now() + SENDING_MS + LATE_MS;
-      return { guildId: saved.guildId, until: Math.min(saved.until, latest), nextAt: Math.min(saved.nextAt, latest), rechecks: saved.rechecks };
+      return { guildId: saved.guildId, until: saved.until, nextAt: saved.nextAt, rechecks: saved.rechecks };
     } catch (error) {
       if (error.code !== "ENOENT") console.warn(`[discord] WARNING: ${STATE_FILE} could not be read (${error.code || "invalid content"}).`);
       return null;
@@ -119,12 +120,22 @@ export function createHostedRoleSync(config, {
     return undefined;
   }
 
-  const mayStillArrive = () => open !== null && open.guildId === connectedGuildId() && now() < open.until;
+  // A clock that was set back must not hold the check for longer than it can take.
+  function checkClock() {
+    const latest = now() + SENDING_MS + LATE_MS;
+    if (open && (open.until > latest || open.nextAt > latest)) setOpen({ ...open, until: Math.min(open.until, latest), nextAt: Math.min(open.nextAt, latest) });
+  }
+  function mayStillArrive() {
+    checkClock();
+    return open !== null && open.guildId === connectedGuildId() && now() < open.until;
+  }
+  const sending = () => ({ state: "pending", reason: "sending", recheckInSeconds: SENDING_RECHECK_SECONDS });
   const pending = () => ({ state: "pending", reason: "unanswered", recheckInSeconds: Math.max(SENDING_RECHECK_SECONDS, Math.ceil((open.nextAt - now()) / 1000)) });
 
   function arm() {
     clearTimer(timer);
     timer = null;
+    checkClock();
     if (!open) return;
     timer = setTimer(() => inTurn(recheck), Math.max(open.nextAt - now(), MIN_TIMER_MS));
     timer.unref?.();
@@ -203,7 +214,8 @@ export function createHostedRoleSync(config, {
       if (unanswered && guildId === connectedGuildId()) return note(pending());
       if (state === "older_service" || state === "register_again") return note({ state, checkedAt });
       if (reason === "role_conflict") return note({ state: "conflict", checkedAt });
-      return note({ state: "failed", reason, checkedAt });
+      // The connection changed meanwhile: the service may have taken them.
+      return note({ state: reason === "changed" ? "unconfirmed" : "failed", reason, checkedAt });
     }
     if (answer.roleMappingHash !== hash) return note({ state: "failed", reason: "hash_mismatch", checkedAt }, { control });
     const unknownRoles = answer.items.filter((item) => item.result === "unknown_role").length;
@@ -213,10 +225,14 @@ export function createHostedRoleSync(config, {
   }
 
   async function recheck() {
+    checkClock();
     if (!open || now() < open.nextAt) return undefined;
     const { guildId, rechecks } = open;
     if (guildId !== connectedGuildId() || rechecks >= MAX_RECHECKS) return setOpen(null);
+    // Looks once more later, unless it has done so often enough.
+    const later = () => setOpen(rechecks + 1 < MAX_RECHECKS ? { guildId, until: open?.until ?? now(), nextAt: now() + LATE_MS, rechecks: rechecks + 1 } : null);
     const read = await readHostedRegistration(config, { now, client: limits, overallMs });
+    if (read.state === "off" || read.state === "not_connected") return setOpen(null);
     if (read.roleMappingHash && guildId === connectedGuildId()) {
       const mapping = savedMapping();
       const hash = roleMappingHash(mapping);
@@ -228,17 +244,18 @@ export function createHostedRoleSync(config, {
       }
       const sent = await send();
       if (open) setOpen({ ...open, rechecks: rechecks + 1 });
+      else if (PASSING.has(sent.result.reason)) later();
       return report("recheck", sent);
     }
-    const passing = read.state === "unreachable" || PASSING.has(read.reason);
-    setOpen(passing && rechecks + 1 < MAX_RECHECKS ? { ...open, nextAt: now() + LATE_MS, rechecks: rechecks + 1 } : null);
+    if (PASSING.has(read.reason)) later();
+    else setOpen(null);
     return report("recheck", { result: { state: "unconfirmed", reason: read.reason || read.state } });
   }
 
   // The state for the page, from a registration read.
   function compare(read) {
     if (read.state === "off" || read.state === "not_connected") return undefined;
-    if (busy) return { state: "pending", reason: "sending", recheckInSeconds: SENDING_RECHECK_SECONDS };
+    if (busy) return sending();
     const guildId = connectedGuildId();
     const mapping = savedMapping();
     const problem = mappingProblem(mapping, guildId);
@@ -248,7 +265,15 @@ export function createHostedRoleSync(config, {
     if (!read.roleMappingHash) return { state: "unconfirmed", reason: read.reason || read.state };
     const hash = roleMappingHash(mapping);
     if (read.roleMappingHash === hash) return { ...syncedResult(guildId, hash, mapping), checkedAt: read.checkedAt };
-    return { state: read.takesRoles ? "differs" : "older_service" };
+    if (!read.takesRoles) return { state: "older_service" };
+    return { state: "differs", ...(roleCount(mapping) ? {} : { noRoles: true }) };
+  }
+
+  // The answer, or "sending" when it takes too long. The work itself goes on.
+  function withinWait(turn) {
+    let limit;
+    const waited = new Promise((done) => { limit = setTimeout(() => done(sending()), waitMs); });
+    return Promise.race([turn, waited]).finally(() => clearTimeout(limit));
   }
 
   return {
@@ -258,14 +283,14 @@ export function createHostedRoleSync(config, {
     // Sends the saved roles and returns the state, or { state } "off" or
     // "not_connected" when there is nothing to send to. Never rejects.
     push(trigger, req = null) {
-      if (waiting) return waiting;
+      if (waiting) return withinWait(waiting);
       const turn = inTurn(async () => {
         waiting = null;
         const sent = await send();
         return sent.result.state === "off" || sent.result.state === "not_connected" ? sent.result : report(trigger, sent, req);
       });
       waiting = turn;
-      return turn;
+      return withinWait(turn);
     },
 
     // The registration read (hostedRegistration.js) with the state of the roles added
@@ -274,7 +299,7 @@ export function createHostedRoleSync(config, {
       const started = round;
       const { takesRoles, ...read } = await shareHostedRegistrationRead(config, started, { now, client: { now, ...client }, overallMs });
       // Roles were sent meanwhile, so the hash that was read may be the one before.
-      const overtaken = !busy && last?.round > started && last.guildId === connectedGuildId();
+      const overtaken = !busy && last?.round >= started && last.guildId === connectedGuildId() && last.hash === roleMappingHash(savedMapping());
       const roleSync = overtaken ? (mayStillArrive() ? pending() : last.result) : compare({ ...read, takesRoles });
       return roleSync ? { ...read, roleSync } : read;
     }

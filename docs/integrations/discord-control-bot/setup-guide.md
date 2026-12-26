@@ -35,9 +35,10 @@ Below **Save Roles**, Settings shows one of these:
 
 - **The same roles:** the service holds what is saved here. It also says when no roles are set, or when the bot did not find a role in the Discord server.
 - **Not confirmed yet:** a request got no answer and may still take effect. The Console checks again by itself after four minutes and sends the roles once more if they differ.
-- **Other roles:** the service holds something else, for example because the roles were changed on its setup page. **Send Roles Again** replaces them with the ones saved here.
+- **Other roles:** the service holds something else, for example because the roles were changed on its setup page. **Send Roles Again** replaces them with the ones saved here. With no roles saved here there is no such button; saving empty fields removes every role at the service.
 - **More than one access level:** the service does not accept the same role twice. Give each role one level and save again. The ID of the Discord server itself (everyone) can only be a Player role.
-- **Not sent or not accepted**, with the reason, and **Send Roles Again** when that can help.
+- **Not sent or not confirmed**, with the reason, and **Send Roles Again** when that can help.
+- **Being sent**, **could not be checked**, **no usable key**, or that the service **takes no roles** from a Console: then set them on its own setup page.
 
 Roles in `DISCORD_OWNER_ROLE_IDS` are not sent: the service has no owner roles that a Console can set.
 
