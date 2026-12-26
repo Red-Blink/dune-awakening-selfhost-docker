@@ -131,17 +131,20 @@ export function mintControlKey(config, { registerUrl, consoleUrl, adapterToken, 
 // The auto-invite goes on under another name. With its confirmation id the console can still
 // ask what became of it after it has ended here; that id gives no access to anything.
 // What is known about it then (inviteOutcome in hostedUnregister.js reads it):
-//   heardAt   when the service last said that it is waiting for the owner; 0: not yet
+//   heardAt   when it was last known to wait for the owner: when the console got the
+//             confirmation id, then each time that the service says so; 0: not known
 //   openedAt  when the console got the confirmation id
 //   newerAt   when a newer invite was opened, which may have replaced this one
 //   goneAt    when the service first said "not found" after heardAt
 export function renamePendingControlKey(config, from, to, confirmationId, at) {
   const entries = readPending(config);
-  if (!entries.length) return;
-  replacePending(config, entries.map((entry) => {
-    if (entry.ref === from) return { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt: 0, openedAt: at } : {}) };
-    return confirmationId && entry.confirmationId ? { ...entry, newerAt: at } : entry;
-  }));
+  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt: at, openedAt: at } : {}) } : entry)));
+}
+
+// A newer invite has returned: the service may have replaced these.
+export function notePendingNewer(config, at) {
+  const entries = readPending(config);
+  if (entries.some(({ confirmationId }) => confirmationId)) replacePending(config, entries.map((entry) => (entry.confirmationId ? { ...entry, newerAt: at } : entry)));
 }
 
 // The fields above, of an entry of either file.

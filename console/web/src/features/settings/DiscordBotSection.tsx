@@ -288,7 +288,7 @@ function HostedRemovalStatus({ removal, connected, disabled, onRetry, onForget }
   return <div className="settings-hosted-removal muted" role="status" tabIndex={-1} ref={statusRef}>
     <p><strong>{removal.guildName || <span>An earlier connection attempt</span>}</strong></p>
     {body()}
-    {removal.unfinished ? <p>This console has not finished its own part, so the bot may still have access. It tries again by itself.</p> : removal.trigger === "other_server" ? <p>This console refuses requests from this Discord server.</p> : removal.state === "unknown" && connected ? null : <p>The bot can no longer use this console with the old token.</p>}
+    {removal.unfinished ? <p>This console has not finished its own part, so the bot may still have access. It tries again by itself.</p> : removal.trigger === "other_server" ? <p>This console refuses requests from this Discord server.</p> : removal.trigger === "attempt" && connected ? null : <p>The bot can no longer use this console with the old token.</p>}
     <div className="action-row">
       {(open || removal.unfinished) && button("Try Again", onRetry)}
       {!removal.unfinished && (open ? button("Stop Trying", onForget) : button("Dismiss", onForget))}

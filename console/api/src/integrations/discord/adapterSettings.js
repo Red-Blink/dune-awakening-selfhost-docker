@@ -7,7 +7,7 @@ import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings, savedDiscordSettingsUnreadable } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
 import { hostedControlConfigured } from "./hostedControlClient.js";
-import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeySettled, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, inviteOf, mintControlKey, notePendingInvite, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeySettled, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, inviteOf, mintControlKey, notePendingInvite, notePendingNewer, pendingInvites, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
 import { readHostedGuildBinding } from "./guildBinding.js";
 import { readHostedConnection, tokenHash } from "./hostedConnection.js";
 import { addRemoval, dropRemovalsOf, newRemoval, noteNewerInvite, readRemovals, removalViews } from "./hostedRemovals.js";
@@ -339,19 +339,29 @@ export function mintHostedControlKey(config, registration) {
 
 export function followHostedControlKey(config, from, to, confirmationId, at = Date.now()) {
   return withStateLock(() => {
+    // Before the rename: the others are the ones that it may have replaced.
+    if (confirmationId) noteOtherInvites(config, at);
     renamePendingControlKey(config, from, to, confirmationId, at);
-    if (confirmationId) noteNewerInvite(config, at);
   });
 }
 
-// The service has just said that this invite still waits for the owner.
-export function hostedInviteHeard(config, ref) {
-  return withStateLock(() => notePendingInvite(config, ref, { heardAt: Date.now(), goneAt: undefined }));
+// An invite has returned. Every other one that is known here may have been replaced by it.
+export function noteOtherInvites(config, at) {
+  notePendingNewer(config, at);
+  noteNewerInvite(config, at);
 }
 
-// The service has said that it does not know this invite, for the first time.
+// The service said that this invite still waits for the owner. askedAt: when it was asked,
+// because a newer invite may have returned before the answer did.
+export function hostedInviteHeard(config, ref, askedAt) {
+  return withStateLock(() => notePendingInvite(config, ref, { heardAt: askedAt, goneAt: undefined }));
+}
+
+// The service said that it does not know this invite. The first time counts.
 export function hostedInviteGone(config, ref) {
-  return withStateLock(() => notePendingInvite(config, ref, { goneAt: Date.now() }));
+  return withStateLock(() => {
+    if (!pendingInvites(config).find((invite) => invite.ref === ref)?.goneAt) notePendingInvite(config, ref, { goneAt: Date.now() });
+  });
 }
 
 export function dropHostedControlKey(config, ref) {

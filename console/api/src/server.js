@@ -3956,9 +3956,12 @@ async function handleApi(req, res) {
     // the hosted service first, with the confirmation id this browser was given, and never
     // replace a token that a confirmed connection is using.
     let stillWaiting = false;
+    let gone = false;
+    const askedAt = Date.now();
     if (confirmationId && hostedConfirmationStatusConfigured(config)) {
       const hosted = await readHostedConfirmationStatus(confirmationId);
       stillWaiting = hosted.status === "pending";
+      gone = hosted.status === "not_found";
       if (!hosted.reachable) {
         // Unknown is not "not confirmed": leave everything as it is. The console's own time
         // limit ends a dead attempt, and the page says so.
@@ -3986,7 +3989,8 @@ async function handleApi(req, res) {
     const sharedWith = inDiscord ? hostedAttemptTokens.get(attempt) : attemptTokenHash(confirmationId);
     // Abandoned while the service said that it still waits: a replaced invite is then not
     // taken for one that may have been confirmed.
-    if (stillWaiting) await hostedInviteHeard(config, attempt);
+    if (stillWaiting) await hostedInviteHeard(config, attempt, askedAt);
+    if (gone) await hostedInviteGone(config, attempt);
     // With a server connected the token stays, but this attempt is over all the same.
     await endHostedInvites(config, attempt);
     const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req, sharedWith);
@@ -11401,12 +11405,13 @@ async function askForHostedInvites() {
   if (!hostedConfirmationStatusConfigured(config)) return;
   for (const { ref, confirmationId, ...invite } of pendingInvites(config)) {
     try {
+      const askedAt = Date.now();
       const { reachable, status, guildId, guildName } = await readHostedConfirmationStatus(confirmationId);
-      if (reachable && status === "pending") await hostedInviteHeard(config, ref);
+      if (reachable && status === "pending") await hostedInviteHeard(config, ref, askedAt);
       const outcome = reachable ? inviteOutcome(status, invite, Date.now()) : "pending";
       // It stays open: a later answer may still say what became of it. At its time limit it
       // goes on file with its key (endUnconfirmedHostedBotAttempt).
-      if (outcome === "gone" && !invite.goneAt) await hostedInviteGone(config, ref);
+      if (outcome === "gone") await hostedInviteGone(config, ref);
       if (outcome === "ended") {
         const sharedWith = attemptTokenHash(confirmationId);
         await dropHostedControlKey(config, ref);
