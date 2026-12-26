@@ -567,11 +567,12 @@ function response(body = {}, status = 200) {
   };
 }
 
-test("directory titles read back literal punctuation from Console settings", () => {
+test("directory titles read back literal punctuation from Console settings", async () => {
   const files = fixture();
   try {
     const title = 'West "Gate" $5 \\ Basin';
-    updateEnvFileValue(files.repoRoot, "SERVER_TITLE", title);
+    // The shared .env writer is queued, so the write is awaited before reading.
+    await updateEnvFileValue(files.repoRoot, "SERVER_TITLE", title);
     assert.equal(readDirectorySettings(files.repoRoot, {}).title, title);
   } finally {
     files.cleanup();

@@ -13,6 +13,7 @@ import { scopeAllowsAction } from "../src/apiKeyScopes.js";
 import { parseAppManifestBuildId, readSteamBuildId, steamAppId } from "../src/services/steamBuild.js";
 import { actionForRoute } from "../src/actions.js";
 import { evaluate } from "../src/policy.js";
+import { playerMayCall } from "../src/playerScope.js";
 
 function minimalFile(overrides = {}) {
   return {
@@ -359,10 +360,14 @@ test("base backup routes resolve to their own actions, and import is admin-only 
   assert.equal(actionForRoute("/api/base-backups/7/items", "DELETE"), null);
   assert.equal(actionForRoute("/api/base-backups/7/export", "POST"), null);
   for (const tier of ["owner", "admin"]) assert.equal(evaluate({ tier }, "bases:import-backup"), true);
-  for (const tier of ["moderator", "player", "observer"]) {
+  for (const tier of ["moderator", "player"]) {
     assert.equal(evaluate({ tier }, "bases:import-backup"), false);
     assert.equal(evaluate({ tier }, "bases:read"), true);
   }
+  // The player tier holds bases:read for its own base list only (#1276); the route
+  // allowlist keeps every other bases:read route, base backups included, closed.
+  assert.equal(playerMayCall("GET", "/api/base-backups"), false);
+  assert.equal(playerMayCall("GET", "/api/base-backups/7/export"), false);
   // A hand-authored policy granting bases:mutate must not gain import.
   const policies = { moderator: { version: 1, tier: "moderator", statements: [{ Effect: "Allow", Action: ["bases:read", "bases:mutate"] }] } };
   assert.equal(evaluate({ tier: "moderator" }, "bases:import-backup", policies), false);
@@ -444,7 +449,7 @@ test("base backup editing is admin-only and not carried by a bases write key", (
   assert.equal(actionForRoute("/api/base-backups/7", "PUT"), "bases:edit-backup");
   assert.equal(actionForRoute("/api/base-backups/import", "PUT"), null);
   for (const tier of ["owner", "admin"]) assert.equal(evaluate({ tier }, "bases:edit-backup"), true);
-  for (const tier of ["moderator", "player", "observer"]) assert.equal(evaluate({ tier }, "bases:edit-backup"), false);
+  for (const tier of ["moderator", "player"]) assert.equal(evaluate({ tier }, "bases:edit-backup"), false);
   assert.equal(scopeAllowsAction("bases", "write", "bases:edit-backup"), false);
   assert.equal(scopeAllowsAction("bases", ["bases:edit-backup"], "bases:edit-backup"), true);
 });
@@ -534,7 +539,7 @@ test("deleting a backup is its own admin-only action", () => {
   assert.equal(actionForRoute("/api/base-backups/7", "DELETE"), "bases:delete-backup");
   assert.equal(actionForRoute("/api/base-backups/import", "DELETE"), null);
   for (const tier of ["owner", "admin"]) assert.equal(evaluate({ tier }, "bases:delete-backup"), true);
-  for (const tier of ["moderator", "player", "observer"]) assert.equal(evaluate({ tier }, "bases:delete-backup"), false);
+  for (const tier of ["moderator", "player"]) assert.equal(evaluate({ tier }, "bases:delete-backup"), false);
   assert.equal(scopeAllowsAction("bases", "write", "bases:delete-backup"), false);
   assert.equal(scopeAllowsAction("bases", ["bases:delete-backup"], "bases:delete-backup"), true);
 });
@@ -630,7 +635,7 @@ test("downloading a base backup file, live or picked up, is its own admin-only a
   // The blueprint download stays a read.
   assert.equal(actionForRoute("/api/bases/201/export", "GET"), "bases:read");
   for (const tier of ["owner", "admin"]) assert.equal(evaluate({ tier }, "bases:export-backup"), true);
-  for (const tier of ["moderator", "player", "observer"]) {
+  for (const tier of ["moderator", "player"]) {
     assert.equal(evaluate({ tier }, "bases:export-backup"), false, `${tier} must not download base backups`);
   }
   // A hand-authored policy granting bases:read is not consent to it.

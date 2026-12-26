@@ -2,12 +2,16 @@ import { useState } from "react";
 import { moveOptionFocus } from "./accessibility";
 import type { LucideIcon } from "lucide-react";
 import { useSkinConfig } from "../../skins/useSkinConfig";
+import { useConsoleAccess } from "../../lib/consoleAccess";
 
 // Page-level tabs over a page's layout widgets (the Settings design, shared by
 // every page with several sections). Each tab lists the LayoutWidget ids it
 // shows. In the skin layout editor every widget stays visible, and the tab bar
 // is hidden, so widgets can still be arranged across the whole page.
-export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[]; badge?: string };
+// `needs` lists the console actions of which the signed-in session must hold at least one for
+// the tab to be shown (the effective policy the server sent with /api/auth/me, see
+// lib/consoleAccess.tsx). A tab without `needs` is always shown.
+export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[]; needs?: readonly string[]; badge?: string };
 
 function readStoredTab(storageKey: string, tabs: PageTab[]) {
   try {
@@ -20,18 +24,22 @@ function readStoredTab(storageKey: string, tabs: PageTab[]) {
 }
 
 export function usePageTabs(storageKey: string, tabs: PageTab[]) {
-  const [active, setActive] = useState(() => readStoredTab(storageKey, tabs));
+  const [stored, setStored] = useState(() => readStoredTab(storageKey, tabs));
   const [, layoutEditMode] = useSkinConfig();
+  const access = useConsoleAccess();
+  // Only tabs the session may use; the open one falls back to the first of these.
+  const allowed = tabs.filter((tab) => !tab.needs || access.any(tab.needs));
+  const active = allowed.some((tab) => tab.id === stored) ? stored : allowed[0]?.id || "";
   const visible = new Set(layoutEditMode
-    ? tabs.flatMap((tab) => tab.widgets)
-    : tabs.find((tab) => tab.id === active)?.widgets || []);
+    ? allowed.flatMap((tab) => tab.widgets)
+    : allowed.find((tab) => tab.id === active)?.widgets || []);
 
   function select(id: string) {
-    setActive(id);
+    setStored(id);
     try { window.localStorage.setItem(storageKey, id); } catch { /* per-viewer convenience only */ }
   }
 
-  return { active, select, layoutEditMode, shows: (widgetId: string) => visible.has(widgetId) };
+  return { tabs: allowed, active, select, layoutEditMode, shows: (widgetId: string) => visible.has(widgetId) };
 }
 
 export function PageTabBar({ tabs, active, onSelect, label, idPrefix, panelId }: {

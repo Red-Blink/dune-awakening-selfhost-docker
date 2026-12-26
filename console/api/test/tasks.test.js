@@ -244,6 +244,93 @@ test("web self-update helper mounts the host repo path", () => {
   assert(!args.includes("/repo:/repo"));
 });
 
+test("self-update helper log line is safe even if an arg contained shell metacharacters", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-task-quote-"));
+  const calls = [];
+  const previousProject = process.env.DUNE_COMPOSE_PROJECT_NAME;
+  process.env.DUNE_COMPOSE_PROJECT_NAME = "dune-test";
+  const manager = new TaskManager({
+    repoRoot: dir,
+    hostRepoRoot: "/host/repo",
+    taskRetention: 20,
+    commandTimeoutMs: 5000
+  }, {
+    runDockerCommand: async (args) => {
+      calls.push(args);
+      if (args[0] === "ps") return { code: 0, stdout: "", stderr: "" };
+      return { code: 0, stdout: "helper-id\n", stderr: "" };
+    }
+  });
+
+  try {
+    // Directly exercise the log-line construction the same way
+    // runSelfUpdateHelperTask does, with a deliberately hostile arg.
+    manager.create("updates", "selfUpdateApply", {});
+    await new Promise((resolveWait) => setTimeout(resolveWait, 20));
+    const dockerArgs = calls.find((c) => c[0] === "run");
+    const command = dockerArgs[dockerArgs.length - 1];
+    // The vulnerable pattern (individually-shellQuote()-wrapped args
+    // interpolated INTO an outer double-quoted echo string, where the
+    // nested single quotes provide no real protection against $() living
+    // inside the double-quoted context) must never come back. The load-
+    // bearing property of the original fix is that the entire args-
+    // inclusive message is exactly ONE shellQuote()-wrapped (single-quoted)
+    // literal -- not that the timestamp is computed in JS (see the
+    // "Starting"/"finished" timestamp-consistency test below for why the
+    // timestamp itself is back to a live shell $(date -Is)).
+    assert.match(
+      command,
+      /echo "\[\$\(date -Is\)\]" '[^']*self-update install latest[^']*' > 'runtime\/generated\/web-self-update\.log'/,
+      "the Starting line's args-inclusive message must be a single, standalone single-quoted literal argument to echo, separate from the live $(date -Is) timestamp"
+    );
+  } finally {
+    if (previousProject === undefined) delete process.env.DUNE_COMPOSE_PROJECT_NAME;
+    else process.env.DUNE_COMPOSE_PROJECT_NAME = previousProject;
+  }
+});
+
+test("self-update helper 'Starting' and 'finished' log lines use the same timestamp source/format", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-task-ts-"));
+  const calls = [];
+  const previousProject = process.env.DUNE_COMPOSE_PROJECT_NAME;
+  process.env.DUNE_COMPOSE_PROJECT_NAME = "dune-test";
+  const manager = new TaskManager({
+    repoRoot: dir,
+    hostRepoRoot: "/host/repo",
+    taskRetention: 20,
+    commandTimeoutMs: 5000
+  }, {
+    runDockerCommand: async (args) => {
+      calls.push(args);
+      if (args[0] === "ps") return { code: 0, stdout: "", stderr: "" };
+      return { code: 0, stdout: "helper-id\n", stderr: "" };
+    }
+  });
+
+  try {
+    manager.create("updates", "selfUpdateApply", {});
+    await new Promise((resolveWait) => setTimeout(resolveWait, 20));
+    const dockerArgs = calls.find((c) => c[0] === "run");
+    const command = dockerArgs[dockerArgs.length - 1];
+    // Both the "Starting" and "finished" echo lines must derive their
+    // timestamp from the exact same source/format -- a JS
+    // new Date().toISOString() (UTC, milliseconds, literal "Z") and a shell
+    // `$(date -Is)` (local offset, no milliseconds) produce visibly
+    // different formats, which breaks an operator's ability to compute
+    // elapsed time between the two lines in
+    // runtime/generated/web-self-update.log. Both lines must use the live
+    // shell `$(date -Is)` -- exactly two occurrences in the whole command.
+    const dateIsOccurrences = (command.match(/\$\(date -Is\)/g) || []).length;
+    assert.equal(dateIsOccurrences, 2, `expected exactly 2 live $(date -Is) timestamps (one for Starting, one for finished), got ${dateIsOccurrences}. Command:\n${command}`);
+    assert.doesNotMatch(command, /new Date\(\)\.toISOString\(\)/, "the command string itself should never contain JS source -- this just guards against an accidental literal leaking through");
+    assert.match(command, /echo "\[\$\(date -Is\)\]" '/, "the Starting line must use a live $(date -Is) timestamp");
+    assert.match(command, /echo "\[\$\(date -Is\)\] Web UI stack update finished" >>/, "the finished line must use a live $(date -Is) timestamp");
+  } finally {
+    if (previousProject === undefined) delete process.env.DUNE_COMPOSE_PROJECT_NAME;
+    else process.env.DUNE_COMPOSE_PROJECT_NAME = previousProject;
+  }
+});
+
 test("self-update helper cleanup removes stopped helpers and protects long-running helpers", async () => {
   const now = Date.now();
   const stopped = `dune-web-self-update-${now - 3_000_000}`;
@@ -266,6 +353,32 @@ test("self-update helper cleanup removes stopped helpers and protects long-runni
   listed += `${active}\trunning\n`;
   assert.equal(await manager.isSelfUpdateHelperActive(), true);
   await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", inspectHelpers), /Another console update is already running/);
+});
+
+// The discord-adapter-apply helper family must participate in the same stopped-helper cleanup and mutual-exclusion guard as
+// the web-self-update family: a stopped one is removed, a running one blocks a
+// concurrent operation and is never removed, however long it has run.
+test("self-update helper cleanup treats dune-discord-adapter-apply-* helpers like the other update helpers", async () => {
+  const now = Date.now();
+  const stopped = `dune-discord-adapter-apply-${now - 3_000_000}`;
+  const active = `dune-discord-adapter-apply-${now - 3_600_000}`;
+
+  const calls = [];
+  await cleanupStaleSelfUpdateHelpers("/repo", async (args) => {
+    calls.push(args);
+    if (args[0] === "ps") return { code: 0, stdout: `${stopped}	exited
+`, stderr: "" };
+    return { code: 0, stdout: "", stderr: "" };
+  });
+  assert.deepEqual(calls[1], ["rm", stopped], "a stopped discord-adapter-apply helper must be removed like a stopped web-self-update helper");
+
+  const blockedCalls = [];
+  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", async (args) => {
+    blockedCalls.push(args);
+    return { code: 0, stdout: `${active}	running
+`, stderr: "" };
+  }), /Another console update is already running/, "a running discord-adapter-apply helper must block a concurrent operation");
+  assert.equal(blockedCalls.length, 1, "a running helper is never removed, however long it has been running");
 });
 
 test("detached self-update stays running until durable helper status completes it", async () => {
@@ -307,6 +420,44 @@ test("detached self-update stays running until durable helper status completes i
   } finally {
     if (previousProject === undefined) delete process.env.DUNE_COMPOSE_PROJECT_NAME;
     else process.env.DUNE_COMPOSE_PROJECT_NAME = previousProject;
+  }
+});
+
+test("the update helper is handed the hosted bot client secret by name, never by value", async () => {
+  const key = "DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET";
+  const previous = { project: process.env.DUNE_COMPOSE_PROJECT_NAME, secret: process.env[key] };
+  process.env.DUNE_COMPOSE_PROJECT_NAME = "dune-test";
+  try {
+    for (const secret of ["hosted-client-secret-value", ""]) {
+      process.env[key] = secret;
+      const calls = [];
+      const manager = new TaskManager({
+        repoRoot: mkdtempSync(join(tmpdir(), "arrakis-self-update-secret-")),
+        hostRepoRoot: "/host/repo",
+        taskRetention: 20,
+        commandTimeoutMs: 5000
+      }, {
+        runDockerCommand: async (args) => {
+          calls.push(args);
+          return { code: 0, stdout: args[0] === "ps" ? "" : "helper-id\n", stderr: "" };
+        }
+      });
+      const created = manager.create("updates", "selfUpdateApply", {});
+      for (let attempt = 0; attempt < 100 && manager.get(created.id)?.currentStep !== "Update helper running"; attempt += 1) {
+        await new Promise((resolveWait) => setTimeout(resolveWait, 5));
+      }
+      const run = calls.find((args) => args[0] === "run");
+      assert.ok(run, "the update helper was not started");
+      assert.equal(run.includes(key), secret !== "");
+      if (!secret) continue;
+      assert.equal(run[run.indexOf(key) - 1], "-e");
+      assert.ok(!run.some((arg) => arg.includes(secret)), "the secret value must not be on the command line");
+    }
+  } finally {
+    if (previous.project === undefined) delete process.env.DUNE_COMPOSE_PROJECT_NAME;
+    else process.env.DUNE_COMPOSE_PROJECT_NAME = previous.project;
+    if (previous.secret === undefined) delete process.env[key];
+    else process.env[key] = previous.secret;
   }
 });
 

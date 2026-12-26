@@ -193,14 +193,15 @@ test("players: owner and admin still reach every action", () => {
 });
 
 test("players: the split did not widen any tier below admin", () => {
-  // moderator/player/observer held players:read (+ players:kick-all for
-  // moderator) before the split and must hold exactly that after it. A refactor
-  // of the vocabulary must not hand anyone a new capability.
+  // moderator/player held players:read (+ players:kick-all for moderator)
+  // before the split and must hold exactly that after it. A refactor of the
+  // vocabulary must not hand anyone a new capability. "observer" is no longer a
+  // recognized tier (folded into player, see tierHardening.test.js), so there
+  // is nothing to assert for it here.
   const playerActions = [...allKnownActions()].filter((a) => a.startsWith("players:"));
   const reachable = (tier) => playerActions.filter((a) => evaluate({ tier }, a)).sort();
   assert.deepEqual(reachable("moderator"), ["players:kick-all", "players:read"]);
   assert.deepEqual(reachable("player"), ["players:read"]);
-  assert.deepEqual(reachable("observer"), ["players:read"]);
 });
 
 test("players: the narrow actions are independently grantable", () => {
@@ -304,9 +305,11 @@ test("guilds: no action is a string prefix of another", () => {
 });
 
 test("guilds: the split did not widen any tier below admin", () => {
+  // "observer" is no longer a recognized tier at all (folded into player,
+  // see tierHardening.test.js) -- there is nothing to assert for it here.
   const guildActions = [...allKnownActions()].filter((a) => a.startsWith("guilds:"));
   const reachable = (tier) => guildActions.filter((a) => evaluate({ tier }, a)).sort();
-  for (const tier of ["moderator", "player", "observer"]) {
+  for (const tier of ["moderator", "player"]) {
     assert.deepEqual(reachable(tier), ["guilds:read"], tier);
   }
   for (const action of guildActions) {

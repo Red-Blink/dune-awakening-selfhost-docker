@@ -6,6 +6,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 **Format:** HTTP Method | Route | Description | Parameters
 
+**Host details in responses:** command output (`stdout`, `stderr`, `exitCode`, the typed `data` parsed from them), task results, log downloads and streams, and exports are sent unchanged only to the Owner's browser session. For Admin, Moderator, Player, every API key and a request with no session, IP addresses are replaced by `[address hidden]`, e-mail addresses by `[email hidden]`, and host paths are cut to their last name, in every string and key of the body; the field names and the exit code are unchanged. For those callers `data.summary.serverIp` of `GET /api/server/status` is `null`, and `GET /api/backups` returns each backup as name, battlegroup id, created time, size and type with empty `stdout` and `stderr`. See [console-iam.md](../console-iam.md).
+
 ---
 
 ## Table of Contents
@@ -43,11 +45,20 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/auth/state` | Get authentication state and CSRF token | None |
-| POST | `/api/auth/login` | Login with password | `password` (string) |
+| GET | `/api/auth/state` | Authentication state, CSRF token and — for a two-factor enrollment or re-setup session — `scope` (`enroll`/`resetup`), so a reloaded page resumes the setup screen instead of the console. Signed out, `config` holds only `appName`, `passwordSignInEnabled` and `discordOAuthConfigured`; the instance id, version, build id and the Discord disabled and pending-restart detail are returned to a signed-in session only | None |
+| POST | `/api/auth/login` | Login with password; also carries the second factor when one is enrolled | `password` (string), optionally `totpCode` or `recoveryCode` |
 | POST | `/api/auth/logout` | Logout current session | None |
-| GET | `/api/health` | Health check | None |
-| GET | `/api/setup/state` | Get setup completion state | None |
+| GET | `/api/auth/me` | The signed-in principal — `user{id,username,tier,guildId}`, `scope`, `allowedActions` (what the policy engine will allow this session) — plus second-factor state (`secondFactorEnrolled`, `secondFactorUnavailable`) and, for a session that may read settings, `consoleRestartPending` | None |
+| POST | `/api/auth/2fa/setup` | Begin TOTP enrollment; returns secret, otpauth URI and QR | None (enrollment-scope session) |
+| POST | `/api/auth/2fa/confirm` | Confirm enrollment; returns the one-time recovery codes | `code` (string) |
+| POST | `/api/auth/2fa/enable` | Owner-initiated start of two-factor setup. Proves the current password, then replaces the session with a short-lived enrollment-scope session (new CSRF token returned as `csrfToken`, `enrollmentRequired: true`) that continues through `/api/auth/2fa/setup` and `/api/auth/2fa/confirm`. 400 when two-factor is unavailable or authentication is disabled; 409 when a second factor is already enabled | `currentPassword` (string). Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/disable` | Turn two-factor off: removes the stored second factor. Every other password session is signed out (`sessionsRevoked` in the response). Returns `{ ok: true, sessionsRevoked }` | `currentPassword`, `totpCode`. Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/cancel` | Abandon an in-progress setup started with `/api/auth/2fa/enable` and return to the signed-in session that started it (new `csrfToken`). 409 if the setup changed in the meantime | None (enrollment-scope session and its CSRF token) |
+| POST | `/api/auth/2fa/recovery-codes/regenerate` | Issue a fresh recovery-code set, invalidating the old one | `currentPassword`, `totpCode` |
+| GET | `/api/auth/discord/start` | Begin Discord sign-in (302 to Discord; sets the PKCE state cookie). With `?setup=1` (owner session required — the admin password comes first) the round-trip is *setup mode*: the callback captures identity + guild list for the wizard and mints no session | `setup` (query, optional) |
+| GET | `/api/auth/discord/callback` | Discord redirects here; resolves the tier — the home server's owner is Owner, else the highest mapped role (or the owner allowlist when bootstrap is on); with a bot handoff configured the handoff is authoritative — applies the Discord-2FA gate, and sets the session cookie. Failures render an HTML page with a link back to sign-in and set no cookie | `code`, `state` (query) |
+| GET | `/api/health` | Health check. Returns `{ok, app}` and never a version or build id. With `?build=<id>` it adds `match` (boolean): whether the answering process serves that build id (the value `dune console restart` and `reload` read from the container they just started). A build older than this change ignores the query and returns no `match`. One address gets 120 comparisons a minute; past that the answer is the plain `{ok, app}`. The restart script's own check sends `x-dune-restart-check: 1` from the host (a strict loopback peer, 127.0.0.1 or ::1, with no forwarding header; a LAN or container-network peer shares the per-address bucket) and has a bucket of its own, so a flood behind an undeclared local proxy cannot starve it | `build` (query, optional) |
+| GET | `/api/setup/state` | Get setup completion state. The saved Discord sign-in settings are included only for callers with `settings:read` | None |
 | POST | `/api/setup/preflight` | Run preflight checks | None |
 | POST | `/api/setup/write-config` | Write setup config | `SERVER_IP?`, `SERVER_IP_MODE?`, `SERVER_TITLE?`, `SERVER_REGION?`, `HOST_DATACENTER_ID?` (letters, digits, dots and hyphens, max 253; 400 if invalid), `SERVER_PROVIDER?`, `STEAM_APP_ID?`, `BATTLEGROUP_ID?`. Other keys are ignored |
 | POST | `/api/setup/save-token` | Save Funcom token | `token` (string, at least 20 characters) |
@@ -58,6 +69,11 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/setup/community-stats` | Public numbers from the DuneDocker.app server directory for the setup wizard's welcome step: `{ available, total, counted, online, playersOnline, regions, featured[] (name, region, playersOnline, capacity; top 4 online by players), updatedAt, directoryUrl }`. Fetched server-side (`DUNE_PUBLIC_DIRECTORY_URL`, at most 20 pages of 100), cached 10 minutes; nothing about this host is sent. A failed fetch answers `{ available: false }` (or the last good answer) and is not retried for 2 minutes. Requires `setup:read` | None |
 
 An API key refused by its scopes gets `403` with `{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "<action>"}`. A path with no action gets `403` with `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`. Refusals and rate-limit responses are audited; see [API Keys: Refused requests](api-keys.md#refused-requests).
+
+Refused writes, sign-in blocks and logouts are audited too (`web-admin-audit.jsonl`). A failed sign-in is always `auth.login` with `ok: false` and a `reason` (`bad_password`, `rate_limited`, `totp_*`). A write refused for a missing session, a bad CSRF token, a missing permission or the admin-change limit is `request.refused` with `reason` and `status`. `auth.logout` names the signed-in `principal`. Every row carries `remote` (the connecting address) and, behind a trusted proxy, `client` (the forwarded address); refusal rows are written once per client, reason and minute, with separate budgets so that an attacker with many source addresses cannot hide a signed-in person's refusal: anonymous rows (no session, no known browser) are capped at 60 a minute in all and 5 a minute per address (an IPv6 /64 counts as one address), and identified rows (a valid session or known browser) at 60 a minute in all and 10 a minute per principal; a repeat row carries `suppressed` (how many were held back since the previous row), and a `request.refused.suppressed` row once a minute says how many more were held back by a cap, split into `identified` and `anonymous`. A refusal row stores the request path only, never the query string. Rows never hold a code, password or token.
+
+**Changed action name:** a failed sign-in used to be `auth.login-failed`; it is now `auth.login` with `ok: false` and `reason: bad_password`. External alert or fail2ban rules that match `auth.login-failed` must match `auth.login` rows with `ok: false` instead.
+
 
 ---
 
@@ -82,10 +98,10 @@ An API key refused by its scopes gets `403` with `{"error": "This API key is not
 | POST | `/api/server/restart` | Restart all services | None |
 | POST | `/api/server/restart-service` | Restart specific service | `service` (`postgres`, `rmq-admin`, `rmq-game`, `text-router`/`tr`, `director`/`bgd`, `gateway`/`sgw`, `survival`, `survival-1`, `overmap`, `orchestrator`, `autoscaler`, `coriolis`, or a `dune-server-<name>` container name; 400 otherwise) |
 | POST | `/api/server/title` | Set server title | `title` (1-80 characters, no line breaks) |
-| GET | `/api/server/local-ips` | List active LAN and VPN IPv4 choices and saved selection. Requires `server:write-config`. | Returns `selected` (`auto` or IPv4) and `addresses` with `address` and `interface` |
-| GET | `/api/server/private-network` | Read Tailscale state, game ports, saved address and game bindings. A managed identity can include an opaque `removalProof` and a `serverToken` availability flag. | Authenticated owner session with `server:write-config` only. No Console API keys. |
-| POST | `/api/server/private-network` | Manage the optional Tailscale container. Owner and CSRF checks apply. | `action` accepts `install`, `start`, `connect`, `disconnect`, `remove` or `remove-device`. Local `remove` returns `removedIp` (last observed IP or null) in that response only. On HTTP finish manually in Tailscale. HTTPS-only `remove-device` takes the current `removalProof` and either `apiToken` or `useServerToken: true`. The server derives the device ID. Only `connect` can return a private login link. Never store or log request or response bodies. See [Private Network](private-network.md). |
-| POST | `/api/server/config` | Set server config | `title?` (as `/api/server/title`), `mode?` (`public` \| `local`). At least one is required. With `mode: "local"`, `localIp` accepts `"auto"` (default) or an assigned address from the list above. A title-only save preserves the selection. |
+| GET | `/api/server/local-ips` | List active LAN and VPN IPv4 choices and saved selection. Requires `server:write-credentials` (owner only; no API keys). | Returns `selected` (`auto` or IPv4) and `addresses` with `address` and `interface` |
+| GET | `/api/server/private-network` | Read Tailscale state, game ports, saved address and game bindings. A managed identity can include an opaque `removalProof` and a `serverToken` availability flag. | Authenticated owner session with `server:write-credentials` only. No Console API keys. |
+| POST | `/api/server/private-network` | Manage the optional Tailscale container. Owner and CSRF checks apply. | `action` accepts `install`, `start`, `connect`, `disconnect`, `remove` or `remove-device`. Local `remove` returns `removedIp` (last observed IP or null) in that response only. On HTTP finish manually in Tailscale. HTTPS-only `remove-device` takes the current `removalProof` and either `apiToken` or `useServerToken: true`. The server derives the device ID. Only `connect` can return a private login link. Never store or log request or response bodies; the audit log records the action only. See [Private Network](private-network.md). |
+| POST | `/api/server/config` | Set server config | `title?` (as `/api/server/title`), `mode?` (`public` \| `local`). At least one is required. With `mode: "local"`, `localIp` accepts `"auto"` (default) or an assigned address from the list above. A title-only save preserves the selection. Sending `localIp` also requires `server:write-credentials`. |
 | POST | `/api/server/funcom-token` | Save Funcom token and restart all services (returns 202 with a task) | `token` (string, at least 20 characters) |
 | GET | `/api/server/funcom-token/check` | Check Funcom token validity | `since?` (query: log window such as `10m` or `2h`, or an ISO-8601 UTC timestamp; default `5m`, also used for invalid values) |
 | GET | `/api/server/restart-schedule` | Get restart schedule status | None |
@@ -1153,6 +1169,11 @@ to the combined marker response and the dedicated player, base, storage, spice,
 and POI responses, so announcement tools and bots do not need to duplicate the
 coordinate conversion.
 
+The routes need `maps:read`, except `teleport-player`, which needs `maps:teleport`. The four
+single-layer routes need a second permission as well: `players` also needs `players:read`,
+`bases` needs `bases:read`, `storage` needs `storage:read`, and `services` needs `server:read`.
+`markers`, `overlays` and `capabilities` leave out any of those layers the caller cannot read.
+
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/map/capabilities` | Get map feature capabilities | None |
@@ -1218,8 +1239,9 @@ only` transaction, and Postgres refuses the write whatever the classifier
 concluded. The transaction is the guarantee; the action decides which path is
 taken and whether a backup is made.
 
-The default `admin` policy grants `database:query` and denies `database:execute`;
-`owner` holds both. Use `/api/database/export` for read-only result export.
+`database:query` and `database:execute` are owner-only; the default `admin`
+policy keeps the table routes (`database:read`). Use `/api/database/export` for
+read-only result export.
 
 A body with nothing to execute — empty, whitespace, `;`, or entirely
 commented-out SQL — returns `400` first. Such input does not start with a read
@@ -1446,13 +1468,30 @@ Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword` |
+| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword`, plus `totpCode` when a second factor is enrolled |
+| POST | `/api/setup/write-oauth-config` | Save Discord OAuth settings incl. role→tier mapping and the 2FA-required tiers | `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_REDIRECT_URI`, `DISCORD_HOME_GUILD_ID`, `DISCORD_OAUTH_OWNER_ALLOWLIST`, `DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP`, `DISCORD_CONSOLE_{ADMIN,MODERATOR,PLAYER}_ROLE_IDS`, `DISCORD_OAUTH_REQUIRE_MFA_TIERS` (tier list; empty means the default `owner,admin`, `none` turns the check off) |
+| POST | `/api/setup/discord-finalize` | Complete the guided setup from an owner session (owner session is the authorization; no password): a server the captured identity **owns**, and the role mapping; writes the config and reports `restartRequired`; returns 400 `operator_mfa_missing` if the request asks to require Discord 2FA while the captured account has 2FA off (self-lockout guard) | `guildId`, `adminRoleIds`, `moderatorRoleIds`, `playerRoleIds`, `requireMfa` |
+| POST | `/api/setup/discord-restart` | Owner-only: rebuild and restart the console container (via the docker socket) so a just-saved Discord config takes effect. Instead of a session it also accepts the one-time `x-console-restart-token` header that the disable, enable and forget routes return, only to a session that holds `settings:write` (the same action that guards the route; any other actor's change leaves no token). The token is valid once, for 15 minutes, for this restart only, and a newer one replaces it; it is checked before the session because a disable ends the Discord session that made the change. A token that is wrong, spent or expired does not end the request: when the caller also has a session with `settings:write` the request goes on as a session request (CSRF applies), otherwise it is refused with 403. Wrong tokens from a caller with no usable session are rate limited per address (429 after 10 failures a minute) and audited at most once per window; a valid token, and a signed-in owner whose request carries a stale token, are never held back by that limit. A valid token is spent only when a restart really starts: when one is already in progress (202) or the Console cannot restart itself (409) it stays valid for a retry. The token lives in the browser page's memory only: after a page reload it is gone, and a session that was ended by the change (a Discord session after Disable) has no way to ask, so run `dune console restart` on the server. A restart that is already in progress answers 202 with a message saying so; a Console that cannot be restarted from here (no compose project) answers 409 naming `dune console restart`. The audit row for a token restart records who the token was issued to (`issuedTo`), never the token | None |
+| GET | `/api/setup/discord-identity` | The identity captured by this owner session's setup-mode round-trip and the servers it **owns** (only owned servers are kept; every entry has `owner: true`); 404 until a round-trip has happened | None |
+| POST | `/api/setup/save-oauth-secret` | Store the Discord client secret at `runtime/secrets/discord-oauth-client-secret.txt` (0600); refuses with 400 if `DISCORD_OAUTH_CLIENT_SECRET` is set as an inline env var, since that value always takes precedence over the file | `secret`, `overwrite` |
 | POST | `/api/settings/web-port` | Change web console port | `port` (number 1-65535) |
+| GET | `/api/settings/iam/policies` | The active IAM policy store plus the action catalog the Access Control editor renders: `policies`, `actions` (route keys), `actionMap` (route → action), `allActions`, `namespaces` (`settings:read`, owner-only by default) | None |
+| PUT | `/api/settings/iam/policy` | Validate and atomically replace the whole tier-keyed policy store (`runtime/generated/iam-policies.json`); refuses an action pattern outside `[a-z0-9:*-]` by name and any store that removes the owner's `settings:write` (`settings:write`) | `{ owner, admin, moderator, player }` documents |
+| POST | `/api/settings/iam/policy/test` | Evaluate one action for one tier against the active store without changing it | `action`, `tier` |
 | POST | `/api/settings` | Write config | Config object |
 | GET | `/api/settings` | Get setup state | None |
 | GET | `/api/public-directory/status` | Get public directory status | None |
 | POST | `/api/settings/public-directory` | Save public directory and anonymous-count settings | `enabled?`, `anonymousCountEnabled?`, `discordInvite?` |
 | POST | `/api/settings/public-directory/claim` | Claim server listing | `code` |
+| GET | `/api/settings/discord-bot` | Owner-only (`settings:discord-bot-read`; no other tier and no API key can read it). Read the Discord Bot adapter's current settings state: enabled flag, configured role IDs per tier, whether a bot token is configured, and the hosted bot connection details. `settingsUnreadable` is `true` while `.env` could not be read, and the adapter then answers 503. Never returns the token itself. | None |
+| POST | `/api/settings/discord-bot/enable` | Owner-only. Enable the Discord Bot adapter: validates the given role IDs, generates a fresh adapter token, and writes it and the enabled flag plus role IDs to `.env` **and mirrors them live into the running process** -- takes effect immediately, no restart. Returns the plaintext token **once** -- it is never returned again by `GET /api/settings/discord-bot`. On an adapter that is already enabled it only saves the roles given, like `role-ids` below, `roleSync` included. | `playerRoleIds?`, `moderatorRoleIds?`, `adminRoleIds?` (each a comma-separated string of Discord role snowflakes) |
+| POST | `/api/settings/discord-bot/role-ids` | Owner-only. Update only the 3 role-ID env keys for an already-enabled adapter, writing to `.env` and mirroring live into the running process -- takes effect immediately, no restart. Never touches the token file or the enabled flag. On a hosted connection with `MENTAT_LINK_CONSOLES_BASE_URL` set, the roles are then sent to the hosted bot service, and the answer has `roleSync` ([states](#hosted-bot-registration)). A failure there does not undo the save: the answer is still 200 with `ok: true`. | `playerRoleIds?`, `moderatorRoleIds?`, `adminRoleIds?` (each a comma-separated string of Discord role snowflakes) |
+| POST | `/api/settings/discord-bot/restart` | Owner-only. Re-reads the saved Discord Bot settings from `.env` into the running process; touches no container. Returns `{ ok, applied }`, or 500 if the reload fails. **Read Settings Again** in Settings calls it when `.env` could not be read at start-up. | None |
+| POST | `/api/settings/discord-bot/regenerate-token` | Owner-only. Overwrite the adapter token file with a freshly generated token. Takes effect immediately since the token file's content is read fresh on every request. Returns the plaintext token **once**. A connected server is first removed from the hosted bot service; the answer then has `removal` ([ending a connection](#ending-a-hosted-connection)). | None |
+| POST | `/api/settings/discord-bot/disable` | Owner-only. Fully reset the Discord Bot adapter back to never-configured: invalidates the token (file removed), clears all 3 role-ID env keys, and clears the persisted hosted/self-hosted choice and hosted-bot connection -- live and immediately, no restart. A connected server is first removed from the hosted bot service; the answer then has `removal` ([ending a connection](#ending-a-hosted-connection)). | `localOnly?` (`true`: do not ask the service) |
+| POST | `/api/settings/discord-bot/oauth-config` | Owner-only. Configure the hosted-bot connection's own, independent Discord Application (Client ID + Redirect URI) -- deliberately separate from Settings -> Discord OAuth's console-sign-in credentials; neither requires the other. Mirrors live into the running process (same as the other settings above) -- takes effect immediately, no restart. | `clientId?` (Discord snowflake), `redirectUri?` (URL) |
+| POST | `/api/settings/discord-bot/oauth-secret` | Owner-only. Save the hosted-bot connection's Discord Application client secret. File-only, written to its own secrets file, never echoed back; the value is trimmed before its length is checked. Answers 409 with the `dune secrets` steps (ending with a console restart) once the secret has moved into the encrypted store. Answers 500 if the secret could not be saved, or, with its own message, if it was saved to its file but a copy in `.env` could not be cleared and still overrides it. | `secret` (at least 20 characters) |
+| POST | `/api/settings/discord-bot/choice` | Owner-only. Persist the hosted/self-hosted deployment choice immediately, ahead of role config or enabling the adapter. Does not restart the console. While `hosted` is chosen and no server is connected, the adapter refuses every request. `self-hosted` ends a hosted connection: the server is first removed from the hosted bot service (`removal`, see [ending a connection](#ending-a-hosted-connection)) and the token is replaced (`tokenReplaced`). `enable` and `role-ids` do the same when they are given `self-hosted`. | `deploymentChoice` (`"hosted"` or `"self-hosted"`) |
 | POST | `/api/settings/server-startup` | Choose whether the Battlegroup starts automatically when the Console boots | `autoStartBattlegroup` (boolean) |
 | GET | `/api/settings/webhooks` | Webhook notification settings, limits, map types (`mapCategories`) and the last delivery per webhook. URLs and signing secrets are never returned (`hasUrl`, `urlHint`, `hasSigningSecret`). Requires `settings:read`; unavailable to API keys. See [webhooks](../integrations/webhooks/README.md) | None |
 | POST | `/api/settings/webhooks` | Replace all webhooks (max 5). Omitting `url` / `signingSecret` for an existing `id` keeps the stored value; `signingSecret: ""` removes it. Invalid input returns 400. Requires `settings:write`; audited without URLs | `updateCheckMinutes` (30–1440), `webhooks[]`: `id`?, `name`, `type` (`discord`/`generic`), `url`?, `signingSecret`?, `enabled`, `events` (`serverRestart`, `mapStarted`, `mapStopped`, `gameUpdate`, `consoleUpdate`), `restartScopes` (`battlegroup`/`map`/`service`), `restartTriggers` / `mapTriggers` (`manual`/`automatic`), `restartFailuresOnly`, `mapCategories`, `discordMentionRoleId`, `discordMentionOn` (`never`/`failures`/`always`) |
@@ -1464,6 +1503,11 @@ Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../
 | GET | `/api/settings/realtime-agent` | Optional position-agent status (`available`, `installed`, `running`, `state`, `reachable`, `reason`, `busy`). Requires `settings:read`; unavailable to API keys | None |
 | POST | `/api/settings/realtime-agent` | Build/start or remove the optional position agent. Requires `settings:write`; unavailable to API keys and addons. Setup grants host process access; see [realtime.md](realtime.md). Returns 409 while another change runs and 502 if setup/removal fails | `enabled` (boolean), `confirmed: true` when enabling |
 | POST | `/api/settings/console-access/confirm` | Confirm a pending `ADMIN_ALLOWED_IPS` review. 409 if the list would block the caller or the review is stale | `confirmed: true`, `fingerprint` |
+| POST | `/api/settings/discord-oauth/disable` | Turn Discord sign-in off. Requires `settings:disable-discord-oauth` (owner-only by default); audited. Takes effect in the running process at once and ends every Discord session; the `.env` change needs a restart. Returns `{ ok, restartRequired, restartToken }` and marks the restart pending (`consoleRestartPending` on `GET /api/auth/me` for sessions that may read settings, until the console restarts); 400 when Discord sign-in is not configured, the body is not a JSON object, or the password or second-factor proof is wrong; 429 when the shared credential-proof limiter trips | `currentPassword`, plus `totpCode` when a second factor is enrolled |
+| POST | `/api/settings/discord-oauth/enable` | Turn Discord sign-in back on after a disable. Requires `settings:enable-discord-oauth`; audited; no password proof, since it only restores an existing sign-in option. Returns `{ ok, restartRequired, restartToken }` and marks the restart pending (`consoleRestartPending` on `GET /api/auth/me` for sessions that may read settings, until the console restarts); 400 when Discord sign-in is not disabled, or when the configuration was forgotten in this process and must be set up again | None |
+| POST | `/api/settings/discord-oauth/forget` | Clear the whole Discord sign-in configuration: the client, guild and role-mapping settings in `.env` and the stored client secret. Requires `settings:forget-discord-oauth`; audited, with the cleared non-secret values recorded so a mistaken forget can be recovered. Ends every Discord session at once. Returns `{ ok, restartRequired, restartToken }` and marks the restart pending (`consoleRestartPending` on `GET /api/auth/me` for sessions that may read settings, until the console restarts); 400 when nothing is configured, when `DISCORD_OAUTH_CLIENT_SECRET` is set as an environment variable (remove it first), or on a wrong proof; 500 if the secret file cannot be deleted after the settings were cleared | `currentPassword`, plus `totpCode` when a second factor is enrolled |
+| GET | `/api/settings/console-https` | Status of the optional HTTPS connection to the Console: `providers` (detected connectors), `provider`, `enabled`, `busy`, `phase`, `target`, `ngrokTokenSaved`, `running`, `url`, `approvalUrl`, `verified`, `error`. Console owner browser session only: any other tier, and any API key, gets 403 whatever the IAM policy says. Requires `settings:read` | None |
+| POST | `/api/settings/console-https` | Start, stop or re-detect the HTTPS connection. Same owner-only rule as the GET (403 otherwise); also requires `settings:write`. `start` returns 202 `{ accepted }` and is audited; 400 for an unknown provider, a missing confirmation or a bad ngrok token; `stop` returns `{ ok }` and is audited; `detect` returns `{ providers }`; any other `action` returns 400 | `action` (`start`\|`stop`\|`detect`); for `start`: `provider` (`cloudflare`\|`tailscale`\|`ngrok`), `confirmed: true`, `token?` (ngrok authtoken, needed unless one is saved) |
 
 ---
 
@@ -1545,7 +1589,9 @@ Requests authenticated by a key return `401` when the credential is invalid, dis
 
 All Discord adapter endpoints require the adapter bearer token (`DUNE_DISCORD_ADAPTER_TOKEN`). The adapter is disabled by default (404 `adapter_disabled`); enable with `DUNE_DISCORD_ADAPTER_ENABLED=true`.
 
-Only `health`, `catalog`, `version` and `backups/list` are `GET`, and they need the bearer token alone. Every other route is `POST` with an `actor` object in the JSON body (`guildId`, `channelId`, `userId`, `username`, `roleIds`, optional `interactionId` and `commandName`). The actor's role tier decides which capability the route may use. The Capability column lists the capability each route checks. Discord role tiers map to capabilities in `integrations/discord/policy.js`.
+Only `health`, `catalog` and `version` are `GET`, and they need the bearer token alone. `backups/list` is `POST` and needs an actor with `backups:read` (a `GET` answers 403 `actor_required`). Every other route is `POST` with an `actor` object in the JSON body (`guildId`, `channelId`, `userId`, `username`, `roleIds`, optional `interactionId` and `commandName`). The actor's role tier decides which capability the route may use. The Capability column lists the capability each route checks. Discord role tiers map to capabilities in `integrations/discord/policy.js`.
+
+On a hosted connection, a route that takes an actor answers 403 `guild_mismatch` when `actor.guildId` is not the connected Discord server, before the role check and before any status, command or player lookup runs. While the hosted bot is chosen, or the token has been given to the hosted service, and no server is connected, every adapter route answers 403 `guild_mismatch`, `health`, `version` and `catalog` included. A self-hosted adapter accepts any `guildId`. When the console could not read its saved settings at start-up, every adapter route answers 503 until they are read again (`settings/discord-bot/restart`). See [the adapter contract](../integrations/discord-control-bot/api-adapter-contract.md#server-binding-on-a-hosted-connection).
 
 See [../integrations/discord-integration/README.md](../integrations/discord-integration/README.md) for setup and configuration, or [../integrations/discord-control-bot/api-adapter-contract.md](../integrations/discord-control-bot/api-adapter-contract.md) for the full adapter contract.
 
@@ -1585,7 +1631,7 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 |--------|-------|-------------|-----------|
 | POST | `/api/integrations/discord/map-state` | Map list | `maps:read` |
 | POST | `/api/integrations/discord/maintenance` | Runs the readiness check (it does not change maintenance mode) | `readiness:read` |
-| GET | `/api/integrations/discord/backups/list` | Backup list (metadata only, at most 100 rows) | None (bearer token only) |
+| POST | `/api/integrations/discord/backups/list` | Backup list (metadata only, at most 100 rows) | `backups:read` (Moderator and above) |
 | POST | `/api/integrations/discord/broadcast` | Send an in-game broadcast (`message`, truncated to 200 characters). 403 `writes_disabled` unless `DUNE_DISCORD_WRITES_ENABLED` is true; the stock `docker-compose.web.yml` does not forward that variable | `broadcast:send` |
 | POST | `/api/integrations/discord/announcements` | Read the player-announcement settings | `maps:read` |
 
@@ -1593,8 +1639,8 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 
 | Method | Route | Description | Capability |
 |--------|-------|-------------|------------|
-| POST | `/api/integrations/discord/players/link` | Link Discord to player | `player-link:write` |
-| POST | `/api/integrations/discord/players/link/verify` | Verify player link | `player-link:write` |
+| POST | `/api/integrations/discord/players/link` | Link Discord to player. Limited per user and per user and character, never per character across users (429 `link_rate_limited` for the caller's own limit); every other outcome returns the same `pending` reply | `player-link:write` |
+| POST | `/api/integrations/discord/players/link/verify` | Verify player link. After 5 wrong codes in 10 minutes a user gets 429 `verify_rate_limited` until the window passes (held in memory: a restart clears it; the code is 30 bits and lives 5 minutes); a correct code does not count | `player-link:write` |
 | POST | `/api/integrations/discord/players/unlink` | Unlink Discord from player | `player-link:write` |
 | POST | `/api/integrations/discord/players/me` | Get the linked player | `inventory:read` |
 | POST | `/api/integrations/discord/players/inventory` | Get the linked player's inventory | `inventory:read` |
@@ -1602,12 +1648,94 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 | POST | `/api/integrations/discord/players/find` | Search items across the linked player's holdings | `inventory:read` |
 | POST | `/api/integrations/discord/players/inventory-search` | Search inventory | `inventory:read` |
 
+The `player` field on `inventory`, `storage`, `find` and `inventory-search` looks up another player and is Admin-only; any other tier gets 403 `lookup_not_allowed` and the attempt is audited. Everyone else reads their own linked player.
+
 ### Guilds
 
 | Method | Route | Description | Capability |
 |--------|-------|-------------|------------|
 | POST | `/api/integrations/discord/guilds/storage` | Get guild storage | `guild:read` |
 | POST | `/api/integrations/discord/guilds/find` | Search items across the linked player's guild | `guild:read` |
+
+### Hosted Bot Registration
+
+**The hosted path is not verified end to end.** With `MENTAT_LINK_CONSOLES_BASE_URL` set, the Console can have the hosted bot service confirm three things: that this server is registered with this Console, that the service holds the same roles, and that a registration was removed. Each is what the service answered. The Console cannot look at Discord itself or see whether the bot works there, so the hosted setup always shows a "Not verified end to end" notice. The requests are tested against a stand-in for the service; they have not been run against a real service, its proxy or Discord. Without the value nothing can be confirmed, and Settings shows only what is active on this Console and "Not confirmed by the hosted bot service". The self-hosted path is not affected.
+
+| Method | Route | Description | IAM Action | Tier |
+|--------|-------|-------------|-----------|------|
+| GET | `/api/integrations/discord/hosted-bot/oauth/start` | Begin hosted bot registration OAuth flow (Discord login) | `settings:discord-bot-hosted-oauth` | owner |
+| GET | `/api/integrations/discord/hosted-bot/oauth/callback` | OAuth callback handler for hosted bot registration | `settings:discord-bot-hosted-oauth` | owner |
+| POST | `/api/integrations/discord/hosted-bot/register` | Complete hosted bot registration with OAuth token and adapter secret | `settings:discord-bot-hosted-register` | owner |
+| POST | `/api/integrations/discord/hosted-bot/auto-invite/start` | Start the fully-automated auto-invite flow: silently enables the hosted-bot adapter token if needed, asks mentat-link to mint a pending state, and returns the single Discord consent-screen `authorizeUrl` for the console to open in a popup | `settings:discord-bot-hosted-oauth` | owner |
+| GET | `/api/integrations/discord/hosted-bot/auto-invite/complete` | Popup return leg reached via mentat-link's signed bounce page; verifies the double-submit state cookie and renders a small page that `postMessage`s the outcome (`ok`/`guildName`/`reason`/`reclaimed`/`confirmationId`) back to the opener before closing | `settings:discord-bot-hosted-oauth` | owner |
+| GET | `/api/integrations/discord/hosted-bot/auto-invite/confirmation-status` | Completion-signal poll: forwards `confirmationId` to mentat-link's own `/confirmation-status` proxy and returns `{status, guildName?}`; on `status: "confirmed"`, persists the connected guild the same way the old `/register` route does | `settings:discord-bot-hosted-oauth` | owner |
+| POST | `/api/integrations/discord/hosted-bot/auto-invite/abandon` | Ends a connection attempt that never got an answer (the Discord window was closed, or the wait ran out). Only the browser that started the attempt may end it: it must hold the attempt's state cookie (until the Discord window returns) or confirmation cookie, otherwise the answer is 409 and nothing changes; ending it also retires the attempt, so a Discord window that returns later cannot complete it. When the browser holds a confirmation id, the hosted service is asked first: if the owner has confirmed there, the connection is recorded and nothing is replaced (`confirmed: true`); if the service cannot be reached, or says confirmed without a usable guild id, nothing is changed (`unverified: true`). Otherwise it replaces the token shared with the hosted bot service, clears the shared marker and, when the hosted setup itself turned the adapter on (recorded when it did, hosted choice, no roles mapped), disables it again; an adapter the operator enabled earlier stays on. Returns `{ok, tokenReplaced, disabled}` plus `confirmed` or `unverified` in the two cases above; does nothing once a connection is confirmed | `settings:discord-bot-hosted-oauth` | owner |
+| GET | `/api/integrations/discord/hosted-bot/registration` | Asks the hosted bot service, with a signed request, what it holds for the connected server. Changes nothing. Answers 200 with a `state` (below) | `settings:discord-bot-read` | owner |
+| POST | `/api/integrations/discord/hosted-bot/roles/sync` | Sends the saved Player, Moderator and Admin role IDs to the hosted bot service again. Takes no body fields. Answers 200 with `{roleSync}` (below) | `updates:apply` | owner |
+| POST | `/api/integrations/discord/hosted-bot/unregister/retry` | Asks the hosted bot service again to remove a server ([below](#ending-a-hosted-connection)). Body: `id` of the removal. Answers 200 with `{hostedBotRemovals}`, 404 when there is no such open removal, or 409 while a server is being connected | `settings:discord-bot-disable` | owner |
+| POST | `/api/integrations/discord/hosted-bot/unregister/forget` | Stops asking for an open removal and deletes its key, or takes away the message about a finished one. Body: `id`. Answers as above | `settings:discord-bot-disable` | owner |
+
+`GET .../hosted-bot/registration` returns `{state, checkedAt?, reason?, roleMappingHash?, registrationUpdatedAt?, roleSync?}`:
+
+| `state` | Meaning |
+|---------|---------|
+| `off` | `MENTAT_LINK_CONSOLES_BASE_URL` is empty. Nothing is asked |
+| `not_connected` | No hosted connection is recorded. Nothing is asked |
+| `confirmed` | The service has the server registered with this Console, and the control key that signed belongs to that registration |
+| `suspended` | Registered, but the bot was removed from the Discord server |
+| `unregistered` | The service has ended the registration |
+| `register_again` | The connection has no usable control key: none was made, it was lost, or the adapter token has changed since. The server has to be connected again |
+| `older_service` | The service, or the proxy in front of it, does not offer this read |
+| `unreachable` | The service gave no answer. `reason`: `timeout`, `unreachable` or `service_error` |
+| `refused` | The service answered, but did not confirm. `reason`: `unauthorized` (no key was accepted), `server_check_failed` (the service works but could not check this server), `rate_limited`, `unavailable`, `proxy_refused`, `console_mismatch`, `invalid_request`, `conflict`, `bad_response`, or `changed` when the connection changed during the read |
+
+`checkedAt` is the Console's own time of the attempt. `roleMappingHash` is the hash of the roles the service holds; `roleSync` is how they compare with the saved ones. `confirmed` is about the registration only: the service's own answer stays the same after the adapter token has changed on the Console, which is why the Console checks that itself (`register_again`). A read usually takes well under a second and at most about 25 seconds when the service is slow, and requests made at the same time share one. Each read that asks the service is audited as `hosted-bot.registration.read` with the state and reason, without keys, signatures or text from the service.
+
+`roleSync` is `{state, reason?, checkedAt?, recheckInSeconds?, noRoles?, unknownRoles?, rolesNotChecked?}`. The Console sends the whole mapping, one request at a time, after `role-ids` (or `enable` on an enabled adapter), after a server was connected when at least one role is set, and on `roles/sync`. `DISCORD_OWNER_ROLE_IDS` is not sent.
+
+| `state` | Meaning |
+|---------|---------|
+| `synced` | The service holds the same roles. `noRoles`: none are set. `unknownRoles`: how many the bot did not find in the Discord server when they were sent. `rolesNotChecked`: the bot could not see the server's roles then |
+| `pending` | `reason` `sending`: a request is under way. `unanswered`: a request got no answer and may still take effect. The Console reads the registration again after `recheckInSeconds` (240 seconds after the request) and sends the roles again if they differ. Until then nothing is called `synced` |
+| `differs` | The service holds other roles. `noRoles`: none are set on the Console |
+| `unconfirmed` | It is not known which roles the service holds. `reason` is the state or reason of the read, or `changed` when the connection changed while the roles were sent |
+| `conflict` | The same role has more than one access level. Nothing was stored by the service |
+| `failed` | The roles were not sent, or the service did not confirm that it took them; it may hold the same ones from before. `reason`: `everyone_role`, `invalid_role_id` (17 to 20 digits), `too_many_roles` (250 per level), `hash_mismatch` (the service answered with other roles), `internal`, or a reason of the read above |
+| `older_service` | The service takes no roles from a Console |
+| `register_again` | No usable control key, as above |
+| `off`, `not_connected` | Only in the answer of `roles/sync`; elsewhere `roleSync` is left out |
+
+Role IDs can be saved with 15 to 21 digits, as before; the service takes 17 to 20. `synced` says nothing about whether the bot can reach the Console. `sending` is also the answer when a request takes longer than 15 seconds; it goes on. Each request and each later check is audited as `hosted-bot.roles.sync` with the trigger (`save`, `connect`, `retry` or `recheck`), state and reason, without role IDs or keys; saves that wait for the same request share its row. Role IDs changed by editing `.env` are not sent by themselves: the state is then `differs`. A check that is still open is kept in `runtime/generated/discord-hosted-bot-role-sync.json` (the server ID, a fingerprint of the key and times, no keys or roles), so it survives a restart; the file is removed when the check is done. The Console stops after five checks, and at once when the connection ends or is made anew. An older release ignores the file.
+
+The hosted bot service's endpoints have no built-in default. When they are not set, `POST /api/integrations/discord/hosted-bot/register` (needs `MENTAT_BACKEND_REGISTER_URL`), `POST /api/integrations/discord/hosted-bot/auto-invite/start` (needs `MENTAT_LINK_AUTO_INVITE_START_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI` and `AUTO_INVITE_DISCORD_CLIENT_ID`) and `GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status` (needs `MENTAT_LINK_CONFIRMATION_STATUS_URL`) answer `503` with `{ "error": "The hosted bot service is not configured on this console. Ask the console owner to set it up.", "reason": "hosted_service_not_configured" }` before doing any other work or making any outbound request. `GET /api/settings/discord-bot` reports `hostedServiceConfigured` (`true` only when all five are set) and `hostedControlConfigured` (`true` when `MENTAT_LINK_CONSOLES_BASE_URL` below is set).
+
+`MENTAT_LINK_CONSOLES_BASE_URL` is an optional sixth value: the `https://` address of the service's console API, ending in `/api/consoles`. While it is empty nothing changes. When it is set, `register` and `auto-invite/start` also send a new control key with the registration, with which the Console signs requests about its own registration. The key is stored only in `runtime/secrets/discord-hosted-bot-control-key.json` (mode 0600; `...-control-key-pending.json` until the registration is known to be in force). No route returns it, and it is deleted with the connection. A Console that connected before this was set has no key and has to connect once more to get one; until then everything else keeps working. The service is asked first whether it supports control keys; if not, the registration is sent without one. The key is used by `GET .../hosted-bot/registration` and for sending the roles, both above.
+
+A release from before this feature does not know these two files. After going back to one, delete both. After the next upgrade the Console then counts as connected without a key, until it connects once more.
+
+#### Ending a hosted connection
+
+`disable`, `regenerate-token`, and `choice`, `enable` or `role-ids` with `self-hosted` end a connection in this order: the Console puts the removal on file, sends the service a signed unregister request, reads the registration to check that it is gone, and then makes its own change. The Console's change is made whatever the service answers. The service is asked to let the bot leave the Discord server. The answer can take up to about a minute. While it runs, `register`, `auto-invite/start` and `auto-invite/abandon` answer 409.
+
+`removal` in the answer, and each entry of `hostedBotRemovals` in `GET /api/settings/discord-bot`, is `{id, guildName, trigger, state, reason?, bot?, unfinished?, requestedAt, lastTryAt?, nextTryAt?, until?}`:
+
+| `state` | Meaning |
+|---------|---------|
+| `removed` | The service answered that everything is removed, and a signed read then said `unregistered`. `bot`: `left`, `already_absent`, `kept`, or `failed` (the bot could not leave; remove it in Discord) |
+| `pending` | Not confirmed. `reason`: `timeout`, `unreachable`, `service_error`, `unavailable`, `rate_limited`, `unregister_in_progress`, `not_verified` (the read failed) or `not_configured` |
+| `failed` | Not confirmed, and the service refused. `reason`: `unauthorized`, `console_mismatch`, `proxy_refused`, `unsupported`, `not_all_removed`, `still_registered`, `bad_response`, `not_saved` (the removal could not be put on file and is not tried again), or another reason of the read above |
+| `local_only` | The owner chose not to ask the service, or to stop asking |
+| `expired` | Not confirmed in time. The Console has stopped |
+| `not_asked` | The connection had no control key to ask with |
+| `unknown` | A connection attempt that the service may have completed; the Console could not find out. `guildName` is empty |
+
+`pending` and `failed` are tried again after 1, 5, 30 and 120 minutes and then every 6 hours, also after a restart, for 7 days (`REMOVAL_RETRY_WINDOW_MS` in `hostedRemovals.js`) and at least 8 tries. While a server is being connected they wait, because the service still takes the old key until the owner has confirmed. Every try sends the same `Idempotency-Key`, so the service does the work once; a key that the service refuses as used is replaced. Connecting the same server again ends its removal. `unfinished` means that the Console could not make its own change yet, for example on a full disk; it tries that again too, and at the next start before it answers any request.
+
+A connection attempt that ended without a confirmation can still be completed on the service's side: the owner confirms late, or the answer to `register` got lost. The Console looks for that, for about an hour and longer while the service gives no answer, and removes the registration if it finds one. It asks about an invite every 2 minutes, because the service forgets a confirmation after 5. When it could not ask in time, or the service no longer knows an invite whose time was not up, for example after a restart of the service, the state is `unknown`. An answer without a status, such as a page from a proxy, counts as no answer. An invite that a newer one may have replaced, or whose time was up, is forgotten without a message. It has nothing to ask with when the Discord window never came back. An owner who confirms while the attempt is still open is connected, also when the page has been closed. All of this needs a control key: without `MENTAT_LINK_CONSOLES_BASE_URL`, or with a service that takes no key, only the open page hears of a confirmation. Connecting a different server while one is connected ends the first connection in the same way (`trigger` is `other_server`).
+
+The open removals are in `runtime/secrets/discord-hosted-bot-removals.json` (mode 0600) with the control keys that sign the requests. The keys are deleted when a removal is finished. A key in this file gives no access to this Console, and no route returns it. The adapter token is not in it. A file with damaged content is set aside as `discord-hosted-bot-removals.json.damaged`; it can still hold keys, so delete it once the bots are gone. Each try is audited as `hosted-bot.unregister` with `source`, `trigger`, `state`, `reason` and `bot`, without keys, tokens or server IDs.
+
+`.env` has one new value, `DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED_FINGERPRINT`, written by the Console: a hash of the token that was given to the service. The record that the token was shared, and the connected server, count only for that token. A connection from an older release has no hash and keeps working. An older release ignores the value and the removals file. After going back to one, delete the removals file, and either delete the value from `.env` or connect the server again after the next upgrade: if the older release connected with another token, the newer one otherwise treats the connection as not made and refuses its requests. Leaving for `self-hosted` in that state still replaces the token.
 
 ---
 
@@ -1668,7 +1796,15 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 - Write SQL (anything that needs `database:execute`) takes a full-database safety backup (origin `destructive-sql`) before it runs. The query response carries no `backupCreated` field.
 
 ### Authentication
-- All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state` require:
+- `/api/auth/2fa/setup`, `/api/auth/2fa/confirm` and `/api/auth/2fa/cancel` are
+  reachable only with the short-lived enrollment-scope session issued by
+  `/api/auth/2fa/enable` (owner-initiated setup) or by `/api/auth/login` after a
+  recovery-code sign-in (re-setup). Besides those three routes that session can
+  reach only `/api/auth/me` and `/api/auth/logout`.
+- `/api/auth/discord/start` and `/api/auth/discord/callback` are public (they *create* the session) and sit behind the login rate limiter.
+- All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state`
+  require either a bearer API key (`Authorization: Bearer …`, no cookie and no
+  CSRF token — see [api-keys.md](api-keys.md)) or:
   - Session cookie: `asc_session`
   - CSRF token header: `x-csrf-token`
 - Obtain CSRF token from `GET /api/auth/state`

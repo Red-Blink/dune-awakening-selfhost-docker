@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { actionForRoute } from "../actions.js";
 import { evaluate } from "../policy.js";
 import { submitTranslationCorrection } from './translationSuggestions.js';
+import { publicMark } from '../errorDisclosure.js';
 import { validateCorrection } from './translationContract.js';
 
 function writeJsonAtomic(filePath, data, mode = undefined) {
@@ -2340,7 +2341,7 @@ export async function handleI18nRoute({ req, res, path, url, config, auth, apiKe
       try {
         const receipt = await submitTranslationCorrection({ ...input, current }, config, catalog, {fetchImpl});
         return json(res,201,receipt);
-      } catch(error) { return json(res,502,{error:error.message}); }
+      } catch(error) { return json(res,502,{error:error.message,...publicMark(error)}); }
     }
     // Protected Owner-only routes (require session/CSRF, API-key check, and settings:write Owner permission)
     if (

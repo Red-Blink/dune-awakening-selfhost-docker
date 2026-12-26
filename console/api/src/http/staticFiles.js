@@ -98,6 +98,7 @@ export function serveStatic(config, req, res) {
         if (!res.destroyed) res.destroy();
       });
       if (precompressedTarget) {
+        // host-view: static (console web files)
         pipeline(stream, res, () => {});
       } else if (encoding === "br") {
         pipeline(
@@ -111,6 +112,7 @@ export function serveStatic(config, req, res) {
       } else if (encoding === "gzip") {
         pipeline(stream, createGzip({ level: 6 }), res, () => {});
       } else {
+        // host-view: static (console web files)
         pipeline(stream, res, () => {});
       }
     })
