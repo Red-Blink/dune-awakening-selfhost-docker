@@ -134,7 +134,7 @@ test("DISCORD_ADAPTER_ROUTES.CATALOG is not itself in DISCORD_LIVE_ADAPTER_ROUTE
   assert.ok(!DISCORD_LIVE_ADAPTER_ROUTES.includes(DISCORD_ADAPTER_ROUTES.CATALOG));
 });
 
-test("route entries with routeEnforcesCapability: false are exactly the known, documented exceptions (health, backups/list, version)", () => {
+test("route entries with routeEnforcesCapability: false are exactly the known, documented exceptions (health, version)", () => {
   const catalog = buildCommandCatalog();
   const unenforced = [];
   for (const entry of flattenRoutes(catalog)) {
@@ -146,7 +146,6 @@ test("route entries with routeEnforcesCapability: false are exactly the known, d
   // had incorrectly defaulted to true because no explicit override was set.
   assert.deepEqual(unenforced.sort(), [
     DISCORD_ADAPTER_ROUTES.HEALTH,
-    DISCORD_ADAPTER_ROUTES.BACKUPS_LIST,
     DISCORD_ADAPTER_ROUTES.VERSION
   ].sort());
 });

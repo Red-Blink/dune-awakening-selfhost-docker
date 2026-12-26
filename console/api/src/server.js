@@ -6,14 +6,20 @@ import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import { createServer as createNetServer, isIPv4 } from "node:net";
 import { totalmem } from "node:os";
+import { createHash, randomUUID } from "node:crypto";
+import { filterMapAccess } from "./services/mapAccess.js";
 import { spawn } from "node:child_process";
-import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
+import { isRestartScriptHealthCheck } from "./restartHealthCheck.js";
+import { loadConfig, publicConfig, publicConfigForSession, parseAllowedIps, readConsoleBuildId, resolvePorts } from "./config.js";
 import { createPrivateNetwork, privateNetworkAllowed } from "./privateNetwork.js";
 import { secureTokenOrigin } from "./tailscaleDevice.js";
-import { createAuth, setSessionCookie, clearSessionCookie, json, withSecurityHeaders } from "./auth.js";
-import { createLoginRateLimiter, createMutationRateLimiter, createApiKeyRateLimiter } from "./rateLimit.js";
+import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createRestartTokens } from "./restartToken.js";
+import { createDeviceCookies, appendSetCookie } from "./deviceCookie.js";
+import { createRefusalAuditGate } from "./refusalAuditGate.js";
+import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
 import { scopeCatalog } from "./apiKeyScopes.js";
@@ -34,6 +40,14 @@ import { buildDuneArgs, isDynamicServerService, parseVehicleList, runDockerLogs,
 import { createDb, hasExecutableStatement, isReadOnlySql, quoteIdentifier } from "./db.js";
 import * as duneDb from "./duneDb.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
+import { createSecondFactorStore } from "./auth/secondFactorStore.js";
+import { secondFactorFailureMessage, secondFactorFailureReason, secondFactorOperatorDetail } from "./auth/secondFactorFailure.js";
+import { createFaultThrottle, newReferenceCode, oauthErrorReason, safeLogText, SIGNED_OUT_PAGES, renderSignInErrorPage, rememberReference, recentReferences } from "./auth/signedOutNotice.js";
+import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
+import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, oauthInteractiveCookie, clearOAuthInteractiveCookie, startPromptFor, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
+import { createHandoff } from "./integrations/discord/handoff.js";
+import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";
 import { itemImagePath, buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
@@ -57,6 +71,7 @@ import { collectContainerHealth } from "./services/containerHealth.js";
 import { createRealtime, parseObjectFilter, RealtimeError } from "./services/realtime.js";
 import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.js";
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
+import { createConsoleHttps } from "./services/consoleHttps.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
 import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
@@ -68,7 +83,7 @@ import { createChatHistory } from "./services/chatHistory.js";
 import { loadChatContextNames } from "./services/chatContextNames.js";
 import { mapChatRegionForServerMap } from "./services/mapChatRegions.js";
 import { createCombatAvailability } from "./services/combatAvailability.js";
-import { unquoteEnv, updateEnvFileValue as updateEnvValue } from "./services/envFile.js";
+import { isSafeRedirectUri, unquoteEnv, updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
 import { readCharacterTransferSettingsStatus, saveAndApplyCharacterTransferSettings } from "./services/characterTransferSettings.js";
 import { analyzeServerTransfer, applyServerTransfer, databasesUnavailable, normalizePlan, normalizeSourceSettings, openSourceDb, probeSource as probeTransferSource, probeTarget as probeTransferTarget, sourceDefaults as transferSourceDefaults } from "./serverTransfer.js";
@@ -77,9 +92,12 @@ import { handleDiscordAdapterRoute, isDiscordAdapterRoute } from "./integrations
 import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService.js";
 import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
-import { actionForRoute, ROUTE_ACTIONS } from "./actions.js";
+import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
+import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
+import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
 import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
-import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions } from "./policy.js";
+import { evaluate, OWNER_BACKUP_ACTIONS, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
+import { assertBridgeCaller } from "./addonBridgeAccess.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
 import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePlayerAnnouncements, runPlayerAnnouncementScan, savePlayerAnnouncements } from "./services/playerAnnouncements.js";
@@ -138,6 +156,7 @@ import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSetti
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
 
 const config = loadConfig();
+const consoleInstanceId = randomUUID();
 const privateNetwork = createPrivateNetwork(config, serverLocalIps);
 const consoleAccess = createConsoleAccess({
   repoRoot: config.repoRoot,
@@ -177,7 +196,15 @@ try {
 }
 const policyLoad = loadPolicies(config.repoRoot);
 if (policyLoad.invalid) {
-  console.warn(`IAM policy file at ${policyLoad.path} is not a valid policy store; using built-in defaults.`);
+  console.warn(policyLoad.unreadable
+    ? `IAM policy file at ${policyLoad.path} could not be read; the built-in owner policy is in force, every other tier has no permissions, and saving is blocked until the file can be read.`
+    : `IAM policy file at ${policyLoad.path} is not a valid policy store; only its readable parts are in force.`);
+}
+for (const tier of policyLoad.migratedTiers || []) {
+  // Every OTHER tier's stored policy loaded and applied as-authored -- see
+  // migrateObsoleteTiers() in policy.js for why this is a notice, not a
+  // warning that access changed for anything but the removed tier itself.
+  console.warn(`IAM policy notice: removed the obsolete "${tier}" tier document from ${policyLoad.path} (folded into "player" previously; this document was never dropped from the file). Every other tier's stored policy was preserved unchanged.`);
 }
 for (const { tier, pattern, successors } of policyLoad.deprecatedActions || []) {
   // Still enforced with its original meaning (see REMOVED_ACTION_ALIASES), so
@@ -190,9 +217,337 @@ for (const { tier, pattern } of policyLoad.unknownActions) {
   // nothing. Silence here is how a policy comes to look safer than it is.
   console.warn(`IAM policy warning: ${tier} names "${pattern}", which matches no known action and has no effect.`);
 }
+// A secret supplied as a plain env var is visible to any process on the host
+// that can read `ps`/`/proc/<pid>/environ`, which a file under
+// runtime/secrets/ (mode 0600, `_FILE` convention) is not. Warn once at
+// startup so an operator choosing between the two ways to supply a secret
+// knows the env-var path leaves it more exposed. Both are supported on
+// purpose, so this never refuses to start.
+if (config.discordOAuthClientSecretEnvManaged) {
+  console.warn("Security notice: DISCORD_OAUTH_CLIENT_SECRET is set as a plain environment variable, visible to any process on this host that can read this process's environment (ps, /proc/<pid>/environ). Prefer runtime/secrets/discord-oauth-client-secret.txt instead.");
+}
+if (config.discordBotHandoffSecretEnvManaged) {
+  console.warn("Security notice: DISCORD_BOT_HANDOFF_SECRET is set as a plain environment variable, visible to any process on this host that can read this process's environment (ps, /proc/<pid>/environ). Prefer runtime/secrets/discord-bot-handoff-secret.txt instead.");
+}
+// Discord setup took effect on this boot: drop the "restart pending" marker.
+if (config.discordOAuthConfigured) {
+  try { const m = resolve(config.generatedDir, "discord-setup-pending-restart"); if (existsSync(m)) unlinkSync(m); } catch { /* ignore */ }
+}
 const auth = createAuth(config);
+// One second-factor store instance for the process (the store enforces this;
+// constructing a second one for the same file would defeat serialization).
+// A recovery stays pending as long as the re-setup session it hands out lives.
+const secondFactor = createSecondFactorStore({ filePath: config.secondFactorFile, recoveryWindowMs: config.enrollmentSessionTtlMs });
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+function waitPhrase(seconds) {
+  const [count, unit] = seconds < 60 ? [seconds, "second"] : [Math.ceil(seconds / 60), "minute"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+function midRecoveryMessage(retryAfterSeconds) {
+  return `This console is mid-recovery. Finish the two-factor reset, or restart it by signing in with your password and the same recovery code. Otherwise your previous authenticator works again in ${waitPhrase(retryAfterSeconds)}.`;
+}
+function codeLimitMessage(retryAfterSeconds) {
+  return `Too many incorrect authenticator codes. Wait ${waitPhrase(retryAfterSeconds)}, then try again.`;
+}
+// Restricted second-factor setup scopes (RFC §4 enrollment, §2.3 recovery
+// re-setup). They differ only in how /2fa/confirm persists (enroll = if-absent,
+// resetup = overwrite an existing factor whose device was lost).
+const SETUP_SCOPES = new Set(["enroll", "resetup"]);
+// Routes a restricted setup-scope session may reach (allowlist guard below).
+//
+// DO NOT add a route here just because it is under /api/auth/2fa/. Not
+// every 2fa route is an enrollment route: /2fa/recovery-codes/regenerate is
+// deliberately absent, because a re-setup session must not be able to mint a
+// fresh code set and stop there without completing re-enrollment. Adding an
+// entry here EXEMPTS that path from the setup-scope 403 below -- it never
+// tightens anything.
+const ENROLL_ALLOWED = new Set([
+  "/api/auth/2fa/setup",
+  "/api/auth/2fa/confirm",
+  "/api/auth/2fa/cancel",
+  "/api/auth/logout",
+  "/api/auth/me",
+]);
+
+// Fail-closed responder for a second-factor store error on the login path.
+// Distinguishes a NEWER-version file (deploy rollback: the state is GOOD -- the
+// operator must upgrade, NOT delete) from genuine corruption, so the 503 text
+// can never instruct an operator to destroy valid 2FA state (store 's
+// SecondFactorVersionError exists precisely for this).
+export { secondFactorFailureReason };
+
+// `action` is parameterised: this was hardcoded to "auth.login", which
+// is why both credential routes hand-rolled their own copy of the ternary AND
+// dropped the version-specific guidance below -- sending an operator whose
+// state is GOOD off to "the sign-in page's error" to find the do-not-delete
+// warning.
+function secondFactorUnavailable(res, loginUrl, req, err, action = "auth.login", detail = {}) {
+  // The response says what happened in one plain sentence plus a reference code;
+  // the file path and the steps go to the audit and the console log under it (#1785).
+  // The same fault fails every attempt, so only the first one in a minute writes the audit row, the
+  // console line and the Settings entry; the rest show the same code and write nothing. The next row
+  // says how many attempts it stands for.
+  const reason = secondFactorFailureReason(err);
+  const visit = signedOutFaultThrottle.visit(`second_factor:${action}:${reason}`);
+  let reference = visit.ref;
+  if (visit.logged) {
+    reference = newReferenceCode();
+    visit.commit(reference);
+    const operator = secondFactorOperatorDetail(err);
+    audit(config, loginUrl, action, { ok: false, ...detail, reason, ref: reference, operator, ...(visit.suppressed ? { suppressed: visit.suppressed } : {}) });
+    console.warn(`[sign-in ${reference}] ${operator}`);
+    rememberReference({ ref: reference, kind: "second_factor", reason });
+  }
+  return json(res, 503, { error: `${secondFactorFailureMessage(err)} Reference: ${reference}`, reference });
+}
+// Fresh proof of the Tier 3 credential from an ALREADY AUTHENTICATED session.
+//
+// This preamble -- limiter key, throttle check, password compare, second-factor
+// probe, TOTP verify, metered failure on every refusal and recordSuccess
+// exactly once -- was written three times: the login route (its origin),
+// adminPasswordRoute, and recoveryCodesRegenerateRoute. Each copy
+// independently repeated the metering discipline, so a future fix to it had to
+// land in three places or one route would silently stop throttling. The
+// operator-facing strings travelled with it and could drift apart on a surface
+// where the same person hits both controls from one page.
+//
+// `requireEnrolled` is the one genuine difference between the two callers and
+// is therefore a parameter rather than something smoothed over: password
+// rotation skips TOTP entirely when no factor exists (there is nothing to
+// prove yet), while recovery-code regeneration has nothing to regenerate and
+// must refuse.
+//
+// Returns { ok: true } when the caller may proceed. On refusal it has ALREADY
+// audited and responded -- the caller must return immediately.
+async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor = {}, requireEnrolled }) {
+  const deny = (status, payload, reason, headers) => {
+    audit(config, auditUrl, action, { ok: false, ...actor, reason });
+    json(res, status, payload, headers || {});
+    return { ok: false };
+  };
+  // Every requireFreshTier3Proof caller (password rotation, recovery-code
+  // regeneration, TOTP enable/disable, Discord OAuth disable and forget) shares
+  // ONE bucket per IP, deliberately and not keyed by action (see
+  // `discordOAuthDisable.integration.test.js`, "disable shares its rate-limit
+  // bucket with password rotation -- exhausting one blocks the other"). They
+  // all require a valid session AND CSRF token (the same threat model: a
+  // compromised or stolen session grinding credentials), and splitting them
+  // apart would let an attacker who trips the bucket on one authenticated
+  // action simply move to another with a fresh budget.
+  const rateKey = loginRateLimitKey(req);
+  const rate = credentialProofRateLimiter.check(rateKey);
+  if (!rate.allowed) {
+    return deny(429, { error: "Too many attempts. Please wait a few minutes, then try again." }, "rate_limited", { "retry-after": String(rate.retryAfterSeconds) });
+  }
+  if (!(await auth.passwordMatches(body.currentPassword))) {
+    credentialProofRateLimiter.recordFailure(rateKey);
+    return deny(400, { error: "Current password is incorrect." }, "bad_password");
+  }
+  if (!config.consoleTotpEnabled) {
+    credentialProofRateLimiter.recordSuccess(rateKey);
+    return { ok: true, rateKey };
+  }
+  let configured;
+  try {
+    configured = await secondFactor.isConfigured();
+  } catch (err) {
+    credentialProofRateLimiter.recordFailure(rateKey);
+    secondFactorUnavailable(res, auditUrl, req, err, action, actor);
+    return { ok: false };
+  }
+  if (!configured) {
+    // Metered like its siblings: this branch sits downstream of a VERIFIED
+    // password, so leaving it unmetered and unlogged made it a silent oracle.
+    credentialProofRateLimiter.recordSuccess(rateKey);
+    if (!requireEnrolled) return { ok: true, rateKey };
+    return deny(400, { error: "No second factor is set up on this console yet, so there are no recovery codes to regenerate." }, "not_configured");
+  }
+  const totpCode = String(body.totpCode ?? "").trim();
+  if (!totpCode) {
+    credentialProofRateLimiter.recordFailure(rateKey);
+    return deny(400, { totpRequired: true, error: "Enter your current authenticator code to continue." }, "totp_missing");
+  }
+  let verify;
+  try {
+    verify = await secondFactor.verifyTotpToken(totpCode, nowSeconds());
+  } catch (err) {
+    credentialProofRateLimiter.recordFailure(rateKey);
+    secondFactorUnavailable(res, auditUrl, req, err, action, actor);
+    return { ok: false };
+  }
+  if (!verify.ok) {
+    credentialProofRateLimiter.recordFailure(rateKey);
+    // #578 review finding: a "recovery_pending" result (the old
+    // authenticator is dead, a recovery is already in progress against this
+    // factor -- see the login route's own identical branch) fell through to
+    // the generic clock-skew message below, sending the operator down a
+    // futile troubleshooting path instead of toward the actual situation
+    // (finish or restart the resetup, or wait for it to expire).
+    if (verify.reason === "recovery_pending") {
+      return deny(400, { totpRequired: true, error: midRecoveryMessage(verify.retryAfterSeconds) }, "totp_recovery_pending");
+    }
+    if (verify.reason === "locked") {
+      return deny(429, { totpRequired: true, error: codeLimitMessage(verify.retryAfterSeconds) }, "totp_locked", { "retry-after": String(verify.retryAfterSeconds) });
+    }
+    // A replay is the code you just signed in with -- the default first attempt
+    // from the settings form. "Check your clock" sent operators hunting a
+    // problem they did not have.
+    const replay = verify.reason === "replay";
+    return deny(400, {
+      totpRequired: true,
+      error: replay
+        ? "That code was already used. Wait for your authenticator to show the next one, then try again."
+        : "That authenticator code was not accepted. Check your device's clock and enter the current code.",
+    }, `totp_${verify.reason || "invalid"}`);
+  }
+  credentialProofRateLimiter.recordSuccess(rateKey);
+  return { ok: true, rateKey };
+}
 const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
+// Password sign-in from a browser that has signed in before (a valid known-browser
+// cookie, deviceCookie.js) or that already holds a password session is counted here,
+// per browser, with no shared address bucket: failures from other people behind the
+// same address (a plain port forward) cannot lock it out. Anyone without such a
+// cookie stays in loginRateLimiter above, so online guessing is bounded exactly as
+// before: 8 failures per address and 32 in total per 15 minutes, 8 per cookie here.
+const knownBrowserLoginLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
+const deviceCookies = createDeviceCookies(config.sessionSecret, { generation: () => auth.securityGeneration() });
+// A SEPARATE bucket for the Discord OAuth callback/start: it is reached by
+// unauthenticated third parties (junk state, not-a-member), and must never be
+// able to spend the password-login limiter's shared __global__ budget and lock
+// operators out of the password fallback. Same limits, independent bucket.
+// No shared __global__ bucket here (globalMaxAttempts: Infinity). That bucket
+// exists to slow a DISTRIBUTED password brute-force; the OAuth callback has no
+// guessable secret (a 128-bit random state that must also match a cookie), so
+// the only thing a global bucket would achieve is letting any anonymous party
+// -- or a public community's own non-member players hitting "not authorized"
+// -- lock every user out of Discord sign-in for 15 minutes at a time. The
+// per-client bucket stays, which is the real protection.
+const oauthCallbackRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
+// GET /api/auth/discord/start is unauthenticated and creates server-side
+// state, so it is metered per client on its own (the login limiter only ever
+// counts FAILURES, which /start never records). Generous for a human, tight
+// for a loop that tries to flood the pending-state table.
+const OAUTH_START_PER_MINUTE = 20;
+const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_START_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Each /api/health?build= answer hashes index.html and the route is unauthenticated, so one address gets this many
+// comparisons a minute (the restart script asks about once every two seconds for under two minutes). The build id is the
+// hash of the public index.html, so a match answer reveals nothing a visitor cannot compute; this only bounds the work.
+const HEALTH_BUILD_CHECKS_PER_MINUTE = 120;
+const healthBuildLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Behind a local proxy the Console was not told about, every anonymous request carries the proxy's address, so a flood
+// shares the one bucket above with the restart script and could make its post-rebuild check fail falsely. The script
+// sends x-dune-restart-check from the host: a request with that header, from a strict loopback peer, and with none of
+// the headers a proxy adds, has a bucket of its own (same bound; see restartHealthCheck.js).
+const healthRestartCheckLimiter = createMutationRateLimiter({ maxRequests: HEALTH_BUILD_CHECKS_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
+// Separate bucket for re-proving the Tier 3 credential from an ALREADY
+// AUTHENTICATED session: every requireFreshTier3Proof caller (password
+// rotation, recovery-code regeneration, TOTP enable/disable, Discord OAuth
+// disable and forget), plus the 2FA enrollment confirm step, which keys its
+// own per-session bucket here.
+//
+// These used to share the login limiter, which was documented as deliberate but
+// is a real denial-of-service path: the sharing let anyone holding a
+// stolen session cookie exhaust the login bucket -- and, at 32 failures, the
+// process-wide `__global__` bucket (recordSuccess relieves it by one unit, but
+// not once it has tripped, so a tripped bucket serves its full block) --
+// locking every operator out of /api/auth/login, the only route back in. It
+// also newly exposed ADMIN_PASSWORD-managed installs, where adminPasswordRoute
+// short-circuits before the limiter and no authenticated route could
+// previously burn login budget at all.
+//
+// Same per-key thresholds, independent accounting. The trade-off, stated
+// plainly: an attacker now gets a separate allowance here instead of one shared
+// pool. That is the right side to err on, because these routes are reachable
+// only WITH a valid session and CSRF token, while /api/auth/login is reachable
+// by anyone -- two very different exposures should not share one lockout.
+//
+// There is deliberately no process-wide failure bucket here: a few addresses
+// posting bad passwords could otherwise trip it and block every fresh-proof
+// action for everyone, including password rotation. The per-address limit is
+// the only cap on this limiter.
+const credentialProofRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
+const oauthPendingStates = createPendingStateStore();
+const handoff = createHandoff({
+  secret: config.discordBotHandoffSecret,
+  botUrl: config.discordBotHandoffUrl,
+  homeGuildId: config.discordHomeGuildId
+});
+if (handoff.misconfigured) {
+  const detail = [
+    handoff.missing?.length ? `missing: ${handoff.missing.join(", ")}` : "",
+    handoff.invalid?.length ? `invalid: ${handoff.invalid.join(", ")}` : ""
+  ].filter(Boolean).join("; ");
+  console.warn(
+    `Discord bot handoff is half-configured (${detail}) -- Discord sign-in is disabled until this is fixed. ` +
+    "Set all of the handoff values -- runtime/secrets/discord-bot-handoff-secret.txt (or DISCORD_BOT_HANDOFF_SECRET), DISCORD_BOT_HANDOFF_URL (http/https), and the Discord home guild id -- or unset the handoff values entirely. Password sign-in is unaffected."
+  );
+}
+// Separation of duties: one Discord role, one console tier. A role mapped to
+// two tiers would make every holder the higher one (owner, if that is one of
+// them). Refused at save, and refused here for a hand-edited .env -- Discord
+// sign-in is disabled until the mapping is sound, never silently resolved.
+if (config.discordConsoleRoleTierConflicts.length) {
+  console.warn(
+    `Discord role mapping is unsound. ${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)} ` +
+    "Discord sign-in is disabled until each role maps to exactly one tier. Fix DISCORD_CONSOLE_*_ROLE_IDS in .env (or Settings, then Discord Sign In) and restart. Password sign-in is unaffected."
+  );
+}
+const roleMappingUnsound = () => config.discordConsoleRoleTierConflicts.length > 0;
+const roleMappingOperatorText = () =>
+  `Discord sign-in is disabled because the role mapping gives one Discord role two different access levels. ${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)} ` +
+  "Each role must map to exactly one of Owner, Admin, Moderator or Player. Open Settings, then Discord Sign In, correct the role IDs and restart the Console. Password sign-in still works.";
+const roleMappingUnsoundPage = (req, res) => signedOutPage(req, res, 403, "unavailable", "role_mapping_unsound", roleMappingOperatorText());
+const NO_TIER_SOURCE_OPERATOR = "Discord sign-in is not finished being set up: no Discord server has been chosen, so the console cannot decide what a Discord user may do. Sign in with the Console password and finish Discord setup (choose the server and map an Admin role).";
+const HANDOFF_MISCONFIGURED_OPERATOR = "The Discord bot handoff is half-configured (see the startup warning in this log for the missing or invalid value). Complete the handoff configuration or remove it, then restart the Console." + " Password sign-in still works.";
+const handoffMisconfiguredPage = (req, res) => signedOutPage(req, res, 403, "unavailable", "handoff_misconfigured", HANDOFF_MISCONFIGURED_OPERATOR);
+const resolveOAuthTier = createOAuthTierResolver({
+  bootstrap: {
+    allowOwnerBootstrap: config.discordOAuthAllowOwnerBootstrap,
+    homeGuildId: config.discordHomeGuildId,
+    ownerAllowlist: config.discordOAuthOwnerAllowlist
+  },
+  handoff: handoff.enabled ? handoff : null,
+  roleTiers: config.discordConsoleRoleTiers,
+  requireMfaTiers: config.discordOAuthRequireMfaTiers
+});
+// Live re-validation. A Discord session's tier used to be fixed until it expired; this
+// re-checks each signed-in user's Discord identity and roles every DISCORD_SESSION_REVALIDATE_SECONDS
+// (default 30; 0 is refused and keeps the default) and revokes or demotes at once. Tokens are held in memory only.
+// start() also runs one sweep at boot, so sessions restored from disk (which hold no token) end at once.
+const sessionRevalidator = createSessionRevalidator({
+  auth,
+  fetchIdentity: (accessToken) => fetchDiscordIdentity({ accessToken, homeGuildId: config.discordHomeGuildId, apiBaseUrl: config.discordOAuthApiBaseUrl }),
+  resolveTier: (identity) => resolveOAuthTier(identity),
+  intervalMs: config.discordSessionRevalidateMs,
+  audit: (event, data) => audit(config, "/internal/session-revalidate", event, { ok: event !== "auth.session.revoked", ...data })
+});
+// A start always begins a new security generation, so sessions kept on disk by the
+// previous run (password and Discord alike) are not restored (#1787).
+audit(config, "/internal/security-generation", "auth.sessions.ended", { ok: true, reason: auth.securityBoot.reason || "start", generation: auth.securityBoot.generation, count: auth.securityBoot.ended });
+// A security setting changed while the console runs: end every session except the
+// acting one, which is moved to a new session id and cookie under the new generation
+// (the response carries the new Set-Cookie; the old id is dead), and say so in the
+// audit log. Called BEFORE the setting is written: if the write then fails everyone is
+// already signed out, which fails closed (pinned by a test).
+function endSessionsForSecurityChange(req, reason, keepSession, res) {
+  const { generation, ended, kept } = auth.bumpSecurityGeneration({ keepId: keepSession?.id });
+  for (const id of ended) sessionRevalidator.forget(id);
+  if (kept) {
+    sessionRevalidator.transfer(kept.oldId, kept.id);
+    if (res) setSessionCookie(res, kept, config, { maxAgeSeconds: Math.max(1, Math.ceil((kept.expiresAt - Date.now()) / 1000)) });
+  }
+  audit(config, req, "auth.sessions.ended", { ok: true, reason, generation, count: ended.length });
+  return ended.length;
+}
+if (config.discordOAuthDisabled) auth.invalidateDiscordSessions(); // persisted sessions from before the disable
+else sessionRevalidator.start();
+// True when Discord sign-in can produce ANY tier: a handoff, a role mapping, or
+// an enabled owner allowlist. With none of these the callback denies early
+// rather than sending the user on a Discord round-trip that must fail.
+// With a home guild set there is always at least one possible tier: its owner.
+const discordTierSourceConfigured = () => handoff.enabled || Boolean(config.discordHomeGuildId);
 const mutationRateLimiter = createMutationRateLimiter();
 const apiKeyRateLimiter = createApiKeyRateLimiter({ globalMaxRequests: GLOBAL_RATE_LIMIT_PER_MINUTE });
 // Failed bearer attempts are bucketed by client address under this cap, on a
@@ -206,6 +561,22 @@ const apiKeyAuthFailureLimiter = createApiKeyRateLimiter({ globalMaxRequests: AP
 // X-Forwarded-For, so behind a proxy this is one bucket for everyone.
 const apiKeyAuthThrottleNotices = new Map();
 
+const writeRefusalNotedAt = new Map();
+function shouldNoteWriteRefusal(sessionId, at = Date.now()) {
+  const last = writeRefusalNotedAt.get(sessionId);
+  if (last !== undefined && at - last < 60 * 1000) return false;
+  if (writeRefusalNotedAt.size > 500) writeRefusalNotedAt.clear();
+  writeRefusalNotedAt.set(sessionId, at);
+  return true;
+}
+const writeGracedNotedAt = new Map();
+function shouldNoteWriteGraced(sessionId, at = Date.now()) {
+  const last = writeGracedNotedAt.get(sessionId);
+  if (last !== undefined && at - last < 60 * 1000) return false;
+  if (writeGracedNotedAt.size > 500) writeGracedNotedAt.clear();
+  writeGracedNotedAt.set(sessionId, at);
+  return true;
+}
 function shouldNoteApiKeyAuthThrottle(failureKey, at = Date.now()) {
   const last = apiKeyAuthThrottleNotices.get(failureKey);
   if (last && at - last < API_KEY_AUTH_THROTTLE_WINDOW_MS) return false;
@@ -225,6 +596,7 @@ const apiKeyDenials = createApiKeyDenialRecorder({ audit, config, apiKeys });
 const realtime = createRealtime();
 const realtimeAgent = createRealtimeAgent({ repoRoot: config.repoRoot, health: () => realtime.health() });
 const encryptedApi = createEncryptedApi({ repoRoot: config.repoRoot });
+const consoleHttps = createConsoleHttps({ repoRoot: config.repoRoot, host: config.host, port: config.port });
 // Proof that a restore was previewed, for the apply that follows it. In memory
 // beside the sessions it is keyed by -- see the module header for why it is not
 // persisted.
@@ -420,7 +792,10 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (config.allowedIps.length) {
-    const remoteIp = req.trustedClientAddress;
+    // Resolved once by clientIpOf(): a signed project-TLS identity wins; otherwise the
+    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (the raw
+    // socket address made ADMIN_ALLOWED_IPS unusable behind a reverse proxy).
+    const remoteIp = clientIpOf(req);
     if (!config.allowedIps.includes(remoteIp)) {
       res.writeHead(403, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "Access denied: IP not in ADMIN_ALLOWED_IPS" }));
@@ -444,6 +819,7 @@ const server = createServer(async (req, res) => {
     json(res, payload.status, payload.body);
   }
 }).listen(config.port, config.host, () => {
+  void consoleHttps.resume();
   console.log(`${config.appName} API listening on http://${config.host}:${server.address().port}`);
   // Its own line: tests and outside scripts parse the URL out of the one above.
   const keyCount = apiKeys.list().length;
@@ -455,6 +831,15 @@ const server = createServer(async (req, res) => {
   if (!config.authDisabled) {
     console.log("Initial admin password is stored in runtime/secrets/admin-web-password.txt");
   }
+  // informational only -- never blocks boot, and TOTP login is
+  // unaffected by a detected rollback (verifyTotpToken self-heals). Only
+  // recovery-code login enforces anything, at the moment it's actually used.
+  secondFactor.checkForRollback().then(({ detected }) => {
+    if (detected) {
+      console.warn("Warning: the console's second-factor state file appears older than a previously observed version (possibly a restored backup).");
+      console.warn("Recovery codes will be invalidated automatically the next time one is used. Consider regenerating them now from Settings.");
+    }
+  }).catch(() => {});
   scheduleBootAutoStart();
   recoverRestartQueue();
   publicDirectory.start();
@@ -790,50 +1175,652 @@ function requireAction(req, res, action) {
   return true;
 }
 
+// GET /api/bases | /api/vehicles | /api/storage for the `player` tier: only the
+// assets the caller owns (permission rank 1; not co-owned, not shared). The
+// scope comes from the linked character, never from the request.
+function playerOwnedAssetsRoute(res, session, path, url) {
+  return dbJson(res, () => playerOwnedAssetsBody({ duneDb, db, session, path, query: Object.fromEntries(url.searchParams), linkInstructions: PLAYER_LINK_INSTRUCTIONS }));
+}
+
 async function handleApi(req, res) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
 
-  if (path === "/api/health") return json(res, 200, { ok: true, app: config.appName });
+  // Unauthenticated, so it names no version or build id (the signed-out auth state does not either).
+  // `dune console restart|reload` sends the build id it expects as ?build=<id> and gets back only
+  // whether this process serves that build, so a leftover older container that took the port cannot
+  // pass as the new one. Without the query, or from an older build, the answer is the plain {ok:true}.
+  if (path === "/api/health") {
+    const expected = url.searchParams.get("build");
+    const body = { ok: true, app: config.appName };
+    // Past the per-address bound the answer is the plain {ok:true}: liveness probes keep working, the comparison waits.
+    const ownCheck = isRestartScriptHealthCheck(req);
+    const healthLimiter = ownCheck ? healthRestartCheckLimiter : healthBuildLimiter;
+    const healthKey = ownCheck ? "health-build:restart-script" : `health-build:${remoteIpOf(req) || "unknown"}`;
+    if (expected && healthLimiter.check(healthKey).allowed) {
+      healthLimiter.record(healthKey);
+      body.match = expected.length <= 64 && expected === readConsoleBuildId(config.staticDir, config.version);
+    }
+    return json(res, 200, body);
+  }
   if (path === "/api/auth/state") {
     const session = auth.readSession(req);
-    const info = publicConfig(config);
-    const visible = session ? info : { appName: info.appName, version: info.version, buildId: info.buildId };
-    return json(res, 200, { authenticated: Boolean(session), csrfToken: session?.csrf || null, serverActivity: serverActivityAccess(session), config: visible });
+    // Live, not baked into publicConfig: true when setup wrote a config the
+    // running process has not loaded yet (it reads .env only at boot). Lets the
+    // sign-in page show "configured -- restart pending" rather than re-offer
+    // setup, which is the loop an operator hits between finalize and restart.
+    const discordSetupPendingRestart = !config.discordOAuthConfigured && existsSync(resolve(config.generatedDir, "discord-setup-pending-restart"));
+    // Same "live, not baked into
+    // publicConfig" reasoning as discordSetupPendingRestart above --
+    // discordOAuthSoftDisabledInProcess takes effect immediately for the
+    // acting session's own requests, but without exposing it here, any
+    // OTHER open tab/session polling this route kept seeing the stale
+    // boot-time discordOAuthConfigured=true and would click through to a
+    // confusing 404 instead of a clear "temporarily disabled" state.
+    // `scope` lets a reloaded page tell an enrollment/re-setup session apart
+    // from a normal one: without it the client treated the restricted session
+    // as signed in and rendered a console where every route is 403.
+    const info = {
+      ...publicConfigForSession(config, session),
+      discordSetupPendingRestart,
+      discordOAuthConfigured: config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess,
+      discordOAuthDisabled: config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess,
+    };
+    // A signed-out caller gets only what the login page draws: the app name,
+    // whether password sign-in is on, one Discord-on flag and the CSRF token
+    // (#1796). The instance id, exact version, build id and the disabled /
+    // pending-restart detail go to a signed-in session only.
+    const signedOutView = {
+      appName: info.appName,
+      passwordSignInEnabled: !config.authDisabled,
+      discordOAuthConfigured: info.discordOAuthConfigured,
+    };
+    // A two-factor enrollment or re-setup session ("scope" set) is not a full
+    // session: it is told what the signed-out page is told, plus what its setup
+    // screen draws (the version and the port numbers). No instance id, build id,
+    // install directory or Discord detail.
+    const fullSession = Boolean(session) && !session.scope;
+    const visible = fullSession ? info : session ? {
+      ...signedOutView,
+      version: info.version,
+      qaPreviewSha: info.qaPreviewSha,
+      port: info.port,
+      ports: info.ports,
+    } : signedOutView;
+    return json(res, 200, { ...(fullSession ? { instanceId: consoleInstanceId } : {}), authenticated: Boolean(session), csrfToken: session?.csrf || null, scope: session?.scope || null, serverActivity: serverActivityAccess(session), config: visible });
   }
   if (path === "/api/auth/login" && req.method === "POST") {
-    const rateKey = loginRateLimitKey(req);
-    const body = await readJson(req);
-    const rate = loginRateLimiter.reserve(rateKey);
+    const loginUrl = sanitizedUrl(req, "/api/auth/login");
+    // A known browser, or a password session already held, is counted on its own.
+    const knownBrowserId = deviceCookies.verify(req);
+    const heldSession = knownBrowserId ? null : auth.peekSession(req);
+    const trustedKey = knownBrowserId ? `device:${knownBrowserId}` : (heldSession && !heldSession.userId && !heldSession.scope ? `session:${heldSession.id}` : null);
+    const loginLimiter = trustedKey ? knownBrowserLoginLimiter : loginRateLimiter;
+    const rateKey = trustedKey || loginRateLimitKey(req);
+    // Merged during the 2026-09-21 upstream rebase: the null-body guard is
+    // this branch's own fix; passwordMatches() is awaited because auth.js's
+    // merged version is upstream's newer async implementation (scrypt-file
+    // support), not this branch's old synchronous one.
+    const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
+    // reserve()/release() bound concurrent password verifications per client
+    // (upstream's limiter); the success counter is only reset after the whole
+    // login completes (grantPasswordSession below), because a correct password
+    // is not yet a finished login when a second factor is enrolled.
+    const rate = loginLimiter.reserve(rateKey);
     if (!rate.allowed) {
+      // The bucket (the known browser's own, or the shared address) is part of the throttle key.
+      auditRefusal(req, "auth.login", "rate_limited", { path: "/api/auth/login", status: 429, bucket: trustedKey || "address" });
       return json(res, 429, { error: "Too many sign-in attempts. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
     try {
       if (!config.authDisabled && !(await auth.passwordMatches(body.password))) {
-        loginRateLimiter.recordFailure(rateKey);
-        audit(config, req, "auth.login-failed", { ok: false });
+        loginLimiter.recordFailure(rateKey);
+        // One action name for every failed sign-in; the reason says why.
+        audit(config, loginUrl, "auth.login", { ok: false, reason: "bad_password" });
         return json(res, 401, { error: "Incorrect password. Please try again!" });
       }
-      loginRateLimiter.recordSuccess(rateKey);
     } finally {
       rate.release();
     }
-    const session = auth.makeSession();
-    setSessionCookie(res, session, config);
-    audit(config, req, "auth.login");
-    return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
+    // Grants a normal, fully-authenticated owner session. Used both when TOTP
+    // isn't in play at all and when it's in play but not required for this
+    // particular login (see call sites below) -- written once so a future
+    // change to what a successful login grants can't land in only some of
+    // them (requireFreshTier3Proof's own header describes exactly this
+    // three-copies failure mode for a smaller preamble).
+    const grantPasswordSession = () => {
+      loginLimiter.recordSuccess(rateKey);
+      const session = auth.makeSession();
+      setSessionCookie(res, session, config);
+      appendSetCookie(res, deviceCookies.issue(knownBrowserId, { secure: config.secureCookies })); // this browser is now a known one
+      audit(config, sanitizedUrl(req, "/api/auth/login", session), "auth.login", { ok: true });
+      return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session), config: publicConfigForSession(config, session) });
+    };
+    // Password OK. Tier 3 (RFC §2.3/§4) offers an OPTIONAL TOTP second factor --
+    // owner-initiated from Settings (POST /api/auth/2fa/enable), never forced
+    // here. authDisabled (dev) also keeps the old single-factor path.
+    if (config.authDisabled || !config.consoleTotpEnabled) {
+      return grantPasswordSession();
+    }
+    let configured;
+    try {
+      configured = await secondFactor.isConfigured();
+    } catch (err) {
+      // Corrupt or newer-version second-factor state -> fail closed, grant
+      // nothing (a corrupt file must never let the password through without the
+      // factor; a newer-version file must never be "fixed" by deletion).
+      loginLimiter.recordFailure(rateKey);
+      return secondFactorUnavailable(res, loginUrl, req, err);
+    }
+    if (!configured) {
+      // Nothing enrolled -> nothing to verify, so a correct password alone
+      // completes login, exactly like the flag-off path above.
+      //
+      // This used to mandatorily redirect into enrollment instead (RFC §4):
+      // review feedback was that a self-hosted admin tool
+      // forcing MFA with no opt-out is a real adoption blocker. Tracked in
+      // issue #665. Enrollment is now exclusively owner-initiated via
+      // POST /api/auth/2fa/enable (Settings -> Two-Factor Authentication),
+      // which mints the same enroll-scope session this branch used to mint
+      // automatically -- /api/auth/2fa/setup and /confirm are unchanged.
+      return grantPasswordSession();
+    }
+    // Enrolled: a TOTP code OR a recovery code must accompany the password.
+    const totpCode = String(body.totpCode || "").trim();
+    const recoveryCode = String(body.recoveryCode || "").trim();
+    if (!totpCode && !recoveryCode) {
+      // Prompt for the second factor. This branch is METERED (recordFailure):
+      // without it, a password-holder could probe/write audit lines unbounded.
+      // The normal two-step UI flow is unaffected -- completing the login calls
+      // recordSuccess, which clears the bucket; only 8 abandoned password-only
+      // posts inside 15 minutes (never finishing a login) would trip the limit.
+      loginLimiter.recordFailure(rateKey);
+      audit(config, loginUrl, "auth.login", { ok: false, reason: "totp_missing" });
+      return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: "Enter your authenticator code, or use a recovery code if you have lost your device." });
+    }
+    if (recoveryCode && !totpCode) {
+      // Recovery login (RFC §2.3): password + one unused recovery code. The code
+      // substitutes for the TOTP factor ONLY, never the password. Because the
+      // operator's authenticator is presumed lost, a successful recovery login
+      // does NOT grant a normal session -- it issues a restricted re-setup
+      // session that forces enrolling a fresh TOTP secret (and regenerates the
+      // recovery-code set), per §2.3.
+      let consumed;
+      try {
+        consumed = await secondFactor.consumeRecoveryCode(recoveryCode);
+      } catch (err) {
+        loginLimiter.recordFailure(rateKey);
+        return secondFactorUnavailable(res, loginUrl, req, err);
+      }
+      if (!consumed.ok) {
+        loginLimiter.recordFailure(rateKey);
+        if (consumed.reason === "reset_detected") {
+          // the store detected its own file had moved backward in time
+          // (a restored older backup) and wiped the entire recovery-code set
+          // rather than risk honoring a resurrected, previously-spent code.
+          // Named separately from the generic auth.login audit line below --
+          // this is a security-relevant event on its own, not a login failure.
+          audit(config, loginUrl, "auth.second-factor-reset-detected", { via: "recovery-code-consumption" });
+          return json(res, 401, {
+            recoveryFailed: true,
+            error: "The recovery-code state on this console appears to have been restored from an older backup, so all existing recovery codes have been invalidated for safety. Sign in with your authenticator app instead, then regenerate recovery codes from Settings.",
+          });
+        }
+        if (consumed.reason === "recovery_pending") {
+          // A recovery was already started from a different code (review
+          // finding, upstream PR #201, 2026-09-08) -- every sibling code is
+          // refused while it is pending, so this is not "wrong code", it's
+          // "recovery already in progress". Named separately so the operator
+          // isn't told to "check for typos" against a code that may be fine.
+          audit(config, loginUrl, "auth.login", { ok: false, reason: "recovery_pending" });
+          return json(res, 401, { recoveryFailed: true, error: `A recovery was already started with a different code. Sign in with that code to restart it, or wait ${waitPhrase(consumed.retryAfterSeconds)} for it to expire, then try again.` });
+        }
+        audit(config, loginUrl, "auth.login", { ok: false, reason: `recovery_${consumed.reason}` });
+        return json(res, 401, { recoveryFailed: true, error: "That recovery code was not accepted. Check for typos, or use a different unused code." });
+      }
+      loginLimiter.recordSuccess(rateKey);
+      // expectedFactorVersion snapshots the factor this resetup session is
+      // allowed to replace -- see auth.js's makeSession doc and
+      // secondFactorStore.js's commit() for why this must be factorVersion,
+      // not epoch (review finding, upstream PR #201, 2026-09-06).
+      // One re-setup session at a time, and none that outlives the recovery.
+      auth.invalidateResetupSessions();
+      const ttlMs = Math.min(consumed.expiresAt - Date.now(), config.enrollmentSessionTtlMs);
+      const session = auth.makeSession({ tier: "enroll", scope: "resetup", ttlMs, renewable: false, expectedFactorVersion: consumed.factorVersion });
+      setSessionCookie(res, session, config, { maxAgeSeconds: Math.ceil(ttlMs / 1000) });
+      audit(config, loginUrl, "auth.recovery-code-consumed", { ok: true, resumed: consumed.resumed });
+      return json(res, 200, { resetupRequired: true, csrfToken: session.csrf });
+    }
+    let verify;
+    try {
+      verify = await secondFactor.verifyTotpToken(totpCode, nowSeconds());
+    } catch (err) {
+      loginLimiter.recordFailure(rateKey);
+      return secondFactorUnavailable(res, loginUrl, req, err);
+    }
+    if (!verify.ok) {
+      loginLimiter.recordFailure(rateKey);
+      audit(config, loginUrl, "auth.login", { ok: false, reason: `totp_${verify.reason}` });
+      if (verify.reason === "recovery_pending") {
+        // The old authenticator is refused while a reset is pending. The
+        // recovery field stays available: the code that started the reset
+        // restarts it.
+        return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: midRecoveryMessage(verify.retryAfterSeconds) });
+      }
+      if (verify.reason === "locked") {
+        return json(res, 429, { totpRequired: true, recoveryAvailable: true, error: `${codeLimitMessage(verify.retryAfterSeconds)} A recovery code also works.` }, { "retry-after": String(verify.retryAfterSeconds) });
+      }
+      if (verify.reason === "replay") {
+        // #596: the sibling requireFreshTier3Proof already splits this reason
+        // out with its own message -- login didn't, so a replay here (the
+        // RFC-mandated forced first login right after enrollment reuses the
+        // still-displayed confirm code, which IS a replay) sent the operator
+        // hunting a clock problem they don't have, and charged the limiter
+        // for a mistake that was never made.
+        return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: "That code was already used. Wait for your authenticator to show the next one, then try again." });
+      }
+      return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: "That authenticator code was not accepted. Check your device's clock and enter the current code." });
+    }
+    return grantPasswordSession();
+  }
+  // Enrollment-only sessions (RFC §4) may reach ONLY the enrollment endpoints
+  // plus /me and /logout. This single allowlist guard sits above every
+  // authenticated route -- including the pre-gate /api/auth/... data routes (e.g.
+  // /characters) that only call requireAuth -- so a restricted session can never
+  // escape its scope through a route handled before the central policy gate.
+  // (/health, /state, /login are public and sit above this.) Skipped entirely
+  // when the flag is off -- no enroll session can exist, so the readSession is
+  // pure overhead.
+  if (config.consoleTotpEnabled) {
+    const enrollSession = auth.readSession(req);
+    if (enrollSession && SETUP_SCOPES.has(enrollSession.scope)) {
+      if (!ENROLL_ALLOWED.has(path)) {
+        const enrollmentMessage = "Finish setting up two-factor authentication before using the console.";
+        // A browser navigation (for example a stale Discord sign-in return opened from history while
+        // a re-setup is open) gets a readable page, not raw JSON; a script request keeps the JSON.
+        // The answer depends on Accept, so a shared cache must key on it.
+        if (acceptsHtmlPage(req)) return html(res, 403, oauthErrorPage(enrollmentMessage, "Finish Two-Factor Setup"), { vary: "Accept" });
+        return json(res, 403, { enrollmentRequired: true, error: enrollmentMessage }, { vary: "Accept, Accept-Encoding" });
+      }
+    }
   }
   if (path === "/api/auth/logout" && req.method === "POST") {
     const session = auth.requireAuth(req, res);
     if (!session) return;
     void qaUpdates.logout(session.id);
-    auth.revokeSession?.(req);
+    auth.invalidateSession(session.id); // destroy server-side, not just the cookie
+    sessionRevalidator.forget(session.id); // and drop the Discord token held for it
     clearSessionCookie(res, config);
-    audit(config, req, "auth.logout");
+    // #1778: make the next Discord sign-in from this browser show Discord's
+    // screen instead of silently reusing the same Discord account.
+    appendSetCookie(res, oauthInteractiveCookie({ secure: Boolean(config.secureCookies) }));
+    // The session is already gone, so name it here: the row says who signed out.
+    audit(config, sanitizedUrl(req, "/api/auth/logout", session), "auth.logout", { ok: true });
     return json(res, 200, { ok: true });
+  }
+  // ---- Tier 3 mandatory-TOTP enrollment (RFC §4) ----
+  // Reachable only with the short-lived enrollment-only session issued by /login
+  // when no second factor is configured. Two steps: setup (generate + show the
+  // secret/QR) then confirm (verify a code, commit the factor, show recovery
+  // codes once, end the enrollment session and force a fresh password+TOTP login).
+  if (path === "/api/auth/2fa/setup" && req.method === "POST") {
+    const session = requireEnrollmentSession(req, res);
+    if (!session) return;
+    const { secretBytes, base32 } = generateTotpSecret();
+    session.pendingTotpSecret = secretBytes; // held server-side on the in-memory session only
+    // #690: SERVER_TITLE is read live from the .env FILE via
+    // readSetupConfigValues(), not process.env -- docker-compose.web.yml's
+    // environment: block is a fixed console-specific allowlist that does not
+    // (and should not) carry every operator-set game-server value, and this
+    // is the established pattern this codebase already uses for exactly
+    // that class of value (see publicDirectory.js's identical fileEnv read).
+    // An earlier version of this fix baked SERVER_TITLE into boot-time
+    // config.totpIssuer via process.env, which silently never worked for
+    // the same reason.
+    const issuer = String(readSetupConfigValues().SERVER_TITLE || "").trim() || config.totpIssuer;
+    const otpauthUri = provisioningUri({ secretBase32: base32, accountName: "console-admin", issuer });
+    const qrCodeDataUri = await provisioningQrDataUri(otpauthUri);
+    audit(config, sanitizedUrl(req, "/api/auth/2fa/setup"), "auth.2fa.setup", { ok: true });
+    return json(res, 200, { secret: base32, otpauthUri, qrCodeDataUri }, { "cache-control": "no-cache, no-store, must-revalidate", pragma: "no-cache", expires: "0" });
+  }
+  if (path === "/api/auth/2fa/cancel" && req.method === "POST") {
+    const session = requireEnrollmentSession(req, res);
+    if (!session) return;
+    const parent = session.enrollmentParentId && auth.readSessionById(session.enrollmentParentId);
+    session.confirmingTotp = true;
+    let configured;
+    try { configured = await secondFactor.isConfigured(); }
+    finally { session.confirmingTotp = false; }
+    if (!parent || configured || !auth.readSessionById(session.id) || !auth.readSessionById(parent.id)) {
+      return json(res, 409, { error: "Two-factor setup changed. Sign in again to continue." });
+    }
+    auth.invalidateSession(session.id);
+    auth.invalidateSession(parent.id);
+    const resumed = auth.makeSession(parent);
+    sessionRevalidator.transfer(parent.id, resumed.id);
+    setSessionCookie(res, resumed, config);
+    audit(config, req, "auth.2fa.cancel", { ok: true });
+    return json(res, 200, { authenticated: true, csrfToken: resumed.csrf }, { "cache-control": "no-store" });
+  }
+  if (path === "/api/auth/2fa/confirm" && req.method === "POST") {
+    const session = requireEnrollmentSession(req, res);
+    if (!session) return;
+    if (!session.pendingTotpSecret) {
+      return json(res, 400, { error: "Start two-factor setup first, then enter a code from your authenticator." });
+    }
+    // A wrong code here used to cost nothing: verifyTotpMatch runs entirely
+    // in-memory against session.pendingTotpSecret with no lockout, so an
+    // attacker holding the enrollment cookie (review finding) could try the
+    // full 6-digit space against a live secret for the whole session TTL.
+    // Keyed by session id, not client address: the secret being guessed is
+    // scoped to this one session, so a shared-IP false lockout would gain
+    // nothing an address-keyed bucket would avoid.
+    const confirmRateKey = `2fa-confirm:${session.id}`;
+    const confirmRate = credentialProofRateLimiter.check(confirmRateKey);
+    if (!confirmRate.allowed) {
+      auditRefusal(req, "auth.2fa.confirm", "rate_limited", { path: "/api/auth/2fa/confirm", session, status: 429 });
+      return json(res, 429, { error: "Too many attempts. Wait a few minutes, then try again." }, { "retry-after": String(confirmRate.retryAfterSeconds) });
+    }
+    const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
+    if (!requireEnrollmentSession(req, res)) return;
+    const code = String(body.code || "").trim();
+    const confirmMatch = verifyTotpMatch(session.pendingTotpSecret, code, nowSeconds());
+    if (!confirmMatch.valid) {
+      credentialProofRateLimiter.recordFailure(confirmRateKey);
+      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm", session), "auth.2fa.confirm", { ok: false, reason: "invalid_code" });
+      return json(res, 401, { error: "That code was not accepted. Check your device's clock and enter the current code." });
+    }
+    credentialProofRateLimiter.recordSuccess(confirmRateKey);
+    // First-time enrollment uses enroll() (create-if-absent, so a concurrent
+    // enrollment can't be clobbered); recovery re-setup uses commit() (the factor
+    // already exists but its device is lost, so overwrite the secret and issue a
+    // fresh recovery-code set, invalidating any remaining old codes -- §2.3).
+    const isResetup = session.scope === "resetup";
+    // Seed lastUsedCounter with the confirm code's matched step: the RFC (§4)
+    // forbids reusing the confirm-time code at the forced first login, and the
+    // seed makes the store reject it as a replay (UI copy: wait for the next
+    // code).
+    let result;
+    session.confirmingTotp = true;
+    try {
+      result = isResetup
+        ? await secondFactor.commit(session.pendingTotpSecret, { initialCounter: confirmMatch.counter, expectedFactorVersion: session.expectedFactorVersion })
+        : await secondFactor.enroll(session.pendingTotpSecret, { initialCounter: confirmMatch.counter });
+    } catch (err) {
+      session.confirmingTotp = false;
+      // A corrupt or newer-than-supported store surfacing here must fail closed
+      // (never "healed" by overwriting), exactly as the login path does -- not
+      // fall through to a generic 500. commit() re-throws these now; enroll()
+      // always did.
+      //
+      // #594: this used to ALSO audit manually right here (a generic
+      // "store_unavailable" reason under "auth.2fa.confirm") before calling
+      // secondFactorUnavailable() below with no action argument, which
+      // defaults to "auth.login" and audits a SECOND row -- a phantom login
+      // failure for anyone filtering auth.login, and the real
+      // second_factor_unavailable/second_factor_version reason invisible to
+      // anyone filtering auth.2fa.confirm. Passing the action through gives
+      // exactly one, correctly-named, more specific row.
+      return secondFactorUnavailable(res, sanitizedUrl(req, "/api/auth/2fa/confirm"), req, err, "auth.2fa.confirm");
+    }
+    if (!result.ok) {
+      // enroll() only: already_configured -- another session enrolled first.
+      // commit() only: stale_generation -- a DIFFERENT recovery (resetup)
+      // session already replaced the authenticator since this one started
+      // (review finding, upstream PR #201, 2026-09-06) -- this session's
+      // pendingTotpSecret is discarded, never written. Either way, end this
+      // session; the operator signs in with the factor that actually won.
+      auth.invalidateSession(session.id);
+      clearSessionCookie(res, config);
+      audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm", session), "auth.2fa.confirm", { ok: false, reason: result.reason });
+      const message = result.reason === "stale_generation"
+        ? "This authenticator was already replaced from a different recovery session. Sign in with the new authenticator, or start recovery again if you no longer have it."
+        : "Two-factor was already set up on this console. Sign in again with your authenticator.";
+      return json(res, 409, { error: message });
+    }
+    // Show recovery codes once and revoke sessions predating the new factor.
+    // Settings enrollment rotates its freshly proven owner into a new session;
+    // recovery re-setup still requires a fresh password+TOTP login.
+    //
+    // Every OTHER standing password/TOTP session is revoked here too (review
+    // finding, upstream PR #201, 2026-09-08): a session created under the OLD
+    // factor is not a Tier-3-credential-holder's session created under the
+    // NEW one, for both enrollment (a session that predates 2FA existing at
+    // all should not survive it turning on) and resetup (an attacker holding
+    // a stolen pre-recovery cookie must not stay logged in once the operator
+    // has replaced the compromised authenticator). Scoped the same way
+    // password rotation already scopes it -- every OTHER password/TOTP
+    // session, Discord/passkey sessions untouched -- since this endpoint
+    // itself never authenticates via a normal password/TOTP session (it's
+    // reached only through an enroll/resetup-scope session, which
+    // invalidateSession() below already ends), there is no "acting session"
+    // to except.
+    // Only Settings enrollment has a fresh-password-proven owner to resume.
+    // Recovery setup keeps its existing requirement for a fresh login.
+    const parent = session.enrollmentParentId && auth.readSessionById(session.enrollmentParentId);
+    const sessionsRevoked = auth.invalidatePasswordSessions();
+    auth.invalidateSession(session.id);
+    let resumed;
+    if (parent) {
+      auth.invalidateSession(parent.id);
+      resumed = auth.makeSession(parent);
+      sessionRevalidator.transfer(parent.id, resumed.id);
+    } else {
+      clearSessionCookie(res, config);
+    }
+    endSessionsForSecurityChange(sanitizedUrl(req, "/api/auth/2fa/confirm"), isResetup ? "second_factor_replaced" : "second_factor_enrolled", resumed, res); // sets the resumed session's cookie
+    if (isResetup) {
+      // Any OTHER outstanding recovery session is now definitely stale -- its
+      // own confirm would be caught by commit()'s expectedFactorVersion check
+      // regardless, but ending it here surfaces a clean "sign in again"
+      // instead of a generation-mismatch error at the end of a full
+      // re-enrollment attempt (review finding, upstream PR #201, 2026-09-06).
+      auth.invalidateResetupSessions(session.id);
+    }
+    audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), "auth.2fa.confirm", { ok: true, resetup: isResetup });
+    audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), "auth.2fa-confirmed.sessions-revoked", { resetup: isResetup, count: sessionsRevoked });
+    audit(config, sanitizedUrl(req, "/api/auth/2fa/confirm"), isResetup ? "settings.totp-regenerated" : "settings.totp-setup", { ok: true });
+    return json(res, 200, { [isResetup ? "reconfigured" : "enrolled"]: true, recoveryCodes: result.codes, ...(resumed ? { authenticated: true, csrfToken: resumed.csrf } : {}) }, { "cache-control": "no-cache, no-store, must-revalidate", pragma: "no-cache", expires: "0" });
+  }
+  // Authenticated second-factor state for the settings UI. The client needs
+  // this BEFORE it submits a credential action -- inferring enrollment
+  // from a failed request is what left the password form unable to satisfy the
+  // server. False whenever the flag is off (or auth is disabled), so the UI
+  // never asks for a code the server would ignore.
+  //
+  // `unavailable` is reported separately rather than collapsing an
+  // unreadable store into `false`. secondFactorStore's contract says callers
+  // must not treat a throw as "not configured" -- doing so hides the
+  // authenticator field AND the whole Two-Factor section at exactly the moment
+  // 2FA state is broken, which for a SecondFactorVersionError (a deploy
+  // rollback, where the state is GOOD) is precisely when the operator needs the
+  // recovery controls. This route still does not throw -- an unreadable store
+  // must not take the console down -- but it says "unknown", not "no".
+  if (path === "/api/auth/me") {
+    const session = auth.requireAuth(req, res);
+    if (!session) return;
+    let secondFactorEnrolled = false;
+    // NOT named `secondFactorUnavailable`: that is the module-level 503
+    // helper, and a local binding of the same name shadows it for this whole
+    // block. Nothing here calls it today, but the credential routes established
+    // the pattern `catch (err) { secondFactorUnavailable(res, ...) }`, so a
+    // maintainer later hardening this route from "silently unknown" to
+    // "audit + 503" would reach for that name and get a TypeError on an auth
+    // surface.
+    let factorStoreUnavailable = false;
+    if (config.consoleTotpEnabled && !config.authDisabled) {
+      try {
+        secondFactorEnrolled = await secondFactor.isConfigured();
+      } catch {
+        factorStoreUnavailable = true;
+      }
+    }
+    return json(res, 200, {
+      user: {
+        id: session.userId || "local-owner",
+        username: session.username || "Admin",
+        displayName: session.displayName || session.username || "Admin",
+        tier: session.tier || "owner",
+        guildId: session.guildId || ""
+      },
+      scope: session.scope || null,
+      secondFactorEnrolled,
+      secondFactorUnavailable: factorStoreUnavailable,
+      // A saved change that only a console restart applies (#1786), shown to
+      // those who may read settings. In memory on purpose: the restart itself
+      // is what clears it.
+      consoleRestartPending: evaluate(session, "settings:read") ? consoleRestartPending : null,
+      // What the policy engine will allow this session, so the UI can hide what
+      // a 403 would refuse anyway. Enrollment-scope sessions get nothing, and so
+      // does a session whose tier the policy engine does not recognise: evaluate()
+      // denies it everything, so reporting owner's actions here (the old
+      // `tier || "owner"`) would show a UI the server then refuses.
+      allowedActions: SETUP_SCOPES.has(session.scope) ? [] : resolveAllowedActions(resolveSessionTier(session))
+    });
+  }
+  if (path === "/api/auth/discord/start" && req.method === "GET") {
+    const startUrl = new URL(req.url || "", "http://localhost");
+    // Setup mode (the first-run flow in rfc-console-auth.md): reachable only
+    // from an owner session, needs the application (id/secret/redirect) but not
+    // yet a home guild, and the callback will mint NO session for it -- it only
+    // hands the operator's identity and guild list back to this owner session.
+    if (startUrl.searchParams.get("setup") === "1") {
+      // The callback mints NO session and resolves no tier in setup mode -- it
+      // hands the operator's identity and guild list back to the owner session
+      // that started the round-trip.
+      // The admin password comes FIRST: without it, anyone who owns some Discord
+      // server could point this console at it and become its owner.
+      const ownerSession = auth.requireAuth(req, res);
+      if (!ownerSession) return;
+      if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
+        return json(res, 403, { error: "Only the console owner can set up Discord sign-in." });
+      }
+      // This setup-mode branch is a third gate point (alongside the plain
+      // start and callback routes below) and must check the in-process
+      // disable flags too -- without it, the embedded wizard's own
+      // still-mounted "active"/"authorize" step link could keep completing
+      // real OAuth round-trips through this exact URL during the
+      // disable/forget restart window, defeating the "immediate, no-window
+      // cutoff" guarantee for this one path specifically.
+      const setupApplication = readDiscordSetupApplication();
+      if (!setupApplication.ready || config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess || discordOAuthForgottenInProcess) {
+        return json(res, 400, { error: "This console has no Discord application yet. Set DISCORD_OAUTH_CLIENT_ID, DISCORD_OAUTH_CLIENT_SECRET and DISCORD_OAUTH_REDIRECT_URI in .env (like a bot's), or enter them on the setup screen." });
+      }
+      // Setup mode requires an authenticated owner session, but that owner
+      // cookie could be stolen/replayed -- it must not get an unrated
+      // exemption the normal login branch below does not have (this branch
+      // used to issue pending states with no rate check at all).
+      const setupKey = loginRateLimitKey(req);
+      const setupStartRate = oauthStartRateLimiter.check(setupKey);
+      if (!setupStartRate.allowed) {
+        audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, purpose: "setup", reason: "rate_limited" });
+        return json(res, 429, { error: "Too many Discord sign-in attempts from this address. Wait a minute, then try again." }, { "retry-after": String(setupStartRate.retryAfterSeconds) });
+      }
+      oauthStartRateLimiter.record(setupKey);
+      const pending = oauthPendingStates.issue(undefined, { purpose: "setup", sessionId: ownerSession.id, owner: setupKey, applicationVersion: setupApplication.version });
+      if (!pending) return json(res, 429, { error: "Too many Discord sign-in sessions in progress. Try again in a moment." });
+      const setupPrompt = startPromptFor(startUrl, parseCookies(req.headers.cookie || ""));
+      res.setHeader("Set-Cookie", [oauthStateCookie(pending.state), ...(setupPrompt.afterLogout ? [clearOAuthInteractiveCookie({ secure: Boolean(config.secureCookies) })] : [])]);
+      res.writeHead(302, { Location: buildAuthorizeUrl({ clientId: setupApplication.clientId, redirectUri: setupApplication.redirectUri, state: pending.state, codeChallenge: pending.challenge, prompt: setupPrompt.prompt }) });
+      res.end();
+      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, purpose: "setup", ...(setupPrompt.interactive ? { interactive: true } : {}) });
+      return;
+    }
+    if (!config.discordOAuthConfigured || discordOAuthSoftDisabledInProcess) {
+      return json(res, 404, { error: "Discord sign-in is not available right now." });
+    }
+    if (handoff.misconfigured) {
+      // Don't send the user on a Discord round-trip the callback will
+      // refuse anyway (half-configured handoff -- see handleOAuthCallback).
+      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, reason: "handoff_misconfigured" });
+      return handoffMisconfiguredPage(req, res);
+    }
+    // With a configured handoff, the bot is the sole tier source and the role
+    // mapping env vars are documented as ignored entirely (.env.example) --
+    // stale DISCORD_CONSOLE_*_ROLE_IDS left over from before switching to
+    // handoff mode must not disable a working handoff.
+    if (!handoff.enabled && roleMappingUnsound()) {
+      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, reason: "role_mapping_unsound" });
+      return roleMappingUnsoundPage(req, res);
+    }
+    const startKey = loginRateLimitKey(req);
+    const rate = oauthCallbackRateLimiter.check(startKey);
+    if (!rate.allowed) {
+      auditRefusal(req, "auth.oauth.start", "rate_limited", { path: "/api/auth/discord/start", status: 429 });
+      return json(res, 429, { error: "Too many sign-in attempts. Please wait a few minutes, then try again." }, { "retry-after": String(rate.retryAfterSeconds) });
+    }
+    const startRate = oauthStartRateLimiter.check(startKey);
+    if (!startRate.allowed) {
+      audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, reason: "rate_limited" });
+      return json(res, 429, { error: "Too many Discord sign-in attempts from this address. Wait a minute, then try again." }, { "retry-after": String(startRate.retryAfterSeconds) });
+    }
+    oauthStartRateLimiter.record(startKey);
+    // Keyed by client so a flood from one address can only ever evict its own
+    // pending states, never another user's in-flight sign-in (oauth.js).
+    const pending = oauthPendingStates.issue(undefined, { owner: startKey });
+    if (!pending) {
+      return json(res, 429, { error: "Too many Discord sign-in sessions in progress. Try again in a moment." });
+    }
+    const { state, challenge } = pending;
+    const signInPrompt = startPromptFor(startUrl, parseCookies(req.headers.cookie || ""));
+    res.setHeader("Set-Cookie", [oauthStateCookie(state), ...(signInPrompt.afterLogout ? [clearOAuthInteractiveCookie({ secure: Boolean(config.secureCookies) })] : [])]);
+    const authorizeUrl = buildAuthorizeUrl({ clientId: config.discordOAuthClientId, redirectUri: config.discordOAuthRedirectUri, state, codeChallenge: challenge, prompt: signInPrompt.prompt });
+    res.writeHead(302, { Location: authorizeUrl });
+    res.end();
+    audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: true, ...(signInPrompt.interactive ? { interactive: true } : {}) });
+    return;
+  }
+  if (path === "/api/auth/discord/callback") {
+    if ((!config.discordOAuthAppConfigured && !readDiscordSetupApplication().ready) || config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess || discordOAuthForgottenInProcess) {
+      return json(res, 404, { error: "Discord sign-in is not available right now." });
+    }
+    return handleOAuthCallback(req, res);
   }
   if (isDiscordAdapterRoute(path)) {
     return handleDiscordAdapterRoute({ req, res, path, config, readJson, json, db });
+  }
+  // A restart asked for with the one-time token the disable/forget/enable routes
+  // hand back (#1786). Runs before requireAuth because disabling Discord sign in
+  // ends the Discord session that would otherwise have to ask for the restart.
+  // A token that is wrong, spent or expired is not an answer by itself: the
+  // banner always sends the token it stored, so a still-signed-in owner more than
+  // 15 minutes later must fall through to the session route below (CSRF and the
+  // settings:write gate included). Only a request with no usable session is refused here.
+  if (path === "/api/setup/discord-restart" && req.method === "POST" && req.headers["x-console-restart-token"]) {
+    // Unauthenticated, so bounded like a bad API key: per address, counting failures
+    // only, and the failure audit row is written once per window, not per attempt.
+    const attemptKey = `restart-token:${remoteIpOf(req) || "unknown"}`;
+    const presented = req.headers["x-console-restart-token"];
+    const issuedTo = consoleRestartTokens.peek(presented);
+    if (issuedTo) {
+      // A valid token is never held back by the failure limiter: someone else's wrong
+      // guesses from a shared address must not lock out the owner who holds the token.
+      // It is spent only once the helper has really started (the callback below);
+      // when none can start (no Compose project), one is already running, or the
+      // helper fails to start, it stays valid for a retry until it expires.
+      const outcome = scheduleConsoleRestart(config.port, { onStarted: () => consoleRestartTokens.consume(presented) });
+      audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: outcome !== "unavailable", via: "restart-token", issuedTo, outcome });
+      return consoleRestartReply(res, outcome);
+    }
+    // Not the live token. A signed-in caller with settings:write is decided by the
+    // session route below (the banner always sends the token it stored); that is not a
+    // failed guess and is never limited here. Only a caller with no usable session is
+    // refused, and only these count towards the per-address limit.
+    const fallbackSession = auth.readSession(req);
+    if (!fallbackSession || !evaluate(fallbackSession, "settings:write")) {
+      const gate = restartTokenFailureLimiter.check(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+      if (!gate.allowed) {
+        if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:throttled`)) {
+          audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token", throttled: true, afterFailures: RESTART_TOKEN_FAILURES_PER_MINUTE });
+        }
+        return json(res, 429, { error: "Too many failed restart attempts. Try again shortly." }, { "retry-after": String(gate.retryAfterSeconds) });
+      }
+      restartTokenFailureLimiter.record(attemptKey, RESTART_TOKEN_FAILURES_PER_MINUTE);
+      if (shouldNoteApiKeyAuthThrottle(`${attemptKey}:invalid`)) {
+        audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: false, via: "restart-token" });
+      }
+      return json(res, 403, { error: "That restart request is no longer valid. Sign in and restart the Console from Settings." });
+    }
   }
   if (isPublicOrMeshI18nRoute(path, req.method)) {
     return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
@@ -877,13 +1864,42 @@ async function handleApi(req, res) {
   }
 
   const session = bearer?.session || auth.requireAuth(req, res);
-  if (!session) return;
+  if (!session) {
+    // 401 (no session) or 403 (CSRF) from requireAuth. Reads are not audited; a refused write is.
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
+      const known = auth.readSession(req);
+      auditRefusal(req, "request.refused", known ? "csrf" : "no_session", { session: known || undefined, status: res.statusCode });
+    }
+    return;
+  }
   req.authSession = session;
   // Stashed for requireAction(), the second gate a body-dependent route runs
   // once it knows its narrower action. It carries the authenticated record
   // itself rather than an id to look up again, so the second check cannot
   // resolve to a different (or newly revoked) key than the first one did.
   req.authApiKey = bearer?.key || null;
+
+  // A Discord-derived session's tier is re-checked with Discord before any change (#1781):
+  // without this, a member whose role was just removed keeps acting until the next sweeps
+  // notice. A demotion found here updates `session` in place, so the policy check below
+  // already sees the new tier. Password sessions (no userId) and API keys are not Discord's.
+  if (!bearer && session.userId && !session.scope && !["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
+    const live = await sessionRevalidator.confirmForWrite({ id: session.id, userId: session.userId, tier: session.tier, scope: null });
+    if (!live.ok) {
+      // "unconfirmed" can repeat as fast as a client retries, so it is noted at most once a minute per session.
+      if (live.reason === "revoked" || shouldNoteWriteRefusal(session.id)) {
+        audit(config, sanitizedUrl(req, path), "auth.session.write-refused", { ok: false, reason: live.reason, cause: live.cause || null, tier: session.tier, action: actionForRoute(path, req.method) || null });
+      }
+      if (live.reason === "revoked") {
+        return json(res, 401, { error: "Your Discord roles no longer allow access to this console. Sign in again." });
+      }
+      return json(res, 503, { error: "The console could not confirm your Discord roles just now, so nothing was changed. Try again in a moment, or sign in with the console password." }, { "retry-after": "5" });
+    }
+    // Let through on the 60 s grace while Discord could not answer: leave a row (no tokens), noted at most once a minute per session.
+    if (live.graced && shouldNoteWriteGraced(session.id)) {
+      audit(config, sanitizedUrl(req, path), "auth.session.write-graced", { ok: true, tier: session.tier, action: actionForRoute(path, req.method) || null });
+    }
+  }
 
   const action = actionForRoute(path, req.method);
   // A key gets its own answer for a route the console does not know: the
@@ -892,8 +1908,21 @@ async function handleApi(req, res) {
   // Record an actionable denial for integrations that previously had these scopes.
   if (bearer && OWNER_BACKUP_ACTIONS.has(action)) return apiKeyDenials.refuse(req, res, json, bearer.key, action);
   if (!action || !evaluate(session, action)) {
+    auditWriteRefusal(req, "forbidden");
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
+  req.authAction = action;
+  // Second gate for the `player` tier: deny by default, independent of
+  // the stored IAM policy. Everything listed in playerScope.js is scoped to the
+  // caller in its own handler; nothing else is reachable.
+  if (session.tier === "player" && !playerMayCall(req.method, path)) {
+    auditWriteRefusal(req, "forbidden");
+    return json(res, 403, { error: "Your account does not have permission to access this resource." });
+  }
+  // A route that moved to another action still asks for the earlier one too
+  // (actions.js), from the policy engine and from a key's scopes alike.
+  const earlierAction = earlierActionForRoute(path, req.method);
+  if (earlierAction && !requireAction(req, res, earlierAction)) return;
   // The key's own scope grid, applied on top of the policy engine. This is the
   // check that actually constrains a key (see the tier comment in apiKeys.js).
   // settings:* and database:* are denied inside allows(), so a key can never
@@ -909,17 +1938,35 @@ async function handleApi(req, res) {
     guardStream(req, res, action);
   }
 
-  if (path === "/api/setup/state") return json(res, 200, await setupState());
+  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read"), session: req.authSession }));
   if (path === "/api/setup/preflight" && req.method === "POST") return json(res, 200, await preflight(config));
   if (path === "/api/setup/write-config" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/setup/save-token" && req.method === "POST") return saveToken(req, res);
+  if (path === "/api/setup/save-oauth-secret" && req.method === "POST") return saveOAuthClientSecret(req, res);
+  if (path === "/api/setup/discord-finalize" && req.method === "POST") return discordSetupFinalize(req, res, session);
+  if (path === "/api/setup/discord-restart" && req.method === "POST") {
+    // Reuses the same self-recreate the web-port change uses (a detached helper
+    // container rebuilds and brings this one back), so an operator can finish
+    // Discord setup without touching the host. Guarded by
+    // the settings:write gate above (the owner tier by default).
+    audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, ...({ tier: session.tier || "owner" }) });
+    return consoleRestartResponse(res);
+  }
+  if (path === "/api/setup/discord-identity" && req.method === "GET") {
+    // The wizard's server picker. Only ever the identity captured by THIS
+    // session's own setup round-trip; never anyone else's, never persisted.
+    const captured = session.pendingDiscordSetup;
+    if (!captured) return json(res, 404, { error: "No Discord identity has been captured for this session yet. Continue with Discord first." });
+    return json(res, 200, { user: { id: captured.userId, username: captured.username, mfaEnabled: captured.mfaEnabled }, guilds: captured.guilds });
+  }
+  if (path === "/api/setup/write-oauth-config" && req.method === "POST") return writeOAuthConfig(req, res);
   if (path === "/api/setup/init" && req.method === "POST") return task(req, res, "setup", "init", {});
-  if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().map(publicTask) });
+  if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().filter((entry) => mayReadTask(req, entry)).map(publicTask) });
   if (path === "/api/public-directory/status") return json(res, 200, publicDirectory.publicState());
   if (path === "/api/setup/community-stats") return json(res, 200, await communityStats.get());
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
-  if (path === "/api/server/status") return serverStatusRoute(res, url);
+  if (path === "/api/server/status") return serverStatusRoute(res, url, session);
   if (path === "/api/server/performance") return json(res, 200, await collectPerformanceSnapshot(config.repoRoot));
   if (path === "/api/server/restart-history" && req.method === "GET") {
     const scope = url.searchParams.get("scope") ?? "all";
@@ -984,11 +2031,14 @@ async function handleApi(req, res) {
     if (!privateNetworkAllowed(config, session, bearer)) {
       return json(res, 403, { error: "Sign in as the Console owner to manage the private network." }, headers);
     }
+    if (req.method === "POST" && !applyMutationRateLimit(req, res, "server.private-network")) return;
     const body = req.method === "POST" ? await readJsonBody(req, 4096) : undefined;
     const action = req.method === "POST" ? body?.action ?? null : undefined;
     if ((action === "remove-device" || body?.apiToken !== undefined) && !secureTokenOrigin(req.headers.origin)) {
       return json(res, 400, { error: "Automatic account removal requires HTTPS. Remove locally and finish in Tailscale." }, headers);
     }
+    // The action only: the body can carry a Tailscale API token.
+    if (req.method === "POST") audit(config, req, "server.private-network", { action: typeof action === "string" ? action : null });
     const result = await privateNetwork(action, body ?? {});
     return json(res, result.status, result.value ?? { error: result.error }, headers);
   }
@@ -1001,6 +2051,9 @@ async function handleApi(req, res) {
     if (body.title !== undefined) payload.title = body.title;
     if (body.mode !== undefined) payload.mode = body.mode;
     if (body.localIp !== undefined) {
+      // Choosing the advertised address is a server IP change: the credential
+      // action, on top of the config action this route asks for.
+      if (!requireAction(req, res, "server:write-credentials")) return;
       if (body.mode !== "local" || typeof body.localIp !== "string" ||
           (body.localIp !== "auto" && !isIPv4(body.localIp))) {
         return json(res, 400, { error: "Select Automatic or a local IPv4 address in Local mode." });
@@ -1048,14 +2101,14 @@ async function handleApi(req, res) {
   if (path === "/api/updates/apply-stack" && req.method === "POST") return task(req, res, "updates", "selfUpdateApply", {});
   if (path === "/api/updates/qa/status") {
     try { return json(res, 200, await qaUpdates.status(req.authSession.id, { refresh: url.searchParams.get("refresh") === "1" })); }
-    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be checked.") }); }
+    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be checked."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/login" && req.method === "POST") {
     try {
       const result = await qaUpdates.start(req.authSession.id);
       audit(config, req, "updates.qa-login-started", { requestId: result.requestId });
       return json(res, 200, result);
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be started.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be started."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/logout" && req.method === "POST") {
     await qaUpdates.logout(req.authSession.id);
@@ -1064,7 +2117,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/updates/qa/build") {
     try { return json(res, 200, await qaUpdates.build(req.authSession.id)); }
-    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The latest QA build could not be checked.") }); }
+    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The latest QA build could not be checked."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/apply" && req.method === "POST") {
     try {
@@ -1073,14 +2126,14 @@ async function handleApi(req, res) {
       if (!build.updateAvailable) return json(res, 409, { error: "This Console already has the latest QA build." });
       audit(config, req, "updates.qa-apply", { commitSha: build.sha });
       return task(req, res, "updates", "selfUpdateQaApply", { sha: build.sha });
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The QA build could not be applied.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The QA build could not be applied."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/reinstall-release" && req.method === "POST") {
     try {
       await qaUpdates.requireAuthorized(req.authSession.id);
       audit(config, req, "updates.qa-reinstall-release");
       return task(req, res, "updates", "selfUpdateApply", {});
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/stack-progress") {
     try {
@@ -1191,17 +2244,53 @@ async function handleApi(req, res) {
   if (path === "/api/database/export" && req.method === "POST") return databaseExport(req, res);
   if (path === "/api/database/password" && req.method === "POST") return databasePasswordRoute(req, res);
   if (path === "/api/settings/admin-password" && req.method === "POST") return adminPasswordRoute(req, res);
+  // Sits BELOW the central policy gate so the settings:regenerate-recovery-codes
+  // action is enforced, and below the enrollment-scope allowlist guard so a
+  // restricted setup session cannot mint a fresh code set and stop there without
+  // completing re-enrollment. The handler also calls requireAuth itself,
+  // so this placement is defence in depth rather than the only guard.
+  if (path === "/api/auth/2fa/recovery-codes/regenerate" && req.method === "POST") return recoveryCodesRegenerateRoute(req, res);
+  // Same placement reasoning as recovery-codes/regenerate immediately above:
+  // below the central policy gate (settings:enable-totp / settings:disable-totp,
+  // both owner-only) and below the enrollment-scope allowlist guard.
+  if (path === "/api/auth/2fa/enable" && req.method === "POST") return totpEnableRoute(req, res);
+  if (path === "/api/auth/2fa/disable" && req.method === "POST") return totpDisableRoute(req, res);
+  // settings:disable-discord-oauth / :enable- / :forget-, all under the
+  // settings:* CROWN_JEWEL_DENY_ACTIONS wildcard -- owner-only, same as every
+  // other route on this list.
+  if (path === "/api/settings/discord-oauth/disable" && req.method === "POST") return discordOAuthDisableRoute(req, res);
+  if (path === "/api/settings/discord-oauth/enable" && req.method === "POST") return discordOAuthEnableRoute(req, res);
+  if (path === "/api/settings/discord-oauth/forget" && req.method === "POST") return discordOAuthForgetRoute(req, res);
   if (path === "/api/settings/web-port" && req.method === "POST") return webPortRoute(req, res);
   if (path === "/api/settings/iam/policies" && req.method === "GET") {
-    // The catalog rides along because policies are hand-authored JSON with no
-    // editor UI: without it the only way to learn the vocabulary is to read
-    // actions.js, which is how misspelled actions get written in the first place.
-    return json(res, 200, { policies: getAllPolicies(), actions: [...allKnownActions()].sort() });
+    // The Access Control editor needs the action catalog, not just the policy
+    // documents: `actionMap` (route -> IAM action), `allActions` (the
+    // complete vocabulary) and `namespaces`. Returning only { policies }
+    // crashed the tab on load.
+    //
+    // `actions` is the action-name vocabulary (same as allActions), not
+    // route keys -- pinned by policyActionValidation.test.js's "the policies
+    // endpoint hands back the vocabulary" test. The editor itself doesn't
+    // read `actions` either way (it reads allActions/actionMap; see
+    // IamPolicyEditor.tsx).
+    return json(res, 200, {
+      policies: getAllPolicies(),
+      actions: [...allKnownActions()].sort(),
+      actionMap: ROUTE_ACTIONS,
+      // The COMPLETE IAM action vocabulary, including parameterized-route
+      // actions (players:moderate/teleport, bases:delete, vehicles:delete-item)
+      // that live only in the regex/pattern tables and have no literal
+      // ROUTE_ACTIONS key. The action-centric editor iterates this so those
+      // actions get a real checkbox instead of being editable only via raw JSON.
+      allActions: [...allKnownActions()].sort(),
+      namespaces: NAMESPACES
+    });
   }
   if (path === "/api/settings/iam/policy" && req.method === "PUT") {
     const body = await readJson(req);
     const result = setPolicies(body, config.repoRoot);
-    if (!result.ok) return json(res, 400, result);
+    // An unreadable stored file is a server-side fault, not a bad request.
+    if (!result.ok) return json(res, result.code === POLICY_STORE_UNREADABLE ? 503 : 400, result);
     audit(config, req, "iam.policy-set", { tiers: Object.keys(body) });
     return json(res, 200, result);
   }
@@ -1218,6 +2307,26 @@ async function handleApi(req, res) {
   if (path === "/api/settings/realtime-agent" && req.method === "GET") return realtimeAgentRoute(res, () => realtimeAgent.status());
   if (path === "/api/settings/realtime-agent" && req.method === "POST") return realtimeAgentToggleRoute(req, res);
   if (path === "/api/settings/encrypted-api" && req.method === "GET") return encryptedApiRoute(res, () => encryptedApi.status());
+  if (path === "/api/settings/console-https") {
+    // Public exposure is always an owner decision, even with customized IAM.
+    if (session.tier !== "owner" || bearer) return json(res, 403, { error: "Only the Console owner can manage HTTPS connections." });
+    if (req.method === "GET") return json(res, 200, await consoleHttps.status(), { "cache-control": "no-store" });
+    if (req.method === "POST") {
+      const body = await readJson(req);
+      if (body.action === "start") {
+        const result = consoleHttps.start(body);
+        audit(config, req, "settings.console-https-start", { provider: body.provider });
+        return json(res, 202, result, { "cache-control": "no-store" });
+      }
+      if (body.action === "stop") {
+        await consoleHttps.stop();
+        audit(config, req, "settings.console-https-stop", {});
+        return json(res, 200, { ok: true });
+      }
+      if (body.action === "detect") return json(res, 200, { providers: await consoleHttps.discover(true) });
+      return json(res, 400, { error: "Choose Start, Stop, or Check again." });
+    }
+  }
   if (path === "/api/settings/console-access/confirm" && req.method === "POST") {
     const body = await readJson(req);
     try {
@@ -1280,28 +2389,64 @@ async function handleApi(req, res) {
     audit(config, req, "players.list-settings-updated", { inactiveWeeks: result.settings.inactiveWeeks, source: result.source });
     return json(res, 200, result);
   }
-  if (path === "/api/players") return dbJson(res, () => duneDb.listPlayers(db, {
-    includeShortFlsIds: true,
-    q: url.searchParams.get("q") || "",
-    page: url.searchParams.get("page") || 0,
-    pageSize: url.searchParams.get("pageSize") || 50,
-    status: url.searchParams.get("status") || "all",
-    sortColumn: url.searchParams.get("sortColumn") || "character_name",
-    sortDirection: url.searchParams.get("sortDirection") || "asc",
-    inactiveWeeks: url.searchParams.get("recentOnly") === "1" ? resolvePlayerInactiveWeeks(config.repoRoot) : null,
-    bannedFlsIds: bannedFlsIds(config.repoRoot)
-  }), { "cache-control": "no-store" });
-  if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
-    includeShortFlsIds: true,
-    status: "online",
-    page: url.searchParams.get("page") || 0,
-    pageSize: url.searchParams.get("pageSize") || 200,
-    bannedFlsIds: bannedFlsIds(config.repoRoot)
-  }), { "cache-control": "no-store" });
-  if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", includeShortFlsIds: true, bannedFlsIds: bannedFlsIds(config.repoRoot) }));
   // Must stay above the /api/players/<id>/... routes further down, which would
   // otherwise capture "deleted-characters" as a player id.
   if (path === "/api/players/deleted-characters") return dbJson(res, () => duneDb.listDeletedCharacterAssets(db));
+  if (path === "/api/players" || path === "/api/players/online" || path === "/api/players/search" || path === "/api/guilds") {
+    // Own-record scoping for the console's `player` IAM tier:
+    // players:read/guilds:read are otherwise tier-wide grants
+    // (policy.js's own comment on the `player` tier has said so since it was
+    // written) -- an ordinary player must only ever see their own linked
+    // character and their own guild here, never the full server roster.
+    // owner/admin/moderator sessions get `scope = null`, leaving every
+    // listPlayers()/listGuilds() call below unfiltered, identical to before.
+    const scope = session.tier === "player" ? await resolveOwnPlayerScope(session.userId) : null;
+    if (scope && !scope.linked) {
+      const notLinked = { notLinked: true, reason: PLAYER_LINK_INSTRUCTIONS.reason, linkInstructions: PLAYER_LINK_INSTRUCTIONS };
+      if (path === "/api/guilds") return json(res, 200, { capabilities: { guilds: true, guildMembers: true }, totalCount: 0, totalGuilds: 0, rows: [], ...notLinked });
+      return json(res, 200, { capabilities: { players: true }, totalCount: 0, totalPlayers: 0, rows: [], ...notLinked });
+    }
+    const onlyPlayerControllerId = scope ? scope.playerControllerId : null;
+
+    if (path === "/api/players") return dbJson(res, () => duneDb.listPlayers(db, {
+      includeShortFlsIds: true,
+      q: url.searchParams.get("q") || "",
+      page: url.searchParams.get("page") || 0,
+      pageSize: url.searchParams.get("pageSize") || 50,
+      status: url.searchParams.get("status") || "all",
+      sortColumn: url.searchParams.get("sortColumn") || "character_name",
+      sortDirection: url.searchParams.get("sortDirection") || "asc",
+      inactiveWeeks: url.searchParams.get("recentOnly") === "1" ? resolvePlayerInactiveWeeks(config.repoRoot) : null,
+      bannedFlsIds: bannedFlsIds(config.repoRoot),
+      onlyPlayerControllerId
+    }), { "cache-control": "no-store" });
+    if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
+      includeShortFlsIds: true,
+      status: "online",
+      page: url.searchParams.get("page") || 0,
+      pageSize: url.searchParams.get("pageSize") || 200,
+      bannedFlsIds: bannedFlsIds(config.repoRoot),
+      onlyPlayerControllerId
+    }), { "cache-control": "no-store" });
+    if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", includeShortFlsIds: true, bannedFlsIds: bannedFlsIds(config.repoRoot), onlyPlayerControllerId }), { "cache-control": "no-store" });
+    // path === "/api/guilds" -- a linked player with no guild isn't a "go link
+    // your character" problem, so it gets its own distinct message rather than
+    // being folded into the notLinked case above.
+    if (scope && !scope.guildId) {
+      return json(res, 200, { capabilities: { guilds: true, guildMembers: true }, totalCount: 0, totalGuilds: 0, rows: [], notInGuild: true, reason: "You're linked, but your character isn't currently in a guild." });
+    }
+    return dbJson(res, () => duneDb.listGuilds(db, {
+      q: url.searchParams.get("q") || "",
+      page: url.searchParams.get("page") || 0,
+      pageSize: url.searchParams.get("pageSize") || 50,
+      sortColumn: url.searchParams.get("sortColumn") || "guild_name",
+      sortDirection: url.searchParams.get("sortDirection") || "asc",
+      onlyGuildId: scope ? scope.guildId : null
+    }));
+  }
+  // Server-wide and party-revealing: a `player`-tier session never reaches these
+  // (playerMayCall's allowlist in playerScope.js is deny-by-default and does not
+  // list the dungeons routes), so no own-record scoping is needed here.
   if (path === "/api/dungeons/runs" && req.method === "GET") return dbJson(res, () => duneDb.listDungeonRuns(db, {
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -1314,20 +2459,26 @@ async function handleApi(req, res) {
     difficulty: url.searchParams.get("difficulty") ?? "",
     playerId: url.searchParams.get("playerId") ?? ""
   }));
-  if (path === "/api/guilds") return dbJson(res, () => duneDb.listGuilds(db, {
-    q: url.searchParams.get("q") || "",
-    page: url.searchParams.get("page") || 0,
-    pageSize: url.searchParams.get("pageSize") || 50,
-    sortColumn: url.searchParams.get("sortColumn") || "guild_name",
-    sortDirection: url.searchParams.get("sortDirection") || "asc"
-  }));
   if (path.match(/^\/api\/guilds\/[^/]+\/members\/[^/]+\/promote$/) && req.method === "POST") return guildPromoteRoute(req, res, path);
   if (path.match(/^\/api\/guilds\/[^/]+\/members\/[^/]+\/demote$/) && req.method === "POST") return guildDemoteRoute(req, res, path);
   if (path.match(/^\/api\/guilds\/[^/]+\/members$/) && req.method === "POST") return guildAddMemberRoute(req, res, path);
   if (path.match(/^\/api\/guilds\/[^/]+\/members\/[^/]+$/) && req.method === "DELETE") return guildRemoveMemberRoute(req, res, path);
   if (path.match(/^\/api\/guilds\/[^/]+$/) && req.method === "DELETE") return guildDisbandRoute(req, res, path);
-  if (path.match(/^\/api\/guilds\/[^/]+\/members$/)) return dbJson(res, () => duneDb.guildMembers(db, decodeURIComponent(path.split("/")[3])));
+  if (path.match(/^\/api\/guilds\/[^/]+\/members$/)) {
+    const guildId = decodeURIComponent(path.split("/")[3]);
+    // Same own-guild scoping as GET /api/guilds above, applied to the
+    // by-id roster route -- a `player`-tier session must not be able to
+    // bypass the list scoping by requesting an arbitrary guild id directly.
+    if (session.tier === "player") {
+      const scope = await resolveOwnPlayerScope(session.userId);
+      if (!scope.linked) return json(res, 200, { capabilities: { guildMembers: true }, rows: [], notLinked: true, reason: PLAYER_LINK_INSTRUCTIONS.reason, linkInstructions: PLAYER_LINK_INSTRUCTIONS });
+      if (!scope.guildId || scope.guildId !== guildId) return json(res, 403, { error: "You can only view your own guild's roster." });
+    }
+    return dbJson(res, async () => guildRosterForSession(session, await duneDb.guildMembers(db, guildId)));
+  }
+  if (session.tier === "player" && (path === "/api/bases" || path === "/api/vehicles" || path === "/api/storage")) return playerOwnedAssetsRoute(res, session, path, url);
   if (path === "/api/bases") return dbJson(res, () => duneDb.listBases(db, {
+    ...resultErrorText(session),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -1350,7 +2501,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/water$/) && req.method === "GET") return baseWaterRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/) && req.method === "POST") return waterCargoMutationRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/inventory$/) && req.method === "GET") return baseInventoryRoute(res, path);
-  if (path.match(/^\/api\/bases\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(res, path, "base");
+  if (path.match(/^\/api\/bases\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(req, res, path, "base");
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+$/) && req.method === "GET") return baseContainerSlotsRoute(res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+\/items\/[^/]+$/) && req.method === "DELETE") return baseContainerItemDeleteRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+\/items$/) && req.method === "POST") return baseContainerItemAddRoute(req, res, path);
@@ -1374,6 +2525,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/queued-delete$/) && req.method === "DELETE") return baseCancelQueuedDeleteRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+$/) && req.method === "DELETE") return baseDeleteRoute(req, res, path);
   if (path === "/api/vehicles") return dbJson(res, () => duneDb.listVehicles(db, {
+    ...resultErrorText(session),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -1389,7 +2541,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/vehicles\/[^/]+\/modules\/[^/]+\/augments$/) && req.method === "PUT") return vehiclePsuAugmentRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/system-custodian$/) && req.method === "POST") return vehicleSystemCustodianRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/storage$/) && req.method === "GET") return vehicleStorageRoute(res, path);
-  if (path.match(/^\/api\/vehicles\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(res, path, "vehicle");
+  if (path.match(/^\/api\/vehicles\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(req, res, path, "vehicle");
   if (path.match(/^\/api\/vehicles\/[^/]+\/storage\/items\/[^/]+$/) && req.method === "DELETE") return vehicleStorageItemDeleteRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/storage\/items$/) && req.method === "DELETE") return vehicleStorageItemsDeleteRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/storage\/all-items$/) && req.method === "DELETE") return vehicleStorageAllItemsDeleteRoute(req, res, path);
@@ -1474,7 +2626,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/ban$/)) return playerBanRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/repair-login-queue$/) && req.method === "POST") return playerTask(req, res, path, "adminRepairLoginQueue", "REPAIR LOGIN QUEUE");
   if (path === "/api/players/kick-all-online" && req.method === "POST") return confirmedTask(req, res, "admin", "adminKickAllOnline", {}, "KICK ALL ONLINE PLAYERS");
-  if (path.match(/^\/api\/players\/[^/]+\/teleport-destinations$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.playerTeleportDestinations);
+  if (path.match(/^\/api\/players\/[^/]+\/teleport-destinations$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.playerTeleportDestinations);
   if (path.match(/^\/api\/players\/[^/]+\/teleport$/) && req.method === "POST") return playerTeleportRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/spawn-vehicle$/) && req.method === "POST") return playerTask(req, res, path, "adminSpawnVehicle");
   if (path.match(/^\/api\/players\/[^/]+\/clean-inventory$/) && req.method === "POST") return playerTask(req, res, path, "adminCleanInventory", "CLEAN INVENTORY");
@@ -1495,7 +2647,7 @@ async function handleApi(req, res) {
   }
   if (path.match(/^\/api\/players\/[^/]+\/repair-landsraad-quests$/) && req.method === "POST") return playerLandsraadQuestRepairRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "POST") return playerCharacterRecoveryRoute(req, res, path);
-  if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.inspectDeletedCharacterRecovery);
+  if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.inspectDeletedCharacterRecovery);
   if (path.match(/^\/api\/players\/[^/]+\/faction$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.assign-faction", "CHANGE PLAYER FACTION", (playerId, body) => duneDb.setPlayerFaction(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/add-intel$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-intel", "ADD INTEL", (playerId, body) => duneDb.addIntel(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/specializations\/add-xp$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.specializations.add-xp", "ADD SPECIALIZATION XP", (playerId, body) => duneDb.addSpecializationXp(db, playerId, body));
@@ -1545,41 +2697,48 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/augment-item$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.augment-item", "APPLY AUGMENTS", (playerId, body) => duneDb.augmentInventoryItem(db, playerId, body.itemId, { augments: body.augments, augmentQuality: body.augmentQuality }));
   if (path.match(/^\/api\/players\/[^/]+\/inventory\/[^/]+$/) && req.method === "DELETE") return inventoryDeleteRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/inventory\/[^/]+$/) && req.method === "PATCH") return inventoryUpdateRoute(req, res, path);
-  if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.inspectRecipeResearchRepairs);
-  if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes$/)) return dbPlayerRoute(res, path, duneDb.playerCraftingRecipes);
-  if (path.match(/^\/api\/players\/[^/]+\/research-items$/)) return dbPlayerRoute(res, path, duneDb.playerResearchItems);
-  if (path.match(/^\/api\/players\/[^/]+\/building-unlocks$/) && req.method === "GET") return buildingUnlocksRoute(res, path);
-  if (path.match(/^\/api\/players\/[^/]+\/customizations$/) && req.method === "GET") return customizationGrantsRoute(res, path);
-  if (path.match(/^\/api\/players\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(res, path, "player");
-  if (path.match(/^\/api\/players\/[^/]+\/journey$/)) return dbPlayerRoute(res, path, async (database, playerId) => ({
+  if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.inspectRecipeResearchRepairs);
+  if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes$/)) return dbPlayerRoute(req, res, path, duneDb.playerCraftingRecipes);
+  if (path.match(/^\/api\/players\/[^/]+\/research-items$/)) return dbPlayerRoute(req, res, path, duneDb.playerResearchItems);
+  if (path.match(/^\/api\/players\/[^/]+\/building-unlocks$/) && req.method === "GET") return buildingUnlocksRoute(req, res, path);
+  if (path.match(/^\/api\/players\/[^/]+\/customizations$/) && req.method === "GET") return customizationGrantsRoute(req, res, path);
+  if (path.match(/^\/api\/players\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(req, res, path, "player");
+  if (path.match(/^\/api\/players\/[^/]+\/journey$/)) return dbPlayerRoute(req, res, path, async (database, playerId) => ({
     ...await duneDb.playerJourney(database, playerId, loadJourneyTagsData(config.repoRoot)), unverifiedBuild: await unverifiedJourneyBuild()
   }));
-  if (path.match(/^\/api\/players\/[^/]+\/inventory$/)) return dbPlayerRoute(res, path, duneDb.playerInventoryAll);
-  if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(res, path, (database, playerId) => duneDb.listVehicles(database, { playerId, pageSize: 200, access: playerAccessParam(url) }));
-  if (path.match(/^\/api\/players\/[^/]+\/bases$/) && req.method === "GET") return dbPlayerRoute(res, path, (database, playerId) => duneDb.listBases(database, {
+  if (path.match(/^\/api\/players\/[^/]+\/inventory$/)) return dbPlayerRoute(req, res, path, duneDb.playerInventoryAll);
+  if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { ...resultErrorText(session), playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)), ...playerVehicleLimits(session) })));
+  if (path.match(/^\/api\/players\/[^/]+\/bases$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listBases(database, {
+    ...resultErrorText(session),
     playerId,
     q: url.searchParams.get("q") || "",
     page: 0,
     pageSize: 5000,
-    access: playerAccessParam(url),
-    sortColumn: url.searchParams.get("sortColumn") || "name",
+    access: effectiveAccess(session, playerAccessParam(url)),
+    // A player session's result is redacted to
+    // shared_with: [] below (ownedViewForSession -> redactSharedWith), but
+    // the SQL itself still ORDERS by the real shared_count for
+    // sortColumn=shared_with -- the row order leaks exactly the ranking the
+    // redaction exists to hide. Force the default sort for a player
+    // session; every other tier keeps the requested column unchanged.
+    sortColumn: session?.tier === "player" ? "name" : (url.searchParams.get("sortColumn") || "name"),
     sortDirection: url.searchParams.get("sortDirection") || "asc"
-  }));
-  if (path.match(/^\/api\/players\/[^/]+\/currency$/)) return dbPlayerRoute(res, path, duneDb.playerCurrency);
-  if (path.match(/^\/api\/players\/[^/]+\/solaris-coin$/)) return dbPlayerRoute(res, path, duneDb.playerSolarisCoinTotal);
-  if (path.match(/^\/api\/players\/[^/]+\/processed-ice$/)) return dbPlayerRoute(res, path, duneDb.playerProcessedIceTotal);
-  if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
-  if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(res, path, duneDb.playerIntel);
-  if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(res, path, duneDb.playerSpecs);
-  if (path.match(/^\/api\/players\/[^/]+\/landsraad$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.playerLandsraad);
-  if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(res, path, duneDb.playerPosition);
-  if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(res, path, duneDb.playerProgression);
-  if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(res, path, duneDb.playerVitals);
-  if (path.match(/^\/api\/players\/[^/]+\/dungeons$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.playerDungeons);
-  if (path.match(/^\/api\/players\/[^/]+\/events$/)) return dbPlayerUnsupported(res, path, "events");
-  if (path.match(/^\/api\/players\/[^/]+\/stats$/)) return dbPlayerUnsupported(res, path, "stats");
-  if (path.match(/^\/api\/players\/[^/]+\/history$/)) return dbPlayerUnsupported(res, path, "history");
-  if (path.match(/^\/api\/players\/[^/]+$/)) return playerProfileRoute(res, path);
+  })));
+  if (path.match(/^\/api\/players\/[^/]+\/currency$/)) return dbPlayerRoute(req, res, path, duneDb.playerCurrency);
+  if (path.match(/^\/api\/players\/[^/]+\/solaris-coin$/)) return dbPlayerRoute(req, res, path, duneDb.playerSolarisCoinTotal);
+  if (path.match(/^\/api\/players\/[^/]+\/processed-ice$/)) return dbPlayerRoute(req, res, path, duneDb.playerProcessedIceTotal);
+  if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
+  if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(req, res, path, duneDb.playerIntel);
+  if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(req, res, path, duneDb.playerSpecs);
+  if (path.match(/^\/api\/players\/[^/]+\/landsraad$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.playerLandsraad);
+  if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerPosition(database, playerId, resultErrorText(session)));
+  if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(req, res, path, duneDb.playerProgression);
+  if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(req, res, path, duneDb.playerVitals);
+  if (path.match(/^\/api\/players\/[^/]+\/dungeons$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.playerDungeons);
+  if (path.match(/^\/api\/players\/[^/]+\/events$/)) return dbPlayerUnsupported(req, res, path, "events");
+  if (path.match(/^\/api\/players\/[^/]+\/stats$/)) return dbPlayerUnsupported(req, res, path, "stats");
+  if (path.match(/^\/api\/players\/[^/]+\/history$/)) return dbPlayerUnsupported(req, res, path, "history");
+  if (path.match(/^\/api\/players\/[^/]+$/)) return playerProfileRoute(req, res, path);
 
   if (path === "/api/storage") return dbJson(res, () => duneDb.listStorage(db));
   if (path.match(/^\/api\/storage\/[^/]+$/)) return dbJson(res, async () => ({ storage: (await duneDb.listStorage(db)).rows.find((row) => String(row.id) === decodeURIComponent(path.split("/")[3])) || null }));
@@ -1613,17 +2772,17 @@ async function handleApi(req, res) {
   if (path === "/api/care-package/disable" && req.method === "POST") return carePackageEnableRoute(req, res, false);
 
   if (path === "/api/map/status") return mapStatusRoute(res, url);
-  if (path === "/api/map/capabilities") return dbJson(res, () => duneDb.liveMapCapabilities(db));
+  if (path === "/api/map/capabilities") return dbJson(res, async () => filterMapAccess({ capabilities: await duneDb.liveMapCapabilities(db) }, action => principalMay(req, action)).capabilities);
   if (path === "/api/map/teleport-player" && req.method === "POST") return liveMapTeleportPlayerRoute(req, res);
   if (path === "/api/map/partitions") return dbJson(res, () => duneDb.liveMapPartitions(db));
-  if (path === "/api/map/markers") return liveMapMarkersRoute(res, url);
-  if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || ""));
-  if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || ""));
-  if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/markers") return liveMapMarkersRoute(req, res, url);
+  if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || "", resultErrorText(session)));
+  if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || "", resultErrorText(session)));
+  if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || "", resultErrorText(session)));
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
   if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || "", { repoRoot: config.repoRoot }));
-  if (path === "/api/map/overlays") return dbJson(res, () => duneDb.liveMapMarkers(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/overlays") return dbJson(res, async () => filterMapAccess(await duneDb.liveMapMarkers(db, url.searchParams.get("map") || "", resultErrorText(session)), action => principalMay(req, action)));
   if (path === "/api/maps/mode" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsSetMode", {}, "SET MAP MODE");
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings" && req.method === "POST") return mapsRuntimeSettingsRoute(req, res);
@@ -1784,7 +2943,7 @@ async function handleApi(req, res) {
   if (path === "/api/settings/webhooks/test" && req.method === "POST") return webhookTestRoute(req, res);
   if (path === "/api/settings/experimental-tanks" && req.method === "GET") {
     const result = await runDune(config, buildDuneArgs("experimentalTanksStatus"));
-    if (result.code !== 0) return json(res, 503, { error: result.stderr || "Experimental Tank settings could not be read." });
+    if (result.code !== 0) return json(res, 503, { error: result.stderr || "Experimental Tank settings could not be read.", ...(result.stderr ? {} : { [PUBLIC_ERROR]: true }) });
     const queued = restartQueue.readState(config).entries.find((entry) => entry.operation === "experimentalTanksApply");
     return json(res, 200, { ...JSON.parse(result.stdout), queuedEntryId: queued?.id || null,
       queuedEnabled: typeof queued?.payload?.enabled === "boolean" ? queued.payload.enabled : null });
@@ -1793,7 +2952,7 @@ async function handleApi(req, res) {
     return task(req, res, "settings", "experimentalTanksApply", await readJson(req));
   }
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
-  if (path === "/api/settings") return json(res, 200, await setupState(remoteIpOf(req)));
+  if (path === "/api/settings") return json(res, 200, { ...(await setupState(remoteIpOf(req), { session: req.authSession })), ...(session?.tier === "owner" && !req.authApiKey ? { signInFaults: await signInFaultNotices() } : {}) });
   if (path === "/api/i18n/translate" && req.method === "POST") return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
   if (path === "/api/i18n/key" && req.method === "POST") {
     if (!applyMutationRateLimit(req, res, "i18n.key")) return;
@@ -1903,7 +3062,10 @@ async function addonBridgeRoute(req, res, path) {
     audit(config, req, "addons.bridge", { id, ok: false, reason: "Addon retired; use native Market Bot" });
     return json(res, 410, { error: "EDA Exchange Bot has been retired. Use Exchange > Market Bot in the console." });
   }
-  const clientIp = (req.socket.remoteAddress || "unknown").replace(/^::ffff:/, "");
+  // Same trusted-proxy resolution as the login limiter -- otherwise every
+  // addon-bridge caller behind a reverse proxy shares one rate-limit bucket
+  // keyed to the proxy's own IP.
+  const clientIp = remoteIpOf(req);
   const key = `${id}:${clientIp}`;
   const limit = bridgeRateLimiter.check(key);
   if (!limit.allowed) {
@@ -1926,9 +3088,18 @@ async function addonBridgeRoute(req, res, path) {
   return dispatch();
 }
 
+// The add-on must hold the permission, and so must the signed-in caller.
+function bridgePermission(req, id, permission, authorizeAddon = null) {
+  const addon = authorizeAddon ? authorizeAddon(permission) : assertInstalledAddonPermission(config, id, permission);
+  assertBridgeCaller(req.authSession, permission);
+  return addon;
+}
+
+const ADDON_TESTING_UNAVAILABLE = "This action is unavailable in Addon Testing.";
+
 async function dispatchAddonBridgeAction(req, res, id, body, action, testContext = null) {
-  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: "This action is unavailable in Addon Testing." });
-  const authorize = testContext?.authorize || ((permission) => assertInstalledAddonPermission(config, id, permission));
+  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
+  const authorize = (permission) => bridgePermission(req, id, permission, testContext?.authorize);
   const storageConfig = testContext?.storageConfig || config;
   const auditAction = testContext ? "addons.testing.bridge" : "addons.bridge";
   if (action === "leadership.players.list") {
@@ -1972,7 +3143,9 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
-    const addon = assertInstalledAddonPermission(config, id, "rewards:grant");
+    // These branches authorize against the installed addon, never a test build: refuse even if the action were ever added to TEST_ADDON_ACTIONS.
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
+    const addon = bridgePermission(req, id, "rewards:grant");
     if (action === "rewards.deliver" && !applyMutationRateLimit(req, res, `addon:${id}:rewards.deliver`)) return;
     let result = action === "rewards.deliver"
       ? await addonDeliveryService.request(addon.id, body, { permission: addon.permission })
@@ -1984,7 +3157,8 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.message.send" || action === "players.message.status" || action === "players.message.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:message");
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
+    const addon = bridgePermission(req, id, "players:message");
     if (action === "players.message.send" && !applyMutationRateLimit(req, res, `addon:${id}:players.message.send`)) return;
     let result = action === "players.message.send"
       ? await addonDeliveryService.request(addon.id, body, { permission: addon.permission, kind: "message" })
@@ -2071,7 +3245,8 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     }
   }
   if (action === "admin.items.grant") {
-    const addon = assertInstalledAddonPermission(config, id, "admin:grant-items");
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
+    const addon = bridgePermission(req, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
       const result = await grantAddonItem(config, addon.id, body, {
@@ -2097,8 +3272,9 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
       return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });
     }
   }
-  if (action.startsWith("scheduler.")) return addonSchedulerBridgeAction(req, res, id, action, body);
+  if (action.startsWith("scheduler.")) return addonSchedulerBridgeAction(req, res, id, action, body, testContext);
   if (action === "database.query" || action === "database.execute") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const query = String(body.query || "");
     // Same guard as databaseQuery: empty or comments-only input classifies as
     // a write and reaches the backup spawn below.
@@ -2108,7 +3284,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     const readOnly = isReadOnlySql(query);
     const requiredPermission = readOnly ? "database:read" : "database:write";
     if (action === "database.query" && !readOnly) return json(res, 400, { error: "database.query accepts read-only SQL only. Use database.execute with database:write permission for write SQL." });
-    const addon = assertInstalledAddonPermission(config, id, requiredPermission);
+    const addon = bridgePermission(req, id, requiredPermission);
     if (!readOnly && !applyMutationRateLimit(req, res, `addon:${id}:database.execute`)) return;
     if (!readOnly && !config.mockMode) {
       await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: `addon-${addon.id}` } });
@@ -2124,26 +3300,27 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
 // Typed scheduler actions: the addon UI manages a server-side schedule with
 // validated parameters only. No SQL from the iframe is persisted or replayed;
 // the scheduled sweep SQL is built server-side in addonJobs.js.
-async function addonSchedulerBridgeAction(req, res, id, action, body) {
+async function addonSchedulerBridgeAction(req, res, id, action, body, testContext = null) {
+  if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
   if (id !== EDA_EXCHANGE_BOT_ADDON_ID) {
     audit(config, req, "addons.bridge", { id, action, ok: false, reason: "Scheduled jobs are not supported for this addon" });
     return json(res, 400, { error: "Scheduled jobs are not supported for this addon yet." });
   }
   if (action === "scheduler.schedule.get") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     const result = readBuybackSchedule(config);
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "scheduler.schedule.set") {
     const payload = body.schedule && typeof body.schedule === "object" ? body.schedule : body;
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     // Unattended background writes need an explicit extra approval from the
     // server owner, so any save that leaves the schedule enabled requires
     // scheduler:server too — including field updates that omit `enabled` on an
     // already-enabled schedule. Explicitly disabling only needs database:write.
     const leavesEnabled = payload.enabled === undefined ? readBuybackSchedule(config).enabled : payload.enabled === true;
-    if (leavesEnabled) assertInstalledAddonPermission(config, id, ADDON_SCHEDULER_PERMISSION);
+    if (leavesEnabled) bridgePermission(req, id, ADDON_SCHEDULER_PERMISSION);
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.schedule.set`)) return;
     try {
       // Bridge saves always mark the schedule addon-sourced, so scheduled runs
@@ -2157,7 +3334,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.probe") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     try {
       const result = await probeBuybackEligibility(config, db, body.schedule && typeof body.schedule === "object" ? body.schedule : body);
       audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, eligible: result.eligible, exchangeId: result.exchangeId, ok: true });
@@ -2168,7 +3345,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.run") {
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.run`)) return;
     try {
       const result = await addonJobScheduler.runNow({ trigger: "manual" });
@@ -2180,16 +3357,16 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.seed.schedule.get") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     const result = readSeedSchedule(config);
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "scheduler.seed.schedule.set") {
     const payload = body.schedule && typeof body.schedule === "object" ? body.schedule : body;
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     const leavesEnabled = payload.enabled === undefined ? readSeedSchedule(config).enabled : payload.enabled === true;
-    if (leavesEnabled) assertInstalledAddonPermission(config, id, ADDON_SCHEDULER_PERMISSION);
+    if (leavesEnabled) bridgePermission(req, id, ADDON_SCHEDULER_PERMISSION);
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.seed.schedule.set`)) return;
     try {
       const result = saveSeedSchedule(config, payload, { source: "addon" });
@@ -2201,7 +3378,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.seed.run") {
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.seed.run`)) return;
     try {
       const result = await addonJobScheduler.runNow({ trigger: "manual", job: "seed" });
@@ -2243,7 +3420,7 @@ function addonContentRoute(req, res, path) {
   createReadStream(target).pipe(res);
 }
 
-async function liveMapMarkersRoute(res, url) {
+async function liveMapMarkersRoute(req, res, url) {
   return dbJson(res, async () => {
     const configPayload = duneDb.liveMapConfigPayload(url.searchParams.get("map") || "");
     const activeMap = configPayload.map.actorMap || configPayload.map.key;
@@ -2261,11 +3438,11 @@ async function liveMapMarkersRoute(res, url) {
       deepDesertPartitionIds: (partitions.rows || []).filter((row) => String(row.map) === "DeepDesert").map((row) => row.partition_id)
     }).catch(() => ({ seed: null, nextCycleAt: null, layout: null }));
     const [markers, spice, poi] = await Promise.all([
-      duneDb.liveMapMarkers(db, activeMap),
+      duneDb.liveMapMarkers(db, activeMap, resultErrorText(req.authSession)),
       liveMapSpice(db, config, activeMap, { partitionId, includeStaticPool: includeStatic, resolveCycle: async () => cycle }).catch(() => ({ capabilities: { ...(includeStatic ? { spice: false } : {}), spice_active: false, flour_sand: false }, rows: [] })),
       includeStatic ? liveMapPoi(db, activeMap, { repoRoot: config.repoRoot }).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
     ]);
-    return {
+    return filterMapAccess({
       ...markers,
       ...configPayload,
       capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities },
@@ -2291,7 +3468,7 @@ async function liveMapMarkersRoute(res, url) {
       // image rather than guessing. ?? not ||: layout 0 is valid.
       coriolisLayout: cycle.layout ?? null,
       partitions: partitions.rows || []
-    };
+    }, action => principalMay(req, action));
   });
 }
 
@@ -2322,7 +3499,7 @@ async function liveMapTeleportPlayerRoute(req, res) {
       buildDuneArgs("adminTeleport", taskPayload);
       if (!applyMutationRateLimit(req, res, "live-map.teleport.live")) return;
       audit(config, req, "live-map.teleport.live", { playerId: resolved.playerId, x: payload.x, y: payload.y, z: payload.z, partitionId: resolved.partitionId });
-      return json(res, 202, { path: "live", task: tasks.create("admin", "adminTeleport", taskPayload) });
+      return json(res, 202, { path: "live", task: startTask(req, "admin", "adminTeleport", taskPayload) });
     } catch (error) {
       const failure = apiErrorPayload(error, 400);
       return json(res, failure.status, failure.body);
@@ -2919,9 +4096,9 @@ function includeRawStatus(url) {
   return !["0", "false", "no"].includes(value);
 }
 
-async function serverStatusRoute(res, url) {
-  if (config.mockMode) return json(res, 200, buildServerStatusResponse(mockCommand("status"), { includeRaw: includeRawStatus(url) }));
-  return json(res, 200, await statusReads.status(url, { includeRaw: includeRawStatus(url) }));
+async function serverStatusRoute(res, url, session) {
+  const body = config.mockMode ? buildServerStatusResponse(mockCommand("status"), { includeRaw: includeRawStatus(url) }) : await statusReads.status(url, { includeRaw: includeRawStatus(url) });
+  return json(res, 200, statusBodyForSession(session, body));
 }
 
 async function readinessRoute(res, url) {
@@ -3453,13 +4630,13 @@ async function databasePasswordRoute(req, res) {
     return json(res, 400, { error: "Database password changes are unavailable while ADMIN_DATABASE_URL is set. Update the connection URL instead." });
   }
   await duneDb.changeDunePassword(db, password);
-  updateEnvFileValue("DUNE_DB_PASSWORD", password);
+  await updateEnvFileValue("DUNE_DB_PASSWORD", password);
   process.env.DUNE_DB_PASSWORD = password;
   const previousDb = db;
   db = createDb(config);
   try { await previousDb.close(); } catch {}
   audit(config, req, "database.change-password", { user: "dune", password: "<redacted>" });
-  return json(res, 202, { ok: true, user: "dune", task: tasks.create("server", "restartAll", {}) });
+  return json(res, 202, { ok: true, user: "dune", task: startTask(req, "server", "restartAll", {}) });
 }
 
 function validateDatabasePassword(value) {
@@ -3478,33 +4655,148 @@ function validateDatabasePassword(value) {
 }
 
 async function adminPasswordRoute(req, res) {
+  const session = req.authSession;
+  const auditUrl = sanitizedUrl(req, "/api/settings/admin-password");
+  const ACTION = "settings.change-admin-password";
+  const actor = { tier: session?.tier || "owner", userId: session?.userId || "local-owner" };
+  // Same deny() shape as the sibling regenerate route.  extracted the
+  // shared preamble so the two routes would behave identically and then stopped
+  // at this caller's edges: these three pre-proof refusals audited nothing,
+  // while the sibling routed the equivalent cases through its own deny().
+  const deny = (status, payload, reason) => {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, reason });
+    return json(res, status, payload);
+  };
   const body = await readJson(req);
-  if (config.authDisabled) return json(res, 400, { error: "Login password changes are unavailable while admin authentication is disabled." });
-  if (config.adminPasswordEnvManaged) return json(res, 400, { error: "The login password is managed by ADMIN_PASSWORD. Update the environment value instead." });
-  if (!(await auth.passwordMatches(body.currentPassword))) return json(res, 400, { error: "Current password is incorrect." });
+  // readJson returns raw JSON.parse output, so a literal `null` body used to
+  // throw a TypeError and surface as a 500 with an internal JS message.
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return deny(400, { error: "Request body must be a JSON object." }, "malformed_body");
+  }
+  if (config.authDisabled) {
+    return deny(400, { error: "Login password changes are unavailable while admin authentication is disabled." }, "auth_disabled");
+  }
+  if (config.adminPasswordEnvManaged) {
+    return deny(400, { error: "The login password is managed by ADMIN_PASSWORD. Update the environment value instead." }, "env_managed");
+  }
+  // #595: validated BEFORE requireFreshTier3Proof, not after -- validation is
+  // pure (no state change), while the proof step consumes the current TOTP
+  // code (recordSuccess burns it for the 30s step). Validating first means a
+  // rejected newPassword (13-char/character-class failure) never burns a
+  // code the operator would otherwise need to wait a full step to reuse.
   const password = validateAdminPassword(body.newPassword);
-  writeTextAtomic(config.adminPasswordFile, password + "\n");
+  // RFC §2.3/§5 ( phase 6): rotation requires fresh proof of the CURRENT
+  // Tier 3 credential from the acting session, not just the existing cookie.
+  // requireEnrolled:false -- with no factor yet there is nothing to prove, so
+  // the password alone is the whole credential.
+  const proof = await requireFreshTier3Proof(req, res, body, {
+    auditUrl, action: ACTION, actor, requireEnrolled: false,
+  });
+  if (!proof.ok) return;
+  writeTextAtomic(config.adminPasswordFile, `${password}\n`);
   config.adminPassword = password;
-  auth.endBrowserSessions();
+  // Every password/TOTP-authenticated session ends -- the acting one too, as
+  // upstream's password change does -- and the cookie is cleared so the owner
+  // signs in again with the new password. Scoped to those sessions (RFC
+  // section 2.3/5): Discord and passkey sessions do not depend on the
+  // password and are untouched.
+  const sessionsRevoked = auth.invalidatePasswordSessions();
+  endSessionsForSecurityChange(auditUrl, "admin_password_changed"); // Discord sessions too: the acting one signs in again
   clearSessionCookie(res, config);
-  audit(config, req, "settings.change-admin-password", { password: "<redacted>" });
+  audit(config, auditUrl, ACTION, { ok: true, ...actor, password: "<redacted>" });
+  audit(config, auditUrl, "auth.password-changed.sessions-revoked", { ...actor, count: sessionsRevoked });
   if (body.revokeAllKeys === true) {
     try {
       const count = await apiKeys.revokeAll();
-      audit(config, req, "settings.api-keys-revoke-all", { count });
+      audit(config, auditUrl, "settings.api-keys-revoke-all", { count });
     } catch {
-      audit(config, req, "settings.api-keys-revoke-all", { ok: false });
+      audit(config, auditUrl, "settings.api-keys-revoke-all", { ok: false });
       return json(res, 500, { error: "Password changed. API keys could not be revoked. Sign in again and review API Keys." });
     }
   }
-  return json(res, 200, { ok: true });
+  return json(res, 200, { ok: true, sessionsRevoked });
+}
+
+async function recoveryCodesRegenerateRoute(req, res) {
+  // Fail closed on session/CSRF regardless of where this route is registered
+  //. Its only authentication used to be its physical position below the
+  // central gate: moving the registration line up beside the other
+  // /api/auth/2fa/... routes made it answer unauthenticated POSTs with 10 live
+  // recovery codes, with the whole suite still green.
+  const session = auth.requireAuth(req, res);
+  if (!session) return;
+  // Sanitized URL, never the raw req: audit() writes req.url verbatim
+  // including any query string, and redactValue only inspects `detail`.
+  const auditUrl = sanitizedUrl(req, "/api/auth/2fa/recovery-codes/regenerate");
+  const ACTION = "settings.recovery-codes-regenerated";
+  // Identify WHO acted: two structurally different principals reach this
+  // route -- the local password/TOTP owner (empty userId) and a Discord-OAuth
+  // owner -- and without this a compromised Discord owner rotating the local
+  // sheet is indistinguishable from the real operator.
+  const actor = { tier: session.tier || "owner", userId: session.userId || "local-owner" };
+  const deny = (status, payload, detail, headers) => {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, ...detail });
+    return json(res, status, payload, headers || {});
+  };
+
+  // Config guards first: they reject without reading the body at all, and on
+  // the default configuration (flag off) that is the only reachable outcome.
+  if (config.authDisabled) {
+    return deny(400, { error: "Recovery codes are unavailable while admin authentication is disabled." }, { reason: "auth_disabled" });
+  }
+  if (!config.consoleTotpEnabled) {
+    // Deliberately does NOT claim "there are no recovery codes": a sheet
+    // enrolled before the flag was turned off is still on disk and valid again
+    // the moment it returns.
+    return deny(400, { error: "Two-factor authentication is not enabled on this console, so recovery codes cannot be regenerated. If codes were issued before it was disabled, they remain on disk and become valid again if it is re-enabled." }, { reason: "totp_disabled" });
+  }
+
+  const body = await readJson(req);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
+  }
+
+  // requireEnrolled:true -- unlike rotation, there is nothing to regenerate
+  // without a factor, so "not configured" is a refusal rather than a skip.
+  const proof = await requireFreshTier3Proof(req, res, body, {
+    auditUrl, action: ACTION, actor, requireEnrolled: true,
+  });
+  if (!proof.ok) return;
+
+  try {
+    const result = await secondFactor.regenerateRecoveryCodes();
+    if (!result.ok) {
+      // not_configured: the factor was cleared between isConfigured() and here.
+      return deny(409, { error: "Two-factor setup changed while regenerating. Sign in again, then retry." }, { reason: result.reason });
+    }
+    // healedRollback records whether THIS regeneration was the remedy for a
+    // detected restore-rollback. Without it the audit log cannot
+    // distinguish the fix the startup banner told the operator to perform from
+    // a routine rotation -- which is exactly the question asked after a restore.
+    audit(config, auditUrl, "settings.recovery-codes-regenerated", {
+      ok: true, ...actor, count: result.codes.length, healedRollback: Boolean(result.healedRollback),
+    });
+    // Returned once, for the frontend's existing "I have saved these codes"
+    // acknowledgment gate. Never retrievable again -- only the digests
+    // are persisted -- so tell every cache and proxy in the path not to keep it.
+    return json(res, 200, { ok: true, recoveryCodes: result.codes }, {
+      "cache-control": "no-cache, no-store, must-revalidate",
+      pragma: "no-cache",
+      expires: "0",
+    });
+  } catch (err) {
+    if (err?.name === "SecondFactorCorruptError" || err?.name === "SecondFactorVersionError") {
+      return secondFactorUnavailable(res, auditUrl, req, err, ACTION, actor);
+    }
+    throw err;
+  }
 }
 
 async function realtimeRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof RealtimeError) return json(res, error.status, { available: false, error: error.message });
+    if (error instanceof RealtimeError) return json(res, error.status, { available: false, error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -3513,7 +4805,7 @@ async function encryptedApiRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof EncryptedApiError) return json(res, error.status, { error: error.message });
+    if (error instanceof EncryptedApiError) return json(res, error.status, { error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -3598,7 +4890,7 @@ async function realtimeAgentRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof RealtimeAgentError) return json(res, error.status, { error: error.message });
+    if (error instanceof RealtimeAgentError) return json(res, error.status, { error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -3619,6 +4911,387 @@ async function encryptedApiToggleRoute(req, res) {
     audit(config, req, body.enabled ? "settings.encrypted-api-enable" : "settings.encrypted-api-disable", { port: status.port });
     return status;
   });
+}
+
+// Owner-initiated TOTP enrollment (RFC §4, made opt-in per issue #665): a
+// normal, already-authenticated owner session proves the current password,
+// then gets the SAME short-lived enroll-scope session /api/auth/login used to
+// mint automatically before this change. /api/auth/2fa/setup and /confirm are
+// unaware of the difference -- only the trigger moved, not the mechanics.
+async function totpEnableRoute(req, res) {
+  const session = auth.requireAuth(req, res);
+  if (!session) return;
+  const auditUrl = sanitizedUrl(req, "/api/auth/2fa/enable");
+  const ACTION = "settings.totp-enable-started";
+  const actor = { tier: session.tier || "owner", userId: session.userId || "local-owner" };
+  const deny = (status, payload, detail, headers) => {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, ...detail });
+    return json(res, status, payload, headers || {});
+  };
+  if (config.authDisabled) {
+    return deny(400, { error: "Two-factor authentication is unavailable while admin authentication is disabled." }, { reason: "auth_disabled" });
+  }
+  if (!config.consoleTotpEnabled) {
+    return deny(400, { error: "Two-factor authentication is not available on this console." }, { reason: "totp_unavailable" });
+  }
+  const body = await readJson(req);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
+  }
+  let configured;
+  try {
+    configured = await secondFactor.isConfigured();
+  } catch (err) {
+    return secondFactorUnavailable(res, auditUrl, req, err, ACTION, actor);
+  }
+  if (configured) {
+    return deny(409, { error: "Two-factor authentication is already enabled. Disable it first to set up a new authenticator." }, { reason: "already_configured" });
+  }
+  // requireEnrolled:false -- nothing is enrolled yet, so the password alone is
+  // the whole credential to prove (same reasoning as password rotation).
+  const proof = await requireFreshTier3Proof(req, res, body, {
+    auditUrl, action: ACTION, actor, requireEnrolled: false,
+  });
+  if (!proof.ok) return;
+  // Preserve the owner's availability choice across host/Console restarts.
+  // Do this before enrollment starts so a failed config write cannot hide
+  // recovery codes after a factor has already been activated.
+  await updateEnvFileValue("CONSOLE_TOTP_ENABLED", "1");
+  const enrollSession = auth.makeSession({ tier: "enroll", scope: "enroll", ttlMs: config.enrollmentSessionTtlMs, renewable: false });
+  // Bind completion/cancellation to the still-valid owner that proved the
+  // password; revoked or expired owners cannot be restored by an old QR.
+  auth.readSessionById(enrollSession.id).enrollmentParentId = session.id;
+  setSessionCookie(res, enrollSession, config, { maxAgeSeconds: Math.floor(config.enrollmentSessionTtlMs / 1000) });
+  audit(config, auditUrl, ACTION, { ok: true, ...actor });
+  return json(res, 200, { enrollmentRequired: true, csrfToken: enrollSession.csrf });
+}
+
+// Owner-initiated TOTP removal (issue #665's other half -- opt-in implies
+// being able to opt back out, not just in). Requires fresh password+TOTP
+// proof, exactly like recovery-code regeneration, then wipes the second-
+// factor store outright (secondFactor.clear() -- the same documented
+// total-loss reset RFC §3.4 already describes).
+async function totpDisableRoute(req, res) {
+  const session = auth.requireAuth(req, res);
+  if (!session) return;
+  const auditUrl = sanitizedUrl(req, "/api/auth/2fa/disable");
+  const ACTION = "settings.totp-disabled";
+  const actor = { tier: session.tier || "owner", userId: session.userId || "local-owner" };
+  const deny = (status, payload, detail, headers) => {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, ...detail });
+    return json(res, status, payload, headers || {});
+  };
+  if (config.authDisabled) {
+    return deny(400, { error: "Two-factor authentication is unavailable while admin authentication is disabled." }, { reason: "auth_disabled" });
+  }
+  if (!config.consoleTotpEnabled) {
+    return deny(400, { error: "Two-factor authentication is not enabled on this console." }, { reason: "totp_disabled" });
+  }
+  const body = await readJson(req);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
+  }
+  // The zero-2FA guard. Enforced HERE, at the single point every
+  // disable path reaches (the guided offer screen and the always-available
+  // fallback-section form both call this same route) -- a guard living
+  // only in the guided offer's own UI would leave this route itself reachable
+  // directly, bypassing it entirely. Only fires when Discord OAuth is
+  // configured but its own MFA requirement doesn't cover this session's
+  // tier -- disabling with NO Discord OAuth configured at all is the
+  // ordinary, always-acceptable password-only state and is not gated.
+  // Soft: an explicit acknowledgeNoOtherFactor:true in a resubmitted request
+  // proceeds anyway -- this is a nudge against an accidental zero-factor
+  // state, not a hard security boundary (an operator may have a considered
+  // reason to run with none).
+  // Every OTHER real gate on Discord OAuth's live state
+  // (see /api/auth/state, the start/callback routes) checks
+  // discordOAuthSoftDisabledInProcess alongside the boot-time config value --
+  // this check used only the stale snapshot. Not a security gap (the
+  // in-process flag only ever narrows availability further, so this could
+  // only ever show the warning when Discord sign-in is ALREADY effectively
+  // disabled, never miss it) but a real, confusing inconsistency: an owner
+  // who just disabled/forgot Discord OAuth in this same process, before a
+  // restart, would still see "Discord sign-in doesn't require Discord's own
+  // two-factor for your role" naming a credential source that is no longer
+  // actually live.
+  if (config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess && !config.discordOAuthRequireMfaTiers.includes(actor.tier) && !body.acknowledgeNoOtherFactor) {
+    return deny(409, {
+      zeroFactorWarning: true,
+      error: "Disabling this will leave your console with no two-factor authentication anywhere -- Discord sign-in doesn't require Discord's own two-factor for your role."
+    }, { reason: "zero_factor_warning" });
+  }
+  // requireEnrolled:true -- nothing to disable without an existing factor.
+  const proof = await requireFreshTier3Proof(req, res, body, {
+    auditUrl, action: ACTION, actor, requireEnrolled: true,
+  });
+  if (!proof.ok) return;
+  try {
+    await secondFactor.clear();
+  } catch (err) {
+    return secondFactorUnavailable(res, auditUrl, req, err, ACTION, actor);
+  }
+  audit(config, auditUrl, ACTION, { ok: true, ...actor });
+  // Scoped invalidation, same as a password rotation (RFC §2.3/§5): every
+  // OTHER password/TOTP session is revoked so a still-open session elsewhere
+  // can't silently keep operating under credentials this session just weakened
+  // without ever re-proving the new state.
+  const sessionsRevoked = auth.invalidatePasswordSessions(session.id);
+  endSessionsForSecurityChange(auditUrl, "second_factor_disabled", session, res);
+  audit(config, auditUrl, "auth.totp-disabled.sessions-revoked", { ...actor, count: sessionsRevoked });
+  return json(res, 200, { ok: true, sessionsRevoked });
+}
+
+// Tier 1 -> 3 removal (soft-disable / re-enable / forget). This is
+// the SINGLE source of truth for "what fields make up Discord OAuth config"
+// -- every route below derives its field list from this, never a
+// hand-maintained duplicate (a hand-kept list can undercount the .env keys and
+// omit the Client Secret entirely: it is not an .env key -- see
+// discordOAuthSecretFile below). Every caller reads the same list.
+const DISCORD_OAUTH_ENV_FIELDS = [
+  "DISCORD_OAUTH_CLIENT_ID",
+  "DISCORD_OAUTH_REDIRECT_URI",
+  "DISCORD_HOME_GUILD_ID",
+  "DISCORD_CONSOLE_ADMIN_ROLE_IDS",
+  "DISCORD_CONSOLE_MODERATOR_ROLE_IDS",
+  "DISCORD_CONSOLE_PLAYER_ROLE_IDS",
+  "DISCORD_OAUTH_REQUIRE_MFA_TIERS",
+  "DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP",
+  "DISCORD_OAUTH_OWNER_ALLOWLIST",
+];
+function discordOAuthSecretFile() {
+  return resolve(config.secretsDir, "discord-oauth-client-secret.txt");
+}
+
+// config.discordOAuthConfigured/AppConfigured are
+// plain properties computed once at process boot from process.env -- writing
+// DISCORD_OAUTH_DISABLED=1 to .env is real, but invisible to THIS running
+// process until it restarts. Restart is triggered by a *separate*,
+// best-effort client call (consoleRestart.ts's own follow-up POST to
+// /api/setup/discord-restart) made only after this route's response is
+// already back in the browser -- a closed tab, dropped connection, or a
+// failed restart leaves Discord sign-in fully live in the still-running
+// process, with no visible indication anywhere that the intended lockout
+// never took effect. Reordering the shared restart script (docker compose
+// build before/after docker rm -f) was considered and rejected: that
+// function is also used by the web-port change and first-time-setup
+// restarts, where minimizing downtime during the build is the right
+// tradeoff -- changing it globally would trade a security gap here for
+// unnecessary downtime there. Instead, this flag makes the security
+// property hold synchronously, in-process, for the remainder of THIS
+// process's life, independent of whether any restart ever completes:
+// checked at the exact two points (start/callback below) that would
+// otherwise use the stale boot-time config to grant Discord-authenticated
+// access.
+let discordOAuthSoftDisabledInProcess = false;
+
+// "A saved change needs a console restart" (#1786). The save routes set it, so
+// it does not depend on the browser's follow-up request and every signed-in
+// administrator sees it through /api/auth/me. In memory: a restart clears it.
+let consoleRestartPending = null;
+// The follow-up restart request cannot always carry a session: disabling
+// Discord sign in ends the Discord session that made the change. So the routes
+// that proved who is asking (the fresh password check on disable and forget)
+// hand back a random token that asks for this one restart, once, for 15
+// minutes. Only its hash is kept. It can do nothing else.
+const consoleRestartTokens = createRestartTokens();
+// Wrong tokens per address per minute before the route answers 429.
+const RESTART_TOKEN_FAILURES_PER_MINUTE = 10;
+const restartTokenFailureLimiter = createApiKeyRateLimiter({ globalMaxRequests: RESTART_TOKEN_FAILURES_PER_MINUTE * 200 });
+// Marks the restart pending for everyone who may read settings. The one-time token is
+// issued only to an actor who may also call the restart route (settings:write): an
+// operator-widened policy that gives a non-owner tier "enable-discord-oauth" must not
+// hand that tier a restart that bypasses the settings:write gate.
+function markConsoleRestartPending(reason, actorSession) {
+  consoleRestartPending = { since: new Date().toISOString(), reason };
+  if (!actorSession || !evaluate(actorSession, "settings:write")) {
+    consoleRestartTokens.revoke();
+    return undefined;
+  }
+  return consoleRestartTokens.issue({ tier: actorSession.tier, userId: actorSession.userId });
+}
+// Distinct from the flag above.
+// Forget is destructive (deletes the Client Secret file, clears guild/role
+// .env fields) and Enable deliberately requires no fresh credential proof
+// at all (restoring a mere pause can never strand the session -- see
+// discordOAuthEnableRoute's own comment). Without this separate flag, Enable's
+// "is it currently disabled" check was satisfied by Forget's own
+// discordOAuthSoftDisabledInProcess=true too, so calling Enable during
+// Forget's restart window silently reversed the wipe with zero proof --
+// Discord sign-in came back live using config.discordOAuthClientSecret,
+// still cached at boot and unaffected by the secret file's deletion. Set by
+// Forget, checked by Enable, and never cleared except by an actual restart
+// (a genuine re-setup is the only way back after a real Forget).
+let discordOAuthForgottenInProcess = false;
+
+async function discordOAuthDisableRoute(req, res) {
+  const session = auth.requireAuth(req, res);
+  if (!session) return;
+  const auditUrl = sanitizedUrl(req, "/api/settings/discord-oauth/disable");
+  const ACTION = "settings.discord-oauth-disabled";
+  const actor = { tier: session.tier || "owner", userId: session.userId || "local-owner" };
+  const deny = (status, payload, detail, headers) => {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, ...detail });
+    return json(res, status, payload, headers || {});
+  };
+  if (!config.discordOAuthConfigured) {
+    return deny(400, { error: "Discord sign-in is not currently configured, so there is nothing to disable." }, { reason: "not_configured" });
+  }
+  const body = await readJson(req);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
+  }
+  // requireEnrolled:false, same reasoning as password rotation -- this proves
+  // the acting session knows the Tier 3 password, not that TOTP exists. The
+  // reason for requiring this proof at all is NOT Tier 3 credential
+  // integrity (this route never touches the password/TOTP credential) -- it
+  // is a self-lockout guard: Tier 3 can never be removed (RFC's own
+  // permanent-fallback guarantee), so the one real risk here is the ACTING
+  // session not actually knowing the password it is about to become solely
+  // dependent on. Reusing requireFreshTier3Proof for a different rationale
+  // than its other callers, deliberately.
+  const proof = await requireFreshTier3Proof(req, res, body, {
+    auditUrl, action: ACTION, actor, requireEnrolled: false,
+  });
+  if (!proof.ok) return;
+  // Immediate, synchronous cutoff -- see discordOAuthSoftDisabledInProcess's
+  // own comment. Set BEFORE the .env write returns, so there is no window
+  // (not even one dependent on the write or the restart) where this process
+  // still accepts Discord sign-in after this route has already responded
+  // "disabled."
+  discordOAuthSoftDisabledInProcess = true;
+  auth.invalidateDiscordSessions(); // a Discord session must not outlive "Disable Discord sign-in"
+  sessionRevalidator.forgetAll();
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_disabled", session, res);
+  await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
+  audit(config, auditUrl, ACTION, { ok: true, ...actor });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was disabled", session) });
+}
+
+async function discordOAuthEnableRoute(req, res) {
+  const session = auth.requireAuth(req, res);
+  if (!session) return;
+  const auditUrl = sanitizedUrl(req, "/api/settings/discord-oauth/enable");
+  const ACTION = "settings.discord-oauth-enabled";
+  const actor = { tier: session.tier || "owner", userId: session.userId || "local-owner" };
+  // Checks the in-process flag too, not just the (boot-time-stale)
+  // persisted config: a disable in THIS process life is real and in effect
+  // immediately (discordOAuthSoftDisabledInProcess), but config.discordOAuthDisabled
+  // won't reflect it until an actual restart re-reads .env -- without this,
+  // enable would wrongly refuse to reverse a disable that hasn't restarted yet.
+  if (!config.discordOAuthDisabled && !discordOAuthSoftDisabledInProcess) {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, reason: "not_disabled" });
+    return json(res, 400, { error: "Discord sign-in is not currently disabled." });
+  }
+  // Checked separately from, and
+  // before, the flags above -- Forget also sets discordOAuthSoftDisabledInProcess,
+  // so without this an Enable call made during Forget's own restart window
+  // would silently reverse the wipe with zero credential proof, using
+  // config.discordOAuthClientSecret still cached at boot and unaffected by
+  // the secret file Forget just deleted. A real Forget can only be undone by
+  // setting Discord OAuth up again after the restart actually completes.
+  if (discordOAuthForgottenInProcess) {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, reason: "forgotten" });
+    return json(res, 400, { error: "This Discord sign-in configuration was forgotten and must be set up again -- it cannot simply be re-enabled." });
+  }
+  // No fresh proof required: re-enabling only restores an
+  // existing login option, it can never strand the acting session the way
+  // disable/forget can, so the self-lockout rationale above does not apply.
+  // Also clears the in-process override immediately, in case a disable is
+  // still pending its own restart when the owner changes their mind.
+  discordOAuthSoftDisabledInProcess = false;
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_enabled", session, res);
+  await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "0");
+  audit(config, auditUrl, ACTION, { ok: true, ...actor });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("Discord sign in was enabled", session) });
+}
+
+async function discordOAuthForgetRoute(req, res) {
+  const session = auth.requireAuth(req, res);
+  if (!session) return;
+  const auditUrl = sanitizedUrl(req, "/api/settings/discord-oauth/forget");
+  const ACTION = "settings.discord-oauth-forgotten";
+  const actor = { tier: session.tier || "owner", userId: session.userId || "local-owner" };
+  const deny = (status, payload, detail, headers) => {
+    audit(config, auditUrl, ACTION, { ok: false, ...actor, ...detail });
+    return json(res, status, payload, headers || {});
+  };
+  if (!config.discordOAuthAppConfigured && !config.discordOAuthDisabled) {
+    return deny(400, { error: "Discord sign-in is not currently configured, so there is nothing to forget." }, { reason: "not_configured" });
+  }
+  // Same env-managed refusal as saveOAuthClientSecret above: Forget would
+  // otherwise delete only the FILE,
+  // leaving an inline DISCORD_OAUTH_CLIENT_SECRET fully active and Discord
+  // sign-in still genuinely configured -- the opposite of what "Forget this
+  // configuration entirely" promises. All-or-nothing, matching
+  // adminPasswordEnvManaged's own precedent: this route does not do a
+  // partial forget, since a partial success here is exactly the kind of
+  // silent half-state this whole fix exists to close.
+  if (config.discordOAuthClientSecretEnvManaged) {
+    return deny(400, { error: "The Discord Client Secret is managed by DISCORD_OAUTH_CLIENT_SECRET, which this console cannot clear from Settings. Remove it from the environment (and restart) before using Forget." }, { reason: "secret_env_managed" });
+  }
+  const body = await readJson(req);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
+  }
+  // At least as strict as disable -- this is strictly MORE
+  // destructive (irreversible for the role/guild mapping, see the pre-wipe record below),
+  // so it gets the identical self-lockout proof, never a lighter one.
+  const proof = await requireFreshTier3Proof(req, res, body, {
+    auditUrl, action: ACTION, actor, requireEnrolled: false,
+  });
+  if (!proof.ok) return;
+  // Same immediate cutoff as disable, and for the same reason -- forget is
+  // strictly more destructive, so it gets the identical guarantee. Also
+  // marks this process as having genuinely forgotten its config (not just
+  // paused), so Enable cannot silently reverse it -- see
+  // discordOAuthForgottenInProcess's own comment.
+  discordOAuthSoftDisabledInProcess = true;
+  discordOAuthForgottenInProcess = true;
+  auth.invalidateDiscordSessions();
+  sessionRevalidator.forgetAll();
+  endSessionsForSecurityChange(auditUrl, "discord_sign_in_forgotten", session, res);
+  // Log the pre-wipe NON-secret fields (never the secret itself)
+  // so a mistaken "Forget" has a recoverable record -- the secret is the only
+  // piece an operator can always regenerate from Discord's own portal; the
+  // guild ID and role mapping are hand-entered decisions with no external
+  // system to re-derive them from.
+  const preWipe = readSetupConfigValues();
+  const recoverable = {
+    guildId: preWipe.DISCORD_HOME_GUILD_ID || "",
+    adminRoleIds: preWipe.DISCORD_CONSOLE_ADMIN_ROLE_IDS || "",
+    moderatorRoleIds: preWipe.DISCORD_CONSOLE_MODERATOR_ROLE_IDS || "",
+    playerRoleIds: preWipe.DISCORD_CONSOLE_PLAYER_ROLE_IDS || "",
+    requireMfaTiers: preWipe.DISCORD_OAUTH_REQUIRE_MFA_TIERS || "",
+  };
+  const clearedFields = Object.fromEntries(DISCORD_OAUTH_ENV_FIELDS.map((key) => [key, ""]));
+  clearedFields.DISCORD_OAUTH_DISABLED = "0"; // full forget returns to "never configured," not "configured but disabled"
+  await updateEnvFileValues(clearedFields);
+  // The Client Secret is NOT an .env key -- it is a
+  // separate file (see discordOAuthSecretFile above). Clearing only the
+  // fields above would leave the
+  // one genuinely sensitive artifact on disk after the operator believes
+  // it's gone. Deleted outright, not blanked, since there is no .env key
+  // referencing it to blank.
+  // ENOENT only: a bare catch would swallow EVERY error, including a real
+  // permission or filesystem failure, as "already absent" -- reporting 200
+  // while the secret file was still genuinely sitting on disk.
+  try {
+    unlinkSync(discordOAuthSecretFile());
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      // By this point .env is ALREADY wiped and both in-process forgotten
+      // flags are already set -- this is not a clean "nothing happened"
+      // failure, it's a half-destroyed config. The `recoverable` pre-wipe
+      // values (guildId, role mappings) are the point of the recoverability
+      // guarantee, so they go in THIS audit entry: it is the one record that
+      // guarantee exists to produce, needed most exactly here. The error text
+      // says what is actually true: the rest of the configuration was already
+      // cleared and the old values can be recovered from the audit log.
+      return deny(500, { error: "Failed to delete the stored Discord Client Secret file. The rest of the Discord OAuth configuration was already cleared -- check the console's filesystem permissions, then use Settings -> Discord OAuth to re-enter the guild and role mapping from the audit log if needed." }, { reason: "secret_file_delete_failed", recoverable });
+    }
+  }
+  audit(config, auditUrl, ACTION, { ok: true, ...actor, recoverable });
+  return json(res, 200, { ok: true, restartRequired: true, restartToken: markConsoleRestartPending("The Discord connection was removed", session) });
 }
 
 async function apiKeyCreateRoute(req, res) {
@@ -3688,8 +5361,11 @@ async function webPortRoute(req, res) {
   const port = validateWebPort(body.port);
   if (port !== config.port) await assertWebPortAvailable(port);
   const host = webConsoleDisplayHost(req);
-  const url = `http://${host}:${port}`;
-  updateEnvFileValue("ADMIN_BIND_PORT", String(port));
+  // A managed tunnel keeps its own address; its local relay follows the new
+  // listener on startup. Never send that browser to a public hostname:LAN-port.
+  const managedHttps = req.headers["x-dune-console-proxy"] === "1";
+  const url = managedHttps ? `https://${host}` : `http://${host}:${port}`;
+  await updateEnvFileValue("ADMIN_BIND_PORT", String(port));
   process.env.ADMIN_BIND_PORT = String(port);
   audit(config, req, "settings.change-web-port", { port });
   json(res, 200, {
@@ -3724,15 +5400,30 @@ function webConsoleDisplayHost(req) {
   return config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
 }
 
-function scheduleConsoleRestart(port) {
+// One rebuild helper at a time. Returns "scheduled", "in-flight" (a helper was already
+// asked for and has not failed or timed out) or "unavailable" (the host setup the helper
+// needs is missing, so nothing was started). "scheduled" only means a helper will be asked
+// for in a moment: onStarted runs once it has started (in mock mode, at once), which is when
+// a one-time restart token is spent. A helper that fails to start frees the guard and never
+// calls onStarted, so the same token can ask again.
+const CONSOLE_RESTART_INFLIGHT_MS = 10 * 60 * 1000;
+let consoleRestartInFlightUntil = 0;
+function scheduleConsoleRestart(port, { onStarted } = {}) {
+  if (Date.now() < consoleRestartInFlightUntil) return "in-flight";
+  const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
+  // Mock mode (tests, demos) has no Docker to restart through: it takes the guard but starts nothing.
+  if (!composeProjectName && !config.mockMode) {
+    console.error("Cannot restart the Console because the main Dune Compose project name is missing.");
+    return "unavailable";
+  }
+  consoleRestartInFlightUntil = Date.now() + CONSOLE_RESTART_INFLIGHT_MS;
+  if (config.mockMode) {
+    onStarted?.();
+    return "scheduled";
+  }
   setTimeout(() => {
     const helperName = `redblink-dune-console-restart-${Date.now()}`;
     const hostRepoRoot = process.env.DUNE_HOST_REPO_ROOT || config.repoRoot;
-    const composeProjectName = process.env.DUNE_COMPOSE_PROJECT_NAME || process.env.COMPOSE_PROJECT_NAME;
-    if (!composeProjectName) {
-      console.error("Cannot restart the Console because the main Dune Compose project name is missing.");
-      return;
-    }
     const hostUid = process.env.DUNE_HOST_UID || String(process.getuid?.() ?? 0);
     const hostGid = process.env.DUNE_HOST_GID || String(process.getgid?.() ?? 0);
     const dockerSocketGid = process.env.DOCKER_SOCKET_GID || detectDockerSocketGid();
@@ -3743,7 +5434,7 @@ function scheduleConsoleRestart(port) {
       `echo "[$(date -Is)] Restarting Dune Docker Console on port ${port}" >> runtime/generated/console-restart.log`,
       "docker compose -f docker-compose.web.yml build redblink-dune-docker-console >> runtime/generated/console-restart.log 2>&1",
       "docker rm -f redblink-dune-docker-console >> runtime/generated/console-restart.log 2>&1 || true",
-      "docker compose -f docker-compose.web.yml up -d redblink-dune-docker-console >> runtime/generated/console-restart.log 2>&1",
+      "docker compose -f docker-compose.web.yml up -d --no-deps redblink-dune-docker-console >> runtime/generated/console-restart.log 2>&1",
       "if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile >> runtime/generated/console-restart.log 2>&1; fi",
       `echo "[$(date -Is)] Dune Docker Console restart command finished" >> runtime/generated/console-restart.log`
     ].join("\n");
@@ -3755,7 +5446,7 @@ function scheduleConsoleRestart(port) {
       hostUid,
       hostGid,
       dockerSocketGid,
-      extraEnv: [`ADMIN_BIND_PORT=${port}`],
+      extraEnv: [`ADMIN_BIND_PORT=${port}`, `CONSOLE_TOTP_ENABLED=${config.consoleTotpEnabled ? "1" : "0"}`],
       command: script
     }), {
       cwd: config.repoRoot,
@@ -3763,8 +5454,34 @@ function scheduleConsoleRestart(port) {
       stdio: "ignore",
       env: process.env
     });
+    // A helper that could not even be started (docker missing, bad arguments) frees the
+    // guard so the operator can try again, and leaves the restart token unspent. `docker run -d`
+    // exits 0 once the helper container is running: that is when the token is spent.
+    const startFailed = () => { consoleRestartInFlightUntil = 0; };
+    child.once("error", startFailed);
+    child.once("exit", (code) => { if (code === 0) onStarted?.(); else startFailed(); });
     child.unref();
   }, 750);
+  return "scheduled";
+}
+
+// Says what happened when a route that has already authorized a restart tried to start it.
+function consoleRestartReply(res, outcome) {
+  if (outcome === "unavailable") {
+    return json(res, 409, { error: "This installation cannot restart the Console from the browser (its Compose project name is not set). Restart it on the host with: dune console restart" });
+  }
+  return json(res, 202, {
+    ok: true,
+    instanceId: consoleInstanceId,
+    message: outcome === "in-flight"
+      ? "A Console restart is already in progress. This page will reconnect when the new Console is ready."
+      : "Rebuilding the Console. This page will reconnect when the new Console is ready."
+  });
+}
+
+// Starts the restart for a session route that has already authorized it.
+function consoleRestartResponse(res) {
+  return consoleRestartReply(res, scheduleConsoleRestart(config.port));
 }
 
 function assertWebPortAvailable(port) {
@@ -3809,6 +5526,14 @@ function validateAdminPassword(value) {
 
 function updateEnvFileValue(key, value) {
   return updateEnvValue(config.repoRoot, key, value);
+}
+
+// Every caller writing more than one related key must use this, not a loop of
+// updateEnvFileValue calls -- a loop still races against a different request's
+// write landing between iterations, even though each individual call is
+// itself serialized (see envFile.js's own header comment).
+function updateEnvFileValues(fields) {
+  return updateEnvValues(config.repoRoot, fields);
 }
 
 async function dbJson(res, fn, headers) {
@@ -3882,13 +5607,13 @@ function apiErrorPayload(error, fallbackStatus = 500) {
   if (isPostgresUnavailableError(error, rawMessage)) {
     return {
       status: 503,
-      body: { error: POSTGRES_UNAVAILABLE_MESSAGE, reason: POSTGRES_UNAVAILABLE_MESSAGE }
+      body: { error: POSTGRES_UNAVAILABLE_MESSAGE, reason: POSTGRES_UNAVAILABLE_MESSAGE, [PUBLIC_ERROR]: true }
     };
   }
   const message = redact(friendlyJsonError(rawMessage));
   return {
     status: error?.statusCode || fallbackStatus,
-    body: { error: message, reason: message }
+    body: { error: message, reason: message, ...(isBackendError(error) ? { [BACKEND_ERROR]: true } : publicMark(error)) }
   };
 }
 
@@ -3926,7 +5651,7 @@ async function exportJson(res, filename, fn) {
     res.end(JSON.stringify(data, null, 2));
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -3949,20 +5674,61 @@ function databaseTableRoute(req, res, path, action, url) {
   return dbJson(res, () => duneDb.tablePreview(db, schema, table, url.searchParams.get("limit") || 50, url.searchParams.get("offset") || 0, parseDatabaseFilterParam(url)));
 }
 
-function dbPlayerRoute(res, path, fn) {
+// playerProfileRoute below scopes a `player`-tier session to their own player
+// id, and every by-id *sub-resource* GET route (inventory, vehicles, bases,
+// currency, position, vitals, etc.) dispatched through
+// dbPlayerRoute/dbPlayerUnsupported must be scoped the same way: otherwise any
+// authenticated player-tier caller could read any other player's live GPS
+// position, inventory, currency, and more just by walking sequential ids.
+// playerProfileRoute goes through the same check, so the two scoping checks
+// can't drift apart.
+async function requireOwnPlayerAccess(req, res, playerId, refusal = "You can only view your own player data.") {
+  const session = req.authSession;
+  if (session.tier !== "player") return true;
+  const linked = await duneDb.getLinkedPlayer(db, session.userId);
+  if (!linked) {
+    json(res, 200, { notLinked: true, reason: PLAYER_LINK_INSTRUCTIONS.reason, linkInstructions: PLAYER_LINK_INSTRUCTIONS });
+    return false;
+  }
+  if (!isOwnCharacterId(linked, playerId)) {
+    json(res, 403, { error: refusal });
+    return false;
+  }
+  return true;
+}
+
+// Options for a database read that reports a caught error inside its result.
+function resultErrorText(session) {
+  return { errorText: (error) => errorTextForViewer(session, error, error.message) };
+}
+
+async function dbPlayerRoute(req, res, path, fn) {
   const id = decodeURIComponent(path.split("/")[3]);
+  if (!(await requireOwnPlayerAccess(req, res, id))) return;
   return dbJson(res, async () => {
     await duneDb.resolvePlayerTargetCached(db, id);
     return fn(db, id);
   });
 }
 
-function dbPlayerUnsupported(res, path, feature) {
+async function dbPlayerUnsupported(req, res, path, feature) {
   const id = decodeURIComponent(path.split("/")[3]);
+  if (!(await requireOwnPlayerAccess(req, res, id))) return;
   return dbJson(res, async () => {
     await duneDb.resolvePlayerTargetCached(db, id);
     return duneDb.unsupportedPlayerFeature(db, id, feature);
   });
+}
+
+// Starts a task for a request and records which action authorized it.
+function startTask(req, type, operation, payload, options = {}) {
+  return tasks.create(type, operation, payload, { ...options, requiredAction: req.authAction });
+}
+
+// The owner reads every task. Other tiers read the tasks started by an action
+// their own policy permits, so a task with no recorded action is owner-only.
+function mayReadTask(req, entry) {
+  return req.authSession?.tier === "owner" || Boolean(entry.requiredAction && principalMay(req, entry.requiredAction));
 }
 
 async function task(req, res, type, operation, payload, options = {}) {
@@ -3980,7 +5746,7 @@ async function task(req, res, type, operation, payload, options = {}) {
   // Only `payload` is audited. Secrets travel in options.env, which is never
   // written to the audit log nor stored on the task -- keep it that way.
   audit(config, req, `task.${operation}`, payload);
-  return json(res, 202, { task: tasks.create(type, operation, payload, options) });
+  return json(res, 202, { task: startTask(req, type, operation, payload, options) });
 }
 
 // Restart Queue gate. When the queue is enabled and real players are online, a
@@ -4266,7 +6032,7 @@ async function characterTransferSettingsRoute(req, res) {
     audit(config, req, "admin.character-transfer-settings.save", { restoreDefaults: Boolean(body.restoreDefaults), settings: result.settings });
     return json(res, 200, { ok: true, ...result });
   } catch (error) {
-    return json(res, error.statusCode || 500, { error: redact(error?.message || "Unexpected error.") });
+    return json(res, error.statusCode || 500, { error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -4475,7 +6241,7 @@ async function mapCombatStateRoute(res, url) {
       alive: Boolean(row.alive),
       blocked: Boolean(row.blocked)
     }));
-    return resolveMapCombatState(config, map, partitionRows);
+    return resolveMapCombatState(config, map, partitionRows, resultErrorText(res.req?.authSession));
   });
 }
 
@@ -4507,7 +6273,7 @@ async function mapSettingsRoute(req, res) {
     ...(restart ? restartPayload("map", map, partitionId) : { restartMode: "none", restartLabel: map })
   };
   audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, idleChanged, restartMode: payload.restartMode });
-  return json(res, 202, { task: tasks.create("maps", "mapsApplySettings", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "mapsApplySettings", payload) });
 }
 
 async function userSettingsSchemaRoute(res) {
@@ -4575,7 +6341,7 @@ async function userSettingsSaveRoute(req, res) {
   audit(config, req, "maps.user-settings.save", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsSaveAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsSaveAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsSaveAndRestart", payload) });
 }
 
 async function userSettingsResetRoute(req, res) {
@@ -4585,7 +6351,7 @@ async function userSettingsResetRoute(req, res) {
   audit(config, req, "maps.user-settings.reset", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsResetAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsResetAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsResetAndRestart", payload) });
 }
 
 async function userSettingsRawWriteRoute(req, res) {
@@ -4594,7 +6360,7 @@ async function userSettingsRawWriteRoute(req, res) {
   audit(config, req, "maps.user-settings.raw-write", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsRawAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsRawAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsRawAndRestart", payload) });
 }
 
 function userSettingsTaskPayload(body) {
@@ -4688,7 +6454,7 @@ async function liveMapMemoryRoute(res) {
     const snapshot = await memoryBalancer.readLiveSnapshot();
     return json(res, 200, { rows: snapshot.rows, sampledAt: snapshot.sampledAt });
   } catch (error) {
-    return json(res, 200, { rows: [], sampledAt: new Date().toISOString(), error: redact(error?.message || "Unexpected error.") });
+    return json(res, 200, { rows: [], sampledAt: new Date().toISOString(), error: errorTextForViewer(res.req?.authSession, error) });
   }
 }
 
@@ -4790,7 +6556,7 @@ async function playerTeleportRoute(req, res, path) {
     }
     buildDuneArgs("adminTeleport", payload);
     audit(config, req, "task.adminTeleport", { ...payload, playerId: redact(payload.playerId) });
-    return json(res, 202, { task: tasks.create("admin", "adminTeleport", payload), message: payload.message });
+    return json(res, 202, { task: startTask(req, "admin", "adminTeleport", payload), message: payload.message });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -4805,8 +6571,44 @@ async function playerIdentityForBan(playerId) {
   return player;
 }
 
-async function playerProfileRoute(res, path) {
+// Own-record scoping for the console's `player` IAM tier.
+// Resolves the Discord user's linked character (via the existing
+// dune.discord_player_links table -- see integrations/discord/linkProvider.js
+// for how a player actually establishes that link, an in-game whisper with a
+// one-time code proving ownership, not something this route invents) and, if
+// linked, which guild that character currently belongs to.
+async function resolveOwnPlayerScope(discordUserId) {
+  const linked = await duneDb.getLinkedPlayer(db, discordUserId);
+  if (!linked) return { linked: false, playerControllerId: null, guildId: null };
+  // dune.guild_members.player_id is keyed by the player CONTROLLER id, not the
+  // pawn/actor id (addFactionReputation's landsraad-contribution join in this
+  // file uses it the same way, against `guild_members gm on gm.player_id =
+  // pc.player_id`). The lookup therefore passes linked.player_controller_id;
+  // the pawn id would never match a row, and a linked player who is in a guild
+  // would be told "not in a guild" and refused their own guild's roster.
+  const guildId = await duneDb.getPlayerGuildId(db, linked.player_controller_id);
+  return { linked: true, playerControllerId: linked.player_controller_id, guildId };
+}
+
+// Shown to an unlinked `player`-tier session instead of a bare empty list, so
+// it's obvious why nothing appears and what to do about it -- points at the
+// real, already-shipped linking commands rather than
+// inventing a new console-side flow.
+const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
+  reason: "Your Discord account isn't linked to a player character yet.",
+  linkCommand: "/dune player link <character-name>",
+  verifyCommand: "/dune player verify <code>",
+  message: "In Discord, run /dune player link <your character name>. You'll receive a private in-game whisper with a verification code -- run /dune player verify <code> to finish linking. Once linked, your own player and guild will appear here."
+});
+
+async function playerProfileRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
+  // Own-record scoping: the list routes above are
+  // scoped, but this by-id detail route previously took no session at all --
+  // a `player`-tier caller could read anyone's profile just by knowing their
+  // id, bypassing the list scoping entirely. The id here is a character actor
+  // id, so it is compared with the linked character's actor id.
+  if (!(await requireOwnPlayerAccess(req, res, playerId, "You can only view your own player profile."))) return;
   return dbJson(res, async () => {
     const profile = await duneDb.playerProfile(db, playerId);
     const fallbackIdentity = profile.player || {};
@@ -4821,6 +6623,13 @@ async function playerBanRoute(req, res, path) {
   if (!["GET", "POST", "DELETE"].includes(req.method || "GET")) return json(res, 405, { error: "Method not allowed" });
   if (req.method !== "GET" && !applyMutationRateLimit(req, res, `players.${req.method === "POST" ? "ban" : "unban"}`)) return;
   const playerId = decodeURIComponent(path.split("/")[3]);
+  // Unlike the other by-id player
+  // sub-resource routes, this one's GET branch had
+  // no own-record check -- POST/DELETE are already blocked for the `player`
+  // tier at the policy layer (players:mutate isn't granted), but GET falls
+  // under the generic players:read prefix rule, letting any player-tier
+  // session read any other player's ban record/reason.
+  if (!(await requireOwnPlayerAccess(req, res, playerId))) return;
   try {
     const player = await playerIdentityForBan(playerId);
     const existing = playerBanFor(config.repoRoot, player);
@@ -4904,7 +6713,7 @@ async function carePackageEligibleRoute(req, res) {
   try {
     const params = new URL(req.url, "http://localhost").searchParams;
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     return json(res, 200, carePackageEligiblePlayers(config, players.rows || [], {
       ruleId: params.get("ruleId") || "",
       onlyEligible: params.get("onlyEligible") === "1"
@@ -4918,7 +6727,7 @@ async function carePackageEligibleRoute(req, res) {
 async function carePackageGrantEligibleRoute(req, res) {
   try {
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     const result = await grantEligibleCarePackages(config, players.rows || [], await readJson(req), { db });
     audit(config, req, "care-package.grant-eligible", { supported: true, granted: result.granted, skipped: result.skipped, failed: result.failed });
     return json(res, result.failed ? 207 : 200, result);
@@ -4934,7 +6743,7 @@ async function carePackageRunRoute(req, res) {
   if (body.confirmation !== "RUN CARE PACKAGE SCAN") return json(res, 400, { error: "Confirmation phrase required: RUN CARE PACKAGE SCAN" });
   try {
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     const result = await runCarePackageAutoScan(config, players.rows || [], "manual-scan", { db });
     audit(config, req, "care-package.run", { supported: true, ...result, results: undefined });
     return json(res, result.failed ? 207 : 200, result);
@@ -5393,7 +7202,7 @@ async function blueprintExportRoute(req, res, path) {
     writeJsonAttachment(res, data, filename);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -5408,7 +7217,7 @@ async function baseBlueprintDownloadRoute(req, res, path) {
     writeJsonAttachment(res, data, filename);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -5579,7 +7388,8 @@ async function basePermissionsRoute(res, path) {
     return json(res, 200, { supported: true, ...(await duneDb.listBasePermissions(db, baseId)) });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -5592,11 +7402,8 @@ async function baseLandClaimRoute(res, path) {
     return json(res, 200, { supported: true, ...(await duneDb.getBaseLandClaim(db, baseId)) });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, {
-      supported: false,
-      error: redact(error?.message || "Unexpected error."),
-      reason: redact(error?.message || "Unexpected error.")
-    });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -5623,7 +7430,8 @@ async function basePermissionCandidatesRoute(res, url) {
     return json(res, 200, { supported: true, rows });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, { supported: false, rows: [], error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, rows: [], error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -6117,7 +7925,8 @@ async function baseAutoRefillToggleRoute(req, res, path) {
   // automated refill would write straight into a possibly-live base.
   if (body.enabled && !(await duneDb.supportsGeneratorRefillQueue(db).catch(() => false))) {
     return json(res, 501, {
-      error: "Auto-refill needs the pending-refill queue, which requires dune.world_partition on this database."
+      error: "Auto-refill needs the pending-refill queue, which requires dune.world_partition on this database.",
+      [PUBLIC_ERROR]: true
     });
   }
   try {
@@ -6673,7 +8482,8 @@ async function baseAutoRefillWaterToggleRoute(req, res, path) {
   if (body.enabled && await baseBackedUp(baseId)) return json(res, 409, { error: BASE_BACKED_UP_MESSAGE });
   if (body.enabled && !(await duneDb.supportsWaterRefillQueue(db).catch(() => false))) {
     return json(res, 501, {
-      error: "Auto-refill needs the pending water-refill queue, which requires dune.world_partition on this database."
+      error: "Auto-refill needs the pending water-refill queue, which requires dune.world_partition on this database.",
+      [PUBLIC_ERROR]: true
     });
   }
   try {
@@ -6733,7 +8543,7 @@ async function blueprintBulkExportRoute(req, res) {
     res.end(archive);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -6762,7 +8572,7 @@ async function blueprintImportRoute(req, res) {
     audit(config, req, "blueprints.import", { playerPawnId, result });
     return json(res, 200, result);
   } catch (error) {
-    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
+    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
 }
@@ -7027,7 +8837,7 @@ async function communityBlueprintListRoute(res, url) {
     });
     return json(res, 200, result);
   } catch (error) {
-    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint catalog could not be reached.") });
+    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint catalog could not be reached."), ...publicMark(error) });
   }
 }
 
@@ -7043,7 +8853,7 @@ async function communityBlueprintPreviewRoute(res, path) {
     }));
     return res.end(preview.bytes);
   } catch (error) {
-    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded.") });
+    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded."), ...publicMark(error) });
   }
 }
 
@@ -7063,8 +8873,8 @@ async function communityBlueprintInstallRoute(req, res, path) {
     });
     return json(res, 200, { ...result, source: source.summary });
   } catch (error) {
-    if (error?.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Blueprint import is unavailable.") });
-    return json(res, Number(error?.statusCode) || 500, { error: redact(error?.message || "The community Blueprint could not be installed.") });
+    if (error?.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Blueprint import is unavailable."), ...publicMark(error) });
+    return json(res, Number(error?.statusCode) || 500, { error: redact(error?.message || "The community Blueprint could not be installed."), ...publicMark(error) });
   }
 }
 
@@ -7081,7 +8891,7 @@ async function blueprintsDeleteRoute(req, res, path) {
     audit(config, req, "blueprints.delete", { blueprintId: id, result });
     return json(res, result.ok ? 200 : 404, result);
   } catch (error) {
-    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
+    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
 }
@@ -7109,7 +8919,7 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
     const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
     // A refusal that says the state could not be read (the base delete's re-check) answers 503, as the check before that route does.
-    return json(res, error.httpStatus === 503 ? 503 : status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, error.httpStatus === 503 ? 503 : status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error), ...publicMark(error) });
   }
 }
 
@@ -7124,7 +8934,8 @@ async function giveItemsRoute(req, res, path) {
     recordAdminHistory: (entry) => recordAdminHistory(config, entry),
     redact,
     grantContext: grantContext(),
-    grant: grantPlayerItem
+    grant: grantPlayerItem,
+    errorText: (error) => errorTextForViewer(req.authSession, error)
   }, req, res, path);
 }
 
@@ -7170,8 +8981,9 @@ async function giveSingleItemRoute(req, res, path, operation) {
   }
 }
 
-function buildingUnlocksRoute(res, path) {
+async function buildingUnlocksRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
+  if (!(await requireOwnPlayerAccess(req, res, playerId))) return;
   return dbJson(res, async () => {
     const state = await duneDb.playerBuildingUnlockState(db, playerId);
     const supported = Boolean(state.capabilities?.buildingUnlockOwnership);
@@ -7233,10 +9045,14 @@ async function buildingUnlockGrantRoute(req, res, path) {
 // with a fixed message otherwise (never database text, never "unsupported").
 // Unlike dbJson it never turns a query failure into a capability answer.
 const APPEARANCE_HEADERS = { "cache-control": "private, no-store" };
-async function appearanceRoute(res, path, kind) {
+async function appearanceRoute(req, res, path, kind) {
   try {
     let raw;
     try { raw = decodeURIComponent(path.split("/")[3]); } catch { raw = ""; }
+    // A player-tier session reads only its own character, as on the sibling
+    // player routes. (The tier's allowlist in playerScope.js does not list
+    // appearance, so this is a second line behind it.)
+    if (kind === "player" && !(await requireOwnPlayerAccess(req, res, raw))) return;
     // The id is checked before the gate, so a malformed one is answered 400 even
     // when the gate is busy. The base reader takes its own place in the gate,
     // and only for a read that is not cached or already running.
@@ -7265,7 +9081,7 @@ async function appearanceRoute(res, path, kind) {
 
 // GET /api/players/{playerId}/customizations. 400 only for a malformed id; an unknown player is 404 and a database or
 // server fault is 503 or 5xx, the way the sibling player routes answer (dbJson).
-async function customizationGrantsRoute(res, path) {
+async function customizationGrantsRoute(req, res, path) {
   let playerId;
   try {
     playerId = decodeURIComponent(path.split("/")[3]);
@@ -7275,6 +9091,7 @@ async function customizationGrantsRoute(res, path) {
   if (!/^[1-9]\d{0,15}$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
     return json(res, 400, { error: "Invalid player id." });
   }
+  if (!(await requireOwnPlayerAccess(req, res, playerId))) return;
   return dbJson(res, () => customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
 }
 
@@ -7317,7 +9134,7 @@ async function customizationGrantRoute(req, res, path) {
             skipped: result.alreadyUnlocked, ownershipVerified: true });
         } catch (error) {
           results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId,
-            ok: false, status: customizationGrantStatus(item.itemId, state), error: redact(error?.message || "Unexpected error.") });
+            ok: false, status: customizationGrantStatus(item.itemId, state), error: errorTextForViewer(req.authSession, error) });
         }
         continue;
       }
@@ -7342,7 +9159,7 @@ async function customizationGrantRoute(req, res, path) {
           result
         });
       } catch (error) {
-        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: false, status: "Available", error: redact(error?.message || "Unexpected error.") });
+        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: false, status: "Available", error: errorTextForViewer(req.authSession, error) });
       }
     }
     const { ok, granted, requested, skipped, failed } = summarizeCustomizationGrantResults(results);
@@ -7436,7 +9253,8 @@ async function broadcastRoute(req, res) {
   } catch (error) {
     audit(config, req, "admin.broadcast", { supported: false, error: redact(error?.message || "Unexpected error.") });
     recordAdminHistory(config, { command: "web-broadcast", target: "all", friendly: body.title || "Broadcast", path: "rmq:heartbeats/notifications", result: "blocked", message });
-    return json(res, 400, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -7455,7 +9273,8 @@ async function mapChatRoute(req, res) {
     const reason = redact(String(error?.message || "Unexpected error.").replaceAll("Care Package message whisper", "Map chat"));
     audit(config, req, "admin.map-chat", { supported: false, error: reason });
     recordAdminHistory(config, { command: "web-map-chat", target: `${mapName}.${dimension}`, friendly: "Map Chat", path: "rmq:chat.map", result: "blocked", message });
-    return json(res, 400, { supported: false, error: reason, reason });
+    const shown = errorTextForViewer(req.authSession, error, reason);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -7515,8 +9334,8 @@ async function scheduledMapMessagesRoute(req, res) {
     }
     throw new Error("Scheduled message action must be save, delete, or run.");
   } catch (error) {
-    const reason = redact(String(error?.message || "Unexpected error."));
-    return json(res, 400, { error: reason, reason });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { error: shown, reason: shown });
   }
 }
 
@@ -7588,7 +9407,8 @@ async function shutdownBroadcastRoute(req, res) {
   } catch (error) {
     audit(config, req, "admin.broadcast-shutdown", { supported: false, error: redact(error?.message || "Unexpected error.") });
     recordAdminHistory(config, { command: "web-shutdown-broadcast", target: "all", friendly: "Shutdown broadcast publish test", path: "rmq:heartbeats/notifications", result: "blocked", message: `${body.shutdownType || "Restart"} in ${body.delayMinutes || 15} minutes` });
-    return json(res, 400, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -7596,7 +9416,7 @@ function taskRoute(req, res, path) {
   const parts = path.split("/");
   const id = parts[4];
   const taskObj = tasks.get(id);
-  if (!taskObj) return json(res, 404, { error: "Task not found" });
+  if (!taskObj || !mayReadTask(req, taskObj)) return json(res, 404, { error: "Task not found" });
   if (parts[5] === "stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(`data: ${JSON.stringify(publicTask(taskObj))}\n\n`);
@@ -7640,7 +9460,7 @@ async function logsRoute(req, res, path) {
         }
       });
     } catch (error) {
-      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: redact(error.message) })}\n\n`);
+      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: errorTextForViewer(req.authSession, error) })}\n\n`);
     } finally {
       res.off("close", disconnected);
       if (!res.destroyed && !res.writableEnded) res.end();
@@ -7667,14 +9487,18 @@ function readLogs(service, options) {
   return runDockerLogs(service, options);
 }
 
-async function setupState(clientIp) {
+async function setupState(clientIp, { includeDiscordSettings = true, session } = {}) {
   const env = existsSync(resolve(config.repoRoot, ".env"));
   const token = existsSync(resolve(config.secretsDir, "funcom-token.txt"));
   const battlegroup = existsSync(resolve(config.generatedDir, "battlegroup.env"));
   const initialized = await isInitializedStackPresent();
   return {
-    config: publicConfig(config),
-    serverConfig: readSetupConfigValues(),
+    config: { ...publicConfigForSession(config, session), discordSetupApplicationReady: readDiscordSetupApplication().ready },
+    // The Discord sign-in settings (server, roles, owner allowlist) are settings
+    // reads; setup:read alone does not include them.
+    serverConfig: includeDiscordSettings
+      ? readSetupConfigValues()
+      : Object.fromEntries(Object.entries(readSetupConfigValues()).filter(([key]) => !/^_?discord/i.test(key))),
     publicDirectory: publicDirectorySettings(),
     serverStartup: serverStartupSettingsView(config.repoRoot),
     consoleAccess: consoleAccess.status(clientIp),
@@ -7687,6 +9511,21 @@ async function setupState(clientIp) {
       duneScript: existsSync(config.duneScript)
     }
   };
+}
+
+// Owner setup can use newly saved credentials without changing public login.
+// The version binds authorization and role selection to the same application.
+function readDiscordSetupApplication() {
+  const saved = readSetupConfigValues();
+  const clientId = String(saved.DISCORD_OAUTH_CLIENT_ID ?? config.discordOAuthClientId ?? "").trim();
+  const redirectUri = String(saved.DISCORD_OAUTH_REDIRECT_URI ?? config.discordOAuthRedirectUri ?? "").trim();
+  let clientSecret = config.discordOAuthClientSecretEnvManaged ? config.discordOAuthClientSecret : "";
+  if (!config.discordOAuthClientSecretEnvManaged) {
+    try { clientSecret = readFileSync(discordOAuthSecretFile(), "utf8").trim(); } catch { /* Not saved yet. */ }
+  }
+  const ready = Boolean(clientId && clientSecret && redirectUri);
+  const version = ready ? createHash("sha256").update(JSON.stringify([clientId, redirectUri, clientSecret])).digest("hex") : "";
+  return { clientId, redirectUri, clientSecret, ready, version };
 }
 
 function publicDirectorySettings() {
@@ -7707,8 +9546,212 @@ function publicDirectorySettings() {
   };
 }
 
+// Completes the guided Discord setup from an OWNER session. No password here:
+// authorization is the owner session itself (which was created by entering the
+// password to START setup), plus the requirement that the captured Discord
+// identity OWNS the chosen server -- so the person turning this on is the
+// server's owner and becomes the console Owner. The console password is the
+// break-glass path, not a step in this flow.
+async function discordSetupFinalize(req, res, session) {
+  const auditUrl = sanitizedUrl(req, "/api/setup/discord-finalize");
+  const deny = (status, payload, reason) => { audit(config, auditUrl, "setup.discord-finalize", { ok: false, reason }); return json(res, status, payload); };
+  const body = await readJson(req);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return deny(400, { error: "Request body must be a JSON object." }, "malformed_body");
+  if (!config.authDisabled && !csrfTokenMatches(req.headers["x-csrf-token"], session.csrf)) return deny(403, { error: "Your setup session expired. Start Discord setup again." }, "csrf");
+  const captured = session.pendingDiscordSetup;
+  if (!captured) return deny(400, { error: "Continue with Discord first." }, "no_identity");
+  if (captured.applicationVersion && captured.applicationVersion !== readDiscordSetupApplication().version) {
+    delete session.pendingDiscordSetup;
+    return deny(409, { error: "The application settings changed. Connect with Discord again before saving access roles.", requiresAuthorization: true }, "application_changed");
+  }
+  const guildId = String(body.guildId || "").trim();
+  const guild = captured.guilds.find((g) => g.id === guildId);
+  if (!guild) return deny(400, { error: "Choose one of your Discord servers." }, "guild_not_in_list");
+  if (!guild.owner) return deny(403, { error: `You do not own ${guild.name}. Only that server's owner can connect it to this console.` }, "not_guild_owner");
+  // Requiring Discord 2FA for owner/admin while the operator's OWN Discord
+  // account has no 2FA would lock them out of the Discord sign-in path the
+  // moment the console restarts (their session resolves to owner -> MFA gate ->
+  // 403). Their mfa_enabled state was captured at OAuth time, so refuse the
+  // combination with an actionable message rather than shipping a self-lockout.
+  const wantMfaRequirement = body.requireMfa !== false;
+  if (wantMfaRequirement && !captured.mfaEnabled) {
+    return deny(400, {
+      error: "Your Discord account does not have two-factor authentication enabled, but you asked to require it for Owner and Admin. Enable 2FA on your Discord account and try again, or clear the two-factor requirement -- otherwise you would lock yourself out of Discord sign-in.",
+    }, "operator_mfa_missing");
+  }
+  // DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP is deliberately NOT written here:
+  // this wizard has no field for it, so unconditionally forcing it to
+  // "0" on every run silently clobbered an operator's already-configured
+  // bootstrap allowlist (DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP=1 +
+  // DISCORD_OAUTH_OWNER_ALLOWLIST, the documented way to grant Owner to a
+  // second Discord account) the moment they re-ran setup just to add a role
+  // mapping. The sibling manual path (writeOAuthConfig) already gets this
+  // right by only writing keys the request body actually includes -- match it.
+  const fields = {
+    DISCORD_HOME_GUILD_ID: guildId,
+    DISCORD_CONSOLE_ADMIN_ROLE_IDS: String(body.adminRoleIds || "").trim(),
+    DISCORD_CONSOLE_MODERATOR_ROLE_IDS: String(body.moderatorRoleIds || "").trim(),
+    DISCORD_CONSOLE_PLAYER_ROLE_IDS: String(body.playerRoleIds || "").trim(),
+    DISCORD_OAUTH_REQUIRE_MFA_TIERS: wantMfaRequirement ? "owner,admin" : "none",
+  };
+  for (const [key, value] of Object.entries(fields)) {
+    const error = validateOAuthWriteConfigKey(key, value);
+    if (error) return deny(400, { error }, "invalid_field");
+  }
+  const conflicts = roleTierConflicts({
+    admin: parseRoleIdList(fields.DISCORD_CONSOLE_ADMIN_ROLE_IDS),
+    moderator: parseRoleIdList(fields.DISCORD_CONSOLE_MODERATOR_ROLE_IDS),
+    player: parseRoleIdList(fields.DISCORD_CONSOLE_PLAYER_ROLE_IDS),
+  });
+  if (conflicts.length) return deny(400, { error: `Each Discord role can map to only one access level. ${describeRoleTierConflicts(conflicts)}` }, "role_mapping_unsound");
+  await updateEnvFileValues(fields);
+  // A live marker so the sign-in page can say "configured, restart pending"
+  // instead of showing the setup entry again (which loops). config reads .env
+  // only at boot; boot removes this marker once discordOAuthConfigured is true.
+  try { writeFileSync(resolve(config.generatedDir, "discord-setup-pending-restart"), `${guildId}\n`, { mode: 0o600 }); } catch { /* best effort */ }
+  endSessionsForSecurityChange(auditUrl, "discord_setup_changed", session, res);
+  audit(config, auditUrl, "setup.discord-finalize", { ok: true, guildId, userId: captured.userId, keys: Object.keys(fields) });
+  delete session.pendingDiscordSetup;
+  markConsoleRestartPending("Discord sign in setup was finished", null);
+  return json(res, 200, { ok: true, guild: { id: guild.id, name: guild.name }, owner: { id: captured.userId, username: captured.username }, restartRequired: true });
+}
+
+async function saveOAuthClientSecret(req, res) {
+  // Env-managed = read-only from Settings, same contract as
+  // adminPasswordEnvManaged. readInlineOrFile() gives DISCORD_OAUTH_CLIENT_SECRET
+  // precedence over the
+  // file this route writes, so writing the file here used to silently do
+  // nothing useful -- the inline value stayed authoritative after the next
+  // restart, while this route still reported 200. Refuse outright instead of
+  // writing a file that would just be shadowed.
+  if (config.discordOAuthClientSecretEnvManaged) {
+    return json(res, 400, { error: "The Discord Client Secret is managed by DISCORD_OAUTH_CLIENT_SECRET. Update the environment value instead." });
+  }
+  const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
+  const secret = body.secret;
+  if (!secret || String(secret).length < 20) {
+    return json(res, 400, { error: "Client secret must be at least 20 characters." });
+  }
+  const dir = config.secretsDir;
+  mkdirSync(dir, { recursive: true });
+  const path = resolve(dir, "discord-oauth-client-secret.txt");
+  if (existsSync(path) && readFileSync(path, "utf8").trim().length > 0 && !body.overwrite) {
+    return json(res, 409, { error: "A client secret already exists. Set 'overwrite: true' to replace it." });
+  }
+  try {
+    writeFileSync(path, `${String(secret).trim()}\n`, { mode: 0o600 });
+    chmodSync(path, 0o600);
+  } catch (error) {
+    return json(res, 500, { error: "Failed to save client secret." });
+  }
+  endSessionsForSecurityChange(sanitizedUrl(req, "/api/setup/save-oauth-secret"), "discord_setup_changed", req.authSession, res);
+  audit(config, sanitizedUrl(req, "/api/setup/save-oauth-secret"), "setup.save-oauth-secret", { secret: "<redacted>", overwrite: Boolean(body.overwrite) });
+  return json(res, 200, { ok: true });
+}
+
+const DISCORD_SNOWFLAKE_RE = /^\d{17,19}$/;
+
+function validateOAuthWriteConfigKey(key, value) {
+  const v = String(value || "").trim();
+  if (!v) return null;
+  switch (key) {
+    case "DISCORD_HOME_GUILD_ID":
+    case "DISCORD_OAUTH_CLIENT_ID":
+      if (!DISCORD_SNOWFLAKE_RE.test(v)) return `Invalid Discord snowflake for ${key}`;
+      break;
+    case "DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP":
+      if (v !== "0" && v !== "1") return `${key} must be "0" or "1"`;
+      break;
+    case "DISCORD_OAUTH_OWNER_ALLOWLIST":
+      if (v) {
+        const items = v.split(",").map((item) => item.trim()).filter(Boolean);
+        if (items.some((item) => !DISCORD_SNOWFLAKE_RE.test(item))) return `${key} must be comma-separated Discord user IDs (17-19 digits each)`;
+      }
+      break;
+    case "DISCORD_OAUTH_REDIRECT_URI":
+      if (!isSafeRedirectUri(v)) return `${key} must be an http or https URL made only of letters, digits and . _ ~ : / ? # @ & = % + -`;
+      break;
+    case "DISCORD_CONSOLE_ADMIN_ROLE_IDS":
+    case "DISCORD_CONSOLE_MODERATOR_ROLE_IDS":
+    case "DISCORD_CONSOLE_PLAYER_ROLE_IDS": {
+      const items = v.split(",").map((item) => item.trim()).filter(Boolean);
+      if (items.some((item) => !DISCORD_SNOWFLAKE_RE.test(item))) return `${key} must be comma-separated Discord role IDs (17-19 digits each)`;
+      break;
+    }
+    case "DISCORD_OAUTH_REQUIRE_MFA_TIERS": {
+      if (v.trim().toLowerCase() === "none") break;
+      const bad = v.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean).filter((t) => !["owner","admin","moderator","player"].includes(t));
+      if (bad.length) return `${key} may only list tiers (owner, admin, moderator, player)`;
+      break;
+    }
+  }
+  return null;
+}
+
+async function writeOAuthConfig(req, res) {
+  const body = (await readJson(req)) || {}; // guard: readJson returns null for a literal `null` body
+  const allowed = [
+    "DISCORD_HOME_GUILD_ID",
+    "DISCORD_OAUTH_CLIENT_ID",
+    "DISCORD_OAUTH_REDIRECT_URI",
+    "DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP",
+    "DISCORD_OAUTH_OWNER_ALLOWLIST",
+    "DISCORD_CONSOLE_ADMIN_ROLE_IDS",
+    "DISCORD_CONSOLE_MODERATOR_ROLE_IDS",
+    "DISCORD_CONSOLE_PLAYER_ROLE_IDS",
+    "DISCORD_OAUTH_REQUIRE_MFA_TIERS"
+  ];
+  // Validate every submitted key first, then the mapping as a whole -- the
+  // submitted values merged over what is already saved, so a partial update
+  // cannot create a conflict with a field it did not touch. Nothing is written
+  // until both pass (separation of duties: one role, one tier).
+  for (const key of allowed) {
+    if (body[key] === undefined) continue;
+    const error = validateOAuthWriteConfigKey(key, body[key]);
+    if (error) return json(res, 400, { error });
+  }
+  const current = readSetupConfigValues();
+  // A null field value means "clear this field", not the literal string "null":
+  // validation collapses null -> "" (a valid empty), so the write/merge paths
+  // must do the same or they persist DISCORD_OAUTH_REDIRECT_URI=null (non-empty,
+  // so OAuth reads as configured while every sign-in fails at Discord).
+  const merged = (key) => body[key] !== undefined ? (body[key] == null ? "" : String(body[key]).trim()) : (current[key] || "");
+  const conflicts = roleTierConflicts({
+    admin: parseRoleIdList(merged("DISCORD_CONSOLE_ADMIN_ROLE_IDS")),
+    moderator: parseRoleIdList(merged("DISCORD_CONSOLE_MODERATOR_ROLE_IDS")),
+    player: parseRoleIdList(merged("DISCORD_CONSOLE_PLAYER_ROLE_IDS")),
+  });
+  if (conflicts.length) {
+    audit(config, req, "setup.write-oauth-config", { ok: false, reason: "role_mapping_unsound", conflicts: conflicts.map((c) => c.roleId) });
+    return json(res, 400, { error: `Each Discord role can map to only one access level. ${describeRoleTierConflicts(conflicts)} Owner is never a role: it is the Discord server's owner.` });
+  }
+  const changes = [];
+  const oauthFields = {};
+  for (const key of allowed) {
+    if (body[key] === undefined) continue;
+    // validateOAuthWriteConfigKey() validates a TRIMMED copy
+    // (`String(value || "").trim()`), so the persisted value is trimmed the
+    // same way: leading or trailing whitespace in a submitted guild/client ID
+    // (or any other field) would pass validation yet be written verbatim to
+    // .env, silently disabling Discord OAuth after the next restart (a
+    // snowflake with trailing whitespace never equals Discord's real one).
+    oauthFields[key] = body[key] == null ? "" : String(body[key]).trim();
+    changes.push(key);
+  }
+  if (changes.length) await updateEnvFileValues(oauthFields);
+  if (changes.length) endSessionsForSecurityChange(req, "discord_setup_changed", req.authSession, res);
+  audit(config, req, "setup.write-oauth-config", { keys: changes });
+  return json(res, 200, { ok: true, changes });
+}
+
 function readSetupConfigValues() {
-  const allowed = SETUP_CONFIG_KEYS;
+  // SETUP_CONFIG_KEYS (server-info fields, shared with writeConfig()) plus the
+  // Discord OAuth fields writeOAuthConfig() owns -- this reader is the shared
+  // "current merged config" source both writers and the TOTP-issuer lookup
+  // (SERVER_TITLE) read from.
+  const allowed = [...SETUP_CONFIG_KEYS,
+    "DISCORD_HOME_GUILD_ID", "DISCORD_OAUTH_CLIENT_ID", "DISCORD_OAUTH_REDIRECT_URI", "DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP", "DISCORD_OAUTH_OWNER_ALLOWLIST",
+    "DISCORD_CONSOLE_ADMIN_ROLE_IDS", "DISCORD_CONSOLE_MODERATOR_ROLE_IDS", "DISCORD_CONSOLE_PLAYER_ROLE_IDS", "DISCORD_OAUTH_REQUIRE_MFA_TIERS"];
   const values = {};
   for (const file of [resolve(config.repoRoot, ".env"), resolve(config.generatedDir, "battlegroup.env")]) {
     if (!existsSync(file)) continue;
@@ -7718,6 +9761,15 @@ function readSetupConfigValues() {
       values[parsed.key] = parsed.value;
     }
   }
+  // Checked by actual trimmed content, not existsSync -- an empty or
+  // whitespace-only secret file (a botched write, a stray `touch`) used to
+  // still report as "saved" here, so the setup screen and Settings UI both
+  // showed the secret as already configured while every real token exchange
+  // silently sent client_secret="" (mirrors config.js's
+  // discordOAuthConfigured/discordOAuthAppConfigured check).
+  try {
+    if (readFileSync(resolve(config.secretsDir, "discord-oauth-client-secret.txt"), "utf8").trim()) values._discordOAuthSecretSaved = "1";
+  } catch { /* file missing or unreadable -- not saved */ }
   return values;
 }
 
@@ -7810,9 +9862,11 @@ async function mapsRuntimeSettingsRoute(req, res) {
   if (!Number.isInteger(value) || value < 1 || value > safeMaximum) {
     return json(res, 400, { error: `Always-on startup parallelism must be a whole number from 1 to ${safeMaximum} with these protection settings.` });
   }
-  updateEnvFileValue("DUNE_ALWAYS_ON_STARTUP_PARALLELISM", String(value));
-  updateEnvFileValue("DUNE_ALWAYS_ON_HOST_MEMORY_SAFETY", protectionEnabled ? "1" : "0");
-  updateEnvFileValue("DUNE_ALWAYS_ON_HOST_MEMORY_RESERVE_GIB", automaticReserve ? "" : String(reserveGiB));
+  await updateEnvFileValues({
+    DUNE_ALWAYS_ON_STARTUP_PARALLELISM: String(value),
+    DUNE_ALWAYS_ON_HOST_MEMORY_SAFETY: protectionEnabled ? "1" : "0",
+    DUNE_ALWAYS_ON_HOST_MEMORY_RESERVE_GIB: automaticReserve ? "" : String(reserveGiB),
+  });
   process.env.DUNE_ALWAYS_ON_STARTUP_PARALLELISM = String(value);
   process.env.DUNE_ALWAYS_ON_HOST_MEMORY_SAFETY = protectionEnabled ? "1" : "0";
   process.env.DUNE_ALWAYS_ON_HOST_MEMORY_RESERVE_GIB = automaticReserve ? "" : String(reserveGiB);
@@ -7951,9 +10005,11 @@ async function writeConfig(req, res) {
   if (allowed.some(key => body[key] !== undefined && /[\x00-\x1f\x7f]/.test(String(body[key])))) {
     return json(res, 400, { error: "Settings must fit on one line." });
   }
+  const fields = {};
   for (const key of allowed) {
-    if (body[key] !== undefined) updateEnvFileValue(key, key === "HOST_DATACENTER_ID" ? String(body[key]).trim() : String(body[key]));
+    if (body[key] !== undefined) fields[key] = key === "HOST_DATACENTER_ID" ? String(body[key]).trim() : String(body[key]);
   }
+  if (Object.keys(fields).length) await updateEnvFileValues(fields);
   audit(config, req, "setup.write-config", { keys: Object.keys(body).filter((key) => allowed.includes(key)) });
   return json(res, 200, { ok: true });
 }
@@ -7977,19 +10033,21 @@ async function publicDirectorySettingsRoute(req, res) {
     return json(res, 409, { error: "Server listing is available only when the server is running in public mode." });
   }
   let discordInvite = current.discordInvite;
+  const directoryFields = {};
   if (hasDiscordInvite) {
     discordInvite = normalizeDiscordInvite(body.discordInvite);
     if (discordInvite === null) {
       return json(res, 400, { error: "Enter a valid discord.gg or discord.com/invite link." });
     }
-    updateEnvFileValue("DUNE_PUBLIC_DIRECTORY_DISCORD_INVITE", discordInvite);
+    directoryFields.DUNE_PUBLIC_DIRECTORY_DISCORD_INVITE = discordInvite;
   }
   if (hasEnabled) {
-    updateEnvFileValue("DUNE_PUBLIC_DIRECTORY_ENABLED", body.enabled ? "true" : "false");
+    directoryFields.DUNE_PUBLIC_DIRECTORY_ENABLED = body.enabled ? "true" : "false";
   }
   if (hasAnonymousCountEnabled) {
-    updateEnvFileValue("DUNE_ANONYMOUS_SERVER_COUNT_ENABLED", body.anonymousCountEnabled ? "true" : "false");
+    directoryFields.DUNE_ANONYMOUS_SERVER_COUNT_ENABLED = body.anonymousCountEnabled ? "true" : "false";
   }
+  if (Object.keys(directoryFields).length) await updateEnvFileValues(directoryFields);
   audit(config, req, "settings.public-directory", {
     enabled: hasEnabled ? body.enabled : current.enabled,
     anonymousCountEnabled: hasAnonymousCountEnabled ? body.anonymousCountEnabled : current.anonymousCountEnabled,
@@ -8033,7 +10091,7 @@ async function saveServerFuncomToken(req, res) {
   const body = await readJson(req);
   writeFuncomToken(config, body.token);
   audit(config, req, "server.save-funcom-token", { token: "<redacted>" });
-  return json(res, 202, { task: tasks.create("server", "restartAll", {}) });
+  return json(res, 202, { task: startTask(req, "server", "restartAll", {}) });
 }
 
 async function funcomTokenCheckRoute(req, res, url) {
@@ -8061,17 +10119,435 @@ function mockCommand(operation) {
 }
 
 // Best-effort client address, IPv4-mapped IPv6 unwrapped. No X-Forwarded-For
-// handling, matching every other limiter here -- behind a reverse proxy this
-// records the proxy, not the caller, unless the project TLS front supplies a
-// verified forwarding identity. Per-key limits are unaffected: they key
+// handling: a verified project-TLS
+// identity or CONSOLE_TRUSTED_PROXY_IPS resolves the caller instead of the proxy. Per-key limits are unaffected: they key
 // on the key id, not on this.
 function remoteIpOf(req) {
-  if (req.trustedClientAddress !== undefined) return req.trustedClientAddress || "";
-  return (req?.socket?.remoteAddress || "").replace(/^::ffff:/, "") || null;
+  return clientIpOf(req) || null;
+}
+
+// The caller's address for the allowlist, API-key audit entries and limiters. Precedence:
+// (1) a signed project-TLS identity (req.trustedClientAddress differs from the raw peer);
+// (2) "" where the address is unknown, which never matches an allowlist: the
+//     write-bridge Unix socket and the managed HTTPS relay;
+// (3) otherwise resolveClientIp(), which honours X-Forwarded-For only from a
+// CONSOLE_TRUSTED_PROXY_IPS peer.
+function clientIpOf(req) {
+  const trusted = req.trustedClientAddress;
+  if (trusted === "") return "";
+  const peer = String(req?.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+  if (trusted && trusted !== peer) return trusted;
+  return resolveClientIp(req, config.trustedProxyIps);
 }
 
 function loginRateLimitKey(req) {
-  return req.trustedClientAddress || req.socket?.remoteAddress || "unknown";
+  // clientIpOf prefers a verified TLS-front identity, then X-Forwarded-For
+  // from a declared trusted proxy, then the socket peer.
+  return clientIpOf(req) || req.socket?.remoteAddress || "unknown";
+}
+
+// `session` names the signed-in identity for a row written before (or outside)
+// the main gate sets req.authSession, so the row carries principal and address.
+function sanitizedUrl(req, path, session) {
+  // `headers` is a prototype getter on the request, so a plain spread would drop it
+  // (and with it the forwarded-address header the row's client address is read from).
+  const copy = { ...req, url: path, headers: req.headers };
+  return session ? { ...copy, authSession: session } : copy;
+}
+
+// A refused WRITE (reads are not audited: a denied page view is not a change attempt).
+function auditWriteRefusal(req, reason) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method || "")) return;
+  auditRefusal(req, "request.refused", reason, { status: 403 });
+}
+
+// Refusal rows: one row per key and minute, separate budgets for anonymous rows (an overall cap
+// and a per-address one) and identified rows (a session or known-browser principal, with an overall
+// and a per-principal cap), and whatever was held back is counted (`suppressed` on the next row for
+// the key, and a `request.refused.suppressed` summary row per minute), never silently dropped.
+const refusalAuditGate = createRefusalAuditGate();
+setInterval(() => {
+  const held = refusalAuditGate.drain();
+  if (held.total > 0) audit(config, "/internal/refusal-audit", "request.refused.suppressed", { ok: false, count: held.total, identified: held.identified, anonymous: held.anonymous, byReason: held.byLabel });
+}, 60 * 1000).unref();
+
+// One audit row for a refused request (#1792). `session` is the signed-in identity, when there is
+// one; `bucket` names the limiter bucket (a known browser's own, for example) so that a blocked
+// known browser is not held back because the shared address was noted first. The row stores the
+// request path only: the query string is attacker-controlled and up to 16 KB, and no other row keeps it.
+function auditRefusal(req, action, reason, { path, session, status, bucket = "", extra = {} } = {}) {
+  const who = session || req.authSession || null;
+  const key = `refused:${action}:${reason}:${remoteIpOf(req) || "unknown"}:${who?.userId || who?.tier || "-"}:${bucket}`;
+  // Identified only by something a valid cookie proved: a session, or a known browser's / held
+  // session's own limiter bucket. Nothing the caller merely claims.
+  const principal = who ? `${who.userId ? "user" : "session"}:${who.userId || who.tier || "owner"}` : (/^(device|session):/.test(bucket) ? bucket : "");
+  const gate = refusalAuditGate.check(key, `${action}:${reason}`, { principal, address: remoteIpOf(req) || "" });
+  if (!gate.write) return;
+  const pathOnly = path || String(req.url || "").split("?")[0].slice(0, 300);
+  audit(config, sanitizedUrl(req, pathOnly, who), action, { ok: false, reason, ...(status ? { status } : {}), ...(gate.suppressed ? { suppressed: gate.suppressed } : {}), ...extra });
+}
+
+// Gate for the Tier 3 enrollment endpoints: requires a valid, enroll-scoped
+// session (the short-lived one issued by /login when no factor is configured),
+// and enforces CSRF on the POST the same way requireAuth does for normal
+// sessions. Returns the live session (so callers can stash the pending secret on
+// it) or null after writing the response.
+function requireEnrollmentSession(req, res) {
+  const session = auth.readSession(req);
+  if (!session || !SETUP_SCOPES.has(session.scope)) {
+    json(res, 403, { error: "Sign in to begin two-factor setup." });
+    return null;
+  }
+  if (!config.authDisabled && !csrfTokenMatches(req.headers["x-csrf-token"], session.csrf)) {
+    json(res, 403, { error: "Your setup session expired. Sign in again to restart two-factor setup." });
+    return null;
+  }
+  if (session.confirmingTotp) {
+    json(res, 409, { error: "Authenticator confirmation is already in progress." });
+    return null;
+  }
+  if (session.enrollmentParentId) {
+    const parent = auth.readSessionById(session.enrollmentParentId);
+    if (!parent || parent.scope || parent.tier !== "owner") {
+      json(res, 403, { error: "The account that started setup is no longer signed in. Sign in again to continue." });
+      return null;
+    }
+  }
+  return session;
+}
+
+// Sends the browser back into the console after a successful callback. A
+// redirect needs no script, so it works under the console's script-src 'self'
+// policy. The SameSite=Lax session cookie set on this response is sent with the
+// top-level GET that follows.
+function oauthRedirect(res, location) {
+  res.writeHead(303, withSecurityHeaders({ location }));
+  res.end();
+}
+
+// True for a browser navigation: the request names text/html with a quality above zero and does not
+// rank JSON ahead of it. `text/html;q=0` means "not acceptable", so it is not a page request.
+// fetch() and curl send */* or application/json and so keep getting JSON.
+function acceptsHtmlPage(req) {
+  const entries = String(req.headers?.accept || "").split(",").map((part, index) => {
+    const [type, ...params] = part.trim().split(";").map((piece) => piece.trim());
+    const q = params.map((p) => /^q\s*=\s*([0-9.]+)$/i.exec(p)).find(Boolean);
+    const quality = q ? Number(q[1]) : 1;
+    return { type: type.toLowerCase(), quality: Number.isFinite(quality) ? quality : 1, index };
+  });
+  const html = entries.find((entry) => entry.type === "text/html" && entry.quality > 0);
+  if (!html) return false;
+  const json = entries.find((entry) => entry.type === "application/json" && entry.quality > 0);
+  return !json || html.quality > json.quality || (html.quality === json.quality && html.index < json.index);
+}
+
+// The callback is reached by a top-level browser navigation (Discord
+// redirects the user's tab here), so failure responses must be readable
+// HTML with a way back to the sign-in screen -- a JSON body would be
+// rendered raw by the browser with no path to the password fallback the
+// message text offers (see rfc-console-auth.md).
+// Only the setup flow, which the Owner started, still uses this directly with
+// its own text. Every page a visitor who is not signed in can reach goes
+// through signedOutPage() below, so one place decides the wording (#1785).
+function oauthErrorPage(message, title = "Discord Could Not Connect", ref = "") {
+  return renderSignInErrorPage(message, title, ref);
+}
+
+// What the Owner's Settings page shows about sign-in faults visitors cannot be
+// told about: the faults that hold now, and the recent reference codes (a
+// visitor reports a code, the Owner finds its detail in the log and the audit).
+async function signInFaultNotices() {
+  const conditions = [];
+  try {
+    await secondFactor.isConfigured();
+  } catch (err) {
+    conditions.push({ kind: secondFactorFailureReason(err), text: secondFactorOperatorDetail(err) });
+  }
+  if (config.discordOAuthConfigured && !discordOAuthSoftDisabledInProcess) {
+    if (handoff.misconfigured) conditions.push({ kind: "handoff_misconfigured", text: HANDOFF_MISCONFIGURED_OPERATOR });
+    else if (!handoff.enabled && roleMappingUnsound()) conditions.push({ kind: "role_mapping_unsound", text: roleMappingOperatorText() });
+  }
+  return {
+    heading: "Sign-in problems visitors are not told about",
+    recentLabel: "Reference codes shown to visitors recently (the audit log holds each one with its detail; the console log holds it too when the fault has detail for an administrator; a fault repeated within a minute shows the same code):",
+    conditions,
+    recent: recentReferences()
+  };
+}
+
+// The page for a visitor who is not signed in: the public text of `kind`
+// (SIGNED_OUT_PAGES), a reference code, and a row in the audit log under that
+// code. `operator` is the detail an administrator needs (identifiers, setting
+// names, steps): it goes to the audit row and the console log with the same
+// code, and to the Owner's Settings page, never to the page.
+const signedOutFaultThrottle = createFaultThrottle();
+function signedOutPage(req, res, status, kind, reasonText, operatorText = "", extra = {}, headers = {}) {
+  const page = SIGNED_OUT_PAGES[kind];
+  // A rate-limited visitor has nothing to report and no row is written for it
+  // (a row per refused request would let a flood grow the audit file).
+  if (kind === "tooMany") return html(res, status, renderSignInErrorPage(page.message, page.title), headers);
+  const reason = safeLogText(reasonText, 120);
+  const operator = safeLogText(operatorText, 600);
+  const route = new URL(req.url || "", "http://localhost").pathname;
+  // The first visit of a fault each minute writes the audit row, the console
+  // log line and the Settings entry. A visit after it in the same minute is
+  // counted, shows the same code, and writes nothing: a flood of visitors to a
+  // broken sign-in cannot grow the audit file, fill the log or push other codes
+  // out of the Settings list. The next row says how many visits it stands for.
+  const visit = signedOutFaultThrottle.visit(`${kind}:${reason}`);
+  let ref = visit.ref;
+  if (visit.logged) {
+    ref = newReferenceCode();
+    visit.commit(ref);
+    audit(config, sanitizedUrl(req, route), "auth.signed-out-page", { ok: false, kind, reason, ref, status, ...extra, ...(operator ? { operator } : {}), ...(visit.suppressed ? { suppressed: visit.suppressed } : {}) });
+    if (operator) console.warn(`[sign-in ${ref}] ${reason}: ${operator}`);
+    rememberReference({ ref, kind, reason });
+  }
+  return html(res, status, renderSignInErrorPage(page.message, page.title, ref), headers);
+}
+
+// html/sessionCookieValue: local helpers for the OAuth callback route,
+// which needs to set two cookies in one response (the session cookie AND
+// clearOAuthStateCookie) and render raw HTML error pages -- neither
+// need is shared with any other route. auth.js's exported html()/
+// sessionCookieValue() were removed upstream (fix 6dc988ab, "preserve
+// opaque sessions") since upstream has no route that needs them; kept
+// here, scoped to server.js, mirroring setSessionCookie()'s own cookie
+// string exactly, rather than re-adding them to auth.js's public surface
+// for this one caller.
+function html(res, status, body, headers = {}) {
+  res.writeHead(status, withSecurityHeaders({ "content-type": "text/html; charset=utf-8", ...headers }));
+  res.end(body);
+}
+
+function sessionCookieValue(session, config = {}, { maxAgeSeconds = 43200 } = {}) {
+  const secure = config.secureCookies ? "; Secure" : "";
+  return `asc_session=${encodeURIComponent(session.cookie)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+async function handleOAuthCallback(req, res) {
+  const url = new URL(req.url || "", "http://localhost");
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  const cookieState = parseCookies(req.headers.cookie || "").get(OAUTH_STATE_COOKIE) || "";
+  const rateKey = loginRateLimitKey(req);
+  const rate = oauthCallbackRateLimiter.check(rateKey);
+  if (!rate.allowed) {
+    auditRefusal(req, "auth.oauth.callback", "rate_limited", { path: "/api/auth/discord/callback", status: 429 });
+    return signedOutPage(req, res, 429, "tooMany", "rate_limited", "", {}, { "retry-after": String(rate.retryAfterSeconds) });
+  }
+  const consumed = oauthPendingStates.consume(state, cookieState);
+  // Silent (prompt=none) outcome handling. When Discord cannot satisfy a
+  // prompt=none attempt without user interaction it redirects back with
+  // ?error=login_required|consent_required|interaction_required and NO code --
+  // that is not a failure, it just means "show your UI once". Retry the SAME
+  // flow INTERACTIVELY (no prompt=none), preserving purpose + owner sessionId.
+  // A valid consumed state is required so a third party cannot drive the retry;
+  // the interactive attempt can never itself return these errors, so there is
+  // no loop. Any OTHER error (access_denied, unexpected code) fails LOUDLY.
+  const oauthError = url.searchParams.get("error") || "";
+  if (oauthError && consumed.ok) {
+    if (["login_required", "consent_required", "interaction_required"].includes(oauthError)) {
+      // owner must be threaded through the retry too: every
+      // other issue() call site attributes its state to a client key so a
+      // flood can only ever evict its OWN pending states; omitting it here
+      // pooled every silent-auth retry -- the common path, since /start
+      // always tries prompt=none first -- into a shared, unattributed
+      // bucket, defeating that per-owner eviction guarantee for the one
+      // call site nearly every real sign-in passes through.
+      // Purpose "setup" must retry against the
+      // SAME application /start used (readDiscordSetupApplication(), which
+      // can be a just-saved-but-not-yet-restarted credential set, not the
+      // boot-time config.discordOAuth*), and must re-carry applicationVersion
+      // so the one-application binding (checked above and in
+      // discordSetupFinalize) still holds on the retried attempt. Using
+      // config.discordOAuth* here broke exactly the common first-run path:
+      // a first-time Discord user always gets consent_required from the
+      // prompt=none attempt, so this retry branch is not an edge case for
+      // setup, it is the normal path.
+      const isSetupRetry = consumed.purpose === "setup";
+      const retryApplication = isSetupRetry ? readDiscordSetupApplication() : null;
+      const retry = oauthPendingStates.issue(undefined, { purpose: consumed.purpose, sessionId: consumed.sessionId, owner: rateKey, applicationVersion: consumed.applicationVersion });
+      if (!retry) return signedOutPage(req, res, 429, "tooMany", "pending_states_full");
+      res.setHeader("Set-Cookie", oauthStateCookie(retry.state));
+      audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: `silent_${oauthError}`, retry: "interactive", purpose: consumed.purpose });
+      res.writeHead(302, { Location: buildAuthorizeUrl({
+        clientId: isSetupRetry ? retryApplication.clientId : config.discordOAuthClientId,
+        redirectUri: isSetupRetry ? retryApplication.redirectUri : config.discordOAuthRedirectUri,
+        state: retry.state,
+        codeChallenge: retry.challenge
+      }) });
+      res.end();
+      return;
+    }
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    // `?error=` is chosen by whoever opens the URL: a fixed set of codes, anything else is "other".
+    const oauthReason = oauthErrorReason(oauthError);
+    return signedOutPage(req, res, 403, oauthError === "access_denied" ? "cancelled" : "incomplete", oauthReason);
+  }
+  // A half-configured handoff is refused outright: the operator
+  // demonstrably intended handoff-authoritative auth, so silently
+  // degrading to the static bootstrap allowlist would reopen the exact
+  // stale-allowlist fail-open that handoff-authoritative auth exists to close.
+  // Password sign-in is unaffected.
+  //
+  // Both checks are skipped for a setup-purpose callback:
+  // the wizard's whole point is to let an owner FIX a misconfigured handoff
+  // or an unsound role mapping, and the setup branch below never resolves a
+  // tier from either -- it only captures identity for the owner session.
+  // Gating it behind these checks locked the operator out of the one UI
+  // built to repair exactly this state, forcing a hand-edit of .env instead.
+  // The /start route already gets this right (its setup-mode branch returns
+  // before these checks); this makes the callback consistent with it.
+  //
+  // !consumed.ok is checked FIRST, before the handoff/role-mapping checks
+  // below: those checks would otherwise run even for a request that
+  // never started a real OAuth flow at all (no/invalid state, no cookie), so
+  // an anonymous caller would receive the specific "bot handoff is only partially
+  // configured" or "role mapping is unsound" page instead of the generic
+  // invalid/expired message -- disclosing this console's misconfiguration
+  // state to a caller with no valid pending state to act on.
+  if (!consumed.ok) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: consumed.reason });
+    return signedOutPage(req, res, 400, "incomplete", consumed.reason || "invalid_state");
+  }
+  const isSetupCallback = consumed.purpose === "setup";
+  const application = isSetupCallback ? readDiscordSetupApplication() : {
+    clientId: config.discordOAuthClientId, clientSecret: config.discordOAuthClientSecret,
+    redirectUri: config.discordOAuthRedirectUri
+  };
+  if (isSetupCallback && (!application.ready || (consumed.applicationVersion && consumed.applicationVersion !== application.version))) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "application_changed" });
+    return signedOutPage(req, res, 400, "incomplete", "application_changed", "The Discord application settings changed while the setup sign-in was in progress. Start Discord setup again.");
+  }
+  if (!isSetupCallback && handoff.misconfigured) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "handoff_misconfigured" });
+    return handoffMisconfiguredPage(req, res);
+  }
+  // With a configured handoff, the bot is the tier source and owner
+  // bootstrap is not required. Without one, bootstrap is the only
+  // possible tier source, so its being disabled is an early deny. A working
+  // handoff's own role mapping (if any legacy env vars remain) is ignored
+  // entirely per .env.example, so it must not be gated by this check either
+  // (mirrors the /start route).
+  if (!isSetupCallback && !handoff.enabled && roleMappingUnsound()) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "role_mapping_unsound" });
+    return roleMappingUnsoundPage(req, res);
+  }
+  if (consumed.purpose !== "setup" && !discordTierSourceConfigured()) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "no_tier_source" });
+    return signedOutPage(req, res, 403, "unavailable", "no_tier_source", NO_TIER_SOURCE_OPERATOR);
+  }
+  let token;
+  let identity;
+  try {
+    token = await exchangeDiscordAuthCode({
+      code,
+      redirectUri: application.redirectUri,
+      clientId: application.clientId,
+      clientSecret: application.clientSecret,
+      codeVerifier: consumed.verifier,
+      apiBaseUrl: config.discordOAuthApiBaseUrl
+    });
+    identity = await fetchDiscordIdentity({ accessToken: token.access_token, homeGuildId: config.discordHomeGuildId, apiBaseUrl: config.discordOAuthApiBaseUrl });
+  } catch (error) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    const failure = oauthCallbackFailure(error, { setup: isSetupCallback });
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", {
+      ok: false, reason: failure.reason,
+      upstreamStatus: error.upstreamStatus,
+      upstreamOperation: error.upstreamOperation
+    });
+    // Setup failures go to the Owner who started the flow and keep their steps;
+    // every other failure is a visitor who is not signed in.
+    if (isSetupCallback) return html(res, failure.status, oauthErrorPage(failure.message, failure.title));
+    return signedOutPage(req, res, failure.status, failure.kind, failure.reason, failure.operator);
+  }
+  if (consumed.purpose === "setup") {
+    // Setup mode: no tier, no session. Hand the operator's identity and guild
+    // list (with owner flags) to the owner session that started the flow, then
+    // return to the wizard. If that session is gone, the wizard simply restarts.
+    const captured = {
+      userId: identity.userId, username: identity.username, mfaEnabled: identity.mfaEnabled,
+      // Only servers this person OWNS. Owner tier is derived from ownership and
+      // finalize refuses any other server, so the rest are noise -- and the
+      // console has no reason to hold a list of every guild the operator is in.
+      guilds: identity.guilds.filter((g) => g.owner), capturedAt: Date.now(), applicationVersion: consumed.applicationVersion
+    };
+    const ownerSession = consumed.sessionId ? auth.readSessionById(consumed.sessionId) : null;
+    if (!ownerSession) {
+      // Every OTHER failure branch in this function calls
+      // oauthCallbackRateLimiter.recordFailure(), so this one must too: repeated
+      // hits of this specific failure mode count toward the same limiter every
+      // sibling denial contributes to.
+      oauthCallbackRateLimiter.recordFailure(rateKey);
+      audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_gone" });
+      return signedOutPage(req, res, 403, "incomplete", "owner_session_gone", "The Owner's console session ended while Discord was authorizing setup. Sign in with the Console password and start Discord setup again.");
+    }
+    ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });
+    res.setHeader("Set-Cookie", [clearOAuthStateCookie()]);
+    return oauthRedirect(res, "/?discordSetup=done");
+  }
+  const resolved = await resolveOAuthTier(identity);
+  if (!resolved.tier) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    if (resolved.source === "handoff") {
+      // The reason code is recorded for forensics/debugging only; the
+      // response deliberately does not distinguish outage from an
+      // explicit deny, but does point an operator at the real
+      // remediation (see rfc-console-auth.md). The denied userId is a
+      // public Discord snowflake, included so a bad_signature or
+      // user_mismatch row identifies the subject, not just a remote IP.
+      audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.handoff-denied", { ok: false, reason: resolved.reason, userId: identity.userId });
+      return signedOutPage(req, res, 403, "incomplete", `handoff_${resolved.reason || "denied"}`);
+    }
+    if (resolved.reason === "mfa_required") {
+      // The account would have been granted `deniedTier`; recorded so an
+      // operator can see who is being turned away by the 2FA gate.
+      audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "mfa_required", userId: identity.userId, deniedTier: resolved.deniedTier });
+      return signedOutPage(req, res, 403, "twoFactor", "mfa_required", "", { deniedTier: resolved.deniedTier });
+    }
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "not_authorized", userId: identity.userId });
+    return signedOutPage(req, res, 403, "notAuthorized", "not_authorized");
+  }
+  // Re-check disable/forget state ONE MORE TIME, immediately before minting a
+  // session. The route-dispatch
+  // gate above (`/api/auth/discord/callback`'s entry check) only reflects
+  // discordOAuthSoftDisabledInProcess as of the moment THIS request first
+  // arrived -- everything between that gate and here (the rate limiter, the
+  // handoff/role-mapping checks, and above all the two real network round
+  // trips in exchangeDiscordAuthCode()/fetchDiscordIdentity()) can take long
+  // enough for a concurrent Disable or Forget to complete in between. Without
+  // this second check, a callback that was already in flight when Disable/
+  // Forget was requested could still reach here and issue a real owner/admin/
+  // moderator/player session AFTER the operator had already been told
+  // Discord sign-in was off -- exactly the race this check closes.
+  // Checked the same way the public /api/auth/state route does: the in-process
+  // flag, not just the boot-time-stale config value.
+  if (config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess) {
+    oauthCallbackRateLimiter.recordFailure(rateKey);
+    audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "disabled_in_flight", userId: identity.userId });
+    return signedOutPage(req, res, 403, "unavailable", "disabled_in_flight");
+  }
+  // A successful Discord sign-in relieves this client's OAuth rate-limit
+  // bucket (symmetric with the password-login route), so transient denials
+  // during the flow do not linger against a user who ultimately succeeds.
+  oauthCallbackRateLimiter.recordSuccess(rateKey);
+  const session = auth.makeSession({ tier: resolved.tier, userId: identity.userId, username: identity.username, displayName: identity.displayName, guildId: config.discordHomeGuildId });
+  sessionRevalidator.remember(session.id, token.access_token);
+  res.setHeader("Set-Cookie", [sessionCookieValue(session, config), clearOAuthStateCookie()]);
+  // Every other branch of this callback (failure or denial) audits userId, so
+  // the success row does too: a granted session must be attributable to who
+  // actually signed in. username and source are recorded for the same reason
+  // every failure branch names what it can (deniedTier, reason).
+  audit(config, sanitizedUrl(req, "/api/auth/discord/callback", session), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
+  return oauthRedirect(res, "/");
 }
 
 function applyMutationRateLimit(req, res, scope) {
@@ -8080,6 +10556,7 @@ function applyMutationRateLimit(req, res, scope) {
   const key = `${scope}:${sessionId}:${remoteIp}`;
   const limit = mutationRateLimiter.check(key);
   if (!limit.allowed) {
+    auditRefusal(req, "request.refused", "rate_limited", { status: 429, extra: { scope } });
     json(res, 429, { error: `Too many admin changes. Wait ${limit.retryAfterSeconds}s, then try again.` }, { "retry-after": String(limit.retryAfterSeconds) });
     return false;
   }

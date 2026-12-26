@@ -1,3 +1,4 @@
+import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useMemo, useState } from "react";
 import { playersApi } from "../../api/players";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
@@ -200,7 +201,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
           <h4>Customizations</h4>
           <p>Grant eligible sets or individual cosmetics. Grant All Sets skips view-only entries.</p>
         </div>
-        <button disabled={!dbPlayerId || loading || Boolean(busyKey) || !canGrantSet(grantableRows)} onClick={() => void grant({ groupId: "all", label: "all customization sets" })}>Grant All Sets</button>
+        <PermissionGate action="players:grant"><button disabled={!dbPlayerId || loading || Boolean(busyKey) || !canGrantSet(grantableRows)} onClick={() => void grant({ groupId: "all", label: "all customization sets" })}>Grant All Sets</button></PermissionGate>
       </div>
       <p className="playerAdmin_note">
         <span>Halloween 2026 cosmetics unlock directly while the player is offline. Other grants use tokens. Delivery cannot grant or verify DLC or account entitlements.</span>{" "}
@@ -237,7 +238,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
               {requirement && <span>{requirement}</span>}
             </button>
             {group.readOnly ? <span className="playerAdmin_note">View Only</span> :
-              <button disabled={!dbPlayerId || Boolean(busyKey) || !canGrantSet(groupRows)} onClick={() => void grant({ groupId: group.id, label: group.name })}>{busyKey === `group:${group.id}` ? "Granting..." : "Grant Set"}</button>}
+              <PermissionGate action="players:grant"><button disabled={!dbPlayerId || Boolean(busyKey) || !canGrantSet(groupRows)} onClick={() => void grant({ groupId: group.id, label: group.name })}>{busyKey === `group:${group.id}` ? "Granting..." : "Grant Set"}</button></PermissionGate>}
           </article>;
         })}
       </div>
@@ -277,7 +278,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
           if (row.readOnly) return <span className="playerAdmin_note">View Only</span>;
           const disabled = !dbPlayerId || loading || row.status !== "Available" || Boolean(busyKey);
           const label = busyKey === `item:${row.itemId}` ? "Granting..." : row.status === "Available" ? "Grant" : row.status === "Pending" ? "Pending" : row.status === "Unlocked" ? "Unlocked" : "Delivered";
-          return <button className="playerAdmin_stateActionButton" disabled={disabled} onClick={() => void grant({ itemId: row.itemId, label: row.name })}>{label}</button>;
+          return <PermissionGate action="players:grant"><button className="playerAdmin_stateActionButton" disabled={disabled} onClick={() => void grant({ itemId: row.itemId, label: row.name })}>{label}</button></PermissionGate>;
         }}
       />}
     </section>

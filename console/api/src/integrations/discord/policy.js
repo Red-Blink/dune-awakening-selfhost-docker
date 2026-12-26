@@ -1,4 +1,4 @@
-export const DISCORD_ROLE_TIERS = ["public", "observer", "moderator", "admin", "owner"];
+export const DISCORD_ROLE_TIERS = ["public", "player", "moderator", "admin", "owner"];
 
 export const DISCORD_CAPABILITIES = Object.freeze({
   STATUS_READ: "status:read",
@@ -19,6 +19,9 @@ export const DISCORD_CAPABILITIES = Object.freeze({
   OPS_SOC_READ: "ops:soc:read",
   OPS_PROMETHEUS_READ: "ops:prometheus:read",
   PLAYER_LINK_WRITE: "player-link:write",
+  // Read another player's inventory, storage or items by name or id. The only
+  // cross-player read; Admin and above.
+  PLAYERS_LOOKUP: "players:lookup",
   BROADCAST_SEND: "broadcast:send"
 });
 
@@ -33,10 +36,18 @@ export const EXPERIMENTAL_READ_ONLY_CAPABILITIES = Object.freeze(
 
 const CAPABILITY_BY_TIER = Object.freeze({
   public: new Set([DISCORD_CAPABILITIES.STATUS_READ]),
-  observer: new Set([
+  // Renamed from "observer" -- terminology consistency with the console's own
+  // session tier naming. A Player links their own character and reads their
+  // own inventory and storage (as the bot's documentation says); the routes
+  // always resolve "own" from the caller's link, never from a request field.
+  // players:lookup, the read of anyone else's data, is Admin and above.
+  player: new Set([
     DISCORD_CAPABILITIES.STATUS_READ,
     DISCORD_CAPABILITIES.READINESS_READ,
-    DISCORD_CAPABILITIES.SERVICES_READ
+    DISCORD_CAPABILITIES.SERVICES_READ,
+    DISCORD_CAPABILITIES.INVENTORY_READ,
+    DISCORD_CAPABILITIES.STORAGE_READ,
+    DISCORD_CAPABILITIES.PLAYER_LINK_WRITE
   ]),
   moderator: new Set([
     DISCORD_CAPABILITIES.STATUS_READ,
@@ -56,7 +67,7 @@ const CAPABILITY_BY_TIER = Object.freeze({
 
 export function normalizeRoleMapping(value = {}) {
   return {
-    observerRoleIds: normalizeStringList(value.observerRoleIds),
+    playerRoleIds: normalizeStringList(value.playerRoleIds),
     moderatorRoleIds: normalizeStringList(value.moderatorRoleIds),
     adminRoleIds: normalizeStringList(value.adminRoleIds),
     ownerRoleIds: normalizeStringList(value.ownerRoleIds)
@@ -83,7 +94,7 @@ export function discordActorTier(actor, mapping) {
   if (normalized.ownerRoleIds.some((roleId) => roleIds.has(roleId))) return "owner";
   if (normalized.adminRoleIds.some((roleId) => roleIds.has(roleId))) return "admin";
   if (normalized.moderatorRoleIds.some((roleId) => roleIds.has(roleId))) return "moderator";
-  if (normalized.observerRoleIds.some((roleId) => roleIds.has(roleId))) return "observer";
+  if (normalized.playerRoleIds.some((roleId) => roleIds.has(roleId))) return "player";
   return "public";
 }
 

@@ -1450,9 +1450,21 @@ rebuild_web_console_now() {
   # Missing/Failed snapshot, and retain it until the next manual refresh.
   reconcile_coriolis_coordinator_after_deploy
   self_update_running restarting 94 "Restarting the updated web console."
+  # A leftover rollback copy of the Console must not take the web port from the
+  # new build (#1790): stop it first, then confirm which build answers.
+  # shellcheck source=runtime/scripts/lib/console-leftovers.sh
+  . runtime/scripts/lib/console-leftovers.sh
+  local verify_port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}" verify_known=1
+  [ -n "$verify_port" ] || verify_port="$(read_env_file_value ADMIN_BIND_PORT || true)"
+  [ -n "$verify_port" ] || { verify_port=8088; verify_known=0; }
+  console_quiesce_leftovers "$service" "$verify_port" "$web_compose_project" || return 1
   docker rm -f "$service" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$web_compose_project" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT_DIR" docker compose -f docker-compose.web.yml up -d --force-recreate "$service"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
+  # The image was just rebuilt, so the answer must confirm the build (rebuilt flag 1): a
+  # mismatch or an answer without a match fails the update only when the port is known; on
+  # the 8088 guess a foreign listener must not fail a good update (it only warns).
+  console_finish_verify "$service" "$verify_port" "$verify_known" "" 1
 }
 
 reconcile_coriolis_coordinator_after_deploy() {
@@ -1761,6 +1773,21 @@ case "$cmd" in
     ensure_self_update_preflight
     install_qa_commit "$tag"
     install_cli_command_after_update
+    # #1341 (Layer 3 review): this call was present in the install|apply
+    # branch above (Finding 1, CRITICAL) but missing here. A real operator
+    # upgrading via install|apply from a release that predates this
+    # migration runs the OLD, already-running script, which never migrates
+    # DISCORD_OBSERVER_ROLE_IDS -- install-qa's own script invocation is
+    # always fresh (it is downloaded/checked out, then run directly, never
+    # an already-running process), so an operator testing a QA build gets
+    # no belt-and-braces migration either, unlike install|apply's eventual
+    # second call once a release that HAS this fix is installed. Calling it
+    # here too closes that gap for the QA path.
+    # Only a script that defines the migration runs it; calling an undefined
+    # function would stop the install here under `set -e`.
+    if declare -F migrate_discord_role_ids_env >/dev/null; then
+      migrate_discord_role_ids_env
+    fi
     refresh_shutdown_protection_after_update
     rebuild_web_console_after_update
     self_update_finish_success

@@ -1,45 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { createAuth } from "../src/auth.js";
+import { startDiscordConsole } from "../test-support/discordConsole.js";
 import { createZipArchive } from "../src/services/zipArchive.js";
 
 test("addon testing requires an admin session, protects preview assets and confines bridge access", { timeout: 30000 }, async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "dune-addon-testing-http-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const password = "Fixture-Addon-Password-123";
-  const sessionSecret = "test-session-secret-used-only-in-this-fixture";
-  await mkdir(join(root, "runtime/secrets"), { recursive: true });
-  await writeFile(join(root, "runtime/secrets/admin-web-session-secret.txt"), sessionSecret);
-  const auth = createAuth({
-    sessionSecret, adminPassword: password, adminPasswordEnvManaged: true,
-    sessionStoreFile: join(root, "runtime/generated/sessions.json")
-  });
-  const moderator = auth.makeSession({ tier: "moderator" });
-  const admin = auth.makeSession({ tier: "admin" });
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: resolve(import.meta.dirname, ".."), stdio: ["ignore", "pipe", "pipe"],
-    env: {
-      PATH: process.env.PATH, NODE_ENV: "test", DUNE_DOCKER_DIR: root, ADMIN_PASSWORD: password,
-      ADMIN_MOCK_MODE: "1", ADMIN_AUTH_DISABLED: "0", ADMIN_AUTO_START_STACK_ON_BOOT: "0",
-      ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: "0", DUNE_DB_PORT: "1"
-    }
-  });
-  child.stderr.resume();
-  const exited = once(child, "exit");
+  // Sessions of a chosen tier come from the stand-in Discord sign-in: a console start ends
+  // every stored session (#1787), so they can no longer be written into the store beforehand.
+  const consoleUnderTest = await startDiscordConsole({ env: {
+    NODE_ENV: "test", ADMIN_MOCK_MODE: "1", ADMIN_AUTH_DISABLED: "0", ADMIN_AUTO_START_STACK_ON_BOOT: "0", DUNE_DB_PORT: "1",
+    DISCORD_SESSION_REVALIDATE_SECONDS: "3600"
+  } });
   try {
-    let base;
-    for await (const output of child.stdout.iterator({ destroyOnReturn: false })) {
-      base = String(output).match(/API listening on (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
-      if (base) break;
-    }
-    child.stdout.resume();
-    assert.ok(base);
-    const headers = (session) => ({ cookie: `asc_session=${session.cookie}`, "x-csrf-token": session.csrf });
+    const base = consoleUnderTest.base;
+    consoleUnderTest.discord.tier = "moderator";
+    const moderator = await consoleUnderTest.signIn();
+    consoleUnderTest.discord.tier = "admin";
+    consoleUnderTest.discord.userId = "222222222222222202";
+    const admin = await consoleUnderTest.signIn();
+    const headers = (session) => ({ cookie: session.cookie, "x-csrf-token": session.csrf });
     const endpoint = "/api/addons/testing";
     function post(path, payload, session = admin) {
       return fetch(`${base}${path}`, {
@@ -81,14 +59,16 @@ test("addon testing requires an admin session, protects preview assets and confi
     assert.equal(module.status, 200);
     assert.equal(module.headers.get("access-control-allow-origin"), "null");
 
-    assert.equal((await post(bridge, { action: "rewards.deliver" })).status, 403);
+    // Only the listed read and storage actions run against a test build; everything that reaches the installed addon is refused.
+    for (const action of ["rewards.deliver", "rewards.status", "players.message.send", "admin.items.grant", "database.query", "database.execute", "scheduler.schedule.get", "scheduler.run"]) {
+      assert.equal((await post(bridge, { action })).status, 403, action);
+    }
     assert.equal((await post(bridge, { action: "addon.storage.put", key: "probe", value: "Test build only" })).status, 200);
     const result = await post(bridge, { action: "addon.storage.get", key: "probe" }).then((response) => response.json());
     assert.equal(result.result.value, "Test build only");
     assert.equal((await post("/api/auth/logout", {})).status, 200);
     assert.equal((await fetch(base + src)).status, 404);
   } finally {
-    child.kill();
-    await exited;
+    await consoleUnderTest.stop();
   }
 });

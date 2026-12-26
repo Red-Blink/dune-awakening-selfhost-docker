@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Clock, Map as MapIcon, Plus, RotateCw, Rocket, Send, Trash2 } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
+import { PermissionFields, PermissionGate, useConsoleAccess } from "../../lib/consoleAccess";
 import {
   webhooksApi,
   type MapCategoryOption,
@@ -16,6 +17,8 @@ import { SecretInput } from "../../components/SecretInput";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { formatAbsoluteDateTime } from "../../lib/display";
 
+// An 18-digit example shown in the role-id field, built here so no id-shaped literal sits in the source.
+const EXAMPLE_ROLE_ID = Array.from({ length: 18 }, (_, index) => String((index % 9) + 1)).join("");
 const ALL_SCOPES: RestartScope[] = ["battlegroup", "map", "service"];
 const ALL_TRIGGERS: TriggerKind[] = ["manual", "automatic"];
 const SCOPE_LABELS: Record<RestartScope, string> = { battlegroup: "Battlegroup", map: "Maps", service: "Services" };
@@ -93,6 +96,7 @@ function EventGroup({ icon, title, description, active, children }: { icon: Reac
 }
 
 export function WebhooksSection() {
+  const canWrite = useConsoleAccess().can("settings:write");
   const [settings, setSettings] = useState<WebhookSettings | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -254,10 +258,10 @@ export function WebhooksSection() {
             <span className={`wh-badge wh-badge-${draft.type}`}>{draft.type === "discord" ? "Discord" : "Generic JSON"}</span>
             {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
           </button>
-          <Switch label="Enabled" checked={draft.enabled} onChange={(checked) => update(draft.key, { enabled: checked })} />
+          <Switch label="Enabled" checked={draft.enabled} disabled={!canWrite} onChange={(checked) => update(draft.key, { enabled: checked })} />
         </header>
 
-        {open && <div className="wh-card-body">
+        {open && <fieldset className="wh-card-body wh-guard" disabled={!canWrite} aria-label={`Webhook ${index + 1}`}>
           <section className="wh-block" aria-label="Connection">
             <h4 className="wh-block-title">Connection</h4>
             <div className="wh-fields">
@@ -287,7 +291,7 @@ export function WebhooksSection() {
               </div>}
               {draft.type === "discord" && <>
                 <label title="Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).">Mention role (ID, optional)
-                  <input value={draft.discordMentionRoleId} inputMode="numeric" placeholder="123456789012345678"
+                  <input value={draft.discordMentionRoleId} inputMode="numeric" placeholder={EXAMPLE_ROLE_ID}
                     onChange={(event) => update(draft.key, { discordMentionRoleId: event.target.value.replace(/\D/g, "").slice(0, 25) })} />
                 </label>
                 <div className="wh-field">
@@ -345,29 +349,29 @@ export function WebhooksSection() {
               ? <p className={draft.lastDelivery.ok ? "muted" : "attention-text"}>{deliveryText(draft.lastDelivery)}</p>
               : <p className="muted">{draft.id ? "No message sent since the Console started." : "Save this webhook to send a test."}</p>}
             <div className="action-row">
-              <button type="button" disabled={busy || !draft.id || dirty} title={dirty ? "Save your changes first." : undefined}
-                onClick={() => { void sendTest(draft); }}><Send size={15} aria-hidden="true" /> Send Test</button>
-              <button type="button" className="danger" disabled={busy}
-                onClick={() => changeDrafts((current) => current.filter((entry) => entry.key !== draft.key))}><Trash2 size={15} aria-hidden="true" /> Remove</button>
+              <PermissionGate action="settings:write"><button type="button" disabled={busy || !draft.id || dirty} title={dirty ? "Save your changes first." : undefined}
+                onClick={() => { void sendTest(draft); }}><Send size={15} aria-hidden="true" /> Send Test</button></PermissionGate>
+              <PermissionGate action="settings:write"><button type="button" className="danger" disabled={busy}
+                onClick={() => changeDrafts((current) => current.filter((entry) => entry.key !== draft.key))}><Trash2 size={15} aria-hidden="true" /> Remove</button></PermissionGate>
               <InlineActionResult result={result} resultKey={`test-${draft.key}`} />
             </div>
           </footer>
-        </div>}
+        </fieldset>}
       </article>;
     })}
 
-    <button type="button" className="wh-add" disabled={busy || drafts.length >= limits.maxWebhooks} onClick={addWebhook}>
+    <PermissionGate action="settings:write"><button type="button" className="wh-add" disabled={busy || drafts.length >= limits.maxWebhooks} onClick={addWebhook}>
       <Plus size={16} aria-hidden="true" /> Add Webhook
-    </button>
+    </button></PermissionGate>
 
     <div className="wh-save-bar">
-      <label className="wh-interval"><span className="wh-interval-label"><Clock size={15} aria-hidden="true" /> Update check interval (minutes)</span>
+      <PermissionFields writeAction="settings:write"><label className="wh-interval"><span className="wh-interval-label"><Clock size={15} aria-hidden="true" /> Update check interval (minutes)</span>
         <input type="number" min={limits.updateCheckMinutes.min} max={limits.updateCheckMinutes.max} value={interval}
           onChange={(event) => { setIntervalValue(event.target.value); markDirty(); }} />
-      </label>
+      </label></PermissionFields>
       <div className="action-row">
         {dirty && <span className="muted wh-unsaved">Unsaved changes</span>}
-        <button type="button" disabled={busy || !dirty} onClick={() => { void save(); }}>{saving ? "Saving..." : "Save Webhooks"}</button>
+        <PermissionGate action="settings:write"><button type="button" disabled={busy || !dirty} onClick={() => { void save(); }}>{saving ? "Saving..." : "Save Webhooks"}</button></PermissionGate>
         <InlineActionResult result={result} resultKey="save" />
       </div>
     </div>

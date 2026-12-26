@@ -43,11 +43,20 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/auth/state` | Get authentication state and CSRF token | None |
-| POST | `/api/auth/login` | Login with password | `password` (string) |
+| GET | `/api/auth/state` | Authentication state, CSRF token and — for a two-factor enrollment or re-setup session — `scope` (`enroll`/`resetup`), so a reloaded page resumes the setup screen instead of the console. Signed out, `config` holds only `appName`, `passwordSignInEnabled` and `discordOAuthConfigured`; the instance id, version, build id and the Discord disabled and pending-restart detail are returned to a signed-in session only | None |
+| POST | `/api/auth/login` | Login with password; also carries the second factor when one is enrolled | `password` (string), optionally `totpCode` or `recoveryCode` |
 | POST | `/api/auth/logout` | Logout current session | None |
-| GET | `/api/health` | Health check | None |
-| GET | `/api/setup/state` | Get setup completion state | None |
+| GET | `/api/auth/me` | The signed-in principal — `user{id,username,tier,guildId}`, `scope`, `allowedActions` (what the policy engine will allow this session) — plus second-factor state (`secondFactorEnrolled`, `secondFactorUnavailable`) and, for a session that may read settings, `consoleRestartPending` | None |
+| POST | `/api/auth/2fa/setup` | Begin TOTP enrollment; returns secret, otpauth URI and QR | None (enrollment-scope session) |
+| POST | `/api/auth/2fa/confirm` | Confirm enrollment; returns the one-time recovery codes | `code` (string) |
+| POST | `/api/auth/2fa/enable` | Owner-initiated start of two-factor setup. Proves the current password, then replaces the session with a short-lived enrollment-scope session (new CSRF token returned as `csrfToken`, `enrollmentRequired: true`) that continues through `/api/auth/2fa/setup` and `/api/auth/2fa/confirm`. 400 when two-factor is unavailable or authentication is disabled; 409 when a second factor is already enabled | `currentPassword` (string). Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/disable` | Turn two-factor off: removes the stored second factor. Every other password session is signed out (`sessionsRevoked` in the response). Returns `{ ok: true, sessionsRevoked }` | `currentPassword`, `totpCode`. Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/cancel` | Abandon an in-progress setup started with `/api/auth/2fa/enable` and return to the signed-in session that started it (new `csrfToken`). 409 if the setup changed in the meantime | None (enrollment-scope session and its CSRF token) |
+| POST | `/api/auth/2fa/recovery-codes/regenerate` | Issue a fresh recovery-code set, invalidating the old one | `currentPassword`, `totpCode` |
+| GET | `/api/auth/discord/start` | Begin Discord sign-in (302 to Discord; sets the PKCE state cookie). With `?setup=1` (owner session required — the admin password comes first) the round-trip is *setup mode*: the callback captures identity + guild list for the wizard and mints no session | `setup` (query, optional) |
+| GET | `/api/auth/discord/callback` | Discord redirects here; resolves the tier — the home server's owner is Owner, else the highest mapped role (or the owner allowlist when bootstrap is on); with a bot handoff configured the handoff is authoritative — applies the Discord-2FA gate, and sets the session cookie. Failures render an HTML page with a link back to sign-in and set no cookie | `code`, `state` (query) |
+| GET | `/api/health` | Health check. Returns `{ok, app}` and never a version or build id. With `?build=<id>` it adds `match` (boolean): whether the answering process serves that build id (the value `dune console restart` and `reload` read from the container they just started). A build older than this change ignores the query and returns no `match`. One address gets 120 comparisons a minute; past that the answer is the plain `{ok, app}`. The restart script's own check sends `x-dune-restart-check: 1` from the host (a strict loopback peer, 127.0.0.1 or ::1, with no forwarding header; a LAN or container-network peer shares the per-address bucket) and has a bucket of its own, so a flood behind an undeclared local proxy cannot starve it | `build` (query, optional) |
+| GET | `/api/setup/state` | Get setup completion state. The saved Discord sign-in settings are included only for callers with `settings:read` | None |
 | POST | `/api/setup/preflight` | Run preflight checks | None |
 | POST | `/api/setup/write-config` | Write setup config | `SERVER_IP?`, `SERVER_IP_MODE?`, `SERVER_TITLE?`, `SERVER_REGION?`, `HOST_DATACENTER_ID?` (letters, digits, dots and hyphens, max 253; 400 if invalid), `SERVER_PROVIDER?`, `STEAM_APP_ID?`, `BATTLEGROUP_ID?`. Other keys are ignored |
 | POST | `/api/setup/save-token` | Save Funcom token | `token` (string, at least 20 characters) |
@@ -58,6 +67,11 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/setup/community-stats` | Public numbers from the DuneDocker.app server directory for the setup wizard's welcome step: `{ available, total, counted, online, playersOnline, regions, featured[] (name, region, playersOnline, capacity; top 4 online by players), updatedAt, directoryUrl }`. Fetched server-side (`DUNE_PUBLIC_DIRECTORY_URL`, at most 20 pages of 100), cached 10 minutes; nothing about this host is sent. A failed fetch answers `{ available: false }` (or the last good answer) and is not retried for 2 minutes. Requires `setup:read` | None |
 
 An API key refused by its scopes gets `403` with `{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "<action>"}`. A path with no action gets `403` with `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`. Refusals and rate-limit responses are audited; see [API Keys: Refused requests](api-keys.md#refused-requests).
+
+Refused writes, sign-in blocks and logouts are audited too (`web-admin-audit.jsonl`). A failed sign-in is always `auth.login` with `ok: false` and a `reason` (`bad_password`, `rate_limited`, `totp_*`). A write refused for a missing session, a bad CSRF token, a missing permission or the admin-change limit is `request.refused` with `reason` and `status`. `auth.logout` names the signed-in `principal`. Every row carries `remote` (the connecting address) and, behind a trusted proxy, `client` (the forwarded address); refusal rows are written once per client, reason and minute, with separate budgets so that an attacker with many source addresses cannot hide a signed-in person's refusal: anonymous rows (no session, no known browser) are capped at 60 a minute in all and 5 a minute per address (an IPv6 /64 counts as one address), and identified rows (a valid session or known browser) at 60 a minute in all and 10 a minute per principal; a repeat row carries `suppressed` (how many were held back since the previous row), and a `request.refused.suppressed` row once a minute says how many more were held back by a cap, split into `identified` and `anonymous`. A refusal row stores the request path only, never the query string. Rows never hold a code, password or token.
+
+**Changed action name:** a failed sign-in used to be `auth.login-failed`; it is now `auth.login` with `ok: false` and `reason: bad_password`. External alert or fail2ban rules that match `auth.login-failed` must match `auth.login` rows with `ok: false` instead.
+
 
 ---
 
@@ -82,10 +96,10 @@ An API key refused by its scopes gets `403` with `{"error": "This API key is not
 | POST | `/api/server/restart` | Restart all services | None |
 | POST | `/api/server/restart-service` | Restart specific service | `service` (`postgres`, `rmq-admin`, `rmq-game`, `text-router`/`tr`, `director`/`bgd`, `gateway`/`sgw`, `survival`, `survival-1`, `overmap`, `orchestrator`, `autoscaler`, `coriolis`, or a `dune-server-<name>` container name; 400 otherwise) |
 | POST | `/api/server/title` | Set server title | `title` (1-80 characters, no line breaks) |
-| GET | `/api/server/local-ips` | List active LAN and VPN IPv4 choices and saved selection. Requires `server:write-config`. | Returns `selected` (`auto` or IPv4) and `addresses` with `address` and `interface` |
-| GET | `/api/server/private-network` | Read Tailscale state, game ports, saved address and game bindings. A managed identity can include an opaque `removalProof` and a `serverToken` availability flag. | Authenticated owner session with `server:write-config` only. No Console API keys. |
-| POST | `/api/server/private-network` | Manage the optional Tailscale container. Owner and CSRF checks apply. | `action` accepts `install`, `start`, `connect`, `disconnect`, `remove` or `remove-device`. Local `remove` returns `removedIp` (last observed IP or null) in that response only. On HTTP finish manually in Tailscale. HTTPS-only `remove-device` takes the current `removalProof` and either `apiToken` or `useServerToken: true`. The server derives the device ID. Only `connect` can return a private login link. Never store or log request or response bodies. See [Private Network](private-network.md). |
-| POST | `/api/server/config` | Set server config | `title?` (as `/api/server/title`), `mode?` (`public` \| `local`). At least one is required. With `mode: "local"`, `localIp` accepts `"auto"` (default) or an assigned address from the list above. A title-only save preserves the selection. |
+| GET | `/api/server/local-ips` | List active LAN and VPN IPv4 choices and saved selection. Requires `server:write-credentials` (owner only; no API keys). | Returns `selected` (`auto` or IPv4) and `addresses` with `address` and `interface` |
+| GET | `/api/server/private-network` | Read Tailscale state, game ports, saved address and game bindings. A managed identity can include an opaque `removalProof` and a `serverToken` availability flag. | Authenticated owner session with `server:write-credentials` only. No Console API keys. |
+| POST | `/api/server/private-network` | Manage the optional Tailscale container. Owner and CSRF checks apply. | `action` accepts `install`, `start`, `connect`, `disconnect`, `remove` or `remove-device`. Local `remove` returns `removedIp` (last observed IP or null) in that response only. On HTTP finish manually in Tailscale. HTTPS-only `remove-device` takes the current `removalProof` and either `apiToken` or `useServerToken: true`. The server derives the device ID. Only `connect` can return a private login link. Never store or log request or response bodies; the audit log records the action only. See [Private Network](private-network.md). |
+| POST | `/api/server/config` | Set server config | `title?` (as `/api/server/title`), `mode?` (`public` \| `local`). At least one is required. With `mode: "local"`, `localIp` accepts `"auto"` (default) or an assigned address from the list above. A title-only save preserves the selection. Sending `localIp` also requires `server:write-credentials`. |
 | POST | `/api/server/funcom-token` | Save Funcom token and restart all services (returns 202 with a task) | `token` (string, at least 20 characters) |
 | GET | `/api/server/funcom-token/check` | Check Funcom token validity | `since?` (query: log window such as `10m` or `2h`, or an ISO-8601 UTC timestamp; default `5m`, also used for invalid values) |
 | GET | `/api/server/restart-schedule` | Get restart schedule status | None |
@@ -1153,6 +1167,11 @@ to the combined marker response and the dedicated player, base, storage, spice,
 and POI responses, so announcement tools and bots do not need to duplicate the
 coordinate conversion.
 
+The routes need `maps:read`, except `teleport-player`, which needs `maps:teleport`. The four
+single-layer routes need a second permission as well: `players` also needs `players:read`,
+`bases` needs `bases:read`, `storage` needs `storage:read`, and `services` needs `server:read`.
+`markers`, `overlays` and `capabilities` leave out any of those layers the caller cannot read.
+
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/map/capabilities` | Get map feature capabilities | None |
@@ -1218,8 +1237,9 @@ only` transaction, and Postgres refuses the write whatever the classifier
 concluded. The transaction is the guarantee; the action decides which path is
 taken and whether a backup is made.
 
-The default `admin` policy grants `database:query` and denies `database:execute`;
-`owner` holds both. Use `/api/database/export` for read-only result export.
+`database:query` and `database:execute` are owner-only; the default `admin`
+policy keeps the table routes (`database:read`). Use `/api/database/export` for
+read-only result export.
 
 A body with nothing to execute — empty, whitespace, `;`, or entirely
 commented-out SQL — returns `400` first. Such input does not start with a read
@@ -1446,8 +1466,16 @@ Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword` |
+| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword`, plus `totpCode` when a second factor is enrolled |
+| POST | `/api/setup/write-oauth-config` | Save Discord OAuth settings incl. role→tier mapping and the 2FA-required tiers | `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_REDIRECT_URI`, `DISCORD_HOME_GUILD_ID`, `DISCORD_OAUTH_OWNER_ALLOWLIST`, `DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP`, `DISCORD_CONSOLE_{ADMIN,MODERATOR,PLAYER}_ROLE_IDS`, `DISCORD_OAUTH_REQUIRE_MFA_TIERS` (tier list; empty means the default `owner,admin`, `none` turns the check off) |
+| POST | `/api/setup/discord-finalize` | Complete the guided setup from an owner session (owner session is the authorization; no password): a server the captured identity **owns**, and the role mapping; writes the config and reports `restartRequired`; returns 400 `operator_mfa_missing` if the request asks to require Discord 2FA while the captured account has 2FA off (self-lockout guard) | `guildId`, `adminRoleIds`, `moderatorRoleIds`, `playerRoleIds`, `requireMfa` |
+| POST | `/api/setup/discord-restart` | Owner-only: rebuild and restart the console container (via the docker socket) so a just-saved Discord config takes effect. Instead of a session it also accepts the one-time `x-console-restart-token` header that the disable, enable and forget routes return, only to a session that holds `settings:write` (the same action that guards the route; any other actor's change leaves no token). The token is valid once, for 15 minutes, for this restart only, and a newer one replaces it; it is checked before the session because a disable ends the Discord session that made the change. A token that is wrong, spent or expired does not end the request: when the caller also has a session with `settings:write` the request goes on as a session request (CSRF applies), otherwise it is refused with 403. Wrong tokens from a caller with no usable session are rate limited per address (429 after 10 failures a minute) and audited at most once per window; a valid token, and a signed-in owner whose request carries a stale token, are never held back by that limit. A valid token is spent only when a restart really starts: when one is already in progress (202) or the Console cannot restart itself (409) it stays valid for a retry. The token lives in the browser page's memory only: after a page reload it is gone, and a session that was ended by the change (a Discord session after Disable) has no way to ask, so run `dune console restart` on the server. A restart that is already in progress answers 202 with a message saying so; a Console that cannot be restarted from here (no compose project) answers 409 naming `dune console restart`. The audit row for a token restart records who the token was issued to (`issuedTo`), never the token | None |
+| GET | `/api/setup/discord-identity` | The identity captured by this owner session's setup-mode round-trip and the servers it **owns** (only owned servers are kept; every entry has `owner: true`); 404 until a round-trip has happened | None |
+| POST | `/api/setup/save-oauth-secret` | Store the Discord client secret at `runtime/secrets/discord-oauth-client-secret.txt` (0600); refuses with 400 if `DISCORD_OAUTH_CLIENT_SECRET` is set as an inline env var, since that value always takes precedence over the file | `secret`, `overwrite` |
 | POST | `/api/settings/web-port` | Change web console port | `port` (number 1-65535) |
+| GET | `/api/settings/iam/policies` | The active IAM policy store plus the action catalog the Access Control editor renders: `policies`, `actions` (route keys), `actionMap` (route → action), `allActions`, `namespaces` (`settings:read`, owner-only by default) | None |
+| PUT | `/api/settings/iam/policy` | Validate and atomically replace the whole tier-keyed policy store (`runtime/generated/iam-policies.json`); refuses an action pattern outside `[a-z0-9:*-]` by name and any store that removes the owner's `settings:write` (`settings:write`) | `{ owner, admin, moderator, player }` documents |
+| POST | `/api/settings/iam/policy/test` | Evaluate one action for one tier against the active store without changing it | `action`, `tier` |
 | POST | `/api/settings` | Write config | Config object |
 | GET | `/api/settings` | Get setup state | None |
 | GET | `/api/public-directory/status` | Get public directory status | None |
@@ -1464,6 +1492,11 @@ Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../
 | GET | `/api/settings/realtime-agent` | Optional position-agent status (`available`, `installed`, `running`, `state`, `reachable`, `reason`, `busy`). Requires `settings:read`; unavailable to API keys | None |
 | POST | `/api/settings/realtime-agent` | Build/start or remove the optional position agent. Requires `settings:write`; unavailable to API keys and addons. Setup grants host process access; see [realtime.md](realtime.md). Returns 409 while another change runs and 502 if setup/removal fails | `enabled` (boolean), `confirmed: true` when enabling |
 | POST | `/api/settings/console-access/confirm` | Confirm a pending `ADMIN_ALLOWED_IPS` review. 409 if the list would block the caller or the review is stale | `confirmed: true`, `fingerprint` |
+| POST | `/api/settings/discord-oauth/disable` | Turn Discord sign-in off. Requires `settings:disable-discord-oauth` (owner-only by default); audited. Takes effect in the running process at once and ends every Discord session; the `.env` change needs a restart. Returns `{ ok, restartRequired, restartToken }` and marks the restart pending (`consoleRestartPending` on `GET /api/auth/me` for sessions that may read settings, until the console restarts); 400 when Discord sign-in is not configured, the body is not a JSON object, or the password or second-factor proof is wrong; 429 when the shared credential-proof limiter trips | `currentPassword`, plus `totpCode` when a second factor is enrolled |
+| POST | `/api/settings/discord-oauth/enable` | Turn Discord sign-in back on after a disable. Requires `settings:enable-discord-oauth`; audited; no password proof, since it only restores an existing sign-in option. Returns `{ ok, restartRequired, restartToken }` and marks the restart pending (`consoleRestartPending` on `GET /api/auth/me` for sessions that may read settings, until the console restarts); 400 when Discord sign-in is not disabled, or when the configuration was forgotten in this process and must be set up again | None |
+| POST | `/api/settings/discord-oauth/forget` | Clear the whole Discord sign-in configuration: the client, guild and role-mapping settings in `.env` and the stored client secret. Requires `settings:forget-discord-oauth`; audited, with the cleared non-secret values recorded so a mistaken forget can be recovered. Ends every Discord session at once. Returns `{ ok, restartRequired, restartToken }` and marks the restart pending (`consoleRestartPending` on `GET /api/auth/me` for sessions that may read settings, until the console restarts); 400 when nothing is configured, when `DISCORD_OAUTH_CLIENT_SECRET` is set as an environment variable (remove it first), or on a wrong proof; 500 if the secret file cannot be deleted after the settings were cleared | `currentPassword`, plus `totpCode` when a second factor is enrolled |
+| GET | `/api/settings/console-https` | Status of the optional HTTPS connection to the Console: `providers` (detected connectors), `provider`, `enabled`, `busy`, `phase`, `target`, `ngrokTokenSaved`, `running`, `url`, `approvalUrl`, `verified`, `error`. Console owner browser session only: any other tier, and any API key, gets 403 whatever the IAM policy says. Requires `settings:read` | None |
+| POST | `/api/settings/console-https` | Start, stop or re-detect the HTTPS connection. Same owner-only rule as the GET (403 otherwise); also requires `settings:write`. `start` returns 202 `{ accepted }` and is audited; 400 for an unknown provider, a missing confirmation or a bad ngrok token; `stop` returns `{ ok }` and is audited; `detect` returns `{ providers }`; any other `action` returns 400 | `action` (`start`\|`stop`\|`detect`); for `start`: `provider` (`cloudflare`\|`tailscale`\|`ngrok`), `confirmed: true`, `token?` (ngrok authtoken, needed unless one is saved) |
 
 ---
 
@@ -1545,7 +1578,7 @@ Requests authenticated by a key return `401` when the credential is invalid, dis
 
 All Discord adapter endpoints require the adapter bearer token (`DUNE_DISCORD_ADAPTER_TOKEN`). The adapter is disabled by default (404 `adapter_disabled`); enable with `DUNE_DISCORD_ADAPTER_ENABLED=true`.
 
-Only `health`, `catalog`, `version` and `backups/list` are `GET`, and they need the bearer token alone. Every other route is `POST` with an `actor` object in the JSON body (`guildId`, `channelId`, `userId`, `username`, `roleIds`, optional `interactionId` and `commandName`). The actor's role tier decides which capability the route may use. The Capability column lists the capability each route checks. Discord role tiers map to capabilities in `integrations/discord/policy.js`.
+Only `health`, `catalog` and `version` are `GET`, and they need the bearer token alone. `backups/list` is `POST` and needs an actor with `backups:read` (a `GET` answers 403 `actor_required`). Every other route is `POST` with an `actor` object in the JSON body (`guildId`, `channelId`, `userId`, `username`, `roleIds`, optional `interactionId` and `commandName`). The actor's role tier decides which capability the route may use. The Capability column lists the capability each route checks. Discord role tiers map to capabilities in `integrations/discord/policy.js`.
 
 See [../integrations/discord-integration/README.md](../integrations/discord-integration/README.md) for setup and configuration, or [../integrations/discord-control-bot/api-adapter-contract.md](../integrations/discord-control-bot/api-adapter-contract.md) for the full adapter contract.
 
@@ -1585,7 +1618,7 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 |--------|-------|-------------|-----------|
 | POST | `/api/integrations/discord/map-state` | Map list | `maps:read` |
 | POST | `/api/integrations/discord/maintenance` | Runs the readiness check (it does not change maintenance mode) | `readiness:read` |
-| GET | `/api/integrations/discord/backups/list` | Backup list (metadata only, at most 100 rows) | None (bearer token only) |
+| POST | `/api/integrations/discord/backups/list` | Backup list (metadata only, at most 100 rows) | `backups:read` (Moderator and above) |
 | POST | `/api/integrations/discord/broadcast` | Send an in-game broadcast (`message`, truncated to 200 characters). 403 `writes_disabled` unless `DUNE_DISCORD_WRITES_ENABLED` is true; the stock `docker-compose.web.yml` does not forward that variable | `broadcast:send` |
 | POST | `/api/integrations/discord/announcements` | Read the player-announcement settings | `maps:read` |
 
@@ -1593,14 +1626,16 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 
 | Method | Route | Description | Capability |
 |--------|-------|-------------|------------|
-| POST | `/api/integrations/discord/players/link` | Link Discord to player | `player-link:write` |
-| POST | `/api/integrations/discord/players/link/verify` | Verify player link | `player-link:write` |
+| POST | `/api/integrations/discord/players/link` | Link Discord to player. Limited per user and per user and character, never per character across users (429 `link_rate_limited` for the caller's own limit); every other outcome returns the same `pending` reply | `player-link:write` |
+| POST | `/api/integrations/discord/players/link/verify` | Verify player link. After 5 wrong codes in 10 minutes a user gets 429 `verify_rate_limited` until the window passes (held in memory: a restart clears it; the code is 30 bits and lives 5 minutes); a correct code does not count | `player-link:write` |
 | POST | `/api/integrations/discord/players/unlink` | Unlink Discord from player | `player-link:write` |
 | POST | `/api/integrations/discord/players/me` | Get the linked player | `inventory:read` |
 | POST | `/api/integrations/discord/players/inventory` | Get the linked player's inventory | `inventory:read` |
 | POST | `/api/integrations/discord/players/storage` | Get the linked player's storage | `storage:read` |
 | POST | `/api/integrations/discord/players/find` | Search items across the linked player's holdings | `inventory:read` |
 | POST | `/api/integrations/discord/players/inventory-search` | Search inventory | `inventory:read` |
+
+The `player` field on `inventory`, `storage`, `find` and `inventory-search` looks up another player and is Admin-only; any other tier gets 403 `lookup_not_allowed` and the attempt is audited. Everyone else reads their own linked player.
 
 ### Guilds
 
@@ -1668,7 +1703,15 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 - Write SQL (anything that needs `database:execute`) takes a full-database safety backup (origin `destructive-sql`) before it runs. The query response carries no `backupCreated` field.
 
 ### Authentication
-- All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state` require:
+- `/api/auth/2fa/setup`, `/api/auth/2fa/confirm` and `/api/auth/2fa/cancel` are
+  reachable only with the short-lived enrollment-scope session issued by
+  `/api/auth/2fa/enable` (owner-initiated setup) or by `/api/auth/login` after a
+  recovery-code sign-in (re-setup). Besides those three routes that session can
+  reach only `/api/auth/me` and `/api/auth/logout`.
+- `/api/auth/discord/start` and `/api/auth/discord/callback` are public (they *create* the session) and sit behind the login rate limiter.
+- All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state`
+  require either a bearer API key (`Authorization: Bearer …`, no cookie and no
+  CSRF token — see [api-keys.md](api-keys.md)) or:
   - Session cookie: `asc_session`
   - CSRF token header: `x-csrf-token`
 - Obtain CSRF token from `GET /api/auth/state`

@@ -10,9 +10,13 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$fixture/repo/runtime/scripts/lib" "$fixture/bin" "$fixture/state"
-for script in console.sh read-settings.sh start-coriolis-coordinator.sh compose-project.sh host-paths.sh runtime-env.sh memory-swap-common.sh env-file.sh host-file-ownership.sh lib/secrets.sh lib/ports.sh; do
+for script in console.sh read-settings.sh start-coriolis-coordinator.sh compose-project.sh host-paths.sh runtime-env.sh memory-swap-common.sh env-file.sh host-file-ownership.sh lib/secrets.sh lib/ports.sh lib/console-leftovers.sh; do
   cp "$repo_root/runtime/scripts/$script" "$fixture/repo/runtime/scripts/$script"
 done
+# The hosted-bot stack adds this launcher dependency; the base auth PR does not.
+if [ -f "$repo_root/runtime/scripts/lib/console-secrets-env.sh" ]; then
+  cp "$repo_root/runtime/scripts/lib/console-secrets-env.sh" "$fixture/repo/runtime/scripts/lib/console-secrets-env.sh"
+fi
 touch "$fixture/repo/docker-compose.web.yml"
 printf 'DUNE_COMPOSE_PROJECT_NAME=isolation-test\n' > "$fixture/repo/.env"
 export TEST_STATE="$fixture/state"
@@ -26,8 +30,12 @@ cat > "$fixture/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$TEST_STATE/docker.log"
+# The new-build check reads the build id from the started container.
+if [ "$1" = exec ]; then echo "aaaaaaaaaaaaaaaa0000  /app/web-dist/index.html"; exit 0; fi
 case "$1 ${2:-}" in
   "ps --format") cat "$TEST_STATE/running" ;;
+  # The leftover-copy scan lists every container: this fixture has no other Console copy.
+  "ps -a") ;;
   "compose -f")
     case " $* " in
       *" build "*) touch "$TEST_STATE/built" ;;
@@ -58,6 +66,12 @@ case "$1 ${2:-}" in
 esac
 MOCK
 chmod +x "$fixture/bin/docker"
+# The answering-build check asks the Console's health route; the fixture's Console answers with a match.
+cat > "$fixture/bin/curl" <<'MOCK'
+#!/usr/bin/env bash
+printf '{"ok":true,"app":"console","match":true}'
+MOCK
+chmod +x "$fixture/bin/curl"
 export PATH="$fixture/bin:$PATH"
 
 for operation in restart reload; do

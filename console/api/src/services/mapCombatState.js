@@ -187,7 +187,7 @@ export function aggregateMapCombatState(partitionStates) {
  *   partitions: Array<object>
  * }>}
  */
-export async function resolveMapCombatState(config, mapName, partitionRows) {
+export async function resolveMapCombatState(config, mapName, partitionRows, { errorText = (error) => error?.message } = {}) {
   const map = validateMapNameForCombatState(mapName);
   const rows = Array.isArray(partitionRows) ? partitionRows : [];
   const ids = rows.map((row) => String(row.partitionId ?? "").trim()).filter(Boolean);
@@ -256,7 +256,7 @@ export async function resolveMapCombatState(config, mapName, partitionRows) {
       securityZonesEnabled: false,
       restartRequired: false,
       configurationDrift: false,
-      warnings: [`Combat state could not be resolved: ${resolverError?.message || resolverError || "partition result missing"}`],
+      warnings: [`Combat state could not be resolved: ${(resolverError && (errorText(resolverError) || resolverError)) || "partition result missing"}`],
     };
   });
 

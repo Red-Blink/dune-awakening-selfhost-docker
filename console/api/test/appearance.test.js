@@ -14,7 +14,7 @@ import {
   playerAppearance,
   vehicleAppearance
 } from "../src/appearance.js";
-import { actionForRoute } from "../src/actions.js";
+import { actionForRoute, REGEX_ACTIONS_BY_METHOD_PATTERN } from "../src/actions.js";
 import { keyAllows } from "../src/apiKeys.js";
 import { assertClean, keyEndsInId, walkForViolations } from "../test-support/appearanceWalker.js";
 
@@ -155,7 +155,7 @@ test("the base reader: validation first, errors not cached, a zero window turns 
 
 const ID = "12345";
 const LEAVES = [
-  { entity: "players", read: "players:read", verbs: { POST: "players:unclassified", PUT: "players:read", PATCH: "players:unclassified", DELETE: "players:unclassified" } },
+  { entity: "players", read: "players:read", verbs: { POST: "players:unclassified", PUT: "players:unclassified", PATCH: "players:unclassified", DELETE: "players:unclassified" } },
   { entity: "vehicles", read: "vehicles:read", verbs: { POST: "vehicles:read", PUT: "vehicles:mutate", PATCH: "vehicles:read", DELETE: "vehicles:read" } },
   { entity: "bases", read: "bases:read", verbs: { POST: "bases:mutate", PUT: "bases:mutate", PATCH: "bases:read", DELETE: "bases:mutate" } }
 ];
@@ -169,6 +169,15 @@ test("GET on each leaf resolves to exactly the entity's read action; the other v
     // (asserted below and over real HTTP in appearanceRoutes.integration.test.js).
     // If a prefix rule changes this table changes with it, deliberately.
     for (const [verb, action] of Object.entries(leaf.verbs)) assert.equal(actionForRoute(path, verb), action, `${verb} ${path}`);
+  }
+});
+
+test("each leaf has its own GET action entry, not only the generic prefix rule", () => {
+  for (const leaf of LEAVES) {
+    const path = `/api/${leaf.entity}/${ID}/appearance`;
+    const own = REGEX_ACTIONS_BY_METHOD_PATTERN.filter(({ method, pattern }) => method === "GET" && pattern.test(path));
+    assert.equal(own.length, 1, `GET ${path}`);
+    assert.equal(own[0].action, leaf.read);
   }
 });
 
@@ -203,7 +212,7 @@ test("each leaf is dispatched only for GET, before it can reach any other handle
     const line = code.split("\n").find((l) => l.includes(`\\/api\\/${entity}\\/[^/]+\\/appearance$`));
     assert.ok(line, `no dispatch line for ${entity}`);
     assert.match(line, /&& req\.method === "GET"\)/, `${entity} leaf must require GET`);
-    assert.match(line, /return appearanceRoute\(res, path, "/);
+    assert.match(line, /return appearanceRoute\(req, res, path, "/);
   }
   assert.equal((code.match(/\/appearance\$\/\)/g) || []).length, 3, "exactly three appearance dispatch lines");
 });
@@ -227,6 +236,8 @@ test("appearanceRoute: fixed messages, private no-store headers, 503 with retry-
   assert.match(body, /json\(res, 503,[^\n]*"retry-after": "10"/);
   assert.match(body, /runAppearanceGated\(\(\) =>/, "the player and vehicle leaves go through the concurrency gate");
   assert.match(body, /parseEntityId\(raw, /, "the id is checked before the gate");
+  assert.match(body, /kind === "player" && !\(await requireOwnPlayerAccess\(req, res, raw\)\)\) return;/, "a player-tier session reads only its own character, as on the sibling player routes");
+  assert.ok(body.indexOf("requireOwnPlayerAccess") < body.indexOf("parseEntityId"), "the own-character check comes before anything is read");
   assert.match(code, /createBaseAppearanceReader\(\{[^}]*run: runAppearanceGated/, "the base reader takes its gate slot only for a read it has to make");
   assert.match(body, /json\(res, 500, \{ error: "The appearance data could not be read\." \}/);
   assert.doesNotMatch(body, /supported: false/, "a failure must never read as 'unsupported'");

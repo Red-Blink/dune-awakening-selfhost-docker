@@ -74,7 +74,7 @@ Realtime Data is its own namespace, `realtime`, with a single action
   **Players → Read**. Without it, player objects are removed and their position
   updates dropped.
 - `maps:read` does **not** include it, so existing keys gain nothing.
-- Tiers: owner and admin hold `realtime:*`; moderator, player and observer do
+- Tiers: owner and admin hold `realtime:*`; moderator and player do
   not.
 
 The stream re-checks its key every 10 seconds: disabling, expiring or revoking

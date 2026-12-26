@@ -1,5 +1,6 @@
 import { audit } from "../../audit.js";
-import { DISCORD_CAPABILITIES, normalizeDiscordActor, requireDiscordCapability } from "./policy.js";
+import { DISCORD_CAPABILITIES, discordActorTier, normalizeDiscordActor, requireDiscordCapability } from "./policy.js";
+import { scrubValueForTier } from "./infraView.js";
 import { discordAuditEvent, discordBlockedAuditEvent } from "./audit.js";
 import { discordSafeError, sanitizeDiscordPublicStatus, sanitizeDiscordValue } from "./sanitize.js";
 
@@ -99,7 +100,15 @@ export function discordWritesEnabled(config) {
 
 export function discordRoleMappingFromEnv(env = process.env) {
   return {
-    observerRoleIds: csv(env.DISCORD_OBSERVER_ROLE_IDS),
+    // Renamed DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS (matching
+    // the tier rename below). The old name is still read as a fallback when
+    // the new one isn't set, so an operator who already configured it doesn't
+    // silently lose their role mapping on update. This
+    // is a genuinely different env var from DISCORD_CONSOLE_PLAYER_ROLE_IDS
+    // (the separate, independent console sign-in role mapping -- see the
+    // .env.example comment on both) despite the similar name; keep them
+    // straight when editing either.
+    playerRoleIds: csv(env.DISCORD_PLAYER_ROLE_IDS || env.DISCORD_OBSERVER_ROLE_IDS),
     moderatorRoleIds: csv(env.DISCORD_MODERATOR_ROLE_IDS),
     adminRoleIds: csv(env.DISCORD_ADMIN_ROLE_IDS),
     ownerRoleIds: csv(env.DISCORD_OWNER_ROLE_IDS)
@@ -108,7 +117,7 @@ export function discordRoleMappingFromEnv(env = process.env) {
 
 export function discordRolePolicyHealth(mapping = discordRoleMappingFromEnv()) {
   return {
-    observerConfigured: mapping.observerRoleIds.length > 0,
+    playerConfigured: mapping.playerRoleIds.length > 0,
     moderatorConfigured: mapping.moderatorRoleIds.length > 0,
     adminConfigured: mapping.adminRoleIds.length > 0,
     ownerConfigured: mapping.ownerRoleIds.length > 0
@@ -160,7 +169,11 @@ export async function discordAdapterStatus({ config, actorPayload, diagnostic = 
 
   try {
     const rawStatus = typeof statusProvider === "function" ? await statusProvider({ diagnostic }) : {};
-    const result = diagnostic ? sanitizeDiscordValue(rawStatus) : sanitizeDiscordPublicStatus(rawStatus);
+    // The diagnostic view carries the raw command output; below the Owner it
+    // loses addresses, host names and host details like every other raw view.
+    const result = diagnostic
+      ? scrubValueForTier(sanitizeDiscordValue(rawStatus), discordActorTier(actor, mapping))
+      : scrubValueForTier(sanitizeDiscordPublicStatus(rawStatus), discordActorTier(actor, mapping));
     audit(config, null, "discord.status", discordAuditEvent({
       actor,
       action: "discord.status",
@@ -221,7 +234,9 @@ async function discordAdapterReadOnlyOperation({ config, actorPayload, provider,
 
   try {
     const rawResult = typeof provider === "function" ? await provider() : {};
-    const result = sanitizeDiscordValue(rawResult);
+    // Readiness, services and population carry host text (addresses, host names, paths):
+    // below the Owner they go through the same tier scrubber as every other raw view.
+    const result = scrubValueForTier(sanitizeDiscordValue(rawResult), discordActorTier(actor, mapping));
     audit(config, null, action, discordAuditEvent({
       actor,
       action,

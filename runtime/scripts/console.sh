@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 . runtime/scripts/compose-project.sh
+. runtime/scripts/lib/console-leftovers.sh
 MAIN_PROJECT_NAME="$(dune_resolve_compose_project_name "$(pwd -P)")"
 export DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME"
 
@@ -23,6 +24,8 @@ Commands:
   restart   Rebuild and restart the Dune Docker Console safely.
   reload    Recreate the Console container without rebuilding the image, so it
             picks up a changed .env. Seconds rather than minutes.
+            Both stop any leftover rollback copy of the Console (it would take
+            the web port) and check that the new build is the one answering.
   status    Show the Dune Docker Console container and URL.
 EOF
 }
@@ -36,6 +39,15 @@ detect_web_console_ip() {
     ip="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -Ev '^(127\.|169\.254\.|172\.17\.|172\.18\.|172\.19\.|172\.2[0-9]\.|172\.3[0-1]\.)' | head -n1 || true)"
   fi
   printf '%s' "${ip:-127.0.0.1}"
+}
+
+# Prints 1 when no port is named anywhere, so web_console_port is only the 8088 default.
+web_console_port_guessed() {
+  local port="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
+  if [ -z "$port" ] && [ -f .env ]; then
+    port="$(awk -F= '/^(ADMIN_BIND_PORT|ADMIN_WEB_PORT)=/ {print $2; exit}' .env | tr -d '[:space:]"'\''' || true)"
+  fi
+  if [ -n "$port" ]; then printf 0; else printf 1; fi
 }
 
 web_console_port() {
@@ -100,6 +112,19 @@ require_compose() {
   fi
 }
 
+# Fails (exit 1) when a build other than the one just started answers the web port, the
+# same rule self-update.sh applies (console_finish_verify): when no web port is configured
+# the port is only the 8088 default, and a mismatch there is a warning, not a failure.
+# $1 is 1 when the image was just rebuilt: then an answer that cannot confirm its build
+# is a failure too (an older build is still serving). Without a rebuild (reload) it only
+# warns. A Console that does not answer in time only warns: nothing is being served
+# silently, and a slow host should not turn a good restart into a failure.
+verify_answering_build() {
+  local known=1
+  [ "$(web_console_port_guessed)" = 1 ] && known=0
+  console_finish_verify "$WEB_SERVICE" "$(web_console_port)" "$known" "$(detect_web_console_ip)" "${1:-0}" || exit 1
+}
+
 restart_console() {
   local previous_image_id current_image_id
   require_compose
@@ -119,9 +144,11 @@ restart_console() {
     }
   fi
   echo "Replacing Dune Docker Console container..."
+  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" "$PROJECT_NAME" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
+  verify_answering_build 1
   current_image_id="$(docker image inspect --format '{{.Id}}' redblink-dune-docker-console:dev 2>/dev/null || true)"
   if [ -n "$previous_image_id" ] && [ "$previous_image_id" != "$current_image_id" ]; then
     docker image rm "$previous_image_id" >/dev/null 2>&1 || true
@@ -142,16 +169,21 @@ reload_console() {
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."
+  console_quiesce_leftovers "$WEB_SERVICE" "$(web_console_port)" "$PROJECT_NAME" || exit 1
   docker rm -f "$WEB_SERVICE" >/dev/null 2>&1 || true
   COMPOSE_PROJECT_NAME="$PROJECT_NAME" DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME" DUNE_HOST_REPO_ROOT="$HOST_ROOT" docker compose -f "$WEB_COMPOSE" up -d "$WEB_SERVICE"
   if [ -x runtime/scripts/tls-front.sh ]; then runtime/scripts/tls-front.sh reconcile; fi
+  verify_answering_build
   echo "Dune Docker Console reloaded."
   print_url
 }
 
 status_console() {
+  local others
   require_compose
   docker ps -a --filter "name=^/${WEB_SERVICE}$" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+  others="$(console_other_containers "$WEB_SERVICE" "$(web_console_port)" "$PROJECT_NAME")" || { echo "Could not list containers to look for a leftover Console copy ('docker ps' failed)." >&2; others=""; }
+  printf '%s\n' "$others" | awk -F'|' 'NF >= 4 && ($4 != "no" || $2 == "running" || $2 == "restarting") { printf "Other Console container: %s (%s, image %s); it can take the web port from the live Console. Run dune console reload to stop it.\n", $1, $2, $3 }'
   print_url
 }
 

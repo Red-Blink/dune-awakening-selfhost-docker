@@ -6,6 +6,7 @@
     "readOnly": "Preserve the criteria for inspection or retry. These requests use a write verb for transport."
   },
   "oneOff": [
+    "App.tsx#App.doLogout POST",
     "api/addons.ts#addonTestingApi.remove DELETE",
     "api/addons.ts#addonsApi.remove DELETE",
     "api/admin.ts#adminApi.broadcast POST",
@@ -105,8 +106,14 @@
     "api/vehicles.ts#vehiclesApi.transferToSystemCustodian POST",
     "api/webhooks.ts#webhooksApi.test POST",
     "api/worldData.ts#worldDataApi.storageGiveItem POST",
+    "features/auth/TotpSetupScreen.tsx#TotpSetupScreen.cancel POST",
     "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSelected DELETE",
-    "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSingle DELETE"
+    "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSingle DELETE",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.disableDiscordOAuth POST",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.enableTwoFactor POST",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.forgetDiscordOAuth POST",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.regenerateRecoveryCodes POST",
+    "lib/consoleRestart.ts#requestRestart POST"
   ],
   "settings": [
     "api/addons.ts#addonTestingApi.setEnabled POST",
@@ -184,19 +191,22 @@
     "api/vehicles.ts#vehiclesApi.setPermissions PUT",
     "api/vehicles.ts#vehiclesApi.updatePsuAugments PUT",
     "api/webhooks.ts#webhooksApi.save POST",
+    "features/auth/HttpsSetup.tsx#HttpsSetup.change POST",
     "features/language/i18nClient.ts#i18nApi.saveKey POST",
     "features/language/i18nClient.ts#i18nApi.saveSettings POST",
     "features/serverActivity/ServerActivityPanel.tsx#Economy.save POST",
     "features/settings/ConsoleAccessNotice.tsx#ConsoleAccessNotice.confirm POST",
     "features/settings/ExperimentalFeatures.tsx#ExperimentalFeatures.change POST",
+    "features/settings/IamPolicyEditor.tsx#IamPolicyEditor.savePolicy PUT",
     "features/settings/SettingsPanel.tsx#SettingsPanel.changeAnonymousCount POST",
     "features/settings/SettingsPanel.tsx#SettingsPanel.changeLoginPassword POST",
     "features/settings/SettingsPanel.tsx#SettingsPanel.changeServerListing POST",
     "features/settings/SettingsPanel.tsx#SettingsPanel.changeServerStartup POST",
-    "features/settings/SettingsPanel.tsx#SettingsPanel.changeWebPort POST"
+    "features/settings/SettingsPanel.tsx#SettingsPanel.changeWebPort POST",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.enableDiscordOAuth POST"
   ],
   "workflow": [
-    "App.tsx#App.login POST",
+    "App.tsx#App.afterTotpSetup POST",
     "App.tsx#App.logoutAfterPasswordChange POST",
     "api/addons.ts#addonTestingApi.approve POST",
     "api/addons.ts#addonTestingApi.bridge POST",
@@ -245,6 +255,10 @@
     "api/updates.ts#updatesApi.qaLogin POST",
     "api/updates.ts#updatesApi.qaLogout POST",
     "components/SetupWizard.tsx#SetupWizard.uploadArchive POST",
+    "features/auth/DiscordSetupWizard.tsx#DiscordSetupWizard.finalize POST",
+    "features/auth/DiscordSetupWizard.tsx#DiscordSetupWizard.saveApp POST",
+    "features/auth/TotpSetupScreen.tsx#TotpSetupScreen POST",
+    "features/auth/TotpSetupScreen.tsx#TotpSetupScreen.confirm POST",
     "features/backups/BackupsPanel.tsx#BackupsPanel.uploadSystemBackup POST",
     "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleImport POST",
     "features/blueprints/CommunityBlueprintBrowser.tsx#CommunityBlueprintBrowser.install POST",
