@@ -195,6 +195,6 @@ export function loadSavedDiscordSettings(repoRoot, env = process.env) {
       console.warn(`[config] These .env values use $ expansion, so the container environment is used for: ${unexpanded.join(", ")}.`);
     }
   } catch (error) {
-    console.warn(`[config] WARNING: .env could not be read (${error.code || error.message}); the Discord Bot settings come from the container environment, and the Discord adapter refuses every request until .env can be read and the console is restarted.`);
+    console.warn(`[config] WARNING: .env could not be read (${error.code || error.message}); the Discord Bot settings come from the container environment, and the Discord adapter refuses every request until .env can be read and either the console is restarted or Read Settings Again is selected in Settings, Discord Bot.`);
   }
 }

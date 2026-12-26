@@ -5316,10 +5316,8 @@
     "This first asks the hosted bot service to remove this console. The bot then leaves your Discord server. This can take up to a minute. After that, the current token is replaced, also when the service does not answer. To use the hosted bot again, connect the server again. This cannot be undone.",
     "What this page calls confirmed only repeats what the hosted bot service answered. This console cannot check the Discord server itself, or whether the bot works there.",
     "Asking the hosted bot service to remove this console. This can take up to a minute.",
-    "No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.",
     "An earlier connection attempt",
     "This console refuses requests from this Discord server.",
-    "The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.",
     "Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.",
     "The hosted bot service answered, but this console could not check that the server is gone there.",
     "The hosted bot service answered, but it still has this server registered.",
@@ -5341,7 +5339,14 @@
     "The hosted bot service never confirmed that this server was removed. This console has stopped trying.",
     "This console has no key for this connection, so it could not ask the hosted bot service to remove this server.",
     "This console has not finished its own part, so the bot may still have access. It tries again by itself.",
-    "The bot can no longer use this console with the old token."
+    "The bot can no longer use this console with the old token.",
+    "This console could not read its saved settings",
+    "when it started, so it refuses every request from a bot, also from your own. Make sure that this console can read the .env file, then select Read Settings Again. What this page shows until then can be out of date.",
+    "Read Settings Again",
+    "The saved settings were read.",
+    "The hosted bot service could not say what became of this attempt, so this console does not know whether the owner of a Discord server confirmed it. The hosted bot service may have that server registered.",
+    "If the bot is in another Discord server than the connected one, remove it there: open Server Settings in Discord, then Integrations. Do not remove it from the server that is connected now.",
+    "No Discord server is connected, so this console refuses every request from a bot, also from your own. Connect a server below. To use your own bot, select Self Hosted; Regenerate Token alone does not change this. If a connection attempt has ended, the token was replaced: after Self Hosted, select Regenerate Token and give your bot the new one. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well."
   ],
   "translations": {
     "FR": {

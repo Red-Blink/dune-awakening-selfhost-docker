@@ -12,7 +12,7 @@ import {
 import { controlKeyRef } from "../src/integrations/discord/hostedControlKey.js";
 import { REMOVAL_RETRY_WINDOW_MS } from "../src/integrations/discord/hostedRemovals.js";
 import { loadSavedDiscordSettings } from "../src/integrations/discord/managedEnv.js";
-import { createHostedUnregister } from "../src/integrations/discord/hostedUnregister.js";
+import { createHostedUnregister, inviteOutcome } from "../src/integrations/discord/hostedUnregister.js";
 import { readDiscordBotApiToken } from "../src/integrations/discord/routes.js";
 import { startFakeHostedBotService } from "../test-support/fakeHostedBotService.js";
 
@@ -442,7 +442,7 @@ test("a registration that the service never took is forgotten without a message"
   });
 });
 
-async function stagedInvite({ service, config, mint }, { returned = true } = {}) {
+async function stagedInvite({ service, config, mint, clock }, { returned = true } = {}) {
   const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted", byHostedSetup: true });
   const minted = await mint();
   await markHostedBotTokenShared(config);
@@ -450,7 +450,7 @@ async function stagedInvite({ service, config, mint }, { returned = true } = {})
   const { state } = await start.json();
   const confirmationId = service.consent(state, { guildId: GUILD });
   await followHostedControlKey(config, minted.ref, controlKeyRef("state", state));
-  if (returned) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId);
+  if (returned) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId, clock.ms);
   return returned ? confirmationId : { confirmationId, ref: controlKeyRef("state", state), key: minted.key };
 }
 
@@ -861,5 +861,100 @@ test("a poll that repeats an earlier confirmation does not take the connection b
     assert.equal(again.controlKey, "kept");
     assert.equal(readDiscordBotSettingsState(config).hostedBotConnectedGuildId, OTHER_GUILD);
     assert.deepEqual(views().map(({ guildName }) => guildName), ["a"]);
+  });
+});
+
+// --- #1856: "not found" soon after "pending" ---
+
+test("the owner confirms and the service restarts before the next question: the key stays, and the owner is told", async () => {
+  await withConsole(async (ctx) => {
+    const id = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE);
+    ctx.service.ownerAnswers(id);
+    ctx.service.forgetInvites();
+    await ctx.later(ctx.dueInSeconds());
+    assert.equal(ctx.stored().includes('"key"'), true, "the key was dropped after one answer");
+    while (ctx.armed()) await ctx.later(ctx.dueInSeconds());
+    assert.equal(ctx.views()[0]?.state, "unknown");
+  });
+});
+
+test("that also holds when the invite's time runs out soon after the restart", async () => {
+  await withConsole(async (ctx) => {
+    const id = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE);
+    for (let minute = 1; minute < 11; minute += 2) await ctx.later(ctx.dueInSeconds()); // last heard after 11 minutes
+    ctx.service.ownerAnswers(id);
+    ctx.service.forgetInvites();
+    while (ctx.armed()) await ctx.later(ctx.dueInSeconds());
+    assert.equal(ctx.views()[0]?.state, "unknown");
+  });
+});
+
+test("one 'not found' in between does not lose a confirmation: the registration it makes is removed", async () => {
+  await withConsole(async (ctx) => {
+    const id = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE);
+    ctx.service.fault("confirmation-status", "answer", { answer: { status: 200, body: { status: "not_found" } } });
+    await ctx.later(ctx.dueInSeconds());
+    ctx.service.ownerAnswers(id);
+    assert.equal(ctx.service.guilds.has(GUILD), true);
+    await ctx.later(ctx.dueInSeconds());
+    assert.equal(ctx.service.guilds.has(GUILD), false);
+    assert.equal(ctx.views()[0]?.state, "removed");
+  });
+});
+
+test("an invite that a newer one has replaced is forgotten without a message", async () => {
+  await withConsole(async (ctx) => {
+    const first = await stagedInvite(ctx);
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE); // heard as waiting
+    ctx.clock.ms += 1000;
+    const second = await stagedInvite(ctx);
+    ctx.service.dropInvite(first);
+    ctx.service.ownerAnswers(second, "denied");
+    await revokeUnconfirmedHostedBotToken(ctx.config);
+    ctx.hosted.arm();
+    while (ctx.armed()) await ctx.later(ctx.dueInSeconds());
+    assert.deepEqual(ctx.views(), []);
+    assert.equal(ctx.stored(), "");
+  });
+});
+
+test("what 'not found' means depends on when the invite was last known to be open", () => {
+  const at = 1_800_000_000_000;
+  const after = (minutes) => at + minutes * MINUTE * 1000;
+  const outcome = (invite, minutes) => inviteOutcome("not_found", invite, after(minutes));
+  assert.equal(outcome({ heardAt: at, openedAt: at, newerAt: after(1) }, 2), "ended", "replaced before it was first asked about");
+  assert.equal(outcome({ heardAt: at, openedAt: at }, 2), "gone", "never asked about, but it was open two minutes ago");
+  assert.equal(outcome({ heardAt: at, openedAt: at }, 6), "unknown");
+  assert.equal(outcome({ heardAt: 0, openedAt: at }, 1), "unknown", "its window came back late: nobody knows since when it was over");
+  assert.equal(outcome({ heardAt: after(2), openedAt: at, goneAt: after(4), newerAt: after(5) }, 6), "gone", "it had gone before the newer one");
+  assert.equal(outcome({ heardAt: after(2), openedAt: at, goneAt: after(4), newerAt: after(4.1) }, 6), "ended", "asked in the moment between the newer one and its return");
+  assert.equal(outcome({ heardAt: after(14), openedAt: at }, 16), "ended", "its time was up");
+  assert.equal(outcome({}, 0), "unknown", "written by a version that did not note any of this");
+});
+
+test("an invite that returns after its attempt had ended here replaces an earlier one, too", async () => {
+  await withConsole(async (ctx) => {
+    const first = await stagedInvite(ctx);
+    const { ref, confirmationId } = await stagedInvite(ctx, { returned: false });
+    await regenerateDiscordBotToken(ctx.config);
+    ctx.hosted.arm();
+    await ctx.later(MINUTE); // the first one is heard as waiting
+    ctx.clock.ms += 1000;
+    ctx.hosted.inviteReturned(ref, confirmationId);
+    ctx.service.dropInvite(first);
+    ctx.service.ownerAnswers(confirmationId, "denied");
+    while (ctx.armed()) await ctx.later(ctx.dueInSeconds());
+    assert.deepEqual(ctx.views(), []);
   });
 });

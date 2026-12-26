@@ -59,7 +59,7 @@ export async function withHostedConsole(env, run) {
       assert.equal(answer.status, 200, answer.text);
     };
     const rows = (action = "hosted-bot.registration.read") => readFileSync(auditLogPath(tempDir), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((row) => row.action === action);
-    await run({ service, call, register, rows, tempDir });
+    await run({ service, call, register, rows, tempDir, logs: child.logs });
 
     const secrets = [...service.requestsTo("register"), ...service.requestsTo("start")].flatMap(({ body }) => { const { controlKey, adapterToken } = JSON.parse(body); return [controlKey, adapterToken]; })
       .concat(service.requests.flatMap(({ headers }) => [headers["x-mentat-console-signature"], headers["x-mentat-console-nonce"]])).filter(Boolean);

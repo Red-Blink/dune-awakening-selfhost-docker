@@ -233,3 +233,56 @@ it("a server that another one replaced is not said to have lost an old token", a
   await waitFor(() => expect(block(container)?.textContent).toMatch(/refuses requests from this Discord server/));
   expect(block(container).textContent).not.toMatch(/old token/);
 });
+
+describe("an own bot that this console refuses (#1856)", () => {
+  it("with nothing connected it names Self Hosted, and when a new token is needed too", async () => {
+    settings = unconnected;
+    const { container } = render(<DiscordBotSection />);
+    await waitFor(() => expect(container.textContent).toMatch(/also from your own/));
+    expect(container.textContent).toMatch(/To use your own bot, select Self Hosted/);
+    expect(container.textContent).toMatch(/If a connection attempt has ended, the token was replaced/);
+  });
+
+  it("settings that could not be read: says so and reads them again", async () => {
+    settings = { ...unconnected, deploymentChoice: "self-hosted", settingsUnreadable: true };
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/could not read its saved settings/)).toBeInTheDocument();
+    answer = () => { throw new Error("still not readable"); };
+    fireEvent.click(screen.getByRole("button", { name: "Read Settings Again" }));
+    expect(await screen.findByText("still not readable")).toBeInTheDocument();
+    answer = () => { settings = { ...unconnected, deploymentChoice: "self-hosted", settingsUnreadable: false }; return { ok: true, applied: true }; };
+    fireEvent.click(screen.getByRole("button", { name: "Read Settings Again" }));
+    await waitFor(() => expect(screen.queryByText(/could not read its saved settings/)).toBeNull());
+    expect(screen.getByText("The saved settings were read.")).toBeInTheDocument();
+    expect(sent()).toEqual([[`${SETTINGS}/restart`, {}], [`${SETTINGS}/restart`, {}]]);
+  });
+
+  it("reading them again waits while an invite waits for the owner: it would end the invite", async () => {
+    window.localStorage.setItem("arrakis.discordAutoInviteConfirmationPoll", JSON.stringify({ confirmationId: "abc", deadline: Date.now() + 600_000 }));
+    settings = { ...unconnected, settingsUnreadable: true };
+    render(<DiscordBotSection />);
+    expect(await screen.findByRole("button", { name: "Read Settings Again" })).toBeDisabled();
+  });
+
+  it("no such notice when they were read", async () => {
+    render(<DiscordBotSection />);
+    await screen.findByText("Enabled");
+    expect(screen.queryByRole("button", { name: "Read Settings Again" })).toBeNull();
+  });
+});
+
+describe("an attempt whose end is not known, while a server is connected (#1856)", () => {
+  it("an attempt that was given up is not said to have ended the token, which the connection uses", async () => {
+    settings = { ...connected, hostedBotRemovals: [removal({ trigger: "attempt", state: "failed", reason: "refused" })] };
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/did not remove this server/)).toBeInTheDocument();
+    expect(screen.queryByText(/with the old token/)).toBeNull();
+  });
+
+  it("does not say that the token was replaced, nor to remove the connected server's bot", async () => {
+    settings = { ...connected, hostedBotRemovals: [removal({ guildName: "", trigger: "attempt", state: "unknown" })] };
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/Do not remove it from the server that is connected now/)).toBeInTheDocument();
+    expect(screen.queryByText(/with the old token/)).toBeNull();
+  });
+});

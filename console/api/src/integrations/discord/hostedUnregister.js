@@ -9,7 +9,7 @@
 // "removed" needs two things: the unregister was answered with every part removed, and
 // a registration read signed with the same key then says "unregistered".
 import { fetchJsonWithTimeoutAndRetry } from "../../services/httpWithRetry.js";
-import { beginHostedRemoval, disableDiscordBotAdapter, keepKeysOfConnection, regenerateDiscordBotToken, setDeploymentChoice } from "./adapterSettings.js";
+import { beginHostedRemoval, disableDiscordBotAdapter, keepKeysOfConnection, noteOtherInvites, regenerateDiscordBotToken, setDeploymentChoice } from "./adapterSettings.js";
 import { createHostedControlClient, hostedControlConfigured, newIdempotencyKey } from "./hostedControlClient.js";
 import { connectedGuildId } from "./hostedControlKey.js";
 import { MANAGED_ENV_KEYS, savedDiscordSettingsUnreadable } from "./managedEnv.js";
@@ -38,14 +38,27 @@ const GONE = new Set(["revoked", "already_absent"]);
 const BOT_RESULTS = new Set(["left", "already_absent", "failed", "kept"]);
 // The invite is over and nobody can confirm it any more.
 const INVITE_ENDED = new Set(["denied", "owner_changed", "timed_out", "failed", "expired"]);
-// What the service says about an invite, `heardAt` being when it last said "pending":
-// "confirmed", "pending", "ended", or "unknown" when it no longer knows and may have
-// completed it. One that still waited a moment ago has run out or was replaced by a newer
-// one; otherwise the owner may have confirmed it since.
-export function inviteOutcome(status, heardAt, now) {
+// The owner has 15 minutes. The console learns of the invite a little after they begin.
+const INVITE_OPEN_MS = 14 * MINUTE_MS;
+// The service replaces an invite a moment before the console hears of the newer one.
+const REPLACED_WITHIN_MS = 30_000;
+// What the service says about an invite, and what is known about it
+// (renamePendingControlKey): "confirmed", "pending", "ended", "gone", or "unknown".
+//
+// The service also forgets invites when it restarts, and then does not know one that the
+// owner has confirmed. So "not found" soon after "pending" is the end only when the time was
+// up or a newer invite may have replaced it. Otherwise it is "gone": ask again. Later than
+// that it is "unknown": the owner may have confirmed it without this console hearing of it.
+// An invite that had gone before the newer one was not replaced by it. A confirmation in its last minutes that a
+// restart wiped out cannot be told from one that ran out: that counts as the end.
+export function inviteOutcome(status, { heardAt = 0, openedAt = 0, newerAt, goneAt }, now) {
   if (INVITE_ENDED.has(status)) return "ended";
-  if (status === "not_found") return Math.abs(now - heardAt) < INVITE_REMEMBERED_MS ? "ended" : "unknown";
-  return status === "confirmed" ? "confirmed" : "pending";
+  if (status !== "not_found") return status === "confirmed" ? "confirmed" : "pending";
+  if (Math.abs(now - heardAt) >= INVITE_REMEMBERED_MS) return "unknown";
+  // Without openedAt (an older version's entry) its time is not known to be up.
+  const timeUp = openedAt > 0 && (goneAt || now) - openedAt >= INVITE_OPEN_MS;
+  const replaced = newerAt >= heardAt && !(newerAt - goneAt > REPLACED_WITHIN_MS);
+  return replaced || timeUp ? "ended" : "gone";
 }
 
 // The local change for each trigger, also used to finish one that was interrupted.
@@ -129,16 +142,18 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
   // Whether the owner has confirmed an invite after its attempt had ended here.
   // Returns the server, null when it was not confirmed and cannot be, or a state: "pending",
   // or "unknown" when the service no longer knows and may have completed it.
-  async function findServer({ confirmationId, heardAt }) {
+  async function findServer({ confirmationId, ...invite }) {
     // The Discord window has not come back (inviteReturned).
     if (!confirmationId) return { state: "pending" };
+    const askedAt = now();
     try {
       const { response, json } = await fetchJsonWithTimeoutAndRetry(`${config.mentatLinkConfirmationStatusUrl}?confirmationId=${encodeURIComponent(confirmationId)}`, { method: "GET" }, { timeoutMs: limits.attemptTimeoutMs || CLIENT_LIMITS.attemptTimeoutMs });
       const status = String(json?.status || "");
       if (!response.ok || !status) return { state: "pending" };
       if (status === "confirmed" && GUILD_ID.test(String(json.guildId || ""))) return { guildId: String(json.guildId), guildName: String(json.guildName || "").slice(0, 100) };
-      if (status === "pending") return { state: "pending", heardAt: now() };
-      const outcome = inviteOutcome(status, heardAt, now());
+      if (status === "pending") return { state: "pending", heardAt: askedAt, goneAt: undefined };
+      const outcome = inviteOutcome(status, invite, now());
+      if (outcome === "gone") return { state: "pending", goneAt: invite.goneAt || now() };
       return outcome === "ended" ? null : { state: outcome === "unknown" ? "unknown" : "pending" };
     } catch {
       return { state: "pending" };
@@ -327,7 +342,8 @@ export function createHostedUnregister(config, { now = Date.now, client: limits 
       stamp();
       const removal = readRemovals(config).find((entry) => entry.ref === ref && !entry.guildId && !entry.confirmationId);
       if (!removal) return;
-      updateRemoval(config, removal.id, confirmationId ? { confirmationId, nextAt: now() } : null);
+      if (confirmationId) noteOtherInvites(config, now());
+      updateRemoval(config, removal.id, confirmationId ? { confirmationId, heardAt: 0, openedAt: now(), nextAt: now() } : null);
       arm();
     },
 

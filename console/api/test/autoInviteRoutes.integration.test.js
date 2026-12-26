@@ -237,6 +237,17 @@ test("POST .../auto-invite/start is owner-only -- an admin-tier session gets a r
     });
     assert.equal(response.status, 403, "an admin-tier session must be rejected over the wire -- the auto-invite flow is owner-only, matching the manual registration flow's own gating");
     assert.equal(mentatLink.hits(), 0, "the IAM gate must reject before the route body ever runs, so mentat-link must never see a request");
+
+    // Self Hosted ends a hosted connection at the service, so it is owner-only on each route that takes it.
+    const { csrfToken } = await (await api(consolePort, "/api/auth/state", { cookie: sessionValue })).json();
+    assert.ok(csrfToken, "without the CSRF token every POST would be a 403");
+    const owner = await loginAsOwner(consolePort);
+    for (const route of ["choice", "role-ids", "enable"]) {
+      const request = { body: { deploymentChoice: "self-hosted" } };
+      const path = `/api/settings/discord-bot/${route}`;
+      assert.equal((await api(consolePort, path, { cookie: sessionValue, csrf: csrfToken, ...request })).status, 403, `${route} as Admin`);
+      assert.equal((await api(consolePort, path, { cookie: owner.cookie, csrf: owner.csrf, ...request })).status, 200, `${route} as Owner`);
+    }
   } finally {
     await stopProcess(console_.child);
     await closeServer(discordServer);
@@ -1073,7 +1084,7 @@ test("a failed attempt on an already enabled adapter replaces the token it sent 
 
     const start = await call("/api/integrations/discord/hosted-bot/auto-invite/start", { consoleUrl: "https://console.example.test" });
     assert.equal(start.status, 502);
-    assert.match((await start.json()).error, /Regenerate Token/);
+    assert.match((await start.json()).error, /select Self Hosted, then select Regenerate Token/, "Regenerate Token alone does not open the adapter for an own bot");
     assert.equal(await tokenStatus(port, token), 401);
     const settings = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
     assert.equal(settings.enabled, true, "an adapter that was already enabled stays enabled");

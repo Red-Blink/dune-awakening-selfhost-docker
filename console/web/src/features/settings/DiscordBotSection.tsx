@@ -262,7 +262,7 @@ function removalReasonText(reason: string | undefined): string {
 }
 
 // One server that this console has left. Only "removed" was confirmed by the service.
-function HostedRemovalStatus({ removal, disabled, onRetry, onForget }: { removal: HostedRemoval; disabled: boolean; onRetry: () => void; onForget: () => void }) {
+function HostedRemovalStatus({ removal, connected, disabled, onRetry, onForget }: { removal: HostedRemoval; connected: boolean; disabled: boolean; onRetry: () => void; onForget: () => void }) {
   const statusRef = useRef<HTMLDivElement | null>(null);
   // As with Retry above: the button goes away, so the focus moves to the status.
   const button = (label: string, act: () => void) => <PermissionGate action="settings:discord-bot-disable"><button type="button" disabled={disabled} onClick={() => { statusRef.current?.focus({ preventScroll: true }); act(); }}>{label}</button></PermissionGate>;
@@ -280,7 +280,7 @@ function HostedRemovalStatus({ removal, disabled, onRetry, onForget }: { removal
       case "local_only": return <p><span>This server was removed on this console only. The hosted bot service may still have it registered.</span> {byHand}</p>;
       case "expired": return <p><span>The hosted bot service never confirmed that this server was removed. This console has stopped trying.</span> {byHand}</p>;
       case "not_asked": return <p><span>This console has no key for this connection, so it could not ask the hosted bot service to remove this server.</span> {byHand}</p>;
-      case "unknown": return <p><span>The hosted bot service could not be asked in time, so this console does not know whether the owner of a Discord server still confirmed this attempt. The hosted bot service may have that server registered.</span> {byHand}</p>;
+      case "unknown": return <p><span>The hosted bot service could not say what became of this attempt, so this console does not know whether the owner of a Discord server confirmed it. The hosted bot service may have that server registered.</span> {connected ? <span>If the bot is in another Discord server than the connected one, remove it there: open Server Settings in Discord, then Integrations. Do not remove it from the server that is connected now.</span> : byHand}</p>;
       default: return <p><span>The hosted bot service sent an answer this console does not understand.</span> {byHand}</p>;
     }
   };
@@ -288,7 +288,7 @@ function HostedRemovalStatus({ removal, disabled, onRetry, onForget }: { removal
   return <div className="settings-hosted-removal muted" role="status" tabIndex={-1} ref={statusRef}>
     <p><strong>{removal.guildName || <span>An earlier connection attempt</span>}</strong></p>
     {body()}
-    {removal.unfinished ? <p>This console has not finished its own part, so the bot may still have access. It tries again by itself.</p> : removal.trigger === "other_server" ? <p>This console refuses requests from this Discord server.</p> : <p>The bot can no longer use this console with the old token.</p>}
+    {removal.unfinished ? <p>This console has not finished its own part, so the bot may still have access. It tries again by itself.</p> : removal.trigger === "other_server" ? <p>This console refuses requests from this Discord server.</p> : removal.trigger === "attempt" && connected ? null : <p>The bot can no longer use this console with the old token.</p>}
     <div className="action-row">
       {(open || removal.unfinished) && button("Try Again", onRetry)}
       {!removal.unfinished && (open ? button("Stop Trying", onForget) : button("Dismiss", onForget))}
@@ -593,6 +593,9 @@ function DiscordBotSectionContent() {
   const [hostedDisabledNotice, setHostedDisabledNotice] = useState(false);
   // While a change waits for the hosted bot service.
   const [endingConnection, setEndingConnection] = useState(false);
+  // The saved settings could not be read at first, and have been read since.
+  const [settingsReread, setSettingsReread] = useState(false);
+  const settingsReadRef = useRef<HTMLDivElement | null>(null);
   // A removal that the console could not put on file: the settings do not list it.
   const [unsavedRemoval, setUnsavedRemoval] = useState<HostedRemoval | null>(null);
   // A real backend request can still be outstanding on mentat's side even
@@ -1223,6 +1226,24 @@ function DiscordBotSectionContent() {
     }
   }
 
+  // The console could not read .env when it started. Until it has, its adapter is closed.
+  async function handleReadSettingsAgain() {
+    if (submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await discordAdapterSettingsApi.restart();
+      setSettingsReread(true);
+      await refresh();
+      // The button has gone.
+      settingsReadRef.current?.focus({ preventScroll: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleSendRoles() {
     if (submitting) return;
     setSubmitting(true);
@@ -1607,7 +1628,13 @@ function DiscordBotSectionContent() {
           appeared at all. */}
       {error && <div className="confirm-modal-warning" role="alert" tabIndex={-1} ref={errorAlertRef}>{error}</div>}
       {endingConnection && <p className="muted" role="status">Asking the hosted bot service to remove this console. This can take up to a minute.</p>}
-      {removals.map((removal) => <HostedRemovalStatus key={removal.id} removal={removal} disabled={submitting}
+      {(state?.settingsUnreadable || settingsReread) && <div className="settings-hosted-status muted" role="status" tabIndex={-1} ref={settingsReadRef}>
+        {state?.settingsUnreadable ? <>
+          <p><strong>This console could not read its saved settings</strong> <span>when it started, so it refuses every request from a bot, also from your own. Make sure that this console can read the .env file, then select Read Settings Again. What this page shows until then can be out of date.</span></p>
+          <PermissionGate action="updates:apply"><button type="button" disabled={submitting || autoInvitePending} onClick={() => { void handleReadSettingsAgain(); }}>Read Settings Again</button></PermissionGate>
+        </> : <p>The saved settings were read.</p>}
+      </div>}
+      {removals.map((removal) => <HostedRemovalStatus key={removal.id} removal={removal} connected={Boolean(state?.hostedBotConnectedGuildId)} disabled={submitting}
         onRetry={() => { void changeRemoval(removal.id, discordHostedBotApi.retryRemoval); }}
         onForget={() => { if (removal === unsavedRemoval) setUnsavedRemoval(null); else void changeRemoval(removal.id, discordHostedBotApi.forgetRemoval); }} />)}
       {sharedTokenReplaced && <p className="muted" role="status">The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.</p>}
@@ -1825,7 +1852,7 @@ function DiscordBotSectionContent() {
           {hostedRoles}
           {choice === "hosted" && connectedGuildName && !hostedServiceMissing && !state.hostedControlConfigured && <p className="muted">Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.</p>}
           {choice === "hosted" && hostedNotVerifiedNotice}
-          {state.deploymentChoice === "hosted" && choice === "hosted" && !connectedGuildName && <p className="muted" role="status">No Discord server is connected, so this console refuses every request from a bot. Connect a server below, or select Self Hosted to use your own bot. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.</p>}
+          {state.deploymentChoice === "hosted" && choice === "hosted" && !connectedGuildName && <p className="muted" role="status">No Discord server is connected, so this console refuses every request from a bot, also from your own. Connect a server below. To use your own bot, select Self Hosted; Regenerate Token alone does not change this. If a connection attempt has ended, the token was replaced: after Self Hosted, select Regenerate Token and give your bot the new one. If you ever entered the current token on the hosted bot service's own page, select Regenerate Token as well.</p>}
           {choice === "hosted" && endsAtService && <p className="muted">Disable Bot, Regenerate Token and Self Hosted first ask the hosted bot service to remove this console. The bot then leaves your Discord server.</p>}
           {choice === "hosted" && !endsAtService && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}

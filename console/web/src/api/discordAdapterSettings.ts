@@ -45,6 +45,9 @@ export type DiscordBotSettingsState = {
   hostedControlConfigured?: boolean;
   // Servers this console has left, and what the hosted bot service said to it.
   hostedBotRemovals?: HostedRemoval[];
+  // True while the console could not read its saved settings: its adapter then refuses
+  // every request. restart() reads them again.
+  settingsUnreadable?: boolean;
 };
 
 // `removal` is in an answer when the change ended a hosted connection. The service is

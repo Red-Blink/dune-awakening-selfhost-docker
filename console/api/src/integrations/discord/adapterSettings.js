@@ -7,9 +7,10 @@ import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings, savedDiscordSettingsUnreadable } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
 import { hostedControlConfigured } from "./hostedControlClient.js";
-import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeySettled, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, mintControlKey, pendingInviteHeard, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { addKeyOfConnection, clearControlKeys, connectedGuildId, controlKeySettled, controlKeysToEnd, dropPendingControlKey, dropPendingKeys, inviteOf, mintControlKey, notePendingInvite, notePendingNewer, pendingInvites, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { readHostedGuildBinding } from "./guildBinding.js";
 import { readHostedConnection, tokenHash } from "./hostedConnection.js";
-import { addRemoval, dropRemovalsOf, newRemoval, readRemovals, removalViews } from "./hostedRemovals.js";
+import { addRemoval, dropRemovalsOf, newRemoval, noteNewerInvite, readRemovals, removalViews } from "./hostedRemovals.js";
 
 const SNOWFLAKE_PATTERN = /^\d{15,21}$/;
 const DEFAULT_TOKEN_FILE = "runtime/secrets/discord-adapter-token.txt";
@@ -120,7 +121,7 @@ function fileRemoval(config, removal) {
 function fileAttempts(config, keys) {
   const filed = filedFingerprints(config);
   return keys.filter(({ fingerprint }) => !filed.has(fingerprint))
-    .map((key) => fileRemoval(config, { kind: "attempt", trigger: "attempt", guildId: key.guildId, ref: key.ref, confirmationId: key.confirmationId, heardAt: key.heardAt, keys: [key] }))
+    .map((key) => fileRemoval(config, { kind: "attempt", trigger: "attempt", guildId: key.guildId, ref: key.ref, ...inviteOf(key), keys: [key] }))
     .every(Boolean);
 }
 
@@ -195,8 +196,18 @@ export function readDiscordBotSettingsState(config) {
     hostedServiceConfigured: hostedServiceConfigured(config),
     // Whether the service can be asked about this connection
     // (hostedRegistration.js). The page asks only then.
-    hostedControlConfigured: hostedControlConfigured(config)
+    hostedControlConfigured: hostedControlConfigured(config),
+    // The adapter answers 503 to everybody until they are read (POST .../restart).
+    settingsUnreadable: savedDiscordSettingsUnreadable()
   };
+}
+
+// Whether the adapter is on but refuses everybody, because the hosted bot is chosen and no
+// server is connected (#1849). An operator's own bot is refused then, too.
+export function hostedAdapterClosed(config) {
+  const token = readDiscordBotApiToken(config);
+  if (!token || !discordAdapterEnabled(config) || process.env[MANAGED_ENV_KEYS.deploymentChoice] !== "hosted") return false;
+  return readHostedGuildBinding(token)?.guildId === "";
 }
 
 // persistHostedBotConnectedGuild: records which guild the console is connected
@@ -326,13 +337,31 @@ export function mintHostedControlKey(config, registration) {
   return withStateLock(() => mintControlKey(config, registration));
 }
 
-export function followHostedControlKey(config, from, to, confirmationId) {
-  return withStateLock(() => renamePendingControlKey(config, from, to, confirmationId));
+export function followHostedControlKey(config, from, to, confirmationId, at = Date.now()) {
+  return withStateLock(() => {
+    // Before the rename: the others are the ones that it may have replaced.
+    if (confirmationId) noteOtherInvites(config, at);
+    renamePendingControlKey(config, from, to, confirmationId, at);
+  });
 }
 
-// The service has just said that this invite still waits for the owner.
-export function hostedInviteHeard(config, ref, heardAt = Date.now()) {
-  return withStateLock(() => pendingInviteHeard(config, ref, heardAt));
+// An invite has returned. Every other one that is known here may have been replaced by it.
+export function noteOtherInvites(config, at) {
+  notePendingNewer(config, at);
+  noteNewerInvite(config, at);
+}
+
+// The service said that this invite still waits for the owner. askedAt: when it was asked,
+// because a newer invite may have returned before the answer did.
+export function hostedInviteHeard(config, ref, askedAt) {
+  return withStateLock(() => notePendingInvite(config, ref, { heardAt: askedAt, goneAt: undefined }));
+}
+
+// The service said that it does not know this invite. The first time counts.
+export function hostedInviteGone(config, ref) {
+  return withStateLock(() => {
+    if (!pendingInvites(config).find((invite) => invite.ref === ref)?.goneAt) notePendingInvite(config, ref, { goneAt: Date.now() });
+  });
 }
 
 export function dropHostedControlKey(config, ref) {

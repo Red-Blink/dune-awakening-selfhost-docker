@@ -159,7 +159,7 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { clearRestartHistory, readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, endHostedInvites, followHostedControlKey, hostedInviteHeard, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, endHostedInvites, followHostedControlKey, hostedInviteHeard, hostedInviteGone, hostedAdapterClosed, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
 import { controlKeyRef, pendingInvites, pendingTokenHash } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
@@ -498,7 +498,7 @@ const hostedBotAutoInvitePendingStates = createAutoInvitePendingStateStore();
 let hostedBotAutoInviteStartInFlight = false;
 // Confirmation statuses that end a connection attempt without a connection.
 const HOSTED_BOT_ENDED_UNCONFIRMED = new Set(["denied", "owner_changed", "timed_out", "failed", "expired"]);
-const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Regenerate Token to get a new one.";
+const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Self Hosted, then select Regenerate Token to get a new one for it.";
 // When the hosted setup had been all that enabled the adapter, it is switched
 // off again, so there is no token to regenerate.
 const HOSTED_BOT_SETUP_RESET_MESSAGE = "The bot token that was shared with the service has been replaced and the setup was reset. Start the connection again from step 1.";
@@ -851,6 +851,7 @@ process.on("unhandledRejection", (error) => {
 // that no request is accepted with a token this replaces.
 await endUnconfirmedHostedBotAttempt();
 await hostedUnregister.start();
+warnIfHostedAdapterClosed();
 hostedRoleSync.start();
 
 const logRequestTiming = createRequestTimingLogger();
@@ -3148,6 +3149,7 @@ async function handleApi(req, res) {
     if (wereUnreadable) {
       await endUnconfirmedHostedBotAttempt();
       await hostedUnregister.start();
+      warnIfHostedAdapterClosed();
     }
     audit(config, req, "settings.discord-bot.restart", {});
     return json(res, 200, { ok: true, applied: true });
@@ -3954,9 +3956,12 @@ async function handleApi(req, res) {
     // the hosted service first, with the confirmation id this browser was given, and never
     // replace a token that a confirmed connection is using.
     let stillWaiting = false;
+    let gone = false;
+    const askedAt = Date.now();
     if (confirmationId && hostedConfirmationStatusConfigured(config)) {
       const hosted = await readHostedConfirmationStatus(confirmationId);
       stillWaiting = hosted.status === "pending";
+      gone = hosted.status === "not_found";
       if (!hosted.reachable) {
         // Unknown is not "not confirmed": leave everything as it is. The console's own time
         // limit ends a dead attempt, and the page says so.
@@ -3984,7 +3989,8 @@ async function handleApi(req, res) {
     const sharedWith = inDiscord ? hostedAttemptTokens.get(attempt) : attemptTokenHash(confirmationId);
     // Abandoned while the service said that it still waits: a replaced invite is then not
     // taken for one that may have been confirmed.
-    if (stillWaiting) await hostedInviteHeard(config, attempt);
+    if (stillWaiting) await hostedInviteHeard(config, attempt, askedAt);
+    if (gone) await hostedInviteGone(config, attempt);
     // With a server connected the token stays, but this attempt is over all the same.
     await endHostedInvites(config, attempt);
     const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req, sharedWith);
@@ -11265,8 +11271,10 @@ async function readHostedConfirmationStatus(confirmationId) {
       { method: "GET" },
       { timeoutMs: 15000 }
     );
-    if (!response.ok) return { reachable: false };
-    return { reachable: true, status: String(body?.status || "not_found"), guildId: String(body?.guildId || ""), guildName: String(body?.guildName || "") };
+    // A page of a proxy, or anything else without a status, says nothing about the invite.
+    const status = String(body?.status || "");
+    if (!response.ok || !status) return { reachable: false };
+    return { reachable: true, status, guildId: String(body?.guildId || ""), guildName: String(body?.guildName || "") };
   } catch {
     return { reachable: false };
   }
@@ -11279,10 +11287,20 @@ async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
   // Every other attempt sent the same token.
-  if (result.tokenReplaced) hostedBotAutoInvitePendingStates.clear();
+  if (result.tokenReplaced) {
+    hostedBotAutoInvitePendingStates.clear();
+    warnIfHostedAdapterClosed();
+  }
   // The service may still complete it.
   hostedBotAttemptOver();
   return result;
+}
+
+// A bot that is refused does not say why, so the log does.
+function warnIfHostedAdapterClosed() {
+  if (!savedDiscordSettingsUnreadable() && hostedAdapterClosed(config)) {
+    console.warn("[discord] WARNING: Hosted Bot is selected but no Discord server is connected, so this console refuses every request from a bot, also from your own. To use your own bot, select Self Hosted in Settings, Discord Bot. If a connection attempt has replaced the token, select Regenerate Token after that. To use the hosted bot, connect a server there.");
+  }
 }
 
 // Ends the hosted connection and any attempt to make one: the token that it sent goes too.
@@ -11385,11 +11403,16 @@ function watchHostedInvites() {
 
 async function askForHostedInvites() {
   if (!hostedConfirmationStatusConfigured(config)) return;
-  for (const { ref, confirmationId, heardAt } of pendingInvites(config)) {
+  for (const { ref, confirmationId, ...invite } of pendingInvites(config)) {
     try {
+      const askedAt = Date.now();
       const { reachable, status, guildId, guildName } = await readHostedConfirmationStatus(confirmationId);
-      if (reachable && status === "pending") await hostedInviteHeard(config, ref);
-      if (reachable && inviteOutcome(status, heardAt, Date.now()) === "ended") {
+      if (reachable && status === "pending") await hostedInviteHeard(config, ref, askedAt);
+      const outcome = reachable ? inviteOutcome(status, invite, Date.now()) : "pending";
+      // It stays open: a later answer may still say what became of it. At its time limit it
+      // goes on file with its key (endUnconfirmedHostedBotAttempt).
+      if (outcome === "gone") await hostedInviteGone(config, ref);
+      if (outcome === "ended") {
         const sharedWith = attemptTokenHash(confirmationId);
         await dropHostedControlKey(config, ref);
         // A newer attempt with the same token goes on: only the last one ends the token.
