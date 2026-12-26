@@ -162,7 +162,7 @@ import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSe
 import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
 import { controlKeyRef } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
-import { shareHostedRegistrationRead } from "./integrations/discord/hostedRegistration.js";
+import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -512,6 +512,12 @@ const hostedTokenReplacedMessage = ({ disabled }) => (disabled ? HOSTED_BOT_SETU
 const HOSTED_BOT_ATTEMPT_TTL_MS = 21 * 60 * 1000;
 const HOSTED_BOT_ATTEMPT_RETRY_MS = 60 * 1000;
 let hostedBotAttemptTimer = null;
+// Sends the saved role IDs to the hosted bot service and compares the two copies.
+const hostedRoleSync = createHostedRoleSync(config, {
+  onResult: ({ trigger, result, control, req }) => audit(config, req, "hosted-bot.roles.sync", {
+    ok: result.state === "synced", trigger, state: result.state, ...(result.reason ? { reason: result.reason } : {}), ...(control ? { control } : {})
+  })
+});
 const handoff = createHandoff({
   secret: config.discordBotHandoffSecret,
   botUrl: config.discordBotHandoffUrl,
@@ -827,6 +833,7 @@ process.on("unhandledRejection", (error) => {
 // A connection attempt does not carry over a restart. Done before listening, so
 // that no request is accepted with a token this replaces.
 await endUnconfirmedHostedBotAttempt();
+hostedRoleSync.start();
 
 const logRequestTiming = createRequestTimingLogger();
 const server = createServer(async (req, res) => {
@@ -3098,6 +3105,8 @@ async function handleApi(req, res) {
       auditHostedBotTokenReplaced(req, "left_hosted_bot");
       responseBody.tokenReplaced = true;
     }
+    // A new token ends what the service could take roles with.
+    if (!result.tokenMinted) Object.assign(responseBody, await sendSavedRoles(req));
     // The body may carry a one-time token: never let a cache keep it.
     return json(res, 200, responseBody, { "cache-control": "no-store" });
   }
@@ -3143,8 +3152,9 @@ async function handleApi(req, res) {
     if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "left_hosted_bot");
     // updateDiscordBotRoleIds() already mirrors these role IDs into the
     // running process's own process.env (see its own comment), so nothing
-    // needs to be queued for them to take effect.
-    return json(res, 200, result.tokenReplaced ? { ok: true, tokenReplaced: true } : { ok: true });
+    // needs to be queued for them to take effect here. The hosted bot decides with
+    // its own copy: it is sent now, and a failure there never undoes the save.
+    return json(res, 200, { ok: true, ...(result.tokenReplaced ? { tokenReplaced: true } : {}), ...await sendSavedRoles(req) });
   }
   if (path === "/api/settings/discord-bot/regenerate-token" && req.method === "POST") {
     const { token } = await regenerateDiscordBotToken(config);
@@ -3554,6 +3564,7 @@ async function handleApi(req, res) {
     const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: keyTaken ? controlKey?.ref : undefined });
     res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
     audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: keyTaken ? connected.controlKey : mentatAnswer ? "none" : "unknown" } : keySupport === "unsupported" ? { control: keySupport } : {}) });
+    await sendRolesAfterConnecting(req);
     return json(res, 200, { ok: true });
   }
 
@@ -3823,6 +3834,8 @@ async function handleApi(req, res) {
           audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: recorded.reason });
           // Tells the page that the attempt is over, so it offers to start again.
           status = "timed_out";
+        } else if (recorded.controlKey !== "kept") { // "kept": an earlier poll recorded it
+          await sendRolesAfterConnecting(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"));
         }
       } else if (guildId) {
         audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: "invalid_guild_id_from_mentat" });
@@ -3882,6 +3895,7 @@ async function handleApi(req, res) {
         const recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId) });
         if (recorded.reason !== "token_replaced") {
           audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "already_confirmed" });
+          if (recorded.controlKey !== "kept") await sendRolesAfterConnecting(req);
           return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
         }
       }
@@ -3896,8 +3910,9 @@ async function handleApi(req, res) {
   }
 
   // What the hosted bot service holds for this console's server, by a request
-  // signed with the control key (hostedRegistration.js). Every outcome is a 200
-  // with a state; the page words it.
+  // signed with the control key (hostedRegistration.js), and how its roles compare
+  // with the saved ones (hostedRoleSync.js). Every outcome is a 200 with a state;
+  // the page words it.
   if (path === "/api/integrations/discord/hosted-bot/registration" && req.method === "GET") {
     const auditReq = sanitizedUrl(req, path);
     // A GET has no CSRF check, and the service limits how often it answers.
@@ -3905,7 +3920,7 @@ async function handleApi(req, res) {
       audit(config, auditReq, "hosted-bot.registration.read", { ok: false, reason: "cross_site_navigation" });
       return json(res, 403, { error: "Open this from the console's Settings page." });
     }
-    const { keyState, ...answer } = await shareHostedRegistrationRead(config);
+    const { keyState, ...answer } = await hostedRoleSync.readRegistration();
     if (answer.state !== "off" && answer.state !== "not_connected") {
       audit(config, auditReq, "hosted-bot.registration.read", {
         ok: answer.state === "confirmed", state: answer.state,
@@ -3913,6 +3928,9 @@ async function handleApi(req, res) {
       });
     }
     return json(res, 200, answer, { "cache-control": "no-store" });
+  }
+  if (path === "/api/integrations/discord/hosted-bot/roles/sync" && req.method === "POST") {
+    return json(res, 200, { roleSync: await hostedRoleSync.push("retry", req) }, { "cache-control": "no-store" });
   }
 
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
@@ -11172,6 +11190,19 @@ async function hostedControlKeySupport() {
   } catch {
     return "send";
   }
+}
+
+// After the role IDs were saved: { roleSync }, or {} when they go nowhere else.
+async function sendSavedRoles(req) {
+  const roleSync = await hostedRoleSync.push("save", req);
+  return roleSync.state === "off" || roleSync.state === "not_connected" ? {} : { roleSync };
+}
+
+// The service keeps the mapping it had when a server is registered again, whoever
+// set it. With no role set here nothing is sent: the setup asks for the roles after
+// this step, and until then the page shows a difference.
+async function sendRolesAfterConnecting(req) {
+  if (hostedRolesAreSet()) await hostedRoleSync.push("connect", req);
 }
 
 // Call before the current token is sent to the hosted bot service.

@@ -261,6 +261,29 @@ test("auto-invite: a confirmation the page only reports as abandoned still activ
   });
 });
 
+test("auto-invite: the roles that are set are sent once, by the poll or by abandon", async () => {
+  await withConsole({}, async ({ service, enable, invite, poll, audits }) => {
+    await enable();
+    const confirmationId = await invite();
+    await poll(confirmationId);
+    assert.equal(service.requestsTo("roles").length, 0, "not before the owner has confirmed");
+    service.ownerAnswers(confirmationId);
+    assert.equal((await poll(confirmationId)).status, "confirmed");
+    assert.equal((await poll(confirmationId)).status, "confirmed");
+    assert.equal(service.requestsTo("roles").length, 1);
+    assert.deepEqual(service.guilds.get(GUILD).roles.playerRoleIds, ["900000000000000001"]);
+    assert.deepEqual(audits("hosted-bot.roles.sync"), [{ ok: true, trigger: "connect", state: "synced", control: "active" }]);
+  });
+  await withConsole({}, async ({ service, call, enable, invite }) => {
+    await enable();
+    const confirmationId = await invite();
+    service.ownerAnswers(confirmationId);
+    const abandoned = await call(`${HOSTED}/auto-invite/abandon`, { body: {}, cookies: `auto_invite_confirmation_id=${confirmationId}` });
+    assert.equal(abandoned.json().confirmed, true);
+    assert.deepEqual(service.guilds.get(GUILD).roles.playerRoleIds, ["900000000000000001"]);
+  });
+});
+
 test("auto-invite: a failed start, a failed return and an older service leave no key", async () => {
   await withConsole({}, async ({ service, call, enable, files, invite, poll }) => {
     await enable();

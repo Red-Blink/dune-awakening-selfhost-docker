@@ -1,7 +1,7 @@
 import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useRef, useState } from "react";
 import { discordAdapterSettingsApi, type DiscordBotSettingsState } from "../../api/discordAdapterSettings";
-import { discordHostedBotApi, type HostedRegistration, type OwnedDiscordGuild } from "../../api/discordHostedBotApi";
+import { discordHostedBotApi, type HostedRegistration, type HostedRoleSync, type OwnedDiscordGuild } from "../../api/discordHostedBotApi";
 import { ConfirmDialog, type ConfirmDialogRequest, type ConfirmDialogOutcome } from "../../components/common/ConfirmDialog";
 import { copyText } from "../../lib/clipboard";
 import { formatAbsoluteDateTime } from "../../lib/display";
@@ -198,6 +198,51 @@ function HostedRegistrationStatus({ read, inWizard, onRetry }: { read: Registrat
   return <div className="settings-hosted-status muted" role="status" tabIndex={-1} ref={statusRef}>{body()}</div>;
 }
 
+// Why the service does not have the saved roles. The rest are the refusals above.
+function rolesNotTakenText(reason: string | undefined): string {
+  switch (reason) {
+    case "everyone_role": return "The ID of the Discord server itself stands for everyone in it, so it cannot be a Moderator or Admin role. Remove it, then select Save Roles.";
+    case "invalid_role_id": return "One of the role IDs is not valid. A Discord role ID has 17 to 20 digits. Correct it, then select Save Roles.";
+    case "too_many_roles": return "One access level has more than 250 roles. Remove some, then select Save Roles.";
+    case "hash_mismatch": return "The hosted bot service answered that it holds other roles.";
+    case "internal": return "This console could not send the roles.";
+    case "timeout":
+    case "unreachable":
+    case "service_error": return "The hosted bot service could not be reached.";
+    default: return refusedReasonText(reason);
+  }
+}
+// Sending the same roles again would end the same way.
+const FIX_ROLES_REASONS = new Set(["everyone_role", "invalid_role_id", "too_many_roles"]);
+// With these it is certain that the service holds other roles.
+const NOT_TAKEN_REASONS = new Set([...FIX_ROLES_REASONS, "hash_mismatch"]);
+
+// Whether the hosted bot service has the roles saved on this console.
+function HostedRoleSyncStatus({ sync, sending, disabled, onSend }: { sync: HostedRoleSync; sending: boolean; disabled: boolean; onSend: () => void }) {
+  const statusRef = useRef<HTMLDivElement | null>(null);
+  // As with Retry above: the button goes away, so the focus moves to the status.
+  const send = <PermissionGate action="updates:apply"><button type="button" disabled={disabled} onClick={() => { statusRef.current?.focus({ preventScroll: true }); onSend(); }}>Send Roles Again</button></PermissionGate>;
+  const body = () => {
+    if (sending || (sync.state === "pending" && sync.reason === "sending")) return <p>The roles are being sent to the hosted bot service.</p>;
+    switch (sync.state) {
+      case "synced": return <p><span>The hosted bot service holds the same Player, Moderator and Admin roles as this console.</span>
+        {sync.noRoles && <> <span>No roles are set, so the bot may refuse everyone.</span></>}
+        {sync.unknownRoles ? <> <span>When they were sent, the bot did not find every one of these roles in the Discord server. Check the role IDs.</span></> : null}
+        {sync.rolesNotChecked && <> <span>When they were sent, the bot could not see the Discord server's roles, so the role IDs were not checked.</span></>}</p>;
+      case "pending": return <p><strong>Not confirmed yet.</strong> <span>A request with roles got no answer from the hosted bot service and may still take effect. This console checks again by itself in a few minutes.</span></p>;
+      // Sending would remove every role there, and nobody asked for that.
+      case "differs": return sync.noRoles ? <p>The hosted bot service holds other roles than this console. The bot uses the ones the service holds. No roles are set on this console. Set them, then select Save Roles.</p> : <><p>The hosted bot service holds other roles than this console. The bot uses the ones the service holds.</p>{send}</>;
+      case "conflict": return <p>The hosted bot service does not have the roles saved on this console: the same role has more than one access level. Give each role one level, then select Save Roles.</p>;
+      case "failed": return <><p>{NOT_TAKEN_REASONS.has(sync.reason || "") ? <span>The hosted bot service does not have the roles saved on this console.</span> : <span>The hosted bot service did not confirm that it took the roles saved on this console, so it may hold other ones.</span>} <span>{rolesNotTakenText(sync.reason)}</span>
+        {RECONNECT_REASONS.has(sync.reason || "") && <> <span>To connect this server again, select Regenerate Token, then Connect Bot.</span></>}</p>{!FIX_ROLES_REASONS.has(sync.reason || "") && send}</>;
+      case "older_service": return <p>The hosted bot service cannot take roles from this console. Set the bot's roles on that service's own setup page.</p>;
+      case "register_again": return <p>The roles cannot be sent, because this console has no usable key for this connection.</p>;
+      default: return <p>This console could not check which roles the hosted bot service holds.</p>;
+    }
+  };
+  return <div className="settings-hosted-roles muted" role="status" tabIndex={-1} ref={statusRef}>{body()}</div>;
+}
+
 type Choice = "hosted" | "self-hosted" | null;
 type Phase = "loading" | "disabled" | "enabled" | "failed";
 // The first-time setup wizard's own step, independent of Phase above.
@@ -353,18 +398,64 @@ function DiscordBotSectionContent() {
   const [registrationAnswer, setRegistrationAnswer] = useState<{ about: string; read: RegistrationRead } | null>(null);
   const [registrationRound, setRegistrationRound] = useState(0);
   const askRegistrationAgain = () => setRegistrationRound((round) => round + 1);
+  // Asks again without taking away what is shown meanwhile.
+  const [rolesRound, setRolesRound] = useState(0);
+  // The newest that is known about the roles at the service: from a read, or from
+  // Save Roles or Send Roles Again. rolesAsked goes up when one of those starts and
+  // ends, so that a read which began earlier does not replace their answer.
+  const [roleView, setRoleView] = useState<{ server: string; sync: HostedRoleSync } | null>(null);
+  const [sendingRoles, setSendingRoles] = useState(false);
+  const rolesAsked = useRef(0);
+  const connectedAgain = () => { rolesAsked.current += 1; setRoleView(null); askRegistrationAgain(); };
   const registrationAbout = choice === "hosted" && connectedGuildName && state?.hostedControlConfigured
     ? JSON.stringify([state.hostedBotConnectedGuildId, connectedGuildName, registrationRound]) : "";
   useEffect(() => {
-    if (!registrationAbout) { setRegistrationAnswer(null); return undefined; }
+    if (!registrationAbout) { setRegistrationAnswer(null); setRoleView(null); return undefined; }
     let stale = false;
-    const show = (read: RegistrationRead) => { if (!stale) setRegistrationAnswer({ about: registrationAbout, read }); };
+    const asked = rolesAsked.current;
+    const show = (read: RegistrationRead) => {
+      if (stale) return;
+      setRegistrationAnswer({ about: registrationAbout, read });
+      if (read.state === "failed" || asked !== rolesAsked.current) return;
+      const sync = (read as HostedRegistration).roleSync;
+      setRoleView((shown) => {
+        // "Holds other roles" is what a failed save leads to; its reason says more.
+        // Not for a reason that the console checks itself: it would have said so again.
+        if (sync?.state === "differs" && shown?.server === connectedGuildName && shown.sync.state === "failed" && !FIX_ROLES_REASONS.has(shown.sync.reason || "")) return shown;
+        return sync ? { server: connectedGuildName || "", sync } : null;
+      });
+    };
     discordHostedBotApi.readRegistration().then(show, () => show({ state: "failed" }));
     return () => { stale = true; };
-  }, [registrationAbout]);
+  }, [registrationAbout, rolesRound]);
   const registrationRead: RegistrationRead | null = !registrationAbout ? null
     : registrationAnswer?.about === registrationAbout ? registrationAnswer.read : { state: "checking" };
   const registrationConfirmed = registrationRead?.state === "confirmed";
+  const roleSync = registrationAbout && roleView?.server === connectedGuildName ? roleView.sync : null;
+  // Around a request that sends the roles. When this console did not answer, the
+  // roles may have been sent or not, so it is asked.
+  async function whileSendingRoles<T extends { roleSync?: HostedRoleSync }>(request: () => Promise<T>): Promise<T> {
+    rolesAsked.current += 1;
+    setSendingRoles(true);
+    try {
+      const answer = await request();
+      setRoleView(answer.roleSync ? { server: connectedGuildName || "", sync: answer.roleSync } : null);
+      return answer;
+    } catch (err) {
+      setRolesRound((round) => round + 1);
+      throw err;
+    } finally {
+      rolesAsked.current += 1;
+      setSendingRoles(false);
+    }
+  }
+  // The console checks by itself; this page then asks how that went.
+  const recheckInSeconds = roleSync?.recheckInSeconds ?? 0;
+  useEffect(() => {
+    if (!recheckInSeconds) return undefined;
+    const timer = window.setTimeout(() => setRolesRound((round) => round + 1), (recheckInSeconds + 5) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [registrationAbout, registrationAnswer, roleSync, recheckInSeconds]);
   // The manual registration flow's own invite-acknowledgement checkbox
   // below is gated on connectedGuildName alone, on the assumption (stated
   // in that checkbox's own comment) that only the manual flow's
@@ -591,7 +682,7 @@ function DiscordBotSectionContent() {
           persistConfirmationPoll(null);
           setAutoInviteBlockUntil(null);
           setConnectedGuildName(result.guildName || "");
-          askRegistrationAgain();
+          connectedAgain();
           setConnectedViaAutoInvite(true);
           setAttemptEnded(null);
           // Don't yank the operator away from the "Advanced" fallback form
@@ -931,12 +1022,12 @@ function DiscordBotSectionContent() {
       // enable() already mirrors every setting it touches straight into the
       // running process. There is no separate restart step, so the change
       // is live the moment this call returns.
-      const enabled = await discordAdapterSettingsApi.enable({
+      const enabled = await whileSendingRoles(() => discordAdapterSettingsApi.enable({
         playerRoleIds,
         moderatorRoleIds,
         adminRoleIds,
         deploymentChoice: choice
-      });
+      }));
       noteSharedTokenReplaced(enabled);
       const { token } = enabled;
       // token is absent (not just falsy) on the already-enabled/role-ids-
@@ -969,7 +1060,11 @@ function DiscordBotSectionContent() {
       const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
         setConfirmRequest({
           title: "Save Discord Bot Role IDs",
-          message: "This takes effect immediately for new bot commands.",
+          message: registrationAbout
+            ? /\d/.test(playerRoleIds + moderatorRoleIds + adminRoleIds)
+              ? "This takes effect on this console immediately. The roles are then sent to the hosted bot service and replace the ones it holds. That can take some seconds."
+              : "No roles are entered. Saving also removes every role the hosted bot service holds."
+            : "This takes effect immediately for new bot commands.",
           confirmLabel: "Save",
           cancelLabel: "Cancel",
           danger: false,
@@ -982,15 +1077,29 @@ function DiscordBotSectionContent() {
       // Role-ID changes already mirror straight into the running process.
       // No restart is needed; the change is live the moment this call
       // returns.
-      noteSharedTokenReplaced(await discordAdapterSettingsApi.updateRoleIds({
+      const saved = await whileSendingRoles(() => discordAdapterSettingsApi.updateRoleIds({
         playerRoleIds,
         moderatorRoleIds,
         adminRoleIds,
         deploymentChoice: choice
       }));
+      noteSharedTokenReplaced(saved);
 
       await refresh();
       setRolesSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSendRoles() {
+    if (submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await whileSendingRoles(() => discordHostedBotApi.sendRoles());
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -1179,7 +1288,7 @@ function DiscordBotSectionContent() {
     try {
       await discordHostedBotApi.register(pickedGuild.id, pickedGuild.name, window.location.origin);
       setConnectedGuildName(pickedGuild.name);
-      askRegistrationAgain();
+      connectedAgain();
       // If a prior auto-invite attempt (possibly for a different guild)
       // had already confirmed, this manual registration now supersedes it.
       // Restore the invite-acknowledgement checkbox instead of leaving it
@@ -1209,22 +1318,26 @@ function DiscordBotSectionContent() {
   // console has none, the hosted actions would only be refused, so they are
   // replaced by a plain note (the self-hosted choice is not affected).
   const hostedServiceMissing = state?.hostedServiceConfigured === false;
-  // The hosted service cannot yet confirm to this console that a connection was removed, that
-  // access was revoked or that a role change reached it. This console therefore only says what is
-  // active HERE, and says plainly that the rest is not verified. Shown wherever the hosted path is.
-  // A confirmed registration narrows the notice but does not end it: this console neither ends a
-  // registration at the service nor sends it the roles, so nothing about those can be confirmed.
+  // The hosted service cannot yet confirm to this console that a connection was removed or that
+  // access was revoked. This console therefore only says what is active HERE, and says plainly that
+  // the rest is not verified. Shown wherever the hosted path is. A confirmed registration narrows
+  // the notice but does not end it: this console does not end a registration at the service, so
+  // nothing about that can be confirmed. The roles have their own line (HostedRoleSyncStatus).
   const hostedNotVerifiedNotice = hostedServiceMissing ? null : (
     <p className="muted settings-hosted-not-verified" role="note"><strong>Not verified end to end.</strong> {registrationConfirmed
-      ? <span>The hosted bot service confirms only that this server is registered with this console. This console cannot yet have a disconnect, a revoked access or a role change confirmed.</span>
+      ? <span>The hosted bot service confirms only that this server is registered with this console. This console cannot yet have a disconnect or a revoked access confirmed.</span>
       : <span>The hosted bot service cannot yet confirm to this console that a disconnect, a revoked access or a role change has taken effect there. This console shows only what is active here.</span>}</p>
   );
+  // Next to Save Roles, or in the setup wizard below the connection.
+  const hostedRoles = roleSync && roleSync.state !== "off" && roleSync.state !== "not_connected"
+    ? <HostedRoleSyncStatus sync={roleSync} sending={sendingRoles} disabled={submitting || autoInvitePending} onSend={() => { void handleSendRoles(); }} /> : null;
   // The connected server, in the setup wizard and in the settings of an enabled bot.
   const hostedConnection = connectedGuildName ? <>
     <p className="settings-auto-invite-already-connected">This server is active on this console: <strong>{connectedGuildName}</strong>{registrationConfirmed
       ? <>. <span>The hosted bot service confirms that this server is registered with this console.</span></>
       : ". Not confirmed by the hosted bot service."}</p>
     {registrationRead && <HostedRegistrationStatus read={registrationRead} inWizard={phase === "disabled"} onRetry={askRegistrationAgain} />}
+    {phase === "disabled" && hostedRoles}
   </> : null;
 
   function renderAutoInviteConnection() {
@@ -1569,7 +1682,9 @@ function DiscordBotSectionContent() {
             <PermissionGate action="settings:discord-bot-regenerate-token"><button disabled={submitting || autoInvitePending} onClick={() => { void handleRegenerate(); }}>Regenerate Token</button></PermissionGate>
             <PermissionGate action="settings:discord-bot-disable"><button className="danger" disabled={submitting || autoInvitePending} onClick={() => { void handleDisable(); }}>Disable Bot</button></PermissionGate>
           </div>
-          {rolesSaved && <p className="muted" role="status">Roles saved.</p>}
+          {rolesSaved && <p className="muted" role="status">{registrationAbout ? "Roles saved on this console." : "Roles saved."}</p>}
+          {hostedRoles}
+          {choice === "hosted" && connectedGuildName && !hostedServiceMissing && !state.hostedControlConfigured && <p className="muted">Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.</p>}
           {choice === "hosted" && hostedNotVerifiedNotice}
           {choice === "hosted" && <p className="muted">This console has no way to tell the hosted bot service that the bot is disabled. If the bot was added to your Discord server, it stays there until you remove it: Server Settings, then Integrations.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}

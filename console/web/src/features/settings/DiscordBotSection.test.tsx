@@ -2099,7 +2099,7 @@ describe("DiscordBotSection registration read", () => {
         // The notice stays in every state, and nothing claims a removal, a revoked access or roles.
         const notice = container.querySelector(".settings-hosted-not-verified") as HTMLElement;
         expect(notice.textContent).toMatch(/Not verified end to end\./);
-        expect(notice.textContent).toMatch(isConfirmed ? /confirms only that this server is registered with this console\. This console cannot yet have a disconnect, a revoked access or a role change confirmed\./ : /cannot yet confirm to this console/);
+        expect(notice.textContent).toMatch(isConfirmed ? /confirms only that this server is registered with this console\. This console cannot yet have a disconnect or a revoked access confirmed\./ : /cannot yet confirm to this console/);
         expect(container.textContent).not.toMatch(/fully verified|confirmed it removed|roles? (is|are|was|were) confirmed/i);
       });
     }
@@ -2186,5 +2186,297 @@ describe("DiscordBotSection registration read", () => {
     await screen.findByText(/Add bot to Discord/i);
     expect(await screen.findAllByText(CONFIRMED)).toHaveLength(2);
     expect(screen.queryByText(NOT_CONFIRMED)).toBeNull();
+  });
+});
+
+// What the console says about the roles at the hosted bot service (#1774). "Holds the same roles"
+// is shown only for the state `synced`, and never as proof that the bot works.
+describe("DiscordBotSection hosted role sync", () => {
+  const READ = "/api/integrations/discord/hosted-bot/registration";
+  const SEND = "/api/integrations/discord/hosted-bot/roles/sync";
+  const SAVE = "/api/settings/discord-bot/role-ids";
+  const CHECKED_AT = "2027-01-15T08:00:00.000Z";
+  const SAME = /The hosted bot service holds the same Player, Moderator and Admin roles as this console\./;
+  const AGAIN = "Send Roles Again";
+  const connected = {
+    enabled: true, roleIds: { player: ["900000000000000001"], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true,
+    hostedControlConfigured: true, hostedBotConnectedGuildId: SYNTHETIC_DISCORD_ID, hostedBotConnectedGuildName: "Fleetyard"
+  };
+  const read = (roleSync: unknown, more = {}) => ({ state: "confirmed", checkedAt: CHECKED_AT, roleMappingHash: "a".repeat(64), registrationUpdatedAt: CHECKED_AT, roleSync, ...more });
+  // The reads answer in turn; the last one is repeated.
+  const setup = (answers: unknown[], settings: unknown = connected) => {
+    let next = 0;
+    mockApi.mockImplementation(((path: string) => {
+      if (path !== READ) return Promise.resolve(settings);
+      const answer = answers[Math.min(next, answers.length - 1)];
+      next += 1;
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    }) as never);
+  };
+  const posts = (replies: Record<string, unknown>) => mockPost.mockImplementation(((path: string) => {
+    const reply = replies[path] ?? { ok: true };
+    return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
+  }) as never);
+  const reads = () => mockApi.mock.calls.filter(([path]) => path === READ).length;
+  const status = (container: HTMLElement) => container.querySelector(".settings-hosted-roles") as HTMLElement;
+  const save = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Save Roles" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    mockPost.mockReset();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  const cases: Array<[string, unknown, RegExp[], boolean]> = [
+    ["synced", { state: "synced", checkedAt: CHECKED_AT }, [SAME], false],
+    ["synced, no roles", { state: "synced", noRoles: true }, [SAME, /No roles are set, so the bot may refuse everyone\./], false],
+    ["synced, unknown roles", { state: "synced", unknownRoles: 1 }, [SAME, /did not find every one of these roles in the Discord server.*Check the role IDs\./], false],
+    ["synced, not checked", { state: "synced", rolesNotChecked: true }, [SAME, /could not see the Discord server's roles.*not checked\./], false],
+    ["sending", { state: "pending", reason: "sending", recheckInSeconds: 5 }, [/The roles are being sent to the hosted bot service\./], false],
+    ["pending", { state: "pending", reason: "unanswered", recheckInSeconds: 240 }, [/Not confirmed yet\./, /got no answer from the hosted bot service and may still take effect\./, /checks again by itself in a few minutes\./], false],
+    ["drift", { state: "differs" }, [/The hosted bot service holds other roles than this console\./], true],
+    ["not checked", { state: "unconfirmed", reason: "timeout" }, [/could not check which roles the hosted bot service holds\./], false],
+    ["conflict", { state: "conflict" }, [/the same role has more than one access level\. Give each role one level, then select Save Roles\./], false],
+    ["drift, no roles here", { state: "differs", noRoles: true }, [/No roles are set on this console\. Set them, then select Save Roles\./], false],
+    ["failed, unreachable", { state: "failed", reason: "timeout", checkedAt: CHECKED_AT }, [/The hosted bot service did not confirm that it took the roles saved on this console, so it may hold other ones\./, /could not be reached\./], true],
+    ["failed, busy", { state: "failed", reason: "rate_limited" }, [/too many requests\. Try again in a minute\./], true],
+    ["failed, signature", { state: "failed", reason: "unauthorized" }, [/does not accept this console's signature\./, /select Regenerate Token, then Connect Bot\./], true],
+    ["failed, everyone", { state: "failed", reason: "everyone_role" }, [/cannot be a Moderator or Admin role/], false],
+    ["failed, role id", { state: "failed", reason: "invalid_role_id" }, [/17 to 20 digits/], false],
+    ["failed, too many", { state: "failed", reason: "too_many_roles" }, [/more than 250 roles/], false],
+    ["failed, other roles stored", { state: "failed", reason: "hash_mismatch" }, [/answered that it holds other roles\./], true],
+    ["failed here", { state: "failed", reason: "internal" }, [/This console could not send the roles\./], true],
+    ["failed, unknown reason", { state: "failed", reason: "<b>odd</b>" }, [/sent an answer this console does not understand\./], true],
+    ["older service", { state: "older_service" }, [/cannot take roles from this console\. Set the bot's roles on that service's own setup page\./], false],
+    ["register again", { state: "register_again" }, [/The roles cannot be sent, because this console has no usable key for this connection\./], false],
+    ["an unknown state", { state: "brand_new" }, [/could not check which roles the hosted bot service holds\./], false]
+  ];
+  for (const width of [320, 390, 1280]) {
+    for (const [name, roleSync, texts, again] of cases) {
+      it(`${name} at ${width}px`, async () => {
+        vi.spyOn(window, "innerWidth", "get").mockReturnValue(width);
+        setup([read(roleSync)]);
+        const { container } = render(<DiscordBotSection />);
+        await waitFor(() => expect(status(container)).not.toBeNull());
+        for (const text of texts) expect(status(container).textContent).toMatch(text);
+        expect(status(container)).toHaveAttribute("role", "status");
+        expect(status(container).textContent).not.toMatch(/undefined|Invalid Date|<b>/);
+        expect(status(container).querySelector("[style]")).toBeNull();
+        expect(within(status(container)).queryAllByRole("button", { name: AGAIN })).toHaveLength(again ? 1 : 0);
+        expect(SAME.test(container.textContent || "")).toBe(name.startsWith("synced"));
+        // The notice stays, whatever the roles are.
+        expect(container.querySelector(".settings-hosted-not-verified")?.textContent).toMatch(/Not verified end to end\./);
+        expect(container.textContent).toMatch(/This does not show that the bot can reach this console\./);
+      });
+    }
+  }
+
+  it("Save Roles says that the roles were saved here, and what became of them at the service", async () => {
+    setup([read({ state: "synced" })]);
+    posts({ [SAVE]: { ok: true, roleSync: { state: "failed", reason: "timeout", checkedAt: CHECKED_AT } } });
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText(SAME);
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    expect(await screen.findByText(/The roles are then sent to the hosted bot service and replace the ones it holds\. That can take some seconds\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Roles saved on this console.")).toBeInTheDocument();
+    expect(status(container).textContent).toMatch(/did not confirm that it took the roles saved on this console/);
+    expect(screen.queryByText(SAME)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("Send Roles Again asks the console once and shows the new state", async () => {
+    setup([read({ state: "differs" })]);
+    let answer: (value: unknown) => void = () => {};
+    mockPost.mockImplementation((() => new Promise((resolve) => { answer = resolve; })) as never);
+    const { container } = render(<DiscordBotSection />);
+    const button = await screen.findByRole("button", { name: AGAIN });
+    button.focus();
+    fireEvent.click(button);
+    expect(status(container)).toHaveFocus();
+    expect(status(container).textContent).toMatch(/The roles are being sent/);
+    expect(screen.getByRole("button", { name: "Save Roles" })).toBeDisabled();
+    await act(async () => { answer({ roleSync: { state: "synced" } }); });
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+    expect(mockPost.mock.calls.map(([path]) => path)).toEqual([SEND]);
+    expect(screen.getByRole("button", { name: "Save Roles" })).toBeEnabled();
+  });
+
+  it("a Send Roles Again that fails leaves the difference and the button", async () => {
+    setup([read({ state: "differs" })]);
+    posts({ [SEND]: new Error("offline") });
+    render(<DiscordBotSection />);
+    fireEvent.click(await screen.findByRole("button", { name: AGAIN }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(screen.getByRole("button", { name: AGAIN })).toBeEnabled();
+    expect(screen.queryByText(SAME)).toBeNull();
+  });
+
+  it("a pending state is asked about again when the console has checked it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "pending", reason: "unanswered", recheckInSeconds: 240 }), read({ state: "synced" })]);
+    render(<DiscordBotSection />);
+    await screen.findByText("Not confirmed yet.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(239_000); });
+    expect(reads()).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(reads()).toBe(2);
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+  });
+
+  it("a pending state after Save Roles is asked about again too", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "synced" })]);
+    posts({ [SAVE]: { ok: true, roleSync: { state: "pending", reason: "unanswered", recheckInSeconds: 240 } } });
+    render(<DiscordBotSection />);
+    await screen.findByText(SAME);
+    await save();
+    await screen.findByText("Not confirmed yet.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(250_000); });
+    expect(reads()).toBe(2);
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+  });
+
+  it("a read that ends while the Save dialog is open does not hide the answer of the save", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "pending", reason: "unanswered", recheckInSeconds: 20 }), read({ state: "synced" })]);
+    posts({ [SAVE]: { ok: true, roleSync: { state: "conflict" } } });
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText("Not confirmed yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    const confirm = await screen.findByRole("button", { name: "Save" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(26_000); });
+    expect(reads()).toBe(2);
+    fireEvent.click(confirm);
+    await screen.findByText("Roles saved on this console.");
+    expect(status(container).textContent).toMatch(/more than one access level/);
+    expect(screen.queryByText(SAME)).toBeNull();
+  });
+
+  it("a read that started before a save and ends after it does not hide the answer of the save", async () => {
+    let answerRead: (value: unknown) => void = () => {};
+    mockApi.mockImplementation(((path: string) => (path === READ ? new Promise((resolve) => { answerRead = resolve; }) : Promise.resolve(connected))) as never);
+    posts({ [SAVE]: { ok: true, roleSync: { state: "conflict" } } });
+    const { container } = render(<DiscordBotSection />);
+    await save();
+    await screen.findByText("Roles saved on this console.");
+    await act(async () => { answerRead(read({ state: "synced" })); });
+    expect(status(container).textContent).toMatch(/more than one access level/);
+    expect(screen.queryByText(SAME)).toBeNull();
+  });
+
+  it("the reason of a failed save stays when the settings are loaded again and the service holds other roles", async () => {
+    let settings: unknown = { ...connected, hostedBotConnectedGuildId: null };
+    mockApi.mockImplementation(((path: string) => Promise.resolve(path === READ ? read({ state: "differs" }) : settings)) as never);
+    mockPost.mockImplementation((() => { settings = connected; return Promise.resolve({ ok: true, roleSync: { state: "failed", reason: "rate_limited" } }); }) as never);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByRole("button", { name: AGAIN });
+    await save();
+    await screen.findByText("Roles saved on this console.");
+    await waitFor(() => expect(reads()).toBe(2));
+    expect(status(container).textContent).toMatch(/too many requests/);
+  });
+
+  it("the roles line stays, and is asked about again, while and after this console cannot be read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "pending", reason: "sending", recheckInSeconds: 5 }), new Error("offline"), read({ state: "synced" })]);
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText(/The roles are being sent/);
+    const line = status(container);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(2);
+    expect(status(container)).toBe(line);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(3);
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+    expect(status(container)).toBe(line);
+  });
+
+  it("the confirmed registration does not flicker while the page asks about the roles", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let next = 0;
+    mockApi.mockImplementation(((path: string) => (path !== READ ? Promise.resolve(connected)
+      : next++ ? new Promise(() => {}) : Promise.resolve(read({ state: "pending", reason: "sending", recheckInSeconds: 5 })))) as never);
+    render(<DiscordBotSection />);
+    await screen.findByText(/The roles are being sent/);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(2);
+    expect(screen.getAllByText("The hosted bot service confirms that this server is registered with this console.").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Checking with the hosted bot service...")).toBeNull();
+  });
+
+  it("saving no roles at all says that the service then has none either", async () => {
+    setup([read({ state: "differs", noRoles: true })], { ...connected, roleIds: { player: [], moderator: [], admin: [] } });
+    render(<DiscordBotSection />);
+    await screen.findByText(/No roles are set on this console\./);
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    expect(await screen.findByText(/No roles are entered\. Saving also removes every role the hosted bot service holds\./)).toBeInTheDocument();
+  });
+
+  it("a conflict that was corrected elsewhere does not stay on the page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "conflict" }, { state: "suspended" }), read({ state: "differs" })]);
+    const { container } = render(<DiscordBotSection />);
+    await waitFor(() => expect(status(container)?.textContent).toMatch(/more than one access level/));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: AGAIN })).toBeInTheDocument();
+    expect(status(container).textContent).not.toMatch(/more than one access level/);
+  });
+
+  it("an answer that the console could not use is asked about again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup([read({ state: "unconfirmed", reason: "changed", recheckInSeconds: 5 }), read({ state: "synced" })]);
+    render(<DiscordBotSection />);
+    await screen.findByText(/could not check which roles the hosted bot service holds/);
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(reads()).toBe(2);
+    expect(await screen.findByText(SAME)).toBeInTheDocument();
+  });
+
+  it("fields with nothing but separators count as no roles", async () => {
+    setup([read({ state: "differs" })], { ...connected, roleIds: { player: [], moderator: [], admin: [] } });
+    render(<DiscordBotSection />);
+    await screen.findByRole("button", { name: AGAIN });
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: " , ," } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Roles" }));
+    expect(await screen.findByText(/No roles are entered\./)).toBeInTheDocument();
+  });
+
+  it("the setup wizard shows the roles next to the connection", async () => {
+    setup([read({ state: "differs" })], { ...connected, enabled: false });
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByRole("button", { name: AGAIN });
+    expect(container.querySelectorAll(".settings-hosted-roles")).toHaveLength(1);
+  });
+
+  it("with no control address it says where the bot's own roles are set, and Save Roles is as before", async () => {
+    setup([], { ...connected, hostedControlConfigured: false });
+    posts({ [SAVE]: { ok: true } });
+    const { container } = render(<DiscordBotSection />);
+    expect(await screen.findByText("Save Roles changes the roles on this console only. The hosted bot uses its own: set them on the hosted bot service's setup page.")).toBeInTheDocument();
+    await save();
+    expect(await screen.findByText("Roles saved.")).toBeInTheDocument();
+    expect(status(container)).toBeNull();
+    expect(reads()).toBe(0);
+  });
+
+  it("the self-hosted path says nothing about the service's roles", async () => {
+    setup([read({ state: "synced" })], { ...connected, deploymentChoice: "self-hosted" });
+    const { container } = render(<DiscordBotSection />);
+    await screen.findByText("Connect Your Bot");
+    expect(status(container)).toBeNull();
+    expect(container.textContent).not.toMatch(/hosted bot service/);
   });
 });

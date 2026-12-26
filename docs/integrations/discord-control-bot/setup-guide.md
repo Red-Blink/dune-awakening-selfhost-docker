@@ -20,7 +20,7 @@ The actual network Discord client is still deferred. Use the smoke runner to val
 
 ## Connecting to a Hosted Bot Service
 
-**The hosted path is not verified end to end.** The Console cannot yet have the hosted bot service confirm that a disconnect, a revoked access or a role change has taken effect on its side, so the hosted setup always shows a "Not verified end to end" notice. What the Console can ask, when `MENTAT_LINK_CONSOLES_BASE_URL` is set, is whether the service has this server registered with this Console. Settings then says so, but only after the service has answered while the page is open; until then, and whenever the value is empty, it shows what is active on this Console and "Not confirmed by the hosted bot service". A confirmed registration does not show that the bot can reach the Console or that its roles match. The self-hosted path is not affected.
+**The hosted path is not verified end to end.** The Console cannot yet have the hosted bot service confirm that a disconnect or a revoked access has taken effect on its side, so the hosted setup always shows a "Not verified end to end" notice. What the Console can ask, when `MENTAT_LINK_CONSOLES_BASE_URL` is set, is whether the service has this server registered with this Console and holds the same roles. Settings then says so, but only after the service has answered while the page is open; until then, and whenever the value is empty, it shows what is active on this Console and "Not confirmed by the hosted bot service". Neither shows that the bot can reach the Console. The self-hosted path is not affected.
 
 When the Console can ask the service, Settings shows one of these below the connected server:
 
@@ -28,6 +28,19 @@ When the Console can ask the service, Settings shows one of these below the conn
 - **Connect again:** the connection was made before the Console could ask, the bot token has changed since, the bot was removed from the Discord server, or the service no longer has the registration. Select **Regenerate Token**, then **Connect Bot**. The bot does not work from the moment the token is replaced until the server is connected again.
 - **Could not be reached** or **refused**, with the reason and a **Retry** button. If the service does not accept the Console's signature, check the clock of the host first: it may be at most two minutes off. Another Console may also have registered the server since; connecting again takes it over.
 - **Not supported yet:** the service is older. Everything else keeps working.
+
+**Roles.** The hosted bot decides with the service's own copy of the roles who may use a command. With `MENTAT_LINK_CONSOLES_BASE_URL` set, **Save Roles** also sends the Player, Moderator and Admin roles there, and connecting sends them when any are set. The save on the Console always counts, also when the service does not answer; Settings then says what the service holds and offers **Send Roles Again**. Without the value, **Save Roles** changes the Console only, and the bot's own roles are set on the service's setup page.
+
+Below **Save Roles**, Settings shows one of these:
+
+- **The same roles:** the service holds what is saved here. It also says when no roles are set, or when the bot did not find a role in the Discord server.
+- **Not confirmed yet:** a request got no answer and may still take effect. The Console checks again by itself after four minutes and sends the roles again if they differ, for up to five checks.
+- **Other roles:** the service holds something else, for example because the roles were changed on its setup page. **Send Roles Again** replaces them with the ones saved here. With no roles saved here this state has no such button; saving empty fields removes every role at the service.
+- **More than one access level:** the service does not accept the same role twice. Give each role one level and save again. The ID of the Discord server itself (everyone) can only be a Player role.
+- **Not sent or not confirmed**, with the reason, and **Send Roles Again** when that can help.
+- **Being sent**, **could not be checked**, **no usable key**, or that the service **takes no roles** from a Console: then set them on its own setup page.
+
+Roles in `DISCORD_OWNER_ROLE_IDS` are not sent: the service has no owner roles that a Console can set.
 
 **The primary path is a single "Add & Connect Bot" button** in **Settings → Discord Bot**, wizard step 1 (or the equivalent action in the enabled-management view once the adapter is already configured). Click it, approve the single Discord consent screen (bot install + ownership verification in one screen), and the console handles the rest — no Discord Application of your own to create or configure. This flow needs a hosted bot service: the console has no built-in default, so an operator who uses one sets its endpoints and Discord Application ID in `.env` (`MENTAT_BACKEND_REGISTER_URL`, `MENTAT_LINK_AUTO_INVITE_START_URL`, `MENTAT_LINK_CONFIRMATION_STATUS_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI`, `AUTO_INVITE_DISCORD_CLIENT_ID`). `MENTAT_LINK_CONSOLES_BASE_URL` is an optional sixth value; a console that connected before it was set has to connect once more to use what depends on it (see `MENTAT_LINK_CONSOLES_BASE_URL` in [the API reference](../../console/API-REFERENCE.md)). While the first five are empty the wizard says "The hosted bot service is not configured on this console." and the hosted routes answer 503; the self-hosted bot choice is not affected.
 

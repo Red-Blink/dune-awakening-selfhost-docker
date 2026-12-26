@@ -34,10 +34,13 @@ const controlError = (status, code, headers) => reply(status, { error: { code, m
 //   leave             bot_membership result of an unregister ("left", "failed", "already_absent")
 //   leaveDelayMs      how long the bot takes to leave; the unregister is stored before it
 //   knownRoles        role ids the bot sees; undefined: all
+//   cacheStale        true: the bot cannot see the server's roles, so none is checked
+//   keepsRoles        true: a role mapping is answered with 200 but not stored
+//   withoutFeatures   features that capabilities leaves out and whose route answers 404
 //   requestsPerMinute signed requests a guild may make
 //   now               the service's clock in milliseconds
 export async function startFakeHostedBotService(initial = {}) {
-  const options = { olderService: false, controlAvailable: true, leave: "left", leaveDelayMs: 0, knownRoles: undefined, requestsPerMinute: 10, now: Date.now, ...initial };
+  const options = { olderService: false, controlAvailable: true, leave: "left", leaveDelayMs: 0, knownRoles: undefined, cacheStale: false, keepsRoles: false, withoutFeatures: [], requestsPerMinute: 10, now: Date.now, ...initial };
   const guilds = new Map();       // guildId -> { consoleUrl, adapterToken, controlKey, status, roles, updatedAt, signed }
   const tombstones = new Map();   // guildId -> { controlKey, consoleUrl, result }
   const results = new Map();      // guildId + Idempotency-Key -> { requestHash, body, current }
@@ -47,6 +50,7 @@ export async function startFakeHostedBotService(initial = {}) {
   const leaving = new Set();      // guild ids the bot is leaving right now
   const requests = [];
   const faults = [];
+  const held = [];                // requests that got no answer and arrive later
 
   const iso = () => new Date(options.now()).toISOString();
 
@@ -151,12 +155,12 @@ export async function startFakeHostedBotService(initial = {}) {
     const lists = TIERS.map(([, name]) => [...new Set(body[name])]);
     if (new Set(lists.flat()).size !== lists.flat().length) return controlError(409, "role_conflict");
     const before = guild.roles;
-    guild.roles = Object.fromEntries(TIERS.map(([, name], index) => [name, lists[index]]));
+    if (!options.keepsRoles) guild.roles = Object.fromEntries(TIERS.map(([, name], index) => [name, lists[index]]));
     const items = [
-      ...TIERS.flatMap(([tier, name]) => [...guild.roles[name]].sort().map((roleId) => ({ roleId, tier, result: options.knownRoles && !options.knownRoles.includes(roleId) ? "unknown_role" : "applied" }))),
+      ...TIERS.flatMap(([tier, name]) => [...guild.roles[name]].sort().map((roleId) => ({ roleId, tier, result: !options.cacheStale && options.knownRoles && !options.knownRoles.includes(roleId) ? "unknown_role" : "applied" }))),
       ...TIERS.flatMap(([tier, name]) => before[name].filter((id) => !guild.roles[name].includes(id)).sort().map((roleId) => ({ roleId, tier, result: "removed" })))
     ];
-    return reply(200, { roleMappingHash: fakeServiceRoleHash(guild.roles), items, cacheStale: false });
+    return reply(200, { roleMappingHash: fakeServiceRoleHash(guild.roles), items, cacheStale: options.cacheStale });
   }
 
   function answer(request, url) {
@@ -184,13 +188,14 @@ export async function startFakeHostedBotService(initial = {}) {
       const available = options.controlAvailable;
       return reply(200, {
         contract: 1,
-        features: available ? ["control.v1", "registration.read", "unregister", "roles.v2"] : [],
+        features: available ? ["control.v1", "registration.read", "unregister", "roles.v2"].filter((name) => !options.withoutFeatures.includes(name)) : [],
         control: { available, signature: "v1", keyDelivery: "registration", withoutKey: "register_again" }
       });
     }
     const [, guildId, action] = /^\/api\/consoles\/([^/]+)\/(registration|unregister|roles)$/.exec(path) || [];
     const method = { registration: "GET", unregister: "POST", roles: "PUT" }[action];
     if (!method || request.method !== method) return reply(404, "Not Found");
+    if (action === "roles" && options.withoutFeatures.includes("roles.v2")) return reply(404, "Not Found");
     const auth = authenticate(request, guildId, action !== "roles");
     if (auth.refusal) return auth.refusal;
     if (action === "registration") return registrationRead(auth, url.searchParams);
@@ -215,6 +220,7 @@ export async function startFakeHostedBotService(initial = {}) {
       };
       switch (fault?.kind) {
         case "timeout": return undefined;                                   // no answer, nothing done
+        case "late": held.push({ request, url }); return undefined;         // no answer; arrives with deliverLate()
         case "drop": return req.socket.destroy();                           // connection lost, nothing done
         case "lost": answer(request, url); return req.socket.destroy();     // done, but the answer is lost
         case "slow-body": {                                                 // done, headers sent, body never ends
@@ -229,7 +235,7 @@ export async function startFakeHostedBotService(initial = {}) {
           res.writeHead(200, { "content-type": "application/json", "content-length": "500" });
           return res.write("{", () => req.socket.destroy());
         }
-        case "answer": return send(fault.answer);
+        case "answer": setTimeout(() => send(fault.answer), fault.delayMs || 0); return undefined;
         case "delay": setTimeout(() => send(answer(request, url)), fault.delayMs); return undefined;
         default: {
           const result = answer(request, url);
@@ -260,6 +266,8 @@ export async function startFakeHostedBotService(initial = {}) {
     // (see the switch above); `extra` is { answer } or { delayMs }.
     fault: (route, kind, extra = {}) => faults.push({ route, kind, times: 1, ...extra }),
     requestsTo: (route) => requests.filter(({ url }) => new URL(url, "http://localhost").pathname.endsWith(`/${route}`)),
+    // The requests held by the fault "late" arrive now. Returns the statuses.
+    deliverLate: () => held.splice(0).map(({ request, url }) => answer(request, url).status),
     // The person approves the Discord consent screen: returns the confirmation id.
     consent(state, { guildId, guildName = "Fleetyard" }) {
       const registration = staged.get(state);

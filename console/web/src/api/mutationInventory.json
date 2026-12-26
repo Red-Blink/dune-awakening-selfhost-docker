@@ -159,6 +159,7 @@
     "api/discordAdapterSettings.ts#discordAdapterSettingsApi.saveOAuthSecret POST",
     "api/discordAdapterSettings.ts#discordAdapterSettingsApi.setChoice POST",
     "api/discordAdapterSettings.ts#discordAdapterSettingsApi.updateRoleIds POST",
+    "api/discordHostedBotApi.ts#discordHostedBotApi.sendRoles POST",
     "api/encryptedApi.ts#encryptedApiApi.setEnabled POST",
     "api/exchange.ts#exchangeApi.saveConfig POST",
     "api/maps.ts#mapsApi.clearChoamPosition DELETE",

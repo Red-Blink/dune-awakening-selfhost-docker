@@ -216,12 +216,13 @@ export function createHostedControlClient({
   }
 
   // One retry, for failures that say nothing about the request itself, with the
-  // same Idempotency-Key and a new nonce.
+  // same Idempotency-Key and a new nonce. Returns { answer, unanswered }:
+  // unanswered says that the first try got no answer and may still arrive.
   async function send(request) {
     const startedAt = performance.now();
     let first;
     try {
-      return await attempt(request, Math.min(attemptTimeoutMs, budgetMs));
+      return { answer: await attempt(request, Math.min(attemptTimeoutMs, budgetMs)), unanswered: false };
     } catch (error) {
       if (!error.retryNow) throw error;
       first = error;
@@ -230,7 +231,7 @@ export function createHostedControlClient({
     const left = budgetMs - (performance.now() - startedAt);
     if (left < minAttemptMs) throw first;
     try {
-      return await attempt(request, Math.min(attemptTimeoutMs, left));
+      return { answer: await attempt(request, Math.min(attemptTimeoutMs, left)), unanswered: first.outcomeUnknown };
     } catch (error) {
       error.attempts = 2;
       // The first request may have been handled although the second was refused.
@@ -258,7 +259,7 @@ export function createHostedControlClient({
     async capabilities() {
       let answer;
       try {
-        answer = await send({ method: "GET", path: `${API_PATH}/capabilities` });
+        ({ answer } = await send({ method: "GET", path: `${API_PATH}/capabilities` }));
       } catch (error) {
         if (error.code === "unsupported") return { supported: false, available: false, features: [] };
         throw error;
@@ -269,7 +270,7 @@ export function createHostedControlClient({
     },
 
     async readRegistration({ guildId, key, consoleUrl }) {
-      const answer = await signed({ method: "GET", guildId, key, action: "registration", query: `?consoleUrlHash=${consoleUrlHash(consoleUrl)}` });
+      const { answer } = await signed({ method: "GET", guildId, key, action: "registration", query: `?consoleUrlHash=${consoleUrlHash(consoleUrl)}` });
       const { status, keyMatches, roleMappingHash: hash, updatedAt } = answer;
       const valid = ["active", "suspended", "unregistered"].includes(status) && typeof keyMatches === "boolean" && isTime(updatedAt)
         && (status === "unregistered" ? hash === null : typeof hash === "string" && SHA256_HEX.test(hash));
@@ -281,18 +282,19 @@ export function createHostedControlClient({
     // used again for every later try of the same unregister.
     async unregister({ guildId, key, consoleUrl, reason, leaveGuild = true, idempotencyKey }) {
       if (!IDEMPOTENCY_KEY.test(String(idempotencyKey))) throw new ControlRequestError("invalid_request");
-      const answer = await signed({ method: "POST", guildId, key, action: "unregister", idempotencyKey, body: JSON.stringify({ consoleUrl, reason, leaveGuild }) });
+      const { answer } = await signed({ method: "POST", guildId, key, action: "unregister", idempotencyKey, body: JSON.stringify({ consoleUrl, reason, leaveGuild }) });
       const { unregisterId, unregisteredAt, items } = answer;
       checked(answer, typeof unregisterId === "string" && isTime(unregisteredAt) && isResultList(items, ["item", "result"]), true);
       return { unregisterId, unregisteredAt, items: items.map(({ item, result }) => ({ item, result })) };
     },
 
-    // Replaces the whole mapping.
+    // Replaces the whole mapping. unanswered: an earlier try of the same request got
+    // no answer. It may still arrive, and would then undo a later mapping.
     async replaceRoles({ guildId, key, consoleUrl, playerRoleIds, moderatorRoleIds, adminRoleIds }) {
-      const answer = await signed({ method: "PUT", guildId, key, action: "roles", body: JSON.stringify({ consoleUrl, playerRoleIds, moderatorRoleIds, adminRoleIds }) });
+      const { answer, unanswered } = await signed({ method: "PUT", guildId, key, action: "roles", body: JSON.stringify({ consoleUrl, playerRoleIds, moderatorRoleIds, adminRoleIds }) });
       const { roleMappingHash: hash, items, cacheStale } = answer;
       checked(answer, typeof hash === "string" && SHA256_HEX.test(hash) && isResultList(items, ["roleId", "tier", "result"]) && typeof cacheStale === "boolean", true);
-      return { roleMappingHash: hash, items: items.map(({ roleId, tier, result }) => ({ roleId, tier, result })), cacheStale };
+      return { roleMappingHash: hash, items: items.map(({ roleId, tier, result }) => ({ roleId, tier, result })), cacheStale, unanswered };
     }
   };
 }
