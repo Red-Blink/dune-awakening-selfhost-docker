@@ -146,7 +146,7 @@ describe("ending a hosted connection", () => {
 });
 
 describe("the states of a removal", () => {
-  const BY_HAND = /Server Settings, then Integrations/;
+  const BY_HAND = /open Server Settings in Discord, then Integrations, and remove the bot there/;
   const cases: Array<[string, object, RegExp[], string[]]> = [
     ["removed, bot left", removal({ bot: "left" }), [/confirms that this server was removed/, /The bot left the Discord server\./], ["Dismiss"]],
     ["removed, bot was gone", removal({ bot: "already_absent" }), [/confirms that/, /was not in the Discord server any more/], ["Dismiss"]],
