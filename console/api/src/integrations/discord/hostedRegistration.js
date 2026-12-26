@@ -66,6 +66,7 @@ async function ask(config, client, overallMs) {
   // Asked first, also without a key: connecting again only helps with a service
   // that can take one.
   const { supported, available, features } = await client.capabilities();
+  if (connectionMark(config) !== mark) return CHANGED;
   if (supported && !available) return { state: "refused", reason: "unavailable" };
   if (!features.includes("registration.read")) return { state: "older_service" };
 
