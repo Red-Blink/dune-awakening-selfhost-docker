@@ -3832,8 +3832,8 @@ async function handleApi(req, res) {
       await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId);
     } else if (!ok) await dropHostedControlKey(config, controlKeyRef("state", state));
     // The wait for the owner's confirmation starts here.
-    if (ok) watchHostedInvites();
     if (ok) watchHostedBotAttempt();
+    if (ok) watchHostedInvites();
     else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), hostedAttemptTokens.get(controlKeyRef("state", state)));
     return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }), inlineScriptHeaders(AUTO_INVITE_COMPLETE_SCRIPT));
   }
