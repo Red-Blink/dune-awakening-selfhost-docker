@@ -38,6 +38,7 @@ import { actorMaySeeHostDetails, infraOutputForTier, mapStateLinesForTier, readi
 import { markOwnerActor } from "../../hostScrub.js";
 import { refuseNamedTargetOnGuildRoute, resolveSubjectPlayer } from "./playerTarget.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
+import { readHostedGuildBinding, requireConnectedGuild } from "./guildBinding.js";
 
 const INFRA_OPERATIONS = Object.freeze({
   SERVERS: { operation: "servers", timeoutMs: 15000, capability: DISCORD_CAPABILITIES.SERVICES_READ },
@@ -132,8 +133,12 @@ export async function handleDiscordAdapterRoute({
   // sees no session here) scrubs every body as a non-Owner body unless it is marked. The tier
   // is read from the actor of the request; only a successful reply to an Owner actor is marked.
   let actorTier = null;
+  let token = "";
+  let hostedBinding = null;
   const readJson = async (request) => {
     const body = await readRequestJson(request);
+    // Every route that takes an actor reads its body here, so none can skip the binding.
+    if (hostedBinding) requireConnectedGuild({ config, req, binding: hostedBinding, actorPayload: body?.actor, route: path, token });
     try { actorTier = discordActorTier(validateDiscordActor(body?.actor), discordRoleMappingFromEnv()); } catch { actorTier = null; }
     return body;
   };
@@ -141,7 +146,8 @@ export async function handleDiscordAdapterRoute({
   const viewFor = (value, actor, mapping) => scrubValueForTier(value, discordActorTier(actor, mapping));
   try {
     if (!discordAdapterEnabled(config)) throw policyError("adapter_disabled", "Discord adapter is disabled.", 404);
-    requireDiscordBotToken(req, config);
+    token = requireDiscordBotToken(req, config);
+    hostedBinding = readHostedGuildBinding();
 
     if (path.startsWith("/api/integrations/discord/players/") || path.startsWith("/api/integrations/discord/guilds/")) {
       if (!db) throw policyError("database_unavailable", "Discord player data is unavailable.", 503);
@@ -477,6 +483,7 @@ export function requireDiscordBotToken(req, config) {
   const actual = bearerToken(req?.headers?.authorization || req?.headers?.Authorization || "");
   if (!actual) throw policyError("missing_bot_token", "Missing adapter credential.", 401);
   if (!constantTimeStringEqual(actual, expected)) throw policyError("invalid_bot_token", "Invalid adapter credential.", 401);
+  return expected;
 }
 
 export function readDiscordBotApiToken(config) {

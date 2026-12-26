@@ -39,7 +39,7 @@ The console also offers a manual flow with your own Discord Application, reachab
 2. Add a redirect URI: `https://<your-console-domain>/api/integrations/discord/hosted-bot/oauth/callback`
 3. Enter that same value in Settings → Discord Bot's Redirect URI field (pre-filled from this console's own address by default — only change it if this console is reachable at a different public address, e.g. behind a reverse proxy)
 
-The hosted bot's setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide.
+The hosted bot's setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide. This console does not know about a connection made that way, so it cannot refuse requests for other Discord servers (see [Server binding](api-adapter-contract.md#server-binding-on-a-hosted-connection)). Prefer the button above.
 
 ## Prerequisites
 

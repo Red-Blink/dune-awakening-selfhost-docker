@@ -82,6 +82,21 @@ Include an `actor` object on each route that requires one.
 }
 ```
 
+### Server binding on a hosted connection
+
+A hosted bot service serves many Discord servers with one bot, so the token does not say which server a request is for. The Console decides from its own stored state whether to compare `actor.guildId`:
+
+| Console state | Result |
+| --- | --- |
+| Self-hosted, or no deployment choice stored | Not compared. Any `guildId` is accepted. Exception: while the Console still has a record that the token was given to the service, for example after a switch to self-hosted that failed part-way, the rows for a shared token apply. Repeat the switch or select **Regenerate Token**. |
+| Hosted, connected server stored | Must be that server, otherwise 403 `guild_mismatch`. This includes connections made by versions that did not yet record that the token was shared. |
+| Hosted, token given to the service, no connected server stored | 403 `guild_mismatch` for every server until the connection is confirmed. |
+| Hosted chosen, no record that the token was given to the service, nothing connected | Not compared. The operator's own bot may still be using the adapter. |
+
+The last row also covers two connections the Console cannot know about, so it cannot bind them: a token entered by hand in the hosted service's own setup portal, and an attempt made with an older version that was confirmed after the browser tab was closed. Connect from **Settings → Discord Bot** to bind them, or use **Regenerate Token** to end them.
+
+The check applies to every route that takes an actor and runs before the role check. A missing `actor.guildId` is still 400 `invalid_actor`. Replacing the token or switching to self-hosted clears the connected server, and the old token then answers 401. After **Disable** the adapter answers 404.
+
 ## Role Tiers
 
 | Tier | Intended Use |
@@ -255,7 +270,9 @@ Only some adapter routes write an audit event:
 | `status` (including `diagnostic: true`), `readiness`, `services`, `population` | `discord.status`, `discord.readiness`, `discord.services`, `discord.population` |
 | `ops/*` | `discord.ops` (route, user ID, tier and whether the result was ok) |
 
-The status, readiness, services and population events use this shape. For those four routes a failing provider writes a `blocked` event (`risk: "medium"`, `targetType: "none"`) with the reason in `detail`; an `ops/*` provider failure writes nothing. Authorization denials are rejected before auditing and write no event.
+On a hosted connection, any route that takes an actor can also write `hosted-bot.adapter.guild-mismatch` when it refuses a request (see [Server binding](#server-binding-on-a-hosted-connection)). Its detail holds `ok: false`, `reason` (`other_guild` or `no_connected_guild`), `route` and `fp`, the first 12 hex characters of an HMAC of the token; it never holds the token or a server id. At most 10 rows are written per minute; the first row of the next window carries `suppressedBefore`.
+
+The status, readiness, services and population events use this shape. For those four routes a failing provider writes a `blocked` event (`risk: "medium"`, `targetType: "none"`) with the reason in `detail`; an `ops/*` provider failure writes nothing. Role denials are rejected before auditing and write no event.
 
 ```json
 {
@@ -316,3 +333,4 @@ The adapter must have runtime tests for:
 8. Backup routes are metadata-only.
 9. The only write routes are player link/verify/unlink and `broadcast`; broadcast is rejected unless writes are enabled and the actor is admin or owner.
 10. Secret-like values are redacted from errors and audit details.
+11. On a hosted connection, an actor from another Discord server is rejected on every route that takes an actor.
