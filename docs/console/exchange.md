@@ -233,8 +233,9 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   console matches them against the requested Steam-linked character and removes
   the IDs before uploading the player-scoped snapshot. Other players' listings
   and raw Steam IDs are never published.
-- **Backup labeling and retention**: every Market Bot database write except the single
-  [Instant Buyback](#instant-buyback) purchases is preceded by a backup whose filename carries the origin (for example
+- **Backup labeling and retention**. With Safety Backups enabled, the Console
+  takes a database backup before sweeps, reseeds and NPC listing removals that
+  change the market. The filename includes the origin (for example
   `<server-slug>-market-bot-buyback-<YYYYMMDD-HHMMSS>.backup`; the sidecar's
   `backup_origin` records `market-bot-seed`, `market-bot-buyback`, or
   `market-bot-unseed`), and the Backups page shows them as **Market Bot
@@ -248,7 +249,8 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   push it out.
 - **Safety Backups toggle**: the **Safety Backups** block above the Market Bot
   tabs turns these backups off for the whole bot — buyback, reseed, and NPC
-  listing removal, scheduled and manual. It is on by default; turning it off
+  listing removal, scheduled and manual, including the backup taken when
+  enabling Instant Buyback. It is on by default. Turning it off
   asks for confirmation and the server requires the phrase
   `DISABLE MARKET BOT BACKUPS`, while turning it back on needs none. The setting
   lives in `runtime/generated/market-bot/settings.json`; a missing or corrupt
@@ -440,11 +442,12 @@ the listing. Turning it on also buys matching listings that are already there.
 - **The scheduled buyback skips these items** on the same exchange, so a listing
   has one buyer and one price. The Buyback Sweep Log and the player portal show
   "instant buyback" with the maximum price for them.
-- **Safety backup when it starts.** A backup covers the whole database and takes far
-  longer than a second, so single purchases take none. If Safety Backups are on, one
-  is taken when you turn Instant Buyback on; if it fails, nothing is turned on. Each
-  run is one transaction and rolls back completely if anything fails. The scheduled
-  buyback, reseeds, and clearing NPC listings still take their backups.
+- **Backup on activation**. With Safety Backups on (the default), switching
+  Instant Buyback from Off to On takes one full database backup. A failed backup
+  leaves it off. Turning Safety Backups off also skips this activation backup.
+  Purchases, price edits, restarts and **Resume** never trigger a backup. Each
+  purchase and its spending record commit together or roll back together.
+  Schedule regular database backups to protect progress after activation.
 - **Currencies stay excluded.** Processed Ice, Solari, items the game keeps off the
   Exchange, and items the plan marks unsafe are refused, as everywhere in the Market
   Bot, also if a later game update blocks an item that is already on the list.
@@ -475,10 +478,20 @@ The day's spending, the pause, and every purchase are stored in the game databas
 (schema `console_instant_buyback`), in the same transaction as the purchase. Every
 purchase first locks one row there, so several consoles share one budget and a crash or
 restart cannot lose spending. The bot buys nothing while the record is missing, cannot
-be read, or shows less spending than its purchases add up to. A missing record is not
-recreated by itself: turn Instant Buyback off and on again. Restoring a database backup
-restores the record together with the purchases it describes, and Instant Buyback is
-paused after every restore until an admin presses **Resume**.
+be read, or shows less spending than its purchases add up to.
+#### After a restore
+
+Console and CLI database and system restores block Instant Buyback before replacing
+the database. A restored spending record starts paused. Review the purchases, prices
+and limits, then select **Resume**. If the backup predates the spending record
+(including the first activation backup), save **Off**, then save **On** to
+initialize a new record. Check the daily budget before reactivating.
+
+A failed or interrupted restore keeps purchases blocked across Console restarts.
+Correct the restore error and retry from a verified backup. The host marker in
+`runtime/backups/.instant-buyback-restore` is separate from the restored files.
+For a manual restore outside the Console or CLI, pause buyback and stop all
+Console workers first. Verify the restored state before restarting them.
 
 #### If something was bought by accident
 
@@ -489,12 +502,10 @@ paused after every restore until an admin presses **Resume**.
    asks for confirmation.
 3. **Export 30 Days** lists every purchase with seller, item, units, price, and the
    maximum at that time.
-4. A purchase cannot be undone on its own: the items are gone and the seller can collect
-   the Solari. For a few purchases, give the items back or deduct the Solari from the
-   list. To undo everything, restore the backup from when Instant Buyback was turned
-   on or a later one, which also undoes everything else that happened since. The bot
-   stays paused after the restore.
-5. Check the prices, then press **Resume**.
+4. Restoring a database backup rewinds the entire world, including unrelated
+   progress. Check the timestamp and scope before deciding to restore. If you do,
+   follow [After a restore](#after-a-restore).
+5. If you kept the current database, review the prices and select **Resume**.
 
 ### EDA Exchange Bot retirement
 
@@ -517,5 +528,6 @@ the Market Bot button at all. All mutations are rate-limited and audited.
 The board itself is strictly read-only over game data — it only *classifies and
 hides* listings. The Market Bot above is the deliberate exception: its seed and
 buyback runs write the game's exchange tables, always behind an explicit RBAC
-action, a confirm dialog (for manual runs), an audit entry, and a pre-write
-database backup. Instant Buyback takes its backup when it is turned on, not per purchase.
+action, a confirmation dialog for manual runs and an audit entry. With Safety
+Backups on, the Console backs up the database before those runs and once when
+you enable Instant Buyback. Individual purchases never trigger a backup.

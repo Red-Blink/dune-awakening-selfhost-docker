@@ -84,10 +84,11 @@ export async function pauseInstantBuyback(db) {
 
 // Resuming starts a new purchase count for the automatic pause. If the day's
 // total and its purchases disagree, the higher of the two counts as spent.
-export async function resumeInstantBuyback(db) {
+export async function resumeInstantBuyback(db, checkRestore) {
   await db.transaction(async (tx) => {
     const guard = await tx.query(`SELECT 1 FROM ${LEDGER_SCHEMA}.guard FOR UPDATE`);
     if (!guard.rowCount) throw missing();
+    checkRestore?.();
     await tx.query(`
       INSERT INTO ${LEDGER_SCHEMA}.days AS d (day, spent, purchases)
       SELECT ${UTC_DAY_SQL}, COALESCE(SUM(total), 0), COUNT(*) FROM ${LEDGER_SCHEMA}.purchases WHERE day = ${UTC_DAY_SQL}

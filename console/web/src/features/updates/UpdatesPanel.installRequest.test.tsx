@@ -142,6 +142,44 @@ describe("update diagnostics retention", () => {
     expect(screen.getByRole("button", { name: "Apply Game Update" })).toBeEnabled();
   });
 
+  it("repairs SteamCMD and then retries the game update", async () => {
+    persistUpdateTask(GAME_UPDATE_TASK_KEY, { ...task, operation: "updateApply", status: "failed", logLines: [{ timestamp: "", stream: "stderr", line: "SteamCMD failed" }] });
+    vi.mocked(updatesApi.fixSteamcmd).mockResolvedValue({ task: { ...task, operation: "updateFixSteamcmd", status: "succeeded" } } as never);
+    vi.mocked(updatesApi.applyGame).mockResolvedValue({ task: { ...task, operation: "updateApply", status: "cancelled" } } as never);
+    const confirm = vi.fn().mockResolvedValue(true);
+    await act(async () => { renderPanel(0, confirm); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Fix SteamCMD and Retry" })); });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(updatesApi.fixSteamcmd).toHaveBeenCalledTimes(1);
+    expect(updatesApi.applyGame).toHaveBeenCalledTimes(1);
+  });
+
+  const steamFailure: Task = { ...task, operation: "updateApply", status: "failed", logLines: [{ timestamp: "", stream: "stderr", line: "SteamCMD failed" }] };
+
+  it("explains a failed SteamCMD repair and does not retry the update", async () => {
+    persistUpdateTask(GAME_UPDATE_TASK_KEY, steamFailure);
+    vi.mocked(updatesApi.fixSteamcmd).mockResolvedValue({ task: { ...task, operation: "updateFixSteamcmd", status: "failed", errorMessage: "The orchestrator is not running." } } as never);
+    await act(async () => { renderPanel(0, vi.fn().mockResolvedValue(true)); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Fix SteamCMD and Retry" })); });
+    expect(screen.getByText("The orchestrator is not running.")).toBeVisible();
+    expect(updatesApi.applyGame).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeEnabled();
+  });
+
+  it("locks other game actions during the repair and cancels the retry when the page is left", async () => {
+    persistUpdateTask(GAME_UPDATE_TASK_KEY, steamFailure);
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(updatesApi.fixSteamcmd).mockReturnValue(new Promise((resolve) => { finish = resolve; }) as never);
+    let view!: ReturnType<typeof renderPanel>;
+    await act(async () => { view = renderPanel(0, vi.fn().mockResolvedValue(true)); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Fix SteamCMD and Retry" })); });
+    for (const name of ["Dismiss", "Retry Game Update", "Reinstall Game Files"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Apply Game Update" })).toBeNull();
+    view.unmount();
+    await act(async () => { finish({ task: { ...task, operation: "updateFixSteamcmd", status: "succeeded" } }); });
+    expect(updatesApi.applyGame).not.toHaveBeenCalled();
+  });
+
   it("keeps cancelled update diagnostics with a truthful status and dismissal", async () => {
     persistUpdateTask(GAME_UPDATE_TASK_KEY, { ...task, status: "cancelled" });
     renderPanel(0, vi.fn().mockResolvedValue(false));
@@ -211,6 +249,6 @@ describe("sidebar version badge sync", () => {
     api.checkStack = vi.fn().mockResolvedValue(checkTask([], "failed"));
     renderWithSync(vi.fn(), "1.4.44");
     await screen.findAllByText("Check Failed");
-    expect(screen.getByText("Current Console Version").parentElement?.textContent).toContain("v1.4.44");
+    expect(screen.getByText("Installed Version").parentElement?.textContent).toContain("v1.4.44");
   });
 });

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInstantBuybackRunner, instantBuybackView } from "../src/services/instantBuyback.js";
 import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback } from "../src/services/instantBuybackLedger.js";
+import { marketBotSettingsPath } from "../src/services/marketBotSettings.js";
 import { saveInstantBuyback } from "../src/services/instantBuybackConfig.js";
 import { probeBuybackEligibility, refreshBuybackLog } from "../src/addonJobs.js";
 import { createDb } from "../src/db.js";
@@ -263,6 +264,50 @@ test("real PostgreSQL: a burst pauses the bot, and Pause waits for a running pur
   });
 });
 
+test("real PostgreSQL: restore blocks new and in-flight purchases until a verified pause and Resume", async (t) => {
+  await market(t, "dune_instant_restore", async ({ pool, db, config, save, runner, orders, view }) => {
+    save();
+    await list(pool, 1);
+    const marker = join(config.repoRoot, "runtime/backups/.instant-buyback-restore");
+    mkdirSync(join(config.repoRoot, "runtime/backups"));
+    const previous = (await view()).revision;
+    // Begin the restore between the probe and the guarded write.
+    const worker = runner({ ...db, transaction(fn) {
+      writeFileSync(marker, "pending firstRestore");
+      return db.transaction(fn);
+    } });
+    await worker.tick();
+    assert.deepEqual(await orders(), [1]);
+    for (const state of ["pending firstRestore", "", "broken"]) {
+      writeFileSync(marker, state);
+      await runner().tick();
+      assert.deepEqual(await orders(), [1], "a fresh runner must stay stopped");
+      assert.equal((await view()).ledger, "restore-pending");
+    }
+
+    // Exercise the exact restore SQL including its pre-ledger and empty-row paths.
+    const script = readFileSync(new URL("../../../runtime/scripts/db.sh", import.meta.url), "utf8");
+    const sql = script.split("pause_instant_buyback_after_restore() {")[1].split("-q -c '")[1].split("' >/dev/null")[0];
+    await pool.query(sql);
+    writeFileSync(marker, "ready firstRestore");
+    assert.notEqual((await view()).revision, previous);
+    assert.equal((await view()).paused.reason, "restore");
+    await runner().tick();
+    assert.deepEqual(await orders(), [1]);
+    await resumeInstantBuyback(db);
+    await runner().tick();
+    assert.deepEqual(await orders(), []);
+    await pool.query("delete from console_instant_buyback.guard");
+    await assert.rejects(pool.query(sql), /Missing Instant Buyback guard row/);
+    await pool.query("drop schema console_instant_buyback cascade");
+    await pool.query(sql);
+    await list(pool, 2);
+    await runner().tick();
+    assert.equal((await view()).ledger, "missing");
+    assert.deepEqual(await orders(), [2]);
+  });
+});
+
 test("real HTTP: turning on takes one backup first, and nothing starts when it fails", async (t) => {
   await withIsolatedDatabase(t, { namePrefix: "dune_instant_http", unavailableLabel: "the Instant Buyback HTTP test", createFailLabel: "the Instant Buyback HTTP test" }, async (pool, database) => {
     await pool.query(SCHEMA);
@@ -308,6 +353,7 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
       assert.equal((await call("")).body.enabled, false);
       assert.deepEqual(await orders(), [1]);
 
+      assert.equal((await call("")).body.ledger, "missing", "a failed backup does not initialize the ledger");
       rmSync(join(repoRoot, "fail-backup"));
       const on = await call("", settings);
       assert.equal(on.status, 200, JSON.stringify(on.body));
@@ -326,6 +372,7 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
       assert.deepEqual(await orders(), [2]);
       assert.equal((await call("/resume", {})).body.paused, null);
       await until(async () => (await orders()).length === 0);
+      assert.equal(backups().length, 2, "purchases and Resume do not take backups");
       const { rows } = (await call("/purchases?days=1")).body;
       assert.deepEqual(rows.map((entry) => [entry.orderId, entry.total]), [["2", "100"], ["1", "300"]]);
 
@@ -356,6 +403,19 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
       assert.equal((await enabling).status, 409);
       const latest = (await call("")).body;
       assert.deepEqual([latest.enabled, latest.dailyLimit], [false, 150]);
+
+      const marker = join(repoRoot, "runtime/backups/.instant-buyback-restore");
+      mkdirSync(join(repoRoot, "runtime/backups"), { recursive: true });
+      writeFileSync(marker, "pending firstRestore");
+      const count = backups().length;
+      assert.equal((await call("", settings)).status, 409);
+      assert.equal((await call("/resume", {})).status, 409);
+      assert.equal(backups().length, count);
+      writeFileSync(marker, "ready firstRestore");
+      assert.equal((await call("", { ...settings, revision: latest.revision })).status, 409, "reject pre-restore settings");
+      writeFileSync(marketBotSettingsPath({ repoRoot }), JSON.stringify({ safetyBackups: false }));
+      assert.equal((await call("", settings)).status, 200);
+      assert.equal(backups().length, count, "the global opt-out also covers activation");
     } finally {
       await stop();
       rmSync(repoRoot, { recursive: true, force: true });

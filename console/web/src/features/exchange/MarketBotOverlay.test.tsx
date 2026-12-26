@@ -97,7 +97,7 @@ describe("MarketBotOverlay", () => {
     expect(screen.getByRole("button", { name: "Probe Eligibility" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Save Buyback Schedule" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Run Sweep Now" })).toBeDisabled();
-    expect(screen.getByLabelText("Back Up the Database Before Every Write")).toBeDisabled();
+    expect(screen.getByLabelText("Enable Safety Backups")).toBeDisabled();
     expect(screen.getByLabelText("Upload CSV")).toBeDisabled();
     await selectTab("Reseed");
     expect(screen.getByRole("button", { name: "Save Reseed Schedule" })).toBeDisabled();
@@ -214,31 +214,33 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.saveSettings).mockResolvedValue({ safetyBackups: false });
     const props = renderOverlay();
 
-    const toggle = await screen.findByLabelText("Back Up the Database Before Every Write");
+    const toggle = await screen.findByLabelText("Enable Safety Backups");
     expect(toggle).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "About Safety Backups" }));
+    expect(screen.getByText(/Instant Buyback takes one full database backup only when you enable it/)).toHaveTextContent("Schedule regular database backups.");
     expect(screen.queryByText(/without a restore point/)).not.toBeInTheDocument();
 
     vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ settings: { safetyBackups: false } }));
     fireEvent.click(toggle);
 
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
-      expect.stringMatching(/Turn off Market Bot safety backups\?/),
+      expect.stringMatching(/Turn off Market Bot safety backups\?.*Instant Buyback will also skip its initial backup/),
       expect.objectContaining({ title: "Disable Safety Backups", danger: true })
     ));
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ safetyBackups: false, confirmation: "DISABLE MARKET BOT BACKUPS" }));
     expect(await screen.findByText(/without a restore point/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Back Up the Database Before Every Write")).not.toBeChecked();
+    expect(screen.getByLabelText("Enable Safety Backups")).not.toBeChecked();
   });
 
   it("keeps safety backups on when the disable confirmation is declined", async () => {
     const props = renderOverlay();
     props.confirmAction.mockResolvedValue(false);
 
-    fireEvent.click(await screen.findByLabelText("Back Up the Database Before Every Write"));
+    fireEvent.click(await screen.findByLabelText("Enable Safety Backups"));
 
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalled());
     expect(marketBotApi.saveSettings).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Back Up the Database Before Every Write")).toBeChecked();
+    expect(screen.getByLabelText("Enable Safety Backups")).toBeChecked();
   });
 
   it("re-enables safety backups without a confirmation and flags skipped backups in run results", async () => {
@@ -252,7 +254,7 @@ describe("MarketBotOverlay", () => {
     expect(await screen.findByText(/bought 1 listing\(s\), 10 units for 500 Solari\. No safety backup was taken\./)).toBeInTheDocument();
 
     props.confirmAction.mockClear();
-    fireEvent.click(screen.getByLabelText("Back Up the Database Before Every Write"));
+    fireEvent.click(screen.getByLabelText("Enable Safety Backups"));
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ safetyBackups: true }));
     expect(props.confirmAction).not.toHaveBeenCalled();
   });

@@ -111,7 +111,7 @@ import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { marketBotSafetyBackupsEnabled, saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { INSTANT_BUYBACK_INTERVAL_MS, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "./services/instantBuyback.js";
-import { checkInstantBuyback, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
+import { buybackRestoreGeneration, checkBuybackRestore, checkInstantBuyback, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
 import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback, waitForInstantPurchase } from "./services/instantBuybackLedger.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
@@ -3387,7 +3387,8 @@ async function instantBuybackRoute(res) {
 async function instantBuybackSwitchRoute(req, res, op, run) {
   if (!applyMutationRateLimit(req, res, `exchange.market.instant-buyback-${op}`)) return;
   try {
-    await run(db);
+    const generation = checkBuybackRestore(config);
+    await run(db, () => checkBuybackRestore(config, generation));
     audit(config, req, "exchange.market", { op: `instant-buyback-${op}`, ok: true });
     return json(res, 200, await currentInstantBuybackView());
   } catch (error) {
@@ -3410,14 +3411,17 @@ async function instantBuybackSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.instant-buyback")) return;
   try {
-    const expected = body?.revision === undefined ? instantBuybackRevision(readInstantBuyback(config)) : body.revision;
-    const conflict = () => expected !== instantBuybackRevision(readInstantBuyback(config));
+    const revision = () => instantBuybackRevision(readInstantBuyback(config), buybackRestoreGeneration(config));
+    const expected = body?.revision === undefined ? revision() : body.revision;
+    const conflict = () => expected !== revision();
     const refuse = () => json(res, 409, { error: "The Instant Buyback settings changed. Discard your changes to load the current ones." });
     if (conflict()) return refuse();
-    // Purchases take no backup of their own, so there is one from right before
-    // they start. Without it, or without the spending record, nothing starts.
+    // With Safety Backups enabled, finish one full backup before activation.
+    // Never take a backup for a purchase, a settings edit or a resume.
     let backupCreated = false;
-    if (checkInstantBuyback(config, body).enabled && !readInstantBuyback(config).enabled && !config.mockMode) {
+    const enabled = checkInstantBuyback(config, body).enabled;
+    if (enabled) checkBuybackRestore(config);
+    if (enabled && !readInstantBuyback(config).enabled && !config.mockMode) {
       if (marketBotSafetyBackupsEnabled(config)) {
         await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "instant-buyback" } });
         backupCreated = true;

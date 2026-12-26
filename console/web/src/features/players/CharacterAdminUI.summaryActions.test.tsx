@@ -81,3 +81,25 @@ describe("Player Journey edits", () => {
     }
   });
 });
+
+describe("Player section header", () => {
+  it("says up front whether an offline-only section can be used", () => {
+    renderAdmin("Online");
+    fireEvent.click(screen.getByRole("button", { name: "Specialization" }));
+    expect(screen.getByRole("heading", { level: 3, name: "Specialization" })).toBeInTheDocument();
+    expect(screen.getByText("Player Must Log Out First")).toHaveAttribute("role", "status");
+  });
+
+  it("shows an offline player that offline-only changes are allowed", () => {
+    renderAdmin("Offline");
+    fireEvent.click(screen.getByRole("button", { name: "Journey" }));
+    expect(screen.getByText("Player Is Offline · Changes Allowed")).toBeInTheDocument();
+  });
+});
+
+it("shows a neutral chip while the player's status is unknown", () => {
+  renderAdmin("");
+  fireEvent.click(screen.getByRole("button", { name: "Specialization" }));
+  expect(screen.getByText("Status Unknown")).toBeInTheDocument();
+  expect(screen.queryByText("Player Is Offline · Changes Allowed")).not.toBeInTheDocument();
+});

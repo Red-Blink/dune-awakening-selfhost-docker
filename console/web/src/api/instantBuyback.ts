@@ -52,7 +52,7 @@ export type InstantBuybackView = {
   // Matching listings on an exchange the bot does not watch.
   elsewhere: { exchangeId: string; listings: number } | null;
   // Whether the spending record in the database can be read. Nothing is bought without it.
-  ledger: "ready" | "missing" | "unavailable";
+  ledger: "ready" | "missing" | "unavailable" | "restore-pending";
   paused: InstantBuybackPause | null;
   // Null while the spending is unknown.
   today: { spent: string; purchases: number; lastHour: number } | null;

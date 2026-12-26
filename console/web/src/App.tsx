@@ -1070,6 +1070,7 @@ export function App() {
           <PlayersPanel
             onError={setError}
             onOnlineCount={reportOnlinePlayerCount}
+            onlineCount={onlinePlayerCount}
             confirmAction={confirmDialog}
             onOpenBase={(baseId) => {
               setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 }));
@@ -1302,7 +1303,7 @@ export function App() {
           setRedeploySetupOpen(true);
         }} />}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Services" && <LazyTabBoundary label="Loading Services"><ServicesPanel services={services} setServices={setServices} setTask={setTask} openLogs={(service) => { setRedeploySetupOpen(false); setSelectedLogService(service); setTab("Logs"); }} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Players" && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} onOnlineCount={reportOnlinePlayerCount} confirmAction={confirmDialog} combatFocus={playerCombatFocus} onCombatFocusHandled={clearPlayerCombatFocus} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Players" && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} onOnlineCount={reportOnlinePlayerCount} onlineCount={onlinePlayerCount} confirmAction={confirmDialog} combatFocus={playerCombatFocus} onCombatFocusHandled={clearPlayerCombatFocus} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Guilds" && <LazyTabBoundary label="Loading Guilds"><GuildsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Bases" && <LazyTabBoundary label="Loading Bases"><BasesPage onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} formatMutationResult={formatMutationResult} focusRequest={baseFocusRequest} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Vehicles" && <LazyTabBoundary label="Loading Vehicles"><VehiclesPanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} focusRequest={vehicleFocusRequest} /></LazyTabBoundary>}

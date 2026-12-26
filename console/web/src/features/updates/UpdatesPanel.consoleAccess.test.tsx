@@ -9,7 +9,7 @@ import { copyText } from "../../lib/clipboard";
 vi.mock("../../lib/clipboard", () => ({ copyText: vi.fn() }));
 vi.mock("../../api/client", () => ({ fetchConsoleAuthState: vi.fn() }));
 vi.mock("../../api/updates", () => ({ updatesApi: {
-  status: vi.fn(), checkStack: vi.fn(), applyStack: vi.fn(), autoGameStatus: vi.fn(), autoStackStatus: vi.fn(), qaStatus: vi.fn(), stackProgress: vi.fn()
+  status: vi.fn(), checkGame: vi.fn(), checkStack: vi.fn(), applyStack: vi.fn(), autoGameStatus: vi.fn(), autoStackStatus: vi.fn(), qaStatus: vi.fn(), stackProgress: vi.fn()
 } }));
 vi.stubGlobal("EventSource", class { close() {} });
 beforeEach(() => {
@@ -56,7 +56,7 @@ test("a current public installation can reinstall through the existing Console u
   const confirm = vi.fn().mockResolvedValue(true);
   mount(confirm);
   const reinstall = await screen.findByRole("button", { name: "Reinstall Console Files" });
-  expect((await screen.findAllByText("Latest", { exact: true })).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("Up to Date", { exact: true })).length).toBeGreaterThan(0);
   expect(screen.queryByRole("button", { name: "Apply Console Update" })).toBeNull();
   expect(reinstall).toBeEnabled();
   fireEvent.click(reinstall);
@@ -128,4 +128,24 @@ test("an interrupted detached update unlocks reinstall and retains the result on
   mount(confirm);
   expect(await screen.findByRole("heading", { name: "Console Update Interrupted" })).toBeVisible();
   expect(await screen.findByText("The update stopped before it finished.")).toBeVisible();
+});
+
+test("Check for Updates replaces both results with a skeleton and hands over to the new values", async () => {
+  vi.mocked(fetchConsoleAuthState).mockResolvedValue({ config: {} });
+  const view = mount(vi.fn());
+  const check = await screen.findByRole("button", { name: "Check for Updates" });
+  await waitFor(() => expect(check).toBeEnabled());
+  const pending: (() => void)[] = [];
+  const answer = (lines: string[]) => new Promise((resolve) => pending.push(() => resolve({ task: { status: "succeeded", logLines: lines.map((line) => ({ line })) } })));
+  vi.mocked(updatesApi.checkGame).mockReturnValue(answer(["Local build: 100", "Remote build: 200", "Update available."]) as never);
+  vi.mocked(updatesApi.checkStack).mockReturnValue(answer(["Current stack version: v1.4.48", "Latest release: v1.4.49", "Update available."]) as never);
+  fireEvent.click(check);
+  expect(view.container.querySelectorAll('.update-handoff[aria-busy="true"] .update-skeleton')).toHaveLength(2);
+  expect(screen.queryByText("v1.4.48")).toBeNull();
+  expect(check).toBeDisabled();
+  pending.forEach((resolve) => resolve());
+  expect(await screen.findByText("200")).toBeVisible();
+  expect(await screen.findByText("v1.4.49")).toBeVisible();
+  expect(view.container.querySelectorAll(".update-handoff.handoff")).toHaveLength(2);
+  await waitFor(() => expect(view.container.querySelector(".update-skeleton")).toBeNull(), { timeout: 2000 });
 });

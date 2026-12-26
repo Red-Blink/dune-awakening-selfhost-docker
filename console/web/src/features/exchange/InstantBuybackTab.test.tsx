@@ -33,8 +33,22 @@ describe("InstantBuybackTab", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "Steel Ingot Standard Maximum Price" }), { target: { value: "250" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ revision: "r1", enabled: true, exchangeId: "77", dailyLimit: 5000, hourlyPurchases: 100, items: [{ templateId: "SteelBar", qualityLevel: 0, price: 250, enabled: true }] }));
-    expect(confirmAction.mock.calls[0][1].warning).toMatch(/one backup is taken now/);
+    const [message, options] = confirmAction.mock.calls[0];
+    expect(message).toMatch(/records each purchase.*daily Solari limit.*hourly purchase limit/);
+    expect(options.warning).toMatch(/With Safety Backups on.*one full database backup when you turn on Instant Buyback/);
+    expect(options.warning).toContain("Individual purchases never trigger backups.");
+    expect(options.warning).toContain("Schedule regular database backups");
     await waitFor(() => expect(screen.queryByText("Unsaved Changes")).toBeNull());
+  });
+
+  it("warns that enabling Instant Buyback skips the initial backup when Safety Backups are off", async () => {
+    const { confirmAction } = show({ safetyBackups: false });
+    confirmAction.mockResolvedValue(false);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Instant Buyback" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+    expect(confirmAction.mock.calls[0][1].warning).toMatch(/Safety Backups are off.*will not create a database backup.*Individual purchases never trigger backups/);
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it("saves nothing when the confirmation is declined", async () => {
@@ -156,11 +170,35 @@ describe("InstantBuybackTab", () => {
     await waitFor(() => expect(screen.queryByText(/reached its hourly purchase limit/)).toBeNull());
   });
 
-  it("shows unknown spending as unknown", async () => {
-    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", ledger: "missing", today: null }));
+  it.each([true, false])("shows pending restore guidance without Resume when enabled is %s", async (enabled) => {
+    mocks.get.mockResolvedValue(view({ enabled, exchangeId: "77", ledger: "restore-pending", today: null, paused: { at: new Date().toISOString(), reason: "restore" } }));
+    show();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/blocked until the database restore finishes successfully.*retry the restore/);
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause Now" })).toBeNull();
+    if (!enabled) expect(screen.getByRole("checkbox", { name: "Instant Buyback" })).toBeDisabled();
+    expect(mocks.resume).not.toHaveBeenCalled();
+  });
+
+  it("requires an explicit Resume after a restore with a spending record", async () => {
+    const running = view({ enabled: true, exchangeId: "77" });
+    mocks.get.mockResolvedValue({ ...running, paused: { at: new Date().toISOString(), reason: "restore" } });
+    mocks.resume.mockResolvedValue(running);
+    show();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/database restore.*select Resume/);
+    expect(mocks.resume).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await screen.findByRole("button", { name: "Pause Now" });
+    expect(mocks.resume).toHaveBeenCalledOnce();
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps spending unknown and explains both saves when a restore lacks the spending record", async () => {
+    mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "77", ledger: "missing", today: null, paused: { at: new Date().toISOString(), reason: "restore" } }));
     show();
     expect(await screen.findByText("Unknown")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toMatch(/spending record is missing/);
+    expect(screen.getByRole("alert").textContent).toMatch(/spending record is missing.*Off.*Save Changes.*On.*save again/);
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pause Now" })).toBeNull();
   });
 });

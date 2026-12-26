@@ -26,7 +26,7 @@ import { confirmBuybackRun, confirmSeedRun, executeBuybackRun, executeSeedRun, s
 // seed the CHOAM exchange with NPC sell listings from the active named seed
 // plan, and buy back player listings priced at or below a percentage of a
 // reference price. Schedules run inside the console API process (no page needs
-// to stay open); every write is preceded by a database backup.
+// to stay open). Instant Buyback has its own activation-only backup policy.
 
 type MarketBotOverlayProps = {
   canWrite?: boolean;
@@ -38,7 +38,7 @@ type MarketBotOverlayProps = {
 function SectionTitle({ title, id, help }: { title: string; id: string; help: string }) {
   return <div className="market-bot-section-title">
     <strong>{title}</strong>
-    <InfoTooltip id={id} label={`About ${title}`}>{help}</InfoTooltip>
+    <InfoTooltip portal id={id} label={`About ${title}`}>{help}</InfoTooltip>
   </div>;
 }
 
@@ -438,7 +438,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction, canWrite = t
         ...(exchangeId ? { exchangeId } : {})
       });
       return saved.enabled
-        ? `Reseed schedule saved: every ${saved.intervalMinutes} min on exchange ${saved.exchangeId}. Every run is backup, clear bot listings, seed.`
+        ? `Reseed schedule saved: every ${saved.intervalMinutes} min on exchange ${saved.exchangeId}. Each run replaces the bot listings with fresh stock.`
         : "Reseed schedule saved (disabled).";
     });
   }
@@ -457,7 +457,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction, canWrite = t
   async function setSafetyBackups(enabled: boolean) {
     if (!enabled) {
       const confirmed = await confirmAction(
-        "Turn off Market Bot safety backups? Buyback sweeps, reseeds, and NPC listing removals will change the database without taking a backup first. This applies to scheduled and manual runs. Existing backups are kept.",
+        "Turn off Market Bot safety backups? Manual and scheduled sweeps, reseeds and NPC listing removals will run without a backup. Turning on Instant Buyback will also skip its initial backup. Existing backups are kept.",
         { title: "Disable Safety Backups", confirmLabel: "Disable Backups", danger: true }
       );
       if (!confirmed) return;
@@ -647,7 +647,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction, canWrite = t
     <div onKeyDown={(event) => dismissModal(event, onClose)} ref={modalFocus} className="modal-overlay" role="dialog" aria-modal="true" aria-label="Market Bot Settings" onClick={onClose}>
       <div className="confirm-modal exchange-config-modal market-bot-modal" onClick={(event) => event.stopPropagation()}>
         <div className="confirm-modal-title">
-          <div className="market-bot-title"><h3>Market Bot</h3><InfoTooltip id="market-bot-overview-help" label="About Market Bot">{`Market Bot can seed NPC sell listings and buy eligible player listings. Schedules run inside the Console without this window remaining open. ${safetyBackups ? "Every database write is preceded by a backup." : "Safety backups are off: database writes run without a backup."}`}</InfoTooltip></div>
+          <div className="market-bot-title"><h3>Market Bot</h3><InfoTooltip portal id="market-bot-overview-help" label="About Market Bot">{`Market Bot can seed NPC sell listings and buy eligible player listings. Schedules run inside the Console without this window remaining open. ${safetyBackups ? "Safety Backups cover sweeps, reseeds and NPC listing removals. Instant Buyback takes one full database backup when enabled and none for individual purchases." : "Safety backups are off: database writes run without a backup."}`}</InfoTooltip></div>
           <button className="exchange-config-close" aria-label="Close" onClick={onClose}><X size={16} /></button>
         </div>
         {!canWrite && <p className="action-help-note">You have read-only access to these settings.</p>}
@@ -704,7 +704,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction, canWrite = t
                 </div>
               </div>
               <label className="compact-select market-bot-exchange">
-              <span className="market-bot-label-with-info">Exchange<InfoTooltip id="market-bot-exchange-help" label="About Exchange Selection">Exchanges with access points appear first because players can reach them in game. Saving a schedule binds it to the exchange selected here.</InfoTooltip></span>
+              <span className="market-bot-label-with-info">Exchange<InfoTooltip portal id="market-bot-exchange-help" label="About Exchange Selection">Exchanges with access points appear first because players can reach them in game. Saving a schedule binds it to the exchange selected here.</InfoTooltip></span>
               <select aria-label="Exchange" value={exchangeId} onChange={(event) => setExchangeId(event.target.value)}>
                 {!exchanges.length && <option value="">No Exchanges Found</option>}
                 {exchanges.map((exchange) => (
@@ -716,10 +716,10 @@ export function MarketBotOverlay({ onClose, onError, confirmAction, canWrite = t
 
             <div className={`market-bot-settings-block market-bot-backups${safetyBackups ? "" : " market-bot-backups-off"}`}>
               <div className="market-bot-backups-row">
-                <SectionTitle title={safetyBackups ? "Safety Backups" : "Safety Backups Off"} id="market-bot-backups-help" help="When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept." />
+                <SectionTitle title={safetyBackups ? "Safety Backups" : "Safety Backups Off"} id="market-bot-backups-help" help="When on, the Console backs up the database before manual or scheduled sweeps, reseeds and NPC listing removals that change it. Instant Buyback takes one full database backup only when you enable it. It records each purchase without taking another backup. Schedule regular database backups. The Console keeps the latest five Market Bot backups by default (DUNE_MARKET_BOT_BACKUP_KEEP)." />
                 <label className="market-bot-toggle">
-                  <input aria-label="Back Up the Database Before Every Write" type="checkbox" checked={safetyBackups} disabled={!canWrite || Boolean(busy)} onChange={(event) => void setSafetyBackups(event.target.checked)} />
-                  <span>Back Up Before Every Write</span>
+                  <input type="checkbox" checked={safetyBackups} disabled={!canWrite || Boolean(busy)} onChange={(event) => void setSafetyBackups(event.target.checked)} />
+                  <span>Enable Safety Backups</span>
                 </label>
               </div>
               {!safetyBackups && <p className="market-bot-backups-warning" role="note">Market Bot writes run without a restore point. Scheduled and manual runs are affected.</p>}

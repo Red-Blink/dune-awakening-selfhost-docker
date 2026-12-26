@@ -22,7 +22,7 @@ const PAUSE_TEXT = {
   operator: "Paused by an admin. Nothing is bought until you resume.",
   burst: "Paused automatically because the bot reached its hourly purchase limit. Check the prices and the purchases below before you resume.",
   mismatch: "Paused automatically because today's spending does not match the recorded purchases. Resuming continues with the higher amount.",
-  restore: "Paused automatically because the database was restored. Check the prices below before you resume."
+  restore: "Instant Buyback paused after a database restore. Review prices, spending limits and recorded purchases, then select Resume."
 };
 
 type Draft = Pick<InstantBuybackView, "enabled" | "exchangeId" | "dailyLimit" | "hourlyPurchases" | "items" | "revision">;
@@ -31,6 +31,7 @@ type Props = {
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string }) => Promise<boolean>;
   canWrite: boolean;
+  safetyBackups?: boolean;
   active: boolean;
   // Preselected while nothing is saved yet.
   defaultExchangeId?: string;
@@ -59,7 +60,7 @@ function PriceNote({ row }: { row: InstantBuybackRow }) {
   return null;
 }
 
-export function InstantBuybackTab({ onError, confirmAction, canWrite, active, defaultExchangeId = "", onDirtyChange }: Props) {
+export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBackups = true, active, defaultExchangeId = "", onDirtyChange }: Props) {
   const [view, setView] = useState<InstantBuybackView | null>(null);
   // Null while nothing is being edited, so a refresh shows the saved settings.
   // It keeps the revision the edit started from, so a change made elsewhere in
@@ -111,6 +112,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
 
   const current: Draft = draft && dirty ? draft : view;
   const exchangeId = current.exchangeId || defaultExchangeId;
+  const restorePending = view.ledger === "restore-pending";
   const locked = !canWrite || saving;
   const savedPrices = new Map(view.items.map((row) => [rowKey(row), row.price]));
   const savedActive = new Map(view.items.filter((row) => row.enabled).map((row) => [rowKey(row), row.price]));
@@ -130,10 +132,12 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
 
   async function save() {
     const next = settingsOf({ ...current, exchangeId });
-    if (next.enabled && !view!.enabled && !await confirmAction("The bot will buy every matching player listing within about a second, including listings that are already on the market.", {
+    if (next.enabled && !view!.enabled && !await confirmAction("The bot checks for eligible listings every second, including those already on the market. It records each purchase and respects your daily Solari limit and hourly purchase limit.", {
       title: "Turn On Instant Buyback",
       confirmLabel: "Turn On",
-      warning: "If Safety Backups are on, one backup is taken now, which can take a while. Purchases after that take none."
+      warning: safetyBackups
+        ? "With Safety Backups on, the Console takes one full database backup when you turn on Instant Buyback. Individual purchases never trigger backups. Schedule regular database backups to protect your progress."
+        : "Safety Backups are off. Turning on Instant Buyback will not create a database backup. Individual purchases never trigger backups. Schedule regular database backups to protect your progress."
     })) return;
     // The usual way to buy by accident is a price typed too high while the bot runs.
     if (next.enabled && view!.enabled) {
@@ -202,14 +206,15 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     {!canWrite && <p className="action-help-note">You have read-only access to Instant Buyback.</p>}
     {failed && <p className="action-help-note">The current state could not be refreshed. <button type="button" onClick={() => void load()}>Retry</button></p>}
     {view.lastError && <p className="action-help-note error-text" role="alert">{`Last problem, ${timeSince(view.lastErrorAt, Date.now())}: ${view.lastError}`}</p>}
-    {view.enabled && view.ledger === "missing" && <p className="action-help-note error-text" role="alert">The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.</p>}
+    {restorePending && <p className="action-help-note error-text" role="alert">Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.</p>}
+    {view.enabled && view.ledger === "missing" && <p className="action-help-note error-text" role="alert">The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.</p>}
     {view.enabled && view.ledger === "unavailable" && <p className="action-help-note error-text" role="alert">The spending record cannot be read right now, so nothing is bought.</p>}
-    {view.enabled && view.paused && <p className="action-help-note error-text" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
+    {view.enabled && view.ledger === "ready" && view.paused && <p className="action-help-note error-text" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
     {view.enabled && view.elsewhere && <p className="action-help-note error-text" role="alert">{`${formatCount(view.elsewhere.listings)} matching listing${view.elsewhere.listings === 1 ? " is" : "s are"} on ${exchangeName(exchanges.find((exchange) => exchange.exchangeId === view.elsewhere!.exchangeId) ?? { exchangeId: view.elsewhere.exchangeId })}. The bot buys only on the exchange selected here.`}</p>}
     <section className="market-strip" aria-label="Instant Buyback Settings">
       <div className="market-strip-cell">
-        <span>Instant Buyback <InfoTooltip portal id="instant-buyback-help" label="How Instant Buyback Works">The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.</InfoTooltip></span>
-        <span className="instant-buyback-toggle"><Switch label="Instant Buyback" state={current.enabled} disabled={locked} onToggle={() => edit({ enabled: !current.enabled })} /><strong>{current.enabled ? "On" : "Off"}</strong></span>
+        <span>Instant Buyback <InfoTooltip portal id="instant-buyback-help" label="How Instant Buyback Works">The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.</InfoTooltip></span>
+        <span className="instant-buyback-toggle"><Switch label="Instant Buyback" state={current.enabled} disabled={locked || restorePending && !current.enabled} onToggle={() => edit({ enabled: !current.enabled })} /><strong>{current.enabled ? "On" : "Off"}</strong></span>
       </div>
       <label className="market-strip-cell instant-exchange"><span>Exchange</span>
         <select value={exchangeId} disabled={locked} onChange={(event) => edit({ exchangeId: event.target.value })}>
@@ -281,7 +286,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
       <div className="bot-items-unsaved-copy"><strong>Unsaved Changes</strong><span>The bot keeps using the saved settings until you save.</span></div>
       <div className="database-pagination-controls">
         <button type="button" disabled={saving} onClick={() => { setDraft(null); void load(); }}>Discard Changes</button>
-        <button type="button" className="primary" disabled={saving || current.enabled && !exchangeId || limitMissing} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
+        <button type="button" className="primary" disabled={saving || current.enabled && (!exchangeId || restorePending) || limitMissing} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
       </div>
     </div>}
     {picking && <ItemPickerDialog title="Add Instant Buyback Item" note="Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable." search={searchCatalog}

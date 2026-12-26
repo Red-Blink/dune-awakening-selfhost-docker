@@ -143,7 +143,7 @@ export function BuildingUnlocksTab({ dbPlayerId, playerName, confirmAction, onAc
 
   return <div className="playerAdmin_content">
     <section className="playerAdmin_box">
-      <h4>Building Sets</h4>
+      <h4 className="sr-only">Building Sets</h4>
       <div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine">
         <p>Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.</p>
       </div>

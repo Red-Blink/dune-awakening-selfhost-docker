@@ -3,8 +3,8 @@
 //
 // It is a separate job from the scheduled buyback on purpose:
 // - It takes no safety backup per purchase. A backup covers the whole database
-//   and takes far longer than a second. One is taken when an admin turns the
-//   feature on, and every purchase is one transaction with a permanent record.
+//   and takes far longer than a second. With Safety Backups on, one is taken
+//   at activation. Each purchase is recorded in the same transaction.
 // - It has its own running flag, so a reseed or its backup does not delay it.
 //   Row locks (SKIP LOCKED) keep two buyers off the same listing.
 //
@@ -20,7 +20,7 @@ import { adminItemMetadata, runSql } from "../duneDb.js";
 import { redact } from "../redact.js";
 import { LEDGER_MISSING, LEDGER_SCHEMA, PAUSE_REASONS, UTC_DAY_SQL, isLedgerMissing, readInstantBuybackLedger } from "./instantBuybackLedger.js";
 import { marketBotSettingsPath } from "./marketBotSettings.js";
-import { activeInstantBuybackItems, instantBuybackEligibility, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback, vendorOnlyBlockedIds } from "./instantBuybackConfig.js";
+import { activeInstantBuybackItems, buybackRestoreGeneration, instantBuybackEligibility, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback, vendorOnlyBlockedIds } from "./instantBuybackConfig.js";
 import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds, readMarketItemOverrides, readMarketVendorCaps, readUnsafeTemplateIds } from "./marketItemOverrides.js";
 
 export const INSTANT_BUYBACK_INTERVAL_MS = 1000;
@@ -189,6 +189,8 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
     try {
       const plan = currentPlan(at);
       if (!plan.items.length) return;
+      const generation = buybackRestoreGeneration(config);
+      if (generation === null) return;
       const db = getDb();
       const probe = (await runSql(db, buildInstantBuybackProbeSql(plan.items, plan.exchangeId, plan.limits), false))?.rows?.[0];
       if (!probe) throw new Error(LEDGER_MISSING);
@@ -207,7 +209,7 @@ export function createInstantBuybackRunner(config, { getDb = () => null, marketJ
         // Settings saved while this waited for the lock win: the save route
         // writes the file and then waits for the same lock.
         await tx.query(`SELECT 1 FROM ${LEDGER_SCHEMA}.guard FOR UPDATE`);
-        if (settingsStamp() !== plan.stamp) return { stale: true };
+        if (buybackRestoreGeneration(config) !== generation || settingsStamp() !== plan.stamp) return { stale: true };
         const bought = await runSql(tx, buildInstantBuybackSql(plan.items, plan.exchangeId, plan.limits), true);
         const guard = await runSql(tx, `SELECT pause_reason FROM ${LEDGER_SCHEMA}.guard WHERE paused_at IS NOT NULL;`, false);
         return { rows: bought?.rows || [], pause: guard?.rows?.[0]?.pause_reason || "" };
@@ -283,13 +285,14 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   const botPrices = botSellPrices(config, now);
   const [ledger, elsewhere] = await Promise.all([readInstantBuybackLedger(db), matchesElsewhere(config, db, settings)]);
+  const generation = buybackRestoreGeneration(config);
   const nameOf = (templateId) => metadata.get(templateId)?.name || templateId;
   return {
     enabled: settings.enabled,
     exchangeId: settings.exchangeId,
     dailyLimit: settings.dailyLimit,
     hourlyPurchases: settings.hourlyPurchases,
-    revision: instantBuybackRevision(settings),
+    revision: instantBuybackRevision(settings, generation),
     items: settings.items.map((item) => {
       const key = instantBuybackKey(item.templateId, item.qualityLevel);
       return {
@@ -305,7 +308,7 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
     }),
     // Matching listings on an exchange the bot does not watch, or null.
     elsewhere,
-    ledger: ledger.state,
+    ledger: generation === null ? "restore-pending" : ledger.state,
     paused: ledger.pausedAt ? { at: ledger.pausedAt, reason: ledger.pauseReason } : null,
     // Unknown spending is null, never zero.
     today: ledger.state === "ready" ? { spent: ledger.spentToday, purchases: ledger.purchasesToday, lastHour: ledger.lastHour } : null,

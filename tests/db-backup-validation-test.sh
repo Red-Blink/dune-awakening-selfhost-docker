@@ -31,6 +31,16 @@ case "${1:-} ${2:-}" in
     shift 2
     case "${1:-}" in
       psql)
+        if [[ "$*" == *"drop database if exists dune"* || "$*" == *"update console_instant_buyback.guard"* ]]; then
+          if ! grep -Eq '^pending [A-Za-z0-9]+$' runtime/backups/.instant-buyback-restore; then
+            echo "database replacement or guard update ran without a pending Instant Buyback marker" >&2
+            exit 98
+          fi
+        fi
+        if [[ "$*" == *"update console_instant_buyback.guard"* && "${MOCK_GUARD_FAIL:-0}" = 1 ]]; then
+          echo "mock guard update failure" >&2
+          exit 43
+        fi
         printf '%s\n' "${MOCK_PARTITION_COUNT:-30}"
         ;;
       pg_dump)
@@ -153,6 +163,15 @@ fi
 echo "PASS invalid-restore-aborts-before-database-changes"
 
 identity_root="$test_root/identity-choice"
+buyback_marker="$identity_root/runtime/backups/.instant-buyback-restore"
+assert_buyback_marker() {
+  local expected="$1" previous="${2:-}" marker
+  [ -f "$buyback_marker" ] || fail "missing Instant Buyback restore marker"
+  marker="$(<"$buyback_marker")"
+  [[ "$marker" =~ ^$expected\ [A-Za-z0-9]+$ ]] || fail "expected a $expected Instant Buyback restore marker"
+  [[ "${marker#* }" != "${previous#* }" ]] || fail "restore reused the previous Instant Buyback generation"
+}
+
 mkdir -p "$identity_root/runtime/scripts" "$identity_root/runtime/generated" "$identity_root/runtime/secrets"
 cp runtime/scripts/db.sh runtime/scripts/read-settings.sh runtime/scripts/env-file.sh runtime/scripts/host-file-ownership.sh "$identity_root/runtime/scripts/"
 printf '%s\n' mock-valid-archive > "$identity_root/manual.backup"
@@ -238,6 +257,7 @@ grep -Fxq 'BATTLEGROUP_ID=sh-aaaaaaaaaaaaaaaa-current' "$identity_root/runtime/g
 if grep -Eiq 'drop database|create database|rm -f dune-server|pg_restore -U' "$identity_root/safety-docker.log"; then
   fail "failed safety backup allowed destructive work"
 fi
+[ ! -e "$buyback_marker" ] || fail "failed safety backup changed Instant Buyback before restore"
 echo "PASS failed-safety-backup-stops-restore"
 printf 'BATTLEGROUP_ID=sh-aaaaaaaaaaaaaaaa-current\nSERVER_TITLE="Identity Test"\n' > "$identity_root/runtime/generated/battlegroup.env"
 printf 'y\nn\n' | (
@@ -255,6 +275,8 @@ grep -Fq 'Database import finished.' "$identity_root/adopt.log" \
   || fail "compatible explicit adoption did not finish the mocked restore"
 [ ! -e "$identity_root/runtime/generated/db-restore-maintenance" ] \
   || fail "successful restore left Console database maintenance enabled"
+assert_buyback_marker ready
+adopt_generation="$(<"$buyback_marker")"
 echo "PASS compatible-explicit-adoption-preserves-identity-and-rollback"
 
 rm -f "$identity_root/runtime/generated/battlegroup-restore-point.env"
@@ -272,6 +294,8 @@ grep -Fq 'BATTLEGROUP_ID=sh-aaaaaaaaaaaaaaaa-current' "$identity_root/runtime/ge
   || fail "keep-current restore created an adoption rollback point"
 grep -Fq 'Characters associated with sh-bbbbbbbbbbbbbbbb-original may not appear in game.' "$identity_root/keep.log" \
   || fail "keep-current restore did not warn about character visibility"
+assert_buyback_marker ready "$adopt_generation"
+keep_generation="$(<"$buyback_marker")"
 echo "PASS explicit-keep-current-preserves-current-identity"
 
 set +e
@@ -291,4 +315,48 @@ set -e
   || fail "failed restore left Console database maintenance enabled"
 grep -Fq 'mock restore failure' "$identity_root/failed-restore.log" \
   || fail "mocked pg_restore failure was not preserved"
+assert_buyback_marker pending "$keep_generation"
+failed_generation="$(<"$buyback_marker")"
 echo "PASS failed-restore-clears-console-database-maintenance"
+
+run_buyback_restore() (
+  cd "$identity_root"
+  PATH="$bin_dir:$PATH" MOCK_DOCKER_LOG="$identity_root/$1-docker.log" \
+    DUNE_DB_ASSUME_YES=0 DUNE_DB_SKIP_RESTART=0 \
+    bash runtime/scripts/db.sh "$2" "$identity_root/manual.backup" --no-safety-backup --keep-current-battlegroup <<< $'y\nn'
+)
+
+# An archive can load successfully even if PostgreSQL cannot pause the bot.
+# Database maintenance must clear, but automatic purchases must remain blocked.
+if MOCK_GUARD_FAIL=1 run_buyback_restore guard-failure import > "$identity_root/guard-failure.log" 2>&1; then
+  fail "restore succeeded despite the Instant Buyback pause failure"
+fi
+grep -Fq 'mock guard update failure' "$identity_root/guard-failure.log" \
+  || fail "the mock did not reach the Instant Buyback pause"
+grep -Fq 'Purchases remain blocked' "$identity_root/guard-failure.log" \
+  || fail "guard failure did not explain the block to the operator"
+[ ! -e "$identity_root/runtime/generated/db-restore-maintenance" ] \
+  || fail "failed guard update left Console database maintenance enabled"
+assert_buyback_marker pending "$failed_generation"
+guard_generation="$(<"$buyback_marker")"
+echo "PASS failed-guard-update-blocks-instant-buyback"
+
+exec {lock_fd}>>"$identity_root/runtime/backups/.system-backup.lock"
+flock -n "$lock_fd"
+for operation in import restore restore-system; do
+  busy_exit=0
+  run_buyback_restore "busy-$operation" "$operation" > "$identity_root/busy-$operation.log" 2>&1 || busy_exit=$?
+  [ "$busy_exit" -eq 75 ] || fail "$operation did not report lock contention"
+  [ ! -s "$identity_root/busy-$operation-docker.log" ] || fail "busy $operation reached Docker"
+  [ "$(<"$buyback_marker")" = "$guard_generation" ] || fail "busy $operation replaced the pending marker"
+done
+exec {lock_fd}>&-
+echo "PASS concurrent-database-restores-preserve-pending-marker"
+
+run_buyback_restore retry restore > "$identity_root/retry.log" 2>&1 || fail "restore retry failed"
+grep -Fq 'update console_instant_buyback.guard' "$identity_root/retry-docker.log" \
+  || fail "retry did not attempt to pause Instant Buyback"
+assert_buyback_marker ready "$guard_generation"
+[ ! -e "$identity_root/runtime/generated/db-restore-maintenance" ] \
+  || fail "retry left Console database maintenance enabled"
+echo "PASS successful-retry-marks-new-instant-buyback-generation-ready"

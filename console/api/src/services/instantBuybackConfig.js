@@ -90,8 +90,27 @@ export function readInstantBuyback(config) {
   }
 }
 
-export function instantBuybackRevision(settings) {
-  return createHash("sha256").update(JSON.stringify(settings)).digest("hex");
+// The restore command atomically replaces this marker outside the restored
+// directories. No marker is normal on a host that has never restored a DB.
+export function buybackRestoreGeneration(config) {
+  try {
+    const state = readFileSync(resolve(config.repoRoot, "runtime/backups/.instant-buyback-restore"), "utf8").trim();
+    return /^ready [a-zA-Z0-9]{12}$/.test(state) ? state : null;
+  } catch (error) {
+    return error.code === "ENOENT" ? "" : null;
+  }
+}
+
+export function checkBuybackRestore(config, expected) {
+  const current = buybackRestoreGeneration(config);
+  if (current === null || (expected !== undefined && current !== expected)) {
+    throw Object.assign(new Error("A database restore interrupted Instant Buyback. Review the restore result and reload before continuing."), { statusCode: 409 });
+  }
+  return current;
+}
+
+export function instantBuybackRevision(settings, generation = "") {
+  return createHash("sha256").update(JSON.stringify(settings)).update(generation ?? "pending").digest("hex");
 }
 
 // Schematics the game's vendor sells only for Processed Ice or House Scrip.

@@ -197,7 +197,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
     <section className="playerAdmin_box playerAdmin_customizations">
       <div className="playerAdmin_boxHeaderLine playerAdmin_customizationHeader">
         <div>
-          <h4>Customizations</h4>
+          <h4 className="sr-only">Customizations</h4>
           <p>Grant eligible sets or individual cosmetics. Grant All Sets skips view-only entries.</p>
         </div>
         <button disabled={!dbPlayerId || loading || Boolean(busyKey) || !canGrantSet(grantableRows)} onClick={() => void grant({ groupId: "all", label: "all customization sets" })}>Grant All Sets</button>

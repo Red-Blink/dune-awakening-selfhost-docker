@@ -113,7 +113,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
       {pane("bot-items", "exchange.botItems", <BotItemsTab onError={onError} canWrite={canEditBot} refreshKey={marketVersion} jump={botJump} onDirtyChange={setUnsaved}
         reseed={botStatus?.seed} onReseed={canEditBot && botStatus?.seed?.exchangeId ? () => void runBot("seed") : undefined} />)}
       {pane("instant-buyback", "exchange.instantBuyback", <InstantBuybackTab onError={onError} confirmAction={confirmAction} canWrite={canEditBot} active={tabs.shows("exchange.instantBuyback")}
-        defaultExchangeId={botStatus?.buyback?.exchangeId || botStatus?.seed?.exchangeId || ""} onDirtyChange={setInstantUnsaved} />)}
+        safetyBackups={botStatus?.settings?.safetyBackups !== false} defaultExchangeId={botStatus?.buyback?.exchangeId || botStatus?.seed?.exchangeId || ""} onDirtyChange={setInstantUnsaved} />)}
       {pane("transactions", "exchange.transactions", <ExchangeTransactionsTab onError={onError} active={tabs.shows("exchange.transactions")} refreshKey={marketVersion} jump={salesJump} onOpenItem={(item) => jumpTo("exchange", setBoardJump, item)} />)}
       {configOpen && <ExchangeConfigOverlay canWrite={canConfigure} onClose={() => setConfigOpen(false)} onError={onError} onSaved={marketChanged} />}
       {marketBotOpen && botStatus && <MarketBotOverlay canWrite={canManageBot} onClose={() => { setMarketBotOpen(false); marketChanged(); void loadStatus(); }} onError={onError} confirmAction={confirmAction} />}

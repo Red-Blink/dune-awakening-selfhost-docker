@@ -2275,6 +2275,7 @@ restore_system() {
 
   restore_system_cleanup
   prune_restore_safety_copies
+  write_buyback_restore_state ready
 
   echo
   echo "System backup restored."
@@ -3172,16 +3173,29 @@ detect_funcom_token_battlegroup_mismatch() {
   return 0
 }
 
-# The pause of Instant Buyback lives in the database, its settings do not. A
-# restore would bring back a state without the pause and the bot would buy at
-# once, so it stays paused until an admin resumes it.
+# A failed or interrupted restore must block Instant Buyback even after the
+# normal maintenance trap runs and the Console restarts. Keep the marker out
+# of generated/ (replaced by restore-system). The unique suffix also rejects
+# requests that started against a previous copy of the database.
+write_buyback_restore_state() {
+  local marker="runtime/backups/.instant-buyback-restore" tmp
+  tmp="$(mktemp "$marker.XXXXXXXXXXXX")"
+  printf '%s %s\n' "$1" "${tmp##*.}" > "$tmp"
+  chmod 644 "$tmp"
+  mv -fT -- "$tmp" "$marker"
+}
+
+# Older backups have no spending record. They already require reactivation.
 pause_instant_buyback_after_restore() {
   docker exec dune-postgres psql -U postgres -d dune -v ON_ERROR_STOP=1 -q -c '
 do $$ begin
   if to_regclass($q$console_instant_buyback.guard$q$) is not null then
     update console_instant_buyback.guard set paused_at = clock_timestamp(), pause_reason = $q$restore$q$;
+    if not found then
+      raise exception $q$Missing Instant Buyback guard row$q$;
+    end if;
   end if;
-end $$;' >/dev/null || echo "Warning: Instant Buyback could not be paused. Check it in the Console under Exchange." >&2
+end $$;' >/dev/null
 }
 
 import_db() {
@@ -3314,6 +3328,7 @@ import_db() {
   # is dropped; otherwise a periodic Console/addon migration can recreate an
   # archived trigger while pg_restore is still replaying the same object.
   begin_db_restore_maintenance
+  write_buyback_restore_state pending
   stop_db_dependents
   recreate_dune_database
 
@@ -3338,8 +3353,11 @@ import_db() {
   esac
   docker exec dune-postgres rm -f "$tmp_file" >/dev/null 2>&1 || true
 
-  pause_instant_buyback_after_restore
   [ "$restore_status" -eq 0 ] || exit "$restore_status"
+  if ! pause_instant_buyback_after_restore; then
+    echo "Could not pause Instant Buyback in the restored database. Purchases remain blocked. Correct the database error and retry the restore." >&2
+    exit 1
+  fi
 
   adapt_imported_battlegroup "$backup_file"
   auto_relink_restored_accounts "$identity_snapshot"
@@ -3389,6 +3407,9 @@ import_db() {
     esac
   fi
 
+  if [ "${DUNE_DB_SKIP_RESTART:-0}" != "1" ]; then
+    write_buyback_restore_state ready
+  fi
   end_db_restore_maintenance
 }
 
@@ -4143,6 +4164,15 @@ handle_auto_backup() {
 # archives and their sidecars; and outside runtime/generated, which is archived.
 SYSTEM_BACKUP_LOCK_FILE="runtime/backups/.system-backup.lock"
 SYSTEM_BACKUP_LOCK_FD=""
+# Plain imports and full restores both replace the database and its guard.
+acquire_restore_lock() {
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "Database restore requires flock. Install util-linux and try again." >&2
+    exit 1
+  fi
+  acquire_system_backup_lock
+}
+
 acquire_system_backup_lock() {
   if ! command -v flock >/dev/null 2>&1; then
     echo "Warning: flock is not installed; concurrent system backups and restores are not prevented." >&2
@@ -4768,7 +4798,7 @@ case "$cmd" in
     # A preview only decrypts into a private staging dir, so it can run beside
     # a backup; an apply cannot.
     if ! system_restore_args_are_dry_run "${@:3}"; then
-      acquire_system_backup_lock || exit $?
+      acquire_restore_lock
     fi
     restore_system "${2:-}" "${@:3}"
     ;;
@@ -4783,6 +4813,7 @@ case "$cmd" in
     health_db
     ;;
   import|restore)
+    acquire_restore_lock
     shift || true
     import_db "$@"
     ;;
