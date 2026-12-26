@@ -7,7 +7,9 @@ import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
 import { hostedServiceConfigured } from "./autoInvite.js";
 import { hostedControlConfigured } from "./hostedControlClient.js";
-import { clearControlKeys, dropPendingControlKey, mintControlKey, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { clearControlKeys, controlKeysToEnd, dropPendingControlKey, mintControlKey, renamePendingControlKey, settleControlKey } from "./hostedControlKey.js";
+import { readHostedConnection, tokenHash } from "./hostedConnection.js";
+import { addRemoval, dropRemovalsOf, newRemoval, readRemovals, removalViews } from "./hostedRemovals.js";
 
 const SNOWFLAKE_PATTERN = /^\d{15,21}$/;
 const DEFAULT_TOKEN_FILE = "runtime/secrets/discord-adapter-token.txt";
@@ -24,11 +26,44 @@ function withStateLock(change) {
   return result;
 }
 
-// Replaces the token file and the matching .env keys as one change. The new
-// token is staged beside the file and only renamed over it once .env has been
-// written, so a failed write leaves the previous token in force.
-async function writeTokenAndEnv(repoRoot, token, entries) {
-  const tokenFile = resolve(repoRoot, DEFAULT_TOKEN_FILE);
+// What .env says about a hosted connection, for "there is none".
+const NO_CONNECTION = Object.freeze({
+  [MANAGED_ENV_KEYS.hostedBotTokenShared]: "",
+  [MANAGED_ENV_KEYS.hostedBotTokenSharedHash]: "",
+  [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: "",
+  [MANAGED_ENV_KEYS.hostedBotConnectedGuildName]: ""
+});
+
+const currentConnection = (config) => readHostedConnection(readDiscordBotApiToken(config));
+
+// Writes the entries to .env and into the running process, which reads them from
+// process.env: no container is recreated for these changes.
+async function saveSettings(config, entries) {
+  await updateEnvFileValues(config.repoRoot, entries);
+  Object.assign(process.env, entries);
+}
+
+// Puts a new token in force, saves `entries` with it and ends the hosted connection of
+// the old one. The token is staged beside its file and renamed over it once .env has
+// been written, so a failure on the way leaves the old token in force.
+//
+// Until the rename the old token stays marked as shared and bound to its server, in
+// .env too: a console that stops there starts again with a bound token. After it the
+// marker names another token and no longer counts, so clearing it may fail.
+async function replaceTokenNow(config, entries) {
+  const token = randomBytes(32).toString("hex");
+  const tokenFile = resolve(config.repoRoot, DEFAULT_TOKEN_FILE);
+  const oldToken = readDiscordBotApiToken(config);
+  const saved = {
+    ...entries,
+    [MANAGED_ENV_KEYS.tokenFile]: DEFAULT_TOKEN_FILE,
+    // A token set directly would win over the file: see MANAGED_ENV_KEYS.directToken.
+    [MANAGED_ENV_KEYS.directToken]: ""
+  };
+  // A marker from a version without the hash would otherwise pass to the new token.
+  if (oldToken && process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] === "true" && !process.env[MANAGED_ENV_KEYS.hostedBotTokenSharedHash]) {
+    saved[MANAGED_ENV_KEYS.hostedBotTokenSharedHash] = tokenHash(oldToken);
+  }
   mkdirSync(dirname(tokenFile), { recursive: true });
   const stagedFile = `${tokenFile}.${randomBytes(6).toString("hex")}.tmp`;
   try {
@@ -36,12 +71,39 @@ async function writeTokenAndEnv(repoRoot, token, entries) {
     try { chmodSync(stagedFile, 0o600); } catch {}
     // Keep the existing file's owner: a rename would otherwise change it.
     try { const current = statSync(tokenFile); chownSync(stagedFile, current.uid, current.gid); } catch {}
-    await updateEnvFileValues(repoRoot, entries);
+    await updateEnvFileValues(config.repoRoot, saved);
     renameSync(stagedFile, tokenFile);
   } finally {
     rmSync(stagedFile, { force: true });
   }
-  return tokenFile;
+  // The absolute path: readDiscordBotApiToken() opens it as it is.
+  Object.assign(process.env, saved, { [MANAGED_ENV_KEYS.tokenFile]: tokenFile });
+  endControlKeys(config);
+  Object.assign(process.env, NO_CONNECTION);
+  try {
+    await updateEnvFileValues(config.repoRoot, NO_CONNECTION);
+  } catch (error) {
+    console.warn(`[discord] WARNING: the ended hosted bot connection could not be cleared from .env (${error.code || "write failed"}); it belongs to the old token and no longer counts.`);
+  }
+  return token;
+}
+
+// The control keys end with the connection. Those of a registration that nobody has
+// ended yet go to the removals, so that the service can still be asked to end it
+// (hostedUnregister.js).
+function endControlKeys(config) {
+  const guildId = process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
+  const { connection, others } = controlKeysToEnd(config, guildId);
+  const known = new Set(readRemovals(config).flatMap(({ fingerprints }) => fingerprints));
+  const unended = (keys) => keys.filter(({ fingerprint }) => !known.has(fingerprint));
+  try {
+    const left = unended(connection);
+    if (left.length) addRemoval(config, newRemoval({ trigger: "disable", guildId, guildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || guildId, keys: left }));
+    for (const key of unended(others)) addRemoval(config, newRemoval({ kind: "attempt", trigger: "attempt", guildId: key.guildId, confirmationId: key.confirmationId, keys: [key] }));
+  } catch (error) {
+    console.warn(`[discord] WARNING: a hosted bot registration that may still exist could not be put on file (${error.code || "write failed"}); it is not removed there.`);
+  }
+  clearControlKeys(config);
 }
 
 // Server-side allowlist for the persisted deployment choice -- never trust
@@ -64,6 +126,7 @@ export function validateDiscordRoleIds(rawValue) {
 export function readDiscordBotSettingsState(config) {
   const mapping = discordRoleMappingFromEnv();
   const token = readDiscordBotApiToken(config);
+  const connection = readHostedConnection(token);
   return {
     enabled: discordAdapterEnabled(config),
     roleIds: {
@@ -73,8 +136,10 @@ export function readDiscordBotSettingsState(config) {
     },
     tokenConfigured: Boolean(token),
     deploymentChoice: normalizeDeploymentChoice(process.env[MANAGED_ENV_KEYS.deploymentChoice] || null),
-    hostedBotConnectedGuildId: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || null,
-    hostedBotConnectedGuildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || null,
+    hostedBotConnectedGuildId: connection.guildId || null,
+    hostedBotConnectedGuildName: connection.guildName || null,
+    // Servers this console has left and what the service said to it (hostedRemovals.js).
+    hostedBotRemovals: removalViews(config),
     // "Connect to hosted bot" has its own, independent Discord Application
     // (Client ID/Secret/Redirect URI), deliberately NOT the console-sign-in one
     // (Settings -> Discord OAuth). The Client ID and Redirect URI are safe to
@@ -146,55 +211,67 @@ function sanitizeEnvDisplayValue(value) {
 //
 // controlKeyRef names the control key this registration carried, if any. The
 // result's `controlKey` then says what became of it (see settleControlKey).
+//
+// sharedWith is what markHostedBotTokenShared() returned for the token that went out.
+// With another token in force, or none, the server is not stored: the connection
+// belongs to a token that no longer works.
 export function persistHostedBotConnectedGuild(config, guild) {
   return withStateLock(() => persistConnectedGuildNow(config, guild));
 }
 
-async function persistConnectedGuildNow(config, { guildId, guildName, controlKeyRef } = {}) {
+async function persistConnectedGuildNow(config, { guildId, guildName, controlKeyRef, sharedWith } = {}) {
   const safeGuildId = String(guildId || "").trim();
   const safeGuildName = sanitizeEnvDisplayValue(String(guildName || "").trim()).slice(0, 100) || safeGuildId;
   if (!safeGuildId) return { ok: false };
-  await updateEnvFileValues(config.repoRoot, {
+  if (sharedWith !== undefined) {
+    const token = readDiscordBotApiToken(config);
+    if (!token || !discordAdapterEnabled(config) || !readHostedConnection(token).shared || tokenHash(token) !== sharedWith) return { ok: false, reason: "token_replaced" };
+  }
+  await saveSettings(config, {
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: safeGuildId,
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildName]: safeGuildName
   });
-  // Mirror into the RUNNING process too -- same reasoning as every other
-  // mirror in this file: readDiscordBotSettingsState() reads process.env
-  // directly, and this write deliberately never triggers a container
-  // recreate (registering a guild with the hosted bot doesn't need one),
-  // so without this a GET immediately after registering, in this same
-  // process, would still report the previous value (or none) until a
-  // restart that may never happen.
-  process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] = safeGuildId;
-  process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] = safeGuildName;
+  dropRemovalsOf(config, safeGuildId);
   const controlKey = settleControlKey(config, safeGuildId, controlKeyRef);
   return controlKeyRef ? { ok: true, controlKey } : { ok: true };
 }
 
-// clearHostedBotConnectedGuild: the counterpart to
-// persistHostedBotConnectedGuild() above. Without it "Connected to hosted bot
-// for {name}" would keep showing after it stops being true: when the adapter
-// token is regenerated (mentat's registration is keyed to the old token, which
-// is now invalid) or the operator switches back to "self-hosted". Those are
-// the only two callers; see their own comments. Writes empty strings (the same
-// convention as the directToken clearing), which readDiscordBotSettingsState()'s
-// `|| null` reads treat as never having been set.
+// Forgets the connected server without changing the token.
 export function clearHostedBotConnectedGuild(config) {
   return withStateLock(() => clearConnectedGuildNow(config));
 }
 
 async function clearConnectedGuildNow(config) {
-  await updateEnvFileValues(config.repoRoot, {
-    [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: "",
-    [MANAGED_ENV_KEYS.hostedBotConnectedGuildName]: ""
-  });
-  // Mirror into the RUNNING process too -- same reasoning as every other
-  // mirror in this file.
+  await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: "", [MANAGED_ENV_KEYS.hostedBotConnectedGuildName]: "" });
+  endControlKeys(config);
   process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] = "";
   process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] = "";
-  // The control key belongs to the connection and ends with it.
-  clearControlKeys(config);
   return { ok: true };
+}
+
+// The first step of ending a hosted connection: puts its removal on file, before the
+// service is asked. Returns { removal, saved }; removal is null without a connection.
+// localOnly: the service is not asked, and no key is kept.
+export function beginHostedRemoval(config, { trigger, localOnly = false, now }) {
+  return withStateLock(() => {
+    const guildId = process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
+    if (!guildId) {
+      if (localOnly) clearControlKeys(config);
+      return { removal: null, saved: true };
+    }
+    const { connection, others } = controlKeysToEnd(config, guildId);
+    const keys = localOnly ? [...connection, ...others] : connection;
+    const removal = newRemoval({
+      trigger, guildId, guildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || guildId, keys, local: trigger, now,
+      ...(localOnly ? { state: "local_only" } : keys.length ? {} : { state: "not_asked", reason: "no_key" })
+    });
+    try {
+      return { removal: addRemoval(config, removal), saved: true };
+    } catch (error) {
+      console.warn(`[discord] WARNING: the removal of a hosted bot connection could not be put on file (${error.code || "write failed"}); it is not tried again if it fails now.`);
+      return { removal, saved: false };
+    }
+  });
 }
 
 // The control key for one registration ({ registerUrl, consoleUrl, adapterToken }),
@@ -204,8 +281,8 @@ export function mintHostedControlKey(config, registration) {
   return withStateLock(() => mintControlKey(config, registration));
 }
 
-export function followHostedControlKey(config, from, to) {
-  return withStateLock(() => renamePendingControlKey(config, from, to));
+export function followHostedControlKey(config, from, to, confirmationId) {
+  return withStateLock(() => renamePendingControlKey(config, from, to, confirmationId));
 }
 
 export function dropHostedControlKey(config, ref) {
@@ -214,25 +291,27 @@ export function dropHostedControlKey(config, ref) {
 
 // Records a connection the hosted bot service reports as confirmed. Refused once
 // the token that service was given has been replaced or deleted: the connection
-// would be shown although it can no longer work.
+// would be shown although it can no longer work. guild.sharedWith says which token the
+// attempt itself sent.
 export function confirmHostedBotConnection(config, guild) {
-  return withStateLock(() => hostedBotTokenShared()
+  return withStateLock(() => currentConnection(config).shared
     ? persistConnectedGuildNow(config, guild)
     : { ok: false, reason: "token_replaced" });
 }
 
 // markHostedBotTokenShared: call before the current token is sent to the
 // hosted bot service, so that it can be replaced later even if the console
-// stops while the request is in flight.
-export function markHostedBotTokenShared(config) {
+// stops while the request is in flight. `token` is the one that will be sent: the call
+// rejects with TOKEN_REPLACED when another is in force by now. Returns its hash.
+export function markHostedBotTokenShared(config, token) {
   return withStateLock(async () => {
-    await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotTokenShared]: "true" });
-    process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "true";
+    const current = readDiscordBotApiToken(config);
+    if (token !== undefined && token !== current) throw Object.assign(new Error("The adapter token was replaced."), { code: "TOKEN_REPLACED" });
+    const sharedHash = tokenHash(current);
+    await saveSettings(config, { [MANAGED_ENV_KEYS.hostedBotTokenShared]: "true", [MANAGED_ENV_KEYS.hostedBotTokenSharedHash]: sharedHash });
+    return sharedHash;
   });
 }
-
-const hostedBotTokenShared = () => process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] === "true";
-const hostedBotConnected = () => Boolean(process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId]);
 
 // revokeUnconfirmedHostedBotToken: a connection attempt ended without a
 // confirmed connection, so the token it shared is replaced. An already
@@ -245,7 +324,8 @@ const hostedBotConnected = () => Boolean(process.env[MANAGED_ENV_KEYS.hostedBotC
 // Returns { tokenReplaced, disabled }.
 export function revokeUnconfirmedHostedBotToken(config) {
   return withStateLock(async () => {
-    if (!hostedBotTokenShared() || hostedBotConnected()) return { tokenReplaced: false, disabled: false };
+    const { shared, guildId } = currentConnection(config);
+    if (!shared || guildId) return { tokenReplaced: false, disabled: false };
     await regenerateTokenNow(config);
     const disabled = enabledOnlyByHostedSetup(config);
     if (disabled) await disableAdapterNow(config);
@@ -263,22 +343,27 @@ function enabledOnlyByHostedSetup(config) {
   return playerRoleIds.length + moderatorRoleIds.length + adminRoleIds.length + ownerRoleIds.length === 0;
 }
 
-// Switching to self-hosted ends any hosted bot connection. A token the hosted
-// service has been given is replaced; either way the connection shown in the
-// console is cleared. Returns whether the token was replaced.
-async function leaveHostedBotNow(config) {
-  if (!hostedBotTokenShared() && !hostedBotConnected()) {
-    await clearConnectedGuildNow(config);
-    return false;
+// Switching to self-hosted ends any hosted bot connection and makes the adapter the
+// operator's own. A token the hosted service has been given is replaced, in the same
+// change as the choice; either way the connection shown in the console is cleared.
+// Returns whether the token was replaced.
+async function leaveHostedBotNow(config, entries) {
+  const all = { ...entries, [MANAGED_ENV_KEYS.deploymentChoice]: "self-hosted", [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: "" };
+  const { shared, guildId } = currentConnection(config);
+  if (shared || guildId) {
+    await regenerateTokenNow(config, all);
+    return true;
   }
-  await regenerateTokenNow(config);
-  return true;
+  await updateEnvFileValues(config.repoRoot, { ...all, ...NO_CONNECTION });
+  endControlKeys(config);
+  Object.assign(process.env, all, NO_CONNECTION);
+  return false;
 }
 
 // enableDiscordBotAdapter: validates role IDs, generates a fresh token ("Enable"
 // always overwrites, never conditionally reuses an abandoned manual attempt's
 // file), and writes the secret file and every managed .env key through
-// writeTokenAndEnv(). Returns the plaintext token so the route handler can hand
+// replaceTokenNow(). Returns the plaintext token so the route handler can hand
 // it to the frontend exactly once, immediately after generation;
 // readDiscordBotSettingsState() never returns it on later reads, since the
 // token file's own content is the only persistent copy.
@@ -287,71 +372,27 @@ export function enableDiscordBotAdapter(config, roleIdsByTier = {}, options = {}
 }
 
 async function enableAdapterNow(config, roleIdsByTier, options) {
-  const repoRoot = config.repoRoot;
-  const token = randomBytes(32).toString("hex");
-
-  const entries = [
-    [MANAGED_ENV_KEYS.enabled, "true"],
-    [MANAGED_ENV_KEYS.tokenFile, DEFAULT_TOKEN_FILE],
-    // Clear any direct manual-setup token -- see MANAGED_ENV_KEYS.directToken's
-    // own comment for why.
-    [MANAGED_ENV_KEYS.directToken, ""],
-    [MANAGED_ENV_KEYS.hostedBotTokenShared, ""],
+  const entries = {
+    [MANAGED_ENV_KEYS.enabled]: "true",
     // Whether this enable is the hosted setup's own (options.byHostedSetup): an
     // enable by the operator clears the record.
-    [MANAGED_ENV_KEYS.hostedBotSetupEnabled, options.byHostedSetup ? "true" : ""],
-    [MANAGED_ENV_KEYS.player, (roleIdsByTier.player || []).join(",")],
-    [MANAGED_ENV_KEYS.moderator, (roleIdsByTier.moderator || []).join(",")],
-    [MANAGED_ENV_KEYS.admin, (roleIdsByTier.admin || []).join(",")]
-  ];
+    [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: options.byHostedSetup ? "true" : "",
+    ...roleEntries(roleIdsByTier)
+  };
   // Only persist deploymentChoice when a valid value was supplied; an
   // omitted or invalid value leaves whatever was already persisted untouched
   // instead of clobbering it with an empty string.
   const normalizedChoice = normalizeDeploymentChoice(options.deploymentChoice);
-  if (normalizedChoice) entries.push([MANAGED_ENV_KEYS.deploymentChoice, normalizedChoice]);
-  const tokenFile = await writeTokenAndEnv(repoRoot, token, Object.fromEntries(entries));
-
-  // Mirror the values every other part of this feature reads directly from
-  // process.env into the RUNNING process too: writing .env on disk does not
-  // change what an already-running Node process sees.
-  //
-  // `enabled`: without it discordAdapterEnabled() keeps evaluating false in
-  // THIS process, so a second /enable POST would mint a second fresh token.
-  //
-  // The cleared direct token: without it readDiscordBotApiToken() (which also
-  // reads process.env directly) keeps returning a stale direct value.
-  //
-  // The token FILE PATH: readDiscordBotApiToken() reads
-  // process.env.DUNE_DISCORD_ADAPTER_TOKEN_FILE directly, so without it a fresh
-  // install's first enable would report tokenConfigured:false until a restart,
-  // even though the token file was just written. Mirror the resolved ABSOLUTE
-  // path (the `tokenFile` this function just wrote to), not the relative
-  // DEFAULT_TOKEN_FILE written to .env: readDiscordBotApiToken() does a bare
-  // readFileSync() with no resolve() against repoRoot, so a relative value
-  // would only work while the working directory happens to be repoRoot.
-  //
-  // The 3 role-ID keys: discordRoleMappingFromEnv() (adapter.js) also reads
-  // process.env directly, so without them a GET of the settings state would
-  // report the role IDs from before this call.
-  process.env[MANAGED_ENV_KEYS.enabled] = "true";
-  process.env[MANAGED_ENV_KEYS.directToken] = "";
-  process.env[MANAGED_ENV_KEYS.tokenFile] = tokenFile;
-  process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
-  process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = options.byHostedSetup ? "true" : "";
-  process.env[MANAGED_ENV_KEYS.player] = (roleIdsByTier.player || []).join(",");
-  process.env[MANAGED_ENV_KEYS.moderator] = (roleIdsByTier.moderator || []).join(",");
-  process.env[MANAGED_ENV_KEYS.admin] = (roleIdsByTier.admin || []).join(",");
-  if (normalizedChoice) process.env[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
-  // An operator choosing "self-hosted" is not using the hosted bot, so any
-  // persisted "Connected to hosted bot for {name}" status must be cleared; that
-  // lets "Connect to hosted bot" reappear if they later switch back to
-  // "hosted" and register again. A first-time enable rarely has a connection to
-  // clear, but this and updateDiscordBotRoleIds below both persist
-  // deploymentChoice, so both clear it.
-  if (normalizedChoice === "self-hosted") await clearConnectedGuildNow(config);
-
+  if (normalizedChoice) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
+  const token = await replaceTokenNow(config, entries);
   return { ok: true, tokenFile: DEFAULT_TOKEN_FILE, token };
 }
+
+const roleEntries = (roleIdsByTier) => ({
+  [MANAGED_ENV_KEYS.player]: (roleIdsByTier.player || []).join(","),
+  [MANAGED_ENV_KEYS.moderator]: (roleIdsByTier.moderator || []).join(","),
+  [MANAGED_ENV_KEYS.admin]: (roleIdsByTier.admin || []).join(",")
+});
 
 // disableDiscordBotAdapter: the counterpart to enableDiscordBotAdapter()
 // above, returning the feature to "never configured". Fully resets every
@@ -371,33 +412,18 @@ async function disableAdapterNow(config) {
   // disabling must still succeed either way.
   try { unlinkSync(tokenFile); } catch {}
 
-  await updateEnvFileValues(repoRoot, {
+  const entries = {
+    ...NO_CONNECTION,
     [MANAGED_ENV_KEYS.enabled]: "false",
     [MANAGED_ENV_KEYS.directToken]: "",
-    [MANAGED_ENV_KEYS.player]: "",
-    [MANAGED_ENV_KEYS.moderator]: "",
-    [MANAGED_ENV_KEYS.admin]: "",
+    ...roleEntries({}),
     [MANAGED_ENV_KEYS.deploymentChoice]: "",
-    [MANAGED_ENV_KEYS.hostedBotTokenShared]: "",
     [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: ""
-  });
-
-  // Mirror into the RUNNING process too -- see enableDiscordBotAdapter()'s
-  // own comment above for why this is necessary even though the recreate
-  // task (launched by the route handler after this returns) is what makes
-  // the change durable across a fresh process.
-  process.env[MANAGED_ENV_KEYS.enabled] = "false";
-  process.env[MANAGED_ENV_KEYS.directToken] = "";
-  process.env[MANAGED_ENV_KEYS.player] = "";
-  process.env[MANAGED_ENV_KEYS.moderator] = "";
-  process.env[MANAGED_ENV_KEYS.admin] = "";
-  process.env[MANAGED_ENV_KEYS.deploymentChoice] = "";
-  process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
-  process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
-
-  // Any hosted-bot registration was keyed to the token/choice just wiped
-  // above -- same reasoning as regenerateDiscordBotToken().
-  await clearConnectedGuildNow(config);
+  };
+  await updateEnvFileValues(repoRoot, entries);
+  // Any hosted-bot registration was keyed to the token just deleted.
+  endControlKeys(config);
+  Object.assign(process.env, entries);
   return { ok: true };
 }
 
@@ -417,9 +443,10 @@ async function revertHostedBotSetupNow(config, { mintedToken = "", choiceChanged
     // Delete the token first: if the .env write below fails, no credential is
     // left behind.
     unlinkSync(resolve(config.repoRoot, DEFAULT_TOKEN_FILE));
-    if (!hostedBotConnected()) clearControlKeys(config);
+    if (!process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId]) clearControlKeys(config);
     entries[MANAGED_ENV_KEYS.enabled] = "false";
     entries[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
+    entries[MANAGED_ENV_KEYS.hostedBotTokenSharedHash] = "";
     entries[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
   }
   if (choiceRestored) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizeDeploymentChoice(previousChoice) || "";
@@ -444,36 +471,15 @@ export function updateDiscordBotRoleIds(config, roleIdsByTier = {}, options = {}
 }
 
 async function updateRoleIdsNow(config, roleIdsByTier, options) {
-  const entries = [
-    [MANAGED_ENV_KEYS.player, (roleIdsByTier.player || []).join(",")],
-    [MANAGED_ENV_KEYS.moderator, (roleIdsByTier.moderator || []).join(",")],
-    [MANAGED_ENV_KEYS.admin, (roleIdsByTier.admin || []).join(",")]
-  ];
+  const entries = roleEntries(roleIdsByTier);
   // Same only-write-when-valid rule as enableDiscordBotAdapter() above.
   const normalizedChoice = normalizeDeploymentChoice(options.deploymentChoice);
-  if (normalizedChoice) entries.push([MANAGED_ENV_KEYS.deploymentChoice, normalizedChoice]);
-  await updateEnvFileValues(config.repoRoot, Object.fromEntries(entries));
-  // Mirror into the RUNNING process too, for the same reason
-  // enableDiscordBotAdapter() does: discordRoleMappingFromEnv() reads
-  // process.env directly, so without this a GET of the settings state would
-  // report the role IDs from before this save. This is the function an admin
-  // editing role IDs on an already-live adapter goes through.
-  process.env[MANAGED_ENV_KEYS.player] = (roleIdsByTier.player || []).join(",");
-  process.env[MANAGED_ENV_KEYS.moderator] = (roleIdsByTier.moderator || []).join(",");
-  process.env[MANAGED_ENV_KEYS.admin] = (roleIdsByTier.admin || []).join(",");
-  if (normalizedChoice) process.env[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
   // This is the function the frontend's Save Role IDs button calls (see
-  // DiscordBotSection.tsx's handleUpdateRoleIds), so it is the path an operator
-  // takes to switch an already-connected console back to "self-hosted". They
-  // are no longer using the hosted bot, so the persisted "Connected to hosted
-  // bot for {name}" status is cleared, and "Connect to hosted bot" can
-  // reappear if they switch back to "hosted".
-  if (normalizedChoice === "self-hosted") {
-    // Leaving the hosted bot makes the adapter the operator's own.
-    await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: "" });
-    process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
-    if (await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
-  }
+  // DiscordBotSection.tsx's handleUpdateRoleIds), so it is also a path an operator
+  // takes to switch an already-connected console back to "self-hosted".
+  if (normalizedChoice === "self-hosted") return await leaveHostedBotNow(config, entries) ? { ok: true, tokenReplaced: true } : { ok: true };
+  if (normalizedChoice) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
+  await saveSettings(config, entries);
   return { ok: true };
 }
 
@@ -492,16 +498,8 @@ export function setDeploymentChoice(config, choice) {
 async function setDeploymentChoiceNow(config, choice) {
   const normalizedChoice = normalizeDeploymentChoice(choice);
   if (!normalizedChoice) return { ok: false };
-  await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.deploymentChoice]: normalizedChoice });
-  process.env[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
-  // Same reasoning as updateDiscordBotRoleIds() above -- switching to
-  // self-hosted invalidates any existing hosted-bot connection.
-  if (normalizedChoice === "self-hosted") {
-    // Leaving the hosted bot makes the adapter the operator's own.
-    await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotSetupEnabled]: "" });
-    process.env[MANAGED_ENV_KEYS.hostedBotSetupEnabled] = "";
-    if (await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
-  }
+  if (normalizedChoice === "self-hosted") return await leaveHostedBotNow(config, {}) ? { ok: true, tokenReplaced: true } : { ok: true };
+  await saveSettings(config, { [MANAGED_ENV_KEYS.deploymentChoice]: normalizedChoice });
   return { ok: true };
 }
 
@@ -530,32 +528,8 @@ export function regenerateDiscordBotToken(config) {
   return withStateLock(() => regenerateTokenNow(config));
 }
 
-async function regenerateTokenNow(config) {
-  const repoRoot = config.repoRoot;
-  const token = randomBytes(32).toString("hex");
-  const tokenFile = await writeTokenAndEnv(repoRoot, token, {
-    [MANAGED_ENV_KEYS.directToken]: "",
-    [MANAGED_ENV_KEYS.tokenFile]: DEFAULT_TOKEN_FILE,
-    [MANAGED_ENV_KEYS.hostedBotTokenShared]: ""
-  });
-  // Mirror into the RUNNING process too (see enableDiscordBotAdapter()'s
-  // comment above). Nothing else refreshes process.env for these vars, so
-  // without these lines an operator who set DUNE_DISCORD_ADAPTER_TOKEN
-  // directly, or whose process.env still has a stale or legacy token file path
-  // from container start, would have the newly shown token ignored by this
-  // running process. Mirror the resolved ABSOLUTE path (the `tokenFile` just
-  // written to), as enableDiscordBotAdapter() does.
-  process.env[MANAGED_ENV_KEYS.directToken] = "";
-  process.env[MANAGED_ENV_KEYS.tokenFile] = tokenFile;
-  process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
-  // Mentat's registration for this console is keyed to the OLD token, which
-  // just became invalid, so the persisted "Connected to hosted bot for {name}"
-  // status is no longer true (mentat will reject calls made with the stale
-  // token), and it is the only thing hiding the "Connect to hosted bot" button.
-  // Without clearing it, an operator who regenerates their token has no way
-  // back into the registration flow.
-  await clearConnectedGuildNow(config);
-  return { ok: true, token };
+async function regenerateTokenNow(config, entries = {}) {
+  return { ok: true, token: await replaceTokenNow(config, entries) };
 }
 
 // Re-reads the saved settings into the running console, in the same queue as

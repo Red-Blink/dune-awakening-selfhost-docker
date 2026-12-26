@@ -37,6 +37,8 @@ export const MANAGED_ENV_KEYS = Object.freeze({
   // "true" from the moment the current token is sent to the hosted bot
   // service until it is replaced or deleted.
   hostedBotTokenShared: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED",
+  // Which token that was, as a hash (hostedConnection.js).
+  hostedBotTokenSharedHash: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED_FINGERPRINT",
   // "true" when the hosted setup itself turned the adapter on (a connection attempt
   // found it off). Only then may a failed or abandoned attempt switch it off again:
   // an adapter that an operator enabled before choosing the hosted bot stays theirs.
@@ -137,7 +139,14 @@ function readSavedClientSecret(repoRoot) {
 // the values) of keys whose saved value differed from the one in `env`, and of
 // keys left alone because only Compose can expand them.
 export function applySavedDiscordSettings(repoRoot, env = process.env) {
-  const settings = readEnvFileSettings(repoRoot);
+  let settings;
+  try {
+    settings = readEnvFileSettings(repoRoot);
+    unreadable = false;
+  } catch (error) {
+    unreadable = true;
+    throw error;
+  }
   const differing = [];
   const unexpanded = [];
   const apply = (key, value, current = env[key]) => {
@@ -170,6 +179,11 @@ export function applySavedDiscordSettings(repoRoot, env = process.env) {
   return { differing, unexpanded };
 }
 
+// True while .env exists but could not be read. The container environment then used can
+// be older than the hosted connection, so the adapter answers nobody (guildBinding.js).
+let unreadable = false;
+export const savedDiscordSettingsUnreadable = () => unreadable;
+
 // applySavedDiscordSettings() with its outcome written to the log.
 export function loadSavedDiscordSettings(repoRoot, env = process.env) {
   try {
@@ -181,6 +195,6 @@ export function loadSavedDiscordSettings(repoRoot, env = process.env) {
       console.warn(`[config] These .env values use $ expansion, so the container environment is used for: ${unexpanded.join(", ")}.`);
     }
   } catch (error) {
-    console.warn(`[config] WARNING: .env could not be read (${error.code || error.message}); the Discord Bot settings come from the container environment.`);
+    console.warn(`[config] WARNING: .env could not be read (${error.code || error.message}); the Discord Bot settings come from the container environment, and the Discord adapter refuses every request until .env can be read and the console is restarted.`);
   }
 }

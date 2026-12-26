@@ -159,10 +159,11 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { clearRestartHistory, readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
-import { controlKeyRef } from "./integrations/discord/hostedControlKey.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, followHostedControlKey, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
+import { controlKeyRef, pendingTokenHash } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
+import { createHostedUnregister } from "./integrations/discord/hostedUnregister.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -518,6 +519,18 @@ const hostedRoleSync = createHostedRoleSync(config, {
     ok: result.state === "synced", trigger, state: result.state, ...(result.reason ? { reason: result.reason } : {}), ...(control ? { control } : {})
   })
 });
+// Ends a hosted connection at the service and here, and tries again what the service did
+// not confirm.
+const hostedUnregister = createHostedUnregister(config, {
+  onResult: ({ source, trigger, outcome, req }) => audit(config, req, "hosted-bot.unregister", {
+    ok: outcome.state === "removed", source, trigger, state: outcome.state, ...(outcome.reason ? { reason: outcome.reason } : {}), ...(outcome.bot ? { bot: outcome.bot } : {})
+  })
+});
+const HOSTED_BOT_REMOVAL_RUNNING_MESSAGE = "This console is just being removed from the hosted bot service. Try again in a moment.";
+const HOSTED_BOT_TOKEN_CHANGED_MESSAGE = "The bot token was replaced or deleted while the connection was being made, so nothing was connected. Start the connection again.";
+// Which token each attempt of this process sent, by the attempt's name (controlKeyRef).
+const hostedAttemptTokens = new Map();
+const MAX_HOSTED_ATTEMPTS = 256;
 const handoff = createHandoff({
   secret: config.discordBotHandoffSecret,
   botUrl: config.discordBotHandoffUrl,
@@ -833,6 +846,7 @@ process.on("unhandledRejection", (error) => {
 // A connection attempt does not carry over a restart. Done before listening, so
 // that no request is accepted with a token this replaces.
 await endUnconfirmedHostedBotAttempt();
+await hostedUnregister.start();
 hostedRoleSync.start();
 
 const logRequestTiming = createRequestTimingLogger();
@@ -3054,10 +3068,10 @@ async function handleApi(req, res) {
     if (body.deploymentChoice !== "hosted" && body.deploymentChoice !== "self-hosted") {
       return json(res, 400, { error: "deploymentChoice must be \"hosted\" or \"self-hosted\"" });
     }
-    const result = await setDeploymentChoice(config, body.deploymentChoice);
+    const { result, removal } = await changeDeploymentChoice(req, body.deploymentChoice, () => setDeploymentChoice(config, body.deploymentChoice));
     audit(config, req, "settings.discord-bot.choice-updated", { deploymentChoice: body.deploymentChoice });
     if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "left_hosted_bot");
-    return json(res, 200, result.tokenReplaced ? { ok: true, tokenReplaced: true } : { ok: true });
+    return json(res, 200, { ok: true, ...(result.tokenReplaced ? { tokenReplaced: true } : {}), ...(removal ? { removal } : {}) });
   }
   if (path === "/api/settings/discord-bot/enable" && req.method === "POST") {
     const body = normalizeSettingsBody(await readJson(req));
@@ -3094,12 +3108,12 @@ async function handleApi(req, res) {
     // settings:discord-bot-regenerate-token action reserves.
     // Choosing the hosted bot while enabling is the hosted setup's own enable (recorded, so that a
     // failed attempt may switch it off again); an adapter enabled with any other choice is the operator's.
-    const result = await applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice, byHostedSetup: body.deploymentChoice === "hosted" });
+    const { result, removal } = await changeDeploymentChoice(req, body.deploymentChoice, () => applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice, byHostedSetup: body.deploymentChoice === "hosted" }));
     audit(config, req, "settings.discord-bot.enable", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length, tokenMinted: result.tokenMinted });
     // Persisting (.env + token file, above) and applying are two separate
     // calls -- see POST .../restart below -- so the frontend can reveal the
     // one-time token before anything else happens.
-    const responseBody = {};
+    const responseBody = removal ? { removal } : {};
     if (result.tokenMinted) responseBody.token = result.token;
     if (result.tokenReplaced) {
       auditHostedBotTokenReplaced(req, "left_hosted_bot");
@@ -3147,19 +3161,20 @@ async function handleApi(req, res) {
       return json(res, 403, { error: "Changing admin-tier Discord role mappings requires owner access." });
     }
 
-    const result = await updateDiscordBotRoleIds(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice });
+    const { result, removal } = await changeDeploymentChoice(req, body.deploymentChoice, () => updateDiscordBotRoleIds(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice }));
     audit(config, req, "settings.discord-bot.role-ids-updated", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length });
     if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "left_hosted_bot");
     // updateDiscordBotRoleIds() already mirrors these role IDs into the
     // running process's own process.env (see its own comment), so nothing
     // needs to be queued for them to take effect here. The hosted bot decides with
     // its own copy: it is sent now, and a failure there never undoes the save.
-    return json(res, 200, { ok: true, ...(result.tokenReplaced ? { tokenReplaced: true } : {}), ...await sendSavedRoles(req) });
+    return json(res, 200, { ok: true, ...(result.tokenReplaced ? { tokenReplaced: true } : {}), ...(removal ? { removal } : {}), ...await sendSavedRoles(req) });
   }
   if (path === "/api/settings/discord-bot/regenerate-token" && req.method === "POST") {
-    const { token } = await regenerateDiscordBotToken(config);
+    // The hosted bot service may keep nothing that belongs to the old token.
+    const { result, removal } = await hostedUnregister.end({ trigger: "rotate", req });
     audit(config, req, "settings.discord-bot.token-regenerated", {});
-    return json(res, 200, { ok: true, token }, { "cache-control": "no-store" });
+    return json(res, 200, { ok: true, token: result.token, ...(removal ? { removal } : {}) }, { "cache-control": "no-store" });
   }
   // Returns the feature to "never configured". Persists the reset (see
   // disableDiscordBotAdapter()'s own comment for exactly what it wipes);
@@ -3167,9 +3182,12 @@ async function handleApi(req, res) {
   // POST .../restart route separately once the operator has acknowledged the
   // change in the confirm dialog.
   if (path === "/api/settings/discord-bot/disable" && req.method === "POST") {
-    await disableDiscordBotAdapter(config);
+    // A connected server is first removed from the hosted bot service. localOnly leaves
+    // the service out.
+    const body = await readJson(req);
+    const { removal } = await hostedUnregister.end({ trigger: "disable", localOnly: body?.localOnly === true, req });
     audit(config, req, "settings.discord-bot.disabled", {});
-    return json(res, 200, { ok: true });
+    return json(res, 200, { ok: true, ...(removal ? { removal } : {}) });
   }
   // "Connect to hosted bot" has its own Discord Application, independent of
   // the console-sign-in Application in Settings -> Discord OAuth: the two
@@ -3427,6 +3445,10 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.register", { ok: false, reason: "already_starting" });
       return json(res, 409, { error: "A connection attempt is already in progress. Try again in a moment." });
     }
+    if (hostedUnregister.busy()) {
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "removal_running" });
+      return json(res, 409, { error: HOSTED_BOT_REMOVAL_RUNNING_MESSAGE });
+    }
     hostedBotAutoInviteStartInFlight = true;
     res.once("close", () => { hostedBotAutoInviteStartInFlight = false; });
     // The registration handle is consumed from its own HttpOnly cookie, set
@@ -3499,15 +3521,16 @@ async function handleApi(req, res) {
       await undoSetup("register_no_adapter_token");
       return json(res, 500, { error: "Could not prepare this console's adapter token." });
     }
-    let controlKey;
+    let controlKey, sharedWith;
     try {
-      controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatBackendRegisterUrl, consoleUrl, adapterToken }) : null;
-      await recordHostedBotTokenShared();
+      controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatBackendRegisterUrl, consoleUrl, adapterToken, guildId }) : null;
+      sharedWith = await recordHostedBotTokenShared(adapterToken);
     } catch (error) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
       audit(config, req, "hosted-bot.register", { ok: false, reason: controlKey === undefined ? "control_key_not_saved" : "token_share_not_recorded" });
       if (controlKey) await dropHostedControlKey(config, controlKey.ref);
       await undoSetup("register_token_share_not_recorded");
+      if (error.code === "TOKEN_REPLACED") return json(res, 409, { error: HOSTED_BOT_TOKEN_CHANGED_MESSAGE });
       throw error;
     }
     let mentatResponse, mentatAnswer;
@@ -3561,8 +3584,14 @@ async function handleApi(req, res) {
     // could not be read does not say, so the key then stays pending.
     const keyTaken = mentatAnswer?.controlKeyAccepted === true;
     if (controlKey && mentatAnswer && !keyTaken) await dropHostedControlKey(config, controlKey.ref);
-    const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: keyTaken ? controlKey?.ref : undefined });
+    const connected = await persistHostedBotConnectedGuild(config, { guildId, guildName: body.guildName, controlKeyRef: keyTaken ? controlKey?.ref : undefined, sharedWith });
     res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
+    if (connected.reason === "token_replaced") {
+      // The service has just registered a token that no longer works here.
+      audit(config, req, "hosted-bot.register", { ok: false, reason: connected.reason });
+      hostedUnregister.kick({ guildId });
+      return json(res, 409, { error: HOSTED_BOT_TOKEN_CHANGED_MESSAGE });
+    }
     audit(config, req, "hosted-bot.register", { ok: true, guildId, ...(controlKey ? { control: keyTaken ? connected.controlKey : mentatAnswer ? "none" : "unknown" } : keySupport === "unsupported" ? { control: keySupport } : {}) });
     await sendRolesAfterConnecting(req);
     return json(res, 200, { ok: true });
@@ -3603,6 +3632,10 @@ async function handleApi(req, res) {
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "already_starting" });
       return json(res, 409, { error: "A connection attempt is already starting. Try again in a moment." });
     }
+    if (hostedUnregister.busy()) {
+      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "removal_running" });
+      return json(res, 409, { error: HOSTED_BOT_REMOVAL_RUNNING_MESSAGE });
+    }
     hostedBotAutoInviteStartInFlight = true;
     try {
       return await startHostedBotAutoInvite(req, res, consoleUrl);
@@ -3616,7 +3649,7 @@ async function handleApi(req, res) {
     const currentState = readDiscordBotSettingsState(config);
     // What this attempt changes, so that a failure can put it back.
     const setup = { mintedToken: "", choiceChanged: false, previousChoice: currentState.deploymentChoice };
-    let controlKey;
+    let controlKey, sharedWith;
     const undoSetup = async () => {
       const reverted = await revertHostedBotSetup(config, setup);
       const detail = { reason: "auto_invite_start_failed" };
@@ -3666,11 +3699,12 @@ async function handleApi(req, res) {
     // Nothing is sent unless the share is on record first.
     try {
       controlKey = keySupport === "send" ? await mintHostedControlKey(config, { registerUrl: config.mentatLinkAutoInviteStartUrl, consoleUrl, adapterToken }) : null;
-      await recordHostedBotTokenShared();
+      sharedWith = await recordHostedBotTokenShared(adapterToken);
     } catch (error) {
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: controlKey === undefined ? "control_key_not_saved" : "token_share_not_recorded" });
       if (controlKey) await dropHostedControlKey(config, controlKey.ref);
       await undoSetup();
+      if (error.code === "TOKEN_REPLACED") return json(res, 409, { error: HOSTED_BOT_TOKEN_CHANGED_MESSAGE });
       throw error;
     }
     // Calls mentat-LINK's proxy (not mentat-backend directly, unlike
@@ -3710,6 +3744,7 @@ async function handleApi(req, res) {
     if (!pendingState) {
       return fail(429, "Too many connection attempts in progress. Try again in a moment.", { reason: "too_many_pending" });
     }
+    rememberAttemptToken(controlKeyRef("state", mentatState), sharedWith);
     // The key counts once the owner has confirmed this attempt, so it is kept
     // under the attempt's state. An older service does not take it.
     if (controlKey && mentatLinkJson.controlKeyAccepted === true) await followHostedControlKey(config, controlKey.ref, controlKeyRef("state", mentatState));
@@ -3765,8 +3800,10 @@ async function handleApi(req, res) {
     if (ok && confirmationId) cookiesToSet.push(autoInviteConfirmationIdCookie(confirmationId, config.secureCookies));
     res.setHeader("Set-Cookie", cookiesToSet);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), "hosted-bot.auto-invite.complete", { ok, reason: ok ? undefined : reason, reclaimed });
-    if (ok && confirmationId) await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId));
-    else if (!ok) await dropHostedControlKey(config, controlKeyRef("state", state));
+    if (ok && confirmationId) {
+      rememberAttemptToken(controlKeyRef("confirmation", confirmationId), hostedAttemptTokens.get(controlKeyRef("state", state)));
+      await followHostedControlKey(config, controlKeyRef("state", state), controlKeyRef("confirmation", confirmationId), confirmationId);
+    } else if (!ok) await dropHostedControlKey(config, controlKeyRef("state", state));
     // The wait for the owner's confirmation starts here.
     if (ok) watchHostedBotAttempt();
     else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
@@ -3814,6 +3851,8 @@ async function handleApi(req, res) {
       return json(res, 502, { error: "Could not check the connection status. Try again in a moment." });
     }
     let status = String(statusBody?.status || "not_found");
+    // While a connection is being ended nothing is recorded; the next poll does it.
+    if (status === "confirmed" && hostedUnregister.busy()) status = "pending";
     // On "confirmed", persist the connection locally. This is the only place
     // in the auto-invite flow that does.
     if (status === "confirmed") {
@@ -3829,9 +3868,10 @@ async function handleApi(req, res) {
       // which accepts a comma-separated list and would let "111...,222..."
       // through as a single guildId.
       if (guildId && DISCORD_SNOWFLAKE_RE.test(guildId)) {
-        const recorded = await confirmHostedBotConnection(config, { guildId, guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId) });
+        const recorded = await confirmHostedBotConnection(config, { guildId, guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId), sharedWith: attemptTokenHash(confirmationId, guildId) });
         if (recorded.reason === "token_replaced") {
           audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: recorded.reason });
+          hostedUnregister.kick({ confirmationId });
           // Tells the page that the attempt is over, so it offers to start again.
           status = "timed_out";
         } else if (recorded.controlKey !== "kept") { // "kept": an earlier poll recorded it
@@ -3861,6 +3901,10 @@ async function handleApi(req, res) {
     if (hostedBotAutoInviteStartInFlight) {
       audit(config, req, "hosted-bot.auto-invite.abandon", { ok: false, reason: "already_starting" });
       return json(res, 409, { error: "A connection attempt is still starting. Try again in a moment." });
+    }
+    if (hostedUnregister.busy()) {
+      audit(config, req, "hosted-bot.auto-invite.abandon", { ok: false, reason: "removal_running" });
+      return json(res, 409, { error: HOSTED_BOT_REMOVAL_RUNNING_MESSAGE });
     }
     // Only the browser that started the attempt may end it: it holds the state cookie until the
     // Discord window returns and the confirmation cookie after. A caller with neither (an API key,
@@ -3892,12 +3936,13 @@ async function handleApi(req, res) {
           audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "confirmed_without_usable_guild" });
           return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, unverified: true });
         }
-        const recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId) });
+        const recorded = await confirmHostedBotConnection(config, { guildId: hosted.guildId, guildName: hosted.guildName, controlKeyRef: controlKeyRef("confirmation", confirmationId), sharedWith: attemptTokenHash(confirmationId, hosted.guildId) });
         if (recorded.reason !== "token_replaced") {
           audit(config, req, "hosted-bot.auto-invite.abandon", { ok: true, replaced: false, disabled: false, reason: "already_confirmed" });
           if (recorded.controlKey !== "kept") await sendRolesAfterConnecting(req);
           return json(res, 200, { ok: true, tokenReplaced: false, disabled: false, confirmed: true });
         }
+        hostedUnregister.kick({ confirmationId });
       }
     }
     const { tokenReplaced, disabled } = await revokeAfterUnconfirmedAttempt(req);
@@ -3931,6 +3976,20 @@ async function handleApi(req, res) {
   }
   if (path === "/api/integrations/discord/hosted-bot/roles/sync" && req.method === "POST") {
     return json(res, 200, { roleSync: await hostedRoleSync.push("retry", req) }, { "cache-control": "no-store" });
+  }
+  // A removal that the service has not confirmed: try it now, or stop trying. The second
+  // also takes away the message about a finished one.
+  if ((path === "/api/integrations/discord/hosted-bot/unregister/retry" || path === "/api/integrations/discord/hosted-bot/unregister/forget") && req.method === "POST") {
+    const id = String((await readJson(req))?.id || "");
+    let found;
+    if (path.endsWith("/retry")) {
+      found = await hostedUnregister.retryNow(id, req);
+    } else {
+      found = hostedUnregister.forget(id);
+      if (found?.stopped) audit(config, req, "hosted-bot.unregister", { ok: false, source: "owner", trigger: found.trigger, state: "local_only" });
+    }
+    if (!found) return json(res, 404, { error: "This removal is no longer open. Reload the page." });
+    return json(res, 200, { hostedBotRemovals: readDiscordBotSettingsState(config).hostedBotRemovals }, { "cache-control": "no-store" });
   }
 
   if (path === "/api/settings" && req.method === "POST") return writeConfig(req, res);
@@ -11174,7 +11233,32 @@ async function revokeAfterUnconfirmedAttempt(req) {
   if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
   // The adapter that the hosted setup had turned on is switched off again.
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
+  // The service may still complete it.
+  hostedUnregister.arm();
   return result;
+}
+
+// Makes a change that may leave the hosted bot for the operator's own: the service is
+// then told first. Returns { result, removal } (hostedUnregister.end).
+async function changeDeploymentChoice(req, choice, change) {
+  if (choice === "self-hosted") return hostedUnregister.end({ trigger: "self_hosted", req, change });
+  return { result: await change(), removal: null };
+}
+
+function rememberAttemptToken(ref, sharedWith) {
+  if (!sharedWith) return;
+  hostedAttemptTokens.set(ref, sharedWith);
+  if (hostedAttemptTokens.size > MAX_HOSTED_ATTEMPTS) hostedAttemptTokens.delete(hostedAttemptTokens.keys().next().value);
+}
+
+// The hash of the token that a confirmed attempt sent. After a restart only its control
+// key still says so. undefined: this server is the connected one already, so there is
+// nothing to match. null: unknown, which matches no token.
+function attemptTokenHash(confirmationId, guildId) {
+  const ref = controlKeyRef("confirmation", confirmationId);
+  const known = hostedAttemptTokens.get(ref) || pendingTokenHash(config, ref);
+  if (known) return known;
+  return readDiscordBotSettingsState(config).hostedBotConnectedGuildId === guildId ? undefined : null;
 }
 
 // Whether to send a control key with a registration: "off", "unsupported" or "send".
@@ -11205,10 +11289,11 @@ async function sendRolesAfterConnecting(req) {
   if (hostedRolesAreSet()) await hostedRoleSync.push("connect", req);
 }
 
-// Call before the current token is sent to the hosted bot service.
-async function recordHostedBotTokenShared() {
-  await markHostedBotTokenShared(config);
+// Call before the current token is sent to the hosted bot service. Returns its hash.
+async function recordHostedBotTokenShared(adapterToken) {
+  const sharedWith = await markHostedBotTokenShared(config, adapterToken);
   watchHostedBotAttempt();
+  return sharedWith;
 }
 
 // An attempt can end without the console hearing of it: the sign-in window or

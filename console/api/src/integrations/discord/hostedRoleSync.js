@@ -26,9 +26,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, resolve } from "node:path";
 import { discordRoleMappingFromEnv } from "./adapter.js";
 import { roleMappingHash } from "./hostedControlClient.js";
-import { hostedControlKeyStatus } from "./hostedControlKey.js";
+import { connectedGuildId, hostedControlKeyStatus } from "./hostedControlKey.js";
 import { askHostedService, readHostedRegistration, shareHostedRegistrationRead, usableKeys } from "./hostedRegistration.js";
-import { MANAGED_ENV_KEYS } from "./managedEnv.js";
 
 const STATE_FILE = "runtime/generated/discord-hosted-bot-role-sync.json";
 const FILE_VERSION = 1;
@@ -51,7 +50,6 @@ const PASSING = new Set(["timeout", "unreachable", "service_error", "rate_limite
 const ROLE_ID = /^\d{17,20}$/;
 const MAX_ROLES_PER_TIER = 250;
 
-const connectedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
 
 // Without DISCORD_OWNER_ROLE_IDS: the service has no such tier for a console.
 function savedMapping() {
@@ -127,7 +125,7 @@ export function createHostedRoleSync(config, {
     const latest = now() + SENDING_MS + LATE_MS;
     if (open && (open.until > latest || open.nextAt > latest)) setOpen({ ...open, until: Math.min(open.until, latest), nextAt: Math.min(open.nextAt, latest) });
   }
-  const sameConnection = ({ guildId, key }) => guildId === connectedGuildId() && usableKeys(config).some(({ fingerprint }) => fingerprint === key);
+  const sameConnection = ({ guildId, key }) => guildId === connectedGuildId(config) && usableKeys(config).some(({ fingerprint }) => fingerprint === key);
   function mayStillArrive() {
     checkClock();
     return open !== null && now() < open.until && sameConnection(open);
@@ -182,7 +180,7 @@ export function createHostedRoleSync(config, {
   async function send() {
     const status = hostedControlKeyStatus(config);
     if (status === "off" || status === "not_connected") return { result: { state: status } };
-    const guildId = connectedGuildId();
+    const guildId = connectedGuildId(config);
     const mapping = savedMapping();
     const hash = roleMappingHash(mapping);
     const note = (result, { control, details = {} } = {}) => {
@@ -216,7 +214,7 @@ export function createHostedRoleSync(config, {
     else if (asked) setOpen(before);
 
     if (!answer) {
-      if (unanswered && guildId === connectedGuildId()) return note(pending());
+      if (unanswered && guildId === connectedGuildId(config)) return note(pending());
       if (state === "older_service" || state === "register_again") return note({ state, checkedAt });
       if (reason === "role_conflict") return note({ state: "conflict", checkedAt });
       // The connection changed meanwhile: the service may have taken them.
@@ -262,7 +260,7 @@ export function createHostedRoleSync(config, {
   function compare(read) {
     if (read.state === "off" || read.state === "not_connected") return undefined;
     if (busy) return sending();
-    const guildId = connectedGuildId();
+    const guildId = connectedGuildId(config);
     const mapping = savedMapping();
     const problem = mappingProblem(mapping, guildId);
     if (problem) return problem;
@@ -305,7 +303,7 @@ export function createHostedRoleSync(config, {
       const started = round;
       const { takesRoles, ...read } = await shareHostedRegistrationRead(config, started, { now, client: { now, ...client }, overallMs });
       // Roles were sent meanwhile, so the hash that was read may be the one before.
-      const overtaken = !busy && last?.round >= started && last.guildId === connectedGuildId() && last.hash === roleMappingHash(savedMapping());
+      const overtaken = !busy && last?.round >= started && last.guildId === connectedGuildId(config) && last.hash === roleMappingHash(savedMapping());
       const roleSync = overtaken ? (mayStillArrive() ? pending() : last.result) : compare({ ...read, takesRoles });
       return roleSync ? { ...read, roleSync } : read;
     }

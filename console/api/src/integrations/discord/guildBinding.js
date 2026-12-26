@@ -8,41 +8,48 @@
 import { createHmac } from "node:crypto";
 import { audit } from "../../audit.js";
 import { createAuditLimiter } from "./audit.js";
-import { MANAGED_ENV_KEYS } from "./managedEnv.js";
+import { readHostedConnection } from "./hostedConnection.js";
+import { MANAGED_ENV_KEYS, savedDiscordSettingsUnreadable } from "./managedEnv.js";
 import { normalizeDiscordActor, policyError } from "./policy.js";
 
 // One bound for the whole console, not per server: a caller could vary the id.
 export const GUILD_MISMATCH_ROWS_PER_MINUTE = 10;
 export const guildMismatchAuditLimiter = createAuditLimiter({ limit: GUILD_MISMATCH_ROWS_PER_MINUTE });
 
-// The binding in force now, or null when the adapter is not bound:
-//   token shared, server stored        bound to that server
-//   token shared, no server            bound to nothing, so every server is refused:
-//                                      an attempt is open, or was never confirmed
-//   hosted, not shared, server stored  bound to it: versions before the shared marker
-//                                      stored the server only
-//   hosted, not shared, no server      null: this console has no record of giving the
-//                                      token away. The choice is stored as soon as it is
-//                                      picked, while the operator's own bot may be in use
-//   not hosted, not shared             null: the operator's own bot
-// The marker counts whatever the choice. Leaving the hosted bot clears it, but stores
-// the choice first and replaces the token last; if that fails in between, the hosted
-// service still holds a live token.
-// Read it in the same tick as the token check. Replacing the token clears the
-// marker and the server, so reading it later could let an old request through.
-export function readHostedGuildBinding(env = process.env) {
-  const guildId = String(env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "").trim();
-  if (env[MANAGED_ENV_KEYS.hostedBotTokenShared] === "true") return { guildId };
-  if (env[MANAGED_ENV_KEYS.deploymentChoice] === "hosted" && guildId) return { guildId };
-  return null;
+// The binding of a request made with `token`, or null when the adapter is not bound:
+//   a server is connected, hosted chosen   bound to it
+//   a server is connected, token shared    bound to it, whatever the choice
+//   no server, token shared                bound to nothing: an attempt is open, or was
+//                                          never confirmed
+//   no server, hosted chosen               bound to nothing. A token entered by hand at
+//                                          the service looks the same from here
+//   not hosted, not shared                 null: the operator's own bot
+// "Shared" and "connected" count only for the token they were recorded with
+// (hostedConnection.js).
+// Read it in the same tick as the token check. Replacing the token ends both, so
+// reading it later could let an old request through.
+export function readHostedGuildBinding(token, env = process.env) {
+  const { shared, guildId } = readHostedConnection(token, env);
+  return shared || env[MANAGED_ENV_KEYS.deploymentChoice] === "hosted" ? { guildId } : null;
+}
+
+// Throws when the adapter may not answer anybody, before a route does anything. That
+// includes the routes without an actor: health, version and the catalog.
+export function requireOpenAdapter({ config, req, binding, route, token }) {
+  if (savedDiscordSettingsUnreadable()) throw policyError("settings_unreadable", "This console could not read its saved settings, so its Discord adapter is closed.", 503);
+  if (binding && !binding.guildId) refuse({ config, req, route, token, reason: "no_connected_guild" });
 }
 
 // Throws unless the actor belongs to the bound server. A missing actor or
 // guildId throws the policy's own 400.
 export function requireConnectedGuild({ config, req, binding, actorPayload, route, token }) {
   const actor = normalizeDiscordActor(actorPayload);
-  if (binding.guildId && actor.guildId === binding.guildId) return;
-  auditGuildMismatch({ config, req, route, token, reason: binding.guildId ? "other_guild" : "no_connected_guild" });
+  if (actor.guildId === binding.guildId) return;
+  refuse({ config, req, route, token, reason: "other_guild" });
+}
+
+function refuse({ config, req, route, token, reason }) {
+  auditGuildMismatch({ config, req, route, token, reason });
   throw policyError("guild_mismatch", "This console is not connected to the Discord server this request came from.", 403);
 }
 

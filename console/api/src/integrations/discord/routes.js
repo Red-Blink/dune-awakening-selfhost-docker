@@ -38,7 +38,7 @@ import { actorMaySeeHostDetails, infraOutputForTier, mapStateLinesForTier, readi
 import { markOwnerActor } from "../../hostScrub.js";
 import { refuseNamedTargetOnGuildRoute, resolveSubjectPlayer } from "./playerTarget.js";
 import { initializeDiscordAdapterSchema } from "./schema.js";
-import { readHostedGuildBinding, requireConnectedGuild } from "./guildBinding.js";
+import { readHostedGuildBinding, requireConnectedGuild, requireOpenAdapter } from "./guildBinding.js";
 
 const INFRA_OPERATIONS = Object.freeze({
   SERVERS: { operation: "servers", timeoutMs: 15000, capability: DISCORD_CAPABILITIES.SERVICES_READ },
@@ -147,7 +147,8 @@ export async function handleDiscordAdapterRoute({
   try {
     if (!discordAdapterEnabled(config)) throw policyError("adapter_disabled", "Discord adapter is disabled.", 404);
     token = requireDiscordBotToken(req, config);
-    hostedBinding = readHostedGuildBinding();
+    hostedBinding = readHostedGuildBinding(token);
+    requireOpenAdapter({ config, req, binding: hostedBinding, route: path, token });
 
     if (path.startsWith("/api/integrations/discord/players/") || path.startsWith("/api/integrations/discord/guilds/")) {
       if (!db) throw policyError("database_unavailable", "Discord player data is unavailable.", 503);

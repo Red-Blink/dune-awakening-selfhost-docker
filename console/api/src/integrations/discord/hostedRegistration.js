@@ -17,8 +17,7 @@
 // keyMatches is about the control key and stays true after the adapter token has
 // changed here, so only keys that went out with the current token are used.
 import { createHostedControlClient } from "./hostedControlClient.js";
-import { hostedControlKeyStatus, readHostedControlKeys } from "./hostedControlKey.js";
-import { MANAGED_ENV_KEYS } from "./managedEnv.js";
+import { connectedGuildId, hostedControlKeyStatus, readHostedControlKeys } from "./hostedControlKey.js";
 import { createInFlightShare } from "../../inFlightShare.js";
 
 const NO_ANSWER = new Set(["timeout", "unreachable", "service_error"]);
@@ -27,11 +26,10 @@ const CLIENT_LIMITS = { attemptTimeoutMs: 5000, budgetMs: 10_000 };
 // After this no further key is tried.
 const OVERALL_MS = 15_000;
 
-const connectedGuildId = () => process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || "";
 // The keys that went out with the token in force now.
 export const usableKeys = (config) => readHostedControlKeys(config).filter(({ tokenCurrent }) => tokenCurrent);
 // Changes with everything a read depends on: the server, the keys and the token.
-const connectionMark = (config) => [connectedGuildId(), ...usableKeys(config).map(({ fingerprint }) => fingerprint)].join(" ");
+const connectionMark = (config) => [connectedGuildId(config), ...usableKeys(config).map(({ fingerprint }) => fingerprint)].join(" ");
 
 const reads = createInFlightShare();
 
@@ -80,7 +78,7 @@ const CHANGED = Object.freeze({ state: "refused", reason: "changed" });
 
 async function ask(config, client, { feature, overallMs }, request) {
   const startedAt = performance.now();
-  const guildId = connectedGuildId();
+  const guildId = connectedGuildId(config);
   const mark = connectionMark(config);
   // Asked first, also without a key: connecting again only helps with a service
   // that can take one.
