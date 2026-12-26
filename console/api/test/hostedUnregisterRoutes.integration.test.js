@@ -1,7 +1,7 @@
 // Disable, Regenerate Token and leaving for the self-hosted bot over real requests,
 // with a real console process and the stand-in for the hosted bot service.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { cookieFrom } from "../test-support/consoleHarness.js";
@@ -251,5 +251,53 @@ test("an attempt that is given up while a server is connected holds nothing back
     assert.equal((await call(`${HOSTED}/unregister/retry`, { body: { id: removal.id } })).status, 200);
     assert.equal(service.guilds.has(GUILD), false);
     assert.equal(service.guilds.has(other), true);
+  });
+});
+
+// --- #1856: an answer that does not say what became of the invite ---
+
+const asked = (service) => service.requestsTo("confirmation-status").length;
+const keyFiles = (tempDir) => ["control-key-pending", "removals"].map((name) => join(tempDir, `runtime/secrets/discord-hosted-bot-${name}.json`))
+  .filter((path) => existsSync(path)).map((path) => readFileSync(path, "utf8")).join("\n");
+
+for (const [name, body] of [["an HTML page", "<!doctype html><title>One moment</title>"], ["JSON without a status", {}]]) {
+  test(`a 200 with ${name} does not end an invite that still waits: the owner's confirmation connects`, async () => {
+    await withHostedConsole(SOON, async ({ service, call }) => {
+      const { confirmationId, comeBack } = await startInvite({ service, call });
+      assert.equal((await comeBack()).status, 200);
+      await until(() => asked(service) > 0, "the console never asked");
+      service.fault("confirmation-status", "answer", { answer: { status: 200, body } });
+      const before = asked(service);
+      await until(() => asked(service) > before + 1, "the console stopped asking after an answer it could not read");
+      service.ownerAnswers(confirmationId);
+      await until(async () => (await settings(call)).hostedBotConnectedGuildId === GUILD, "the confirmation was never heard");
+      assert.deepEqual((await settings(call)).hostedBotRemovals, []);
+    });
+  });
+}
+
+test("the owner confirms and the service restarts before it is asked again: the key of the invite is not lost", async () => {
+  await withHostedConsole(SOON, async ({ service, call, tempDir }) => {
+    const { confirmationId, comeBack } = await startInvite({ service, call });
+    assert.equal((await comeBack()).status, 200);
+    await until(() => asked(service) > 0, "the console never asked");
+    const { controlKey } = JSON.parse(service.requestsTo("start")[0].body);
+    service.ownerAnswers(confirmationId);
+    service.forgetInvites();
+    const before = asked(service);
+    await until(() => asked(service) > before + 1 || !keyFiles(tempDir).includes(controlKey), "the console never asked again");
+    assert.equal(service.guilds.has(GUILD), true);
+    assert.equal(keyFiles(tempDir).includes(controlKey), true, "the service holds a registration whose key was dropped here");
+  });
+});
+
+test("the owner declines while the console was used with an own bot: the log says that the adapter is closed, and the way out", async () => {
+  await withHostedConsole(SOON, async ({ service, call, logs }) => {
+    await call(`${SETTINGS}/enable`, { body: { deploymentChoice: "self-hosted", playerRoleIds: "900000000000000001" } });
+    const { confirmationId, comeBack } = await startInvite({ service, call });
+    assert.equal((await comeBack()).status, 200);
+    service.ownerAnswers(confirmationId, "denied");
+    await until(() => /Hosted Bot is selected but no Discord server is connected[^\n]*select Self Hosted[^\n]*Regenerate Token/.test(logs()), "the owner was not told");
+    assert.equal((await settings(call)).enabled, true);
   });
 });

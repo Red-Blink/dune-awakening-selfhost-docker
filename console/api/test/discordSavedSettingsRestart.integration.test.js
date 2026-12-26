@@ -183,3 +183,78 @@ test("a client secret saved in Settings survives a restart with the older enviro
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+// #1856: what #1849 refuses after an upgrade, and what the owner can do about it.
+const savedAdapter = (choice) => [
+  "DUNE_DISCORD_ADAPTER_ENABLED=true",
+  "DUNE_DISCORD_ADAPTER_TOKEN=\"\"",
+  "DUNE_DISCORD_ADAPTER_TOKEN_FILE=\"runtime/secrets/discord-adapter-token.txt\"",
+  `DISCORD_ADMIN_ROLE_IDS=${KEPT_ROLE}`,
+  `DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE=${choice}`
+];
+const CLOSED = /WARNING: Hosted Bot is selected but no Discord server is connected[^\n]*/;
+
+test("an own bot with \"hosted\" still stored is refused, the start says so and names the way out, and that way works with the same token", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discord-saved-hosted-"));
+  writeSaved(tempDir, savedAdapter("hosted"), { "discord-adapter-token.txt": NEW_TOKEN });
+  const console_ = startConsole(port, tempDir, {});
+  try {
+    await waitForHealth(port);
+    assert.equal(await adapterStatus(port, NEW_TOKEN), 403, "#1849 still holds");
+    const warning = CLOSED.exec(console_.log())?.[0] || "";
+    assert.match(warning, /refuses every request from a bot/, "the start did not say that the adapter is closed");
+    assert.match(warning, /select Self Hosted/);
+    assert.equal(console_.log().includes(NEW_TOKEN), false);
+    const session = await login(port);
+    assert.equal((await post(port, session, "/api/settings/discord-bot/choice", { deploymentChoice: "self-hosted" })).status, 200);
+    assert.equal(await adapterStatus(port, NEW_TOKEN), 200, "the bot works again without a new token");
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+for (const [name, lines] of [
+  ["self-hosted", savedAdapter("self-hosted")],
+  ["no choice", savedAdapter("")],
+  ["hosted with the adapter off", [...savedAdapter("hosted"), "DUNE_DISCORD_ADAPTER_ENABLED=false"]],
+  ["hosted with a server connected", [...savedAdapter("hosted"), "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID=222222222222222222"]]
+]) {
+  test(`no such warning at the start: ${name}`, async () => {
+    const port = await getFreePort();
+    const tempDir = mkdtempSync(join(tmpdir(), "discord-saved-quiet-"));
+    writeSaved(tempDir, lines, { "discord-adapter-token.txt": NEW_TOKEN });
+    const console_ = startConsole(port, tempDir, {});
+    try {
+      await waitForHealth(port);
+      assert.doesNotMatch(console_.log(), CLOSED);
+    } finally {
+      await stopProcess(console_.child);
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+}
+
+test("settings that could not be read at the start: the page is told, and reading them again opens the adapter", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discord-saved-unreadable-"));
+  mkdirSync(join(tempDir, ".env"));
+  const console_ = startConsole(port, tempDir, STALE_ENVIRONMENT);
+  try {
+    await waitForHealth(port);
+    assert.equal(await adapterStatus(port, OLD_TOKEN), 503);
+    const session = await login(port);
+    assert.equal((await settingsState(port, session)).settingsUnreadable, true);
+    assert.equal((await post(port, session, "/api/settings/discord-bot/restart", {})).status, 500, "still not readable");
+    assert.equal((await settingsState(port, session)).settingsUnreadable, true);
+    rmSync(join(tempDir, ".env"), { recursive: true });
+    writeSaved(tempDir, savedAdapter("self-hosted"), { "discord-adapter-token.txt": NEW_TOKEN });
+    assert.equal((await post(port, session, "/api/settings/discord-bot/restart", {})).status, 200);
+    assert.equal((await settingsState(port, session)).settingsUnreadable, false);
+    assert.equal(await adapterStatus(port, NEW_TOKEN), 200);
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
