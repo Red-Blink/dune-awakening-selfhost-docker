@@ -207,13 +207,37 @@ Sign in with the password only.
 - Rejected (a code works once). Wait for the next code → signed in.
 
 ### T13 · Too many wrong attempts
-1. Sign out. Password + a wrong code, **8 times** in a row.
+Two separate limits apply; test both. (Use a fresh browser that is not behind a
+proxy, and do T13b last: it blocks your address for 15 minutes.)
+
+**T13a · Authenticator-code lock (per account)**
+1. Sign out. Password + a wrong code, **5 times** in a row.
 
 **Expected**
-- On or before the 8th attempt: a message that there were too many attempts
-  and to wait a few minutes. Correct password + correct code is **also**
-  refused during this time.
-2. Wait 15 minutes (or as documented). Password + current code.
+- On the 5th wrong code, and for any attempt during the lock: *Too many
+  incorrect authenticator codes. Wait 30 seconds, then try again. A recovery
+  code also works.* Correct password + correct code is **also** refused during
+  the lock.
+2. Wait the 30 seconds. Password + a wrong code once more.
+
+**Expected**
+- Locked again, now for 1 minute. Each further wrong code doubles the wait, up
+  to 15 minutes.
+3. After the wait, password + current code.
+
+**Expected**
+- Signed in; the count is cleared. (The count survives a console restart, and
+  recovery codes are not affected by the lock.)
+
+**T13b · Per-address sign-in limit**
+1. Sign out. Enter a wrong password **8 times** in a row from the same address
+   (wrong codes and abandoned password-only attempts also count).
+
+**Expected**
+- On the 8th failure the console answers *Too many sign-in attempts. Try again
+  shortly.* Correct credentials are **also** refused from this address during
+  the block.
+2. Wait 15 minutes. Password (+ current code).
 
 **Expected**
 - Signed in.
@@ -371,13 +395,25 @@ recovery code (T16 step 2 path), finish re-setup. *Host:* stop the console, copy
 2. Password + current phone code → signed in **without** any new setup.
 
 ### T22 · Behind a reverse proxy (only if one exists)
+**Needs a real reverse proxy that adds the client address in an `X-Forwarded-For`
+header** (nginx with `proxy_add_x_forwarded_for`, Caddy, a cloud load balancer).
+A plain port forward (router NAT, an SSH tunnel, a TCP relay) adds no header, so
+the console sees the forwarder's address for every device and the "set" case
+below cannot be shown: record T22 as **Blocked** in that setup.
+
+This tests the **per-address** sign-in limit (T13b), not the per-account code
+lock of T13a, which locks every device regardless of the proxy setting.
+
 *Host:* with `CONSOLE_TRUSTED_PROXY_IPS` **unset**, from two different client
-devices behind the proxy, make wrong-code attempts on device A until locked.
+devices behind the proxy, enter wrong passwords on device A until blocked
+(8 failures).
 
-**Expected (unset)**: device B is also locked (shared address).
-*Host:* set `CONSOLE_TRUSTED_PROXY_IPS=<proxy IP>`; restart; repeat.
+**Expected (unset)**: device B is also blocked (shared address): *Too many
+sign-in attempts. Try again shortly.*
+*Host:* set `CONSOLE_TRUSTED_PROXY_IPS=<proxy IP>`; restart; wait out the block (15 minutes) or restart again;
+repeat.
 
-**Expected (set)**: device B is **not** locked by A's attempts.
+**Expected (set)**: device B is **not** blocked by A's attempts.
 
 ### T23 · Keyboard and small screen
 1. Repeat T04→T09 using **keyboard only** (Tab/Enter).
