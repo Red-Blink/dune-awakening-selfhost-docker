@@ -185,6 +185,28 @@ test("refused: the service does not accept the key of a connection that has one"
   });
 });
 
+// Capabilities says the service is fine, but the key it stored for this server is not
+// usable: only connecting again helps, so this is not the same as "unavailable".
+test("refused: a lasting 503 for this server only", async () => {
+  await withService(async ({ service, connected, read }) => {
+    await connected();
+    service.fault("registration", "answer", { times: 2, answer: { status: 503, body: { error: { code: "unavailable", message: "x" } } } });
+    assert.deepEqual(await read(), { state: "refused", reason: "server_key_unavailable", checkedAt: CHECKED_AT });
+  });
+});
+
+test("a read ends after its overall limit, however many keys there are", async () => {
+  await withService(async ({ service, config, connected, mint, registerAtService }) => {
+    await connected();
+    for (let count = 0; count < 3; count += 1) await mint();
+    registerAtService(Buffer.alloc(32, 7).toString("base64url"));
+    service.fault("registration", "delay", { times: 9, delayMs: 120 });
+    const answer = await readHostedRegistration(config, { now: () => NOW, client: FAST, overallMs: 200 });
+    assert.deepEqual(answer, { state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT });
+    assert.equal(service.requestsTo("registration").length, 2);
+  });
+});
+
 // After an answer that got lost the service may hold the newer key.
 test("a pending key is tried when the service no longer takes the active one", async () => {
   await withService(async ({ service, connected, mint, read, registerAtService }) => {
@@ -197,11 +219,12 @@ test("a pending key is tried when the service no longer takes the active one", a
   });
 });
 
-test("a connection whose key is only pending is confirmed when the service takes that key, and register_again when not", async () => {
+test("a connection whose key is only pending is confirmed when the service takes that key, and refused when not", async () => {
   await withService(async ({ connect, mint, read, registerAtService }) => {
     const { key } = await mint();
     await connect(undefined);
-    assert.deepEqual(await read(), { state: "register_again", checkedAt: CHECKED_AT });
+    // Not register_again: a wrong clock gives the same 401, and connecting again would not help.
+    assert.deepEqual(await read(), { state: "refused", reason: "unauthorized", checkedAt: CHECKED_AT });
     registerAtService(key);
     assert.equal((await read()).state, "confirmed");
   });
@@ -226,6 +249,18 @@ test("an answer about a connection that changed meanwhile is not used", async ()
     await clearHostedBotConnectedGuild(config);
     assert.deepEqual(await reading, { state: "refused", reason: "changed", checkedAt: CHECKED_AT });
     assert.deepEqual(await read(), { state: "not_connected" });
+  });
+});
+
+test("a refusal of a key that was replaced meanwhile is not used either", async () => {
+  await withService(async ({ service, config, connected, read, registerAtService }) => {
+    await connected();
+    registerAtService(Buffer.alloc(32, 7).toString("base64url"));
+    service.fault("registration", "delay", { delayMs: 150 });
+    const reading = read();
+    while (!service.requestsTo("registration").length) await new Promise((resolve) => setTimeout(resolve, 5));
+    await clearHostedBotConnectedGuild(config);
+    assert.equal((await reading).reason, "changed");
   });
 });
 

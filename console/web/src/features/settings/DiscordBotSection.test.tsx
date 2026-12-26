@@ -2062,14 +2062,16 @@ describe("DiscordBotSection registration read", () => {
     ["confirmed", confirmed, [CONFIRMED, /This does not show that the bot can reach this console\./], false],
     ["unreachable", { state: "unreachable", reason: "timeout", checkedAt: CHECKED_AT }, [/could not be reached to confirm this\./, /Last tried:/], true],
     ["older service", { state: "older_service", checkedAt: CHECKED_AT }, [/does not support confirmation yet\./], false],
-    ["register again", { state: "register_again", checkedAt: CHECKED_AT }, [/made before this console could ask for confirmation, or the bot token has changed since\./, /select Regenerate Token, then Connect Bot\./], false],
+    ["register again", { state: "register_again", checkedAt: CHECKED_AT }, [/This console has no usable key for this connection\./, /select Regenerate Token, then Connect Bot\./], false],
     ["suspended", { ...confirmed, state: "suspended" }, [/says that the bot was removed from this Discord server\./, /select Regenerate Token, then Connect Bot\./], true],
     ["unregistered", { ...confirmed, state: "unregistered", roleMappingHash: null }, [/no longer has this server registered with this console\./, /select Regenerate Token, then Connect Bot\./], true],
-    ["refused signature", { state: "refused", reason: "unauthorized", checkedAt: CHECKED_AT }, [/does not accept this console's signature\./, /Nothing was changed on this console\./], true],
+    ["refused signature", { state: "refused", reason: "unauthorized", checkedAt: CHECKED_AT }, [/does not accept this console's signature\./, /clock of the machine this console runs on/, /another console may have registered this server since/, /select Regenerate Token, then Connect Bot\./, /Nothing was changed on this console\./], true],
     ["refused, rate limit", { state: "refused", reason: "rate_limited", checkedAt: CHECKED_AT }, [/too many requests\./], true],
     ["refused, unavailable", { state: "refused", reason: "unavailable", checkedAt: CHECKED_AT }, [/cannot handle this request right now\./], true],
+    ["refused, stored key unusable", { state: "refused", reason: "server_key_unavailable", checkedAt: CHECKED_AT }, [/cannot use the key it stored for this server\. Try again later\. If this continues, connect this server again\./, /select Regenerate Token, then Connect Bot\./], true],
+    ["refused as invalid", { state: "refused", reason: "invalid_request", checkedAt: CHECKED_AT }, [/The hosted bot service refused the request\./], true],
     ["refused by the proxy", { state: "refused", reason: "proxy_refused", checkedAt: CHECKED_AT }, [/The proxy in front of the hosted bot service refused the request\./], true],
-    ["another console", { state: "refused", reason: "console_mismatch", checkedAt: CHECKED_AT }, [/registered with another console address\./], true],
+    ["another console", { state: "refused", reason: "console_mismatch", checkedAt: CHECKED_AT }, [/registered with another console address\./, /select Regenerate Token, then Connect Bot\./], true],
     ["changed meanwhile", { state: "refused", reason: "changed", checkedAt: CHECKED_AT }, [/connection changed while it was being checked\./], true],
     ["an unknown reason", { state: "refused", reason: "<b>odd</b>", checkedAt: CHECKED_AT }, [/sent an answer this console does not understand\./], true],
     ["an unknown state", { state: "brand_new", checkedAt: CHECKED_AT }, [/sent an answer this console does not understand\./], true],
@@ -2134,6 +2136,27 @@ describe("DiscordBotSection registration read", () => {
     expect(screen.queryByText(CONFIRMED)).toBeNull();
     expect(container.querySelector(".settings-hosted-status")).toBeNull();
     expect(container.textContent).toMatch(/cannot yet confirm to this console/);
+  });
+
+  it("drops the confirmation when the token was regenerated but the settings could not be read again", async () => {
+    answers(confirmed);
+    mockPost.mockResolvedValue({ ok: true, token: "synthetic-new-token" } as never);
+    render(<DiscordBotSection />);
+    await screen.findAllByText(CONFIRMED);
+    mockApi.mockRejectedValue(new Error("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate Token" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
+    await screen.findByText("offline");
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
+  });
+
+  // Regenerate Token is not on the wizard's page, so the wizard says how to get to it.
+  it("the setup wizard names a recovery that exists there", async () => {
+    answers({ state: "refused", reason: "unauthorized", checkedAt: CHECKED_AT }).setSettings({ ...connected, enabled: false });
+    render(<DiscordBotSection />);
+    expect(await screen.findByText("Finish this setup first. To connect this server again after that, select Regenerate Token, then Connect Bot.")).toBeInTheDocument();
+    expect(screen.queryByText("To connect this server again, select Regenerate Token, then Connect Bot.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Regenerate Token" })).toBeNull();
   });
 
   it("asks again after the same server was registered again, and ignores the older answer", async () => {

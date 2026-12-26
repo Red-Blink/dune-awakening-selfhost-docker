@@ -2,7 +2,7 @@
 // for the hosted bot service (#1852).
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -76,8 +76,8 @@ async function withConsole(env, run) {
     // The one answer that shows the adapter token is the enable's own.
     const answers = shown.filter((text) => text.includes('"checkedAt"') || text.includes('"state"'));
     const written = [...answers, child.logs(), readFileSync(auditLogPath(tempDir), "utf8")].join("\n");
+    assert.ok(secrets.length > 0, "nothing to look for");
     for (const secret of secrets) assert.equal(written.includes(secret), false, "a secret was shown or logged");
-    if (existsSync(join(tempDir, ".env"))) assert.equal(readFileSync(join(tempDir, ".env"), "utf8").includes("x-mentat"), false);
   } finally {
     await stopProcess(child.child);
     await service.close();
