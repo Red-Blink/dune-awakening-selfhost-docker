@@ -159,7 +159,7 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { clearRestartHistory, readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, endHostedInvites, followHostedControlKey, hostedInviteHeard, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, persistHostedBotConnectedGuild, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings, mintHostedControlKey, endHostedInvites, followHostedControlKey, hostedInviteHeard, hostedInviteGone, hostedAdapterClosed, dropHostedControlKey } from "./integrations/discord/adapterSettings.js";
 import { controlKeyRef, pendingInvites, pendingTokenHash } from "./integrations/discord/hostedControlKey.js";
 import { createHostedControlClient, hostedControlConfigured } from "./integrations/discord/hostedControlClient.js";
 import { createHostedRoleSync, hostedRolesAreSet } from "./integrations/discord/hostedRoleSync.js";
@@ -498,7 +498,7 @@ const hostedBotAutoInvitePendingStates = createAutoInvitePendingStateStore();
 let hostedBotAutoInviteStartInFlight = false;
 // Confirmation statuses that end a connection attempt without a connection.
 const HOSTED_BOT_ENDED_UNCONFIRMED = new Set(["denied", "owner_changed", "timed_out", "failed", "expired"]);
-const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Regenerate Token to get a new one.";
+const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Self Hosted, then select Regenerate Token to get a new one for it.";
 // When the hosted setup had been all that enabled the adapter, it is switched
 // off again, so there is no token to regenerate.
 const HOSTED_BOT_SETUP_RESET_MESSAGE = "The bot token that was shared with the service has been replaced and the setup was reset. Start the connection again from step 1.";
@@ -516,6 +516,8 @@ const HOSTED_BOT_ATTEMPT_RETRY_MS = 60 * 1000;
 // Set while an attempt is open: until it is connected, or has ended.
 let hostedBotAttemptTimer = null;
 let hostedInviteTimer = null;
+// warnIfHostedAdapterClosed() says it once, until the adapter has been open again.
+let hostedAdapterClosedSaid = false;
 // Sends the saved role IDs to the hosted bot service and compares the two copies.
 const hostedRoleSync = createHostedRoleSync(config, {
   onResult: ({ trigger, result, control, req }) => audit(config, req, "hosted-bot.roles.sync", {
@@ -851,6 +853,7 @@ process.on("unhandledRejection", (error) => {
 // that no request is accepted with a token this replaces.
 await endUnconfirmedHostedBotAttempt();
 await hostedUnregister.start();
+warnIfHostedAdapterClosed();
 hostedRoleSync.start();
 
 const logRequestTiming = createRequestTimingLogger();
@@ -3148,6 +3151,7 @@ async function handleApi(req, res) {
     if (wereUnreadable) {
       await endUnconfirmedHostedBotAttempt();
       await hostedUnregister.start();
+      warnIfHostedAdapterClosed();
     }
     audit(config, req, "settings.discord-bot.restart", {});
     return json(res, 200, { ok: true, applied: true });
@@ -11265,8 +11269,10 @@ async function readHostedConfirmationStatus(confirmationId) {
       { method: "GET" },
       { timeoutMs: 15000 }
     );
-    if (!response.ok) return { reachable: false };
-    return { reachable: true, status: String(body?.status || "not_found"), guildId: String(body?.guildId || ""), guildName: String(body?.guildName || "") };
+    // A page of a proxy, or anything else without a status, says nothing about the invite.
+    const status = String(body?.status || "");
+    if (!response.ok || !status) return { reachable: false };
+    return { reachable: true, status, guildId: String(body?.guildId || ""), guildName: String(body?.guildName || "") };
   } catch {
     return { reachable: false };
   }
@@ -11280,9 +11286,19 @@ async function revokeAfterUnconfirmedAttempt(req, sharedWith) {
   if (result.disabled) audit(config, req, "settings.discord-bot.disabled", { reason: "hosted_bot_attempt_unconfirmed" });
   // Every other attempt sent the same token.
   if (result.tokenReplaced) hostedBotAutoInvitePendingStates.clear();
+  warnIfHostedAdapterClosed();
   // The service may still complete it.
   hostedBotAttemptOver();
   return result;
+}
+
+// A bot that is refused does not say why, so the log does.
+function warnIfHostedAdapterClosed() {
+  const closed = !savedDiscordSettingsUnreadable() && hostedAdapterClosed(config);
+  if (closed && !hostedAdapterClosedSaid) {
+    console.warn("[discord] WARNING: Hosted Bot is selected but no Discord server is connected, so this console refuses every request from a bot, also from your own. To use your own bot, select Self Hosted in Settings, Discord Bot. If a connection attempt has replaced the token, select Regenerate Token after that. To use the hosted bot, connect a server there.");
+  }
+  hostedAdapterClosedSaid = closed;
 }
 
 // Ends the hosted connection and any attempt to make one: the token that it sent goes too.
@@ -11385,11 +11401,15 @@ function watchHostedInvites() {
 
 async function askForHostedInvites() {
   if (!hostedConfirmationStatusConfigured(config)) return;
-  for (const { ref, confirmationId, heardAt } of pendingInvites(config)) {
+  for (const { ref, confirmationId, ...invite } of pendingInvites(config)) {
     try {
       const { reachable, status, guildId, guildName } = await readHostedConfirmationStatus(confirmationId);
       if (reachable && status === "pending") await hostedInviteHeard(config, ref);
-      if (reachable && inviteOutcome(status, heardAt, Date.now()) === "ended") {
+      const outcome = reachable ? inviteOutcome(status, invite, Date.now()) : "pending";
+      // It stays open: a later answer may still say what became of it. At its time limit it
+      // goes on file with its key (endUnconfirmedHostedBotAttempt).
+      if (outcome === "gone" && !invite.goneAt) await hostedInviteGone(config, ref);
+      if (outcome === "ended") {
         const sharedWith = attemptTokenHash(confirmationId);
         await dropHostedControlKey(config, ref);
         // A newer attempt with the same token goes on: only the last one ends the token.

@@ -130,20 +130,31 @@ export function mintControlKey(config, { registerUrl, consoleUrl, adapterToken, 
 
 // The auto-invite goes on under another name. With its confirmation id the console can still
 // ask what became of it after it has ended here; that id gives no access to anything.
-// heardAt: when the service last said that it is waiting for the owner; 0: not yet.
-export function renamePendingControlKey(config, from, to, confirmationId) {
+// What is known about it then (inviteOutcome in hostedUnregister.js reads it):
+//   heardAt   when the service last said that it is waiting for the owner; 0: not yet
+//   openedAt  when the console got the confirmation id
+//   newerAt   when a newer invite was opened, which may have replaced this one
+//   goneAt    when the service first said "not found" after heardAt
+export function renamePendingControlKey(config, from, to, confirmationId, at) {
   const entries = readPending(config);
-  if (entries.some(({ ref }) => ref === from)) replacePending(config, entries.map((entry) => (entry.ref === from ? { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt: 0 } : {}) } : entry)));
+  if (!entries.length) return;
+  replacePending(config, entries.map((entry) => {
+    if (entry.ref === from) return { ...entry, ref: to, invite: true, ...(confirmationId ? { confirmationId, heardAt: 0, openedAt: at } : {}) };
+    return confirmationId && entry.confirmationId ? { ...entry, newerAt: at } : entry;
+  }));
 }
+
+// The fields above, of an entry of either file.
+export const inviteOf = ({ confirmationId, heardAt = 0, openedAt, newerAt, goneAt }) => (confirmationId ? { confirmationId, heardAt, openedAt, newerAt, goneAt } : {});
 
 // The invites that went out with the token in force and wait for the owner.
 export function pendingInvites(config) {
   const current = tokenHash(readDiscordBotApiToken(config));
-  return readPending(config).filter((entry) => entry.confirmationId && entry.tokenHash === current).map(({ ref, confirmationId, heardAt = 0 }) => ({ ref, confirmationId, heardAt }));
+  return readPending(config).filter((entry) => entry.confirmationId && entry.tokenHash === current).map(({ ref, ...entry }) => ({ ref, ...inviteOf(entry) }));
 }
 
-export function pendingInviteHeard(config, ref, heardAt) {
-  replacePending(config, readPending(config).map((entry) => (entry.ref === ref ? { ...entry, heardAt } : entry)));
+export function notePendingInvite(config, ref, known) {
+  replacePending(config, readPending(config).map((entry) => (entry.ref === ref ? { ...entry, ...known } : entry)));
 }
 
 // The hash of the token that the attempt sent, or null when it carried no key.
@@ -176,7 +187,7 @@ export function settleControlKey(config, guildId, ref) {
   const pending = readPending(config);
   const accepted = ref ? pending.find((entry) => entry.ref === ref) : undefined;
   if (accepted) {
-    const { ref: _ref, confirmationId: _confirmationId, invite: _invite, heardAt: _heardAt, ...kept } = accepted;
+    const { ref: _ref, confirmationId: _confirmationId, invite: _invite, heardAt: _heardAt, openedAt: _openedAt, newerAt: _newerAt, goneAt: _goneAt, ...kept } = accepted;
     const settled = [...(active?.settled || []), ref].slice(-MAX_SETTLED);
     const others = pending.filter((entry) => entry !== accepted);
     if (active?.guildId === guildId && active.seq > accepted.seq) {
@@ -219,8 +230,8 @@ const fingerprint = (key) => createHmac("sha256", key).update("fingerprint").dig
 export function controlKeysToEnd(config, guildId) {
   const active = readActive(config);
   const current = active !== null && active.tokenHash === tokenHash(readDiscordBotApiToken(config));
-  const entry = ({ ref, key, consoleUrl, guildId: target, invite, confirmationId, heardAt }) => ({
-    key, consoleUrl, fingerprint: fingerprint(key), ...(target ? { guildId: target } : {}), ...(invite ? { ref } : {}), ...(confirmationId ? { confirmationId, heardAt } : {})
+  const entry = ({ ref, key, consoleUrl, guildId: target, invite, ...rest }) => ({
+    key, consoleUrl, fingerprint: fingerprint(key), ...(target ? { guildId: target } : {}), ...(invite ? { ref } : {}), ...inviteOf(rest)
   });
   const pending = readPending(config).reverse();
   const mine = guildId ? pending.filter((item) => (item.guildId ? item.guildId === guildId : !item.invite)).map(entry) : [];

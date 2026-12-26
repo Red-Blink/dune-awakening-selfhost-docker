@@ -364,7 +364,7 @@ broadcast stays disabled (403 `writes_disabled`) until you forward it on purpose
 
 **Ending a connection.** With `MENTAT_LINK_CONSOLES_BASE_URL` set, **Disable Bot**, **Regenerate Token** and switching to **Self Hosted** first ask the service to remove this Console's registration, and the bot then leaves the Discord server. The change on the Console is made whatever the service answers, so the old token stops working in any case. What the service did not confirm is shown in Settings and tried again for 7 days. See [ending a connection](console/API-REFERENCE.md#ending-a-hosted-connection).
 
-**Nothing connected.** While **Hosted Bot** is chosen and no server is connected, the Console refuses every request from a bot. To use your own bot, select **Self Hosted**.
+**Nothing connected.** While **Hosted Bot** is chosen and no server is connected, the Console refuses every request from a bot, also from your own, and says so in its log when it starts. To use your own bot, select **Self Hosted**. If a connection attempt has ended, the token was replaced: then also select **Regenerate Token** and give your bot the new one.
 
 ## 8. Commands per tier
 

@@ -26,6 +26,7 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { newIdempotencyKey, parseControlKey } from "./hostedControlClient.js";
+import { inviteOf } from "./hostedControlKey.js";
 
 // How long an unconfirmed removal is tried again. After that the keys are deleted and
 // the page says to remove the bot by hand. Documented in docs/end-to-end.md: change
@@ -84,9 +85,9 @@ function writeRemovals(config, entries) {
 }
 
 // `now` is 0 when the caller has no clock: hostedUnregister.js then starts the time.
-export function newRemoval({ kind = "connection", trigger, guildId = "", guildName = "", ref, confirmationId, heardAt = 0, keys, state = "pending", reason, local, now = 0 }) {
+export function newRemoval({ kind = "connection", trigger, guildId = "", guildName = "", ref, keys, state = "pending", reason, local, now = 0, ...invite }) {
   return {
-    id: randomBytes(9).toString("base64url"), kind, trigger, guildId, guildName, ...(ref ? { ref } : {}), ...(confirmationId ? { confirmationId, heardAt } : {}),
+    id: randomBytes(9).toString("base64url"), kind, trigger, guildId, guildName, ...(ref ? { ref } : {}), ...inviteOf(invite),
     keys: state === "pending" ? keys.map(({ key, consoleUrl }) => ({ key, consoleUrl })) : [], fingerprints: keys.map(({ fingerprint }) => fingerprint),
     idempotencyKey: newIdempotencyKey(), createdAt: now, until: now + (guildId ? REMOVAL_RETRY_WINDOW_MS : ATTEMPT_WINDOW_MS), nextAt: now + FIRST_RETRY_MS,
     tries: 0, state, ...(reason ? { reason } : {}), ...(local ? { local } : {})
@@ -135,6 +136,11 @@ export function updateRemoval(config, id, change) {
     console.warn(`[discord] WARNING: ${FILE} could not be written (${error.code || "write failed"}).`);
   }
   return next || found;
+}
+
+// A newer invite was opened: the service may have replaced one that is followed here.
+export function noteNewerInvite(config, at) {
+  for (const { id } of readRemovals(config).filter((entry) => isOpen(entry) && entry.confirmationId && !entry.guildId)) updateRemoval(config, id, { newerAt: at });
 }
 
 // The server is connected again: the service holds a new registration, which an old
