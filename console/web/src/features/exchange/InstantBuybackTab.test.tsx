@@ -110,7 +110,9 @@ describe("InstantBuybackTab", () => {
     mocks.get.mockResolvedValue(view({ enabled: true, exchangeId: "1", elsewhere: { exchangeId: "11", listings: 1 } }));
     show();
     expect(await screen.findByRole("option", { name: "Harko Village (ID 11): 1 Player Listing" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Global (ID 1): 0 Player Listings" })).toBeTruthy();
+    const selected = screen.getByRole("option", { name: "Global (ID 1): 0 Player Listings", selected: true });
+    expect(screen.getByText("0 Player Listings")).toBeTruthy();
+    expect(selected.textContent).toBe("Global (ID 1)");
     expect(screen.getByRole("alert").textContent).toBe("1 matching listing is on Harko Village (ID 11). The bot buys only on the exchange selected here.");
   });
 

@@ -20,7 +20,7 @@ import { adminItemMetadata, runSql } from "../duneDb.js";
 import { redact } from "../redact.js";
 import { LEDGER_MISSING, LEDGER_SCHEMA, PAUSE_REASONS, UTC_DAY_SQL, isLedgerMissing, readInstantBuybackLedger } from "./instantBuybackLedger.js";
 import { marketBotSettingsPath } from "./marketBotSettings.js";
-import { activeInstantBuybackItems, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback, vendorOnlyBlockedIds } from "./instantBuybackConfig.js";
+import { activeInstantBuybackItems, instantBuybackEligibility, instantBuybackKey, instantBuybackPath, instantBuybackRevision, readInstantBuyback, vendorOnlyBlockedIds } from "./instantBuybackConfig.js";
 import { EXCLUDED_NEW_ITEM_CATEGORIES, exchangeIdSet, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds, readMarketItemOverrides, readMarketVendorCaps, readUnsafeTemplateIds } from "./marketItemOverrides.js";
 
 export const INSTANT_BUYBACK_INTERVAL_MS = 1000;
@@ -129,10 +129,7 @@ ${BUYBACK_PREPARE_BOT_SQL}    FOR rec IN
         LIMIT ${MAX_BUYS_PER_RUN} FOR UPDATE OF o, s, i SKIP LOCKED
     LOOP
         CONTINUE WHEN v_spent + rec.item_price::numeric * rec.actual_stack > ${limit};
-        IF v_recent >= ${hourly} THEN
-            UPDATE ${LEDGER_SCHEMA}.guard SET paused_at = clock_timestamp(), pause_reason = '${PAUSE_REASONS.burst}';
-            EXIT;
-        END IF;
+        EXIT WHEN v_recent >= ${hourly};
 ${BUYBACK_SETTLE_ORDER_SQL}        v_spent := v_spent + rec.item_price::numeric * rec.actual_stack;
         v_recent := v_recent + 1;
         INSERT INTO ${LEDGER_SCHEMA}.purchases (day, order_id, exchange_id, seller_actor_id, template_id, quality_level, unit_price, units, max_unit_price, total)
@@ -140,6 +137,11 @@ ${BUYBACK_SETTLE_ORDER_SQL}        v_spent := v_spent + rec.item_price::numeric 
         UPDATE ${LEDGER_SCHEMA}.days SET spent = v_spent, purchases = purchases + 1 WHERE day = v_day;
         INSERT INTO instant_buy_log VALUES (rec.order_id, rec.seller_actor_id, rec.template_id, rec.quality_level, rec.item_price, rec.actual_stack);
     END LOOP;
+    -- The final listing can be the one that hits the limit. Persist the
+    -- pause now, even if no other order arrives during the rolling hour.
+    IF v_recent >= ${hourly} THEN
+        UPDATE ${LEDGER_SCHEMA}.guard SET paused_at = clock_timestamp(), pause_reason = '${PAUSE_REASONS.burst}';
+    END IF;
 END $$;
 SELECT order_id::text, seller_actor_id::text, template_id, quality_level::int, item_price::text, stack_size::text FROM instant_buy_log ORDER BY order_id;`;
 }
@@ -277,8 +279,7 @@ function botSellPrices(config, now) {
 export async function instantBuybackView(config, db, { now = Date.now(), problem = { lastError: "", lastErrorAt: "" } } = {}) {
   const settings = readInstantBuyback(config);
   const metadata = adminItemMetadata();
-  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
-  const vendorOnly = vendorOnlyBlockedIds(config);
+  const { allows, vendorOnly } = instantBuybackEligibility(config);
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   const botPrices = botSellPrices(config, now);
   const [ledger, elsewhere] = await Promise.all([readInstantBuybackLedger(db), matchesElsewhere(config, db, settings)]);
@@ -296,7 +297,7 @@ export async function instantBuybackView(config, db, { now = Date.now(), problem
         displayName: nameOf(item.templateId),
         category: metadata.get(item.templateId)?.category || "",
         icon: itemImagePath(config.repoRoot, item.templateId),
-        blocked: blocked.has(item.templateId) || vendorOnly.has(item.templateId),
+        blocked: !allows(item.templateId),
         vendorOnly: vendorOnly.has(item.templateId),
         vendorCap: vendorCaps.get(key) ?? null,
         botPrice: botPrices.get(key) ?? null

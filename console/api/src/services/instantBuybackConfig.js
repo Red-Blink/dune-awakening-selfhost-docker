@@ -101,27 +101,39 @@ export function vendorOnlyBlockedIds(config) {
   return exchangeIdSet(readMarketBotSettings(config).vendorOnlyBuyback ? [] : readVendorOnlyTemplateIds(config.repoRoot));
 }
 
+// Recheck saved entries against the current catalog as well as the exclusion
+// lists. An update can retire or reclassify an item without changing its ID.
+export function instantBuybackEligibility(config) {
+  const catalog = catalogItemIds(config.repoRoot);
+  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
+  const vendorOnly = vendorOnlyBlockedIds(config);
+  const excluded = (entry) => EXCLUDED_NEW_ITEM_CATEGORIES.has(String(entry.category || "").toLowerCase());
+  return {
+    catalog, blocked, vendorOnly, excluded,
+    allows(id) {
+      const entry = catalog.get(id);
+      return Boolean(entry && !excluded(entry) && !blocked.has(id) && !vendorOnly.has(id));
+    }
+  };
+}
+
 // Checks a change without writing it, so a backup is only taken for settings
 // that can be saved.
 export function checkInstantBuyback(config, payload) {
   const next = normalizeSettings(payload);
   const known = new Set(readInstantBuyback(config).items.map((item) => item.templateId));
-  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
-  const vendorOnly = vendorOnlyBlockedIds(config);
-  const catalog = catalogItemIds(config.repoRoot);
+  const { catalog, blocked, vendorOnly, excluded } = instantBuybackEligibility(config);
   for (const { templateId, enabled } of next.items) {
     // A saved item that a later game update blocks may stay in the list while
     // it is off, so it never stops the admin from saving the other items.
-    if (blocked.has(templateId)) {
-      if (enabled || !known.has(templateId)) throw new Error(`${templateId} cannot be traded on the Exchange, so the bot cannot buy it. Turn it off or remove it.`);
-      continue;
-    }
-    if (vendorOnly.has(templateId) && (enabled || !known.has(templateId))) {
+    if (!enabled && known.has(templateId)) continue;
+    if (blocked.has(templateId)) throw new Error(`${templateId} cannot be traded on the Exchange, so the bot cannot buy it. Turn it off or remove it.`);
+    if (vendorOnly.has(templateId)) {
       throw new Error(`${templateId} is sold by a vendor only for Processed Ice or House Scrip. Turn on Buy Back Vendor-Only Schematics in the Market Bot settings first, or turn it off or remove it here.`);
     }
     const entry = catalog.get(templateId);
     if (!entry) throw new Error(`${templateId} was not found in the item catalog.`);
-    if (EXCLUDED_NEW_ITEM_CATEGORIES.has(String(entry.category || "").toLowerCase())) {
+    if (excluded(entry)) {
       throw new Error(`${templateId} is in a category that cannot be bought on the Exchange.`);
     }
   }
@@ -143,11 +155,10 @@ export function activeInstantBuybackItems(config, exchangeId = "") {
   if (!settings.enabled || (exchangeId && settings.exchangeId !== String(exchangeId))) return [];
   const active = settings.items.filter((item) => item.enabled);
   if (!active.length) return [];
-  const blocked = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
-  const vendorOnly = vendorOnlyBlockedIds(config);
+  const { allows } = instantBuybackEligibility(config);
   const vendorCaps = readMarketVendorCaps(config.repoRoot);
   return active
-    .filter((item) => !blocked.has(item.templateId) && !vendorOnly.has(item.templateId))
+    .filter((item) => allows(item.templateId))
     .map((item) => ({ ...item, price: Math.min(item.price, vendorCaps.get(instantBuybackKey(item.templateId, item.qualityLevel)) ?? Infinity) }))
     .filter((item) => item.price > 0);
 }

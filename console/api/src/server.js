@@ -3410,7 +3410,8 @@ async function instantBuybackSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.instant-buyback")) return;
   try {
-    const conflict = () => body?.revision !== undefined && body.revision !== instantBuybackRevision(readInstantBuyback(config));
+    const expected = body?.revision === undefined ? instantBuybackRevision(readInstantBuyback(config)) : body.revision;
+    const conflict = () => expected !== instantBuybackRevision(readInstantBuyback(config));
     const refuse = () => json(res, 409, { error: "The Instant Buyback settings changed. Discard your changes to load the current ones." });
     if (conflict()) return refuse();
     // Purchases take no backup of their own, so there is one from right before
@@ -3423,6 +3424,9 @@ async function instantBuybackSaveRoute(req, res) {
         if (conflict()) return refuse();
       }
       await createInstantBuybackLedger(db);
+      // Ledger creation can wait on another transaction. A parallel edit
+      // during that wait must not be overwritten or turn purchases back on.
+      if (conflict()) return refuse();
     }
     const result = saveInstantBuyback(config, body);
     // A purchase that already holds the lock still used the old settings; later

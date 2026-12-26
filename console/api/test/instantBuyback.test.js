@@ -91,6 +91,18 @@ test("currencies and items the game keeps off the Exchange cannot be bought", wi
   assert.equal(saveInstantBuyback(config, { ...ON, items: [{ ...ITEM, enabled: false }] }).items.length, 1, "it may stay in the list while it is off");
 }));
 
+test("the runner and tab also block saved items that have become ineligible in the catalog", withRepo(async (config, data) => {
+  saveInstantBuyback(config, ON);
+  data("admin-items.json", [{ id: "KnownItem", name: "Known Item", category: "contracts" }]);
+  assert.deepEqual(activeInstantBuybackItems(config), []);
+  assert.equal((await instantBuybackView(config, fakeDb())).items[0].blocked, true);
+  assert.doesNotThrow(() => saveInstantBuyback(config, { ...ON, enabled: false, items: [{ ...ITEM, enabled: false }] }));
+  data("admin-items.json", [{ id: "AnotherItem", name: "Another Item", category: "resources" }]);
+  writeFileSync(instantBuybackPath(config), JSON.stringify(ON));
+  assert.deepEqual(activeInstantBuybackItems(config), []);
+  assert.equal((await instantBuybackView(config, fakeDb())).items[0].blocked, true);
+}));
+
 test("vendor-only schematics need the same switch as in the scheduled buyback", withRepo(async (config, data) => {
   data("market-seed-plan.json", { price_multiplier: 1, rows: [], vendor_pricing: { polar_cap_scrip_or_ice_templates: ["KnownItem"] } });
   const allow = (value) => { mkdirSync(join(config.repoRoot, "runtime/generated/market-bot"), { recursive: true }); writeFileSync(join(config.repoRoot, "runtime/generated/market-bot/settings.json"), JSON.stringify({ vendorOnlyBuyback: value })); };

@@ -212,6 +212,20 @@ test("real PostgreSQL: a missing or wrong spending record stops purchases until 
   });
 });
 
+test("real PostgreSQL: reaching the hourly limit pauses immediately even on the last listing", async (t) => {
+  await market(t, "dune_instant_boundary", async ({ pool, save, runner, spent, orders, view }) => {
+    save({ hourlyPurchases: 1 });
+    await list(pool, 1, { price: 10, stack: 1 });
+    await runner().tick();
+    assert.equal(await spent(), 10);
+    assert.equal((await view()).paused?.reason, "burst");
+    await pool.query("update console_instant_buyback.purchases set bought_at = clock_timestamp() - interval '2 hours'");
+    await list(pool, 2, { price: 10, stack: 1 });
+    await runner().tick();
+    assert.deepEqual(await orders(), [2], "waiting an hour is not a substitute for Resume");
+  });
+});
+
 test("real PostgreSQL: a burst pauses the bot, and Pause waits for a running purchase", async (t) => {
   await market(t, "dune_instant_pause", async ({ pool, db, save, runner, spent, orders, view }) => {
     save({ hourlyPurchases: 3 });
@@ -319,6 +333,29 @@ test("real HTTP: turning on takes one backup first, and nothing starts when it f
       await list(pool, 3, { price: 100, stack: 1 });
       await new Promise((resolve) => setTimeout(resolve, 1500));
       assert.deepEqual(await orders(), [3], "nothing is bought once it is off");
+
+      // Hold activation between the safety backup and the settings write.
+      // A parallel edit must survive even if the first request passed its
+      // initial revision check and is now waiting for the ledger.
+      const off = (await call("")).body;
+      const lock = await pool.connect();
+      let enabling;
+      try {
+        await lock.query("begin");
+        await lock.query("select pg_advisory_xact_lock(hashtext('console_instant_buyback'))");
+        enabling = call("", { ...settings, revision: off.revision });
+        await until(async () => (await pool.query(
+          "select 1 from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())"
+        )).rowCount > 0);
+        const changed = await call("", { ...settings, revision: off.revision, enabled: false, dailyLimit: 150 });
+        assert.equal(changed.status, 200);
+      } finally {
+        await lock.query("rollback");
+        lock.release();
+      }
+      assert.equal((await enabling).status, 409);
+      const latest = (await call("")).body;
+      assert.deepEqual([latest.enabled, latest.dailyLimit], [false, 150]);
     } finally {
       await stop();
       rmSync(repoRoot, { recursive: true, force: true });

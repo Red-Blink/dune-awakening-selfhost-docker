@@ -6801,7 +6801,7 @@
     "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 47,
+        "line": 51,
         "nearby": [
           "This item cannot be traded on the Exchange, so it is never bought.",
           "Instant Buyback Could Not Be Loaded"
@@ -7753,7 +7753,7 @@
     "Add Instant Buyback Item": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 279,
+        "line": 287,
         "nearby": [
           "Saving…",
           "Save Changes",
@@ -7784,7 +7784,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 233,
+        "line": 241,
         "nearby": [
           "Resume",
           "Pause Now",
@@ -13459,7 +13459,7 @@
     "Bought": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 262,
+        "line": 270,
         "nearby": [
           "Price per Unit",
           "Total",
@@ -13823,7 +13823,7 @@
     "Buy": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 242,
+        "line": 250,
         "nearby": [
           "Grade",
           "Maximum Price per Unit",
@@ -20309,7 +20309,7 @@
     "Daily limit reached": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 227,
+        "line": 235,
         "nearby": [
           "Spent Today (UTC)",
           "Unknown",
@@ -20357,7 +20357,7 @@
     "Daily Solari Limit": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 217,
+        "line": 225,
         "nearby": [
           "Exchange",
           "Select an Exchange",
@@ -20366,7 +20366,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 218,
+        "line": 226,
         "nearby": [
           "Select an Exchange",
           "Required to turn on",
@@ -22925,7 +22925,7 @@
     "Discard Changes": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 275,
+        "line": 283,
         "nearby": [
           "Unsaved Changes",
           "The bot keeps using the saved settings until you save.",
@@ -25812,7 +25812,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 210,
+        "line": 214,
         "nearby": [
           "On",
           "Off",
@@ -26302,7 +26302,7 @@
     "Export 30 Days": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 260,
+        "line": 268,
         "nearby": [
           "Recent Instant Purchases",
           "Item",
@@ -29450,7 +29450,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 240,
+        "line": 248,
         "nearby": [
           "No Instant Buyback Items",
           "Item",
@@ -30651,7 +30651,7 @@
     "How Instant Buyback Works": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 207,
+        "line": 211,
         "nearby": [
           "Instant Buyback Settings",
           "Instant Buyback",
@@ -30913,7 +30913,7 @@
     "If Safety Backups are on, one backup is taken now, which can take a while. Purchases after that take none.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 132,
+        "line": 136,
         "nearby": [
           "Turn On Instant Buyback",
           "Turn On",
@@ -32073,7 +32073,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 207,
+        "line": 211,
         "nearby": [
           "The spending record cannot be read right now, so nothing is bought.",
           "Instant Buyback Settings",
@@ -32083,7 +32083,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 208,
+        "line": 212,
         "nearby": [
           "How Instant Buyback Works",
           "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.",
@@ -32095,7 +32095,7 @@
     "Instant Buyback Could Not Be Loaded": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 104,
+        "line": 108,
         "nearby": [
           "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.",
           "This item cannot be traded on the Exchange, so it is never bought.",
@@ -32107,7 +32107,7 @@
     "Instant Buyback Settings": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 205,
+        "line": 209,
         "nearby": [
           "The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.",
           "The spending record cannot be read right now, so nothing is bought.",
@@ -32457,7 +32457,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 239,
+        "line": 247,
         "nearby": [
           "Add Item",
           "No Instant Buyback Items",
@@ -32467,7 +32467,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 262,
+        "line": 270,
         "nearby": [
           "Recent Instant Purchases",
           "Export 30 Days",
@@ -35126,7 +35126,7 @@
     "Loading Instant Buyback": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 105,
+        "line": 109,
         "nearby": [
           "Instant Buyback Could Not Be Loaded",
           "Try Again",
@@ -37314,7 +37314,7 @@
     "Maximum Price per Unit": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 241,
+        "line": 249,
         "nearby": [
           "Item",
           "Grade",
@@ -39789,7 +39789,7 @@
     "No Instant Buyback Items": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 236,
+        "line": 244,
         "nearby": [
           "Pause Now",
           "Add Item",
@@ -41962,7 +41962,7 @@
     "Off": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 208,
+        "line": 212,
         "nearby": [
           "Instant Buyback",
           "On",
@@ -42267,7 +42267,7 @@
     "On": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 208,
+        "line": 212,
         "nearby": [
           "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.",
           "Instant Buyback",
@@ -44627,7 +44627,7 @@
     "Pause After Purchases per Hour": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 221,
+        "line": 229,
         "nearby": [
           "Daily Solari Limit",
           "Required to turn on",
@@ -44636,7 +44636,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 222,
+        "line": 230,
         "nearby": [
           "Required to turn on",
           "Spent Today (UTC)",
@@ -44647,7 +44647,7 @@
     "Pause Now": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 232,
+        "line": 240,
         "nearby": [
           "Daily limit reached",
           "Resume",
@@ -44991,7 +44991,7 @@
     "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 279,
+        "line": 287,
         "nearby": [
           "Save Changes",
           "Add Instant Buyback Item"
@@ -46736,7 +46736,7 @@
     "Price per Unit": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 262,
+        "line": 270,
         "nearby": [
           "Item",
           "Units",
@@ -47848,7 +47848,7 @@
     "Raise Instant Buyback Prices": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 138,
+        "line": 142,
         "nearby": [
           "Turn On",
           "If Safety Backups are on, one backup is taken now, which can take a while. Purchases after that take none.",
@@ -48267,7 +48267,7 @@
     "Recent Instant Purchases": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 259,
+        "line": 267,
         "nearby": [
           "Remove",
           "Export 30 Days"
@@ -48275,7 +48275,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 260,
+        "line": 268,
         "nearby": [
           "Remove",
           "Export 30 Days",
@@ -49983,7 +49983,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 243,
+        "line": 251,
         "nearby": [
           "Maximum Price per Unit",
           "Buy",
@@ -49992,7 +49992,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 255,
+        "line": 263,
         "nearby": [
           "Buy",
           "Recent Instant Purchases"
@@ -50965,7 +50965,7 @@
     "Required to turn on": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 219,
+        "line": 227,
         "nearby": [
           "Daily Solari Limit",
           "Pause After Purchases per Hour"
@@ -52875,7 +52875,7 @@
     "Resume": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 231,
+        "line": 239,
         "nearby": [
           "Unknown",
           "Daily limit reached",
@@ -52951,7 +52951,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 199,
+        "line": 203,
         "nearby": [
           "You have read-only access to Instant Buyback.",
           "The current state could not be refreshed.",
@@ -54578,7 +54578,7 @@
     "Save Changes": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 276,
+        "line": 284,
         "nearby": [
           "Discard Changes",
           "Saving…",
@@ -54830,7 +54830,7 @@
     "Save Prices": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 139,
+        "line": 143,
         "nearby": [
           "If Safety Backups are on, one backup is taken now, which can take a while. Purchases after that take none.",
           "Raise Instant Buyback Prices",
@@ -55713,7 +55713,7 @@
     "Saving…": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 276,
+        "line": 284,
         "nearby": [
           "The bot keeps using the saved settings until you save.",
           "Discard Changes",
@@ -57116,7 +57116,7 @@
     "Select an Exchange": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 212,
+        "line": 216,
         "nearby": [
           "Off",
           "Exchange",
@@ -60544,7 +60544,7 @@
     "Spent Today (UTC)": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 225,
+        "line": 233,
         "nearby": [
           "Pause After Purchases per Hour",
           "Unknown",
@@ -63383,7 +63383,7 @@
     "The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 207,
+        "line": 211,
         "nearby": [
           "Instant Buyback",
           "How Instant Buyback Works",
@@ -63394,7 +63394,7 @@
     "The bot keeps using the saved settings until you save.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 273,
+        "line": 281,
         "nearby": [
           "Bought",
           "Unsaved Changes",
@@ -63649,7 +63649,7 @@
     "The current state could not be refreshed.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 199,
+        "line": 203,
         "nearby": [
           "Save Prices",
           "You have read-only access to Instant Buyback.",
@@ -64600,7 +64600,7 @@
     "The spending record cannot be read right now, so nothing is bought.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 202,
+        "line": 206,
         "nearby": [
           "Retry",
           "The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.",
@@ -64612,7 +64612,7 @@
     "The spending record is missing, so nothing is bought. Turn Instant Buyback off and on again to start a new record.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 201,
+        "line": 205,
         "nearby": [
           "The current state could not be refreshed.",
           "Retry",
@@ -65383,7 +65383,7 @@
     "This item cannot be traded on the Exchange, so it is never bought.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 48,
+        "line": 52,
         "nearby": [
           "A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.",
           "Instant Buyback Could Not Be Loaded",
@@ -66087,7 +66087,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 262,
+        "line": 270,
         "nearby": [
           "Units",
           "Price per Unit",
@@ -66589,7 +66589,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 104,
+        "line": 108,
         "nearby": [
           "This item cannot be traded on the Exchange, so it is never bought.",
           "Instant Buyback Could Not Be Loaded",
@@ -66674,7 +66674,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 131,
+        "line": 135,
         "nearby": [
           "Loading Instant Buyback",
           "Turn On Instant Buyback",
@@ -66696,7 +66696,7 @@
     "Turn On Instant Buyback": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 130,
+        "line": 134,
         "nearby": [
           "Try Again",
           "Loading Instant Buyback",
@@ -67250,7 +67250,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 262,
+        "line": 270,
         "nearby": [
           "Export 30 Days",
           "Item",
@@ -67825,7 +67825,7 @@
     "Unsaved Changes": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 273,
+        "line": 281,
         "nearby": [
           "Total",
           "Bought",
@@ -70945,7 +70945,7 @@
     "You have read-only access to Instant Buyback.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 198,
+        "line": 202,
         "nearby": [
           "Raise Instant Buyback Prices",
           "Save Prices",

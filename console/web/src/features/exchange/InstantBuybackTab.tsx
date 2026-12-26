@@ -39,6 +39,10 @@ type Props = {
 
 const searchCatalog = ({ q }: { q: string }) => instantBuybackApi.catalog(q);
 
+function listingCount(exchange: MarketExchange) {
+  return `${formatCount(exchange.playerListings ?? 0)} Player Listing${exchange.playerListings === 1 ? "" : "s"}`;
+}
+
 function settingsOf({ enabled, exchangeId, dailyLimit, hourlyPurchases, items }: Omit<Draft, "revision">) {
   return { enabled, exchangeId, dailyLimit, hourlyPurchases, items: items.map(({ templateId, qualityLevel, price, enabled: on }) => ({ templateId, qualityLevel, price, enabled: on })) };
 }
@@ -190,7 +194,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     }
   }
 
-  const exchangeListed = exchanges.some((exchange) => exchange.exchangeId === exchangeId);
+  const selectedExchange = exchanges.find((exchange) => exchange.exchangeId === exchangeId);
   const limitReached = view.enabled && view.today !== null && Number(view.today.spent) >= view.dailyLimit;
   const limitMissing = current.enabled && !current.dailyLimit;
 
@@ -204,15 +208,19 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, active, de
     {view.enabled && view.elsewhere && <p className="action-help-note error-text" role="alert">{`${formatCount(view.elsewhere.listings)} matching listing${view.elsewhere.listings === 1 ? " is" : "s are"} on ${exchangeName(exchanges.find((exchange) => exchange.exchangeId === view.elsewhere!.exchangeId) ?? { exchangeId: view.elsewhere.exchangeId })}. The bot buys only on the exchange selected here.`}</p>}
     <section className="market-strip" aria-label="Instant Buyback Settings">
       <div className="market-strip-cell">
-        <span>Instant Buyback <InfoTooltip id="instant-buyback-help" label="How Instant Buyback Works">The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.</InfoTooltip></span>
+        <span>Instant Buyback <InfoTooltip portal id="instant-buyback-help" label="How Instant Buyback Works">The bot checks about once a second for player listings of these items at the exact grade and buys them whole if the price per unit is not above yours. It pays what the player asked. These items are never sold by this list, and the scheduled buyback skips them. A safety backup is taken when you turn this on, not for each purchase.</InfoTooltip></span>
         <span className="instant-buyback-toggle"><Switch label="Instant Buyback" state={current.enabled} disabled={locked} onToggle={() => edit({ enabled: !current.enabled })} /><strong>{current.enabled ? "On" : "Off"}</strong></span>
       </div>
-      <label className="market-strip-cell"><span>Exchange</span>
+      <label className="market-strip-cell instant-exchange"><span>Exchange</span>
         <select value={exchangeId} disabled={locked} onChange={(event) => edit({ exchangeId: event.target.value })}>
           {!exchangeId && <option value="">Select an Exchange</option>}
-          {exchangeId && !exchangeListed && <option value={exchangeId}>{exchangeName({ exchangeId })}</option>}
-          {exchanges.map((exchange) => <option key={exchange.exchangeId} value={exchange.exchangeId}>{`${exchangeName(exchange)}: ${formatCount(exchange.playerListings ?? 0)} Player Listing${exchange.playerListings === 1 ? "" : "s"}`}</option>)}
+          {exchangeId && !selectedExchange && <option value={exchangeId}>{exchangeName({ exchangeId })}</option>}
+          {exchanges.map((exchange) => {
+            const label = `${exchangeName(exchange)}: ${listingCount(exchange)}`;
+            return <option key={exchange.exchangeId} value={exchange.exchangeId} aria-label={label}>{exchange === selectedExchange ? exchangeName(exchange) : label}</option>;
+          })}
         </select>
+        {selectedExchange && <span>{listingCount(selectedExchange)}</span>}
       </label>
       <label className="market-strip-cell"><span>Daily Solari Limit</span>
         <NumberField label="Daily Solari Limit" value={current.dailyLimit} max={LIMIT_MAX} changed={current.dailyLimit !== view.dailyLimit} disabled={locked} onCommit={(dailyLimit) => edit({ dailyLimit })} />
