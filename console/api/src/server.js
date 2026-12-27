@@ -1,4 +1,5 @@
 import { writeTextAtomic } from "./jsonStore.js";
+import { approveRecovery, recoveryStatus, welcomeBackWorker } from "./services/welcomeBack.js";
 import { createServer } from "node:http";
 import { handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
@@ -321,6 +322,7 @@ const addonDeliveryService = createAddonDeliveryService(config, {
 const publicDirectory = createPublicDirectoryReporter(config, { getDb: () => db });
 const communityStats = createCommunityStats();
 let carePackageAutoRunning = false;
+const recoverWelcomeBack = welcomeBackWorker(() => db, config);
 let carePackageAutoLastRun = 0;
 let carePackageAutoNextAllowedRun = 0;
 // The 5s poll and the restart-task onMapDown hook both call every one of the
@@ -501,6 +503,7 @@ setInterval(() => {
   runBackgroundTick("Player ban enforcement", () => playerBanEnforcer.tick());
   runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
   runBackgroundTick("Care Package auto-grant", carePackageAutoTick);
+  runBackgroundTick("Welcome Back recovery", recoverWelcomeBack);
   runBackgroundTick("Message of the Day", messageOfTheDayAutoTick);
   runBackgroundTick("Player login messages", () => playerLoginMessages.tick());
   runBackgroundTick("Player announcements", playerAnnouncementsAutoTick);
@@ -1527,6 +1530,18 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/journey\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.reset", "RESET JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.resetJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.complete", "COMPLETE TUTORIAL", (playerId, body) => duneDb.completeTutorial(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.reset", "RESET TUTORIAL", (playerId, body) => duneDb.resetTutorial(db, playerId, body));
+  if (path.match(/^\/api\/players\/[1-9]\d*\/welcome-back$/)) {
+    if (bearer || config.mockMode || !evaluate(session, "players:repair") || !evaluate(session, "players:give-item")) {
+      return json(res, 403, { error: "Welcome Back recovery requires player repair and Give Item permissions." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method === "GET") return dbJson(res, () => recoveryStatus(db, path.split("/")[3]));
+    if (req.method === "POST") {
+      return playerDbMutation(req, res, path, "players.welcome-back", "RECOVER WELCOME BACK",
+        (playerId, body) => approveRecovery(db, playerId, body));
+    }
+    return json(res, 405, { error: "Method not allowed." });
+  }
   if (path.match(/^\/api\/players\/[^/]+\/repair-items$/)) {
     if (bearer || config.mockMode || !evaluate(session, "players:repair")) return json(res, 403, { error: "Item repair requires a Console session with player repair permission." });
     if (req.method === "GET") {

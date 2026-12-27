@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as MapIcon, Microscope, Minus, Palette, Plus, ScrollText, ShieldCheck, Star, UserRound } from "lucide-react";
 import { adminApi } from "../../api/admin";
+import { WelcomeBackRecovery } from "./WelcomeBackRecovery";
 import { playersApi, type CharacterRecoveryInspection } from "../../api/players";
 import type { Task } from "../../api/setup";
 import { activateWithKeyboard, compareTableValues, DataTable, useResizableColumns, useSortableRows, useSortState } from "../../components/common/DataTable";
@@ -1740,6 +1741,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
           <button disabled={!dbPlayerId || !repairOffline || playerAdmin_actionResult?.pending} onClick={() => void repairItems()}>Repair Items</button>
           <InlineActionResult result={playerAdmin_actionResult} resultKey="repairItems" />
         </div>
+        {dbPlayerId && <WelcomeBackRecovery key={dbPlayerId} playerId={dbPlayerId} playerName={playerName} offline={repairOffline} confirm={confirmAction} />}
         <div className="playerAdmin_repairRow"><span className="playerAdmin_repairLabel"><span>Repair Gear</span><em>{playerAdmin_isOnline ? "The player must be offline." : "Equipped and carried gear durability. Relog required."}</em></span><button disabled={!dbPlayerId || playerAdmin_isOnline || playerAdmin_actionResult?.pending} onClick={async () => {
         if (!(await confirmAction(`Repair gear for ${playerName}? The player must be offline and should relog after this.`))) return;
         void playerAdmin_runAction("repairGear", `Repairing ${playerName}'s gear`, async () => {

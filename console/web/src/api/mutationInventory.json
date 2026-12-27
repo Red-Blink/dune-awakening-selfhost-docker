@@ -106,7 +106,8 @@
     "api/webhooks.ts#webhooksApi.test POST",
     "api/worldData.ts#worldDataApi.storageGiveItem POST",
     "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSelected DELETE",
-    "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSingle DELETE"
+    "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSingle DELETE",
+    "features/players/WelcomeBackRecovery.tsx#WelcomeBackRecovery.approve POST"
   ],
   "settings": [
     "api/addons.ts#addonTestingApi.setEnabled POST",
