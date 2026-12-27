@@ -6,6 +6,7 @@ import { cheatFlagDeathContext } from "./cheatFlagContext.js";
 const DEFAULT_LIMIT = "1000000";
 const ROLES = new Set(["owner", "admin"]);
 const RECEIPT_PAGE_SIZE = 10;
+const GAME_TRANSFER_PAGE_SIZE = 25;
 const DDL = [
   `create table if not exists dune.console_activity_settings (
     singleton boolean primary key default true check (singleton),
@@ -324,15 +325,77 @@ export async function activityEconomyView(db, account, query, { exchangeBlacklis
   };
 }
 
-export async function activityTransfersView(db, before) {
+// The game's import increments the character's cumulative counter without
+// calling the Console transfer service. Store only the observation, never a
+// fabricated receipt, arrival date, or copy of the player's profile.
+async function gameTransferSource(db) {
+  const [players, states] = await Promise.all([
+    columnsFor(db, "player_state"), columnsFor(db, "encrypted_player_state")
+  ]);
+  if (!players.has("character_name") || !players.has("transfer_count")) return null;
+  if (!players.has("id")) return "counts";
+  // player_state filters out deleted characters. A new character on the
+  // same account must not inherit the previous character's transfer count.
+  if (players.has("account_id") && ["id", "account_id", "character_state", "encrypted_character_name", "transfer_count"]
+    .every((column) => states.has(column))) return "encrypted_player_state";
+  return "player_state";
+}
+
+export async function observeActivityTransfers(db) {
+  const source = await gameTransferSource(db);
+  if (!source || source === "counts") return source;
+  await db.transaction(async (tx) => {
+    await tx.query("select pg_advisory_xact_lock(hashtext('dune.console_activity_game_transfer'))");
+    const initialized = await tableExists(tx, "console_activity_game_transfer");
+    // Create and seed together, including on upgrades with existing receipts.
+    // An empty first scan still establishes the baseline.
+    if (!initialized) await tx.query(`create table dune.console_activity_game_transfer (
+      character_id bigint primary key,
+      transfer_count integer not null,
+      detected_at timestamptz
+    )`);
+    await tx.query(`insert into dune.console_activity_game_transfer (character_id, transfer_count, detected_at)
+      select p.id, p.transfer_count, case when $1 then statement_timestamp() end
+      from dune.${source} p
+      left join dune.console_activity_game_transfer seen on seen.character_id = p.id
+      where p.transfer_count > 0 and (seen.character_id is null or p.transfer_count > seen.transfer_count)
+      on conflict (character_id) do update set transfer_count = excluded.transfer_count, detected_at = excluded.detected_at`,
+    [initialized]);
+  });
+  return source;
+}
+
+async function gameTransferPage(db, page) {
+  const source = await observeActivityTransfers(db);
+  if (!source) return [];
+  const params = [GAME_TRANSFER_PAGE_SIZE + 1, page * GAME_TRANSFER_PAGE_SIZE];
+  if (source === "counts") return (await db.query(`
+    select character_name as name, transfer_count as count from dune.player_state
+    where transfer_count > 0 order by transfer_count desc, character_name limit $1 offset $2`, params)).rows;
+  const history = source === "encrypted_player_state";
+  return (await db.query(`
+    select ${history ? "dune.decrypt_user_data(p.encrypted_character_name)" : "p.character_name"} as name,
+           p.transfer_count as count, seen.detected_at,
+           ${history ? `p.character_state = 'Deleted' as deleted,
+             case when p.character_state = 'Deleted' then (
+               select active.character_name from dune.player_state active
+               where active.account_id = p.account_id limit 1
+             ) end as current_name` : "false as deleted, null as current_name"}
+    from dune.${source} p
+    left join dune.console_activity_game_transfer seen on seen.character_id = p.id and seen.transfer_count = p.transfer_count
+    where p.transfer_count > 0
+    order by seen.detected_at desc nulls last, p.id desc limit $1 offset $2`, params)).rows;
+}
+
+export async function activityTransfersView(db, before, gamePage = 0) {
   await ensureServerActivity(db);
-  const [recent, hasLedger, playerColumns] = await Promise.all([
+  const [recent, hasLedger, gameRows] = await Promise.all([
     db.query(`select t.id::text, t.recorded_at, t.game_build,
         jsonb_array_length(t.players) as player_count, jsonb_array_length(t.bases) as base_count
       from dune.console_activity_transfer t where $1::bigint is null or t.id < $1
       order by t.id desc limit 26`, [before]),
     tableExists(db, "console_character_transfer_ledger"),
-    columnsFor(db, "player_state")
+    before ? [] : gameTransferPage(db, gamePage)
   ]);
   const ledger = hasLedger && !before ? (await db.query(`
     select l.kind, l.transferred_at, l.details->>'mode' as mode, l.target_ref,
@@ -344,11 +407,9 @@ export async function activityTransfersView(db, before) {
       where upper(a."user") = l.fls limit 1
     ) ps on true
     where l.kind in ('run', 'base') order by l.transferred_at desc limit 100`)).rows : [];
-  const gameCounts = !before && ["transfer_count", "character_name"].every((column) => playerColumns.has(column))
-    ? (await db.query(`select character_name as name, transfer_count as count from dune.player_state
-        where transfer_count > 0 order by transfer_count desc, character_name limit 100`)).rows : [];
   const entries = recent.rows.slice(0, 25);
-  return { entries, next: recent.rows.length > entries.length ? entries.at(-1).id : null, ledger, gameCounts };
+  return { entries, next: recent.rows.length > entries.length ? entries.at(-1).id : null, ledger,
+    gameCounts: gameRows.slice(0, GAME_TRANSFER_PAGE_SIZE), hasMoreGameCounts: gameRows.length > GAME_TRANSFER_PAGE_SIZE };
 }
 
 export async function activityTransferReceipt(db, id, offset) {

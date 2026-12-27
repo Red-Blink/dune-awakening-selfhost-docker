@@ -59,7 +59,7 @@ import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.j
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
-import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
+import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityTransfers, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
 import { readMapIdleState, validMapIdleDelay } from "./services/mapIdleState.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
@@ -480,6 +480,7 @@ const server = createServer(async (req, res) => {
   });
   runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
   if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
+  if (!config.mockMode) runBackgroundTick("Server activity transfers", () => observeActivityTransfers(db));
 });
 
 runBackgroundTick("Combat history", () => combatHistory.tick());
@@ -493,6 +494,7 @@ setInterval(() => { void chatHistory.tick(); }, 5000).unref?.();
 setInterval(() => {
   runBackgroundTick("Market transaction recorder", () => ensureExchangeHistory(db));
   if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
+  if (!config.mockMode) runBackgroundTick("Server activity transfers", () => observeActivityTransfers(db));
 }, 5 * 60_000).unref?.();
 
 setInterval(() => {
@@ -3981,8 +3983,13 @@ async function serverActivityRoute(req, res, url) {
       : activityCheatFlagsView(db, account, search, filters, before), headers);
   }
   if (view === "characters") return dbJson(res, async () => ({ players: config.mockMode ? [] : await searchActivityPlayers(db, search) }), headers);
-  if (view === "transfers") return dbJson(res, () => config.mockMode
-    ? { entries: [], next: null, ledger: [], gameCounts: [] } : activityTransfersView(db, before), headers);
+  if (view === "transfers") {
+    const gamePage = url.searchParams.get("gamePage") ?? "0";
+    if (!/^\d{1,7}$/.test(gamePage)) return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+    return dbJson(res, () => config.mockMode
+      ? { entries: [], next: null, ledger: [], gameCounts: [], hasMoreGameCounts: false }
+      : activityTransfersView(db, before, Number(gamePage)), headers);
+  }
   return json(res, 400, { error: "Invalid Server Activity view." }, headers);
 }
 

@@ -397,6 +397,22 @@
   display: none;
 }
 
+/* The shared card layout supplies its own labels from the translated headers. */
+.activity-table:is([data-layout="cards"], [data-layout="narrow"]) .activity-cell-label {
+  display: none;
+}
+
+.activity-table:is([data-layout="cards"], [data-layout="narrow"]) td.activity-number {
+  display: block;
+  text-align: start;
+}
+
+@container server-activity (min-width: 680px) {
+  .activity-arrivals th:first-child { width: 35%; }
+  .activity-arrivals th:nth-child(2) { width: 16%; }
+  .activity-arrivals th:nth-child(3) { width: 27%; }
+}
+
 .activity-review {
   color: var(--accent-strong);
   font-weight: 650;
@@ -493,6 +509,11 @@
 }
 
 @container server-activity (max-width: 480px) {
+  .activity-arrivals .activity-pagination button {
+    flex: 1 1 10rem;
+    min-block-size: 44px;
+  }
+
   .activity-filters {
     grid-template-columns: minmax(0, 1fr);
   }

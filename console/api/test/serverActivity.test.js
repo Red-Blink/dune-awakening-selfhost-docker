@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import { createCombatHistory } from "../src/services/combatHistory.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import {
   activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, baseTransferCoins,
-  canOpenServerActivity, captureTransferProfile, cheatFlagFilters, ensureServerActivity, observeActivitySessions,
+  canOpenServerActivity, captureTransferProfile, cheatFlagFilters, ensureServerActivity, observeActivitySessions, observeActivityTransfers,
   observeActivityWallets, recordActivityWalletAdjustment, recordTransferActivity, saveWalletAlert, validWalletAlert
 } from "../src/services/serverActivity.js";
 
@@ -142,6 +143,70 @@ test("Server Activity uses real PostgreSQL observations, retains transfer receip
   });
 });
 
+test("native arrivals register without a Console import and stay with the original character after deletion", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "native_arrivals" }, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await db.query(`
+      create schema dune;
+      create function dune.decrypt_user_data(bytea) returns text language sql as
+        'select convert_from($1, $$UTF8$$)';
+      create table dune.encrypted_player_state (id bigint primary key, account_id bigint,
+        encrypted_character_name bytea, character_state text, transfer_count integer);
+      create view dune.player_state as select id, account_id,
+        dune.decrypt_user_data(encrypted_character_name) as character_name, transfer_count
+        from dune.encrypted_player_state where character_state = 'Active';
+      insert into dune.encrypted_player_state values
+        (10, 1, 'First', 'Active', 3), (11, 2, 'Local', 'Active', 0),
+        (12, 3, 'Previous', 'Deleted', 1), (13, 3, 'Replacement', 'Active', 0)`);
+    await ensureServerActivity(db);
+    await Promise.all([observeActivityTransfers(db), observeActivityTransfers(db)]);
+    const baseline = await activityTransfersView(db, null);
+    assert.deepEqual(baseline.entries, []);
+    assert.deepEqual(baseline.ledger, []);
+    assert.deepEqual(baseline.gameCounts, [
+      { name: "Previous", count: 1, detected_at: null, deleted: true, current_name: "Replacement" },
+      { name: "First", count: 3, detected_at: null, deleted: false, current_name: null }
+    ]);
+    await db.query("insert into dune.encrypted_player_state values (14, 4, 'Visitor', 'Active', 1)");
+    await observeActivityTransfers(db);
+    const arrivals = await activityTransfersView(db, null);
+    assert.equal(arrivals.gameCounts[0].name, "Visitor");
+    assert.ok(arrivals.gameCounts[0].detected_at instanceof Date);
+    assert.deepEqual(await activityTransfersView(db, null), arrivals);
+    await db.query(`update dune.encrypted_player_state set character_state = 'Deleted' where id = 14;
+      insert into dune.encrypted_player_state values (15, 4, 'Next', 'Active', 0);
+      update dune.encrypted_player_state set transfer_count = 4 where id = 10`);
+    const updated = await activityTransfersView(db, null);
+    assert.equal(updated.gameCounts.length, 3);
+    assert.deepEqual(updated.gameCounts.find((row) => row.name === "Visitor"),
+      { ...arrivals.gameCounts[0], deleted: true, current_name: "Next" });
+    const changed = updated.gameCounts.find((row) => row.name === "First");
+    assert.ok(changed.detected_at instanceof Date);
+    assert.equal(changed.count, 4);
+    assert.deepEqual(updated.entries, []);
+    assert.equal((await db.query("select count(*)::int as n from dune.console_activity_game_transfer")).rows[0].n, 3);
+  });
+});
+
+test("an empty baseline tracks the first arrival and exposes characters beyond the old 100-row cutoff", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "native_pages" }, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await db.query("create schema dune; create table dune.player_state (id bigint, character_name text, transfer_count integer)");
+    assert.deepEqual((await activityTransfersView(db, null)).gameCounts, []);
+    await db.query(`insert into dune.player_state select n, 'Player ' || n, 1 from generate_series(1, 103) n`);
+    const names = new Set();
+    for (let page = 0; page < 5; page++) {
+      const batch = await activityTransfersView(db, null, page);
+      assert.equal(batch.hasMoreGameCounts, page < 4);
+      for (const row of batch.gameCounts) {
+        assert.ok(row.detected_at instanceof Date);
+        names.add(row.name);
+      }
+    }
+    assert.equal(names.size, 103);
+  });
+});
+
 test("wallet alerts show matching Exchange value and identify only genuinely single-player server changes", async (t) => {
   await withIsolatedDatabase(t, { namePrefix: "wallet_exchange_activity" }, async (pool) => {
     const db = pgTransactionalDb(pool);
@@ -195,7 +260,7 @@ test("wallet alerts show matching Exchange value and identify only genuinely sin
 
 test("wallet-scoped Exchange history requires an interactive Server Activity session", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "wallet-interval-access-"));
-  const password = "Fixture-Wallet-Interval-Password";
+  const password = randomBytes(24).toString("hex");
   const secrets = join(root, "runtime/secrets");
   mkdirSync(secrets, { recursive: true });
   const keys = createApiKeyStore({ file: join(secrets, "api-keys.json") });
