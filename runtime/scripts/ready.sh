@@ -373,18 +373,6 @@ game_server_rmq_connections_ready() {
   return 1
 }
 
-director_fls_ready() {
-  local logs
-
-  if ! is_running dune-director; then
-    return 1
-  fi
-
-  logs="$(container_logs dune-director)"
-
-  director_fls_logs_ready "$logs"
-}
-
 partition_mismatch_hint_needed() {
   local logs
 
@@ -471,13 +459,17 @@ echo "=== Readiness log checks ==="
 check_game_server_ready dune-server-survival-1 "Survival_1" "Server farm is READY .*partition 1"
 check_game_server_ready dune-server-overmap "Overmap" "Server farm is READY .*partition 2"
 
-if director_fls_ready; then
-  mark_ok "Director FLS population"
-elif is_running dune-director; then
-  mark_wait "Director FLS heartbeat pending"
-  echo "     Director is running, but FLS population/heartbeat confirmation has not appeared yet."
-else
+if ! is_running dune-director; then
   mark_fail "Director FLS heartbeat"
+else
+  case "$(director_fls_log_state "$(director_fls_recent_logs)")" in
+    OK) mark_ok "Director FLS population" ;;
+    INACTIVE) mark_fail "Director FLS reports battlegroup inactive (Status 20)" ;;
+    *)
+      mark_wait "Director FLS heartbeat pending"
+      echo "     Director is running, but FLS population/heartbeat confirmation has not appeared yet."
+      ;;
+  esac
 fi
 
 check_log_ready \

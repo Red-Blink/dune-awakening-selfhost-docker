@@ -372,12 +372,6 @@ count_rmq_prefix() {
     | awk -v prefix="$prefix" '$1 != "user" && index($1, prefix) == 1 && $2 == "running" { n++ } END { print n + 0 }'
 }
 
-recent_director_logs() {
-  if is_running dune-director; then
-    docker_timeout docker logs --tail "$log_tail_lines" dune-director 2>&1 || true
-  fi
-}
-
 recent_gateway_logs() {
   if is_running dune-server-gateway; then
     docker_timeout docker logs --tail "$log_tail_lines" dune-server-gateway 2>&1 || true
@@ -425,11 +419,6 @@ signal_state() {
     warming=1
     echo "$wait_label"
   fi
-}
-
-director_log_has() {
-  local pattern="$1"
-  grep -Eq "$pattern" <<< "$director_logs"
 }
 
 autoscaler_state() {
@@ -499,7 +488,10 @@ if [ -z "$display_mode" ] || [ "$display_mode" = "unknown" ]; then
   fi
 fi
 
-director_logs="$(recent_director_logs)"
+director_logs=""
+if is_running dune-director; then
+  director_logs="$(director_fls_recent_logs)"
+fi
 gateway_logs="$(recent_gateway_logs)"
 
 container_rows=""
@@ -716,25 +708,20 @@ if ! [ "${capacity:-0}" -gt 0 ] 2>/dev/null && [ "${configured_capacity:-0}" -gt
   capacity="$configured_capacity"
 fi
 
-if director_fls_logs_ready "$director_logs"; then
-  heartbeat_state="OK"
-else
-  heartbeat_state="WAIT"
-fi
-
-if director_fls_logs_ready "$director_logs"; then
-  population_state="OK"
-else
-  population_state="WAIT"
-fi
-
-if director_log_has 'Battlegroups_DeclareMaxPlayerCapacities.*Request successful'; then
-  capacity_state="OK"
-elif director_fls_logs_ready "$director_logs"; then
-  capacity_state="OK"
-else
-  capacity_state="WAIT"
-fi
+heartbeat_state="WAIT"
+population_state="WAIT"
+capacity_state="WAIT"
+case "$(director_fls_log_state "$director_logs")" in
+  OK)
+    heartbeat_state="OK"
+    population_state="OK"
+    capacity_state="OK"
+    ;;
+  INACTIVE)
+    heartbeat_state="FAIL (FLS reports battlegroup inactive, Status 20)"
+    issue=1
+    ;;
+esac
 
 if is_running dune-server-gateway && grep -Eq 'Monitoring for servers going up or down|Starting gateway for battlegroup' <<< "$gateway_logs"; then
   gateway_db_state="OK"
