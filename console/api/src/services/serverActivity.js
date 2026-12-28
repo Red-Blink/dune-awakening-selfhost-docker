@@ -2,6 +2,8 @@ import { columnsFor, currencyStorageMode, tableExists } from "../duneDb.js";
 import { xpToLevel } from "../duneDb/presentation.js";
 import { exchangeActivityForWalletAlerts } from "./exchangeHistory.js";
 import { cheatFlagDeathContext } from "./cheatFlagContext.js";
+import { arrivalAugments } from "./arrivalProfile.js";
+import { capturePendingArrivals, createArrivalHistory } from "./arrivalSnapshots.js";
 
 const DEFAULT_LIMIT = "1000000";
 const ROLES = new Set(["owner", "admin"]);
@@ -326,8 +328,8 @@ export async function activityEconomyView(db, account, query, { exchangeBlacklis
 }
 
 // The game's import increments the character's cumulative counter without
-// calling the Console transfer service. Store only the observation, never a
-// fabricated receipt, arrival date, or copy of the player's profile.
+// calling the Console transfer service. The counter is evidence of a change,
+// never of the origin, arrival time or the player's source inventory.
 async function gameTransferSource(db) {
   const [players, states] = await Promise.all([
     columnsFor(db, "player_state"), columnsFor(db, "encrypted_player_state")
@@ -344,9 +346,11 @@ async function gameTransferSource(db) {
 export async function observeActivityTransfers(db) {
   const source = await gameTransferSource(db);
   if (!source || source === "counts") return source;
-  await db.transaction(async (tx) => {
+  const pending = await db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('dune.console_activity_game_transfer'))");
     const initialized = await tableExists(tx, "console_activity_game_transfer");
+    const recording = await tableExists(tx, "console_activity_arrival");
+    if (!recording) await createArrivalHistory(tx);
     // Create and seed together, including on upgrades with existing receipts.
     // An empty first scan still establishes the baseline.
     if (!initialized) await tx.query(`create table dune.console_activity_game_transfer (
@@ -354,14 +358,27 @@ export async function observeActivityTransfers(db) {
       transfer_count integer not null,
       detected_at timestamptz
     )`);
-    await tx.query(`insert into dune.console_activity_game_transfer (character_id, transfer_count, detected_at)
+    // Only changes after the baseline qualify. Existing detection timestamps
+    // from an older Console must not be backfilled with present-day inventory.
+    const added = await tx.query(`with changed as (
+      insert into dune.console_activity_game_transfer (character_id, transfer_count, detected_at)
       select p.id, p.transfer_count, case when $1 then statement_timestamp() end
       from dune.${source} p
       left join dune.console_activity_game_transfer seen on seen.character_id = p.id
       where p.transfer_count > 0 and (seen.character_id is null or p.transfer_count > seen.transfer_count)
-      on conflict (character_id) do update set transfer_count = excluded.transfer_count, detected_at = excluded.detected_at`,
-    [initialized]);
+      on conflict (character_id) do update set transfer_count = excluded.transfer_count, detected_at = excluded.detected_at
+      returning character_id, transfer_count, detected_at
+    )
+    insert into dune.console_activity_arrival (character_id, transfer_count, detected_at, retry_at)
+      select character_id, transfer_count, detected_at, detected_at from changed where $2 and detected_at is not null
+      on conflict (character_id, transfer_count) do nothing`,
+    [initialized, recording]);
+    await tx.query("delete from dune.console_activity_arrival where detected_at <= now() - interval '90 days'");
+    return added.rowCount > 0 || (await tx.query(
+      "select 1 from dune.console_activity_arrival where retry_at <= now() limit 1"
+    )).rows.length > 0;
   });
+  if (pending) await capturePendingArrivals(db);
   return source;
 }
 
@@ -376,6 +393,12 @@ async function gameTransferPage(db, page) {
   return (await db.query(`
     select ${history ? "dune.decrypt_user_data(p.encrypted_character_name)" : "p.character_name"} as name,
            p.transfer_count as count, seen.detected_at,
+           a.id::text as arrival_id, a.captured_at, a.retry_at,
+           case when a.captured_at is null then (
+             select max(prior.id)::text from dune.console_activity_arrival prior
+             where prior.character_id=p.id and prior.transfer_count<p.transfer_count
+               and prior.captured_at is not null and prior.detected_at > now() - interval '90 days'
+           ) end as previous_arrival_id,
            ${history ? `p.character_state = 'Deleted' as deleted,
              case when p.character_state = 'Deleted' then (
                select active.character_name from dune.player_state active
@@ -383,8 +406,16 @@ async function gameTransferPage(db, page) {
              ) end as current_name` : "false as deleted, null as current_name"}
     from dune.${source} p
     left join dune.console_activity_game_transfer seen on seen.character_id = p.id and seen.transfer_count = p.transfer_count
+    left join dune.console_activity_arrival a on a.character_id = p.id and a.transfer_count = p.transfer_count
+      and a.detected_at > now() - interval '90 days'
     where p.transfer_count > 0
-    order by seen.detected_at desc nulls last, p.id desc limit $1 offset $2`, params)).rows;
+    order by seen.detected_at desc nulls last, p.id desc limit $1 offset $2`, params)).rows
+    .map(({ arrival_id, captured_at, retry_at, previous_arrival_id, ...row }) => {
+      if (previous_arrival_id) row.previous_arrival_id = previous_arrival_id;
+      if (!arrival_id) return row;
+      if (captured_at) return { ...row, arrival_id, arrival_status: "captured" };
+      return { ...row, arrival_status: retry_at ? "pending" : "unavailable" };
+    });
 }
 
 export async function activityTransfersView(db, before, gamePage = 0) {
@@ -521,21 +552,9 @@ export function summarizeActivityInventory(rows) {
   const gear = [];
   for (const row of rows) {
     if (row.template_id === "SolarisCoin") coins = addStack(coins, row.stack_size);
-    const stats = row.stats?.FAugmentedItemStats?.[1];
-    if (!stats) continue;
+    const augments = arrivalAugments(row.stats);
+    if (!augments) continue;
     augmentedItems++;
-    const applied = Array.isArray(stats.AppliedAugments) ? stats.AppliedAugments : [];
-    const qualities = Array.isArray(stats.AppliedAugmentQualities) ? stats.AppliedAugmentQualities : [];
-    const rolls = Array.isArray(stats.AppliedAugmentRollData) ? stats.AppliedAugmentRollData : [];
-    const augments = applied.slice(0, 24).map((augment, i) => {
-      const normalized = Array.isArray(rolls[i]?.StatRolls) ? rolls[i].StatRolls : [];
-      return {
-        name: String(typeof augment === "string" ? augment : augment?.Name ?? "").slice(0, 120),
-        grade: Number.isFinite(qualities[i]) ? qualities[i] : null,
-        rolls: normalized.slice(0, 24).map((value) => Number.isFinite(value) ? value : null),
-        review: normalized.some((value) => !Number.isFinite(value))
-      };
-    });
     if (gear.length < 50) gear.push({ template: String(row.template_id).slice(0, 120), augments });
   }
   return { coins: String(coins), gear, augmentedItems };

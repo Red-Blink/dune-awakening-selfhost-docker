@@ -258,7 +258,7 @@ test("wallet alerts show matching Exchange value and identify only genuinely sin
   });
 });
 
-test("wallet-scoped Exchange history requires an interactive Server Activity session", async (t) => {
+test("wallet-scoped Exchange history and arrival inspections require an interactive Server Activity session", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "wallet-interval-access-"));
   const password = randomBytes(24).toString("hex");
   const secrets = join(root, "runtime/secrets");
@@ -281,6 +281,15 @@ test("wallet-scoped Exchange history requires an interactive Server Activity ses
   const invalid = await fetch(url, { headers: { cookie } });
   assert.equal(invalid.status, 400);
   assert.match((await invalid.json()).error, /Invalid Exchange transaction interval/);
+  const arrival = `${base}/api/server-activity?view=arrival&id=`;
+  assert.equal((await fetch(arrival + "1")).status, 401);
+  assert.equal((await fetch(arrival + "1", { headers: { authorization: `Bearer ${secret}` } })).status, 403);
+  for (const id of ["0", "1.0", "-1", "9223372036854775808"]) {
+    assert.equal((await fetch(arrival + id, { headers: { cookie } })).status, 400);
+  }
+  const missing = await fetch(arrival + "9007199254740993", { headers: { cookie } });
+  assert.equal(missing.status, 404);
+  assert.match(missing.headers.get("cache-control"), /no-store/);
 });
 
 test("Server Activity cheat flags validate their filters", () => {

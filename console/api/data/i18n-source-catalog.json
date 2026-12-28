@@ -359,6 +359,9 @@
     "Armenian",
     "Armor",
     "Arrakis Management",
+    "Arrival History",
+    "Arrival Inspection",
+    "Arrival data unavailable for this section.",
     "As base backup",
     "Ask / Unit",
     "Ask the affected players to log out on both servers.",
@@ -645,6 +648,7 @@
     "Cap",
     "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
     "Captured",
+    "Capturing…",
     "Card",
     "Care Package",
     "Care Package Configuration",
@@ -655,6 +659,7 @@
     "Care Package setup",
     "Cargo Hold · #",
     "Cargo contents are unsupported by the detected schema.",
+    "Carried",
     "Carried Solari Coins",
     "Catalan",
     "Catalog Coverage",
@@ -686,6 +691,7 @@
     "Channel",
     "Channel / Location",
     "Character",
+    "Character Comparison",
     "Character Name",
     "Character Progress",
     "Character Search",
@@ -709,6 +715,7 @@
     "Chat storage needs attention. Existing data has been preserved.",
     "Cheaper Than Patterns",
     "Cheat Flags",
+    "Check Amount",
     "Check Connection",
     "Check Console Only",
     "Check Director logs if readiness is unhealthy.",
@@ -1022,6 +1029,8 @@
     "Current Server Title",
     "Current Term",
     "Current Translation",
+    "Current character data is unavailable. Only the arrival snapshot is shown.",
+    "Current data unavailable for this section.",
     "Current password",
     "Current value is known; maximum capacity is unavailable.",
     "Current:",
@@ -1427,6 +1436,7 @@
     "Entry",
     "Entry purchased; {count0} of {count1} pieces",
     "Environment",
+    "Equipped",
     "Equipped and carried gear durability. Relog required.",
     "Error",
     "Error: No online players.",
@@ -1548,6 +1558,7 @@
     "Filter Modifiers",
     "Filter Research Cards",
     "Filter Research Schematics",
+    "Filter Results",
     "Filter Spice Field Settings",
     "Filter base inventory",
     "Filter by Character Name or Actor ID",
@@ -1585,6 +1596,7 @@
     "First Backup Time",
     "First Deployment Can Take a While",
     "First Fill",
+    "First Observed",
     "First Online",
     "First Seen",
     "First Task Reveal Delay",
@@ -1674,6 +1686,7 @@
     "Game Update Paused",
     "Game Version Mismatch",
     "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.",
+    "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.",
     "Game files and images are installed. The database was not touched.",
     "Game ports changed. Switch to Automatic and reinstall the managed connection to update its rules.",
     "Game servers are still using Tailscale. Wait for the restart to finish, then check the connection.",
@@ -1881,6 +1894,8 @@
     "Indonesian",
     "Info",
     "Ink blue with periwinkle and peach.",
+    "Inspect Arrival",
+    "Inspection Sections",
     "Install",
     "Install Blocked",
     "Install Community Blueprint",
@@ -2134,6 +2149,7 @@
     "Loading Vehicles",
     "Loading active Spice Fields...",
     "Loading addresses…",
+    "Loading arrival snapshot…",
     "Loading base backups...",
     "Loading base inventory…",
     "Loading base permissions…",
@@ -2406,6 +2422,7 @@
     "New players",
     "Newest",
     "Next",
+    "Next Arrival",
     "Next Buyback",
     "Next Characters",
     "Next Cleanup",
@@ -2489,6 +2506,7 @@
     "No detailed transfer receipts yet.",
     "No dungeon runs recorded.",
     "No eligible players were found for this rule.",
+    "No entries recorded.",
     "No free position was found nearby; import it as a base backup and let the owner place it in-game.",
     "No free spot",
     "No generators have queued fuel",
@@ -2513,6 +2531,7 @@
     "No matching functions or procedures found.",
     "No matching items.",
     "No matching restarts have been recorded yet.",
+    "No matching results.",
     "No matching rows found.",
     "No matching tables found.",
     "No matching tables or columns found.",
@@ -2925,6 +2944,7 @@
     "Preview a local ZIP with approved Console reads and isolated test storage. Game changes and scheduled jobs are blocked.",
     "Preview failed:",
     "Previous",
+    "Previous Arrival",
     "Previous Build",
     "Previous Characters",
     "Price",
@@ -3328,6 +3348,7 @@
     "Restoring System Backup",
     "Restoring database contents from the selected backup.",
     "Restoring replaces the current Battlegroup database. If it contains tables, a safety backup must succeed first.",
+    "Restricted",
     "Result",
     "Results were capped. Some deleted characters or orphaned assets are not shown.",
     "Resume",
@@ -3349,6 +3370,7 @@
     "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
     "Review and Higher",
     "Review in Overview",
+    "Review the highlighted inventory values. Unusual values alone do not prove cheating.",
     "Review the task details before trying again.",
     "Revoke",
     "Revoke API Key",
@@ -3360,6 +3382,7 @@
     "Rewards Grant",
     "Right-drag to tilt and rotate.",
     "Roasted brown with spice orange and cool turquoise.",
+    "Rolls",
     "Romanian",
     "Router / Firewall",
     "Routine",
@@ -3781,6 +3804,7 @@
     "Show Experimental",
     "Show Give / Fill / Delete Controls",
     "Show Instructions",
+    "Show More",
     "Show Only This Item",
     "Show Only This Party",
     "Show all {count0} items",
@@ -3844,6 +3868,7 @@
     "Smoky slate with pale apricot and lavender.",
     "Smoky violet with pearl lavender and sand.",
     "Smuggler's Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.",
+    "Snapshot",
     "Social Hub",
     "Social Hubs",
     "Soft dark taupe with limestone and sage blue.",
@@ -4067,6 +4092,7 @@
     "The Console could not connect to the database.",
     "The Console includes a pre-populated translation database. You can optionally add your own DeepL API key to synchronize reviewed interface phrases. Peer synchronization requires explicit opt-in and trust enrollment.",
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
+    "The Console recorded this character on your server. They may have played before the snapshot was captured.",
     "The Console restarted during delivery. Check with the player before queuing the message again.",
     "The Console restarts briefly. Your server configuration and data are preserved.",
     "The Console update was cancelled. Review the update log before retrying.",
@@ -4089,6 +4115,7 @@
     "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
     "The archive's admin password is now this host's, so you may be asked to sign in again.",
     "The archive's admin password replaces this one. You may need to sign in again.",
+    "The arrival snapshot is partial.",
     "The backend is using the repository path configured by",
     "The backup file must end with .backup.",
     "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.",
@@ -4107,6 +4134,7 @@
     "The container/server is up, but travel should wait until farm readiness is true.",
     "The countdown remaining, e.g. “15 minutes” or “1 minute”.",
     "The current owner must be offline to change a backup. The game only lets a backup be redeployed on the map it was saved on, so moving it to another map changes where it can be placed.",
+    "The current profile is partial.",
     "The current state could not be refreshed.",
     "The default password is \"dune\".",
     "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
@@ -8597,7 +8625,7 @@
     "Admin Adjustments in Interval": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 608,
+        "line": 626,
         "nearby": [
           "Also Server Total",
           "Console Transfer in Interval",
@@ -8803,7 +8831,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 596,
+        "line": 614,
         "nearby": [
           "Compared Samples",
           "Before",
@@ -8815,7 +8843,7 @@
     "After Import": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 436,
+        "line": 437,
         "nearby": [
           "Source",
           "Before Import",
@@ -8861,7 +8889,7 @@
     "Alert Threshold": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 588,
+        "line": 606,
         "nearby": [
           "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
           "Wallet Alerts",
@@ -9038,7 +9066,7 @@
     "All Characters": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 222,
+        "line": 223,
         "nearby": [
           "Search",
           "Character",
@@ -9128,7 +9156,7 @@
     "All Flag Types": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 236,
+        "line": 237,
         "nearby": [
           "All Severities",
           "Flag Type",
@@ -9362,7 +9390,7 @@
     "All Severities": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 232,
+        "line": 233,
         "nearby": [
           "All Characters",
           "Severity",
@@ -9612,7 +9640,7 @@
     "Also Server Total": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 601,
+        "line": 619,
         "nearby": [
           "Context",
           "Server Total",
@@ -10541,6 +10569,50 @@
         ]
       }
     ],
+    "Arrival data unavailable for this section.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 151,
+        "nearby": [
+          "The arrival snapshot is partial.",
+          "The current profile is partial.",
+          "Current data unavailable for this section.",
+          "Character Comparison"
+        ]
+      }
+    ],
+    "Arrival History": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 184,
+        "nearby": [
+          "Captured",
+          "The Console recorded this character on your server. They may have played before the snapshot was captured.",
+          "Previous Arrival",
+          "Next Arrival"
+        ]
+      }
+    ],
+    "Arrival Inspection": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 232,
+        "nearby": [
+          "Review the highlighted inventory values. Unusual values alone do not prove cheating.",
+          "Inspection Sections",
+          "Close dialog"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 235,
+        "nearby": [
+          "Inspection Sections",
+          "Close dialog",
+          "Retry"
+        ]
+      }
+    ],
     "As base backup": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -10857,7 +10929,7 @@
     "Augment Rolls": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 386,
+        "line": 387,
         "nearby": [
           "Carried Solari Coins",
           "Augmented Items",
@@ -10881,7 +10953,7 @@
     "Augmented Items": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 381,
+        "line": 382,
         "nearby": [
           "No Snapshot",
           "Carried Solari Coins",
@@ -11623,7 +11695,7 @@
     "Average Completed Session": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 627,
+        "line": 645,
         "nearby": [
           "Observed Logins",
           "Peak Online",
@@ -12208,7 +12280,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 419,
+        "line": 420,
         "nearby": [
           "Character",
           "Characters",
@@ -13020,7 +13092,7 @@
     "Before": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 596,
+        "line": 614,
         "nearby": [
           "Wallet",
           "Compared Samples",
@@ -13032,7 +13104,7 @@
     "Before Import": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 435,
+        "line": 436,
         "nearby": [
           "Items Copied",
           "Source",
@@ -14642,6 +14714,28 @@
           "Message",
           "Channel / Location"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 181,
+        "nearby": [
+          "Recorded Transfers",
+          "Detected",
+          "The Console recorded this character on your server. They may have played before the snapshot was captured.",
+          "Arrival History"
+        ]
+      }
+    ],
+    "Capturing…": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 457,
+        "nearby": [
+          "Next",
+          "Restricted",
+          "Expired",
+          "Unavailable"
+        ]
       }
     ],
     "Card": [
@@ -14810,15 +14904,37 @@
         ]
       }
     ],
+    "Carried": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 68,
+        "nearby": [
+          "Check Amount",
+          "Equipped",
+          "Grade",
+          "Rolls"
+        ]
+      }
+    ],
     "Carried Solari Coins": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 380,
+        "line": 381,
         "nearby": [
           "Older Flags",
           "No Snapshot",
           "Augmented Items",
           "Augment Rolls"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 122,
+        "nearby": [
+          "Level",
+          "XP",
+          "Wallet",
+          "Filter Results"
         ]
       }
     ],
@@ -14929,7 +15045,7 @@
     "Cause": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 319,
+        "line": 320,
         "nearby": [
           "Death Coordinates",
           "Unavailable",
@@ -14951,7 +15067,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 597,
+        "line": 615,
         "nearby": [
           "Before",
           "After",
@@ -14983,7 +15099,7 @@
     "Change After Admin Adjustments": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 609,
+        "line": 627,
         "nearby": [
           "Console Transfer in Interval",
           "Admin Adjustments in Interval",
@@ -15283,7 +15399,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "Character Search",
           "Search",
@@ -15293,7 +15409,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 308,
+        "line": 309,
         "nearby": [
           "Flag Details",
           "Close dialog",
@@ -15303,7 +15419,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 346,
+        "line": 347,
         "nearby": [
           "Cheat Flags",
           "Recorded",
@@ -15313,7 +15429,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 418,
+        "line": 419,
         "nearby": [
           "Check Roll Data",
           "Showing the first 50 augmented items.",
@@ -15323,9 +15439,9 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 461,
+        "line": 477,
         "nearby": [
-          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.",
+          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.",
           "Game Transfer Counts",
           "Status",
           "Last Detected"
@@ -15333,7 +15449,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 638,
+        "line": 656,
         "nearby": [
           "Recent Sessions",
           "First Seen",
@@ -15351,11 +15467,33 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 119,
+        "nearby": [
+          "None",
+          "Unlocked",
+          "Level",
+          "XP"
+        ]
+      },
+      {
         "file": "console/web/src/features/serverActivity/ActivityCharacterFilter.tsx",
         "line": 61,
         "nearby": [
           "Search Characters",
           "All Characters"
+        ]
+      }
+    ],
+    "Character Comparison": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 153,
+        "nearby": [
+          "Arrival data unavailable for this section.",
+          "Current data unavailable for this section.",
+          "First Observed",
+          "Current"
         ]
       }
     ],
@@ -15398,7 +15536,7 @@
     "Character or Base Reference": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 486,
+        "line": 504,
         "nearby": [
           "Recorded",
           "Entry",
@@ -15410,7 +15548,7 @@
     "Character Progress": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 645,
+        "line": 663,
         "nearby": [
           "Status",
           "Online",
@@ -15420,7 +15558,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 648,
+        "line": 666,
         "nearby": [
           "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
           "No progress samples for this character yet.",
@@ -15432,7 +15570,7 @@
     "Character Search": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 218,
+        "line": 219,
         "nearby": [
           "Refresh Activity",
           "Server Activity",
@@ -15516,7 +15654,7 @@
     "Characters": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 418,
+        "line": 419,
         "nearby": [
           "Showing the first 50 augmented items.",
           "Character",
@@ -15687,7 +15825,7 @@
     "Cheat Flags": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 14,
+        "line": 15,
         "nearby": [
           "Economy",
           "Sessions",
@@ -15697,7 +15835,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 346,
+        "line": 347,
         "nearby": [
           "Matching Flags",
           "No cheat flags match these filters.",
@@ -15715,6 +15853,18 @@
           "Open the Tailscale dashboard, find this server and choose Share. Send each friend their own invitation and the instructions below.",
           "Instructions Copied",
           "Copy Instructions"
+        ]
+      }
+    ],
+    "Check Amount": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 56,
+        "nearby": [
+          "Research",
+          "Unavailable",
+          "Equipped",
+          "Carried"
         ]
       }
     ],
@@ -15870,12 +16020,22 @@
     "Check Roll Data": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 390,
+        "line": 391,
         "nearby": [
           "Augmented Items",
           "Augment Rolls",
           "Showing the first 50 augmented items.",
           "Character"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 73,
+        "nearby": [
+          "Grade",
+          "Rolls",
+          "Unavailable",
+          "None"
         ]
       }
     ],
@@ -17320,7 +17480,7 @@
     "Close dialog": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 301,
+        "line": 302,
         "nearby": [
           "Flag Details",
           "Character",
@@ -17329,11 +17489,20 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 547,
+        "line": 565,
         "nearby": [
           "Exchange Activity in Interval",
           "Server Total",
           "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 236,
+        "nearby": [
+          "Arrival Inspection",
+          "Retry",
+          "Loading arrival snapshot…"
         ]
       },
       {
@@ -18146,7 +18315,7 @@
     "Compared Samples": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 596,
+        "line": 614,
         "nearby": [
           "Wallet Alerts",
           "Wallet",
@@ -18246,7 +18415,7 @@
     "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 477,
+        "line": 495,
         "nearby": [
           "Next Characters",
           "Console Imports",
@@ -18726,7 +18895,7 @@
     "Console Imports": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 476,
+        "line": 494,
         "nearby": [
           "Previous Characters",
           "Next Characters",
@@ -18804,7 +18973,7 @@
     "Console Transfer in Interval": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 606,
+        "line": 624,
         "nearby": [
           "Server Total",
           "Also Server Total",
@@ -19192,7 +19361,7 @@
     "Context": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 346,
+        "line": 347,
         "nearby": [
           "Flag Type",
           "Severity",
@@ -19202,7 +19371,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 597,
+        "line": 615,
         "nearby": [
           "After",
           "Change",
@@ -20026,7 +20195,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 430,
+        "line": 431,
         "nearby": [
           "Retry",
           "Loading Transfer Receipt…",
@@ -20214,6 +20383,16 @@
     ],
     "Current": [
       {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 157,
+        "nearby": [
+          "Character Comparison",
+          "First Observed",
+          "No matching results.",
+          "No entries recorded."
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayerFactionAssignment.tsx",
         "line": 74,
         "nearby": [
@@ -20237,12 +20416,36 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 464,
+        "line": 480,
         "nearby": [
-          "Last Detected",
           "Recorded Transfers",
+          "Snapshot",
           "Previous Characters",
           "Next Characters"
+        ]
+      }
+    ],
+    "Current character data is unavailable. Only the arrival snapshot is shown.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 192,
+        "nearby": [
+          "Previous Arrival",
+          "Next Arrival",
+          "Review the highlighted inventory values. Unusual values alone do not prove cheating.",
+          "Inspection Sections"
+        ]
+      }
+    ],
+    "Current data unavailable for this section.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 152,
+        "nearby": [
+          "The current profile is partial.",
+          "Arrival data unavailable for this section.",
+          "Character Comparison",
+          "First Observed"
         ]
       }
     ],
@@ -20661,7 +20864,7 @@
     "Daily Sessions": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 630,
+        "line": 648,
         "nearby": [
           "Average Completed Session",
           "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
@@ -20693,7 +20896,7 @@
     "Damage Type": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 320,
+        "line": 321,
         "nearby": [
           "Cause",
           "Unknown",
@@ -21065,7 +21268,7 @@
     "Day (UTC)": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 625,
+        "line": 643,
         "nearby": [
           "View Transactions",
           "Source Unverified",
@@ -21176,7 +21379,7 @@
     "Death Coordinates": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 316,
+        "line": 317,
         "nearby": [
           "Unknown Map",
           "Partition",
@@ -21188,7 +21391,7 @@
     "Death Recorded": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 313,
+        "line": 314,
         "nearby": [
           "Nearby Death",
           "Matched Death Record",
@@ -22684,6 +22887,16 @@
           "Combat history is not available for this character.",
           "Blueprints"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 180,
+        "nearby": [
+          "Show More",
+          "Recorded Transfers",
+          "Captured",
+          "The Console recorded this character on your server. They may have played before the snapshot was captured."
+        ]
       }
     ],
     "Detected a common Steam download error. Applying the automatic SteamCMD fix, then retrying the update.": [
@@ -22784,7 +22997,7 @@
     "Died Where Death Is Disabled": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 265,
+        "line": 266,
         "nearby": [
           "Fell Under the Map",
           "Forced Respawn",
@@ -24541,7 +24754,7 @@
     "Duplicated Exchange Order": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 259,
+        "line": 260,
         "nearby": [
           "Item Duplicated on Vehicle Restore",
           "Item Duplicated by Suicide After Travel",
@@ -24750,7 +24963,7 @@
     "Economy": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 12,
+        "line": 13,
         "nearby": [
           "Transfers",
           "Sessions",
@@ -25719,7 +25932,7 @@
     "Entry": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 486,
+        "line": 504,
         "nearby": [
           "Transfer Ledger",
           "Recorded",
@@ -25737,6 +25950,18 @@
           "{count0} pieces",
           "Every piece of this entry is purchased",
           "The entry itself is marked purchased"
+        ]
+      }
+    ],
+    "Equipped": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 67,
+        "nearby": [
+          "Unavailable",
+          "Check Amount",
+          "Carried",
+          "Grade"
         ]
       }
     ],
@@ -26147,7 +26372,7 @@
     "Exchange Activity in Interval": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 543,
+        "line": 561,
         "nearby": [
           "Sampled",
           "Solari Credit",
@@ -26156,7 +26381,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 546,
+        "line": 564,
         "nearby": [
           "Solari Credit",
           "Close dialog",
@@ -26165,7 +26390,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 612,
+        "line": 630,
         "nearby": [
           "Admin Adjustments in Interval",
           "Change After Admin Adjustments",
@@ -26505,7 +26730,7 @@
     "Experimental": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 154,
+        "line": 155,
         "nearby": [
           "Scrip",
           "Server Activity",
@@ -26554,6 +26779,16 @@
         "nearby": [
           "Active",
           "Disabled"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 457,
+        "nearby": [
+          "Restricted",
+          "Capturing…",
+          "Unavailable",
+          "No Snapshot"
         ]
       }
     ],
@@ -27012,7 +27247,7 @@
     "Fell Under the Map": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 263,
+        "line": 264,
         "nearby": [
           "Negative Solari Balance",
           "Item Action While Saving Was Off",
@@ -27525,6 +27760,18 @@
         ]
       }
     ],
+    "Filter Results": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 146,
+        "nearby": [
+          "Carried Solari Coins",
+          "Wallet",
+          "The arrival snapshot is partial.",
+          "The current profile is partial."
+        ]
+      }
+    ],
     "Filter services": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
@@ -27802,6 +28049,18 @@
         ]
       }
     ],
+    "First Observed": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 156,
+        "nearby": [
+          "Current data unavailable for this section.",
+          "Character Comparison",
+          "Current",
+          "No matching results."
+        ]
+      }
+    ],
     "First Online": [
       {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
@@ -27827,7 +28086,7 @@
     "First Seen": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 638,
+        "line": 656,
         "nearby": [
           "Recent Sessions",
           "Character",
@@ -27977,7 +28236,7 @@
     "Flag Details": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 297,
+        "line": 298,
         "nearby": [
           "Died Where Death Is Disabled",
           "Player Died",
@@ -27986,7 +28245,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 300,
+        "line": 301,
         "nearby": [
           "Player Died",
           "Close dialog",
@@ -27997,7 +28256,7 @@
     "Flag Type": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 235,
+        "line": 236,
         "nearby": [
           "Severity",
           "All Severities",
@@ -28007,7 +28266,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 346,
+        "line": 347,
         "nearby": [
           "Recorded",
           "Character",
@@ -28360,7 +28619,7 @@
     "Forced Respawn": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 264,
+        "line": 265,
         "nearby": [
           "Item Action While Saving Was Off",
           "Fell Under the Map",
@@ -28778,10 +29037,10 @@
         ]
       }
     ],
-    "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.": [
+    "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 459,
+        "line": 475,
         "nearby": [
           "No incoming transfers recorded yet.",
           "Incoming Characters",
@@ -28793,7 +29052,7 @@
     "Game Death Events": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 321,
+        "line": 322,
         "nearby": [
           "Damage Type",
           "Source",
@@ -28974,10 +29233,10 @@
     "Game Transfer Counts": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 460,
+        "line": 476,
         "nearby": [
           "Incoming Characters",
-          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.",
+          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.",
           "Character",
           "Status"
         ]
@@ -29860,13 +30119,13 @@
         ]
       },
       {
-        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
-        "line": 392,
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 71,
         "nearby": [
-          "Category",
-          "All Categories",
-          "All Grades",
-          "Content"
+          "Equipped",
+          "Carried",
+          "Rolls",
+          "Check Roll Data"
         ]
       }
     ],
@@ -30677,7 +30936,7 @@
     "High": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 253,
+        "line": 254,
         "nearby": [
           "Info",
           "Review",
@@ -30689,7 +30948,7 @@
     "High Only": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 252,
+        "line": 253,
         "nearby": [
           "Loading Server Activity…",
           "Review and Higher",
@@ -30945,7 +31204,7 @@
     "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 583,
+        "line": 601,
         "nearby": [
           "Close dialog",
           "Server Total",
@@ -30979,7 +31238,7 @@
     "House Credit": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 144,
+        "line": 145,
         "nearby": [
           "Cheat Flags",
           "Solari Credit",
@@ -31678,7 +31937,7 @@
     "Imported Base": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 440,
+        "line": 441,
         "nearby": [
           "After Import",
           "Imported Bases",
@@ -31690,7 +31949,7 @@
     "Imported Bases": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 439,
+        "line": 440,
         "nearby": [
           "Before Import",
           "After Import",
@@ -32000,11 +32259,11 @@
     "Incoming Characters": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 458,
+        "line": 474,
         "nearby": [
-          "Next",
+          "Previous Arrival",
           "No incoming transfers recorded yet.",
-          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.",
+          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.",
           "Game Transfer Counts"
         ]
       }
@@ -32034,7 +32293,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 253,
+        "line": 254,
         "nearby": [
           "Review and Higher",
           "High Only",
@@ -32062,6 +32321,29 @@
           "Cold blue-gray with glacial blue and pale mint.",
           "Dark teal with jade and misty blue.",
           "Smoky violet with pearl lavender and sand."
+        ]
+      }
+    ],
+    "Inspect Arrival": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 460,
+        "nearby": [
+          "Unavailable",
+          "No Snapshot",
+          "Previous Arrival",
+          "No incoming transfers recorded yet."
+        ]
+      }
+    ],
+    "Inspection Sections": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 194,
+        "nearby": [
+          "Current character data is unavailable. Only the arrival snapshot is shown.",
+          "Review the highlighted inventory values. Unusual values alone do not prove cheating.",
+          "Arrival Inspection"
         ]
       }
     ],
@@ -32643,6 +32925,15 @@
           "Land Claim Editor",
           "Sub-Fief Permissions"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 45,
+        "nearby": [
+          "Overview",
+          "Skills",
+          "Research"
+        ]
       }
     ],
     "Inventory #": [
@@ -32970,7 +33261,7 @@
     "Item Action While Saving Was Off": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 262,
+        "line": 263,
         "nearby": [
           "Negative Solari on the Exchange",
           "Negative Solari Balance",
@@ -33004,7 +33295,7 @@
     "Item Duplicated by Suicide After Travel": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 258,
+        "line": 259,
         "nearby": [
           "Item Duplicated on Vehicle Store",
           "Item Duplicated on Vehicle Restore",
@@ -33016,7 +33307,7 @@
     "Item Duplicated on Vehicle Restore": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 257,
+        "line": 258,
         "nearby": [
           "High",
           "Item Duplicated on Vehicle Store",
@@ -33028,7 +33319,7 @@
     "Item Duplicated on Vehicle Store": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 256,
+        "line": 257,
         "nearby": [
           "Review",
           "High",
@@ -33429,7 +33720,7 @@
     "Items Copied": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 431,
+        "line": 432,
         "nearby": [
           "Synced",
           "Merged",
@@ -34244,12 +34535,12 @@
     "Last Detected": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 461,
+        "line": 477,
         "nearby": [
           "Character",
           "Status",
           "Recorded Transfers",
-          "Current Character"
+          "Snapshot"
         ]
       }
     ],
@@ -34314,7 +34605,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 638,
+        "line": 656,
         "nearby": [
           "Character",
           "First Seen",
@@ -34358,7 +34649,7 @@
     "Latest Balance": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 509,
+        "line": 527,
         "nearby": [
           "Character or Base Reference",
           "Wallet history starts with the first successful sample.",
@@ -34382,7 +34673,7 @@
     "Latest Flags": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 370,
+        "line": 371,
         "nearby": [
           "No Matching Death Record",
           "No Details Recorded",
@@ -34406,7 +34697,7 @@
     "Latest Transfers": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 479,
+        "line": 497,
         "nearby": [
           "Console Imports",
           "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.",
@@ -34663,7 +34954,7 @@
     "Level": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 649,
+        "line": 667,
         "nearby": [
           "Character Progress",
           "Sampled",
@@ -34679,6 +34970,16 @@
           "Overall Goal",
           "Reward Threshold",
           "Apply Automatically Each Cycle"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 120,
+        "nearby": [
+          "Unlocked",
+          "Character",
+          "XP",
+          "Carried Solari Coins"
         ]
       },
       {
@@ -35185,6 +35486,16 @@
           "I've Saved It",
           "No API keys yet.",
           "Create a key to connect an external tool."
+        ]
+      }
+    ],
+    "Loading arrival snapshot…": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 240,
+        "nearby": [
+          "Close dialog",
+          "Retry"
         ]
       }
     ],
@@ -36045,7 +36356,7 @@
     "Loading Server Activity…": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 241,
+        "line": 242,
         "nearby": [
           "Flag Type",
           "All Flag Types",
@@ -36182,7 +36493,7 @@
     "Loading Transfer Receipt…": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 426,
+        "line": 427,
         "nearby": [
           "Bases",
           "Retry",
@@ -37050,7 +37361,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "Death Recorded",
           "Victim",
@@ -37682,7 +37993,7 @@
     "Matched Death Record": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 311,
+        "line": 312,
         "nearby": [
           "Recorded",
           "Nearby Death",
@@ -37717,7 +38028,7 @@
     "Matching Flags": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 344,
+        "line": 345,
         "nearby": [
           "This game database has no cheat log.",
           "The game records these flags itself. A flag marks an event for review and is not proof of cheating.",
@@ -38216,7 +38527,7 @@
     "Merged": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 430,
+        "line": 431,
         "nearby": [
           "Created",
           "Synced",
@@ -38984,7 +39295,7 @@
     "Nearby Death": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 311,
+        "line": 312,
         "nearby": [
           "Character",
           "Recorded",
@@ -39184,7 +39495,7 @@
     "Negative Solari Balance": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 261,
+        "line": 262,
         "nearby": [
           "Duplicated Exchange Order",
           "Negative Solari on the Exchange",
@@ -39196,7 +39507,7 @@
     "Negative Solari on the Exchange": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 260,
+        "line": 261,
         "nearby": [
           "Item Duplicated by Suicide After Travel",
           "Duplicated Exchange Order",
@@ -39544,12 +39855,12 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 444,
+        "line": 445,
         "nearby": [
           "Solari Coins in Export",
           "Previous",
-          "No incoming transfers recorded yet.",
-          "Incoming Characters"
+          "Restricted",
+          "Capturing…"
         ]
       },
       {
@@ -39637,6 +39948,18 @@
         ]
       }
     ],
+    "Next Arrival": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 189,
+        "nearby": [
+          "Arrival History",
+          "Previous Arrival",
+          "Current character data is unavailable. Only the arrival snapshot is shown.",
+          "Review the highlighted inventory values. Unusual values alone do not prove cheating."
+        ]
+      }
+    ],
     "Next Buyback": [
       {
         "file": "console/web/src/features/exchange/MarketBotStrip.tsx",
@@ -39652,7 +39975,7 @@
     "Next Characters": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 472,
+        "line": 489,
         "nearby": [
           "Current Character",
           "Previous Characters",
@@ -40009,7 +40332,7 @@
     "No cheat flags match these filters.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 345,
+        "line": 346,
         "nearby": [
           "The game records these flags itself. A flag marks an event for review and is not proof of cheating.",
           "Matching Flags",
@@ -40198,7 +40521,7 @@
     "No Details Recorded": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 365,
+        "line": 366,
         "nearby": [
           "View Details",
           "No Matching Death Record",
@@ -40237,6 +40560,18 @@
           "Eligibility",
           "Package",
           "Name Required"
+        ]
+      }
+    ],
+    "No entries recorded.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 164,
+        "nearby": [
+          "Current",
+          "No matching results.",
+          "Show More",
+          "Recorded Transfers"
         ]
       }
     ],
@@ -40315,12 +40650,12 @@
     "No incoming transfers recorded yet.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 454,
+        "line": 470,
         "nearby": [
-          "Previous",
-          "Next",
+          "Inspect Arrival",
+          "Previous Arrival",
           "Incoming Characters",
-          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count."
+          "Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot."
         ]
       }
     ],
@@ -40498,7 +40833,7 @@
     "No Matching Death Record": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 365,
+        "line": 366,
         "nearby": [
           "Unknown Character",
           "View Details",
@@ -40596,6 +40931,18 @@
           "No Matching Restarts",
           "Completed",
           "Type"
+        ]
+      }
+    ],
+    "No matching results.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 164,
+        "nearby": [
+          "First Observed",
+          "Current",
+          "No entries recorded.",
+          "Show More"
         ]
       }
     ],
@@ -41071,7 +41418,7 @@
     "No progress samples for this character yet.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 647,
+        "line": 665,
         "nearby": [
           "Character Progress",
           "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
@@ -41372,12 +41719,22 @@
     "No Snapshot": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 377,
+        "line": 378,
         "nearby": [
           "Latest Flags",
           "Older Flags",
           "Carried Solari Coins",
           "Augmented Items"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 458,
+        "nearby": [
+          "Expired",
+          "Unavailable",
+          "Inspect Arrival",
+          "Previous Arrival"
         ]
       }
     ],
@@ -41569,7 +41926,7 @@
     "No wallet changes meet the alert threshold.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 594,
+        "line": 612,
         "nearby": [
           "Save Threshold",
           "Set to 0 to disable wallet alerts.",
@@ -41695,6 +42052,16 @@
           "Save",
           "Enabled",
           "Disabled"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 81,
+        "nearby": [
+          "Check Roll Data",
+          "Unavailable",
+          "Unlocked",
+          "Character"
         ]
       },
       {
@@ -42305,7 +42672,7 @@
     "NPC Deaths (Prior 24h)": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 323,
+        "line": 324,
         "nearby": [
           "Game Death Events",
           "Retained Combat History",
@@ -42380,7 +42747,7 @@
     "Observed Logins": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 625,
+        "line": 643,
         "nearby": [
           "Source Unverified",
           "Day (UTC)",
@@ -42392,7 +42759,7 @@
     "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 629,
+        "line": 647,
         "nearby": [
           "Peak Online",
           "Average Completed Session",
@@ -42404,7 +42771,7 @@
     "Observed Time": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 638,
+        "line": 656,
         "nearby": [
           "First Seen",
           "Last Seen",
@@ -42818,7 +43185,7 @@
     "Older Flags": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 371,
+        "line": 372,
         "nearby": [
           "No Details Recorded",
           "Latest Flags",
@@ -42830,7 +43197,7 @@
     "Older Transfers": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 480,
+        "line": 498,
         "nearby": [
           "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.",
           "Latest Transfers",
@@ -43144,7 +43511,7 @@
     "Online": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 641,
+        "line": 659,
         "nearby": [
           "Observed Time",
           "Status",
@@ -44102,6 +44469,14 @@
           "Modifiers",
           "All"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 44,
+        "nearby": [
+          "Inventory",
+          "Skills"
+        ]
       }
     ],
     "Overwrite": [
@@ -44688,7 +45063,7 @@
     "Partial History": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 324,
+        "line": 325,
         "nearby": [
           "NPC Deaths (Prior 24h)",
           "recorded",
@@ -44710,7 +45085,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "Map",
           "Unknown Map",
@@ -45298,7 +45673,7 @@
     "Peak Online": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 626,
+        "line": 644,
         "nearby": [
           "Day (UTC)",
           "Observed Logins",
@@ -45800,7 +46175,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 440,
+        "line": 441,
         "nearby": [
           "Imported Bases",
           "Imported Base",
@@ -46112,7 +46487,7 @@
     "Player Died": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 266,
+        "line": 267,
         "nearby": [
           "Forced Respawn",
           "Died Where Death Is Disabled",
@@ -47173,12 +47548,12 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 443,
+        "line": 444,
         "nearby": [
           "Placement",
           "Solari Coins in Export",
           "Next",
-          "No incoming transfers recorded yet."
+          "Restricted"
         ]
       },
       {
@@ -47261,6 +47636,28 @@
         ]
       }
     ],
+    "Previous Arrival": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 460,
+        "nearby": [
+          "No Snapshot",
+          "Inspect Arrival",
+          "No incoming transfers recorded yet.",
+          "Incoming Characters"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 186,
+        "nearby": [
+          "The Console recorded this character on your server. They may have played before the snapshot was captured.",
+          "Arrival History",
+          "Next Arrival",
+          "Current character data is unavailable. Only the arrival snapshot is shown."
+        ]
+      }
+    ],
     "Previous Build": [
       {
         "file": "console/web/src/features/addons/AddonTestingPanel.tsx",
@@ -47276,9 +47673,9 @@
     "Previous Characters": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 471,
+        "line": 488,
         "nearby": [
-          "Recorded Transfers",
+          "Snapshot",
           "Current Character",
           "Next Characters",
           "Console Imports"
@@ -48980,7 +49377,7 @@
     "Recent Sessions": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 636,
+        "line": 654,
         "nearby": [
           "Daily Sessions",
           "Session history starts with the first successful sample.",
@@ -48989,7 +49386,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 637,
+        "line": 655,
         "nearby": [
           "Session history starts with the first successful sample.",
           "Character",
@@ -49128,7 +49525,7 @@
     "recorded": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 324,
+        "line": 325,
         "nearby": [
           "Retained Combat History",
           "NPC Deaths (Prior 24h)",
@@ -49140,7 +49537,7 @@
     "Recorded": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 309,
+        "line": 310,
         "nearby": [
           "Close dialog",
           "Character",
@@ -49150,7 +49547,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 346,
+        "line": 347,
         "nearby": [
           "No cheat flags match these filters.",
           "Cheat Flags",
@@ -49160,7 +49557,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 486,
+        "line": 504,
         "nearby": [
           "Transfer Ledger",
           "Entry",
@@ -49215,7 +49612,7 @@
     "Recorded Order Value": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 613,
+        "line": 631,
         "nearby": [
           "Change After Admin Adjustments",
           "Exchange Activity in Interval",
@@ -49263,12 +49660,22 @@
     "Recorded Transfers": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 461,
+        "line": 477,
         "nearby": [
           "Status",
           "Last Detected",
-          "Current Character",
-          "Previous Characters"
+          "Snapshot",
+          "Current Character"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 177,
+        "nearby": [
+          "No entries recorded.",
+          "Show More",
+          "Detected",
+          "Captured"
         ]
       }
     ],
@@ -49941,7 +50348,7 @@
     "Refresh Activity": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 155,
+        "line": 156,
         "nearby": [
           "Server Activity",
           "Experimental"
@@ -49949,7 +50356,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 156,
+        "line": 157,
         "nearby": [
           "Server Activity",
           "Character Search"
@@ -51701,6 +52108,16 @@
           "Skills, XP and Intel",
           "Recipes",
           "Customizations"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 47,
+        "nearby": [
+          "Inventory",
+          "Skills",
+          "Unavailable",
+          "Check Amount"
         ]
       }
     ],
@@ -53472,6 +53889,18 @@
         ]
       }
     ],
+    "Restricted": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 453,
+        "nearby": [
+          "Previous",
+          "Next",
+          "Capturing…",
+          "Expired"
+        ]
+      }
+    ],
     "Result": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -53559,7 +53988,7 @@
     "Retained Combat History": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 321,
+        "line": 322,
         "nearby": [
           "Source",
           "Game Death Events",
@@ -53593,7 +54022,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 425,
+        "line": 426,
         "nearby": [
           "Base",
           "Bases",
@@ -53672,6 +54101,15 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 239,
+        "nearby": [
+          "Arrival Inspection",
+          "Close dialog",
+          "Loading arrival snapshot…"
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackageGrantHistory.tsx",
         "line": 96,
         "nearby": [
@@ -53687,14 +54125,6 @@
           "The items could not be refreshed.",
           "Saved changes are waiting. Automatic reseeds are off, so run one to apply them.",
           "Reseed Now"
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 112,
-        "nearby": [
-          "Loading water storage…",
-          "Auto-refill state could not be read."
         ]
       }
     ],
@@ -53845,7 +54275,7 @@
     "Review": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 253,
+        "line": 254,
         "nearby": [
           "High Only",
           "Info",
@@ -53898,7 +54328,7 @@
     "Review and Higher": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 252,
+        "line": 253,
         "nearby": [
           "All Flag Types",
           "Loading Server Activity…",
@@ -53962,6 +54392,18 @@
           "Advertised IP Warning",
           "Unused Docker images can be cleaned",
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected."
+        ]
+      }
+    ],
+    "Review the highlighted inventory values. Unusual values alone do not prove cheating.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 193,
+        "nearby": [
+          "Next Arrival",
+          "Current character data is unavailable. Only the arrival snapshot is shown.",
+          "Inspection Sections",
+          "Arrival Inspection"
         ]
       }
     ],
@@ -54078,6 +54520,18 @@
           "Imperial plum with pale orchid and antique gold.",
           "Graphite blue with steel silver and sea green.",
           "Neutral charcoal with pale blue and warm ivory."
+        ]
+      }
+    ],
+    "Rolls": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 72,
+        "nearby": [
+          "Carried",
+          "Grade",
+          "Check Roll Data",
+          "Unavailable"
         ]
       }
     ],
@@ -54865,7 +55319,7 @@
     "Sampled": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 510,
+        "line": 528,
         "nearby": [
           "Wallet history starts with the first successful sample.",
           "Latest Balance",
@@ -54875,7 +55329,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 525,
+        "line": 543,
         "nearby": [
           "Wallet Samples",
           "Solari Credit",
@@ -54884,7 +55338,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 649,
+        "line": 667,
         "nearby": [
           "No progress samples for this character yet.",
           "Character Progress",
@@ -55679,7 +56133,7 @@
     "Save Threshold": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 590,
+        "line": 608,
         "nearby": [
           "Wallet Alerts",
           "Alert Threshold",
@@ -56782,7 +57236,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 145,
+        "line": 146,
         "nearby": [
           "Solari Credit",
           "House Credit",
@@ -56823,7 +57277,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 219,
+        "line": 220,
         "nearby": [
           "Server Activity",
           "Character Search",
@@ -58439,7 +58893,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 154,
+        "line": 155,
         "nearby": [
           "House Credit",
           "Scrip",
@@ -58449,7 +58903,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 159,
+        "line": 160,
         "nearby": [
           "Refresh Activity",
           "Character Search",
@@ -58892,7 +59346,7 @@
     "Server Total": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 549,
+        "line": 567,
         "nearby": [
           "Exchange Activity in Interval",
           "Close dialog",
@@ -58902,7 +59356,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 600,
+        "line": 618,
         "nearby": [
           "Change",
           "Context",
@@ -59107,7 +59561,7 @@
     "Session history starts with the first successful sample.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 634,
+        "line": 652,
         "nearby": [
           "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
           "Daily Sessions",
@@ -59118,7 +59572,7 @@
     "Sessions": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 13,
+        "line": 14,
         "nearby": [
           "Transfers",
           "Economy",
@@ -59321,7 +59775,7 @@
     "Set to 0 to disable wallet alerts.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 591,
+        "line": 609,
         "nearby": [
           "Alert Threshold",
           "Save Threshold",
@@ -59653,7 +60107,7 @@
     "Severity": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 231,
+        "line": 232,
         "nearby": [
           "Character",
           "All Characters",
@@ -59663,7 +60117,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 346,
+        "line": 347,
         "nearby": [
           "Character",
           "Flag Type",
@@ -59895,6 +60349,18 @@
         ]
       }
     ],
+    "Show More": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 165,
+        "nearby": [
+          "No matching results.",
+          "No entries recorded.",
+          "Recorded Transfers",
+          "Detected"
+        ]
+      }
+    ],
     "Show Only This Item": [
       {
         "file": "console/web/src/features/exchange/ExchangeTransactionsTab.tsx",
@@ -60025,7 +60491,7 @@
     "Showing the first 50 augmented items.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 394,
+        "line": 395,
         "nearby": [
           "Augment Rolls",
           "Check Roll Data",
@@ -60546,6 +61012,16 @@
           "Skill points and the skill trees of every school.",
           "Specialization"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 46,
+        "nearby": [
+          "Overview",
+          "Inventory",
+          "Research",
+          "Unavailable"
+        ]
       }
     ],
     "skills,": [
@@ -60812,6 +61288,18 @@
         ]
       }
     ],
+    "Snapshot": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 477,
+        "nearby": [
+          "Last Detected",
+          "Recorded Transfers",
+          "Current Character",
+          "Previous Characters"
+        ]
+      }
+    ],
     "Social Hub": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
@@ -60851,7 +61339,7 @@
     "Solari": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 613,
+        "line": 631,
         "nearby": [
           "Exchange Activity in Interval",
           "Recorded Order Value",
@@ -60875,7 +61363,7 @@
     "Solari Coins in Export": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 440,
+        "line": 441,
         "nearby": [
           "Imported Base",
           "Placement",
@@ -60897,7 +61385,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 143,
+        "line": 144,
         "nearby": [
           "Sessions",
           "Cheat Flags",
@@ -60907,7 +61395,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 519,
+        "line": 537,
         "nearby": [
           "Sampled",
           "Solari Credit history",
@@ -60916,7 +61404,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 525,
+        "line": 543,
         "nearby": [
           "Wallet Samples",
           "Sampled",
@@ -60925,7 +61413,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 650,
+        "line": 668,
         "nearby": [
           "XP",
           "XP Change",
@@ -60946,7 +61434,7 @@
     "Solari Credit history": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 512,
+        "line": 530,
         "nearby": [
           "Latest Balance",
           "Sampled",
@@ -61082,7 +61570,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 321,
+        "line": 322,
         "nearby": [
           "Unknown",
           "Damage Type",
@@ -61092,7 +61580,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 434,
+        "line": 435,
         "nearby": [
           "Merged",
           "Items Copied",
@@ -61148,7 +61636,7 @@
     "Source Unverified": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 616,
+        "line": 634,
         "nearby": [
           "Solari",
           "View Transactions",
@@ -61969,7 +62457,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 461,
+        "line": 477,
         "nearby": [
           "Game Transfer Counts",
           "Character",
@@ -61979,7 +62467,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 638,
+        "line": 656,
         "nearby": [
           "Last Seen",
           "Observed Time",
@@ -62933,7 +63421,7 @@
     "Synced": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 430,
+        "line": 431,
         "nearby": [
           "Loading Transfer Receipt…",
           "Created",
@@ -64071,6 +64559,18 @@
         ]
       }
     ],
+    "The arrival snapshot is partial.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 149,
+        "nearby": [
+          "Wallet",
+          "Filter Results",
+          "The current profile is partial.",
+          "Arrival data unavailable for this section."
+        ]
+      }
+    ],
     "The backup file must end with .backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -64281,6 +64781,18 @@
         ]
       }
     ],
+    "The Console recorded this character on your server. They may have played before the snapshot was captured.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 183,
+        "nearby": [
+          "Detected",
+          "Captured",
+          "Arrival History",
+          "Previous Arrival"
+        ]
+      }
+    ],
     "The Console update was cancelled. Review the update log before retrying.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -64381,6 +64893,18 @@
           "Map",
           "Saving...",
           "Save"
+        ]
+      }
+    ],
+    "The current profile is partial.": [
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 150,
+        "nearby": [
+          "Filter Results",
+          "The arrival snapshot is partial.",
+          "Arrival data unavailable for this section.",
+          "Current data unavailable for this section."
         ]
       }
     ],
@@ -64612,7 +65136,7 @@
     "The game records these flags itself. A flag marks an event for review and is not proof of cheating.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 343,
+        "line": 344,
         "nearby": [
           "View Combat History",
           "This game database has no cheat log.",
@@ -66062,7 +66586,7 @@
     "This game database has no cheat log.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 341,
+        "line": 342,
         "nearby": [
           "This location is from the nearby death record. The game flag has no location.",
           "View Combat History",
@@ -66208,7 +66732,7 @@
     "This location is from the nearby death record. The game flag has no location.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 327,
+        "line": 328,
         "nearby": [
           "recorded",
           "Partial History",
@@ -67146,7 +67670,7 @@
     "Transfer Ledger": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 483,
+        "line": 501,
         "nearby": [
           "Latest Transfers",
           "Older Transfers",
@@ -67155,7 +67679,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 485,
+        "line": 503,
         "nearby": [
           "Older Transfers",
           "Recorded",
@@ -67219,7 +67743,7 @@
     "Transfers": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 11,
+        "line": 12,
         "nearby": [
           "Economy",
           "Sessions"
@@ -67757,12 +68281,22 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 318,
+        "line": 319,
         "nearby": [
           "Partition",
           "Death Coordinates",
           "Cause",
           "Unknown"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 458,
+        "nearby": [
+          "Capturing…",
+          "Expired",
+          "No Snapshot",
+          "Inspect Arrival"
         ]
       },
       {
@@ -67810,16 +68344,6 @@
           "Pending",
           "Delivered",
           "Grant"
-        ]
-      },
-      {
-        "file": "console/web/src/features/server/LocalIpSetting.tsx",
-        "line": 70,
-        "nearby": [
-          "About Local IP",
-          "Automatic uses LAN detection. A selected address is used for both the server listing and game connections. Connect your VPN on the server first, then refresh. All players must be able to reach this address.",
-          "Private Network",
-          "Automatic"
         ]
       }
     ],
@@ -68201,7 +68725,7 @@
     "Unknown Character": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 355,
+        "line": 356,
         "nearby": [
           "Severity",
           "Context",
@@ -68244,7 +68768,7 @@
     "Unknown Map": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "Victim",
           "Map",
@@ -68441,6 +68965,16 @@
           "Grant",
           "Pending",
           "Delivered"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 91,
+        "nearby": [
+          "Unavailable",
+          "None",
+          "Character",
+          "Level"
         ]
       }
     ],
@@ -70426,7 +70960,7 @@
     "Victim": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 314,
+        "line": 315,
         "nearby": [
           "Matched Death Record",
           "Death Recorded",
@@ -70438,7 +70972,7 @@
     "View Combat History": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 332,
+        "line": 333,
         "nearby": [
           "Partial History",
           "This location is from the nearby death record. The game flag has no location.",
@@ -70494,7 +71028,7 @@
     "View Details": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 362,
+        "line": 363,
         "nearby": [
           "Context",
           "Unknown Character",
@@ -70549,7 +71083,7 @@
     "View Transactions": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 614,
+        "line": 632,
         "nearby": [
           "Recorded Order Value",
           "Solari",
@@ -70887,19 +71421,29 @@
     "Wallet": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 596,
+        "line": 614,
         "nearby": [
           "No wallet changes meet the alert threshold.",
           "Wallet Alerts",
           "Compared Samples",
           "Before"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 131,
+        "nearby": [
+          "XP",
+          "Carried Solari Coins",
+          "Filter Results",
+          "The arrival snapshot is partial."
+        ]
       }
     ],
     "Wallet Alerts": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 586,
+        "line": 604,
         "nearby": [
           "Server Total",
           "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
@@ -70909,7 +71453,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 595,
+        "line": 613,
         "nearby": [
           "Set to 0 to disable wallet alerts.",
           "No wallet changes meet the alert threshold.",
@@ -70921,7 +71465,7 @@
     "Wallet Change": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 650,
+        "line": 668,
         "nearby": [
           "XP Change",
           "Solari Credit"
@@ -70931,7 +71475,7 @@
     "Wallet history starts with the first successful sample.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 494,
+        "line": 512,
         "nearby": [
           "Entry",
           "Character or Base Reference",
@@ -70943,7 +71487,7 @@
     "Wallet Samples": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 523,
+        "line": 541,
         "nearby": [
           "Solari Credit history",
           "Solari Credit",
@@ -70952,7 +71496,7 @@
       },
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 525,
+        "line": 543,
         "nearby": [
           "Solari Credit",
           "Sampled"
@@ -71793,7 +72337,7 @@
     "XP": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 649,
+        "line": 667,
         "nearby": [
           "Sampled",
           "Level",
@@ -71809,6 +72353,16 @@
           "Grant",
           "Send Message",
           "Collapse Select Items"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ArrivalInspection.tsx",
+        "line": 121,
+        "nearby": [
+          "Character",
+          "Level",
+          "Carried Solari Coins",
+          "Wallet"
         ]
       },
       {
@@ -71835,7 +72389,7 @@
     "XP Change": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 649,
+        "line": 667,
         "nearby": [
           "Level",
           "XP",
@@ -71847,7 +72401,7 @@
     "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
-        "line": 646,
+        "line": 664,
         "nearby": [
           "Online",
           "Character Progress",

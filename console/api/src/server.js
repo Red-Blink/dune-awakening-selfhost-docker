@@ -60,7 +60,9 @@ import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.j
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
-import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityTransfers, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
+import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
+import { startArrivalMonitor } from "./services/arrivalMonitor.js";
+import { arrivalInspection } from "./services/arrivalSnapshots.js";
 import { readMapIdleState, validMapIdleDelay } from "./services/mapIdleState.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
@@ -482,7 +484,10 @@ const server = createServer(async (req, res) => {
   });
   runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
   if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
-  if (!config.mockMode) runBackgroundTick("Server activity transfers", () => observeActivityTransfers(db));
+  if (!config.mockMode) startArrivalMonitor(() => db, {
+    repoRoot: config.repoRoot,
+    onError: () => console.warn("Server Activity transfer observation failed. Retrying automatically.")
+  });
 });
 
 runBackgroundTick("Combat history", () => combatHistory.tick());
@@ -496,7 +501,6 @@ setInterval(() => { void chatHistory.tick(); }, 5000).unref?.();
 setInterval(() => {
   runBackgroundTick("Market transaction recorder", () => ensureExchangeHistory(db));
   if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
-  if (!config.mockMode) runBackgroundTick("Server activity transfers", () => observeActivityTransfers(db));
 }, 5 * 60_000).unref?.();
 
 setInterval(() => {
@@ -3977,6 +3981,18 @@ async function serverActivityRoute(req, res, url) {
   }, headers);
   if (view === "sessions") return dbJson(res, () => config.mockMode
     ? { days: [], sessions: [], players: [], progression: [] } : activitySessionView(db, account, search), headers);
+  if (view === "arrival") {
+    if (!evaluate(req.authSession, "players:read")) {
+      return json(res, 403, { error: "Your account does not have permission to access this resource." }, headers);
+    }
+    const id = activityAccount(url.searchParams.get("id"));
+    if (!id || id === "0") return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+    return dbJson(res, async () => {
+      const inspection = config.mockMode ? null : await arrivalInspection(db, id);
+      if (!inspection) throw Object.assign(new Error("Arrival snapshot not found."), { statusCode: 404 });
+      return inspection;
+    }, headers);
+  }
   if (view === "receipt") {
     const id = activityAccount(url.searchParams.get("id"));
     const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -4000,9 +4016,18 @@ async function serverActivityRoute(req, res, url) {
   if (view === "transfers") {
     const gamePage = url.searchParams.get("gamePage") ?? "0";
     if (!/^\d{1,7}$/.test(gamePage)) return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
-    return dbJson(res, () => config.mockMode
-      ? { entries: [], next: null, ledger: [], gameCounts: [], hasMoreGameCounts: false }
-      : activityTransfersView(db, before, Number(gamePage)), headers);
+    return dbJson(res, async () => {
+      if (config.mockMode) return { entries: [], next: null, ledger: [], gameCounts: [], hasMoreGameCounts: false };
+      const data = await activityTransfersView(db, before, Number(gamePage));
+      if (!evaluate(req.authSession, "players:read")) {
+        for (const row of data.gameCounts) {
+          delete row.arrival_id;
+          delete row.previous_arrival_id;
+          row.arrival_status = "restricted";
+        }
+      }
+      return data;
+    }, headers);
   }
   return json(res, 400, { error: "Invalid Server Activity view." }, headers);
 }

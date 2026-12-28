@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ScanSearch, ShieldAlert, Wallet, X } from "lucide-react";
 import { api } from "../../api/client";
 import { ExchangeTransactionsTab } from "../exchange/ExchangeTransactionsTab";
 import { friendlyMapName } from "../maps/mapNames";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
+import { ArrivalInspection, type ArrivalSummary } from "./ArrivalInspection";
 import { cycleDialogFocus } from "../../components/common/accessibility";
 const ACTIVITY_TABS: PageTab[] = [
   { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
@@ -39,7 +40,7 @@ type TransferView = {
   entries: Receipt[];
   next: string | null;
   ledger: { kind: string; name: string; mode: string | null; target_ref: string | null; transferred_at: string }[];
-  gameCounts: { name: string; count: number; detected_at?: string | null; deleted?: boolean; current_name?: string | null }[];
+  gameCounts: (ArrivalSummary & { name: string; count: number; detected_at?: string | null; deleted?: boolean; current_name?: string | null })[];
   hasMoreGameCounts: boolean;
 };
 type Sample = { sampled_at: string; credits: string };
@@ -447,31 +448,48 @@ function TransferReceipt({ receipt }: { receipt: Receipt }) {
   </details>;
 }
 
+function ArrivalAction({ row, open }: { row: ArrivalSummary; open: (id: string) => void }) {
+  const status = row.arrival_status;
+  if (status === "restricted") return <small className="muted">Restricted</small>;
+  const captured = status === "captured" && row.arrival_id;
+  const id = captured || row.previous_arrival_id;
+  return <div className="activity-table-lines">
+    {!captured && <small className="muted">{status === "pending" ? "Capturing…" : status === "expired" ? "Expired"
+      : status === "unavailable" ? "Unavailable" : "No Snapshot"}</small>}
+    {id && <button type="button" className="secondary arrival-action" aria-haspopup="dialog" onClick={() => open(id)}>
+      <ScanSearch size={16} aria-hidden="true" /> <span>{captured ? "Inspect Arrival" : "Previous Arrival"}</span>
+    </button>}
+  </div>;
+}
+
 function Transfers({ data, cursor, onPage, gamePage, onGamePage }: {
   data: TransferView; cursor: string; onPage: (id: string) => void; gamePage: number; onGamePage: (page: number) => void;
 }) {
+  const [arrivalId, setArrivalId] = useState<string | null>(null);
   if (!cursor && !gamePage && !data.gameCounts.length && !data.entries.length && !data.ledger.length) {
     return <p className="activity-empty">No incoming transfers recorded yet.</p>;
   }
   return <>
     {!cursor && (data.gameCounts.length > 0 || gamePage > 0) && <section className="activity-section activity-arrivals">
       <h3>Incoming Characters</h3>
-      <p className="muted">Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.</p>
+      <p className="muted">Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.</p>
       <ActivityTable label="Game Transfer Counts" columns={[
-        { label: "Character" }, { label: "Status" }, { label: "Last Detected" }, { label: "Recorded Transfers", numeric: true }
+        { label: "Character" }, { label: "Status" }, { label: "Last Detected" }, { label: "Recorded Transfers", numeric: true }, { label: "Snapshot" }
       ]} rows={data.gameCounts.map((row, id) => ({ id, cells: [
         <div className="activity-table-lines"><strong>{row.name || "—"}</strong>
           {row.deleted && row.current_name && <span className="muted"><span>Current Character</span> · {row.current_name}</span>}
         </div>,
         row.deleted ? "Deleted" : "Active",
         row.detected_at ? <ActivityTime value={row.detected_at} /> : "Unknown",
-        displayAmount(row.count)
+        displayAmount(row.count),
+        <ArrivalAction row={row} open={setArrivalId} />
       ] }))} />
       {(gamePage > 0 || data.hasMoreGameCounts) && <div className="activity-pagination">
         {gamePage > 0 && <button type="button" onClick={() => onGamePage(gamePage - 1)}>Previous Characters</button>}
         {data.hasMoreGameCounts && <button type="button" onClick={() => onGamePage(gamePage + 1)}>Next Characters</button>}
       </div>}
     </section>}
+    {arrivalId && <ArrivalInspection arrivalId={arrivalId} onClose={() => setArrivalId(null)} />}
     {(data.entries.length > 0 || cursor) && <section className="activity-section">
       <h3>Console Imports</h3>
       <p className="muted">Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.</p>

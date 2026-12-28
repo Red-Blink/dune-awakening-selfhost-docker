@@ -16,6 +16,7 @@ routes return 403. The Console learns your access at sign-in and page load, so
 reload after a policy change.
 
 [API keys](api-keys.md) cannot use Server Activity, whatever their scopes.
+Inspecting an incoming character also requires `players:read`.
 Changing the wallet alert threshold also needs `admin:activity:configure`.
 
 ## Where the data comes from
@@ -23,6 +24,7 @@ Changing the wallet alert threshold also needs `admin:activity:configure`.
 | Data | Source | Kept by the Console |
 |---|---|---|
 | Incoming character counts | Game database | Detection date, never pruned |
+| Arrival snapshots | First observed character on this server | 90 days |
 | Console import receipts | Console server transfer | 90 days |
 | Wallet samples | Hourly Console snapshot | 7 days |
 | Add Currency records | Console action | 7 days |
@@ -31,9 +33,9 @@ Changing the wallet alert threshold also needs `admin:activity:configure`.
 | Cheat flags | Game's own cheat log | Read only, not pruned |
 
 History starts when recording starts, and nothing is sampled while the Console
-is not running. Sessions are observed every 10 seconds. Wallet and transfer
-checks run at startup and every 5 minutes; wallets are saved once per UTC hour,
-and the wallet check removes expired records.
+is not running. Sessions are observed every 10 seconds. Wallet checks run at
+startup and every 5 minutes. The Console saves wallets once per UTC hour and
+removes expired records during the check.
 
 ## Transfers
 
@@ -41,6 +43,26 @@ and the wallet check removes expired records.
   zero, 25 per page. The counts can include transfers on other servers. **Last
   Detected** is when the Console noticed a new or higher count, not when the
   character arrived. Counts found on the first scan show **Unknown**.
+- Choose **Inspect Arrival** to compare **First Observed** with **Current**.
+  Check level, XP, wallet balances, carried coins, items and equipment, augment
+  grades and rolls, skills and research. Use **Previous Arrival** and **Next
+  Arrival** to move between saved snapshots of the same character. Deleting a
+  character leaves its snapshot intact until expiry. A new character on that
+  account does not take its place.
+- The Console listens for a database notification when the game commits a
+  completed import. It also checks at startup and every five seconds, including
+  when a database restricts triggers. Capture runs in a separate transaction
+  without needing an open browser. **Detected** and **Captured** show when
+  the Console noticed the count and read the profile on this server. A player
+  might already have played, especially after downtime.
+- Existing counts start without snapshots. A new or higher count gets one
+  observation, even when the count jumps by several transfers. If character
+  data is still loading, the Console retries for up to 45 seconds. A missed
+  capture stays unavailable. Refresh Activity to see a pending result.
+- Large profiles show a partial-data warning. Each snapshot can include up to
+  500 item stacks, 32 wallet balances, 500 skills and 2,000 research entries.
+  **Check Roll Data** highlights malformed roll values for manual review.
+  A warning alone does not establish cheating.
 - **Console Imports** lists receipts for completed server transfers run from
   this Console, 25 per page. Opening one shows each character's **Source**,
   **Before Import**, and **After Import** snapshots (wallet balances, carried

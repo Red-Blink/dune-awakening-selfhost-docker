@@ -61,6 +61,117 @@ describe("Server Activity transfers", () => {
     expect(screen.queryByText("Console Imports")).toBeNull();
   });
 
+  const roster = { ...empty, gameCounts: [
+    { name: "Visitor", count: 2, arrival_status: "captured", arrival_id: "42" },
+    { name: "Legacy", count: 1, deleted: true, current_name: "Another" },
+    { name: "Waiting", count: 1, arrival_status: "pending" },
+    { name: "Old", count: 1, arrival_status: "expired" },
+    { name: "Hidden", count: 1, arrival_status: "restricted" },
+    { name: "Missing", count: 1, arrival_status: "unavailable" }
+  ] };
+  const arrival = {
+    name: "Visitor", level: 52, xp: "12345", coins: "210",
+    wallet: [{ currency: "Solari Credit", balance: "9007199254740993" }],
+    inventory: [
+      { template: "Knife", quantity: "1", equipped: true, augments: [{ name: "Sharp", grade: 3, rolls: [50, null], review: true }] },
+      { template: "Knife", quantity: "1", equipped: false, augments: [] }
+    ],
+    skills: ["Scout"], research: ["Forge"], truncated: []
+  };
+  const snapshot = {
+    id: "42", count: 2, detected_at: "2026-12-26T10:00:00Z", captured_at: "2026-12-26T10:00:01Z",
+    arrival, current: { ...arrival, name: "Renamed", coins: "-1", inventory: [], skills: null, research: [], truncated: ["inventory"] },
+    previous_id: "21", next_id: null
+  };
+
+  it("inspects only captured arrivals and keeps unknown or partial details distinct from absent items", async () => {
+    mockNativeDialog();
+    vi.mocked(api).mockResolvedValueOnce(roster).mockResolvedValueOnce(snapshot);
+    render(<ServerActivityPanel />);
+    const open = await screen.findByRole("button", { name: "Inspect Arrival" });
+    expect(screen.getByText(/New arrival snapshots are kept for 90 days/)).toBeVisible();
+    for (const label of ["No Snapshot", "Capturing…", "Expired", "Restricted", "Unavailable"]) expect(screen.getByText(label)).toBeVisible();
+    expect(api).toHaveBeenCalledTimes(1);
+    fireEvent.click(open);
+    const view = within(screen.getByRole("dialog", { name: "Arrival Inspection" }));
+    expect(await view.findByText("Renamed")).toBeVisible();
+    expect(lastQuery().get("view")).toBe("arrival");
+    expect(lastQuery().get("id")).toBe("42");
+    expect(view.getAllByText(9007199254740993n.toLocaleString())).toHaveLength(2);
+    expect(view.getByText("Check Amount")).toBeVisible();
+    fireEvent.click(view.getByRole("tab", { name: "Inventory" }));
+    expect(view.getByText("Equipped")).toBeVisible();
+    expect(view.getByText("Carried")).toBeVisible();
+    expect(view.getByText("Check Roll Data")).toBeVisible();
+    expect(view.getByText("Unavailable")).toBeVisible();
+    expect(view.getByText("The current profile is partial.")).toBeVisible();
+    fireEvent.change(view.getByRole("searchbox"), { target: { value: "other" } });
+    expect(view.getByText("No matching results.")).toBeVisible();
+    fireEvent.change(view.getByRole("searchbox"), { target: { value: "SHARP" } });
+    expect(view.getByText("Knife")).toBeVisible();
+    fireEvent.click(view.getByRole("tab", { name: "Skills" }));
+    expect(view.getByText("Scout")).toBeVisible();
+    expect(view.getByText("Unavailable")).toBeVisible();
+    fireEvent.click(view.getByRole("tab", { name: "Research" }));
+    expect(view.getByText("Forge")).toBeVisible();
+    expect(view.getByText("None")).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each(["pending", "unavailable"])("keeps previous snapshots reachable when the latest capture is %s", async (status) => {
+    mockNativeDialog();
+    vi.mocked(api).mockResolvedValueOnce({ ...empty, gameCounts: [
+      { name: "Visitor", count: 3, arrival_status: status, previous_arrival_id: "42" },
+      { name: "Hidden", count: 2, arrival_status: "restricted", previous_arrival_id: "43" }
+    ] }).mockResolvedValueOnce(snapshot);
+    render(<ServerActivityPanel />);
+    const previous = await screen.findByRole("button", { name: "Previous Arrival" });
+    expect(screen.getByText(status === "pending" ? "Capturing…" : "Unavailable")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Inspect Arrival" })).toBeNull();
+    fireEvent.click(previous);
+    expect(await screen.findByText("Renamed")).toBeVisible();
+    expect(lastQuery().get("id")).toBe("42");
+  });
+
+  it("bounds long result lists and filters beyond the first page without refetching", async () => {
+    mockNativeDialog();
+    const inventory = Array.from({ length: 51 }, (_, i) => ({ template: "Stack " + i, quantity: null, augments: [], equipped: null }));
+    vi.mocked(api).mockResolvedValueOnce(roster).mockResolvedValueOnce({
+      ...snapshot, arrival: { ...arrival, inventory }, current: null
+    });
+    render(<ServerActivityPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Inspect Arrival" }));
+    const view = within(screen.getByRole("dialog"));
+    fireEvent.click(await view.findByRole("tab", { name: "Inventory" }));
+    expect(view.queryByText("Stack 50")).toBeNull();
+    fireEvent.change(view.getByRole("searchbox"), { target: { value: "stack 50" } });
+    expect(view.getByText("Stack 50")).toBeVisible();
+    expect(view.getByText("Unavailable")).toBeVisible();
+    fireEvent.change(view.getByRole("searchbox"), { target: { value: "" } });
+    fireEvent.click(view.getByRole("button", { name: "Show More" }));
+    expect(view.getByText("Stack 50")).toBeVisible();
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries failed requests and switches to an older snapshot without displaying stale current data", async () => {
+    mockNativeDialog();
+    vi.mocked(api).mockResolvedValueOnce(roster).mockRejectedValueOnce(new Error("Try later")).mockResolvedValueOnce(snapshot)
+      .mockResolvedValueOnce({ ...snapshot, id: "21", previous_id: null, next_id: "42", current: null });
+    render(<ServerActivityPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Inspect Arrival" }));
+    const view = within(screen.getByRole("dialog"));
+    expect(await view.findByRole("alert")).toHaveTextContent("Try later");
+    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    fireEvent.click(await view.findByRole("button", { name: "Previous Arrival" }));
+    expect(await view.findByRole("button", { name: "Next Arrival" })).toBeVisible();
+    expect(lastQuery().get("id")).toBe("21");
+    expect(view.queryByText("Renamed")).toBeNull();
+    expect(view.getByText(/Only the arrival snapshot/)).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Close dialog" }));
+    expect(vi.mocked(api).mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+  });
+
   it("pages incoming characters independently from detailed imports", async () => {
     const mixed = { ...empty, entries: [{ id: "42", recorded_at: "2026-12-26T10:00:00Z", player_count: 1, base_count: 0 }], next: "42" };
     vi.mocked(api).mockResolvedValueOnce({ ...mixed, gameCounts: [{ name: "Visitor", count: 1 }], hasMoreGameCounts: true })
