@@ -80,6 +80,15 @@ export function readPlayerBanState(repoRoot) {
   }
 }
 
+// For callers that must not mistake an unreadable registry for an empty one.
+export function readPlayerBanStateStrict(repoRoot) {
+  const file = bansFile(repoRoot);
+  if (!existsSync(file)) return normalizeState({});
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  if (!raw || typeof raw.bans !== "object" || raw.bans === null || Array.isArray(raw.bans)) throw new Error("The player ban registry is malformed.");
+  return normalizeState(raw);
+}
+
 function writePlayerBanState(repoRoot, state) {
   const next = normalizeState(state);
   writeJsonAtomic(bansFile(repoRoot), next, 0o600);

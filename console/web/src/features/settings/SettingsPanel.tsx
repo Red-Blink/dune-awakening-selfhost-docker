@@ -7,6 +7,8 @@ import { firstDefined, formatUiSentence, friendlyColumnName } from "../../lib/di
 import { ApiKeysSection } from "./ApiKeysSection";
 import { ExperimentalFeatures } from "./ExperimentalFeatures";
 import { EncryptedApiSection } from "./EncryptedApiSection";
+import { VoiceRelaySection } from "./VoiceRelaySection";
+import type { RestartGate } from "../server/restartQueueGuard";
 import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
@@ -16,7 +18,7 @@ import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/P
 const SETTINGS_TABS: PageTab[] = [
   { id: "general", label: "General", icon: Settings2, widgets: ["settings.serverStartup", "settings.publicProfile", "settings.access"] },
   { id: "security", label: "Security", icon: KeyRound, widgets: ["settings.password", "settings.webPort"] },
-  { id: "api", label: "API & Integrations", icon: Plug, widgets: ["settings.encryptedApi", "settings.apiKeys"] },
+  { id: "api", label: "API & Integrations", icon: Plug, widgets: ["settings.encryptedApi", "settings.apiKeys", "settings.voiceRelay"] },
   { id: "notifications", label: "Notifications", icon: Bell, widgets: ["settings.webhooks"] },
   { id: "system", label: "System", icon: Server, widgets: ["settings.runtime"] }
 ];
@@ -48,9 +50,11 @@ type SettingsPanelProps = {
   publicListingUrl?: string;
   // Needed by the API Keys section, which confirms before revoking a key.
   confirmAction: ConfirmAction;
+  // The Voice Relay section restarts the Director through the restart queue.
+  restartGate?: RestartGate;
 };
 
-export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmAction }: SettingsPanelProps) {
+export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmAction, restartGate }: SettingsPanelProps) {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [revokeAllKeys, setRevokeAllKeys] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -74,6 +78,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [webPortRedirectCountdown, setWebPortRedirectCountdown] = useState<number | null>(null);
   const [apiKeysOpen, setApiKeysOpen] = useState(true);
   const [encryptedApiOpen, setEncryptedApiOpen] = useState(true);
+  const [voiceRelayOpen, setVoiceRelayOpen] = useState(true);
   const [webhooksOpen, setWebhooksOpen] = useState(true);
   const [serverStartupOpen, setServerStartupOpen] = useState(true);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
@@ -413,6 +418,12 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
         <div className={`playerAdmin_toggle settings-encrypted-api-toggle ${encryptedApiOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={encryptedApiOpen ? "Collapse Encrypted API Access" : "Expand Encrypted API Access"} onClick={() => setEncryptedApiOpen(!encryptedApiOpen)}>{encryptedApiOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Encrypted API Access</span></button>
           {encryptedApiOpen && <div className="playerAdmin_toggleBody"><EncryptedApiSection /></div>}
+        </div>
+      </LayoutWidget>}
+      {shows("settings.voiceRelay") && <LayoutWidget id="settings.voiceRelay" widgetTitle="Voice Relay">
+        <div className={`playerAdmin_toggle settings-voice-relay-toggle ${voiceRelayOpen ? "open" : ""}`}>
+          <button className="playerAdmin_toggleHeader" aria-expanded={voiceRelayOpen} aria-label={voiceRelayOpen ? "Collapse Voice Relay" : "Expand Voice Relay"} onClick={() => setVoiceRelayOpen(!voiceRelayOpen)}>{voiceRelayOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Voice Relay</span></button>
+          {voiceRelayOpen && <div className="playerAdmin_toggleBody"><VoiceRelaySection confirmAction={confirmAction} restartGate={restartGate} /></div>}
         </div>
       </LayoutWidget>}
       {shows("settings.webhooks") && <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">

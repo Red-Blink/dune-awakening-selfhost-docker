@@ -15,6 +15,39 @@ function values(status: string, readiness = READY_READINESS, runningAction: "sta
   return Object.fromEntries(summary.health.map((item) => [item.label, item.value]));
 }
 
+// status.sh adds these two rows only while the voice relay is turned on.
+function withVoiceRelay(status: string, container = "Up 2 hours (healthy)", listener = "OK") {
+  return status
+    .replace(/^(dune-orchestrator.*)$/m, `$1\n${"dune-voice-relay".padEnd(26)} ${container}`)
+    .replace(/^(CHECK\s+PORT\s+STATUS)$/m, `$1\nVoice relay              19790/udp ${listener}`);
+}
+
+describe("the optional Voice Relay row", () => {
+  it("is absent while the relay is off", () => {
+    const summary = summarizeHomeStatus(statusText(), READY_READINESS, "", false, "");
+    expect(summary.health.map((row) => row.id)).not.toContain("voice");
+  });
+
+  it("shows the relay as one service, and opens Settings", () => {
+    const summary = summarizeHomeStatus(withVoiceRelay(statusText()), READY_READINESS, "", false, "");
+    expect(summary.health.find((row) => row.id === "voice")).toMatchObject({ label: "Voice Relay", value: "OK", status: "Ready", detail: "1 of 1" });
+    expect(HOME_SUBSYSTEM_ROUTES.voice).toBe("Settings");
+  });
+
+  it("owns its port, so a closed relay port flags the relay and not the game servers", () => {
+    const status = withVoiceRelay(statusText(), "Up 2 hours (healthy)", "MISSING");
+    const summary = summarizeHomeStatus(status, "", "", false, "");
+    expect(summary.health.find((row) => row.id === "voice")).toMatchObject({ value: "Needs Review", detail: "1 of 1" });
+    expect(values(status, "")["Game Servers"]).not.toBe("Needs Review");
+    expect(counts(status, "")["Game Servers"]).toBe("7 of 7");
+  });
+
+  it("reports a stopped relay container", () => {
+    const summary = summarizeHomeStatus(withVoiceRelay(statusText(), "Exited (1) 3 minutes ago"), "", "", false, "");
+    expect(summary.health.find((row) => row.id === "voice")).toMatchObject({ value: "Needs Review", detail: "0 of 1" });
+  });
+});
+
 describe("Readiness & Health rows carry an x-of-y count", () => {
   it.each([[0, "3 of 4"], [1, "3 of 4"], [2, "2 of 4"]])("accounts for token authentication failure with %s existing failures", (flsWait, detail) => {
     const summary = summarizeHomeStatus(statusText({ flsWait: Number(flsWait) }), READY_READINESS, "", false, "", null, false, true);
@@ -154,7 +187,8 @@ describe("the count does not disturb the lifecycle contract", () => {
 // isHomeActionComplete's find returns undefined so the warming-map path is
 // permanently disabled with nothing failing.
 describe("health rows are addressed by a stable id", () => {
-  const rows = () => summarizeHomeStatus(statusText(), READY_READINESS, "", false).health;
+  // With the optional voice relay listed too, so every possible row is present.
+  const rows = () => summarizeHomeStatus(withVoiceRelay(statusText()), READY_READINESS, "", false).health;
 
   it("gives every row an id", () => {
     for (const row of rows()) expect(row.id, `${row.label} id`).toMatch(/^[a-z][a-z-]*$/);

@@ -53,6 +53,14 @@ runtime/scripts/publish-network-server-state-overrides.sh stop || true
 pkill -f "publish-network-server-state-overrides.sh loop" 2>/dev/null || true
 
 echo
+echo "=== Stopping the voice relay ==="
+# It only carries voice between players in game, so it stops with the battlegroup; it stays
+# enabled and start-all.sh brings it back.
+if [ -x runtime/scripts/voice-relay.sh ]; then
+  runtime/scripts/voice-relay.sh stop >/dev/null 2>&1 || echo "Warning: the voice relay did not stop cleanly." >&2
+fi
+
+echo
 echo "=== Stopping game servers first ==="
 runtime/scripts/recycle-world-game-servers.sh stop-all || true
 
