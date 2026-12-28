@@ -122,7 +122,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
 | `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
-| `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:player-login-messages:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `player-login-messages:write`, `transfer-settings:write` |
+| `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `transfer-settings:write` — **not** `player-login-messages:read` or `player-login-messages:write`, which no level grants (see below) |
 | `chat` | `chat:read` | `configure` |
 
 **Upgrade note.** The read grants of `players`, `vehicles` and `bases` include the read-only `appearance` routes (`GET /api/players/{id}/appearance`, `/api/vehicles/{id}/appearance`, `/api/bases/{id}/appearance`): what is applied now (the helmet and Eyes of Ibad flags and the variant and dye of each worn and loadout item, the vehicle look and part dyes, the dyed base pieces) for any player, vehicle or base on the deployment. Keys, and Console roles, that already hold those scopes gain them when the Console is updated, so review which third-party keys hold them.
@@ -140,7 +140,8 @@ write action makes the third segment appear on its own.
 Two actions are POST-shaped but read-only in effect, and are reachable by a **Read** grant:
 
 - **`exchange:market`** — `GET /api/exchange/market`, `/market/exchanges`, `/market/buyback/log`,
-  and `POST /market/buyback/probe`, which inspects buyback state without writing. Without it,
+  `/market/plans/csv`, `/market/items` and its catalog, `/market/instant-buyback` with its catalog
+  and purchases, and `POST /market/buyback/probe`, which inspects buyback state without writing. Without it,
   `exchange: read` returns almost nothing and a read-only market dashboard is impossible. The
   write side remains `exchange:market-write`.
 - **`updates:check`** — `POST /api/updates/check-game`. Spawns a check but applies nothing,
@@ -155,7 +156,8 @@ runs a grant cycle. The verb-shaped name is not the test; what the route does is
 ### Actions no level ever grants
 
 `backups:download-database`, `backups:download-system`,
-`backups:set-system-passphrase`, `backups:import-transfer`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
+`backups:set-system-passphrase`, `backups:import-transfer`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup`, `vehicles:stored-delete`, `vehicles:augment`,
+`admin:player-login-messages:read` and `admin:player-login-messages:write` are reachable **only** by naming them in a
 key's explicit action list. A key stored as `{"backups": "write"}`, `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
 Levels otherwise auto-cover actions added later, so a key keeps working as routes are
@@ -239,6 +241,10 @@ Existing automation keys lose these operations, including saved explicit grants 
 `backups:import`, `backups:restore`, `backups:import-system` and `backups:restore-system`.
 Use the Backups page to perform these operations. Host CLI commands are unchanged.
 
+[Server Activity](server-activity.md) (`admin:activity:read`, `admin:activity:configure`) and clearing the
+restart history (`admin:restart-history:clear`) also work only from a browser session; naming them in a key
+does nothing.
+
 Four namespaces are **denied outright** at every level — `settings`, `database`, `setup` and `community`.
 They are not offered in the UI, and the check runs before the scope lookup, so hand-editing
 `runtime/secrets/api-keys.json` to add them changes nothing.
@@ -296,8 +302,8 @@ high-entropy bearer token.
 **The full key is displayed exactly once, at creation.** It cannot be recovered afterwards. A
 lost key must be revoked and replaced.
 
-Browser sessions are also persisted (to `runtime/generated/sessions.json`, signed, 12-hour
-lifetime), but they expire and are tied to the login password; keys have no such coupling and
+Browser sessions are also persisted (to `runtime/generated/sessions.json`, signed, ending
+after 12 hours without a request), but they expire and are tied to the login password; keys have no such coupling and
 survive restarts until revoked. Revocation therefore deletes from the file, not just from memory.
 
 ## Lifecycle
@@ -310,7 +316,8 @@ survive restarts until revoked. Revocation therefore deletes from the file, not 
   in the list until it is deleted.
 - **Enable / disable** — a temporary off switch that keeps the key and its scopes. A disabled
   key is refused with `401`.
-- **Revoke** — permanent. Confirmed through a dialog, and audited.
+- **Revoke** — permanent. Confirmed through a dialog, and audited. Changing the login password can
+  also revoke every key at once, if you choose that option.
 - **Last refused request** — a key with a recorded refusal shows a full-width row directly under
   it: the refused action, the time, and "The key did not have this permission when the request
   arrived.", with a Dismiss button. Every refused request is recorded (refusals are not

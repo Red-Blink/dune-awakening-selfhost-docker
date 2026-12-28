@@ -15,7 +15,8 @@ level and a 3,000 L capacity. **Fill Cargo** tops up the container when its
 map is stopped or queues the refill until the next stop or restart.
 **Auto-Refill Cargo** opts that container into the Water auto-refill interval
 and threshold. Auto-refill queues the write and leaves restart timing to the
-operator. Refilling needs vehicle mutation permission.
+operator. The route is `POST /api/bases/{baseId}/water-cargo/{vehicleId}`
+(`vehicles:mutate`); see [API-REFERENCE.md](API-REFERENCE.md#bases--storage).
 
 The water level is saved in
 `dune.vehicle_modules.stats.FVehicleModuleWaterStorageStats[1].CurrentWater`
@@ -167,8 +168,9 @@ inventory (the component holds have none).
 
 The overlay can destroy cargo: a per-stack trash button, a partial removal from
 the selected stack, and — behind a confirm-gated toggle — Delete Selected and
-Delete All. There is no add, give, or fill: base containers are the console's
-supported path for *staging* items, and a vehicle hold has no such requirement.
+Delete All. The overlay has no add, give, or fill: base containers are the console's
+supported path for *staging* items. The standalone Storage page can give items to
+a vehicle's cargo hold (`POST /api/storage/{storageId}/give-item`).
 
 | Route | Action | Phrase |
 |---|---|---|

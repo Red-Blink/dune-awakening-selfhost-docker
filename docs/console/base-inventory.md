@@ -134,9 +134,7 @@ base-backup tool, rejects this with `409`.
 The same overlay can put an item into a plain Storage container. Backed by
 `POST /api/bases/{baseId}/containers/{placeableId}/items` → `duneDb.addBaseContainerItem()`, body
 `{ confirmation: "ADD ITEM TO CONTAINER", itemId | itemName, quantity, quality?, augments?, augmentQuality? }`.
-The parameter surface is `giveItemToStorage`'s, so a catalog-resolved item drops straight in — except that
-`quality` is bounded 0–5 here. `giveItemToStorage` allows 0–1000000, which is an outlier: every other path
-and the whole UI treat grade as 0–5.
+The parameter surface is `giveItemToStorage`'s, so a catalog-resolved item drops straight in. `quality` is bounded 0–5 on every path.
 
 **Every add creates a new row. It never tops up a matching stack.** Adding 300 ScrapMetal to a container
 that already holds 500 leaves two rows, not one of 800. Add deliberately creates one new stack and clamps
@@ -771,7 +769,7 @@ Six 1.6.0 storage containers accept only some items in-game: Schematic, Ore, San
 and Ammo (`<Name>Container_Placeable`; the game's `C4` spelling of the building type is treated as the same
 container). Give, Give Multiple, Fill, and **Add Item to Container** check the item against
 `runtime/data/typed-container-rules.json` before writing, and write nothing for a refused item. The
-standalone Storage tab's Give and Fill run the same check, looking the container's building type up by its
+standalone Storage tab's Give runs the same check, looking the container's building type up by its
 actor id; a vehicle has no building type and is never restricted.
 
 - **Mineral Vault (Ore):** accepts 15 listed ids and the 14 items with the game tag `Items.RawResources.Metal`. It requires a verified match and refuses uncatalogued ids.

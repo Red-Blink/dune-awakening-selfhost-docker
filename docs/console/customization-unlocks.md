@@ -1,8 +1,10 @@
 # Customization unlocks
 
+**Status:** Current | **Last Updated:** December 2026
+
 **Last checked December 16, 2026.** All 425 records in the bundled mapping matched `DT_ItemTableCustomizations` on Steam client build `27415414`. Recheck the mapping and the character library path after each game update.
 
-Open **Players**, select the character, then choose **Customizations** between **Building Sets** and **Skills**.
+Open **Players**, select the character, then choose **Customizations** under **Possessions**.
 Select the **December 2026** card or choose it from **All Sets**. Search by item ID, collection or name.
 Both Dervish Karpov entries share a name but have distinct unlocks. Confirm the item ID before granting one.
 

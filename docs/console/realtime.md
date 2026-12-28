@@ -48,7 +48,7 @@ callers with `players:read`).
 
 The agent runs next to the Console as its own compose project and changes
 nothing in the Dune containers. It listens on `127.0.0.1:8796` of the host and
-has no login, so it is reachable only through the Console.
+has no login, so any local process can read it, as described above.
 
 ```bash
 git clone --branch ddp --depth 1 https://github.com/dev-prophet-code/MapViewer3D.git mapviewer-live

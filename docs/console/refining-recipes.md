@@ -1,5 +1,7 @@
 # Item tiers and refining recipes data
 
+**Status:** Current | **Last Updated:** December 2026
+
 Two data files under `runtime/data` carry the item tier and the refinery recipes that the Console API serves to tools such as a crafting planner:
 
 - `runtime/data/admin-items.json`: the item catalog. Rows may carry an optional `tier`.

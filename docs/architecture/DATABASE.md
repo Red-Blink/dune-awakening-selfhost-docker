@@ -24,8 +24,9 @@ and restore.
 
 One database serves everything: world state, player accounts, guilds, the
 exchange, Landsraad, and the console's own bookkeeping. There is no separate
-admin database — the console stores its settings in JSON files under
-`runtime/generated/`, not in Postgres.
+admin database. The console stores most of its settings in JSON files under
+`runtime/generated/`; the tables it adds here are listed in
+[§9](#9-project-authored-objects).
 
 ### Checking your own vintage
 
@@ -137,11 +138,11 @@ The dividing line is *how often a caller runs*, not what it queries:
   autoscaler and its publishers, `publish-deepdesert-overrides.sh` (which
   re-queries every ten seconds and fans out over every partition),
   `publish-deepdesert-state.sh`, `publish-sietch-overrides.sh`,
-  `validate-sietch-state.sh`, `farm-readiness.sh` (reached from both publisher
+  `validate-sietch-state.sh`, `status.sh`, `farm-readiness.sh` (reached from both publisher
   hot paths), `restart-schedule.sh`, `deferred-reconcile.sh`,
   `spicefield-overrides.sh` and `repair-chat-exchanges.sh`.
 - **Operator-invoked one-shots may keep a raw `docker exec`** — `db.sh`,
-  `doctor.sh`, `status.sh`, the `patch-*` and `probe-*` scripts,
+  `doctor.sh`, the `patch-*` and `probe-*` scripts,
   `init-database.sh`, `update-db.sh`. One exec costs nothing when a human
   typed the command, several pipe a `.sql` file in on stdin, and
   `start-postgres.sh` has to work *before* any port is published.
@@ -197,7 +198,7 @@ foreground.
 
 ## 3. Schemas and extensions
 
-Four schemas may be present:
+Six schemas may be present:
 
 - **`dune`** — primarily the game, with a small set of project-owned
   operational objects listed in [§9](#9-project-authored-objects). All other
@@ -209,6 +210,8 @@ Four schemas may be present:
   ([§9](#9-project-authored-objects)).
 - **`dune_console_combat`** — console-owned combat history
   ([§9](#the-dune_console_combat-schema)).
+- **`console_instant_buyback`** and **`console_welcome_back`** — console-owned
+  ledgers ([§9](#the-ledger-schemas)).
 
 A `dune_runtime` schema may also exist on some installations, but no runtime
 code in this repository creates it ([§9](#the-dune_runtime-compatibility-schema)).
@@ -489,6 +492,7 @@ a fault**.
 | `dune.player_death_log` (+2 indexes) | `ensureTableSQL()` in `deathPoller.js` |
 | `dune.console_blueprint_pitch_first` | `ensurePlaceableRotationTable()` in `blueprints.js` |
 | `dune.console_character_transfer_ledger` | `ensureLedger()` in `characterSync.js` (first real Server Transfer Import) |
+| `dune.console_activity_settings`, `_transfer`, `_session`, `_day`, `_wallet_event`, `_wallet` and `_game_transfer` | `services/serverActivity.js` ([Server Activity](../console/server-activity.md)) |
 | `dune.network_address_config` | `runtime/scripts/network-addresses.sh` |
 
 `runtime/scripts/network-addresses.sh` also creates the
@@ -541,13 +545,22 @@ by `postgres` and not readable by the `dune` role, holding only a
 `dune_console_combat` schema with `if not exists`, holding the
 `combat_events` and `combat_recorder_state` tables.
 
+### The ledger schemas
+
+`services/instantBuybackLedger.js` creates `console_instant_buyback`, which
+records Instant Buyback's budget and purchases. `services/welcomeBack.js`
+creates `console_welcome_back` with a `recoveries` table, which keeps a failed
+Welcome Back package from being delivered twice.
+
 ---
 
 ## 10. Patches and drift
 
-`runtime/scripts/update-db.sh` applies the SQL under `runtime/sql/` and
-records what the game has applied in `dune.applied_patches` ([§1](#1-scope-and-vintage)). It connects
-as `postgres` and reconciles trigger definitions as part of the run.
+`runtime/scripts/update-db.sh` runs Funcom's own migration image, which applies
+the game's patches and records them in `dune.applied_patches`
+([§1](#1-scope-and-vintage)). The script detaches and restores third-party triggers
+around that run, checks that every patch the image lists was applied, and then
+calls the three `patch-*.sh` scripts that apply the SQL under `runtime/sql/`.
 
 Repo-supplied patches currently in `runtime/sql/`:
 

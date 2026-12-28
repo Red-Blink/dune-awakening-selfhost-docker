@@ -183,7 +183,7 @@ The following inventory represents the audited single-instance host-facing confi
 | Prometheus | `9090` | TCP | Optional metrics host loopback publish |
 | Director | `11717` | TCP | Host loopback publish |
 | PostgreSQL | `15432` | TCP | Host loopback publish to container `5432` |
-| RMQ Game local HTTP | `15672` | TCP | Host loopback mirror to game RMQ management `15672`; configurable by this change |
+| RMQ Game local HTTP | `15672` | TCP | Host loopback mirror to game RMQ management `15672`; set with `RMQ_GAME_LOCAL_HTTP_PORT` |
 | RMQ Game | `31982` | TCP | Host-published game RabbitMQ endpoint |
 | RMQ Game HTTP | `31983` | TCP | Host-published game RabbitMQ HTTP/management endpoint |
 | RMQ Admin | `32573` | TCP | Host loopback publish to admin RMQ `5672` |
@@ -417,7 +417,7 @@ It currently derives:
 
 - service defaults from `runtime/scripts/lib/ports.sh`;
 - UserEngine `Port` / `IGWPort` defaults from `runtime/scripts/usersettings.py`;
-- game/IGW pool maximum offsets from `runtime/scripts/spawn-server.sh`;
+- game/IGW pool maximum offsets from `runtime/scripts/lib/ports.sh`;
 - Admin Web default from `.env.example`;
 - optional Prometheus default from `docker-compose.metrics.yml`.
 
@@ -658,18 +658,16 @@ Example UFW rules follow the externally forwarded set, one VM at a time using th
 sudo ufw allow 31982/tcp
 sudo ufw allow 31983/tcp
 sudo ufw allow 7777:7840/udp
-sudo ufw allow 7888:7951/udp
 sudo ufw allow 32000:32015/udp
 
 # VM2 (same pattern, VM2's own port values)
 sudo ufw allow 32982/tcp
 sudo ufw allow 32983/tcp
 sudo ufw allow 8777:8840/udp
-sudo ufw allow 8888:8951/udp
 sudo ufw allow 32000:32015/udp
 ```
 
-Every additional VM follows the identical pattern with that instance's own values. Permit or forward UDP `32000-32015` at the internet-to-DMZ boundary as well as on the VM itself when direct public probe results are desired.
+IGW is internal map-to-map traffic and is left out. Every additional VM follows the identical pattern with that instance's own values. Permit or forward UDP `32000-32015` at the internet-to-DMZ boundary as well as on the VM itself when direct public probe results are desired.
 
 For Admin Web, prefer management-subnet restrictions rather than unrestricted WAN rules:
 
@@ -1191,7 +1189,7 @@ This catches:
 
 # Maintainer Acceptance Checklist
 
-Before publishing or submitting this guide upstream:
+Before changing this guide or the helper:
 
 - [ ] `python3 -m py_compile runtime/scripts/multi-server-config.py` passes.
 - [ ] `bash -n runtime/scripts/start-rabbitmq.sh` passes.
@@ -1211,4 +1209,4 @@ Before publishing or submitting this guide upstream:
 - [ ] Obsolete `7877/7988` mixed-stride values are not presented as active configuration.
 - [ ] Container-internal ports are clearly distinguished from host-facing ports.
 - [ ] Site-wide non-Dune public ports are reviewed separately.
-- [ ] `git diff --check` passes on the upstream candidate branch.
+- [ ] `git diff --check` passes.

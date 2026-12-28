@@ -394,10 +394,12 @@ To stop it:
 bash runtime/scripts/dune metrics stop
 ```
 
-If needed, remove metrics containers and volumes using Docker Compose directly:
+To also delete the stored metrics, remove the containers and the Prometheus volume with Docker Compose. The stack runs under its own project name, the main one followed by `-metrics`; this is the default:
 
 ```bash
-docker compose -f docker-compose.metrics.yml down
+docker compose -p dune-awakening-selfhost-docker-metrics -f docker-compose.metrics.yml down --volumes
 ```
+
+If `.env` sets another `DUNE_COMPOSE_PROJECT_NAME`, use that name followed by `-metrics`.
 
 Normal Dune game services should not require rollback unless they were changed independently of the metrics stack.

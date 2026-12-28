@@ -22,7 +22,8 @@ The four faction palettes use original Dune Docker colour combinations. Their
 existing IDs remain stable for browser preferences; they do not restore the
 third-party palette packs removed from the project.
 
-The picker lists them in four sections, each sorted by name: Console palettes
+Open the picker with the **Console Theme** (palette) button in the header or from
+Skin & Layout Studio. It lists them in four sections, each sorted by name: Console palettes
 (with Default), Dune factions, Houses and Outfits and dyes. A filter box matches
 the palette or section name and shows `N of 66 palettes`; the applied palette
 always stays listed so the choice is never hidden. Escape clears the filter

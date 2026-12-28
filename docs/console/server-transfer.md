@@ -33,9 +33,7 @@ tables and copy them with the game's own transfer functions
 1. **Same host (recommended):** keep the defaults (`127.0.0.1`, `15532`, `dune`, `postgres`,
    no password). Set other defaults in `.env` with `ADMIN_TRANSFER_SOURCE_HOST`,
    `ADMIN_TRANSFER_SOURCE_PORT`, `ADMIN_TRANSFER_SOURCE_DATABASE` and
-   `ADMIN_TRANSFER_SOURCE_USER`. Blank values use the defaults above. This
-   requires the [Compose fix in #415](https://github.com/Red-Blink/dune-awakening-selfhost-docker/pull/415).
-   In v1.4.75, enter custom values directly in the form.
+   `ADMIN_TRANSFER_SOURCE_USER`. Blank values use the defaults above.
 2. **AMP on another server (SSH tunnel, built in):** choose *On another server (SSH tunnel)*
    and enter the AMP server's SSH host, port and user, plus either the SSH password or a private key. For each analysis and
    import the console runs `ssh -N -L 127.0.0.1:<free port>:127.0.0.1:<DUNE_PG_PORT>` from its
@@ -73,8 +71,8 @@ they run in a transaction that is **always rolled back**.
 - Update both servers to the same game build. The analysis compares the database patch level
   (`applied_patches` checksum) and blocks the import when it differs.
 - Ask the affected players to log out on **both** servers. A character that is online on this
-  server cannot be changed. For a character that is online on the source, progress since the
-  game last saved is not included.
+  server cannot be changed. One that is online on the source cannot be created or synced here;
+  it can only be merged, and progress since the game last saved is not included.
 - Optional: take an AMP backup first.
 
 ## What the analysis shows
@@ -175,9 +173,9 @@ of the first source accounts is used instead.
   creates a character locks the account and character tables, a merge-only plan locks the
   merged characters' rows. If another operation holds them, the run is refused at once with
   "Character data is busy" (409, `players_busy`).
-- Statements on both databases default to a 300000 ms timeout. With the
-  Compose fix above, set `ADMIN_SERVER_TRANSFER_TIMEOUT_MS` in `.env` to
-  override it within 1000–3600000 ms.
+- Statements on both databases default to a 300000 ms timeout. Set
+  `ADMIN_SERVER_TRANSFER_TIMEOUT_MS` in `.env` to override it within
+  1000–3600000 ms.
 - Afterwards, restart the affected map server (for example Survival) and let the players log in.
 
 ## Permissions and API
@@ -197,6 +195,7 @@ password is never stored, audited or returned. The apply body accepts
 - Guild membership, parties, Landsraad state (term contributions, votes, cycle journeys),
   the exchange, dungeon completion records, journey cooldowns, vendor stock and world state
   are not transferred.
+- A base with no owner on the source, or with no building pieces, cannot be imported.
 - A moved base keeps its original height; uneven terrain may need a manual fix (or use the
   base backup option and let the owner place it).
 - Placeables that do not stand on the base (for example a free-standing respawn beacon) are

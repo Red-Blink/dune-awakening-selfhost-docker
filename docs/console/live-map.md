@@ -5,9 +5,9 @@
 The Live Map panel renders Hagga Basin, The Deep Desert and Polar Sink as pannable,
 zoomable square maps with real-time markers read directly from Postgres --
 players, vehicles, bases, storage, spice, resources, and points of interest.
-Nothing on this page polls the game server itself except the Coriolis seed
-(read from the current game log) and player teleport (a live in-game move); everything
-else is a straight database read. Live actors and active fields refresh every
+The game server itself is touched only by the Coriolis seed (read from the current
+game log), the Active Shipwrecks layer (read from the running map process) and
+player teleport; everything else is a straight database read. Live actors and active fields refresh every
 5 seconds; the much larger static POI/resource atlas refreshes once per minute
 and is retained between live polls.
 
@@ -805,9 +805,11 @@ draws but loses something. Both are standard on desktop GPUs.
 
 ## Player teleport
 
-Dragging an **online** player marker previews a new position; releasing
-commits it through the same live in-game teleport path used elsewhere in
-the console. Offline players cannot be drag-teleported from the map.
+Dragging a player marker previews a new position, and confirming it moves the
+player. An **online** player moves at once, through the same live in-game
+teleport path used elsewhere in the console. For an **offline** player the
+position is saved as the respawn location and applies at the next login; this
+needs the game's `dune.admin_move_offline_player_to_partition` function.
 
 Every marker overlay also carries a **Teleport** button, for sending a
 player *to* that marker instead of dragging a player marker *to* a new

@@ -6,6 +6,11 @@ This optional backend encrypts the server-login password and username
 secrets at rest. Existing installations remain on plaintext until an
 operator explicitly migrates them.
 
+> **Do not migrate on a host that starts maps through the Autoscaler.** Its
+> container has neither `age` nor `cryptography` installed and cannot see the key
+> files, so after migration it cannot read these secrets and the maps it starts
+> fail. Commands run directly on the host are not affected.
+
 ## Prerequisites
 
 Install `age` and Python's `cryptography` package before configuring the

@@ -191,12 +191,14 @@ the Deep Desert warm-up publisher and the spice-field override reconciler
   see §5).
 - **Background work:** the API process is also the console's scheduler.
   `server.js` runs in-process timers: a 10-second tick (player ban
-  enforcement, playtime tracking, Care Package, Message of the Day, player
+  enforcement, playtime and session tracking, Care Package, Welcome Back
+  recovery, Message of the Day, player login messages, player
   announcements, addon scheduled jobs and queued deliveries, scheduled map
   messages, Landsraad presets, Bases auto-refill, the restart queue,
   automatic Docker cleanup, skipped in mock mode), plus chat history (5 s),
   combat history (30 s), webhook notifications (15 s), the market
-  transaction recorder check (5 min), the memory balancer and the death
+  transaction recorder check and Server Activity wallet and transfer sampling
+  (5 min), Instant Buyback (1 s, idle while off), the memory balancer and the death
   poller (each on its own interval, only when enabled), and the queue flush
   (every 5 s, `ADMIN_REFILL_FLUSH_INTERVAL_MS`), which applies queued
   generator and water refills, base and vehicle deletes, and base
@@ -208,8 +210,7 @@ the Deep Desert warm-up publisher and the spice-field override reconciler
 - **Stack:** React 19 + TypeScript, built with Vite 8
   (`npm run build` → `tsc -b && vite build`). No router or state-management
   library (`lucide-react` supplies icons); a main hand-written stylesheet
-  (`src/styles.css`) plus a chat feature stylesheet
-  (`src/features/chat/chat.css`).
+  (`src/styles.css`) plus smaller per-feature stylesheets.
 - **Test framework:** Vitest (`npm test` → `vitest run`); CI also runs
   `npm run check:i18n` (translation catalog) and `npm run build`.
 - **Structure:** `src/api/` (typed HTTP client modules, one per backend
@@ -424,7 +425,9 @@ Two separate update paths exist:
   `VERSION`, and rebuilds the console container — from a short-lived helper
   container when the update was started from the Web UI, since that
   container is the one being replaced. `DUNE_SELF_UPDATE_TOKEN`, if set,
-  authenticates the GitHub API calls.
+  authenticates the GitHub API calls. Authorized project testers can also
+  install a QA build of a specific commit from the Updates page
+  (`services/qaUpdates.js`).
 
 See [`docs/operator-guide.md`](../operator-guide.md) §5.
 
@@ -443,6 +446,7 @@ reads/writes them. All are relative to the repo root.
 | `runtime/addons/` | Yes | Installed community addons, staging and download areas, per-addon data and queued deliveries, Addon Testing builds (`testing/`), and `state.json` (§2.5). |
 | `runtime/game/`, `runtime/rabbitmq-admin/`, `runtime/rabbitmq-game/`, `runtime/director/`, `runtime/server-gateway/` | Yes | Generated config and state bind-mounted into the gameplay containers, e.g. each map server's `Saved/` directory under `runtime/game/<server>/`. Postgres data is not here: it lives in the `dune-postgres-data` named volume. |
 | `runtime/system-backup/` | Yes | The passphrase scheduled system backups encrypt with (`passphrase`, `0600`) and when it was saved (`passphrase.json`), in a `0700` directory. Deliberately outside `runtime/secrets/`, so it is never inside an archive and a restore never overwrites it. Included in the host permission repair. A Console update leaves it in place and keeps it out of the `self-update` backup archives. |
+| `runtime/private-network/` | Yes | The optional Tailscale API token for the Private Network tab. Kept out of system backups. |
 | `runtime/data/` | No (shipped in the repo) | Static reference/lookup JSON read by `dune admin` and the console: item/vehicle/skill-module/XP-event-tag catalogs, augment compatibility, customization unlocks, Hagga Basin regions, item pictures and renames, journey tags, map POI yields, the Market Bot seed plan, typed-container rules, refinery recipes (`refining-recipes.json`, built against the shipped item catalog, whose rows may carry an optional `tier`; see [`docs/console/refining-recipes.md`](../console/refining-recipes.md)) — not operator-generated. |
 | `runtime/defaults/` | No (shipped in the repo) | `UserEngine.ini`, `UserGame.ini` — default engine config templates referenced by the multi-server documentation and `usersettings.py`. Patch-1.5 native difficulty controls live in each server's `runtime/game/<server>/Saved/Config/LinuxServer/ServerCustomSettings.ini` instead ([`docs/console/server-custom-settings.md`](../console/server-custom-settings.md)). |
 
@@ -611,6 +615,30 @@ snapshot from the local database and uploads it. Turning the directory off
 in Settings stops those uploads. See the root [`README.md`](../../README.md),
 "Public Server Directory", and
 [`docs/console/player-portal.md`](../console/player-portal.md).
+
+### 7.7 Private Network
+
+`console/api/src/privateNetwork.js` installs and manages an optional Tailscale
+container (`dune-private-tailscale`, host networking, `NET_ADMIN`) so players can
+join without port forwarding. An existing Tailscale installation on the host is
+detected and left alone. See
+[`docs/console/private-network.md`](../console/private-network.md).
+
+### 7.8 Server Activity
+
+`services/serverActivity.js` records sessions, wallet balances and server
+transfers in `dune.console_activity_*` tables and reads the game's cheat log. It is
+limited to owner and admin browser sessions. See
+[`docs/console/server-activity.md`](../console/server-activity.md).
+
+### 7.9 Instant Buyback and Welcome Back
+
+Instant Buyback (`services/instantBuyback.js`) buys matching player listings within
+a budget; see [`docs/console/exchange.md`](../console/exchange.md). Welcome Back
+recovery (`services/welcomeBack.js`) redelivers a returning-player package the game
+failed to grant; see
+[`docs/console/care-package.md`](../console/care-package.md#welcome-back-recovery).
+Each keeps a ledger in its own database schema.
 
 ---
 
