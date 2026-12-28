@@ -42,6 +42,7 @@ observed.
 | `dune-public-probe` | this repo (opt-in) | [SYSTEM-OVERVIEW.md §1.4](SYSTEM-OVERVIEW.md#14-the-public-probe-opt-in) |
 | `dune-prometheus`, `dune-node-exporter`, `dune-cadvisor`, `dune-postgres-exporter` | upstream images (opt-in) | [SYSTEM-OVERVIEW.md §1.3](SYSTEM-OVERVIEW.md#13-the-metrics-stack-opt-in) |
 | `dune-tls-front`, `dune-realtime-agent`, `dune-docker-socket-proxy` | this repo / upstream image (opt-in) | [SYSTEM-OVERVIEW.md §1.4.1](SYSTEM-OVERVIEW.md#141-other-opt-in-compose-files) |
+| `dune-private-tailscale` | upstream Tailscale image (opt-in, started by the console) | [private-network.md](../console/private-network.md) |
 | `dune-postgres` | Funcom (`igw-postgres`) | [DATABASE.md](DATABASE.md) |
 | `dune-rmq-game`, `dune-rmq-admin` | Funcom (`seabass-server-rabbitmq`) | [§2](#2-the-closed-source-services), [§3](#3-messaging-authorization-topology) |
 | `dune-text-router` | Funcom (`seabass-server-text-router`) | [§2](#2-the-closed-source-services) |
@@ -65,8 +66,8 @@ probe uses host networking only with `docker-compose.public-probe-host.yml`.
 
 Docker health checks exist only where this repo defines them: both brokers
 (`rabbitmq-diagnostics -q ping`, every 30s), Postgres (`pg_isready`), the
-orchestrator (`docker info`), the console (`node /app/src/healthcheck.js`) and
-the public probe. TextRouter, the Director, the Gateway, the game servers, the
+orchestrator (`docker info`), the console (`node /app/src/healthcheck.js`), the
+TLS front and the public probe. TextRouter, the Director, the Gateway, the game servers, the
 autoscaler and the Coriolis coordinator have none, so `docker ps` shows them
 `Up` even when wedged.
 

@@ -28,7 +28,7 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 
 ### Discord details
 
-- **Mention role (ID, optional):** the Console can ping a Discord role. Copy the role's ID in Discord (**Server Settings → Roles**, right-click the role, **Copy Role ID**; Developer Mode must be on) and choose **On failures** (failed restarts and maps that failed to start) or **Always**. Only that role is pinged; `@everyone` and `@here` in a map name or reason never ping. A test message pings the role whenever one is set, so you can check it.
+- **Mention role (ID, optional):** the Console can ping a Discord role. Copy the role's ID in Discord (**Server Settings → Roles**, right-click the role, **Copy Role ID**; Developer Mode must be on) and choose **On failures** (failed restarts and maps that failed to start) or **Always**. Only that role is pinged; `@everyone` and `@here` in a map name or reason never ping. With **Never** (the default) nothing pings. Otherwise a test message always pings the role, so you can check it.
 - Messages are Discord cards ("Components V2"): a colored accent bar (green for a successful restart, red for a failed one, gold for updates, blue for the test), a heading with an icon, the Dune Docker logo, the details, and a small footer with the version and a timestamp shown in each reader's own time zone. The sender name is "Dune Docker" with the logo as avatar. Discord loads the logo from the public GitHub repository.
 - **Forum and media channels** need a thread: append `?thread_id=<thread id>` to the webhook URL. Without it, Discord rejects the message (HTTP 400), and the Console shows the error under the webhook.
 - The Console sends with `wait=true`, so Discord confirms that the message was actually saved. A message Discord refuses shows up as an error instead of "delivered".
@@ -41,7 +41,7 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 |---|---|
 | **Name** | Your label for the webhook, shown in the Console and in log lines. |
 | **Type** | **Discord** sends a Discord card (see [Discord details](#discord-details)). **Generic JSON** sends the JSON body described below. |
-| **Webhook URL** | Must start with `https://`. Discord URLs must look like `https://discord.com/api/webhooks/<id>/<token>`; a version segment such as `/api/v10/` is also accepted. After saving, the URL is never shown again. Leave the field empty to keep the saved URL, or type a new one to replace it. |
+| **Webhook URL** | Use HTTPS. For Discord, use the host `discord.com` with the path `/api/webhooks/{id}/{token}`. Versioned paths such as `/api/v10/` are also accepted. After saving, the URL is never shown again. Leave the field empty to keep the saved URL, or type a new one to replace it. |
 | **Signing secret (optional)** | Generic JSON only. Signs every message so the receiver can verify it; see [Verifying Messages](#verifying-messages-signing-secret). Never shown again after saving. |
 | **Enabled** | Turn the webhook off without deleting it. |
 | **Server restarts** | **Server restart** switches the event on. **Scope**: Battlegroup, Maps (single maps and Sietches) and/or Services (default: Battlegroup only). **Trigger**: Manual (Console, CLI) and/or Automatic (schedule, game update, recovery). **Only failed restarts** sends nothing for successful ones. |

@@ -2,7 +2,7 @@
 
 **Status:** Current | **Last Updated:** December 2026
 
-The **Players** page lists every character on the server and opens a per-character admin view below the list: a **Player Summary** header followed by thirteen tabs (Character, Combat, Crafting, Research, Building Sets, Customizations, Skills, Specialization, Journey, Blueprints, Bases, Vehicles, Admin). This page is a reference for what each part shows, which actions it offers, whether an action needs the player online or offline, and the permission and route behind it. Request and response shapes are in [API-REFERENCE.md](API-REFERENCE.md#players); this page links there rather than repeating them.
+The **Players** page lists every character on the server. Selecting one replaces the list with a full-page view: a **Player Summary** header, and a side menu of thirteen tabs in five groups: Character; Progression (Crafting, Research, Skills, Specialization, Journey); Possessions (Building Sets, Customizations, Blueprints, Bases, Vehicles); Activity (Combat); and Admin. **Back to Players** returns to the same filter, search and page. This page is a reference for what each part shows, which actions it offers, whether an action needs the player online or offline, and the permission and route behind it. Request and response shapes are in [API-REFERENCE.md](API-REFERENCE.md#players); this page links there rather than repeating them.
 
 Code: `console/web/src/features/players/` (`PlayersPanel.tsx` for the page, `CharacterAdminUI.tsx` for the per-character view and its tab list).
 
@@ -11,11 +11,11 @@ Code: `console/web/src/features/players/` (`PlayersPanel.tsx` for the page, `Cha
 - **Online** — the button is disabled unless the player is online and has an action player id (FLS id). These actions run as a live game command through a Console task.
 - **Offline** — the button is disabled while the player is online. These are database edits; the UI text asks for a relog where the change only loads on the next login.
 - **Either** — the UI does not gate the button on online state.
-- **Permission** — the IAM action the route resolves to in `console/api/src/actions.js`. Every `GET` under `/api/players/` resolves to `players:read`; mutations are split by consequence (`players:moderate`, `players:teleport`, `players:give-item`, `players:grant`, `players:reset`, `players:delete-item`, `players:edit-item`, `players:repair`, `players:recover`). See [console-iam.md](../console-iam.md).
+- **Permission** — the IAM action for the route in `console/api/src/actions.js`. Most `GET` requests under `/api/players/` need `players:read`. Viewing and approving a Welcome Back recovery both require a browser session with `players:repair` and `players:give-item`. Mutations are split by consequence (`players:moderate`, `players:teleport`, `players:give-item`, `players:grant`, `players:reset`, `players:delete-item`, `players:edit-item`, `players:repair`, `players:recover`). See [console-iam.md](../console-iam.md).
 
 ## Players page
 
-A segmented control at the top switches between four sub-views. Leaving **Active Players** closes any open character view.
+A tab bar at the top switches between four sub-views. The header shows how many players are online and how many the list shows. Leaving **Active Players** closes any open character view.
 
 | View | Shows | Route | Permission |
 |---|---|---|---|
@@ -26,13 +26,13 @@ A segmented control at the top switches between four sub-views. Leaving **Active
 
 ### Active Players
 
-- **Filter**: All Players / Online / Offline / Banned. Disabled with a note when the database version cannot filter by status.
+- **Status**: All Players / Online / Offline / Banned, each with its count when the server reports one. Disabled with a note when the database version cannot filter by status.
 - **Hide Inactive Players After**: Never / 1 Week / 2 Weeks / 3 Weeks / 1 Month / 2 Months. This is a saved server setting, not a per-browser view: changing it calls `POST /api/players/list-settings` and needs `players:configure-list`; without it the select is disabled. It is also disabled while the Banned filter is selected.
-- **Search** (Character, FLS ID, Account ID, or Actor ID) runs only on **Search** or Enter; **Clear** resets it.
-- Columns: Character, Status, Last Online (`Currently Active` for an online player), Total Playtime, Map (with the instance name when resolvable), DB Player ID, FLS ID. Sortable and resizable.
+- **Search** (Character, FLS ID, Account ID, or Actor ID) runs shortly after you stop typing, or at once on Enter. The X button or Escape clears it.
+- Columns: Character (with the FLS ID under the name), Status, Location (with the instance name when resolvable), Last Online (`Currently Active` for an online player), Total Playtime, DB Player ID. Sortable and resizable.
 - Pagination: Rows 25 / 50 / 100 / 200 (default 50), First / Previous / Next / Last.
-- The list refreshes every 10 seconds while the browser tab is visible; **Refresh** reloads it immediately.
-- Clicking a row opens the character view below the table. Its profile (`GET /api/players/{playerId}`) also refreshes every 10 seconds.
+- The list refreshes every 10 seconds while it is on screen; **Refresh** reloads it immediately.
+- Clicking a row opens the character view in place of the list. Its profile (`GET /api/players/{playerId}`) also refreshes every 10 seconds.
 
 ### Dungeon Runs
 
@@ -105,7 +105,7 @@ Groups: Backpack, Character, Loadout, Unique schematics, each with a count, plus
 
 ### Character Action Log
 
-The actions taken in this view, newest first, up to 25 rows. It is kept in the browser page only: closing or reloading the page clears it, and it is not the server audit log.
+The actions taken in this view, newest first, up to 25 rows. It is kept in the browser page only: **Clear**, **Back to Players**, or closing or reloading the page empties it, and it is not the server audit log.
 
 ## Combat tab
 
@@ -211,9 +211,12 @@ All Offline.
 | Recover Deleted Character | Restores a selected deleted character's saved data under the current Funcom identity, with a safety backup and a Sietch restart | `GET …/character-recovery`, `POST …/character-recovery` | `players:read`, `players:recover` |
 | Repair Faction | Restores earned story progression and synchronizes reputation; relog required | `POST …/repair-faction-reputation` | `players:repair` |
 | Repair Landsraad Quests | Repairs recognized stuck Landsraad quest states; a safety backup is created only when a repair is needed | `POST …/repair-landsraad-quests` | `players:repair` |
+| Repair Slot (Third Ability Slot) | Restores the Spice unlock for the third ability slot when the Fourth Trial is complete; needs Spice Addiction on the server | `POST …/repair-third-ability-slot` | `players:repair` |
 | Repair Items | Checks only the selected offline character for unsupported grades and durability. Shows a preview and takes a backup before saving. | `GET / POST /api/players/{playerId}/repair-items` | `players:repair` |
 | Repair Gear | Equipped and carried gear durability; relog required | `POST …/repair-gear` | `players:repair` |
 | Repair Vehicle Durability | Repairs owned vehicle modules below the **Repair Below** percentage (1-100) and restarts only the affected running maps | `POST …/repair-vehicle-decay` | `players:repair` |
+
+A **Welcome Back** row appears here only when the game reported a failed Welcome Back claim for the character. See [Welcome Back recovery](care-package.md#welcome-back-recovery).
 
 In **Players**, select the affected character and open **Admin > Repair**. With the player fully offline, choose **Repair Items**. Review the character name, affected items and counts. One stack can need both corrections. Select **Back Up and Repair** to clear the unsupported fields. A clean inventory needs no backup. Canceling leaves everything unchanged.
 

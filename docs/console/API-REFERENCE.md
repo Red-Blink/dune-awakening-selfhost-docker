@@ -67,7 +67,8 @@ An API key refused by its scopes gets `403` with `{"error": "This API key is not
 |--------|-------|-------------|------------|
 | GET | `/api/server/status` | Structured server status and command diagnostics | `raw?` (`0` omits legacy command output), `fresh?` (`1` skips cached snapshots) |
 | GET | `/api/server/performance` | Performance snapshot (CPU, memory, disk) | None |
-| GET | `/api/server/restart-history` | Recent restart rows (newest first, at most 100) and `lastBattlegroupRestart` | None |
+| GET | `/api/server/restart-history` | One page of restart rows, newest first, with `lastBattlegroupRestart` and `canClear`. 400 on any other filter value | `scope?` (`all` default, `battlegroup`, `map` or `service`), `page?` (default 1), `pageSize?` (25, 50 or 100; default 100) |
+| DELETE | `/api/server/restart-history` | Clear the restart history. Needs `admin:restart-history:clear`, which no API key can hold | `confirmation: "CLEAR RESTART HISTORY"` |
 | GET | `/api/server/readiness` | Service readiness check | `fresh?` (`1` skips cached snapshots) |
 | GET | `/api/server/ports` | List service ports | None |
 | GET | `/api/server/services` | List services and status | None |
@@ -553,6 +554,8 @@ The building-set grant route answers `{ "ok": false, "error": "...", "code": "re
 | POST | `/api/players/{playerId}/building-unlocks/grant` | Grant one Building Set. No-op if already owned or pending; `status` is `Delivered` (online) or `Pending`. A set whose research entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` | `itemId`, `confirmation: "GRANT BUILDING UNLOCK"` |
 | POST | `/api/players/{playerId}/repair-faction-reputation` | Resynchronise faction reputation and vendor access. The player must be offline | `confirmation: "REPAIR FACTION REPUTATION"` |
 | POST | `/api/players/{playerId}/repair-third-ability-slot` | Check the offline character's Fourth Trial altar and restore only a missing Spice unlock. Requires `players:repair`. Backs up before writing. Returns `backupCreated` and `result.repairCount` (0 or 1). | `confirmation: "REPAIR THIRD ABILITY SLOT"` |
+| GET | `/api/players/{playerId}/welcome-back` | Failed Welcome Back claim for this character: `{ state: "none" }`, or `id`, `state` (`review`, `approved`, `partial`, `complete` or `stopped`), `tier`, `suggested`, `remaining`, `total`, `reason` and timestamps, plus `options[]` while in `review`. Browser session only, with both `players:repair` and `players:give-item` | `playerId` (player pawn ID) |
+| POST | `/api/players/{playerId}/welcome-back` | Queue a [Welcome Back recovery](care-package.md#welcome-back-recovery). Same access as the GET. The player must be offline and the record still in `review` | `id`, `tier` (1-6), `emptyConfirmed: true`, `confirmation: "RECOVER WELCOME BACK"` |
 | POST | `/api/players/{playerId}/repair-landsraad-quests` | Repair stuck Landsraad quests. Diagnoses first and takes a full-database backup only when a repair is needed. The player must be offline | `confirmation: "REPAIR LANDSRAAD QUESTS"` |
 | POST | `/api/players/{playerId}/character-recovery` | Recover a replaced (deleted) character: takes a safety backup, stops the Survival partition, restores, then restarts it (`mapRestarted`, `restartError`). The player must be offline | `candidateId`, `confirmation: "RECOVER DELETED CHARACTER"` |
 
@@ -625,7 +628,8 @@ Both routes take the same optional filters: `dungeonId` (exact asset id, e.g. `D
 | POST | `/api/bases/{baseId}/auto-refill` | Enable/disable auto-refill for a base | `baseId`, `enabled` |
 | GET | `/api/bases/auto-refill/settings` | Get the threshold and scan interval for both auto-refill subsystems, with the source (`console`/`env`/`default`), reset value, and range of each | None |
 | POST | `/api/bases/auto-refill/settings` | Save auto-refill thresholds/intervals. A number sets, `null` resets to the env/default layer, an omitted key is unchanged. Rate limited; requires `bases:write-config`, not `bases:mutate` | At least one of `thresholdPercent?`, `windtrapThresholdPercent?`, `waterThresholdPercent?` (1-99), `intervalHours?`, `waterIntervalHours?` (1-168). Whole numbers; `null` resets to the env/default layer, an omitted key is unchanged |
-| GET | `/api/bases/{baseId}/water` | Get built water holders. Unknown types return stored water, `capacityKnown: false` and capacity 0. Both Ice Refinery variants have 5,000 mL capacity and are read-only | `baseId` |
+| GET | `/api/bases/{baseId}/water` | Get built water holders. Unknown types return stored water, `capacityKnown: false` and capacity 0. Both Ice Refinery variants have 5,000 mL capacity and are read-only. When vehicle water containers are deployed at the base, `waterCargo[]` lists them (with `vehicleId`, `canManage`, `queued`, `autoRefillEnabled`, `stalled`), or `waterCargoError` says why they could not be read | `baseId` |
+| POST | `/api/bases/{baseId}/water-cargo/{vehicleId}` | Refill a vehicle water container deployed at the base, cancel its queued refill, or change its auto-refill. A refill is written at once when the vehicle's map is safely stopped and queued otherwise. Refused while the base or vehicle has a delete queued, except for `cancel` and turning auto-refill off. Needs `vehicles:mutate` | `operation` (`refill`, `cancel` or `auto-refill`), `enabled` (boolean, for `auto-refill`) |
 | POST | `/api/bases/{baseId}/refill-water` | Refill eligible built water storage, queued if the map is busy. Skips holograms, refineries and unknown holders. Leaves blood unchanged | `baseId` |
 | GET | `/api/bases/pending-water-refills` | List queued water refills, grouped by restart target | None |
 | DELETE | `/api/bases/{baseId}/queued-water-refill` | Cancel a base's queued water refill | `baseId` |
@@ -1029,7 +1033,8 @@ See [blueprints.md](blueprints.md) for the full import/export design.
 | GET | `/api/map/status` | Get structured status of all maps | `raw?` (`0` omits legacy command output) |
 | GET | `/api/maps/mode` | Get map mode (static/dynamic) | `map?` (query param) |
 | POST | `/api/maps/mode` | Set map mode | `map`, `mode` (`dynamic`\|`always-on`\|`overmap-active`\|`disabled`), `confirmation: "SET MAP MODE"` |
-| POST | `/api/maps/settings` | Save map settings | `map`, `partitionId?`, `mode?` (as `/api/maps/mode`; used when `modeChanged`), `memory?` (e.g. `12G`; used when `memoryChanged`), `modeChanged?`, `memoryChanged?` (at least one must be true, else 400), `confirmation: "SAVE MAP SETTINGS"`. For `PolarCap_1`, sending `memoryChanged` with `partitionId` returns 400 (`Set Memory per World on Polar Sink to update all its worlds.`) |
+| POST | `/api/maps/settings` | Save map settings | `map`, `partitionId?`, `mode?` (as `/api/maps/mode`; used when `modeChanged`), `memory?` (e.g. `12G`; used when `memoryChanged`), `modeChanged?`, `memoryChanged?`, `idleSeconds?` (idle unload delay for the map: 30-3600, or `null` for the server default; 400 with `partitionId`), `confirmation: "SAVE MAP SETTINGS"`. 400 unless `modeChanged` or `memoryChanged` is true or `idleSeconds` is sent. For `PolarCap_1`, sending `memoryChanged` with `partitionId` returns 400 (`Set Memory per World on Polar Sink to update all its worlds.`) |
+| GET | `/api/maps/idle` | Idle unload timers: `defaultSeconds`, per-map `overrides`, running `countdowns[]` (`map`, `partitionId`, `deadline`, `observedAt`) and `now`, all times in Unix seconds | None |
 | GET | `/api/maps/runtime-settings` | Get runtime configuration | None |
 | POST | `/api/maps/runtime-settings` | Save runtime configuration. 400 unless `hostMemoryProtectionEnabled` is a boolean | `alwaysOnStartupParallelism`, `hostMemoryProtectionEnabled` (required boolean), `hostMemoryReserveGiB?` (whole GB below physical RAM; `null` or empty for Automatic) |
 | POST | `/api/maps/reconcile` | Reconcile map state | `confirmation: "RECONCILE MAPS"` |
@@ -1299,12 +1304,16 @@ For the reason behind a `500`, read the Console log: one line starting `Refining
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
+| GET | `/api/server-activity` | One [Server Activity](server-activity.md) view. Owner and admin browser sessions only, never an API key. Needs `admin:activity:read` | `view?` (`transfers` default, `economy`, `sessions`, `receipt`, `cheat-flags` or `characters`) and per-view filters; see [Routes](server-activity.md#routes) |
+| POST | `/api/server-activity/alerts` | Set the wallet alert threshold. Requires an owner or admin browser session with both `admin:activity:read` and `admin:activity:configure`. | `{"threshold": "1000000"}`. Send a string of 1–13 decimal digits from `"0"` (off) to `"1000000000000"`. |
 | GET | `/api/admin/history` | Get admin command history | None |
 | POST | `/api/admin/history/clear` | Clear admin history | `scope?` ("all" or "admin-tools") |
 | GET | `/api/admin/character-transfer-settings` | Get character transfer settings | None |
 | POST | `/api/admin/character-transfer-settings` | Save/restore character transfer settings | `settings?` or `restoreDefaults: true` |
 | GET | `/api/admin/message-of-the-day` | Get MOTD settings | None |
 | POST | `/api/admin/message-of-the-day` | Save/restore MOTD | `settings?` or `restoreDefaults: true` |
+| GET | `/api/admin/player-login-messages` | Private messages waiting for a player's next login, and recently finished ones: `{ messages }`. Needs `admin:player-login-messages:read` | None |
+| POST | `/api/admin/player-login-messages` | Queue or cancel a private message. Needs `admin:player-login-messages:write`. The response lists the whole queue only for a caller that may read it, otherwise just the affected messages | `action: "queue"` with `playerIds[]` (1-100 actor ids) or `playerId`, and `message` (1-500 printable characters); or `action: "cancel"` with `id` |
 | GET | `/api/admin/player-announcements` | Get announcement settings | None |
 | POST | `/api/admin/player-announcements` | Save/restore announcements | `settings?` or `restoreDefaults: true` |
 
@@ -1340,7 +1349,7 @@ Character transfer settings are persisted and applied through Director's live se
 
 Automatic scans return skipped-player results without adding routine skips to grant history. When history reaches 8 MiB, background maintenance compacts it to the latest 500 non-skip records within a 4 MiB budget. Existing oversized files are streamed rather than loaded into memory in full. Older display records are removed, not rotated into additional archives.
 
-Successful and partially delivered grants are preserved as compact eligibility receipts independently of display history. These receipts and first-online claims are included in self-update backups; history cleanup does not reset eligibility or authorize duplicate rewards.
+Successful and partially delivered grants are preserved as compact eligibility receipts independently of display history. These receipts and first-online claims are included in self-update backups; automatic history cleanup does not reset eligibility or authorize duplicate rewards. Clearing the history by hand can: it forgets grants that have not been compacted into receipts yet. See [Grant history](care-package.md#grant-history).
 
 The Console checks backpack slots and volume before sending each Care Package item to the game. It reserves space for earlier commands until matching quantity increases appear in the backpack. Database items keep their transaction checks and account for pending commands. The live check is best effort. The game may have newer inventory data, and simultaneous changes to the same item can be indistinguishable from delivery. If the backpack cannot be read, live commands can still proceed.
 
@@ -1374,7 +1383,7 @@ claims. Scripts supplying an unknown ID and a separate actor ID now get a refusa
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/addons/community` | Get community addon catalog | None |
+| GET | `/api/addons/community` | Get community addon catalog | `refresh?` (`1` skips the cached catalog) |
 | GET | `/api/addons/installed` | Get installed addons | None |
 | POST | `/api/addons/community/install` | Install community addon | `id`, `approvedPermissions[]` |
 | POST | `/api/addons/community/update` | Update community addon | `id`, `approvedPermissions[]` |
@@ -1453,7 +1462,7 @@ Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword` |
+| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled. Ends every browser session | `currentPassword`, `newPassword`, `revokeAllKeys?` (`true` also revokes every API key) |
 | POST | `/api/settings/web-port` | Change web console port | `port` (number 1-65535) |
 | POST | `/api/settings` | Write config | Config object |
 | GET | `/api/settings` | Get setup state | None |
@@ -1501,7 +1510,7 @@ Per-tier Allow/Deny documents for the action catalog. Architecture and evaluatio
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/settings/iam/policies` | Active policy store, plus `actions`: the full sorted catalog of valid action names | None |
-| PUT | `/api/settings/iam/policy` | Validate and atomically save the complete policy store | Policy store object (every tier) |
+| PUT | `/api/settings/iam/policy` | Validate and atomically save the complete policy store. It replaces the stored one, so a tier left out has no policy and is refused everything | Policy store object |
 | POST | `/api/settings/iam/policy/test` | Evaluate one action for one tier without changing policy | `action`, `tier` |
 
 `PUT` refuses two kinds of bad action name, each with its own `400` payload:
@@ -1621,8 +1630,8 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 ## Implementation Details
 
 ### Rate Limiting
-- Most mutation endpoints are rate-limited per user session and IP address
-- Limits are typically 20 requests/minute per session+IP combination
+- Most mutation endpoints are rate-limited per operation, user session and IP address
+- The limit is 20 requests/minute for each operation, plus 200 requests/minute across all rate-limited mutations
 - Exceeding limits returns `429 Too Many Requests`
 
 ### Confirmation Phrases
@@ -1677,7 +1686,7 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 ### Authentication
 - All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state` require:
   - Session cookie: `asc_session`
-  - CSRF token header: `x-csrf-token`
+  - CSRF token header: `x-csrf-token` (not for `GET`, `HEAD` or `OPTIONS`)
 - Obtain CSRF token from `GET /api/auth/state`
 - A scoped API key (`Authorization: Bearer dak_...`) replaces the cookie and CSRF token; see [api-keys.md](api-keys.md).
 - Exceptions: the Discord adapter (`/api/integrations/discord/*`, its own bearer token), the public i18n reads (`GET /api/i18n/languages` and `/translations`), and the signed peer-mesh i18n routes (`/api/i18n/mesh/*`).

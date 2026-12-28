@@ -46,7 +46,7 @@ new contents. Deleted files and symlinks are not copied into the scan directory.
 
 - A new or changed Dockerfile with no `USER` instruction fails the job (trivy rule DS-0002) unless it is covered
   by `.trivyignore-fs.yaml`.
-- The 15 Dockerfiles that currently have no `USER` (`orchestrator/`, the thirteen
+- The 18 Dockerfiles that currently have no `USER` (`orchestrator/`, the sixteen
   `patches/experimental-tanks/*/` overlays and `runtime/realtime-agent/`), plus one `apt-get` without `--no-install-recommends` in the
   orchestrator image, are accepted in `.trivyignore-fs.yaml` until 2027-01-07 and must be re-triaged by then.
 

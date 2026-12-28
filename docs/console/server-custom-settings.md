@@ -9,9 +9,9 @@ runtime/game/<server>/Saved/Config/LinuxServer/ServerCustomSettings.ini
 ```
 
 The game writes these files separately for each running map server. To change
-one manually, stop the Battlegroup first, edit the file through the Console's
-File Browser, set `DifficultyLevel=Custom`, save, and then start the
-Battlegroup. Editing a running server's copy is unsafe because the game can
+one manually, stop the Battlegroup first, edit the file on the host, set
+`DifficultyLevel=Custom`, save, and then start the Battlegroup. The Console has
+no raw editor for this file. Editing a running server's copy is unsafe because the game can
 overwrite it while shutting down.
 
 The Console's **Maps → Modifiers → Interactive Modifiers → Gameplay Modifiers**

@@ -42,7 +42,7 @@ denied to every key regardless of what its stored record says, which is what kee
 management a browser-session operation. `updates:*` and `addons:*` are write-denied rather than
 denied outright, so a key can poll for updates and list addons but never install either. See [console/api-keys.md](console/api-keys.md).
 
-Session tier and identity are held in the server-side session store, not in the browser cookie. The store is persisted to `runtime/generated/sessions.json` with a MAC derived from the login password and session secret, so sessions survive a Console restart until they expire (12 hours) and are discarded if the password or secret changes or an entry fails verification.
+Session tier and identity are held in the server-side session store, not in the browser cookie. The store is persisted to `runtime/generated/sessions.json` with a MAC derived from the login password and session secret, so sessions survive a Console restart until they expire (12 hours after the last request) and are discarded if the password or secret changes or an entry fails verification.
 
 ## Policies
 
@@ -63,6 +63,11 @@ Policy documents use this shape:
 ```
 
 `Action` may be one string or an array. Exact actions, namespace wildcards such as `players:*`, and `*` are supported. Explicit Deny statements override Allow statements for every tier, including owner.
+
+Two rules apply on top of the policy documents:
+
+- `backups:import`, `backups:restore`, `backups:import-system` and `backups:restore-system` need an owner browser session. No policy can grant them to another tier, and no API key can use them.
+- `backups:download-database` also needs `backups:read`. For any tier but owner it must be named exactly; `backups:*` or `*` does not grant it.
 
 ### Every action must exist
 
@@ -92,19 +97,19 @@ Updates that remove the owner's `settings:write` access are rejected so the loca
 
 ## The split namespaces
 
-`players:mutate` was one action covering all 41 mutating method+path pairs under `/api/players/` — kick, ban, wipe a character's progression, delete items from their inventory, mint currency, hand out max-level specializations. It is split by consequence:
+`players:mutate` was one action covering 41 mutating method+path pairs under `/api/players/` — kick, ban, wipe a character's progression, delete items from their inventory, mint currency, hand out max-level specializations. It is split by consequence:
 
 | Action | Covers |
 |---|---|
 | `players:moderate` | kick, ban, unban |
 | `players:configure-list` | change the inactive-player visibility threshold |
 | `players:teleport` | teleport |
-| `players:give-item` | give-item(s), give-item-id, augment-item, spawn-vehicle |
+| `players:give-item` | give-item(s), give-item-id, augment-item, spawn-vehicle, Welcome Back recovery (which also needs `players:repair`) |
 | `players:grant` | currency, XP, intel, faction reputation, faction, skill points/module, building & customization & recipe & research unlocks, specialization XP/grant-max/keystones, journey & tutorial completion |
 | `players:reset` | reset-progression, clean-inventory, journey/tutorials/specializations/keystones resets |
 | `players:delete-item` | delete one inventory row |
 | `players:edit-item` | edit one inventory row in place |
-| `players:repair` | gear, faction reputation, landsraad quests, login queue, vehicle decay, refuel, refill water |
+| `players:repair` | gear, items, faction reputation, third ability slot, landsraad quests, login queue, vehicle decay, refuel, refill water |
 | `players:recover` | character recovery |
 
 **`players:mutate` is no longer in the catalog, but it still means what it meant.** See [Upgrading a policy that names a removed action](#upgrading-a-policy-that-names-a-removed-action) below. Shipped defaults are unchanged — `owner` (`*`) and `admin` (`players:*`) still reach everything, and `moderator`/`player`/`observer` are untouched.
@@ -128,7 +133,7 @@ Add and remove stay one action deliberately: two directions of the same roster k
 | `bases:bulk-delete-items` | delete several selected stacks, or clear a container |
 | `bases:add-item` | create a new stored item |
 | `bases:give-item` | give-item, give-items |
-| `bases:fill-item` | fill an existing stack to its cap |
+| `bases:fill-item` | add new stacks of an item, up to a quantity or until the container is full |
 | `bases:write-config` | the auto-refill thresholds and scan intervals |
 | `bases:export-backup` | download a base backup file: an existing backup, or a live base as a backup |
 | `bases:import-backup` | import a base backup file as a new backup for a player |
@@ -138,6 +143,17 @@ Add and remove stay one action deliberately: two directions of the same roster k
 `bases:write-config` is the consent case rather than the blast-radius one: every other action here acts on one base and is reversible on that base, whereas the thresholds and intervals govern the automation for *every* enrolled base at once. An operator granted `bases:mutate` agreed to enroll bases, not to retune the policy behind all of them. It follows the per-feature settings convention (`exchange:write-config`, `maps:write-config`). Shipped defaults are unchanged: `owner` (`*`) and `admin` (`bases:*`) reach it, and `moderator`/`player`/`observer` keep `bases:read` only, so they can read the settings but not save them.
 
 `bases:import-backup` is a consent action: import creates a whole base (actors, pieces, stored items) for a player, so no `bases:read` or `bases:mutate` grant is read as consent to it; owner (`*`) and admin (`bases:*`) reach it, moderator/player/observer do not. `bases:edit-backup` is split out on the same grounds: reassigning hands a player a whole base. `bases:export-backup` is too: the file carries every item stored in the base and imports as a whole base on any server, so a `bases:read` grant is not consent to it. Listing base backups and the blueprint download stay under `bases:read`.
+
+Vehicles follow the same pattern:
+
+| Action | Covers |
+|---|---|
+| `vehicles:mutate` | roster save, transfer to custodian, water cargo refills, cancel a queued delete |
+| `vehicles:delete` | permanently delete a vehicle |
+| `vehicles:stored-delete` | delete a vehicle that is Stored for Recovery (also needs `vehicles:delete`) |
+| `vehicles:augment` | edit an installed power supply's augments |
+| `vehicles:delete-item` | delete one cargo stack, or part of it |
+| `vehicles:bulk-delete-items` | delete several selected cargo stacks, or all of them |
 
 `blueprints:mutate` and `addons:mutate` were split on the same grounds.
 

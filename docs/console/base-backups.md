@@ -5,8 +5,9 @@
 The game has its own base-backup tool: a player can "pick up" a placed base,
 which unclaims it so it can later be redeployed elsewhere. This is entirely
 separate from the console's [Base deletion](base-deletion.md) feature and from
-the Backups page's database backups — it is a game mechanic the console only
-needs to *recognize*, not one it drives.
+the Backups page's database backups. The console does not pick up or redeploy
+bases itself, but it can export, import, edit and delete the backups the tool
+creates.
 
 ## What picking up a base actually does in the database
 

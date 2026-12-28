@@ -132,9 +132,17 @@ Exports a blueprint as downloadable JSON file.
     }
   ],
   "placeables": [...],
-  "pentashields": [...]
+  "pentashields": [...],
+  "designer": {
+    "coordinateConvention": "game-v1",
+    "placeableRotationConvention": "native-yaw-y"
+  }
 }
 ```
+
+Keep the `designer` block when editing a file by hand. Without
+`placeableRotationConvention`, import treats placeable rotations as an older
+format and converts them.
 
 ### POST /api/blueprints/export
 
@@ -295,8 +303,7 @@ if `importFiles.length > availableSlots`. This is all-or-nothing — no partial 
 
 ### Volume
 
-Volume checking is deferred. The `dune.items` table stores `volume_override` (usually NULL),
-and item template volumes are in game binaries, not accessible from the admin API.
+Import does not check volume, only free slots.
 A solido item (`BuildingBlueprint_CopyDevice`) has negligible volume (~0.1-1.0),
 so volume is rarely a bottleneck vs. slot count (40 default).
 
@@ -439,8 +446,7 @@ Covers A01-A10 static analysis checks for the blueprint API surface.
 
 ### Volume Validation
 
-Cannot validate inventory volume limits without item template data
-(deferred to future branch that scrapes game data tables).
+Import does not validate inventory volume limits. The item catalog carries volumes, so a check is possible.
 
 ## Deployment
 

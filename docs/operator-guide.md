@@ -44,7 +44,9 @@ table.
 port, database pool and timeouts, retention, update and refill tuning) are
 documented, grouped by feature, in the commented
 [`.env.example`](../.env.example); feature-specific variables are documented
-in their own sections. The installer also honours
+in their own sections. [`docs/runtime/ENVIRONMENT.md`](runtime/ENVIRONMENT.md)
+explains when a change applies and which settings do not reach the Console. The
+installer also honours
 `ADMIN_BIND_PORT=<port>` to choose the Web UI port at install time, and the
 port can later be changed from Settings → Web Console Port.
 
@@ -106,7 +108,8 @@ issue if you get stuck on one of those.
 | Panel | What it's for | Further reading |
 |---|---|---|
 | Home | Battlegroup Status & Actions, Feature Highlights, Readiness & Health rows, Host Performance | §2.1 below |
-| Server Control | Tabs: Manage (start/stop/restart the Battlegroup and individual services, Redeploy, Server Settings, Change Funcom Token), Health (readiness timeline, port checklist), Doctor Diagnostics (diagnostics, storage cleanup, opt-in weekly Docker cleanup) and Restart History | §2.1 below, [`docs/console/restart-queue.md`](console/restart-queue.md), [`docs/console/docker-storage-cleanup.md`](console/docker-storage-cleanup.md) |
+| Server Control | Tabs: Manage (start/stop/restart the Battlegroup and individual services, Redeploy, Server Settings, Change Funcom Token), Health (readiness timeline, port checklist), Doctor Diagnostics (diagnostics, storage cleanup, opt-in weekly Docker cleanup), Private Network (let friends join over Tailscale without port forwarding) and Restart History | §2.1 below, [`docs/console/private-network.md`](console/private-network.md), [`docs/console/restart-queue.md`](console/restart-queue.md), [`docs/console/docker-storage-cleanup.md`](console/docker-storage-cleanup.md) |
+| Server Activity | Tabs: Transfers, Economy, Sessions and Cheat Flags. Shown only to owner and admin sessions | [`docs/console/server-activity.md`](console/server-activity.md) |
 | Backups | Tabs: Funcom Backups (database), System Backups (encrypted) and Server Transfer Import (players and bases from a CubeCoders AMP server); base backups live in the Bases panel | §4 below, [`docs/console/database-backups.md`](console/database-backups.md), [`docs/console/server-transfer.md`](console/server-transfer.md) |
 | Database | Database Status appears above the tabs. Tabs: Tables (row preview), Access (database password and SSH tunnel for DBeaver), Column Search and SQL Console | — |
 | Updates | Game updates, Console (Dune Docker) updates, automatic-update configuration; a **QA Tester Login** button in the page title is for project testers and is not needed for normal operation | §5 below |
@@ -114,15 +117,15 @@ issue if you get stuck on one of those.
 | Chat | Opt-in Map, Guild and Proximity chat history; private whispers are never collected | [`docs/runtime/CHAT-HISTORY-RESEARCH.md`](runtime/CHAT-HISTORY-RESEARCH.md) |
 | Settings | Public listing profile and directory claim, Server Startup, Web Console Port, Login Password, Encrypted API Access, Webhooks (Notifications tab), API Keys, Experimental Features (Regis Tanks) | §7 below, [`docs/console/encrypted-api.md`](console/encrypted-api.md), [`docs/integrations/webhooks/README.md`](integrations/webhooks/README.md), [`docs/console/api-keys.md`](console/api-keys.md) |
 | Maps | Overview tab (run modes, status, players and memory per map) and Modifiers tab (gameplay settings for Global, a map or a partition) | §2.3 below, [`docs/console/server-custom-settings.md`](console/server-custom-settings.md) |
-| Players | Player management, kick/ban, inventory actions. A player's Bases and Vehicles tabs list owned items by default; the Permission dropdown (Owner / Co-owner / All levels) widens or narrows them | [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) (Players section) |
+| Players | Player management, kick/ban, inventory actions. A player's Bases and Vehicles tabs list owned items by default; the Permission dropdown (Owner / Co-owner / All levels) widens or narrows them | [`docs/console/players.md`](console/players.md), [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) (Players section) |
 | Guilds | Guild list, members, promote/demote and delete | [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) |
 | Bases | Power, Water, Inventory, Sub-Fief Permissions, Base Permissions and Land Claim tabs (expand a base row) | [`docs/console/base-inventory.md`](console/base-inventory.md), [`docs/console/base-permissions.md`](console/base-permissions.md), [`docs/console/base-child-permissions.md`](console/base-child-permissions.md), [`docs/console/base-deletion.md`](console/base-deletion.md) |
 | Vehicles | Vehicle list, permissions, storage and deletion | [`docs/console/vehicle-permissions.md`](console/vehicle-permissions.md), [`docs/console/vehicle-storage.md`](console/vehicle-storage.md), [`docs/console/vehicle-deletion.md`](console/vehicle-deletion.md) |
-| Exchange | CHOAM market listings (All / Player / Bot), transactions, Bot Items, and the Market Bot (NPC market seeding and buyback) | [`docs/console/exchange.md`](console/exchange.md) |
+| Exchange | CHOAM market listings (All / Player / Bot), transactions, Bot Items, the Market Bot (NPC market seeding and buyback) and Instant Buyback | [`docs/console/exchange.md`](console/exchange.md) |
 | Live Map | Real-time map/player activity view | [`docs/console/live-map.md`](console/live-map.md), [Realtime Data API](console/API-REFERENCE.md#realtime-data) |
 | Landsraad | The in-game faction/political system | — |
-| Admin Tools | GM/admin toolbox: item grants, XP/skill grants, teleport, broadcasts, scheduled map messages, scheduled restarts | [`docs/console/restart-queue.md`](console/restart-queue.md) |
-| Care Package | Scheduled/manual player reward grants | — |
+| Admin Tools | Tabs: Live Tools (Hydrate All, Kick All, private messages, broadcasts, map chat, scheduled map messages, announcements), Restart Schedule (daily restart, Restart Queue, public IP change, shutdown protection), Character Transfer and Command History. Item, XP and skill grants and teleport are on the Players page | [`docs/console/restart-queue.md`](console/restart-queue.md) |
+| Care Package | Scheduled/manual player reward grants | [`docs/console/care-package.md`](console/care-package.md) |
 | Addons | Browse, install, enable, update and remove Community Addons | §6 below |
 | Language (header globe button) | Console language picker and translation-correction form | §2.2 below |
 
@@ -151,8 +154,8 @@ update or setup task is running waits for it. See
 restarts with their time, type (Battlegroup, Map or Service), target, source
 (for example Console, Scheduled, Game Update or Automatic), reason, duration and result (Succeeded or
 Failed), and can be filtered by type. Records are kept in
-`runtime/generated/restart-history.jsonl`, trimmed to the most recent 500
-entries once the file passes 2 MB.
+`runtime/generated/restart-history.jsonl`, which keeps the most recent 5000
+entries.
 
 **Stalled game-server recovery.** The Autoscaler watches the Director's view of
 server capacity. If maps stop reporting usable capacity, it first republishes
@@ -394,7 +397,7 @@ the Web UI's Updates panel — do not confuse them:
   counted from the end of each run (default: every 60 minutes,
   configurable via the first argument to `auto enable`). A successful Web
   Console check is cached for 30 minutes and survives Console restarts;
-  **Refresh Game Check** always requests a live result. Read-only checks use
+  **Check for Updates** and **Check Game Only** always request a live result. Read-only checks use
   two short, bounded Steam attempts by default, while actual installations
   retain the longer content-host retry policy needed for downloads.
   `dune update install-assets` is the same download without any database
@@ -521,7 +524,7 @@ doc set still exists under the "Discord" name — use the right one:
   bookkeeping and the opt-in `/broadcast`, which stays disabled on the stock
   `docker-compose.web.yml`), bearer-token protected, and role-gated. Start with
   [`docs/integrations/discord-integration/README.md`](integrations/discord-integration/README.md);
-  the guided, screenshot-illustrated walkthrough is
+  the guided walkthrough is
   [`docs/integrations/discord-integration/admin-guide.md`](integrations/discord-integration/admin-guide.md);
   common problems are in
   [`docs/integrations/discord-integration/troubleshooting.md`](integrations/discord-integration/troubleshooting.md)
@@ -637,4 +640,5 @@ evidence needed to distinguish native game pauses from stack activity.
 ## Related documents
 
 - [`docs/architecture/SYSTEM-OVERVIEW.md`](architecture/SYSTEM-OVERVIEW.md) — engineering architecture reference.
+- [`docs/runtime/CLI.md`](runtime/CLI.md) — host command (`dune`) reference.
 - [`docs/README.md`](README.md) — full documentation index.

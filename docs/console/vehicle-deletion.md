@@ -154,7 +154,8 @@ Deletes go through the phrase-gated, rate-limited `directDbMutation` helper
 `vehicles:delete` (`console/api/src/actions.js`) — deliberately separate from
 `vehicles:mutate`, the shared bucket the other vehicle mutations (roster
 save via `PUT .../permissions`, custodian transfer via
-`POST .../system-custodian`, cancelling a queued delete) fall into. Refuel and
+`POST .../system-custodian`, water cargo refills, cancelling a queued delete) fall
+into. Refuel and
 decay repair are player routes under `players:repair`. Those are all
 reversible; this one isn't, so a custom policy can grant routine vehicle
 management without also granting the ability to permanently delete one.
@@ -241,7 +242,8 @@ backup **before** any delete SQL runs, exactly as base deletion does (see
 `vehicle-delete`. If the backup fails, the delete is never attempted — for a
 queued flush pass, the entire pass aborts and every entry stays queued,
 retried (backup included) on the next tick. One backup covers an entire flush
-pass, not one per vehicle.
+pass, not one per vehicle. The newest 10 are kept
+(`DUNE_VEHICLE_DELETE_BACKUP_KEEP`).
 
 ## Transaction atomicity
 

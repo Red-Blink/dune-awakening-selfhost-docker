@@ -1,5 +1,7 @@
 # Market Bot seed plan: what it leaves out, and why
 
+**Status:** Current | **Last Updated:** December 2026
+
 The bundled seed plan (`runtime/data/market-seed-plan.json`) is generated, not hand-written, and it lists
 only some of the items in the catalog (`runtime/data/admin-items.json`). Until issue #440 nothing recorded
 which items were left out or why, so a game build could add items that never reached the Exchange without

@@ -83,17 +83,22 @@ by nature, so it gets its own.
 - [base-child-permissions.md](console/base-child-permissions.md) — Current. The Base Permissions tab: the per-piece access-level scale (Public/Guild/Associate/Co-Owner/Owner), why Associate is "Sub-Fief," setting individual pieces to a specific level, and the pending-permission queue for a live map.
 - [vehicle-permissions.md](console/vehicle-permissions.md) — Current. Editing vehicle ownership and sharing: the same roster engine as base permissions, including the Transfer to Custodian action.
 - [base-inventory.md](console/base-inventory.md) — Current. The base Inventory tab: which placeables count as storage, the two inventories every refinery carries, per-slot container contents, and the Give/Fill/Delete container actions (none of which require a stopped map).
-- [vehicle-storage.md](console/vehicle-storage.md) — Current. The Vehicles → Components View Contents overlay: which module counts as storage, why a vehicle's cargo hangs off its actor id rather than the (empty) `vehicle_module_id` link, and why the view is read-only.
+- [vehicle-storage.md](console/vehicle-storage.md) — Current. The Vehicles → Components View Contents overlay: which module counts as storage, why a vehicle's cargo hangs off its actor id rather than the (empty) `vehicle_module_id` link, how cargo is deleted, water cargo refills and power supply augments.
 - [base-deletion.md](console/base-deletion.md) — Current. Permanently deleting a base: what "the base" means for enumeration, the pending-delete queue for a live map, the mandatory pre-delete safety backup, and why a pending delete freezes every other mutation on that base.
 - [vehicle-deletion.md](console/vehicle-deletion.md) — Current. Permanently deleting a vehicle: the FK cascade closure verified against a real schema dump, its own parallel pending-delete queue, the vehicle-specific `dune.actors.state` guard bases have no equivalent of, where a stored vehicle's owner is recorded, and the separately-permissioned delete for a vehicle that is Stored for Recovery.
 - [base-backups.md](console/base-backups.md) — Current. What the game's own "pick up base" tool actually does in the database, why the Bases panel excludes a picked-up base, the Coriolis compatibility patch that preserves saved Deep Desert base actors, and how to export and import base backups between servers and players.
 - [database-backups.md](console/database-backups.md) — Current. Safe database restore behavior when the backup and current deployment use different Battlegroup IDs, and encrypted system backups that carry configuration and secrets to a new host, including scheduled system backups with a saved, write-only passphrase and automatic-only pruning.
 - [server-transfer.md](console/server-transfer.md) — Current. Server Transfer System: importing players and bases from a CubeCoders AMP Dune: Awakening server (FLS-id conflicts, item and progression merge, base overlap check and placement, dry run).
 - [players.md](console/players.md) — Current. The Players page and the per-character view: the Active Players, Deleted Characters, PvP and Dungeon Runs sub-views, the Player Summary, and each of the thirteen tabs with its actions, whether each needs the player online or offline, and the permission and route behind it, plus what is API-only (Landsraad standing, Frostbite stacks, keystone names).
+- [care-package.md](console/care-package.md) — Current. The Care Package page: what a package holds, who is eligible, automatic and manual grants, backpack checks and retries, plus Welcome Back recovery on the Players page.
+- [server-activity.md](console/server-activity.md) — Current. The Server Activity page: transfer receipts, wallet alerts, sessions and the game's cheat log, what is recorded and when, how to read a flag, and who can see it.
+- [private-network.md](console/private-network.md) — Current. Server Control → Private Network: letting friends join over Tailscale instead of port forwarding.
 - [deleted-characters.md](console/deleted-characters.md) — Current. Find characters deleted from the server that still hold bases or vehicles.
 - [docker-storage-cleanup.md](console/docker-storage-cleanup.md) — Current. Removing unused Docker images and build cache from Server Control → Doctor Diagnostics: the manual Clean Images and Clean Build Cache actions, the opt-in weekly schedule, what stays protected, and the routes and permissions.
 - [restart-queue.md](console/restart-queue.md) — Current. The Restart Queue toggle: player-aware countdowns with in-game warnings, the two broadcast variants, concurrency rules, crash recovery, the "Restart later" deferred-restart option, and the join-lock limitation.
-- [exchange.md](console/exchange.md) — Current. The read-only Market Board: aggregated-by-item CHOAM exchange listings, seller resolution, how bot listings are identified, the bot/blacklist filter config, the Market Bot seed/buyback engine, and the Bot items tab's per-item catalog overrides.
+- [exchange.md](console/exchange.md) — Current. The read-only Market Board: aggregated-by-item CHOAM exchange listings, seller resolution, how bot listings are identified, the bot/blacklist filter config, the Market Bot seed/buyback engine, Instant Buyback, and the Bot items tab's per-item catalog overrides.
+- [market-seed-coverage.md](console/market-seed-coverage.md) — Current. Which catalog items the bundled Market Bot seed plan leaves out, and why.
+- [refining-recipes.md](console/refining-recipes.md) — Current. The item tier and refinery recipe data files behind the Console API.
 - [player-portal.md](console/player-portal.md) — Current. The Player Portal upload to DuneDocker.app: the per-snapshot and per-request limits the hosted portal advertises (and the legacy limits without them), what happens to a snapshot that cannot fit, the `player_portal.*` log lines with what to do about each, and the retry schedule.
 - [encrypted-api.md](console/encrypted-api.md) — Optional. The encrypted front door for the Console API: HTTPS with its own long-lived key that clients pin, the API-only door (`GET /api/*` with an API key, no web UI, no cookies), the fingerprint shown by the installer, Settings and `dune encrypted-api`, and how to compare it.
 - [console-iam.md](console-iam.md) — Current. The Console's IAM layer: how every authenticated route maps to one action, the tiers and policy overrides, and the split namespaces.
@@ -106,6 +111,7 @@ by nature, so it gets its own.
 
 ## Runtime (`runtime/`)
 
+- [CLI.md](runtime/CLI.md) — Current. The host `dune` command: what each subcommand does, its defaults, and whether it interrupts players.
 - [ENVIRONMENT.md](runtime/ENVIRONMENT.md) — Current. Which part of the stack reads each `.env` setting, when a change applies, and which settings the standard Compose deployment does not pass to the Console.
 - [CONTAINER-HARDENING.md](runtime/CONTAINER-HARDENING.md) — Historical record. Summary of the container hardening change as merged.
 - [E2E-METRICS-TESTING.md](runtime/E2E-METRICS-TESTING.md) — Current. End-to-end validation procedure for the metrics stack (`runtime/metrics`).
@@ -138,19 +144,19 @@ Two overlapping doc sets — start with whichever matches your role:
 
 ## Webhook Notifications
 
-- [webhooks/README.md](integrations/webhooks/README.md) — Current, **operator-facing**. Discord or generic HTTPS webhooks for server restarts (manual and automatic) and available game and Console updates: setup, message format, security, API. German: [README_de.md](integrations/webhooks/README_de.md).
+- [webhooks/README.md](integrations/webhooks/README.md) — Current, **operator-facing**. Discord or generic HTTPS webhooks for server restarts (manual and automatic), map starts and stops, and available game and Console updates: setup, message format, security, API. German: [README_de.md](integrations/webhooks/README_de.md).
 
 ## Security
 
 - [age-secrets.md](security/age-secrets.md) — Current. Optional age encryption at rest for the server-login secrets, and how to migrate to it.
 - [ci-security-checks.md](security/ci-security-checks.md) — Current. What the `security-checks` CI gate scans and how accepted findings are recorded.
 
-The four docs below describe controls that are still in force; they are marked
-historical because they read as point-in-time PR records, not because the
-control itself is stale.
+The four docs below are point-in-time PR records. The controls in all but
+`generated-command-auth-token.md` are still in force; that one was reverted, and
+its header says what happens now.
 
 - [addon-provenance.md](security/addon-provenance.md) — Historical record. Community addon discovery and code-signing threat model.
-- [generated-command-auth-token.md](security/generated-command-auth-token.md) — Historical record. Command auth token generation hardening.
+- [generated-command-auth-token.md](security/generated-command-auth-token.md) — Historical record. Command auth token generation hardening, since reverted.
 - [login-rate-limit-defense.md](security/login-rate-limit-defense.md) — Historical record. Login rate limiting defense.
 - [pre-augmented-gear-grant.md](security/pre-augmented-gear-grant.md) — Historical record. Security review of the pre-augmented gear grant path — see [PRE-AUGMENTED-GEAR.md](console/PRE-AUGMENTED-GEAR.md) for current reference.
 
@@ -182,6 +188,6 @@ current doc for anything still accurate today.
 
 ## Other
 
-- [Release Notes](../RELEASE_NOTES.md) — Current. Notes for the latest release.
+- [Release Notes](../RELEASE_NOTES.md) — Historical record. Notes for v1.4.60; later releases are on [GitHub Releases](https://github.com/Red-Blink/dune-awakening-selfhost-docker/releases).
 - README editions — Current. [English](../README.md), [简体中文](readme/README_zh.md), [繁體中文](readme/README_zh-TW.md), [日本語](readme/README_ja.md), [한국어](readme/README_ko.md), [Türkçe](readme/README_tr.md), [Русский](readme/README_ru.md), [Tiếng Việt](readme/README_vi.md), [ไทย](readme/README_th.md), [Deutsch](readme/README_de.md), [Español](readme/README_es.md), [Français](readme/README_fr.md), [Українська](readme/README_uk.md), [Polski](readme/README_pl.md), [Português (Brasil)](readme/README_pt-BR.md), [العربية](readme/README_ar.md), [فارسی](readme/README_fa.md), [Bahasa Indonesia](readme/README_id.md), [Italiano](readme/README_it.md), [Ελληνικά](readme/README_el.md), [മലയാളം](readme/README_ml.md), [Roman Urdu](readme/README_ur-Latn.md), [Română](readme/README_ro.md): project overview, features, requirements, and installation.
 - [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: the first-run setup wizard, Web UI feature tour (including Chat, Webhooks and the Maps Overview and Modifiers tabs), readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.

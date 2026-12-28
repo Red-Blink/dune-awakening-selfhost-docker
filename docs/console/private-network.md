@@ -1,5 +1,7 @@
 # Play with friends using Tailscale
 
+**Status:** Current | **Last Updated:** December 2026
+
 Use **Server Control → Private Network** when friends outside your home need to join your server. Each player needs Tailscale on their gaming device. The machine that runs Dune needs its own connection, too.
 
 If you run Dune inside an Ubuntu VM on Windows, open the Console in your usual browser. The setup runs inside the VM. You can keep Windows connected to Tailscale while you do this.

@@ -8,7 +8,7 @@ immediately — it starts a countdown and sends in-game **Server Broadcast**
 warnings before the server goes down. When nobody is online, the restart runs at
 once with no countdown.
 
-The toggle lives in **Admin Tools → Schedule Server Restart**, between
+The toggle lives in **Admin Tools → Restart Schedule**, between
 **Daily Restart** and **Restart On Public IP Change**.
 
 ## What it gates
@@ -37,6 +37,8 @@ dialog also shows the battlegroup-wide count for context when it differs from th
 
 - **No real players online** → the restart runs **immediately**, with no
   countdown.
+- **Player count unavailable** (usually the database is down) → the restart also
+  runs immediately, with no countdown or warning.
 - **Players online** → a countdown starts (default **15 minutes**) and Server
   Broadcast warnings are sent at configurable checkpoints (default **15, 10, 5
   and 1 minutes** remaining). The restart runs at T-0. If everyone logs off
@@ -73,7 +75,7 @@ like any other deferred save.
 
 ## Enabling and configuring
 
-Open **Admin Tools → Schedule Server Restart** and turn on **Restart Queue**.
+Open **Admin Tools → Restart Schedule** and turn on **Restart Queue**.
 Settings persist to `runtime/generated/restart-queue.json`:
 
 | Field | Default | Meaning |

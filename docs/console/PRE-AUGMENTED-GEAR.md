@@ -1,6 +1,6 @@
 # Pre-Augmented Gear — API Reference
 
-**Status:** Implemented in main | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 ---
 

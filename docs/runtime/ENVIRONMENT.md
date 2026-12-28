@@ -74,6 +74,7 @@ is not forwarded.
 
 ## Related
 
+- [Command reference](CLI.md)
 - [Operator guide](../operator-guide.md)
 - [Multiple servers on one public IP](MULTI-SERVER-SINGLE-PUBLIC-IP.md), for ports
 - [Performance troubleshooting](PERFORMANCE-TROUBLESHOOTING.md)

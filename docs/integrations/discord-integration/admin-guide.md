@@ -34,8 +34,6 @@ bot with Discord so it can connect to your server.
 3. Name your bot (e.g., "Arrakis Control Plane" or "Dune Server Status")
 4. Click **Create**
 
-![New Application](https://cdn.discordapp.com/attachments/1207782128457228348/1524202981606690916/content.png?ex=6a4ee425&is=6a4d92a5&hm=3f9f844d477990536c3ae4f19abfd45a55a351ed965ea67128355c6ae301686e&width=600)
-
 ---
 
 ## Step 2: Create the Bot User
@@ -54,8 +52,6 @@ Under **Privileged Gateway Intents**, turn all three OFF:
 - Message Content Intent — **OFF**
 
 Your bot uses slash commands only — it doesn't need to read messages.
-
-![Bot Settings](https://cdn.discordapp.com/attachments/1207782128457228348/1524202981606690916/content.png?ex=6a4ee425&is=6a4d92a5&hm=3f9f844d477990536c3ae4f19abfd45a55a351ed965ea67128355c6ae301686e&width=600)
 
 ---
 
@@ -99,7 +95,8 @@ The bot uses Discord roles to control who can use which commands.
 
 | Role | Purpose | Who Gets It |
 |------|---------|-------------|
-| **Dune Observer** | Can use all read-only commands | Trusted members |
+| **Dune Observer** | Server status, readiness and services | Everyone who may check the server |
+| **Dune Moderator** | The above, plus population, maps, backups, player linking, inventory, storage and guild commands | Trusted members |
 | **Dune Admin** | Can use admin commands + diagnostics | Server admins |
 
 3. Assign roles to yourself and your trusted members.
@@ -189,14 +186,15 @@ Here's a complete template:
 
 ```bash
 # === Required ===
-DISCORD_BOT_TOKEN=PASTE_YOUR_BOT_TOKEN_HERE
+DISCORD_BOT_TOKEN=
 DISCORD_CLIENT_ID=PASTE_YOUR_APP_ID_HERE
 DUNE_CONSOLE_API_URL=http://your-console-host:8088
-DUNE_DISCORD_ADAPTER_TOKEN=PASTE_YOUR_ADAPTER_TOKEN_HERE
+DUNE_DISCORD_ADAPTER_TOKEN=
 
 # === Roles (use your actual role IDs from Step 5) ===
 DISCORD_RBAC_MODE=restricted
 DISCORD_OBSERVER_ROLE_IDS=PASTE_OBSERVER_ROLE_ID
+DISCORD_MODERATOR_ROLE_IDS=PASTE_MODERATOR_ROLE_ID
 DISCORD_ADMIN_ROLE_IDS=PASTE_ADMIN_ROLE_ID
 
 # === Guild (for instant command registration) ===
