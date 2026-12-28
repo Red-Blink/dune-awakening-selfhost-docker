@@ -106,6 +106,7 @@ by nature, so it gets its own.
 
 ## Runtime (`runtime/`)
 
+- [ENVIRONMENT.md](runtime/ENVIRONMENT.md) — Current. Which part of the stack reads each `.env` setting, when a change applies, and which settings the standard Compose deployment does not pass to the Console.
 - [CONTAINER-HARDENING.md](runtime/CONTAINER-HARDENING.md) — Historical record. Summary of the container hardening change as merged.
 - [E2E-METRICS-TESTING.md](runtime/E2E-METRICS-TESTING.md) — Current. End-to-end validation procedure for the metrics stack (`runtime/metrics`).
 - [PERFORMANCE-TROUBLESHOOTING.md](runtime/PERFORMANCE-TROUBLESHOOTING.md) — Current. Request and memory-limit timing, native log locations, GC investigation, and evidence for cross-map stalls or story ejections.
