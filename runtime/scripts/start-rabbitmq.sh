@@ -105,7 +105,7 @@ chmod 644 runtime/rabbitmq-game/config/enabled_plugins
 chmod 644 runtime/rabbitmq-admin/config/enabled_plugins
 
 docker network create dune-net 2>/dev/null || true
-docker rm -f dune-rmq-admin dune-rmq-game 2>/dev/null || true
+runtime/scripts/stop-rabbitmq.sh
 
 # The management API is published on loopback, exactly as it already is for
 # dune-rmq-game below. lib/rabbitmq.sh publishes and polls the hot paths through
@@ -135,6 +135,7 @@ fi
 docker run -d \
   "${DUNE_DOCKER_LOG_ARGS[@]}" \
   --name dune-rmq-admin \
+  --label app.dunedocker.rabbitmq-data=ephemeral \
   --network dune-net \
   --restart unless-stopped \
   --health-cmd "$RMQ_HEALTH_CMD" \
@@ -150,6 +151,7 @@ docker run -d \
 docker run -d \
   "${DUNE_DOCKER_LOG_ARGS[@]}" \
   --name dune-rmq-game \
+  --label app.dunedocker.rabbitmq-data=ephemeral \
   --network dune-net \
   --restart unless-stopped \
   --health-cmd "$RMQ_HEALTH_CMD" \

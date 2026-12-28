@@ -62,7 +62,7 @@ docker rm -f dune-server-gateway dune-director dune-text-router 2>/dev/null || t
 
 echo
 echo "=== Stopping RabbitMQ ==="
-docker rm -f dune-rmq-game dune-rmq-admin 2>/dev/null || true
+runtime/scripts/stop-rabbitmq.sh || echo "Warning: RabbitMQ removal failed." >&2
 
 echo
 echo "=== Stopping Postgres ==="

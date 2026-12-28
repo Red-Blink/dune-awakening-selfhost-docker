@@ -334,7 +334,7 @@ no_exec_happened() {
 conn_reset() {
   _dune_rmq_transport=""
   _dune_rmq_admin_user=""
-  _dune_rmq_admin_password=""
+  _dune_rmq_admin_password=
   _dune_rmq_admin_creds_tried=""
   : > "$work/docker-calls"
 }
@@ -344,7 +344,7 @@ export CONN_STDIN_CAPTURE="$work/conn-stdin" CONN_URL_CAPTURE="$work/conn-url" \
        CONN_ARGS_CAPTURE="$work/conn-args" DOCKER_CALLS="$work/docker-calls"
 conn_log="$work/tree/runtime/text-router/director-current.log"
 
-# Not a real credential: the shape the regex looks for, nothing more.
+# Synthetic log entries reproduce the format expected by the parser.
 cat > "$conn_log" <<'LOG'
 [info] Director starting up
 [info] Generated new admin credentials: bgd.testgroup.admin / EXAMPLEONLYNOTASECRET
@@ -355,10 +355,10 @@ cd "$work/tree"
 
 # --- the happy path -----------------------------------------------------------
 conn_reset
-export CONN_RESPONSE_BODY='[{"user":"sg.world.7.overmap","state":"running"},{"user":"admin","state":"blocked"}]'
+export CONN_RESPONSE_BODY='[{"user":"sg.overmap","state":"running"},{"user":"admin","state":"blocked"}]'
 got="$(dune_rmq_game_connections)" || fail "connections returned $?"
 
-expected="$(printf 'sg.world.7.overmap\trunning\nadmin\tblocked')"
+expected="$(printf 'sg.overmap\trunning\nadmin\tblocked')"
 [ "$got" = "$expected" ] \
   || fail "connections did not render rabbitmqctl's two columns: $(printf '%q' "$got")"
 
@@ -395,7 +395,7 @@ conn_reset
 # than for one command; the cases below restore it deliberately.
 CONN_RESPONSE_BODY='[]' got="$(dune_rmq_game_connections)" || fail "an empty connection list was treated as a failure"
 [ -z "$got" ] || fail "an empty list rendered something: $(printf '%q' "$got")"
-CONN_RESPONSE_BODY='[{"user":"sg.world.7.overmap","state":"running"}]'
+CONN_RESPONSE_BODY='[{"user":"sg.overmap","state":"running"}]'
 
 # --- every way it declines ----------------------------------------------------
 expect_conn_unsupported() {
@@ -616,5 +616,81 @@ printf '%s\n' "$game_args" | grep -Fq -- '-p 127.0.0.1:31983:15672/tcp' \
   || fail "explicit RMQ_GAME_HTTP_BIND_IP=127.0.0.1 opt-in was not applied: $game_args"
 
 cd "$repo_root"
+
+# Exercise both removal paths with a fake Docker CLI. No host services are stopped.
+for broker in dune-rmq-admin dune-rmq-game; do
+  grep -Fq -- '--label app.dunedocker.rabbitmq-data=ephemeral' "$work/run-captures/$broker.args" \
+    || fail "$broker must opt in to storage retirement"
+done
+grep -Fq 'runtime/scripts/stop-rabbitmq.sh' "$launch_repo/runtime/scripts/stop-all.sh" \
+  || fail "shutdown must use the same broker cleanup as startup"
+
+cat > "$work/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+case "$1" in
+  container)
+    [ "$2" = inspect ] && [[ "$4" = *app.dunedocker.rabbitmq-data* ]] || exit 2
+    case "$5" in
+      dune-rmq-game)  id="$GAME_ID" ;;
+      dune-rmq-admin) id="$ADMIN_ID" ;;
+      *) exit 2 ;;
+    esac
+    [ "$SCENARIO" != absent ] || exit 1
+    case "$SCENARIO" in
+      legacy) echo "$id true <no value> /var/lib/rabbitmq" ;;
+      extra) echo "$id true ephemeral /var/lib/rabbitmq /keep" ;;
+      stopped) echo "$id false ephemeral /var/lib/rabbitmq" ;;
+      *) echo "$id true ephemeral /var/lib/rabbitmq" ;;
+    esac ;;
+  exec)
+    [[ "$*" != *rabbitmq-diagnostics* ]] || exit 0
+    [ "$4" = "$GAME_ID" ] || [ "$4" = "$ADMIN_ID" ] || exit 2
+    [[ "$*" = *rabbitmqctl*application:which_applications*messages* ]] || exit 2
+    case "$SCENARIO" in
+      starting) echo false ;;
+      timeout) exit 124 ;;
+      malformed) echo "unknown" ;;
+      queued) if [ "$4" = "$GAME_ID" ]; then echo false; else echo true; fi ;;
+      *) echo true ;;
+    esac ;;
+  rm)
+    echo "$*" >> "$REMOVALS"
+    [ "$SCENARIO" != failure ] || exit 1 ;;
+  volume) [ "$2" = ls ] || echo "unexpected volume action" >> "$REMOVALS" ;;
+  run|network|ps) exit 0 ;;
+  *) exit 2 ;;
+esac
+STUB
+
+export GAME_ID ADMIN_ID REMOVALS="$work/removals"
+printf -v GAME_ID '%064d' 1
+printf -v ADMIN_ID '%064d' 2
+for scenario in idle queued timeout malformed legacy extra starting stopped absent failure; do
+  : > "$REMOVALS"
+  status=0
+  if [ "$scenario" = idle ]; then
+    SCENARIO=idle bash "$launch_repo/runtime/scripts/start-rabbitmq.sh" >"$work/launch" 2>&1 || status=$?
+  else
+    SCENARIO="$scenario" bash "$launch_repo/runtime/scripts/stop-rabbitmq.sh" 2>"$work/warnings" || status=$?
+  fi
+  if [ "$scenario" = failure ]; then
+    [ "$status" -ne 0 ] || fail "removal failure was hidden"
+  else
+    [ "$status" -eq 0 ] || fail "unexpected broker shutdown failure for $scenario"
+  fi
+  if [ "$scenario" = absent ]; then
+    [ ! -s "$REMOVALS" ] || fail "removed an absent broker"
+    continue
+  fi
+  [ "$(wc -l < "$REMOVALS")" -eq 2 ] || fail "expected only the two broker removals"
+  for id in "$GAME_ID" "$ADMIN_ID"; do
+    flags="-f"
+    case "$scenario:$id" in
+      idle:*|failure:*|queued:"$ADMIN_ID") flags="-f --volumes" ;;
+    esac
+    grep -Fxq "rm $flags $id" "$REMOVALS" || fail "wrong removal for $scenario"
+  done
+done
 
 echo "rabbitmq seam translates publish and get to the management API and falls back for everything else"
