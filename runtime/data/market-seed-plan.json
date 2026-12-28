@@ -54762,6 +54762,13 @@
           ["MTX_Atre_Troopship_Relief_Placeable_Patent", 0, 10000],
           ["MTX_Neut_MuralPainting_01_Patent", 0, 10000]
         ]
+      },
+      "2207598": {
+        "steam_build": 27483329,
+        "additional_solari_prices": [
+          ["MTX_Atre_Troopship_Relief_Placeable_Patent", 0, 10000],
+          ["MTX_Neut_MuralPainting_01_Patent", 0, 10000]
+        ]
       }
     },
     "polar_cap_scrip_or_ice_templates": [

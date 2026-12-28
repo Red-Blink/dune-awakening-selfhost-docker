@@ -371,14 +371,16 @@ leaves seed listing prices as configured. The reference comes from explicit
 purchase offers and the verified Potent Thermo-cap vendor tag rule in Steam
 build 27097626 and applies to game server build
 2196818 (1.6.0.1). Game server build 2201293 (1.6.0.2) uses the same reference
-on the assumption that those purchase offers are unchanged. On server build
-2205802 (1.6.05.0), all 305 reference prices matched Steam client build
-27415414. Two additional grade-zero mural patents each have a 10,000 Solari
-vendor price, so buyback is capped at 9,999 when included in a custom plan.
-Neither mural was added to the default listings. The reference
-records the lowest positive base-price × vendor-factor result for each
-template and grade, rounded down. Other game builds use the operator's
-configured buyback basis.
+on the assumption that those purchase offers are unchanged. On server builds
+2205802 (1.6.05.0) and 2207598 (1.6.05.1), all 305 reference prices matched
+Steam client builds 27415414 and 27483329. On both builds, two additional
+grade-zero mural patents each have a vendor price of 10,000 Solari. The
+9,999 Solari cap is for reference only. The game excludes both patents from
+the Exchange, so the bot cannot list or buy them even with a custom plan.
+
+The reference records the lowest positive base-price × vendor-factor result
+for each template and grade, rounded down. Other game builds use the
+operator's configured buyback basis.
 
 ### Bot items (catalog overrides)
 
