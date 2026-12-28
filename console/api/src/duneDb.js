@@ -1,6 +1,6 @@
 import { assertIdentifier, bigintParam, intParam, isReadOnlySql, quoteIdentifier, quoteQualified, rowsResult } from "./db.js";
 import { getBridgeRequestSummary } from "./audit.js";
-import { resolvePorts } from "./config.js";
+import { envInteger, resolvePorts } from "./config.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createHash, scrypt as deriveLinkCode } from "node:crypto";
 import { resolve } from "node:path";
@@ -13183,10 +13183,10 @@ const MAX_REFILL_FLUSH_ATTEMPTS = 3;
 // its errors say, and the retry delay keeps a failing entry from being retried
 // at the full tick rate in the meantime.
 function pendingRefillMaxAgeMs() {
-  return clampInt(process.env.ADMIN_REFILL_MAX_AGE_MS, 7 * 24 * 60 * 60 * 1000, 1, Number.MAX_SAFE_INTEGER);
+  return envInteger(process.env.ADMIN_REFILL_MAX_AGE_MS, 7 * 24 * 60 * 60 * 1000, 1);
 }
 function pendingRefillRetryDelayMs() {
-  return clampInt(process.env.ADMIN_REFILL_RETRY_DELAY_MS, 60000, 1, Number.MAX_SAFE_INTEGER);
+  return envInteger(process.env.ADMIN_REFILL_RETRY_DELAY_MS, 60000, 1);
 }
 
 function pendingRefillFile(repoRoot) {
@@ -13261,7 +13261,7 @@ export function cancelQueuedGeneratorRefill(repoRoot, baseId) {
 // look identical. A reconnecting game server returns in seconds, a restarting
 // one stays away for minutes, so requiring the gap to persist tells them apart.
 function refillDownDwellMs() {
-  return clampInt(process.env.ADMIN_REFILL_DOWN_DWELL_MS, 30000, 1, Number.MAX_SAFE_INTEGER);
+  return envInteger(process.env.ADMIN_REFILL_DOWN_DWELL_MS, 30000, 1);
 }
 const partitionDisconnectedSince = new Map();
 
@@ -13633,10 +13633,10 @@ const MAX_PENDING_BASE_DELETES = 200;
 const MAX_DELETE_FLUSH_ATTEMPTS = 3;
 
 function pendingBaseDeleteMaxAgeMs() {
-  return clampInt(process.env.ADMIN_BASE_DELETE_MAX_AGE_MS, 7 * 24 * 60 * 60 * 1000, 1, Number.MAX_SAFE_INTEGER);
+  return envInteger(process.env.ADMIN_BASE_DELETE_MAX_AGE_MS, 7 * 24 * 60 * 60 * 1000, 1);
 }
 function pendingBaseDeleteRetryDelayMs() {
-  return clampInt(process.env.ADMIN_BASE_DELETE_RETRY_DELAY_MS, 60000, 1, Number.MAX_SAFE_INTEGER);
+  return envInteger(process.env.ADMIN_BASE_DELETE_RETRY_DELAY_MS, 60000, 1);
 }
 
 function pendingBaseDeleteFile(repoRoot) {

@@ -62,8 +62,10 @@ This example gives the monitoring role Observer access. Replace `observer-role-i
 with your server's role ID. If you already use the adapter, review your existing
 role mappings before changing them.
 
-The stock Compose file forwards both `DUNE_BOT_API_TOKEN_FILE` and
-`DUNE_DISCORD_ADAPTER_TOKEN`. A nonempty direct token takes precedence over the file.
+The stock Compose file forwards `DUNE_DISCORD_ADAPTER_TOKEN`, `DUNE_BOT_API_TOKEN_FILE`
+and `DUNE_DISCORD_ADAPTER_TOKEN_FILE`. A nonempty direct token takes precedence over a
+file, and `DUNE_BOT_API_TOKEN_FILE` is used when both files are set. The path must be
+readable inside the container, where the repo is mounted at `/repo`.
 
 ### 2. Create the Token File
 

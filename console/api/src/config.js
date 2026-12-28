@@ -7,6 +7,25 @@ import { readQaChannel } from "./services/qaUpdates.js";
 
 export const APP_NAME = "Dune Docker Console";
 
+// Number(" ") is zero. For settings where zero disables a safeguard it
+// must be an explicit choice, not a side effect of a blank .env value.
+export function envInteger(value, fallback, min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER) {
+  const text = String(value ?? "").trim();
+  if (!/^[+-]?\d+$/.test(text)) return fallback;
+  const n = Number(text);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : fallback;
+}
+
+// Node runs overflowing timers every millisecond instead of waiting longer.
+export const MAX_TIMER_MS = 2 ** 31 - 1;
+
+export function consoleTimers(env = process.env) {
+  return {
+    statusCacheMs: Math.min(120000, envInteger(env.ADMIN_STATUS_CACHE_MS, 5000, 0)),
+    refillFlushIntervalMs: envInteger(env.ADMIN_REFILL_FLUSH_INTERVAL_MS, 5000, 1, MAX_TIMER_MS)
+  };
+}
+
 // Single source of truth for every host-facing port this console cares
 // about. Stock (Instance 1) values are the fallback defaults only --
 // multi-server / single-public-IP deployments override these via .env.
@@ -274,7 +293,7 @@ export function loadConfig() {
     updateCheckCacheMs: Number(process.env.ADMIN_UPDATE_CHECK_CACHE_MS || 30 * 60 * 1000),
     updateCheckCacheFile: resolve(generatedDir, "game-update-check.json"),
     // How long a status/readiness snapshot counts as fresh; 0 disables the cache.
-    statusCacheMs: clampInt(process.env.ADMIN_STATUS_CACHE_MS, 5000, 0, 120000),
+    ...consoleTimers(),
     staticDir: process.env.ADMIN_STATIC_DIR || resolve(repoRoot, "console/web/dist"),
     allowedIps: parseAllowedIps(process.env.ADMIN_ALLOWED_IPS)
   };

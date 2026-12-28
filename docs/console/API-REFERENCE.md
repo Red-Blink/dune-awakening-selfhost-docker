@@ -1685,7 +1685,7 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 ### Discord Adapter Auth
 - The Console trusts the Discord user and roles supplied by the token holder. Keep this credential on the bot backend and follow the [actor verification requirements](../integrations/discord-control-bot/api-adapter-contract.md#required-actor-context).
 - Uses bearer token: `Authorization: Bearer <DUNE_DISCORD_ADAPTER_TOKEN>`
-- The Console checks `DUNE_DISCORD_ADAPTER_TOKEN` first, then the token file specified by `DUNE_DISCORD_ADAPTER_TOKEN_FILE` or `DUNE_BOT_API_TOKEN_FILE`. The [stock Compose setup](../integrations/discord-integration/README.md) forwards the direct token and `DUNE_BOT_API_TOKEN_FILE`.
+- The Console checks `DUNE_DISCORD_ADAPTER_TOKEN` first, then the token file specified by `DUNE_DISCORD_ADAPTER_TOKEN_FILE` or `DUNE_BOT_API_TOKEN_FILE`. The [stock Compose setup](../integrations/discord-integration/README.md) forwards all three and prefers `DUNE_BOT_API_TOKEN_FILE` when both files are set.
 - Enforces role-based capabilities per actor; game-data writes are disabled, and the only writes are `players/link`, `players/link/verify`, `players/unlink` (adapter-local) and `broadcast` (needs `DUNE_DISCORD_WRITES_ENABLED`, not forwarded by the stock compose file)
 
 ---

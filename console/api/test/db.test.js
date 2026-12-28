@@ -6,7 +6,7 @@ import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, playerSpecs, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,16 +39,28 @@ test("bigint parameters preserve identifiers beyond JavaScript's safe integer ra
   assert.throws(() => bigintParam("1.5", "item id"), /Invalid item id/);
 });
 
+function exampleDbUrl() {
+  const url = new URL("postgres:/catalog");
+  url.hostname = "localhost";
+  url.username = "reader";
+  url.password = randomUUID();
+  return url;
+}
+
 test("discovers RedBlink Postgres defaults and env overrides", () => {
+  const defaultDatabase = "dune";
   assert.deepEqual(discoverDbConfig({}), {
     host: "127.0.0.1",
     port: 15432,
-    database: "dune",
-    user: "dune",
-    password: "dune",
+    database: defaultDatabase,
+    user: defaultDatabase,
+    password: defaultDatabase,
     source: "RedBlink defaults"
   });
-  assert.equal(discoverDbConfig({ ADMIN_DATABASE_URL: "postgres://user:secret@host/db" }).source, "ADMIN_DATABASE_URL");
+  const url = exampleDbUrl().href;
+  assert.deepEqual(discoverDbConfig({ ADMIN_DATABASE_URL: url }), {
+    connectionString: url, source: "ADMIN_DATABASE_URL"
+  });
   assert.equal(discoverDbConfig({ DUNE_DB_HOST: "db", DUNE_DB_PORT: "5432" }).host, "db");
 });
 
@@ -152,7 +164,13 @@ test("detects destructive SQL and redacts connection strings", () => {
   assert.equal(isReadOnlySql("/* ok */ select * from dune.player_state"), true);
   assert.equal(isReadOnlySql("with x as (select 1) select * from x"), true);
   assert.equal(isReadOnlySql("delete from dune.items"), false);
-  assert.doesNotMatch(redactDbError("postgres://dune:secret@127.0.0.1:15432/dune password=secret"), /secret/);
+  const url = exampleDbUrl();
+  const extra = randomUUID();
+  const error = new Error(`Connection failed at ${url.href} password=${extra}`);
+  const message = redactDbError(error);
+  assert.match(message, /Connection failed/);
+  assert.ok(!message.includes(url.password));
+  assert.ok(!message.includes(extra));
 });
 
 test("formats single database query results", () => {
@@ -10912,6 +10930,57 @@ test("a still-assigned partition needs the full dwell before it is safe to write
 
   const elapsed = await observeRefillPartitions(db, { now: () => 1_000_000 + 30_000 });
   assert.equal(elapsed.safe.has(3), true);
+});
+
+function setQueueSetting(t, name, value) {
+  const previous = process.env[name];
+  t.after(() => {
+    if (previous === undefined) delete process.env[name];
+    else process.env[name] = previous;
+  });
+  process.env[name] = value;
+}
+
+test("invalid queue settings preserve the full disconnect window, including after a reconnect", async (t) => {
+  const down = fakeQueueDb([], { partitions: [{ partitionId: 3, connected: false }] });
+  const up = fakeQueueDb([], { partitions: [{ partitionId: 3, connected: true }] });
+  const safe = async ({ db }, time) => (await observeRefillPartitions(db, { now: () => time })).safe.has(3);
+  setQueueSetting(t, "ADMIN_REFILL_DOWN_DWELL_MS", "0");
+  t.after(_resetRefillPartitionDwellForTests);
+  for (const value of ["0", "-1", "  ", "0.5", "invalid", "9007199254740992"]) {
+    process.env.ADMIN_REFILL_DOWN_DWELL_MS = value;
+    _resetRefillPartitionDwellForTests();
+    assert.equal(await safe(down, 0), false);
+    assert.equal(await safe(down, 5000), false);
+    assert.equal(await safe(up, 6000), false);
+    assert.equal(await safe(down, 7000), false);
+    assert.equal(await safe(down, 36999), false);
+    assert.equal(await safe(down, 37000), true);
+  }
+  process.env.ADMIN_REFILL_DOWN_DWELL_MS = "45000";
+  _resetRefillPartitionDwellForTests();
+  assert.equal(await safe(down, 0), false);
+  assert.equal(await safe(down, 44999), false);
+  assert.equal(await safe(down, 45000), true);
+});
+
+test("invalid age and retry values keep queued refills and deletes with their normal backoff", async (t) => {
+  setQueueSetting(t, "ADMIN_REFILL_MAX_AGE_MS", "0");
+  setQueueSetting(t, "ADMIN_REFILL_RETRY_DELAY_MS", "  ");
+  setQueueSetting(t, "ADMIN_BASE_DELETE_MAX_AGE_MS", "  ");
+  setQueueSetting(t, "ADMIN_BASE_DELETE_RETRY_DELAY_MS", "-1");
+  await withTempRepoRoot(async (repoRoot) => {
+    const entry = { baseId: 482, map: "Survival_1", partitionId: 3 };
+    queueGeneratorRefill(repoRoot, entry);
+    duneDbNamespace.queueBaseDelete(repoRoot, { ...entry, baseId: 517 });
+    const time = Date.now() + 5000;
+    const { db } = fakeQueueDb([], { devices: [FUEL_DEVICE], partitions: DESPAWNED_PARTITIONS, backedUp: true });
+    const now = () => time;
+    await flushGeneratorRefills(alwaysFailingDb(DESPAWNED_PARTITIONS), repoRoot, { now });
+    await duneDbNamespace.flushBaseDeletes(db, repoRoot, { now });
+    assert.equal(listQueuedGeneratorRefills(repoRoot)[0]?.nextRetryAt, time + 60000);
+    assert.equal(duneDbNamespace.listQueuedBaseDeletes(repoRoot)[0]?.nextRetryAt, time + 60000);
+  });
 });
 
 test("a reconnecting game server resets the dwell instead of ageing into safety", async () => {

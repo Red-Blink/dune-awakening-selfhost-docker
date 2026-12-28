@@ -546,7 +546,6 @@ if (deathPoller.enabled) deathPoller.init(db, config.repoRoot).catch(() => {});
 // live server on that partition, which start-all.sh opens well before the map
 // servers boot. Polling also covers restarts the console never initiated
 // (scheduler, IP change, CLI). Idle cost is one small file read per tick.
-const generatorRefillFlushIntervalMs = Number(process.env.ADMIN_REFILL_FLUSH_INTERVAL_MS);
 setInterval(() => {
   // Two independent checks in the same tick rather than two setIntervals: an
   // idle queue costs one more cheap file read, not a new timer. Each queue's
@@ -569,7 +568,7 @@ setInterval(() => {
   if (duneDb.listQueuedVehicleDeletes(config.repoRoot).length) {
     runBackgroundTick("Vehicle delete flush", () => flushQueuedVehicleDeletes());
   }
-}, Number.isFinite(generatorRefillFlushIntervalMs) && generatorRefillFlushIntervalMs > 0 ? generatorRefillFlushIntervalMs : 5000).unref?.();
+}, config.refillFlushIntervalMs).unref?.();
 
 // Every queued-refill write goes through here so it is audited whichever path
 // triggered it: the tick above, or the restart task runner's onMapDown hook.
