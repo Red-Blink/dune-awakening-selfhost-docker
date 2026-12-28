@@ -480,6 +480,47 @@ panel hidden and the item unselected.
 | Give several items in one call | `POST …/containers/{placeableId}/give-items` | `duneDb.giveMultipleItemsToBaseContainer()` | `GIVE ITEMS TO STORAGE` |
 | Fill with one eligible catalog item | `POST …/containers/{placeableId}/fill-item` | `duneDb.fillItemToBaseContainer()` | `FILL ITEM TO STORAGE` |
 
+**One implementation.** Give, Fill and Add into a container, whether it is picked by base and placeable
+(these routes) or by actor id (the Storage tab, a chest or a vehicle's cargo hold), run the same steps in
+`duneDb.js`: the request is checked once (`prepareGrantItem`: item, quantity, grade, augments, volume), the
+destination is resolved and locked (`baseDestination`, `storageDestination`), and Give and Fill share one write
+(`writeContainerGrant`: refuse or clamp against free slots and remaining volume, split into stacks, claim slots,
+insert). Add keeps its own single-row placement and uses the same checks, volume fit and stats. A player's Give
+uses the same request check and augment stats; a backpack has its own capacity rules and keeps them. Each
+route keeps its own action, confirmation phrase, audit name, rate limit and answer. These rules differ between the
+two kinds of destination and are kept as they were: the Storage tab checks the item against the allowed-item rules
+before it counts slots, reads a missing stack size as "one row", and does not refuse a fill to capacity for lack of a
+measurable capacity; the base routes count slots first, read a missing stack size as one unit per stack, need a
+volume-capped container to know the item's volume, and refuse a fill to capacity without a measurable capacity.
+
+Every write into a base container re-checks inside its transaction that no delete of the base was queued since the
+route looked, and rolls back if one was (before, only the Storage-tab writes did). Add refuses a container that backs
+more than one inventory, as Give and Fill always have, instead of writing to the lowest inventory id.
+
+**What "a base with a delete queued is frozen" covers, and what it does not.** The check inside the transaction cannot be
+the last word, because a delete could still be queued between that check and the commit. So the Console also keeps a
+record, in memory, of every Give, Give several, Fill and Add on a container of a base, and of the Storage tab's Give into
+a container at a base, from before its transaction opens until the Console has finished with it (committed, rolled back,
+or given up on after the database timeout). `DELETE /api/bases/{baseId}` waits for the writes recorded for that base,
+looks at the base again (a base picked up into a backup meanwhile is refused with `409`; a base whose state cannot be read
+is refused with `503`), repeats both if another write started meanwhile, and only then queues. The waits share one
+30 second limit (a base check that is running when the limit passes is one database query and finishes). The result is
+one order for these writes: a write that has passed its last check commits before the delete is queued, and a write that
+starts after the delete is queued is refused. If a write is still running after 30 seconds the delete answers `409`
+("A write to this base is still in progress") and queues nothing; repeat it. A write that is stuck in the database for
+longer than the database timeout (about 15 seconds per statement) is given up on by the Console while the database may
+still finish it, so for that rare case the order is not guaranteed. What this does not cover:
+
+- other writes to a base (refills, permission and child-access edits, land-claim edits, deleting items) keep only the
+  check before they start, as before;
+- the Storage tab's writes to a vehicle's cargo keep their own check after the inserts, as before;
+- the Storage tab's refusal for a queued delete still answers `400`, as before; the base routes answer `409` for the same
+  text;
+- the record lives in one Console process. The Console is one process and owns the delete queue, so that is the whole
+  system today; a second process sharing the same queue file would not see it;
+- a delete that is queued while the map is live is applied later by the restart flush, which never waits for a write: it runs
+  only after the route has queued it, which is after the writes above have committed.
+
 **Corrected 2026-08-19** (code-review follow-up, issue #347): these three
 functions used to be `giveItemToStorage()`/`giveMultipleItemsToStorage()`/
 `fillItemToStorage()` — the same functions the standalone Storage tab's own

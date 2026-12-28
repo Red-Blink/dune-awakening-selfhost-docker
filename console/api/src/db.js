@@ -220,6 +220,13 @@ export function createDb(config) {
       if (ranDdl) schemaCache.invalidate();
       const safeError = new Error(redactDbError(error));
       if (error?.severity === undefined && error?.statusCode === 400) safeError.statusCode = 400;
+      // An application refusal that says it is a conflict (a base with a delete queued, a research entry the game locks)
+      // keeps that and its machine-readable code, so the route answers 409. A database error never does: it has a
+      // severity and its code is a SQLSTATE, neither of which the caller should read as an application code.
+      if (error?.severity === undefined && error?.conflict === true) {
+        safeError.conflict = true;
+        if (typeof error.code === "string" && error.code) safeError.code = error.code;
+      }
       throw safeError;
     } finally {
       // Do not pool caller-controlled session state or advisory locks.

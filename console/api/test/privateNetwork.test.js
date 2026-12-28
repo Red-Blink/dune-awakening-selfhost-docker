@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { secureTokenOrigin } from "../src/tailscaleDevice.js";
 import { createPrivateNetwork, gamePorts, loginAddress, privateNetworkAllowed } from "../src/privateNetwork.js";
 
-const config = { ports: { clientBase: 8800, rmqGame: 31982, rmqGameHttp: 31983 }, port: 8088 };
+const config = { ports: { clientBase: 8800, worldPortOffset: 63, rmqGame: 31982, rmqGameHttp: 31983 }, port: 8088 };
 const ip = "100.88.77.66";
 const login = "https://login.tailscale.com/a/example";
 const id = "1".repeat(64);
@@ -27,7 +27,7 @@ test("accepts only Tailscale device sign-in URLs and rejects redirects and embed
 });
 
 test("rules follow configured gameplay ports and reject management ports", () => {
-  assert.deepEqual(gamePorts(config), { tcp: [31982,31983], udp: [8800,8833] });
+  assert.deepEqual(gamePorts(config), { tcp: [31982,31983], udp: [8800,8863] });
   for (const v of [22,8088,8797,31983,"123", -1]) assert.throws(() => gamePorts({ ...config, ports: { ...config.ports, rmqGame: v } }));
 });
 
@@ -37,7 +37,7 @@ function setup(send = async () => { throw new Error("Unexpected request"); }, re
     state.calls.push(args);
     if (args[0] === "ps" && args[1] === "-q") return "abc";
     if (args[0] === "ps") return state.image ? id + " running v1" : "";
-    if (args[0] === "inspect") return args.at(-1) === "abc" ? state.gameIp || ip : state.image + " 31982-31983-8800-8833";
+    if (args[0] === "inspect") return args.at(-1) === "abc" ? state.gameIp || ip : state.image + " 31982-31983-8800-8863";
     if (args[0] === "run") { state.image = args.find(arg => arg.includes("@sha256:")); return id; }
     if (args.includes("status")) return JSON.stringify({ BackendState: state.status, AuthURL: login,
       TailscaleIPs: state.assigned ? [ip] : [], Self: { ID: state.node, Online: true, DNSName: "private.example" } });
@@ -192,7 +192,7 @@ test("installation is pinned and exposes sign-in only after an explicit request"
   const args = env.calls.find(a => a[0] === "run");
   assert(!args.includes("--privileged"));
   assert(!args.some(arg => arg.includes("docker.sock")));
-  assert(args.includes("unless-stopped") && args.includes("8800:8833"));
+  assert(args.includes("unless-stopped") && args.includes("8800:8863"));
   assert.match(env.image, /@sha256:[a-f0-9]{64}$/);
   assert.equal((await env.request("install")).status,409);
   assert.equal((await env.request("connect")).value.loginUrl, login);

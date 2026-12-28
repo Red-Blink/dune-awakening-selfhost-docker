@@ -36,7 +36,7 @@ export function MarketBotStrip({ status, busy, canWrite, onRunBuyback, onRunSeed
     <div className="market-strip-cell">
       <span>Safety Backups</span>
       <strong className={backups ? "market-strip-ok" : "market-strip-failed"}>{backups ? "On" : "Off"}</strong>
-      <span>{backups ? "Before every write" : "No restore point"}</span>
+      <span>{backups ? "Before reseed and buyback" : "No restore point"}</span>
     </div>
     {canWrite && <div className="market-strip-actions">
       <button type="button" onClick={onRunBuyback} disabled={Boolean(busy) || !status.buyback.exchangeId}><ShoppingCart size={16} aria-hidden="true" />{busy === "buyback" ? "Running…" : "Run Buyback"}</button>

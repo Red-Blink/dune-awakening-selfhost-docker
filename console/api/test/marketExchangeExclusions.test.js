@@ -275,7 +275,7 @@ test("only Exchange code imports anything from marketItemOverrides.js: give, fil
   const files = readdirSync(SRC, { recursive: true }).filter((name) => String(name).endsWith(".js")).map((name) => String(name).replaceAll("\\", "/"));
   const importers = files.filter((name) => name !== "services/marketItemOverrides.js" && /from\s+["'][^"']*marketItemOverrides\.js["']/.test(readFileSync(join(SRC, name), "utf8"))).sort();
   // services/excludedListings.js is the exchange-sweep consumer (it asks for the set through the shared reader below).
-  const allowed = ["addonJobs.js", "addonSeedJob.js", "server.js", "services/excludedListings.js", "services/exchangeMarket.js", "services/marketSeedPlans.js"];
+  const allowed = ["addonJobs.js", "addonSeedJob.js", "server.js", "services/excludedListings.js", "services/exchangeMarket.js", "services/instantBuyback.js", "services/instantBuybackConfig.js", "services/marketSeedPlans.js"];
   // The list file is read in one place only; everything else goes through the reader.
   const readers = files.filter((name) => /market-exchange-exclusions\.json/.test(readFileSync(join(SRC, name), "utf8"))).sort();
   assert.deepEqual(readers, ["services/marketItemOverrides.js"], "only the rules module reads the list file");

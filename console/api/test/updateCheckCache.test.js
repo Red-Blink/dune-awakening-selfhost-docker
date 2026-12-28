@@ -55,6 +55,30 @@ test("update check cache coalesces overlapping and forced reads onto one in-flig
   assert.equal(firstResult.code, overlappingResult.code);
 });
 
+test("an authorized DNS repair waits for the read-only check, then collects once", async () => {
+  let rejectRead;
+  const calls = [];
+  const cache = createUpdateCheckCache({}, {
+    collect: ({ repairDns }) => {
+      calls.push(repairDns);
+      if (repairDns) return { code: 0, stdout: "repaired" };
+      return new Promise((_, reject) => { rejectRead = reject; });
+    }
+  });
+  const read = cache.read();
+  const rejected = assert.rejects(read, /empty resolver/);
+  const repairs = [
+    cache.read({ fresh: true, repairDns: true }),
+    cache.read({ fresh: true, repairDns: true })
+  ];
+  await Promise.resolve();
+  assert.deepEqual(calls, [false]);
+  rejectRead(new Error("empty resolver"));
+  await rejected;
+  assert.deepEqual((await Promise.all(repairs)).map(result => result.stdout), ["repaired", "repaired"]);
+  assert.deepEqual(calls, [false, true]);
+});
+
 test("optional failure backoff expires and invalidation permits an immediate retry", async () => {
   let currentTime = 1000;
   let collections = 0;

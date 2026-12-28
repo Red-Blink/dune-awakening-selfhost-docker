@@ -967,7 +967,7 @@ run_auto_update_policy() {
   local check_log check_rc remote_build now first_seen sent_checkpoints players age_seconds max_wait_seconds console_rc=0
   check_log="$(mktemp)"
   set +e
-  "${DUNE_AUTO_UPDATE_SELF:-$0}" check >"$check_log" 2>&1
+  "${DUNE_AUTO_UPDATE_SELF:-$0}" check --repair-dns >"$check_log" 2>&1
   check_rc=$?
   set -e
   cat "$check_log"
@@ -1102,9 +1102,86 @@ fi
 '
 }
 
+# An empty Docker-generated resolver is different from a Steam outage. Only
+# recreate the orchestrator when a disposable container on the same host
+# network proves that Docker can supply a working resolver now.
+steam_dns_missing() {
+  local config
+  config="$(docker compose exec -T orchestrator cat /etc/resolv.conf </dev/null 2>/dev/null)" || return 1
+  ! grep -Eq '^[[:space:]]*nameserver[[:space:]]+[^[:space:]#]+' <<<"$config" &&
+    ! docker compose exec -T orchestrator timeout 10 getent ahostsv4 api.steampowered.com </dev/null >/dev/null 2>&1
+}
+
+steam_dns_failure() {
+  echo "DUNE_STEAM_DNS_FAILURE=$1" >&2
+  case "$1" in
+    empty) echo "The orchestrator has no DNS nameserver. Run dune update check --repair-dns to repair it." >&2 ;;
+    host) echo "A fresh container could not resolve Steam. Check host and Docker DNS settings." >&2 ;;
+    busy) echo "Another operation is using the orchestrator. Retry DNS repair when it finishes." >&2 ;;
+    custom) echo "The orchestrator uses custom DNS or network settings. Check its configuration." >&2 ;;
+    changed) echo "The orchestrator configuration has changed. Apply those settings before retrying DNS repair." >&2 ;;
+    *) echo "Orchestrator DNS repair could not be completed. Check Docker and retry." >&2 ;;
+  esac
+  return 75
+}
+
+repair_steam_dns() {
+  local container image image_ref exec_count current_hash desired_hash
+  steam_dns_missing || return 0
+  container="$(docker compose ps -q orchestrator)" || steam_dns_failure unavailable || return
+  [ -n "$container" ] || steam_dns_failure unavailable || return
+  # Do not override deliberately configured DNS or interrupt existing work.
+  [ "$(docker inspect -f '{{if .HostConfig.Dns}}{{len .HostConfig.Dns}}{{else}}0{{end}} {{.HostConfig.NetworkMode}}' "$container")" = "0 host" ] || steam_dns_failure custom || return
+  current_hash="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$container")" || steam_dns_failure unavailable || return
+  desired_hash="$(docker compose config --hash orchestrator | awk '$1 == "orchestrator" {print $2}')" || steam_dns_failure unavailable || return
+  [ -n "$current_hash" ] && [ "$current_hash" = "$desired_hash" ] || steam_dns_failure changed || return
+  image="$(docker inspect -f '{{.Image}}' "$container")" || steam_dns_failure unavailable || return
+  image_ref="$(docker inspect -f '{{.Config.Image}}' "$container")" || steam_dns_failure unavailable || return
+  [ "$(docker image inspect -f '{{.Id}}' "$image_ref")" = "$image" ] || steam_dns_failure changed || return
+  if ! docker run --rm --pull never --network host --entrypoint sh "$image" -c '
+    grep -Eq "^[[:space:]]*nameserver[[:space:]]+[^[:space:]#]+" /etc/resolv.conf &&
+    timeout 10 getent ahostsv4 api.steampowered.com >/dev/null
+  ' >/dev/null 2>&1; then
+    steam_dns_failure host
+    return
+  fi
+  steam_dns_missing || return 0
+  [ "$(docker compose ps -q orchestrator)" = "$container" ] || steam_dns_failure busy || return
+  exec_count="$(docker inspect -f '{{if .ExecIDs}}{{len .ExecIDs}}{{else}}0{{end}}' "$container")" || steam_dns_failure unavailable || return
+  [ "$exec_count" = 0 ] || steam_dns_failure busy || return
+  echo "Orchestrator DNS has no nameserver. Docker can resolve Steam in a fresh container; refreshing the orchestrator..."
+  if ! docker compose up -d --no-deps --no-build --pull never --force-recreate orchestrator; then
+    steam_dns_failure unavailable
+    return
+  fi
+  if steam_dns_missing || ! docker compose exec -T orchestrator timeout 10 getent ahostsv4 api.steampowered.com </dev/null >/dev/null 2>&1; then
+    steam_dns_failure unavailable
+    return
+  fi
+  echo "Orchestrator DNS repaired. Continuing the Steam update check."
+}
+
 if [ "$cmd" = "check" ] || [ "$cmd" = "status" ]; then
   echo
   echo "=== Check Steam for available update ==="
+
+  if steam_dns_missing; then
+    if [ "${2:-}" != "--repair-dns" ]; then
+      steam_dns_failure empty || exit $?
+    fi
+    if [ "${DUNE_BATTLEGROUP_LIFECYCLE_LOCK_HELD:-0}" != 1 ]; then
+      lifecycle_lock="${DUNE_BATTLEGROUP_LIFECYCLE_LOCK_FILE:-runtime/generated/battlegroup-lifecycle.lock}"
+      mkdir -p "$(dirname "$lifecycle_lock")"
+      if flock -n -E 76 -o "$lifecycle_lock" env DUNE_BATTLEGROUP_LIFECYCLE_LOCK_HELD=1 "$0" "$@"; then
+        exit 0
+      else
+        rc=$?
+        [ "$rc" -ne 76 ] || { steam_dns_failure busy || exit $?; }
+        exit "$rc"
+      fi
+    fi
+    repair_steam_dns || exit $?
+  fi
 
   steam_check_attempt=1
   # A status check must stay responsive. Actual installs retain the more
@@ -1311,7 +1388,7 @@ if [ "$cmd" != "run" ] && [ "$cmd" != "apply" ] && [ "$cmd" != "install" ]; then
   echo "Unknown update command: $cmd"
   echo "Usage:"
   echo "  dune update"
-  echo "  dune update check"
+  echo "  dune update check [--repair-dns]"
   echo "  dune update --yes"
   echo "  dune update install"
   echo "  dune update install-assets [--force]"
@@ -1349,7 +1426,7 @@ else
   echo
   echo "=== Pre-flight: check Steam for available update ==="
   set +e
-  check_output="$("$0" check)"
+  check_output="$("$0" check --repair-dns)"
   check_rc=$?
   set -e
   printf '%s\n' "$check_output"

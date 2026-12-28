@@ -587,13 +587,22 @@ else
   fail_msg "RabbitMQ game is not reachable"
 fi
 
-director_logs="$(docker logs --since 15m dune-director 2>&1 || true)"
-if director_fls_logs_ready "$director_logs"; then
-  ok "Director heartbeat to Funcom/FLS"
-else
-  warn_msg "Director heartbeat not seen in recent logs"
-  echo "     If the stack just started, wait a few minutes and run: dune ready"
+director_logs=""
+if is_running dune-director; then
+  director_logs="$(director_fls_recent_logs)"
 fi
+case "$(director_fls_log_state "$director_logs")" in
+  OK) ok "Director heartbeat to Funcom/FLS" ;;
+  INACTIVE)
+    warn_msg "Director FLS reports battlegroup inactive (Status 20)"
+    echo "     Local population reports cannot confirm a server listing. If this persists,"
+    echo "     send Funcom Support the battlegroup ID, region and UTC error time. Never send the token."
+    ;;
+  *)
+    warn_msg "Director heartbeat not seen in recent logs"
+    echo "     If the stack just started, wait a few minutes and run: dune ready"
+    ;;
+esac
 
 gateway_logs="$(docker logs --tail 5000 dune-server-gateway 2>&1 || true)"
 if grep -Eq 'Monitoring for servers going up or down|Starting gateway for battlegroup' <<<"$gateway_logs"; then

@@ -39,7 +39,8 @@ type TransferView = {
   entries: Receipt[];
   next: string | null;
   ledger: { kind: string; name: string; mode: string | null; target_ref: string | null; transferred_at: string }[];
-  gameCounts: { name: string; count: number }[];
+  gameCounts: { name: string; count: number; detected_at?: string | null; deleted?: boolean; current_name?: string | null }[];
+  hasMoreGameCounts: boolean;
 };
 type Sample = { sampled_at: string; credits: string };
 type WalletAlert = {
@@ -167,6 +168,7 @@ function ActivityView({ view, refresh, onOpenPlayerCombat }: { view: string; ref
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [cursor, setCursor] = useState("");
+  const [gamePage, setGamePage] = useState(0);
   const [data, setData] = useState<ActivityData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -178,6 +180,7 @@ function ActivityView({ view, refresh, onOpenPlayerCombat }: { view: string; ref
     const controller = new AbortController();
     const params = new URLSearchParams({ view, account, q: search });
     if (cursor) params.set("before", cursor);
+    if (view === "transfers" && !cursor && gamePage) params.set("gamePage", String(gamePage));
     if (view === "cheat-flags") {
       if (flagType) params.set("type", flagType);
       if (minSeverity) params.set("severity", minSeverity);
@@ -189,7 +192,7 @@ function ActivityView({ view, refresh, onOpenPlayerCombat }: { view: string; ref
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [view, account, search, cursor, refresh, reload, flagType, minSeverity]);
+  }, [view, account, search, cursor, gamePage, refresh, reload, flagType, minSeverity]);
 
   const players = data && "players" in data ? data.players : [];
   function filterPlayers(event: FormEvent) {
@@ -237,7 +240,8 @@ function ActivityView({ view, refresh, onOpenPlayerCombat }: { view: string; ref
     </div>}
     {loading && <p className="muted" role="status">Loading Server Activity…</p>}
     {!loading && error && <div role="alert" className="result-panel result-fail">{error}</div>}
-    {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor} />}
+    {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor}
+      gamePage={gamePage} onGamePage={setGamePage} />}
     {!loading && !error && data && "samples" in data && <Economy data={data} onSaved={() => setReload((n) => n + 1)} />}
     {!loading && !error && data && "sessions" in data && <Sessions data={data} selectedCharacter={account !== "0"} />}
     {!loading && !error && data && "flags" in data && <CheatFlags data={data} cursor={cursor} onPage={setCursor} onOpenPlayerCombat={onOpenPlayerCombat} />}
@@ -443,27 +447,44 @@ function TransferReceipt({ receipt }: { receipt: Receipt }) {
   </details>;
 }
 
-function Transfers({ data, cursor, onPage }: { data: TransferView; cursor: string; onPage: (id: string) => void }) {
+function Transfers({ data, cursor, onPage, gamePage, onGamePage }: {
+  data: TransferView; cursor: string; onPage: (id: string) => void; gamePage: number; onGamePage: (page: number) => void;
+}) {
+  if (!cursor && !gamePage && !data.gameCounts.length && !data.entries.length && !data.ledger.length) {
+    return <p className="activity-empty">No incoming transfers recorded yet.</p>;
+  }
   return <>
-    <p className="muted">Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.</p>
-    {!data.entries.length && <p className="activity-empty">No detailed transfer receipts yet.</p>}
-    {data.entries.map((receipt) => <TransferReceipt key={receipt.id} receipt={receipt} />)}
-    {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Transfers</button>}
-      {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Transfers</button>}</div>}
+    {!cursor && (data.gameCounts.length > 0 || gamePage > 0) && <section className="activity-section activity-arrivals">
+      <h3>Incoming Characters</h3>
+      <p className="muted">Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count.</p>
+      <ActivityTable label="Game Transfer Counts" columns={[
+        { label: "Character" }, { label: "Status" }, { label: "Last Detected" }, { label: "Recorded Transfers", numeric: true }
+      ]} rows={data.gameCounts.map((row, id) => ({ id, cells: [
+        <div className="activity-table-lines"><strong>{row.name || "—"}</strong>
+          {row.deleted && row.current_name && <span className="muted"><span>Current Character</span> · {row.current_name}</span>}
+        </div>,
+        row.deleted ? "Deleted" : "Active",
+        row.detected_at ? <ActivityTime value={row.detected_at} /> : "Unknown",
+        displayAmount(row.count)
+      ] }))} />
+      {(gamePage > 0 || data.hasMoreGameCounts) && <div className="activity-pagination">
+        {gamePage > 0 && <button type="button" onClick={() => onGamePage(gamePage - 1)}>Previous Characters</button>}
+        {data.hasMoreGameCounts && <button type="button" onClick={() => onGamePage(gamePage + 1)}>Next Characters</button>}
+      </div>}
+    </section>}
+    {(data.entries.length > 0 || cursor) && <section className="activity-section">
+      <h3>Console Imports</h3>
+      <p className="muted">Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.</p>
+      {data.entries.map((receipt) => <TransferReceipt key={receipt.id} receipt={receipt} />)}
+      {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Transfers</button>}
+        {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Transfers</button>}</div>}
+    </section>}
     {!cursor && data.ledger.length > 0 && <details className="activity-disclosure">
       <summary><strong>Transfer Ledger</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
       <div className="activity-disclosure-body">
         <ActivityTable label="Transfer Ledger" columns={[
           { label: "Recorded" }, { label: "Entry" }, { label: "Character or Base Reference" }
         ]} rows={data.ledger.map((row, id) => ({ id, cells: [<ActivityTime value={row.transferred_at} />, row.mode || row.kind, row.name || row.target_ref || "—"] }))} />
-      </div>
-    </details>}
-    {!cursor && data.gameCounts.length > 0 && <details className="activity-disclosure">
-      <summary><strong>Game Transfer Counts</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
-      <div className="activity-disclosure-body">
-        <p className="muted">The game stores a count per character. Transfer dates and origin are unavailable from this counter.</p>
-        <ActivityTable label="Game Transfer Counts" columns={[{ label: "Character" }, { label: "Recorded Transfers", numeric: true }]}
-          rows={data.gameCounts.map((row, id) => ({ id, cells: [row.name, row.count] }))} />
       </div>
     </details>}
   </>;

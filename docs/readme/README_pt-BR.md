@@ -65,7 +65,7 @@ Para hospedagem pública na internet, encaminhe:
 | `8088` | TCP | Administração web, apenas administradores confiáveis |
 | `31982` | TCP | Endpoint de mensagens do jogo RabbitMQ |
 | `31983` | TCP | Endpoint HTTP do jogo RabbitMQ |
-| `7777-7810` | UDP | Tráfego do jogo |
+| `7777-7840` | UDP | Tráfego do jogo |
 | `32000-32015` | UDP | Medição direta opcional de latência; há relay com portas fechadas |
 | `8797` | TCP | API HTTPS opcional; [Acesso API Criptografado](../console/encrypted-api.md) |
 

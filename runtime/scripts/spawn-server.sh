@@ -539,6 +539,7 @@ ensure_runtime_state_file "$PORT_RESERVATION_FILE" "spawn port reservation state
 cleanup_port_reservations
 release_port_reservation "$CONTAINER_NAME"
 
+PORT_POOL_OFFSET="$(world_port_pool_offset "$CLIENT_PORT_BASE" "$IGW_PORT_BASE")" || exit 1
 if [ "$MAP_NAME" = "Survival_1" ]; then
   GAME_PORT="$((CLIENT_PORT_BASE + 1 + DIMENSION_INDEX))"
   if [ "$DIMENSION_INDEX" -eq 0 ]; then
@@ -547,6 +548,10 @@ if [ "$MAP_NAME" = "Survival_1" ]; then
     IGW_PORT="$((IGW_PORT_BASE + 1 + DIMENSION_INDEX))"
   fi
 
+  if [ "$GAME_PORT" -gt "$((CLIENT_PORT_BASE + PORT_POOL_OFFSET))" ] || [ "$IGW_PORT" -gt "$((IGW_PORT_BASE + PORT_POOL_OFFSET))" ]; then
+    echo "The configured game and IGW port ranges are too small for this Survival_1 dimension."
+    exit 1
+  fi
   if ! port_is_free "$GAME_PORT" || ! port_is_free "$IGW_PORT"; then
     echo "Required Survival_1 dynamic UDP ports are already in use."
     echo "Expected game port: $GAME_PORT"
@@ -556,9 +561,9 @@ if [ "$MAP_NAME" = "Survival_1" ]; then
 else
   RESERVED_SURVIVAL_DIMS="$(survival_reserved_dimensions)"
   game_start="$((CLIENT_PORT_BASE + 1 + RESERVED_SURVIVAL_DIMS))"
-  game_end="$((CLIENT_PORT_BASE + 33))"
+  game_end="$((CLIENT_PORT_BASE + PORT_POOL_OFFSET))"
   igw_start="$((IGW_PORT_BASE + 1 + RESERVED_SURVIVAL_DIMS))"
-  igw_end="$((IGW_PORT_BASE + 33))"
+  igw_end="$((IGW_PORT_BASE + PORT_POOL_OFFSET))"
   GAME_PORT="$(pick_port "$game_start" "$game_end" || true)"
   IGW_PORT="$(pick_port "$igw_start" "$igw_end" || true)"
 
@@ -566,6 +571,7 @@ else
     echo "Could not find free UDP ports."
     echo "Game port range checked: ${game_start}-${game_end}"
     echo "IGW port range checked: ${igw_start}-${igw_end}"
+    echo "Each running map needs one free game UDP port and one free IGW UDP port. Check the port allocation and configured network ranges."
     exit 1
   fi
 fi

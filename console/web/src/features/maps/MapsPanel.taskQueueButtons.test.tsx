@@ -718,6 +718,17 @@ it("shows a Memory Balancer error on the Overview tab and opens Memory & Startup
   // Opening must not focus an info button, which would pop its tooltip open.
   expect(dialog).toHaveFocus();
   expect(within(dialog).getByText(/Memory Balancer/, { selector: ".switch-label" })).toBeVisible();
+  // The dialog clips what sticks out of it, so every (i) box in it is drawn
+  // on <body> instead and opens there.
+  const infoButtons = within(dialog).getAllByRole("button", { name: /^About / });
+  expect(infoButtons.length).toBeGreaterThan(0);
+  for (const button of infoButtons) {
+    const box = document.getElementById(button.getAttribute("aria-describedby") || "");
+    expect(box?.parentElement).toBe(document.body);
+    expect(dialog.contains(box)).toBe(false);
+  }
+  fireEvent.pointerEnter(within(dialog).getByRole("button", { name: "About Memory Swap" }).parentElement!, { pointerType: "mouse" });
+  expect(document.getElementById("memory-swap-help")).toHaveClass("open");
   fireEvent.keyDown(dialog, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
   // The same settings open from the toolbar, next to Expand All and Refresh Maps.

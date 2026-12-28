@@ -1,4 +1,5 @@
 import { writeTextAtomic } from "./jsonStore.js";
+import { approveRecovery, recoveryStatus, welcomeBackWorker } from "./services/welcomeBack.js";
 import { createServer } from "node:http";
 import { handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
@@ -64,7 +65,7 @@ import { createServerWhisper } from "./services/serverWhisper.js";
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
-import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
+import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityTransfers, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
 import { readMapIdleState, validMapIdleDelay } from "./services/mapIdleState.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
@@ -91,6 +92,7 @@ import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePla
 import * as restartQueue from "./services/restartQueue.js";
 import { persistSpicefieldOverride } from "./services/spicefieldOverrides.js";
 import { liveMapSpice } from "./services/liveMapSpice.js";
+import { liveMapShipwrecks } from "./services/liveMapShipwrecks.js";
 import { resolveCoriolisCycle } from "./services/coriolisSeed.js";
 import { liveMapPoi } from "./services/liveMapPoi.js";
 import { deliverMapChatToRecipients } from "./services/mapChatDelivery.js";
@@ -114,7 +116,10 @@ import { clearExchangeCache, exchangePlayerPrices, exchangeStats, listExchangeBo
 import { ensureExchangeHistory, exchangeTransactionOverview, listExchangeTransactions } from "./services/exchangeHistory.js";
 import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
-import { saveMarketBotSettings } from "./services/marketBotSettings.js";
+import { marketBotSafetyBackupsEnabled, saveMarketBotSettings } from "./services/marketBotSettings.js";
+import { INSTANT_BUYBACK_INTERVAL_MS, createInstantBuybackRunner, instantBuybackView, listInstantBuybackCatalog } from "./services/instantBuyback.js";
+import { buybackRestoreGeneration, checkBuybackRestore, checkInstantBuyback, instantBuybackRevision, readInstantBuyback, saveInstantBuyback } from "./services/instantBuybackConfig.js";
+import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback, waitForInstantPurchase } from "./services/instantBuybackLedger.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
@@ -323,6 +328,7 @@ const addonDeliveryService = createAddonDeliveryService(config, {
 const publicDirectory = createPublicDirectoryReporter(config, { getDb: () => db });
 const communityStats = createCommunityStats();
 let carePackageAutoRunning = false;
+const recoverWelcomeBack = welcomeBackWorker(() => db, config);
 let carePackageAutoLastRun = 0;
 let carePackageAutoNextAllowedRun = 0;
 // The 5s poll and the restart-task onMapDown hook both call every one of the
@@ -369,6 +375,11 @@ const addonJobScheduler = createAddonJobScheduler(config, {
   getDb: () => db,
   mutationLimiter: mutationRateLimiter,
   failureBackoffMs: BACKGROUND_SCAN_FAILURE_BACKOFF_MS
+});
+const instantBuybackRunner = createInstantBuybackRunner(config, {
+  getDb: () => db,
+  marketJobRunning: () => addonJobScheduler.isRunning(),
+  onPurchase: () => clearExchangeCache()
 });
 const landsraadMilestoneReconciler = createLandsraadMilestoneReconciler(config, { getDb: () => db });
 const autoRefillScheduler = createAutoRefillScheduler({
@@ -487,6 +498,7 @@ const server = createServer(async (req, res) => {
   });
   runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
   if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
+  if (!config.mockMode) runBackgroundTick("Server activity transfers", () => observeActivityTransfers(db));
 });
 
 runBackgroundTick("Combat history", () => combatHistory.tick());
@@ -501,6 +513,7 @@ setInterval(() => { runBackgroundTick("Voice replies", voiceRepliesTick); }, 500
 setInterval(() => {
   runBackgroundTick("Market transaction recorder", () => ensureExchangeHistory(db));
   if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
+  if (!config.mockMode) runBackgroundTick("Server activity transfers", () => observeActivityTransfers(db));
 }, 5 * 60_000).unref?.();
 
 setInterval(() => {
@@ -509,6 +522,7 @@ setInterval(() => {
   runBackgroundTick("Voice notices", voiceNoticesTick);
   runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
   runBackgroundTick("Care Package auto-grant", carePackageAutoTick);
+  runBackgroundTick("Welcome Back recovery", recoverWelcomeBack);
   runBackgroundTick("Message of the Day", messageOfTheDayAutoTick);
   runBackgroundTick("Player login messages", () => playerLoginMessages.tick());
   runBackgroundTick("Player announcements", playerAnnouncementsAutoTick);
@@ -523,6 +537,11 @@ setInterval(() => {
   runBackgroundTick("Restart queue", restartQueueAutoTick);
   if (!config.mockMode) runBackgroundTick("Automatic Docker cleanup", () => dockerCleanupSchedule.tick());
 }, 10000).unref?.();
+
+// Reads one file stamp while Instant Buyback is off or has no items.
+setInterval(() => {
+  runBackgroundTick("Instant Buyback", () => instantBuybackRunner.tick());
+}, INSTANT_BUYBACK_INTERVAL_MS).unref?.();
 
 setInterval(() => {
   runBackgroundTick("Webhook notifications", () => webhookNotifier.tick());
@@ -1054,7 +1073,10 @@ async function handleApi(req, res) {
     // it -- keys are pinned to the cached path, leaving the forced refresh to
     // the browser session that is actually sitting in front of the console.
     const fresh = body.fresh === true && !req.authSession?.apiKeyId;
-    return task(req, res, "updates", "updateCheck", { fresh });
+    // Repair is a service-changing operation, permitted only to an interactive
+    // session with update repair authority. Cached/background checks never repair.
+    const repairDns = fresh && evaluate(req.authSession, "updates:fix");
+    return task(req, res, "updates", "updateCheck", { fresh, repairDns });
   }
   if (path === "/api/updates/apply-game" && req.method === "POST") return task(req, res, "updates", "updateApply", {});
   if (path === "/api/updates/fix-steamcmd" && req.method === "POST") return task(req, res, "updates", "updateFixSteamcmd", {});
@@ -1535,6 +1557,18 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/journey\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.reset", "RESET JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.resetJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.complete", "COMPLETE TUTORIAL", (playerId, body) => duneDb.completeTutorial(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.reset", "RESET TUTORIAL", (playerId, body) => duneDb.resetTutorial(db, playerId, body));
+  if (path.match(/^\/api\/players\/[1-9]\d*\/welcome-back$/)) {
+    if (bearer || config.mockMode || !evaluate(session, "players:repair") || !evaluate(session, "players:give-item")) {
+      return json(res, 403, { error: "Welcome Back recovery requires player repair and Give Item permissions." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method === "GET") return dbJson(res, () => recoveryStatus(db, path.split("/")[3]));
+    if (req.method === "POST") {
+      return playerDbMutation(req, res, path, "players.welcome-back", "RECOVER WELCOME BACK",
+        (playerId, body) => approveRecovery(db, playerId, body));
+    }
+    return json(res, 405, { error: "Method not allowed." });
+  }
   if (path.match(/^\/api\/players\/[^/]+\/repair-items$/)) {
     if (bearer || config.mockMode || !evaluate(session, "players:repair")) return json(res, 403, { error: "Item repair requires a Console session with player repair permission." });
     if (req.method === "GET") {
@@ -1641,6 +1675,11 @@ async function handleApi(req, res) {
   if (path === "/api/map/teleport-player" && req.method === "POST") return liveMapTeleportPlayerRoute(req, res);
   if (path === "/api/map/partitions") return dbJson(res, () => duneDb.liveMapPartitions(db));
   if (path === "/api/map/markers") return liveMapMarkersRoute(res, url);
+  if (path === "/api/map/shipwrecks" && req.method === "GET") return dbJson(res, async () => {
+    const { rows } = await duneDb.liveMapPartitions(db);
+    const { map } = duneDb.liveMapConfigPayload("HaggaBasin");
+    return liveMapShipwrecks(url.searchParams.get("partitionId"), rows, map.teleportBounds);
+  }, { "cache-control": "private, no-store" });
   if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
@@ -1777,6 +1816,12 @@ async function handleApi(req, res) {
   if (path === "/api/exchange/market/items" && req.method === "GET") return marketItemsListRoute(res);
   if (path === "/api/exchange/market/items" && req.method === "POST") return marketItemsSaveRoute(req, res);
   if (path === "/api/exchange/market/items/catalog" && req.method === "GET") return marketItemsCatalogRoute(res, url);
+  if (path === "/api/exchange/market/instant-buyback" && req.method === "GET") return instantBuybackRoute(res);
+  if (path === "/api/exchange/market/instant-buyback/catalog" && req.method === "GET") return instantBuybackCatalogRoute(res, url);
+  if (path === "/api/exchange/market/instant-buyback" && req.method === "POST") return instantBuybackSaveRoute(req, res);
+  if (path === "/api/exchange/market/instant-buyback/pause" && req.method === "POST") return instantBuybackSwitchRoute(req, res, "pause", pauseInstantBuyback);
+  if (path === "/api/exchange/market/instant-buyback/resume" && req.method === "POST") return instantBuybackSwitchRoute(req, res, "resume", resumeInstantBuyback);
+  if (path === "/api/exchange/market/instant-buyback/purchases" && req.method === "GET") return dbJson(res, () => listInstantBuybackPurchases(db, url.searchParams.get("days") || 7), { "cache-control": "no-store" });
   if (path === "/api/maps/user-settings/schema") return userSettingsSchemaRoute(res);
   if (path === "/api/maps/user-settings/restart-pending") return json(res, 200, { pending: existsSync(resolve(config.repoRoot, "runtime/generated/landsraad-restart-required")) });
   if (path === "/api/maps/user-settings/deferred-pending") return json(res, 200, readDeferredRestartPending(config));
@@ -2292,7 +2337,7 @@ async function liveMapMarkersRoute(res, url) {
     return {
       ...markers,
       ...configPayload,
-      capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities },
+      capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities, shipwreck_active: activeMap === "HaggaBasin" },
       knownSubtypes: poi.knownSubtypes || {},
       subtypeLabels: poi.subtypeLabels || {},
       poiYields: poi.poiYields || {},
@@ -3376,6 +3421,90 @@ function marketItemsCatalogRoute(res, url) {
   }
 }
 
+const currentInstantBuybackView = () => instantBuybackView(config, db, { problem: instantBuybackRunner.problem() });
+
+async function instantBuybackRoute(res) {
+  try {
+    return json(res, 200, await currentInstantBuybackView());
+  } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+// Stop and continue without touching the settings. Pausing waits for a running
+// purchase, so nothing is bought after the answer.
+async function instantBuybackSwitchRoute(req, res, op, run) {
+  if (!applyMutationRateLimit(req, res, `exchange.market.instant-buyback-${op}`)) return;
+  try {
+    const generation = checkBuybackRestore(config);
+    await run(db, () => checkBuybackRestore(config, generation));
+    audit(config, req, "exchange.market", { op: `instant-buyback-${op}`, ok: true });
+    return json(res, 200, await currentInstantBuybackView());
+  } catch (error) {
+    audit(config, req, "exchange.market", { op: `instant-buyback-${op}`, ok: false, error: redact(error?.message || "Unexpected error.") });
+    const payload = apiErrorPayload(error, error.statusCode || 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+function instantBuybackCatalogRoute(res, url) {
+  try {
+    return json(res, 200, { rows: listInstantBuybackCatalog(config, { q: url.searchParams.get("q") || "" }) });
+  } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
+// Multiple tabs can submit the same revision while the activation backup or
+// ledger lock is pending. Refuse a second activation without blocking Off edits.
+let instantBuybackActivating = false;
+
+async function instantBuybackSaveRoute(req, res) {
+  const body = await readJson(req);
+  if (!applyMutationRateLimit(req, res, "exchange.market.instant-buyback")) return;
+  try {
+    const revision = () => instantBuybackRevision(readInstantBuyback(config), buybackRestoreGeneration(config));
+    const expected = body?.revision === undefined ? revision() : body.revision;
+    const conflict = () => expected !== revision();
+    const refuse = () => json(res, 409, { error: "The Instant Buyback settings changed. Discard your changes to load the current ones." });
+    if (conflict()) return refuse();
+    // With Safety Backups enabled, finish one full backup before activation.
+    // Never take a backup for a purchase, a settings edit or a resume.
+    let backupCreated = false;
+    const enabled = checkInstantBuyback(config, body).enabled;
+    if (enabled) checkBuybackRestore(config);
+    if (enabled && !readInstantBuyback(config).enabled && !config.mockMode) {
+      if (instantBuybackActivating) return json(res, 409, { error: "Instant Buyback is already being enabled. Wait for the current activation to finish." });
+      instantBuybackActivating = true;
+      try {
+        if (marketBotSafetyBackupsEnabled(config)) {
+          await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "instant-buyback" } });
+          backupCreated = true;
+          if (conflict()) return refuse();
+        }
+        await createInstantBuybackLedger(db);
+        // Refuse stale edits and never start unprotected if the operator
+        // turned Safety Backups back on while the ledger was locked.
+        if (conflict() || (!backupCreated && marketBotSafetyBackupsEnabled(config))) return refuse();
+      } finally {
+        instantBuybackActivating = false;
+      }
+    }
+    const result = saveInstantBuyback(config, body);
+    // A purchase that already holds the lock still used the old settings; later
+    // ones see the new file. The save stands even if the database is down.
+    if (!config.mockMode) await waitForInstantPurchase(db).catch(() => undefined);
+    audit(config, req, "exchange.market", { op: "instant-buyback-save", enabled: result.enabled, exchangeId: result.exchangeId, dailyLimit: result.dailyLimit, hourlyPurchases: result.hourlyPurchases, items: result.items.length, backupCreated, ok: true });
+    return json(res, 200, await currentInstantBuybackView());
+  } catch (error) {
+    audit(config, req, "exchange.market", { op: "instant-buyback-save", ok: false, error: redact(error?.message || "Unexpected error.") });
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
 async function marketItemsSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.items")) return;
@@ -3944,8 +4073,13 @@ async function serverActivityRoute(req, res, url) {
       : activityCheatFlagsView(db, account, search, filters, before), headers);
   }
   if (view === "characters") return dbJson(res, async () => ({ players: config.mockMode ? [] : await searchActivityPlayers(db, search) }), headers);
-  if (view === "transfers") return dbJson(res, () => config.mockMode
-    ? { entries: [], next: null, ledger: [], gameCounts: [] } : activityTransfersView(db, before), headers);
+  if (view === "transfers") {
+    const gamePage = url.searchParams.get("gamePage") ?? "0";
+    if (!/^\d{1,7}$/.test(gamePage)) return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+    return dbJson(res, () => config.mockMode
+      ? { entries: [], next: null, ledger: [], gameCounts: [], hasMoreGameCounts: false }
+      : activityTransfersView(db, before, Number(gamePage)), headers);
+  }
   return json(res, 400, { error: "Invalid Server Activity view." }, headers);
 }
 
@@ -5577,7 +5711,21 @@ async function baseDeleteRoute(req, res, path) {
   if (!Number.isFinite(baseId) || baseId < 1) return json(res, 400, { error: "Invalid base ID" });
   if (await baseBackedUp(baseId)) return json(res, 409, { error: BASE_BACKED_UP_MESSAGE });
   return directDbMutation(req, res, "bases.delete", "DELETE BASE", async () => {
-    // Reserve the lock synchronously, before the first await: baseDeletePending
+    // A Give, Fill or Add on a container of this base that has passed its last queue check commits first: wait for it
+    // (30 s at most, then 409) so nothing commits into a delete queued after that check. Nothing is queued yet, so a
+    // refusal here leaves nothing to undo.
+    await duneDb.waitForBaseWritesAndRecheck(baseId, async () => {
+      // The wait can take seconds, so the base is judged after it, and again after any write that started meanwhile: a base
+      // picked up into a backup is refused (409), a base whose state cannot be read is refused the way the check before this
+      // route is (503). Nothing awaits between the last of these and the queue write below.
+      try {
+        if (await baseBackedUp(baseId)) throw Object.assign(new Error(BASE_BACKED_UP_MESSAGE), { conflict: true });
+      } catch (error) {
+        if (error.statusCode === 503) error.httpStatus = 503;
+        throw error;
+      }
+    });
+    // Reserve the lock with no await between the last re-check and this line: baseDeletePending
     // is a file read, and every other mutation route checks it before doing
     // any of its own work, so a request for this same base landing between
     // "resolve write-safety" and "record the queue entry" below would
@@ -6560,7 +6708,7 @@ async function baseContainerItemAddRoute(req, res, path) {
     // Spread order matters: the catalog-resolved id must win over whatever
     // templateId the client sent alongside an itemName.
     const resolved = resolveCatalogItem(config.repoRoot, body, { container: true });
-    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId });
+    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId }, config.repoRoot);
     return { ...result, addSafety: safety };
   }, { baseId, placeableId });
 }
@@ -6656,7 +6804,7 @@ async function baseContainerGiveItemRoute(req, res, path) {
     // The locked destination determines the allowed item list and capacity limits.
     const resolved = resolveContainerCatalogItem(config.repoRoot, body);
     const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
-    return duneDb.giveItemToBaseContainer(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume });
+    return duneDb.giveItemToBaseContainer(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume }, config.repoRoot);
   }, { baseId, placeableId });
 }
 
@@ -6686,7 +6834,7 @@ async function baseContainerGiveItemsRoute(req, res, path) {
       const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
       return { ...item, templateId: resolved.itemId, itemVolume };
     });
-    return duneDb.giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items });
+    return duneDb.giveMultipleItemsToBaseContainer(db, baseId, placeableId, { items }, config.repoRoot);
   }, { baseId, placeableId });
 }
 
@@ -7218,7 +7366,8 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
     // code), not a malformed request (400).
     const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    // A refusal that says the state could not be read (the base delete's re-check) answers 503, as the check before that route does.
+    return json(res, error.httpStatus === 503 ? 503 : status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 

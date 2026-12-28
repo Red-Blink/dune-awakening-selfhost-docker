@@ -1,0 +1,25 @@
+.welcomeBackRepair .welcomeBackContent {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}
+.welcomeBackRepair .welcomeBackContent label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.welcomeBackRepair .welcomeBackContent select { max-width: 100%; min-width: 0; }
+.welcomeBackRepair .welcomeBackContent summary { cursor: pointer; }
+.welcomeBackRepair .welcomeBackContent ul { padding: 0; margin: 6px 0; max-height: 14rem; overflow-y: auto; }
+.welcomeBackRepair .welcomeBackContent li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 8px; }
+.welcomeBackRepair .welcomeBackContent li span:last-child { flex-shrink: 0; }
+.welcomeBackRepair .welcomeBackContent [role="alert"] { color: var(--danger, #f29483); }
+.welcomeBackRepair .playerAdmin_repairLabel + .welcomeBackContent { grid-column: 2 / -1; }
+@media (max-width: 1200px) {
+  .playerAdmin_repairRow.welcomeBackRepair { grid-template-columns: minmax(0, 1fr); }
+  .welcomeBackRepair .playerAdmin_repairLabel + .welcomeBackContent { grid-column: auto; }
+  .welcomeBackRepair button { justify-self: start; }
+}

@@ -139,7 +139,7 @@ git -C "$renamed" add config.txt
 git -C "$renamed" -c user.email=t@t -c user.name=t commit -q -m config
 git -C "$renamed" update-ref refs/remotes/upstream/main HEAD
 git -C "$renamed" mv config.txt renamed-config.txt
-printf 'api_key = "%s%s"\n' 'a9F3kLm7Qp2Wx8Vz4Nc6' 'Rt1Yu5Hs0De9Bj7Gi3Ko' >> "$renamed/renamed-config.txt"
+printf '%s_%s = "%s%s"\n' api key 'a9F3kLm7Qp2Wx8Vz4Nc6' 'Rt1Yu5Hs0De9Bj7Gi3Ko' >> "$renamed/renamed-config.txt"
 git -C "$renamed" add -A
 git -C "$renamed" -c user.email=t@t -c user.name=t commit -q -m rename
 run_script "$renamed" "$STUBS:$TOOLS" SCAN_MODE=changed
@@ -163,7 +163,7 @@ if [ -n "$real_gitleaks" ] && [ -n "$real_trivy" ]; then
   expect_rc "real scanners: a clean tree passes in full mode" 0
 
   vendor="$(new_repo realvendor)"
-  for build in 2147284 2156652 2160922 2162777 2168446 2173753 2177228 2180427 2181988 2194562 2196818 2201293 2205802; do
+  for build in 2147284 2156652 2160922 2162777 2168446 2173753 2177228 2180427 2181988 2194562 2196818 2201293 2205802 2207598; do
     mkdir -p "$vendor/patches/experimental-tanks/$build"
     cp "$ROOT/patches/experimental-tanks/$build/Dockerfile" "$vendor/patches/experimental-tanks/$build/Dockerfile"
   done
@@ -181,7 +181,7 @@ if [ -n "$real_gitleaks" ] && [ -n "$real_trivy" ]; then
   expect_out "...and unrelated root startup still names the rule" "DS-0002"
 
   leak="$(new_repo reallleak)"
-  printf 'api_key = "%s%s"\n' 'a9F3kLm7Qp2Wx8Vz4Nc6' 'Rt1Yu5Hs0De9Bj7Gi3Ko' > "$leak/config.txt"
+  printf '%s_%s = "%s%s"\n' api key 'a9F3kLm7Qp2Wx8Vz4Nc6' 'Rt1Yu5Hs0De9Bj7Gi3Ko' > "$leak/config.txt"
   git -C "$leak" add -A
   git -C "$leak" -c user.email=t@t -c user.name=t commit -q -m secret
   run_script "$leak" "$REAL:$TOOLS" SCAN_MODE=full CI=true

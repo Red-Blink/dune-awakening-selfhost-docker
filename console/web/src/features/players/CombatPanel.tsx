@@ -5,7 +5,8 @@ import { formatAbsoluteDateTime, formatRelativeAge } from "../../lib/display";
 import { DataTable } from "../../components/common/DataTable";
 import { friendlyMapName } from "../maps/mapNames";
 
-export function CombatPanel({ controllerId, playerName }: { controllerId?: string; playerName?: string }) {
+// hideTitle: the player dossier already names this section in its own header.
+export function CombatPanel({ controllerId, playerName, hideTitle = false }: { controllerId?: string; playerName?: string; hideTitle?: boolean }) {
   const scope = controllerId || "global";
   const [response, setResponse] = useState<{ scope: string; data: CombatHistory } | null>(null);
   const data = response?.scope === scope ? response.data : null;
@@ -40,7 +41,7 @@ export function CombatPanel({ controllerId, playerName }: { controllerId?: strin
 
   return <section className="combat-panel" aria-label={playerName ? `${playerName} Combat` : "PvP"} aria-busy={loading}>
     <div className="combat-heading">
-      <div className="combat-title"><span className="combat-title-icon"><Swords size={22} aria-hidden="true" /></span><div><h3>{personal ? "Combat" : "PvP"}</h3><p>Player kills, deaths and K/D.</p></div></div>
+      <div className={hideTitle ? "combat-title sr-only" : "combat-title"}><span className="combat-title-icon"><Swords size={22} aria-hidden="true" /></span><div><h3>{personal ? "Combat" : "PvP"}</h3><p>Player kills, deaths and K/D.</p></div></div>
       <div className="combat-toolbar">
         {data && <span className={`combat-status combat-status-${data.status}`}><span aria-hidden="true" />{status}</span>}
         <button className="combat-refresh" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15} aria-hidden="true" />Refresh</button>

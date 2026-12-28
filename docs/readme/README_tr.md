@@ -65,7 +65,7 @@ Linux uzmanı olmanız gerekmez. Kurucu temel koşulları denetler ve desteklene
 | `8088` | TCP | Web yönetimi; yalnızca güvenilir yöneticiler |
 | `31982` | TCP | RabbitMQ oyun mesajlaşma uç noktası |
 | `31983` | TCP | RabbitMQ oyun HTTP uç noktası |
-| `7777-7810` | UDP | Oyun trafiği |
+| `7777-7840` | UDP | Oyun trafiği |
 | `32000-32015` | UDP | İsteğe bağlı doğrudan dizin gecikme ölçümü; kapalıysa aktarıcı kullanılabilir |
 | `8797` | TCP | İsteğe bağlı HTTPS API; [Şifreli API Erişimi](../console/encrypted-api.md) |
 

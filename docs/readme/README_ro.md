@@ -65,7 +65,7 @@ Pentru găzduire publică pe internet, redirecționează:
 | `8088` | TCP | Administrare web, doar administratori de încredere |
 | `31982` | TCP | Endpoint mesaje de joc RabbitMQ |
 | `31983` | TCP | Endpoint HTTP de joc RabbitMQ |
-| `7777-7810` | UDP | Trafic de joc |
+| `7777-7840` | UDP | Trafic de joc |
 | `32000-32015` | UDP | Măsurare directă opțională; releul rămâne disponibil cu porturile închise |
 | `8797` | TCP | API HTTPS opțional; [Acces API Criptat](../console/encrypted-api.md) |
 

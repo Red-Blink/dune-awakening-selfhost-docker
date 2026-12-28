@@ -211,6 +211,67 @@ const BACKPACK_SCHEMA = PLAYER_SCHEMA + `
       stack_size bigint, quality_level bigint, position_index bigint, stats jsonb, volume_override real);
   `;
 
+test("Welcome Back reviews a verified failure once and resumes the exact balance after a rollback and a race", async t => {
+  await withConsole(t, async ({ root, pool, request }) => {
+    const { pgTransactionalDb } = await import("../test-support/pgIntegrationDb.js");
+    const { detectFailures, deliverRecovery } = await import("../src/services/welcomeBack.js");
+    const db = pgTransactionalDb(pool);
+    const logs = join(root, "runtime/game/survival-1/Saved/Logs");
+    mkdirSync(logs, { recursive: true });
+    const stamp = new Date(Date.now() - 600000).toISOString().slice(0, -1)
+      .replaceAll("-", ".").replace("T", "-").replaceAll(":", ".").replace(/\.(\d{3})$/, ":$1");
+    const report = `[${stamp}][203][090][0]LogDuneCharacter: Error: FReturningPlayerUtils::GrantReturnRewards() Failed to grant returning-player award packs for the character sh-000000000000AA01-test belonging to the player 000000000000AA01\n`;
+    const path = "/api/players/71001/welcome-back";
+    writeFileSync(join(logs, "DuneSandbox_PIDX-1.log"), report.replaceAll("AA01", "AA02"));
+    await detectFailures(db, root);
+    assert.equal((await request(path)).data.state, "none");
+    writeFileSync(join(logs, "DuneSandbox_PIDX-1.log"), report);
+    await detectFailures(db, root);
+    const { data } = await request(path);
+    assert.equal(data.state, "review");
+    assert.equal(data.options.length, 6);
+    const body = { id: data.id, tier: 1, confirmation: "RECOVER WELCOME BACK", emptyConfirmed: true };
+    assert.ok((await request(path, { ...body, emptyConfirmed: false })).status >= 400);
+    assert.ok((await request("/api/players/71002/welcome-back", body)).status >= 400);
+    assert.equal((await request(path, body)).status, 200);
+    assert.ok((await request(path, body)).status >= 400);
+    await pool.query("update dune.encrypted_player_state set online_status='LoggingOut'");
+    assert.equal((await deliverRecovery(db, data.id)).state, "approved");
+    await pool.query("update dune.encrypted_player_state set online_status='Offline'");
+    await db.transaction(async owner => {
+      await owner.query("select id from console_welcome_back.recoveries where id=$1 for update", [data.id]);
+      assert.equal((await deliverRecovery(db, data.id)).state, "none");
+    });
+    assert.equal((await pool.query("select * from dune.items")).rowCount, 0);
+    await pool.query("alter table dune.items add constraint fail_second check (position_index < 1)");
+    await assert.rejects(deliverRecovery(db, data.id));
+    assert.equal((await pool.query("select * from dune.items")).rowCount, 0);
+    await pool.query("alter table dune.items drop constraint fail_second");
+    await Promise.all([deliverRecovery(db, data.id), deliverRecovery(db, data.id)]);
+    const partial = (await request(path)).data;
+    assert.equal(partial.state, "partial");
+    assert.equal((await pool.query("select * from dune.items")).rowCount, 2);
+    await pool.query("delete from dune.items");
+    await pool.query("update dune.inventories set max_item_count=80, max_item_volume=2500");
+    await Promise.all([deliverRecovery(db, data.id), deliverRecovery(db, data.id)]);
+    const final = (await request(path)).data;
+    assert.equal(final.state, "complete");
+    assert.equal(final.remaining, 0);
+    assert.equal(Number((await pool.query("select sum(stack_size) as n from dune.items")).rows[0].n), partial.remaining);
+    assert.equal((await pool.query("select * from dune.player_state where last_returning_player_event_time is null and last_returning_player_awarded_time is not null")).rowCount, 1);
+  }, BACKPACK_SCHEMA + `
+    alter table dune.player_state rename to encrypted_player_state;
+    alter table dune.encrypted_player_state add column character_state text default 'Active',
+      add column last_returning_player_event_time timestamptz default now() - interval '1 hour',
+      add column last_returning_player_awarded_time timestamptz;
+    create view dune.player_state as select * from dune.encrypted_player_state;
+    alter table dune.actors add column properties jsonb default '{}';
+    create table dune.farm_state(alive boolean, ready boolean, revision integer);
+    insert into dune.farm_state values (true,true,2207598);
+    update dune.inventories set max_item_volume=2500;
+  `);
+});
+
 test("December cosmetic grants use real backpack tokens, skip duplicates and respect the installed build", async t => {
   await withConsole(t, async ({ pool, generated, request }) => {
     const path = "/api/players/71001/customizations";

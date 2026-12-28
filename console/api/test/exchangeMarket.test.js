@@ -305,6 +305,16 @@ test("market exchanges keep BIGINT ids as strings and sort access-pointed exchan
   assert.equal(result.rows[0].accessPoints, 2);
 });
 
+test("market exchanges carry the game's name and the open player listings", async () => {
+  const db = fakeExchangeDb(EXCHANGE_ROWS);
+  const named = { ...db, query: async (sql, values) => sql.includes("dune.dune_exchanges x") ? { rows: [{ exchange_id: "7", exchange_name: "HarkoVillage_EX", player_listings: "3" }] } : db.query(sql, values) };
+  const { rows } = await listMarketExchanges(named);
+  assert.deepEqual([rows[0].name, rows[0].playerListings], ["HarkoVillage_EX", 3]);
+  assert.equal(rows[1].name, "");
+  const without = { ...db, query: async (sql, values) => { if (sql.includes("dune.dune_exchanges x")) throw new Error("no such table"); return db.query(sql, values); } };
+  assert.equal((await listMarketExchanges(without)).rows.length, 3, "names are optional");
+});
+
 test("market status and exchange discovery report unsupported schemas without throwing", async () => {
   const repoRoot = makeRepoRoot();
   try {

@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Settings } from "lucide-react";
 import { liveMapApi, type LiveMapConfig, type LiveMapMarker, type LiveMapPartition, type LiveMapPoiYield } from "../../api/liveMap";
+import { useActiveShipwrecks } from "./useActiveShipwrecks";
 import { mapsApi } from "../../api/maps";
 import type { Task } from "../../api/setup";
 import { DataTable } from "../../components/common/DataTable";
@@ -60,14 +61,9 @@ function titleTerrainReason(reason: string): string {
 // Lazily loaded so a Hagga Basin user never downloads the WebGL renderer or the
 // asset-URL table that comes with it.
 const DeepDesertTerrain = lazy(() => import("./terrain/DeepDesertTerrain"));
-import {
-  clearDefaultLayerFilters,
-  clearDefaultSubtypeLayerFilters,
-  loadDefaultLayerFilters,
-  loadDefaultSubtypeLayerFilters,
-  saveDefaultLayerFilters,
-  saveDefaultSubtypeLayerFilters
-} from "./liveMapLayerDefaults";
+import { EXPANDABLE_KEYS, LEGEND_LAYOUT, IndeterminateCheckbox, friendlyMarkerType, spaceWords, subtypeGroups } from "./liveMapLayers";
+import { GLOBAL_SCOPE, layerCatalog, loadPresets, toggleLayers, toggleTypes, visibleSubtypes, type LayerCatalog, type LayerPreset, type LayerPresets, type PresetEdits } from "./liveMapLayerDefaults";
+import { LayerPresetDialog } from "./LayerPresetDialog";
 
 // Layer keys whose visibility is capability-gated -- hidden from the legend
 // entirely when the backend reports no data source for them (missing
@@ -75,12 +71,6 @@ import {
 // gated this way; they've always just shown with a zero count instead.
 const GATED_LAYER_KEYS = new Set(["spice", "spice_active", "flour_sand", "ore", "scrap", "flora", "poi", "house_representative", "trainer", "fortress", "hazard", "enemy"]);
 
-// Categories that expand into individual sub-types (e.g. Ores & Metals ->
-// RhyoliteOre/AzuriteOre/...; Active Spice Fields -> Small/Medium/Large).
-// Sub-type lists combine the backend's supported-type registry with values
-// discovered in the loaded markers. This keeps known resources visible at a
-// zero count while still admitting new game-added marker types automatically.
-const EXPANDABLE_KEYS = new Set(["spice", "spice_active", "ore", "scrap", "flora", "poi", "house_representative", "trainer", "fortress", "hazard", "enemy", "vehicle"]);
 // Zoom was capped at 100% (1 map-pixel-unit == 1 CSS pixel), too tight for
 // precise marker/teleport placement.
 // Minimum zoom is exactly the "contain" fit (the whole map visible, no
@@ -99,61 +89,6 @@ const STATIC_MARKER_TYPES = new Set(["spice", "ore", "scrap", "flora", "poi", "h
 // (ore, poi, etc.) can number in the thousands and would flood a flat
 // table with rows nobody's looking to scroll through there.
 const TABLE_MARKER_TYPES = new Set(["player", "vehicle", "base", "storage"]);
-
-// Optional third tier within an expanded category's sublist -- a function
-// from subtype name to { group, label } (label is what renders instead of
-// the raw subtype -- e.g. stripping a group's own name back off so it
-// isn't repeated). Returning null leaves that subtype rendered flat,
-// alongside the parent category's other ungrouped items -- "ore" groups
-// every subtype (all Ore/Pickup). A resolver can also return
-// `group: null` to supply a stripped label WITHOUT introducing a subgroup
-// nesting tier -- e.g. "fortress" strips the "Fortress" suffix but still
-// renders Atreides/Harkonnen as flat siblings, not nested one level deeper.
-const SUBGROUP_RESOLVERS: Record<string, (subtype: string) => { group: string | null; label: string } | null> = {
-  ore: (subtype) => ({ group: subtype.endsWith("Pickup") ? "Pickup" : "Ore", label: subtype.replace(/(Ore|Pickup|Rock)$/, "") || subtype }),
-  scrap: (subtype) => {
-    if (subtype.endsWith("Wreckage")) return { group: "Wreckage", label: subtype.slice(0, -"Wreckage".length) || subtype };
-    if (subtype.endsWith("Part")) return { group: "Part", label: subtype.slice(0, -"Part".length) || subtype };
-    return null;
-  },
-  house_representative: (subtype) => ({ group: null, label: subtype.startsWith("HouseRepresentative") ? subtype.slice("HouseRepresentative".length) : subtype }),
-  trainer: (subtype) => ({ group: null, label: subtype.startsWith("Trainer") ? subtype.slice("Trainer".length) : subtype }),
-  fortress: (subtype) => ({ group: null, label: subtype.endsWith("Fortress") ? subtype.slice(0, -"Fortress".length) : subtype }),
-  // Light/Medium/Transport/Assault/bare Ornithopter all share one icon (no
-  // per-variant art), so they cluster under one "Ornithopter" group the
-  // same way the icon-less Ore/Pickup split does -- everything else
-  // (Sandbike, Buggy, SandCrawler, TreadWheel, ContainerVehicle, Tank,
-  // Other) stays flat since each already has (or deliberately lacks) its
-  // own distinct icon.
-  vehicle: (subtype) => (subtype.endsWith("Ornithopter") ? { group: "Ornithopter", label: subtype.replace(/Ornithopter$/, "") || "Ornithopter" } : null)
-};
-const SUBGROUP_ORDER = ["Ore", "Pickup", "Wreckage", "Part"];
-
-type LegendItem =
-  | { header: string }
-  | { key: string };
-
-// Static layout for the Layers legend: existing live-actor types stay
-// ungrouped at top, then themed clusters matching the naming/grouping of
-// https://lafamilia-gaming.eu/livemap.
-const LEGEND_LAYOUT: LegendItem[] = [
-  { key: "player" }, { key: "vehicle" }, { key: "base" }, { key: "storage" },
-  { header: "Spice & Resources" },
-  { key: "spice" }, { key: "spice_active" }, { key: "flour_sand" },
-  { key: "ore" }, { key: "scrap" }, { key: "flora" },
-  { header: "World" },
-  { key: "poi" }, { key: "house_representative" }, { key: "trainer" }, { key: "fortress" }, { key: "hazard" }, { key: "enemy" }
-];
-
-// The app's own built-in starting point -- what a fresh browser with no
-// saved "default layers" preference gets. Kept as a named constant so the
-// settings popover's Reset action and the initial useState below share the
-// exact same values instead of drifting apart.
-const DEFAULT_LAYER_FILTERS: Record<string, boolean> = {
-  player: true, player_online: true, player_offline: true, vehicle: true, base: true, storage: false,
-  spice: true, spice_active: true, flour_sand: true, ore: false, scrap: false, flora: false,
-  poi: true, house_representative: true, trainer: true, fortress: false, hazard: false, enemy: false
-};
 
 // Which category keys fall under each section header, derived once from
 // LEGEND_LAYOUT -- lets the section header's own toggle-all checkbox know
@@ -185,16 +120,6 @@ function formatResultTitle(value: unknown, pending = false) {
 
 function formatResultMessage(value: unknown) {
   return formatUiSentence(value, false);
-}
-
-// HTML checkboxes have no declarative `indeterminate` prop -- it has to be
-// set imperatively on the DOM node.
-function IndeterminateCheckbox({ checked, indeterminate, onChange, label }: { label?: string; checked: boolean; indeterminate: boolean; onChange: () => void }) {
-  const ref = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = indeterminate;
-  }, [indeterminate]);
-  return <input ref={ref} type="checkbox" aria-label={label} checked={checked} onChange={onChange} />;
 }
 
 function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
@@ -230,12 +155,30 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // on mouseleave) -- see displayedMarker below.
   const [selected, setSelected] = useState<LiveMapMarker | null>(null);
   const [hoveredMarker, setHoveredMarker] = useState<LiveMapMarker | null>(null);
-  const [filters, setFilters] = useState<Record<string, boolean>>(() => ({ ...DEFAULT_LAYER_FILTERS, ...loadDefaultLayerFilters() }));
+  const [presets, setPresets] = useState(loadPresets);
+  const [views, setViews] = useState<LayerPresets>({});
+  const [catalogs, setCatalogs] = useState<Record<string, LayerCatalog>>({});
+  const [presetSaved, setPresetSaved] = useState(false);
+  const view = views[mapKey] ?? presets[mapKey] ?? presets[GLOBAL_SCOPE];
+  const filters = view.filters;
+  const subtypeFilters = useMemo(() => visibleSubtypes(view, catalogs[mapKey]?.names || {}), [view, catalogs, mapKey]);
+  function changeView(next: LayerPreset) {
+    setViews(current => ({ ...current, [mapKey]: next }));
+  }
+  function applyPresets(next: LayerPresets, edits: PresetEdits) {
+    setPresets(next);
+    setViews(current => Object.fromEntries(Object.entries(current).filter(([key]) =>
+      !(key in edits) && !(edits[GLOBAL_SCOPE] && !next[key]))));
+    setLayerSettingsOpen(false);
+    setPresetSaved(true);
+  }
+  useEffect(() => {
+    if (!presetSaved) return;
+    const timer = window.setTimeout(() => setPresetSaved(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [presetSaved]);
   const [markerSearch, setMarkerSearch] = useState("");
   const [layerSettingsOpen, setLayerSettingsOpen] = useState(false);
-  const [layerSettingsDraft, setLayerSettingsDraft] = useState<Record<string, boolean>>(DEFAULT_LAYER_FILTERS);
-  const [layerSettingsSubtypeDraft, setLayerSettingsSubtypeDraft] = useState<Record<string, Record<string, boolean>>>({});
-  const layerSettingsRef = useRef<HTMLDivElement | null>(null);
   const [coriolisSeed, setCoriolisSeed] = useState("");
   const [coriolisNextCycleAt, setCoriolisNextCycleAt] = useState("");
   const [coriolisSeedStaleSince, setCoriolisSeedStaleSince] = useState("");
@@ -272,7 +215,6 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // change would undo the readiness the child had just reported.
   const [readyTerrainKey, setReadyTerrainKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [subtypeFilters, setSubtypeFilters] = useState<Record<string, Record<string, boolean>>>({});
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [expandedSubgroups, setExpandedSubgroups] = useState<Record<string, Record<string, boolean>>>({});
   // Section headers (Spice & Resources / Wildlife / World) default to
@@ -307,44 +249,22 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const zoomAnchorRef = useRef<{ mapX: number; mapY: number; viewportX: number; viewportY: number } | null>(null);
   const liveMapDraggingPlayerRef = useRef(false);
   const pendingPlayerTeleportsRef = useRef<Record<string, { x: number; y: number; z: number; partitionId: number; expiresAt: number }>>({});
+  // A slow poll for the previous map or partition must never populate the next one.
+  const loadGeneration = useRef(0);
+  useLayoutEffect(() => () => { loadGeneration.current++; }, [mapKey, partitionId]);
   async function load(includeStatic = true) {
     if (liveMapDraggingPlayerRef.current) return;
+    const generation = loadGeneration.current;
     onError("");
     setLoading(true);
     try {
       const result = await liveMapApi.markers(mapKey, partitionId, includeStatic);
+      if (generation !== loadGeneration.current) return;
       const rows = result.rows || [];
       setMarkers((previous) => {
         return applyPendingPlayerTeleports(mergeLiveMapRows(previous, rows, includeStatic, result.map?.actorMap));
       });
-      // Merge newly-seen subtypes in (default visible, or whatever the user
-      // saved as a default layer setting for it) -- never clobber a subtype
-      // the user has already toggled off this session. A subtype with no
-      // saved default of its own inherits its category's own on/off default
-      // (DEFAULT_LAYER_FILTERS[type]) rather than hardcoding true -- without
-      // this, a category whose default is off (e.g. ore: false) still shows
-      // its top-level checkbox as checked, since that checkbox's state comes
-      // from subtypeFilters, not filters, for expandable categories.
-      const savedSubtypeDefaults = loadDefaultSubtypeLayerFilters();
-      setSubtypeFilters((prev) => {
-        const next: Record<string, Record<string, boolean>> = {};
-        for (const key of Object.keys(prev)) next[key] = { ...prev[key] };
-        for (const [type, subtypes] of Object.entries(result.knownSubtypes || {})) {
-          if (!EXPANDABLE_KEYS.has(type)) continue;
-          if (!next[type]) next[type] = {};
-          for (const subtype of subtypes) {
-            if (!(subtype in next[type])) next[type][subtype] = savedSubtypeDefaults?.[type]?.[subtype] ?? DEFAULT_LAYER_FILTERS[type] ?? true;
-          }
-        }
-        for (const marker of rows) {
-          const type = String(marker.type);
-          const subtype = typeof marker.subtype === "string" ? marker.subtype : null;
-          if (!EXPANDABLE_KEYS.has(type) || !subtype) continue;
-          if (!next[type]) next[type] = {};
-          if (!(subtype in next[type])) next[type][subtype] = savedSubtypeDefaults?.[type]?.[subtype] ?? DEFAULT_LAYER_FILTERS[type] ?? true;
-        }
-        return next;
-      });
+      setCatalogs(prev => ({ ...prev, [mapKey]: layerCatalog(result, prev[mapKey]) }));
       setOverlays(result.overlays || {});
       setCapabilities((previous) => includeStatic ? (result.capabilities || {}) : ({ ...previous, ...(result.capabilities || {}) }));
       if (includeStatic) {
@@ -371,14 +291,17 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
         if (preferred) setPartitionId(String(preferred.partition_id));
       }
     } catch (error) {
-      onError(error instanceof Error ? error.message : String(error));
+      if (generation === loadGeneration.current) onError(error instanceof Error ? error.message : String(error));
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }
   useEffect(() => {
+    const generation = loadGeneration.current;
     setSwitching(true);
-    load(true).finally(() => setSwitching(false));
+    load(true).finally(() => {
+      if (generation === loadGeneration.current) setSwitching(false);
+    });
   }, [mapKey, partitionId]);
   useEffect(() => {
     const combatStateMapName = LIVE_MAP_TO_COMBAT_STATE_MAP[mapKey];
@@ -411,21 +334,6 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [coriolisNextCycleAt]);
-  useEffect(() => {
-    if (!layerSettingsOpen) return;
-    function handlePointerDown(event: MouseEvent) {
-      if (layerSettingsRef.current && !layerSettingsRef.current.contains(event.target as Node)) setLayerSettingsOpen(false);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setLayerSettingsOpen(false);
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [layerSettingsOpen]);
   useEffect(() => {
     if (!selected) return;
     function handlePointerDown(event: MouseEvent) {
@@ -508,10 +416,25 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
         ? "Offline"
         : "Unknown";
   const partitionIsOffline = activePartition?.ready === false && activePartition?.alive === false;
+  const hasWreckLayer = capabilities.shipwreck_active === true && activeMap?.key === mapKey && activeMap.actorMap === "HaggaBasin";
+  const wrecksEnabled = hasWreckLayer && filters.shipwreck_active !== false;
+  const wreckPartition = wrecksEnabled && activePartition?.alive && activePartition.ready ? partitionId : "";
+  const wrecks = useActiveShipwrecks(wreckPartition, autoRefresh);
+  const wreckNote = !wrecksEnabled ? "" : !wreckPartition ? "Waiting for map"
+    : wrecks.status === "unsupported" ? "Unsupported game build"
+    : wrecks.status === "unavailable" ? "Live positions unavailable"
+    : wrecks.status === "loading" ? "Checking..." : "";
+  useEffect(() => {
+    const keepCurrent = (marker: LiveMapMarker | null) =>
+      marker?.type === "shipwreck_active" && !wrecks.rows.some(row => row.id === marker.id) ? null : marker;
+    setSelected(keepCurrent);
+    setHoveredMarker(keepCurrent);
+    setTeleportPickerFor(keepCurrent);
+  }, [wrecks.rows]);
   // Partition-filtered but not yet subtype-filtered -- the base population
   // subtype counts are measured against, so a sub-item's own count doesn't
   // change/disappear just because the user unchecked it.
-  const partitionFiltered = markers
+  const partitionFiltered = markers.concat(wrecks.rows)
     // Static-pool spice and POI markers have no partition_id at all (they're
     // not tied to a specific live dimension), so a marker without one should
     // never be dropped by the partition filter. spice_active markers do
@@ -544,6 +467,11 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // presence (which persists across map/partition switches all session, so
   // a category seen once stays "known" even after its current view has none).
   const rawCategoryCounts = countMarkers(partitionFiltered);
+  function layerAvailable(key: string) {
+    if (key === "shipwreck_active") return hasWreckLayer;
+    if (GATED_LAYER_KEYS.has(key) && capabilities[key] === false) return false;
+    return (rawCategoryCounts[key] || 0) > 0 || Boolean(knownSubtypes[key]?.length);
+  }
   // Same principle one tier down -- a sub-type/sub-group row should only
   // hide when it truly has nothing right now, never because the user
   // unchecked its own or its parent category's checkbox.
@@ -747,37 +675,20 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const zoomDisplayPercent = Math.round(zoomProgressPercent);
   function chooseMap(nextKey: string) {
     const nextMap = maps[nextKey];
+    if (nextKey !== mapKey) {
+      setMarkers([]);
+      setMapConfig(null);
+      setCapabilities({});
+      knownSubtypesRef.current = {};
+      subtypeLabelsRef.current = {};
+      poiYieldsRef.current = {};
+    }
     setMapKey(nextKey);
     setPartitionId(nextMap?.defaultPartitionId ? String(nextMap.defaultPartitionId) : "");
     setSelected(null);
     setTarget(null);
     setPlayerTeleportPreview(null);
     liveMapDraggingPlayerRef.current = false;
-  }
-  function openLayerSettings() {
-    setLayerSettingsDraft({ ...DEFAULT_LAYER_FILTERS, ...loadDefaultLayerFilters() });
-    const savedSubtypeDefaults = loadDefaultSubtypeLayerFilters() || {};
-    const seededSubtypeDraft: Record<string, Record<string, boolean>> = {};
-    for (const key of Object.keys(subtypeFilters)) {
-      seededSubtypeDraft[key] = Object.fromEntries(Object.keys(subtypeFilters[key]).map((subtype) => [subtype, savedSubtypeDefaults[key]?.[subtype] ?? DEFAULT_LAYER_FILTERS[key] ?? true]));
-    }
-    setLayerSettingsSubtypeDraft(seededSubtypeDraft);
-    setLayerSettingsOpen(true);
-  }
-  function saveLayerSettings() {
-    saveDefaultLayerFilters(layerSettingsDraft);
-    saveDefaultSubtypeLayerFilters(layerSettingsSubtypeDraft);
-    setLayerSettingsOpen(false);
-  }
-  function resetLayerSettings() {
-    clearDefaultLayerFilters();
-    clearDefaultSubtypeLayerFilters();
-    setLayerSettingsDraft(DEFAULT_LAYER_FILTERS);
-    const resetSubtypeDraft: Record<string, Record<string, boolean>> = {};
-    for (const key of Object.keys(subtypeFilters)) {
-      resetSubtypeDraft[key] = Object.fromEntries(Object.keys(subtypeFilters[key]).map((subtype) => [subtype, true]));
-    }
-    setLayerSettingsSubtypeDraft(resetSubtypeDraft);
   }
   function centerMarker(marker: LiveMapMarker) {
     if (!activeMap || !frameRef.current) return;
@@ -1141,128 +1052,14 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
           <span className="muted">Searches player names and marker names, plus base and vehicle owners.</span>
         </section>
         <section className="action-section">
-          <div className="live-map-layers-header" ref={layerSettingsRef}>
+          <div className="live-map-layers-header">
             <h4>Layers</h4>
-            <button type="button" className="live-map-layers-settings-btn" aria-label="Default layer settings" onClick={() => (layerSettingsOpen ? setLayerSettingsOpen(false) : openLayerSettings())}>
-              <Settings size={14} aria-hidden="true" />
+            {presetSaved && <span role="status" className="muted">Presets saved</span>}
+            <button type="button" className="live-map-layers-settings-btn" aria-label="Default layer settings" aria-haspopup="dialog" onClick={() => { setPresetSaved(false); setLayerSettingsOpen(true); }}>
+              <Settings size={17} aria-hidden="true" />
             </button>
-            {layerSettingsOpen && <div className="live-map-layers-popover">
-              <p className="live-map-layers-popover-title">Default layers</p>
-              <p className="live-map-layers-popover-hint">Choose which layers -- and sub-types -- are on when the map first loads.</p>
-              <div className="live-map-layers-popover-list">{(() => {
-                let currentSection = "";
-                return LEGEND_LAYOUT.map((item, index) => {
-                  if ("header" in item) {
-                    currentSection = item.header;
-                    return <p key={`settings-header-${index}`} className="live-map-layers-popover-section">{item.header}</p>;
-                  }
-                  const key = item.key;
-                  const indent = (node: React.ReactNode, keyValue: React.Key) =>
-                    currentSection ? <div key={keyValue} className="live-map-layer-section-item">{node}</div> : <React.Fragment key={keyValue}>{node}</React.Fragment>;
-                  if (key === "player") {
-                    const statusKeys = ["online", "offline"];
-                    const checkedCount = statusKeys.filter((status) => layerSettingsDraft[`player_${status}`] !== false).length;
-                    const allChecked = checkedCount === statusKeys.length;
-                    const noneChecked = checkedCount === 0;
-                    return indent(<div className="live-map-layer-group" key={key}>
-                      <label className="checkbox-row live-map-layer">
-                        <span className="live-map-layer-label">Player</span>
-                        <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={() => {
-                          const nextValue = !allChecked;
-                          setLayerSettingsDraft((prev) => ({ ...prev, player: nextValue, player_online: nextValue, player_offline: nextValue }));
-                        }} />
-                      </label>
-                      <div className="live-map-layer-sublist">{statusKeys.map((status) => <label key={status} className="checkbox-row live-map-layer live-map-layer-sub">
-                        <span className="live-map-layer-label">{titleCase(status)}</span>
-                        <input type="checkbox" checked={layerSettingsDraft[`player_${status}`] !== false} onChange={() => setLayerSettingsDraft((prev) => {
-                          const next = { ...prev, [`player_${status}`]: prev[`player_${status}`] === false };
-                          next.player = statusKeys.some((playerStatus) => next[`player_${playerStatus}`] !== false);
-                          return next;
-                        })} />
-                      </label>)}</div>
-                    </div>, key);
-                  }
-                  const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}).sort() : [];
-                  if (subtypes.length === 0) {
-                    return indent(<label className="checkbox-row live-map-layer">
-                      <span className="live-map-layer-label">{friendlyMarkerType(key)}</span>
-                      <input type="checkbox" checked={Boolean(layerSettingsDraft[key])} onChange={() => setLayerSettingsDraft({ ...layerSettingsDraft, [key]: !layerSettingsDraft[key] })} />
-                    </label>, key);
-                  }
-                  const draftSubtypes = layerSettingsSubtypeDraft[key] || {};
-                  const checkedCount = subtypes.filter((subtype) => draftSubtypes[subtype] !== false).length;
-                  const allChecked = checkedCount === subtypes.length;
-                  const noneChecked = checkedCount === 0;
-                  function toggleParent() {
-                    const nextValue = !allChecked;
-                    setLayerSettingsDraft((prev) => ({ ...prev, [key]: nextValue }));
-                    setLayerSettingsSubtypeDraft((prev) => ({ ...prev, [key]: Object.fromEntries(subtypes.map((subtype) => [subtype, nextValue])) }));
-                  }
-                  return indent(<div className="live-map-layer-group" key={key}>
-                    <label className="checkbox-row live-map-layer">
-                      <span className="live-map-layer-label">{friendlyMarkerType(key)}</span>
-                      <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={toggleParent} />
-                    </label>
-                    <div className="live-map-layer-sublist">{(() => {
-                      const renderSubtypeRow = (subtype: string, label: string = subtype) => {
-                        const checked = draftSubtypes[subtype] !== false;
-                        return <label key={subtype} className="checkbox-row live-map-layer live-map-layer-sub">
-                          <span className="live-map-layer-label">{spaceWords(label)}</span>
-                          <input type="checkbox" checked={checked} onChange={() => {
-                            const nextSubtypeState = { ...draftSubtypes, [subtype]: !checked };
-                            setLayerSettingsSubtypeDraft({ ...layerSettingsSubtypeDraft, [key]: nextSubtypeState });
-                            setLayerSettingsDraft((prev) => ({ ...prev, [key]: Object.values(nextSubtypeState).some(Boolean) }));
-                          }} />
-                        </label>;
-                      };
-                      const resolveSubgroup = SUBGROUP_RESOLVERS[key];
-                      if (!resolveSubgroup) return subtypes.map((subtype) => renderSubtypeRow(subtype));
-
-                      const ungrouped: { subtype: string; label: string }[] = [];
-                      const subtypesByGroup = new Map<string, { subtype: string; label: string }[]>();
-                      for (const subtype of subtypes) {
-                        const resolved = resolveSubgroup(subtype);
-                        if (!resolved || !resolved.group) { ungrouped.push({ subtype, label: resolved?.label ?? subtype }); continue; }
-                        if (!subtypesByGroup.has(resolved.group)) subtypesByGroup.set(resolved.group, []);
-                        subtypesByGroup.get(resolved.group)!.push({ subtype, label: resolved.label });
-                      }
-                      const groupNames = [...subtypesByGroup.keys()].sort((a, b) => {
-                        const orderA = SUBGROUP_ORDER.indexOf(a);
-                        const orderB = SUBGROUP_ORDER.indexOf(b);
-                        if (orderA === -1 && orderB === -1) return a.localeCompare(b);
-                        if (orderA === -1) return 1;
-                        if (orderB === -1) return -1;
-                        return orderA - orderB;
-                      });
-                      const groupBlocks = groupNames.map((group) => {
-                        const groupItems = subtypesByGroup.get(group)!;
-                        const groupSubtypes = groupItems.map((groupItem) => groupItem.subtype);
-                        const groupCheckedCount = groupSubtypes.filter((subtype) => draftSubtypes[subtype] !== false).length;
-                        const groupAllChecked = groupCheckedCount === groupSubtypes.length;
-                        const groupNoneChecked = groupCheckedCount === 0;
-                        return <div key={group} className="live-map-layer-subgroup-block">
-                          <label className="checkbox-row live-map-layer live-map-layer-subgroup">
-                            <span className="live-map-layer-label">{group}</span>
-                            <IndeterminateCheckbox checked={groupAllChecked} indeterminate={!groupAllChecked && !groupNoneChecked} onChange={() => {
-                              const nextValue = !groupAllChecked;
-                              const nextSubtypeState = { ...draftSubtypes, ...Object.fromEntries(groupSubtypes.map((subtype) => [subtype, nextValue])) };
-                              setLayerSettingsSubtypeDraft({ ...layerSettingsSubtypeDraft, [key]: nextSubtypeState });
-                              setLayerSettingsDraft((prev) => ({ ...prev, [key]: Object.values(nextSubtypeState).some(Boolean) }));
-                            }} />
-                          </label>
-                          {groupItems.map(({ subtype, label }) => renderSubtypeRow(subtype, label))}
-                        </div>;
-                      });
-                      return [...ungrouped.map(({ subtype, label }) => renderSubtypeRow(subtype, label)), ...groupBlocks];
-                    })()}</div>
-                  </div>, key);
-                });
-              })()}</div>
-              <div className="live-map-layers-popover-actions">
-                <button type="button" className="active" onClick={saveLayerSettings}>Save as Default</button>
-                <button type="button" onClick={resetLayerSettings}>Reset</button>
-              </div>
-            </div>}
+            {layerSettingsOpen && <LayerPresetDialog activeKey={mapKey} maps={maps} catalogs={catalogs}
+              view={view} presets={presets} onSave={applyPresets} onClose={() => setLayerSettingsOpen(false)} />}
           </div>
           <div className="live-map-layer-list">{(() => {
             let currentSection = "";
@@ -1316,25 +1113,11 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
               const sectionName = item.header;
               currentSection = sectionName;
               const sectionExpanded = expandedSections[sectionName] !== false;
-              const memberKeys = (SECTION_MEMBERS[sectionName] || []).filter((memberKey) => !(GATED_LAYER_KEYS.has(memberKey) && capabilities[memberKey] === false) && ((rawCategoryCounts[memberKey] || 0) > 0 || Boolean(knownSubtypes[memberKey]?.length)));
+              const memberKeys = (SECTION_MEMBERS[sectionName] || []).filter(layerAvailable);
               if (memberKeys.length === 0) return null;
               const sectionAllOn = memberKeys.length > 0 && memberKeys.every(keyFullyOn);
               const sectionAllOff = memberKeys.length > 0 && memberKeys.every(keyFullyOff);
-              const toggleSection = () => {
-                const nextValue = !sectionAllOn;
-                setFilters((prevFilters) => {
-                  const next = { ...prevFilters };
-                  for (const memberKey of memberKeys) next[memberKey] = nextValue;
-                  return next;
-                });
-                setSubtypeFilters((prev) => {
-                  const next = { ...prev };
-                  for (const memberKey of memberKeys) {
-                    if (prev[memberKey]) next[memberKey] = Object.fromEntries(Object.keys(prev[memberKey]).map((subtype) => [subtype, nextValue]));
-                  }
-                  return next;
-                });
-              };
+              const toggleSection = () => changeView(toggleLayers(view, memberKeys, !sectionAllOn));
               return <div key={`header-${index}`} className="checkbox-row live-map-layer live-map-layer-group-header">
                 <button type="button" className="live-map-layer-group-header-toggle" aria-expanded={sectionExpanded} onClick={() => setExpandedSections((prev) => ({ ...prev, [sectionName]: prev[sectionName] === false }))}>
                   <span className="live-map-layer-expand" aria-hidden="true">{sectionExpanded ? <Minus size={12} /> : <Plus size={12} />}</span>
@@ -1352,8 +1135,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             // label under the same section header.
             const chevronSpacer = currentSection ? <span className="live-map-layer-expand-spacer" aria-hidden="true" /> : null;
             const key = item.key;
-            if (GATED_LAYER_KEYS.has(key) && capabilities[key] === false) return null;
-            if ((rawCategoryCounts[key] || 0) === 0 && !(knownSubtypes[key]?.length)) return null;
+            if (!layerAvailable(key)) return null;
             if (key === "player") {
               const statusKeys = ["online", "offline"];
               const checkedCount = statusKeys.filter((status) => filters[`player_${status}`] !== false).length;
@@ -1366,10 +1148,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                   <span className="live-map-layer-label">Player</span>
                   <span className="muted">{markerCounts.player || 0}</span>
                   <span className="live-map-legend-dot-spacer" aria-hidden="true" />
-                  <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={() => {
-                    const nextValue = !allChecked;
-                    setFilters((prev) => ({ ...prev, player: nextValue, player_online: nextValue, player_offline: nextValue }));
-                  }} />
+                  <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={() => changeView(toggleLayers(view, [key], !allChecked))} />
                 </label>
                 {expanded && <div className="live-map-layer-sublist">{statusKeys.map((status) => {
                   const checked = filters[`player_${status}`] !== false;
@@ -1377,28 +1156,30 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                     <span className="live-map-layer-label">{titleCase(status)}</span>
                     <span className="muted">{rawPlayerStatusCounts[status] || 0}</span>
                     <span className={`live-map-legend-dot marker-player ${status}`} />
-                    <input type="checkbox" checked={checked} onChange={() => setFilters((prev) => {
-                      const next = { ...prev, [`player_${status}`]: !checked };
-                      next.player = statusKeys.some((playerStatus) => next[`player_${playerStatus}`] !== false);
-                      return next;
-                    })} />
+                    <input type="checkbox" checked={checked} onChange={() => changeView(toggleTypes(view, key,
+                      { online: filters.player_online, offline: filters.player_offline }, [status], !checked))} />
                   </label>;
                 })}</div>}
               </div>, key);
             }
             const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}).sort() : [];
             if (subtypes.length === 0) {
-              return indent(<label className="checkbox-row live-map-layer">{chevronSpacer}<span className="live-map-layer-label">{friendlyMarkerType(key)}</span><span className="muted">{markerCounts[key] || 0}</span><span className={`live-map-legend-dot marker-${key}`} /><input type="checkbox" checked={filters[key]} onChange={() => setFilters({ ...filters, [key]: !filters[key] })} /></label>, key);
+              const note = key === "shipwreck_active" ? wreckNote : "";
+              return indent(<label className="checkbox-row live-map-layer">
+                {chevronSpacer}
+                <span className="live-map-layer-label">{friendlyMarkerType(key)}
+                  {note && <small className="live-map-layer-note">{note}</small>}
+                </span>
+                <span className="muted">{note || (key === "shipwreck_active" && !wrecksEnabled) ? "—" : markerCounts[key] || 0}</span>
+                <span className={`live-map-legend-dot marker-${key}`} />
+                <input type="checkbox" checked={filters[key]} onChange={() => changeView(toggleLayers(view, [key], !filters[key]))} />
+              </label>, key);
             }
             const checkedCount = subtypes.filter((subtype) => subtypeFilters[key][subtype] !== false).length;
             const allChecked = checkedCount === subtypes.length;
             const noneChecked = checkedCount === 0;
             const expanded = Boolean(expandedGroups[key]);
-            function toggleParent() {
-              const nextValue = !allChecked;
-              setFilters((prevFilters) => ({ ...prevFilters, [key]: nextValue }));
-              setSubtypeFilters((prev) => ({ ...prev, [key]: Object.fromEntries(subtypes.map((subtype) => [subtype, nextValue])) }));
-            }
+            const toggleParent = () => changeView(toggleLayers(view, [key], !allChecked));
             return indent(<div className="live-map-layer-group">
               <label className="checkbox-row live-map-layer">
                 <button type="button" className="live-map-layer-expand" aria-label={expanded ? "Collapse" : "Expand"} onClick={() => setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))}>{expanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
@@ -1415,32 +1196,10 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                     <span className="live-map-layer-label">{spaceWords(displayLabel)}</span>
                     <span className="muted">{key === "hazard" && hazardAreas ? hazardAreaCount[subtype] || 0 : subtypeCounts[key]?.[subtype] || 0}</span>
                     <span className={`live-map-legend-dot marker-${key} subtype-${subtype.toLowerCase()}${key === "hazard" && hazardAreas && hazardSwatchKind(subtype) ? ` hazard-area hazard-area-${hazardSwatchKind(subtype)}` : ""}`} />
-                    <input type="checkbox" checked={checked} onChange={() => {
-                      const nextSubtypeState = { ...subtypeFilters[key], [subtype]: !checked };
-                      setSubtypeFilters({ ...subtypeFilters, [key]: nextSubtypeState });
-                      setFilters((prevFilters) => ({ ...prevFilters, [key]: Object.values(nextSubtypeState).some(Boolean) }));
-                    }} />
+                    <input type="checkbox" checked={checked} onChange={() => changeView(toggleTypes(view, key, subtypeFilters[key], [subtype], !checked))} />
                   </label>;
                 };
-                const resolveSubgroup = SUBGROUP_RESOLVERS[key];
-                if (!resolveSubgroup) return subtypes.map((subtype) => renderSubtypeRow(subtype));
-
-                const ungrouped: { subtype: string; label: string }[] = [];
-                const subtypesByGroup = new Map<string, { subtype: string; label: string }[]>();
-                for (const subtype of subtypes) {
-                  const resolved = resolveSubgroup(subtype);
-                  if (!resolved || !resolved.group) { ungrouped.push({ subtype, label: resolved?.label ?? subtype }); continue; }
-                  if (!subtypesByGroup.has(resolved.group)) subtypesByGroup.set(resolved.group, []);
-                  subtypesByGroup.get(resolved.group)!.push({ subtype, label: resolved.label });
-                }
-                const groupNames = [...subtypesByGroup.keys()].sort((a, b) => {
-                  const orderA = SUBGROUP_ORDER.indexOf(a);
-                  const orderB = SUBGROUP_ORDER.indexOf(b);
-                  if (orderA === -1 && orderB === -1) return a.localeCompare(b);
-                  if (orderA === -1) return 1;
-                  if (orderB === -1) return -1;
-                  return orderA - orderB;
-                });
+                const { ungrouped, subtypesByGroup, groupNames } = subtypeGroups(key, subtypes);
                 const groupBlocks = groupNames.map((group) => {
                   const groupItems = subtypesByGroup.get(group)!;
                   const groupSubtypes = groupItems.map((item) => item.subtype);
@@ -1455,12 +1214,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                       <span className="live-map-layer-label">{group}</span>
                       <span className="muted">{groupCount}</span>
                       <span className="live-map-legend-dot-spacer" aria-hidden="true" />
-                      <IndeterminateCheckbox checked={groupAllChecked} indeterminate={!groupAllChecked && !groupNoneChecked} onChange={() => {
-                        const nextValue = !groupAllChecked;
-                        const nextSubtypeState = { ...subtypeFilters[key], ...Object.fromEntries(groupSubtypes.map((subtype) => [subtype, nextValue])) };
-                        setSubtypeFilters({ ...subtypeFilters, [key]: nextSubtypeState });
-                        setFilters((prevFilters) => ({ ...prevFilters, [key]: Object.values(nextSubtypeState).some(Boolean) }));
-                      }} />
+                      <IndeterminateCheckbox checked={groupAllChecked} indeterminate={!groupAllChecked && !groupNoneChecked}
+                        onChange={() => changeView(toggleTypes(view, key, subtypeFilters[key], groupSubtypes, !groupAllChecked))} />
                     </label>
                     {groupExpanded && groupItems.map(({ subtype, label }) => renderSubtypeRow(subtype, label))}
                   </div>;
@@ -1750,6 +1505,7 @@ export function liveMapMarkerMatchesSearch(marker: LiveMapMarker, search: string
   if (!query) return true;
   const searchable = [
     friendlyMarkerName(marker),
+    marker.type === "shipwreck_active" ? friendlyMarkerType(marker.type) : undefined,
     marker.name,
     marker.owner_name,
     marker.character_name,
@@ -1770,10 +1526,6 @@ export function liveMapMarkerMatchesSearch(marker: LiveMapMarker, search: string
 // (and turn underscores into spaces) purely for legend/settings display --
 // the raw subtype string is still what's used for the checkbox key, CSS
 // class, and filter state.
-function spaceWords(text: string) {
-  return text.replaceAll("_", " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim();
-}
-
 function friendlyMarkerName(marker: LiveMapMarker) {
   if (marker.subtypeLabel) return String(marker.subtypeLabel);
   const raw = String(marker.name || marker.id || marker.type || "Marker");
@@ -1847,28 +1599,6 @@ function formatCoriolisCountdown(nextCycleAt: string, now: number) {
   const seconds = totalSeconds % 60;
   const clock = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   return days > 0 ? `${days}d ${clock}` : clock;
-}
-
-function friendlyMarkerType(type: string) {
-  return {
-    player: "Player",
-    vehicle: "Vehicle",
-    base: "Base",
-    storage: "Storage",
-    service: "Service",
-    spice: "Possible Spice Locations",
-    spice_active: "Active Spice Fields",
-    flour_sand: "Flour Sand",
-    ore: "Ores & Metals",
-    scrap: "Scrap & Wrecks",
-    flora: "Plants & Fibers",
-    poi: "POI's",
-    house_representative: "House Representative",
-    trainer: "Trainer",
-    fortress: "Fortress",
-    hazard: "Hazard Zones",
-    enemy: "Enemy Camp/Outpost"
-  }[type.toLowerCase()] || titleCase(type.replaceAll("_", " "));
 }
 
 function liveMapPlayerStatus(marker: LiveMapMarker) {

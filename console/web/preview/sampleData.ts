@@ -29,7 +29,7 @@ export function sampleResponse(url:URL):unknown {
  if(path==='/api/server/readiness')return output(readiness);
  if(path==='/api/server/private-network')return {
   state:'connected',managed:true,ip:'100.64.0.42',selected:'198.51.100.42',
-  binding:'different',ports:{tcp:[31982,31983],udp:[7777,7810]},busy:false,outdated:false,serverToken:false
+  binding:'different',ports:{tcp:[31982,31983],udp:[7777,7840]},busy:false,outdated:false,serverToken:false
  };
  if(path==='/api/server/funcom-token/check')return {ok:true,mismatch:false,checkedSince:'10m',details:'Sample connection is ready.'};
  if(path==='/api/server/performance')return {cpuPercent:24,memory:{usedBytes:mapMemoryRows.reduce((sum,row)=>sum+row.usedBytes,4*2**30),totalBytes:64*2**30,availableBytes:64*2**30-mapMemoryRows.reduce((sum,row)=>sum+row.usedBytes,4*2**30),percent:mapMemoryRows.reduce((sum,row)=>sum+row.usedBytes,4*2**30)/(64*2**30)*100},disk:{usedBytes:120*2**30,totalBytes:512*2**30,freeBytes:392*2**30,percent:23},uptimeSeconds:172800,uptime:'2 days',sampledAt:now()};

@@ -284,6 +284,12 @@ export const ROUTE_ACTIONS = {
   "GET /api/exchange/market/items":            "exchange:market",
   "GET /api/exchange/market/items/catalog":    "exchange:market",
   "POST /api/exchange/market/items":           "exchange:market-write",
+  "GET /api/exchange/market/instant-buyback":  "exchange:market",
+  "GET /api/exchange/market/instant-buyback/catalog": "exchange:market",
+  "GET /api/exchange/market/instant-buyback/purchases": "exchange:market",
+  "POST /api/exchange/market/instant-buyback": "exchange:market-write",
+  "POST /api/exchange/market/instant-buyback/pause": "exchange:market-write",
+  "POST /api/exchange/market/instant-buyback/resume": "exchange:market-write",
 
   // --- Players (mutations) ---
   "POST /api/players/kick-all-online":         "players:kick-all",
@@ -410,6 +416,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/map/capabilities":                 "maps:read",
   "GET /api/map/partitions":                   "maps:read",
   "GET /api/map/markers":                      "maps:read",
+  "GET /api/map/shipwrecks":                   "maps:read",
   "GET /api/map/players":                      "maps:read",
   "GET /api/map/bases":                        "maps:read",
   "GET /api/map/storage":                      "maps:read",
@@ -819,6 +826,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "DELETE", pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:delete-item" },
   { method: "PATCH",  pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:edit-item" },
 
+  { method: "GET",    pattern: /^\/api\/players\/[^/]+\/welcome-back$/, action: "players:repair" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/welcome-back$/, action: "players:give-item" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-items$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-gear$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-faction-reputation$/, action: "players:repair" },

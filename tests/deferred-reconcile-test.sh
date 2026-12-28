@@ -133,10 +133,13 @@ cat > "$bin_dir/docker" <<'EOF'
 #!/usr/bin/env bash
 case "${1:-} ${2:-}" in
   "ps --format")
-    printf '%s\n' dune-postgres dune-server-survival-1 dune-server-overmap
+    printf '%s\n' dune-postgres dune-server-survival-1
+    if [ "${MOCK_MISSING_OVERMAP:-0}" = 0 ]; then
+      printf '%s\n' dune-server-overmap
+    fi
     ;;
   "exec dune-postgres")
-    printf 't\n'
+    printf '%s\n' "${MOCK_CORE_READY:-t}"
     ;;
 esac
 exit 0
@@ -171,6 +174,31 @@ echo "PASS deferred-reconcile-reports-a-failing-step"
 grep -q "sietch override publish ok" "$test_root/deferred.log" \
   || fail "a failure earlier in the sequence stopped the later steps" "$test_root/deferred.log"
 echo "PASS deferred-reconcile-continues-past-a-failure"
+
+# A missing core container or a false readiness result must still take the
+# timeout path and never run any reconcile step.
+for mode in missing-container not-ready; do
+  missing=0
+  ready=t
+  if [ "$mode" = missing-container ]; then
+    missing=1
+  else
+    ready=f
+  fi
+  (
+    cd "$deferred_project"
+    PATH="$bin_dir:$PATH" DUNE_PSQL_TRANSPORT=exec \
+      MOCK_MISSING_OVERMAP="$missing" MOCK_CORE_READY="$ready" \
+      DUNE_DEFERRED_RECONCILE_TIMEOUT_SECONDS=1 DUNE_DEFERRED_RECONCILE_POLL_SECONDS=0.1 \
+      bash runtime/scripts/deferred-reconcile.sh
+  ) > "$test_root/$mode.log" 2>&1
+  grep -q 'did not reach READY' "$test_root/$mode.log" \
+    || fail "did not wait for both core containers and partitions" "$test_root/$mode.log"
+  if grep -q 'Deferred reconcile:' "$test_root/$mode.log"; then
+    fail "reconciled before both core maps were ready" "$test_root/$mode.log"
+  fi
+done
+echo "PASS deferred-reconcile-requires-both-core-maps"
 
 # --- Case 8: nothing backgrounds the reconcile directly any more ----------
 # start-all.sh was not the only launch site -- `dune restart survival` had its

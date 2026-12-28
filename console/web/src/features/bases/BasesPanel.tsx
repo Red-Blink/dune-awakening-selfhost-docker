@@ -1230,7 +1230,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     return <section className={panelClassName}>
       <div className="panel-title">
         <div>
-          <PanelHeading>Bases</PanelHeading>
+          <PanelHeading className={embedded ? "sr-only" : undefined}>Bases</PanelHeading>
           {playerId && <p className="playerAdmin_note">{describePlayerAccess("Bases", playerName, access)} Expand a row to use the same tools available on the main Bases page.</p>}
         </div>
         {viewSwitch}
@@ -1400,7 +1400,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     <section className={panelClassName}>
       <div className="panel-title">
         <div>
-          <PanelHeading>Bases</PanelHeading>
+          <PanelHeading className={embedded ? "sr-only" : undefined}>Bases</PanelHeading>
           {playerId && <p className="playerAdmin_note">{describePlayerAccess("Bases", playerName, access)} Expand a row to use the same tools available on the main Bases page.</p>}
         </div>
         {viewSwitch}

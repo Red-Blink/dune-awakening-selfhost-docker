@@ -142,6 +142,7 @@ battlegroup="$(resolve_battlegroup_id)"
 datacenter_id="$(resolve_host_datacenter_id 2>/dev/null || true)"
 client_port_base="$(resolve_client_port_base)"
 igw_port_base="$(resolve_igw_port_base)"
+port_pool_offset="$(world_port_pool_offset "$client_port_base" "$igw_port_base")"
 overmap_game_port="$client_port_base"
 survival_game_port="$((client_port_base + 1))"
 survival_igw_port="$igw_port_base"
@@ -381,7 +382,7 @@ if container_running dune-postgres; then
         expected_game="$survival_game_port"
         expected_igw="$survival_igw_port"
         if [ "$game_port" -gt "$survival_game_port" ] 2>/dev/null \
-          && [ "$game_port" -le "$((client_port_base + 33))" ] 2>/dev/null; then
+          && [ "$game_port" -le "$((client_port_base + port_pool_offset))" ] 2>/dev/null; then
           dimension_offset="$((game_port - survival_game_port))"
           expected_game="$game_port"
           expected_igw="$((survival_igw_port + 1 + dimension_offset))"

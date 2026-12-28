@@ -88,6 +88,7 @@ async function checkLauncherLoading(page) {
 }
 let firstRun = false;
 let cargoRefillQueued = false;
+let updatesFixture = false;
 try {
   const page = await browser.newPage({ hasTouch: true });
   const errors = [];
@@ -174,6 +175,12 @@ try {
       if (url.pathname === '/api/exchange/transactions') body = {capabilities:{exchangeHistory:true},rows:[],totalCount:0,summary:{events:0,units:'0',solari:'0',firstCapturedAt:null},retentionDays:90};
       if (url.pathname === '/api/exchange/transactions/overview') body = {capabilities:{exchangeHistory:true},unit:'day',buckets:[],previous:null,topItems:[],parties:{all:0,player:0,bot:0,npc:0},exchangeIds:[]};
       if (url.pathname === '/api/exchange/market/items') body = {capabilities:{exchangeMarket:true},revision:'fixture',rows:[{templateId:'FixtureWeapon',displayName:'Advanced Desert Infantry Weapon',category:'ranked_weapons',qualityLevel:3,price:123456789,listings:2,enabled:true,overridden:false,isNew:false,unsafe:false}]};
+      if (url.pathname === '/api/exchange/market/exchanges') body = {rows:[{exchangeId:'10',name:'HarkoVillage_EX',playerListings:12345}]};
+      if (url.pathname === '/api/exchange/market/instant-buyback') {
+        const item = { templateId:'FixtureWeapon', displayName:'Advanced Desert Infantry Weapon', category:'ranked_weapons', qualityLevel:0, price:999999999, enabled:true, vendorCap:100, botPrice:null };
+        body = { enabled:true, exchangeId:'10', dailyLimit:999999999999, hourlyPurchases:10000, ledger:'ready', revision:'fixture', items:[item], today:{spent:'999999999999',purchases:1,lastHour:1},
+          recent:[{...item, at:new Date().toISOString(), orderId:'1', units:'1000', unitPrice:'999999999', total:'999999999000'}] };
+      }
       if (url.pathname === '/api/bases') body = { rows: [{base_id:'6001',name:'Southern Basin Crafting Outpost',owner_name:'Desert Explorer With A Long Name',base_type:'Advanced Sub-Fief',shared_with:[],map:'HaggaBasin',partition_id:1,piece_count:10000,placeable_count:1200,generatorCount:3,generatorRuntimeSeconds:360000,generators:[]}], totalCount:1, totalBases:1, capabilities:{bases:true,baseDelete:true,baseDeleteQueue:true,generatorRefillQueue:true,waterRefillQueue:true,baseChildAccessQueue:true} };
       if (url.pathname === '/api/bases/6001/water') body = {
         supported: true, containers: [{ type: 'waterTower', name: 'Water Tower', count: 12, stored: 3345667, capacity: 9000000, percent: 37.2 }],
@@ -186,6 +193,15 @@ try {
       }
       if(['/api/bases/pending-refills','/api/bases/pending-water-refills','/api/bases/pending-deletes','/api/bases/pending-child-access'].includes(url.pathname)) body={supported:true,total:1,pending:[{baseId:'6001',map:'HaggaBasin',partitionId:1,queuedAt:new Date().toISOString(),updates:[{actorId:'100',accessLevel:1}]}],byTarget:[]};
       if (url.pathname.includes('/updates/check-')) body = { task: { id: 'fixture', status: 'succeeded', logLines: [], warnings: [] } };
+      if (updatesFixture) {
+        if (url.pathname === '/api/updates/check-stack') body.task.logLines = ['Current stack version: 1.4.82', 'Latest release: 1.4.83', 'Update Available'].map(line => ({ line }));
+        if (url.pathname === '/api/updates/qa/status') body = { authenticated: true, status: 'authorized', channel: {channel: 'release', label: 'Public Release'}, user: { username: 'ExtraLongUsernameForUpdatesPage', role: 'Core Contributor' } };
+        if (url.pathname === '/api/updates/qa/build') body = { shortSha: '1234abcd', ready: true, updateAvailable: true, status: 'Available' };
+        if (url.pathname === '/api/updates/auto-game') body = { exitCode: 0, stdout: [
+          'Auto updates enabled: 1', 'Check interval minutes: 15', 'Notify players: 1',
+          'Notify minutes: 1440,1320,1260,1140,1080,1000,980,900,600,180,120,60', 'Systemd timer: active'
+        ].join('\n') };
+      }
       return route.fulfill({ json: body });
     }
     const file = resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
@@ -253,8 +269,9 @@ try {
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow');
   }
-  for (const tab of ['Home', 'Addons', 'Live Map', 'Players', 'Guilds', 'Vehicles', 'Bases', 'Exchange', 'Care Package', 'Backups', 'Server Control', 'Logs', 'Admin Tools']) {
+  for (const tab of ['Home', 'Addons', 'Live Map', 'Players', 'Guilds', 'Vehicles', 'Bases', 'Exchange', 'Care Package', 'Backups', 'Server Control', 'Logs', 'Admin Tools', 'Updates']) {
     console.log('Checking', tab);
+    updatesFixture = tab === 'Updates';
     await page.evaluate(tab => sessionStorage.setItem('dune-console:active-tab', tab), tab);
     await page.reload();
     await page.locator('main h2').first().waitFor();
@@ -279,11 +296,36 @@ try {
         }
       }
       await detail.getByRole('button',{name:'Close Details'}).click();
+      await page.getByRole('tab',{name:'Instant Buyback',exact:true}).click();
+      const buyback = page.locator('#exchange-panel-instant-buyback');
+      await buyback.getByText('12,345 Player Listings').waitFor();
+      for (const [width,height] of [[320,740],[390,844],[480,800],[844,390],[1024,600],[1440,900]]) {
+        await page.setViewportSize({width,height});
+        await checkPanelFit(page,`Instant Buyback at ${width}px`);
+        const help = buyback.getByRole('button',{name:'How Instant Buyback Works'});
+        await help.evaluate(el=>el.scrollIntoView({block:'center'}));
+        await help.tap();
+        const box = await page.locator('#instant-buyback-help').boundingBox();
+        assert.ok(box.x >= 0 && box.x+box.width <= width+1,`Buyback help stays on screen at ${width}px`);
+        await page.keyboard.press('Escape');
+        for (const input of await buyback.getByRole('spinbutton').all()) {
+          assert.ok(await input.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Buyback amount is readable at ${width}px`);
+        }
+        const remove = buyback.getByRole('button',{name:/^Remove /});
+        await remove.evaluate(el=>el.scrollIntoView({block:'center'}));
+        await remove.click({trial:true});
+      }
       await page.getByRole('tab',{name:'Bot Items',exact:true}).click();
       await page.getByLabel('Advanced Desert Infantry Weapon Grade 3 Price',{exact:true}).waitFor();
     }
     if(tab==='Care Package')await page.getByRole('button',{name:'Edit',exact:true}).click();
     if(tab==='Admin Tools') await page.getByRole('tab',{name:'Restart Schedule',exact:true}).click();
+    if (tab === 'Updates') {
+      await page.locator('.stack-version-button').filter({ hasText: 'v1.4.82 > v1.4.83' }).waitFor();
+      await page.locator('.updates-time').nth(11).waitFor();
+      await page.getByRole('spinbutton', { name: 'Check for Updates Every' }).fill('30');
+      await page.locator('.updates-save-bar').waitFor();
+    }
     for (const [width,height] of sizes) {
       await page.setViewportSize({width,height});
       if(tab==='Addons'){
@@ -304,7 +346,7 @@ try {
         const buttons=await pagination.locator('button').all();
         const boxes=await Promise.all(buttons.map(button=>button.boundingBox()));
         assert.ok(Math.max(...boxes.map(r=>r.y))-Math.min(...boxes.map(r=>r.y))<2,'paging buttons remain on the same row');
-        const search=page.locator(tab==='Players'?'.players-search-row':'.bases-search-row');
+        const search=page.locator(tab==='Players'?'.players-search-field':'.bases-search-row');
         assert.ok((await search.locator('input').boundingBox()).width>width*.7,'phone search field has readable width');
         for(const button of await search.locator('button').all())assert.ok((await button.boundingBox()).width>=100,'search actions retain readable captions');
       }
@@ -329,6 +371,19 @@ try {
         }
       }
       await checkPanelFit(page,`${tab} at ${width}px`);
+      if (tab === 'Updates') {
+        assert.ok(await page.locator('.stack-version-button').evaluate(e => e.scrollWidth <= e.clientWidth + 1), `Both versions fit at ${width}px`);
+        const updates = page.locator('.updates-panel');
+        const overflow = await updates.locator('.updates-heading, .updates-setting > div, .updates-setting strong, .updates-flow li, button').evaluateAll(
+          elements => elements.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className || e.textContent)
+        );
+        assert.deepEqual(overflow, [], `Update settings and actions fit at ${width}px`);
+        for (const name of ['Logout', 'Remove 60 min', 'Save Auto Updates']) {
+          const action = updates.getByRole('button', { name, exact: true });
+          await action.evaluate(e => e.scrollIntoView({ block: 'center' }));
+          await action.click({ trial: true });
+        }
+      }
       if(['Players','Guilds','Vehicles','Bases'].includes(tab)){
         for(const th of await page.locator('.table-wrap').first().locator('thead th').all())assert.ok(await th.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${tab} heading ${await th.textContent()} fits at ${width}px`);
       }
@@ -484,8 +539,75 @@ try {
       }
     }
     if(tab==='Players'){
+      const views = page.getByRole('tablist', { name: 'Players view' });
+      const activePlayers = views.getByRole('tab', { name: 'Active Players' });
+      await activePlayers.focus();
+      await page.keyboard.press('End');
+      assert.ok(await views.getByRole('tab', { name: 'Dungeon Runs' }).evaluate(el => el === document.activeElement));
+      await page.keyboard.press('Home');
+      assert.ok(await activePlayers.evaluate(el => el === document.activeElement));
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const rects = await views.getByRole('tab').evaluateAll(tabs => tabs.map(tab => {
+          const {x, y, width, height} = tab.getBoundingClientRect();
+          return {x, y, width, height, fits: tab.scrollWidth <= tab.clientWidth + 1 && !!tab.querySelector('svg')};
+        }));
+        assert.equal(rects.length, 4);
+        assert.ok(rects.every(r => r.fits && r.height >= 44 && r.x >= 0 && r.x + r.width <= width + 1), 'Player view tabs fit at ' + width);
+        if (width <= 390) {
+          assert.equal(rects[0].y, rects[1].y);
+          assert.equal(rects[2].y, rects[3].y);
+          assert.ok(rects[2].y >= rects[0].y + rects[0].height);
+        }
+        if (width >= 1920) {
+          const box = await views.boundingBox();
+          assert.ok(box.width < width / 2 && rects.every(r => r.y === rects[0].y), 'Player tabs stay compact on wide screens');
+        }
+      }
       await page.getByText('Desert Explorer With A Long Name',{exact:true}).first().click();
       await page.locator('.playerAdmin_tabs').waitFor();
+      // Measure the resting layout before narrow-screen navigation scrolls to a section.
+      await page.setViewportSize({width:2560,height:1440});
+      await page.locator('.playerAdmin_dossier').evaluate(dossier => {
+        for (let node = dossier; node; node = node.parentElement) node.scrollTo({top: 0, behavior: 'instant'});
+      });
+      const back = page.getByRole('button', { name: 'Back to Players', exact: true });
+      assert.ok(await back.evaluate(button => {
+        const nav = button.closest('.playerAdmin_navigation').getBoundingClientRect();
+        const summary = document.querySelector('.playerAdmin_dossierMain').getBoundingClientRect();
+        const bounds = button.getBoundingClientRect();
+        const active = document.querySelector('.playerAdmin_sideNav button.active').getBoundingClientRect();
+        return Math.abs(nav.top - summary.top) < 1 && bounds.top - nav.top >= 8 &&
+          [bounds, active].every(rect => rect.left - nav.left >= 8 && nav.right - rect.right >= 8);
+      }), 'player navigation aligns with the summary and keeps its controls inset');
+      for(const [width,height] of [[320,740],[844,390],[1024,600],[1280,720]]) {
+        await page.setViewportSize({width,height});
+        const toggle=page.locator('.playerAdmin_sectionToggle');
+        await toggle.tap();
+        const menu=page.locator('.playerAdmin_tabs');
+        assert.equal(await menu.getByRole('button').count(),13,'all player sections are available');
+        await menu.getByRole('button',{name:'Admin',exact:true}).tap();
+        await menu.waitFor({state:'hidden'});
+        await page.waitForFunction(()=>{
+          const header=document.querySelector('.playerAdmin_sectionHeader');
+          const rect=header.getBoundingClientRect();
+          return header.querySelector('h3').textContent==='Admin' && rect.top>=document.querySelector('.playerAdmin_sectionToggle').getBoundingClientRect().bottom && rect.top<innerHeight;
+        },null,{timeout:3000});
+        await toggle.tap();
+        await page.keyboard.press('Escape');
+        assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      }
+      await page.setViewportSize({width:2560,height:1440});
+      for (const section of ['Crafting', 'Research', 'Skills', 'Journey']) {
+        await page.locator('.playerAdmin_tabs').getByRole('button', { name: section, exact: true }).click();
+        const icons = page.locator('.playerAdmin_iconRailButton:has(img)');
+        await icons.first().waitFor();
+        await icons.last().hover();
+        assert.ok(await icons.evaluateAll(buttons => buttons.every(button => {
+          const style = getComputedStyle(button);
+          return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none';
+        })), section + ' icons have no square backplates, even when selected or hovered');
+      }
       for(const [section,selector] of [['Character','.player-inventory-table'],['Crafting','.playerAdmin_craftingTable'],['Research','.playerAdmin_researchTable'],['Specialization','.playerAdmin_specializationTable'],['Blueprints','.blueprints-table']]){
         await page.locator('.playerAdmin_tabs').getByRole('button',{name:section,exact:true}).click();
         if(section==='Character')await page.getByRole('button',{name:/^Inventory \(/}).click();
@@ -498,6 +620,7 @@ try {
           for(const control of await table.locator('button,input,select').all())assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('td,th').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),`${section} controls are not clipped by their cells`);
           for(const cell of await table.locator('th').all())assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} ${await cell.textContent()} heading fits at ${width}px`);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${section} detail panel fits ${width}px`);
+          assert.ok(await page.locator('.playerAdmin_dossierMain').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} content fits ${width}px`);
           if(section==='Research'){
             const states=await table.locator('.playerAdmin_stateActionButton').evaluateAll(buttons=>buttons.map(b=>[b.disabled,b.getBoundingClientRect().width]));
             assert.equal(new Set(states.map(([disabled])=>disabled)).size,2,'locked and unlocked fixtures');
@@ -547,6 +670,8 @@ try {
           }
         }
       }
+      const sectionToggle=page.locator('.playerAdmin_sectionToggle');
+      if(await sectionToggle.isVisible())await sectionToggle.click();
       await page.locator('.playerAdmin_tabs').getByRole('button',{name:'Admin',exact:true}).click();
       await page.getByRole('combobox',{name:'Deleted character to recover'}).waitFor();
       for(const [width,height]of sizes){
@@ -558,8 +683,13 @@ try {
           assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('.playerAdmin_content').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),'Player Admin controls stay inside the panel');
         }
       }
+      await back.focus();
+      await page.keyboard.press('Enter');
+      await page.locator('.players-roster-name').first().waitFor();
+      assert.ok(await page.locator('.players-roster-table tr.clickable:focus').count(), 'return restores focus to the player row');
     }
   }
+  updatesFixture = false;
   await page.evaluate(()=>sessionStorage.setItem('dune-console:active-tab','Maps'));
   await page.reload();
   await page.getByRole('tab',{name:'Modifiers',exact:true}).click();

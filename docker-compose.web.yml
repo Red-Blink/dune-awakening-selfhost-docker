@@ -103,6 +103,7 @@ services:
       # Forward the operator's Market Bot retention override to the console;
       # its backup subprocess inherits this environment value.
       DUNE_MARKET_BOT_BACKUP_KEEP: "${DUNE_MARKET_BOT_BACKUP_KEEP:-5}"
+      DUNE_INSTANT_BUYBACK_BACKUP_KEEP: "${DUNE_INSTANT_BUYBACK_BACKUP_KEEP:-5}"
       DUNE_VEHICLE_DELETE_BACKUP_KEEP: "${DUNE_VEHICLE_DELETE_BACKUP_KEEP:-10}"
       DUNE_BASE_DELETE_BACKUP_KEEP: "${DUNE_BASE_DELETE_BACKUP_KEEP:-10}"
       # System backups run db.sh inside this container, so these reach it only

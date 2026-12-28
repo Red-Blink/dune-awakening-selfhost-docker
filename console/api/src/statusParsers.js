@@ -322,7 +322,7 @@ function formatBackupTimestamp(value) {
 function friendlyBackupType(name, line) {
   // Before the generic checks: "market-bot-seed" must never fall through to
   // the substring-based classifiers below.
-  if (/market[-_ ]?bot/i.test(name) || /market[-_ ]?bot/i.test(line)) return "Market Bot Backup";
+  if (/market[-_ ]?bot|instant-buyback/i.test(name) || /market[-_ ]?bot|instant-buyback/i.test(line)) return "Market Bot Backup";
   if (/auto|scheduled/i.test(name) || /auto|scheduled/i.test(line)) return "Automatic Backup";
   if (/restore[-_ ]?safety|land[-_ ]?claim[-_ ]?editor/i.test(name) || /restore[-_ ]?safety|land[-_ ]?claim[-_ ]?editor/i.test(line)) return "Restore Safety Backup";
   if (/vehicle[-_ ]?delete/i.test(name) || /vehicle[-_ ]?delete/i.test(line)) return "Vehicle Delete Safety Backup";

@@ -529,7 +529,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
     fail: checks.filter((check) => check.status === "fail").length,
     info: checks.filter((check) => check.status === "info").length
   };
-  const gamePortRange = `${wizardPorts.clientBase}-${wizardPorts.clientBase + 33}`;
+  const gamePortRange = `${wizardPorts.clientBase}-${wizardPorts.clientBase + wizardPorts.worldPortOffset}`;
   const forwardRules: { port: string; protocol: "UDP" | "TCP"; purpose: string }[] = [
     { port: gamePortRange, protocol: "UDP", purpose: "Game Traffic (One Port per Running Map)" },
     { port: String(wizardPorts.rmqGame), protocol: "TCP", purpose: "RabbitMQ Game Messaging Endpoint" },
@@ -538,7 +538,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
   // One rule per RabbitMQ port: they are configurable and need not be adjacent,
   // so a range between them could open unrelated ports or be inverted.
   const ufwCommands = [
-    `sudo ufw allow ${wizardPorts.clientBase}:${wizardPorts.clientBase + 33}/udp`,
+    `sudo ufw allow ${wizardPorts.clientBase}:${wizardPorts.clientBase + wizardPorts.worldPortOffset}/udp`,
     `sudo ufw allow ${wizardPorts.rmqGame}/tcp`,
     `sudo ufw allow ${wizardPorts.rmqGameHttp}/tcp`
   ].join("\n");

@@ -69,7 +69,7 @@ Pour un hébergement public sur Internet, redirigez les ports suivants :
 | `8088` | TCP | Administration web ; accès réservé aux administrateurs de confiance |
 | `31982` | TCP | Point de terminaison RabbitMQ Game Messaging |
 | `31983` | TCP | Point de terminaison RabbitMQ Game HTTP |
-| `7777-7810` | UDP | Trafic du jeu |
+| `7777-7840` | UDP | Trafic du jeu |
 | `32000-32015` | UDP | Mesures directes de latence facultatives pour l’annuaire public ; le relais reste disponible si ces ports sont fermés |
 | `8797` | TCP | Accès API chiffré facultatif en HTTPS ; voir [Accès API chiffré](../console/encrypted-api.md) |
 

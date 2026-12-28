@@ -20,6 +20,7 @@ describe("serverPorts frontend cache", () => {
     const ports = getServerPorts();
     expect(ports.postgres).toBe(15432);
     expect(ports.rmqGame).toBe(31982);
+    expect(ports.worldPortOffset).toBe(63);
     expect(getAdminPort()).toBe(8088);
   });
 
@@ -43,6 +44,13 @@ describe("serverPorts frontend cache", () => {
     // the `ports` field entirely (e.g. an older build during a rolling
     // upgrade), and is exactly what a partial update must do.
     expect(ports.director).toBe(11717);
+  });
+
+  it("reports the server's safe custom pool size and derives it for partial responses", () => {
+    setServerPorts({ clientBase: 8000, igwBase: 8040, worldPortOffset: 39 });
+    expect(getServerPorts().worldPortOffset).toBe(39);
+    setServerPorts({ clientBase: 9000, igwBase: 9100 });
+    expect(getServerPorts().worldPortOffset).toBe(63);
   });
 
   it("ignores an undefined or null ports payload instead of resetting to stock defaults", () => {

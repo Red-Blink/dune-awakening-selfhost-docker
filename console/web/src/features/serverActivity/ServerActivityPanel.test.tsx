@@ -34,6 +34,50 @@ function mockNativeDialog() {
   }
 }
 
+describe("Server Activity transfers", () => {
+  const empty = { entries: [], next: null, ledger: [], gameCounts: [], hasMoreGameCounts: false };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    window.localStorage.setItem("dune-console:server-activity", "transfers");
+  });
+
+  it("shows game arrivals immediately without a Console receipt and refreshes an empty roster", async () => {
+    vi.mocked(api).mockResolvedValueOnce(empty).mockResolvedValueOnce({ ...empty, gameCounts: [
+      { name: "Visitor", count: 2, detected_at: "2026-12-26T10:00:00Z" },
+      { name: "Earlier", count: 1, deleted: true, current_name: "Local" }
+    ] });
+    render(<ServerActivityPanel />);
+    expect(await screen.findByText("No incoming transfers recorded yet.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh Activity" }));
+    const table = await screen.findByRole("table", { name: "Game Transfer Counts" });
+    expect(within(table).getByText("Visitor")).toBeVisible();
+    expect(within(table).getByText("2")).toBeVisible();
+    expect(table.querySelector("time")).toHaveAttribute("datetime", "2026-12-26T10:00:00Z");
+    const archived = within(table).getByText("Earlier").closest("tr")!;
+    expect(within(archived).getByText("Deleted")).toBeVisible();
+    expect(within(archived).getByText("Unknown")).toBeVisible();
+    expect(archived).toHaveTextContent("Current Character · Local");
+    expect(screen.queryByText(/No .*transfer/i)).toBeNull();
+    expect(screen.queryByText("Console Imports")).toBeNull();
+  });
+
+  it("pages incoming characters independently from detailed imports", async () => {
+    const mixed = { ...empty, entries: [{ id: "42", recorded_at: "2026-12-26T10:00:00Z", player_count: 1, base_count: 0 }], next: "42" };
+    vi.mocked(api).mockResolvedValueOnce({ ...mixed, gameCounts: [{ name: "Visitor", count: 1 }], hasMoreGameCounts: true })
+      .mockResolvedValueOnce({ ...mixed, gameCounts: [{ name: "Another", count: 2 }] })
+      .mockResolvedValueOnce({ ...mixed, next: null });
+    render(<ServerActivityPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Next Characters" }));
+    expect(await screen.findByText("Another")).toBeVisible();
+    expect(lastQuery().get("gamePage")).toBe("1");
+    expect(lastQuery().has("before")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Older Transfers" }));
+    expect(await screen.findByRole("button", { name: "Latest Transfers" })).toBeVisible();
+    expect(lastQuery().get("before")).toBe("42");
+    expect(lastQuery().has("gamePage")).toBe(false);
+  });
+});
+
 describe("Server Activity wallet alerts", () => {
   beforeEach(() => {
     vi.resetAllMocks();

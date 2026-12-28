@@ -280,8 +280,30 @@ test("the documented retention override is forwarded into the console container"
   const envExample = readFileSync(resolve(repoRoot, ".env.example"), "utf8");
   assert.match(compose, /^\s+DUNE_MARKET_BOT_BACKUP_KEEP:\s+"\$\{DUNE_MARKET_BOT_BACKUP_KEEP:-5\}"$/m);
   assert.match(envExample, /^DUNE_MARKET_BOT_BACKUP_KEEP=5$/m);
+  assert.match(compose, /^\s+DUNE_INSTANT_BUYBACK_BACKUP_KEEP:\s+"\$\{DUNE_INSTANT_BUYBACK_BACKUP_KEEP:-5\}"$/m);
+  assert.match(envExample, /^DUNE_INSTANT_BUYBACK_BACKUP_KEEP=5$/m);
   assert.match(compose, /^\s+DUNE_VEHICLE_DELETE_BACKUP_KEEP:\s+"\$\{DUNE_VEHICLE_DELETE_BACKUP_KEEP:-10\}"$/m);
   assert.match(envExample, /^DUNE_VEHICLE_DELETE_BACKUP_KEEP=10$/m);
+});
+
+test("scheduled Market Bot backups never push out an Instant Buyback backup", () => {
+  const { fixture, bin, backupDir } = makeFixture();
+  try {
+    const start = "test-instant-buyback-20260801-000001.backup";
+    seedBackup(backupDir, start, "instant-buyback");
+    seedBackup(backupDir, "test-instant-buyback-20260802-000001.backup", "instant-buyback");
+    for (let day = 3; day <= 9; day += 1) seedBackup(backupDir, `dune-db-all_maps-2026080${day}-000001.backup`, "market-bot-seed");
+    assert.equal(runDb(fixture, bin, ["backup"], { DB_BACKUP_ORIGIN: "market-bot-buyback" }).status, 0);
+    assert.ok(backupNames(backupDir).includes(start));
+    const result = runDb(fixture, bin, ["backup"], { DB_BACKUP_ORIGIN: "instant-buyback", DUNE_INSTANT_BUYBACK_BACKUP_KEEP: "2" });
+    assert.equal(result.status, 0, result.stderr);
+    const names = backupNames(backupDir);
+    assert.ok(!names.includes(start), "it has its own count");
+    assert.ok(names.some((name) => /^kovalt-test-server-instant-buyback-\d{8}-\d{6}\.backup$/.test(name)));
+    assert.equal(names.filter((name) => !name.includes("instant-buyback")).length, 5);
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });
 
 // A queued base delete takes a safety backup before every apply attempt, and a

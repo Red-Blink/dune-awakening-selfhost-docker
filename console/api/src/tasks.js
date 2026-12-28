@@ -54,9 +54,9 @@ export class TaskManager {
     this.runDockerCommand = options.runDockerCommand || runDockerCommand;
     this.launchingSelfUpdateHelper = false;
     this.updateCheckCache = options.updateCheckCache || createUpdateCheckCache(config, {
-      collect: () => runDune(config, buildDuneArgs("updateCheck"), {
+      collect: ({ repairDns } = {}) => runDune(config, [...buildDuneArgs("updateCheck"), ...(repairDns ? ["--repair-dns"] : [])], {
         allowedExitCodes: [0, 100],
-        timeoutMs: taskTimeoutMs(config, "updateCheck")
+        timeoutMs: taskTimeoutMs(config, "updateCheck", { repairDns })
       })
     });
     this.consoleUpdateCheckCache = options.consoleUpdateCheckCache || createUpdateCheckCache(config, {
@@ -371,7 +371,7 @@ export class TaskManager {
   }
 
   async readUpdateCheck(task, payload) {
-    const result = await this.updateCheckCache.read({ fresh: payload.fresh === true });
+    const result = await this.updateCheckCache.read({ fresh: payload.fresh === true, repairDns: payload.fresh === true && payload.repairDns === true });
     this.recordUpdateCheckResult(task, result);
     return result;
   }
@@ -429,6 +429,13 @@ export class TaskManager {
 
 function updateCheckFailureMessage(error) {
   const detail = `${error?.stdout || ""}\n${error?.stderr || ""}`;
+  const dnsFailure = detail.match(/DUNE_STEAM_DNS_FAILURE=(empty|host|busy|custom|changed|unavailable)/)?.[1];
+  if (dnsFailure === "empty") return "The orchestrator container has no DNS nameserver. Refresh Game Check as an administrator with update repair permission to repair it automatically.";
+  if (dnsFailure === "host") return "Docker could not resolve Steam in a fresh container. Check the host and Docker DNS settings, then refresh the game check.";
+  if (dnsFailure === "busy") return "The orchestrator is busy with another operation. Refresh Game Check when it has finished to repair DNS.";
+  if (dnsFailure === "custom") return "The orchestrator has custom DNS settings but no active nameserver. Check those settings, then refresh the game check.";
+  if (dnsFailure === "changed") return "The orchestrator configuration has changed. Apply those settings before retrying DNS repair.";
+  if (dnsFailure === "unavailable") return "The orchestrator DNS repair could not be completed. Check the Docker service and refresh the game check.";
   if (/timed out|timeout/i.test(detail)) {
     return "Steam did not finish the game update check in time. Try again in a few minutes. No game files were changed.";
   }
@@ -558,6 +565,7 @@ export async function restartRunningPolarWorlds(runOperation, flushMapWrites, se
 export function taskTimeoutMs(config, operation, payload = {}) {
   if (operation === "mapsWaitPolarWorld") return Math.max(config.commandTimeoutMs, 6 * 60 * 1000);
   if (operation === "selfUpdateCheck") return Math.min(config.commandTimeoutMs, 120_000);
+  if (operation === "updateCheck" && payload.repairDns) return Math.max(config.commandTimeoutMs, 180_000);
   // Fresh-position capture can take two minutes before broker confirmation
   // and persistence verification begin. Do not kill a successfully published
   // spawn while its result is being verified.

@@ -2105,6 +2105,8 @@ def validate_port_ranges(config: dict, field_id: str, value: str) -> None:
     end_offset = max_survival_dimensions()
     client_end = client_start + end_offset
     igw_end = igw_start + end_offset
+    if client_end > 65535 or igw_end > 65535:
+        raise SystemExit("Port and IGWPort must leave enough UDP ports for the configured Survival dimensions.")
     if not (client_end < igw_start or igw_end < client_start):
         raise SystemExit(
             f"Configured Port range {client_start}-{client_end} intersects with IGWPort range {igw_start}-{igw_end}."
@@ -2123,6 +2125,8 @@ def validate_profile_port_ranges(profile: dict) -> None:
     end_offset = max_survival_dimensions()
     client_end = client_start + end_offset
     igw_end = igw_start + end_offset
+    if client_end > 65535 or igw_end > 65535:
+        raise SystemExit("Port and IGWPort must leave enough UDP ports for the configured Survival dimensions.")
     if not (client_end < igw_start or igw_end < client_start):
         raise SystemExit(
             f"Configured Port range {client_start}-{client_end} intersects with IGWPort range {igw_start}-{igw_end}."
@@ -4281,7 +4285,10 @@ def materialize(map_name: str, saved_dir: str, partition_id: str | None = None) 
     # provided only one launch writes a given Saved directory at a time.
     target = Path(saved_dir).resolve()
     target.mkdir(parents=True, exist_ok=True)
-    lock_path = target / ".dune-materialize.lock"
+    # The game entrypoint changes ownership of everything inside Saved to
+    # its container account. Keep this host-side lock beside the mounted
+    # directory so subsequent launches also work for a different host UID.
+    lock_path = target.with_name(f".{target.name}.dune-materialize.lock")
     fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, PRIVATE_SETTINGS_MODE)
     try:
         apply_host_ownership(lock_path)

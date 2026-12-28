@@ -247,6 +247,15 @@ else
   echo "    output: $OUTPUT"
 fi
 
+# Actual game-style ownership changes above the UID 1000 default.
+echo ""
+echo "15b. Materialization lock works with different host UIDs and GIDs"
+if bash "$REPO_ROOT/tests/materialize-host-uid-test.sh" dune-orch-test:lifecycle; then
+  pass "map materialization survives game ownership changes for different host identities"
+else
+  fail "map materialization fails for a non-default host identity"
+fi
+
 # ── Test 16: Startup paths invoke host runtime migration ──
 echo ""
 echo "16. Startup paths invoke host runtime migration"

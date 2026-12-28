@@ -5,7 +5,7 @@ import { PrivateNetwork } from "./PrivateNetwork";
 
 vi.mock("../../api/client", () => ({ api: vi.fn(), post: vi.fn() }));
 const read = vi.mocked(api), write = vi.mocked(post);
-const base = { state: "absent", managed: false, ip: null, selected: "auto", ports: { tcp: [31982,31983], udp: [7777,7810] } };
+const base = { state: "absent", managed: false, ip: null, selected: "auto", ports: { tcp: [31982,31983], udp: [7777,7840] } };
 const ip = "100.88.77.66";
 const connected = { ...base, managed: true, state: "connected", ip, binding: "different" };
 const apply = vi.fn(), confirm = vi.fn().mockResolvedValue(true);

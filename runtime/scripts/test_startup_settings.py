@@ -59,6 +59,30 @@ class StartupSettingsTest(unittest.TestCase):
             self.assertIn("Unknown=keep\n", path.read_text())
             self.assertIn("Setting=unchanged\n", path.read_text())
 
+    def test_materialization_lock_stays_outside_game_owned_saved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            saved = root / "survival-1" / "Saved"
+            saved.mkdir(parents=True)
+            legacy_lock = saved / ".dune-materialize.lock"
+            legacy_lock.write_text("legacy")
+            legacy_lock.chmod(0)
+            profile = root / "profile.ini"
+            profile.write_text("")
+            with patch.object(settings, "PROFILE_PATH", profile), \
+                 patch.object(settings, "SIETCH_CONFIG_PATH", root / "sietches.json"), \
+                 patch.object(settings, "CONFIG_PATH", root / "settings.json"):
+                self.assertEqual(settings.materialize("Survival_1", str(saved), "1"), 0)
+                lock = saved.parent / ".Saved.dune-materialize.lock"
+                self.assertTrue(lock.is_file())
+                self.assertEqual(stat.S_IMODE(lock.stat().st_mode), 0o600)
+                inode = lock.stat().st_ino
+                self.assertEqual(settings.materialize("Survival_1", str(saved), "1"), 0)
+                self.assertEqual(lock.stat().st_ino, inode)
+            self.assertEqual(stat.S_IMODE(legacy_lock.stat().st_mode), 0)
+            legacy_lock.chmod(0o600)
+            self.assertEqual(legacy_lock.read_text(), "legacy")
+
     def test_full_materialization_excludes_a_new_sietch_until_cleanup_finishes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

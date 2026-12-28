@@ -69,9 +69,11 @@ For public/internet hosting, forward these ports:
 | `8088` | TCP | Web admin panel; allow access only for trusted administrators |
 | `31982` | TCP | RabbitMQ Game Messaging Endpoint |
 | `31983` | TCP | RabbitMQ Game HTTP Endpoint |
-| `7777-7810` | UDP | Game Traffic |
+| `7777-7840` | UDP | Game Traffic |
 | `32000-32015` | UDP | Optional direct public-directory latency probes; relay remains available when closed |
 | `8797` | TCP | Optional encrypted API access (HTTPS); see [Encrypted API access](docs/console/encrypted-api.md) |
+
+The default game UDP pool now provides 64 slots. Existing public servers should extend their game UDP forwarding and firewall rule through port 7840 before running additional maps.
 
 Keep database and internal admin ports private. Do not expose the Web UI to untrusted users.
 

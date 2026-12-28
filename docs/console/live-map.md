@@ -182,6 +182,24 @@ the far edge of the map silently wraps and there is no way to detect a
 wrapped result from `field_id` alone. This is why the committed archive's
 ground-truth position always wins over the decode when both are available.
 
+**Active Shipwrecks** shows orange LIVE icons for small crashed ships in the
+selected Hagga Basin sietch. Select an icon to see the sietch and world
+coordinates. Search for `shipwreck` to narrow the view. The layer starts on
+and follows your default layers and Auto-Refresh settings. Switch it off to
+stop checking for wrecks.
+
+With Auto-Refresh on, the Console checks every 20 seconds while the map is
+visible. Only wrecks still present at an active encounter appear. A count of
+zero means the check completed and found none. The layer reports when the
+map is offline, the game build is unsupported or live positions are unavailable.
+An unavailable reading clears old pins and leaves the other layers working.
+
+This layer reads encounter and wreck positions from the running map process
+using a read-only, build-specific check inside the map container. It currently
+supports Linux server build `2207598-0-shipping`. No extra installation or
+permission changes are required. After a game update the reader needs to be
+verified against the new server build before it can show positions again.
+
 **Ores & Metals**, **Scrap & Wrecks**, and **Plants & Fibers** come from
 `dune.markers` through the same POI registry described next.
 
@@ -259,17 +277,25 @@ has one) to the markers response; `LiveMapPanel.tsx` shows them.
   disappear, only a genuinely empty category's row does.
 - **Section headers** ("Spice & Resources", "World") carry a toggle-all
   checkbox that cascades to every member category and its sub-types.
-- The gear icon opens a **Default Layer Settings** popover: per-category
-  and per-sub-type checkboxes, independent of the live legend's own
-  checkboxes. **Save as Default** persists the popover's state to this
-  browser's `localStorage` under `duneLiveMapDefaultLayers` (category
-  on/off) and `duneLiveMapDefaultSubtypeLayers` (nested per-category
-  sub-type on/off) -- read by `console/web/src/features/liveMap/
-  liveMapLayerDefaults.ts`. A newly-discovered sub-type with no saved
-  default of its own inherits its **category's** own default rather than
-  always defaulting to visible, so a category whose default is off never
-  shows a mismatched "checked" top-level box for sub-types no one has
-  toggled yet.
+- Open the gear beside **Layers** to edit **Layer Presets** for this browser.
+  **All Maps** starts with your existing default layers. Hagga Basin, Deep
+  Desert and Polar Sink each follow it until you save a custom preset.
+  Partitions of the same map share a preset.
+- To keep the live layer choices for the current map, open the gear and
+  choose **Save Current View as Default**. This saves marker visibility,
+  including player status and individual vehicle, resource and POI types.
+  It leaves search, camera position, partition and terrain controls alone.
+- To edit by hand, select a map or **All Maps**, expand a category to choose
+  individual types and select **Save Changes**. You can edit several maps
+  before saving. The dots mark unsaved scopes. Closing without saving
+  discards those edits. A new type follows its category until customized.
+- **Use Global Defaults** removes the selected map's override. **Reset to
+  Defaults** restores the Console's original choices for the selected scope.
+  Confirm either with **Save Changes**. Changing **All Maps** leaves custom
+  presets intact.
+- Live legend toggles stay separate for each map while Live Map is open.
+  Reopening Live Map restores the saved presets. Other browsers and server
+  admins keep their own preferences.
 
 ## Coriolis seed and countdown
 

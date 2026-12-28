@@ -65,9 +65,9 @@ export function gamePorts(config) {
   const tcp = [p.rmqGame, p.rmqGameHttp];
   const protectedPorts = [22, 80, 443, 2375, 2376, 5432, 8088, 8797, config.port, p.postgres,
     p.rmqAdmin, p.rmqGameLocalHttp, p.director, p.textRouter, p.metricsPrometheus];
-  const udp = [p.clientBase, p.clientBase + 33];
+  const udp = [p.clientBase, p.clientBase + p.worldPortOffset];
   if (![...tcp, ...udp].every(v => Number.isInteger(v) && v > 0 && v <= 65535) ||
-      tcp[0] === tcp[1] || tcp.some(v => protectedPorts.includes(v))) {
+      udp[1] <= udp[0] || tcp[0] === tcp[1] || tcp.some(v => protectedPorts.includes(v))) {
     fail("Check for overlapping game and management ports before setting up Tailscale.");
   }
   return { tcp, udp };
