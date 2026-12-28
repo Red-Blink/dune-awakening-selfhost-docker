@@ -16,6 +16,53 @@ trap 'rm -rf "$test_root"' EXIT
 
 mkdir -p "$test_root/project/runtime/scripts/lib" "$test_root/project/runtime/generated"
 cp "$repo_root/runtime/scripts/read-settings.sh" "$test_root/project/runtime/scripts/"
+
+# Exercise the Console's absolute host-helper invocation outside the checkout.
+# Run the real functions against a private fixture, without root or host swap.
+helper="$test_root/project/runtime/scripts/memory-swap-host.sh"
+sed '/^require_root$/,$d' "$repo_root/runtime/scripts/memory-swap-host.sh" > "$helper"
+cat >> "$helper" <<'EOF'
+fixture="$1"
+SWAP_DIR="$fixture/managed"
+SWAP_FILE="$SWAP_DIR/swapfile"
+STATE_FILE="$SWAP_DIR/memory-swap.env"
+FSTAB="$1/fstab"
+SYSCTL_FILE="$1/managed.conf"
+active_swap() { return 1; }
+sysctl() {
+  case "$1" in
+    -n) cat "$fixture/swappiness" ;;
+    -w) printf '%s\n' "${2#vm.swappiness=}" > "$fixture/swappiness" ;;
+    *) return 1 ;;
+  esac
+}
+case "$2" in
+  enable) enable_swap 0 "$3" ;;
+  disable) disable_swap ;;
+esac
+EOF
+(
+  cd "$test_root"
+  mkdir managed
+  echo 60 > swappiness
+  echo 'unrelated mount' > fstab
+  bash "$helper" "$test_root" enable 10
+  bash "$helper" "$test_root" enable 25
+  grep -qx 'DUNE_MEMORY_SWAP_ORIGINAL_SWAPPINESS=60' managed/memory-swap.env
+  test "$(cat swappiness)" = 25
+  bash "$helper" "$test_root" disable
+  test "$(cat swappiness)" = 60
+  test "$(cat fstab)" = 'unrelated mount'
+
+  mkdir -p managed
+  touch managed/swapfile
+  echo 'invalid saved state' > managed/memory-swap.env
+  if bash "$helper" "$test_root" enable 20 2>error; then exit 1; fi
+  grep -q "Invalid setting" error
+  test -f managed/swapfile
+  test "$(cat swappiness)" = 60
+)
+
 cp "$repo_root/runtime/scripts/memory.sh" "$test_root/project/runtime/scripts/memory.sh"
 cp "$repo_root/runtime/scripts/memory-swap-common.sh" "$test_root/project/runtime/scripts/memory-swap-common.sh"
 cat > "$test_root/project/runtime/scripts/runtime-env.sh" <<'EOF'

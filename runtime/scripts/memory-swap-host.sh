@@ -4,6 +4,9 @@ set -euo pipefail
 # Root-only host mutation helper. It manages exactly one project-owned swap
 # file and marked fstab/sysctl entries; unrelated host swap is never changed.
 
+# The Console invokes this script by absolute path from / inside chroot.
+cd -- "$(dirname -- "$0")/../.."
+
 SWAP_DIR="/var/lib/dune-awakening"
 SWAP_FILE="$SWAP_DIR/swapfile"
 STATE_FILE="$SWAP_DIR/memory-swap.env"
@@ -68,6 +71,15 @@ enable_swap() {
   local pool_gib="$1" swappiness="$2" fs_type original_swappiness
   validate_pool "$pool_gib"
   validate_swappiness "$swappiness"
+
+  # A settings read failure must leave the existing pool and fstab intact.
+  original_swappiness="$(sysctl -n vm.swappiness 2>/dev/null || echo 60)"
+  if [ -r "$STATE_FILE" ]; then
+    # shellcheck disable=SC1090
+    . runtime/scripts/read-settings.sh "$STATE_FILE"
+    original_swappiness="${DUNE_MEMORY_SWAP_ORIGINAL_SWAPPINESS:-$original_swappiness}"
+  fi
+
   mkdir -p "$SWAP_DIR"
   chmod 700 "$SWAP_DIR"
   if [ "$pool_gib" -gt 0 ]; then
@@ -98,12 +110,6 @@ $FSTAB_END
 EOF
   fi
 
-  original_swappiness="$(sysctl -n vm.swappiness 2>/dev/null || echo 60)"
-  if [ -r "$STATE_FILE" ]; then
-    # shellcheck disable=SC1090
-    . runtime/scripts/read-settings.sh "$STATE_FILE"
-    original_swappiness="${DUNE_MEMORY_SWAP_ORIGINAL_SWAPPINESS:-$original_swappiness}"
-  fi
   cat > "$STATE_FILE" <<EOF
 DUNE_MEMORY_SWAP_POOL_GIB=$pool_gib
 DUNE_MEMORY_SWAP_ORIGINAL_SWAPPINESS=$original_swappiness
