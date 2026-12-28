@@ -6,6 +6,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN dpkg --add-architecture i386 \
  && apt-get update -y \
  && apt-get install -y \
+    age \
+    python3-cryptography \
     ca-certificates \
     curl \
     tar \

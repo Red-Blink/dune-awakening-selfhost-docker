@@ -417,7 +417,13 @@ dune_secrets_write_secret() {
     return 1
   fi
 
-  if ! _dune_secrets_atomic_write "$enc_path" "enc:v2:1:${wrapped_dek}:${ciphertext}" 600; then
+  local record="enc:v2:1:${wrapped_dek}:${ciphertext}"
+  # The CLI verifies the exact candidate before either migration artifact
+  # becomes authoritative. A failed check must leave a prior migration intact.
+  if [ "${3:-}" = "verify-container" ]; then
+    dune_secrets_verify_container "$name" "$record" "$plaintext" || return 1
+  fi
+  if ! _dune_secrets_atomic_write "$enc_path" "$record" 600; then
     echo "dune secrets: could not write the encrypted secret for '$name'." >&2
     return 1
   fi
@@ -437,12 +443,61 @@ dune_secrets_write_secret() {
   fi
 }
 
-# dune_secrets_read_encrypted <name>
-#   Reads and decrypts <name>'s .enc file. Returns 1 (prints nothing)
-#   if the .enc file doesn't exist, the KEK backend isn't configured,
-#   or decryption fails -- callers should treat any non-zero return as
-#   "fall back to the flat-file convention," which
-#   dune_secrets_read_secret (below) does automatically.
+# Console, Autoscaler and Coriolis all advertise their repository mount.
+dune_secrets_in_container() {
+  [ -n "${DUNE_CONTAINER_REPO_ROOT:-}" ] || [ "$PWD" = /repo ]
+}
+
+# Only the one-shot helper gets the two key files. The encrypted record
+# travels on stdin, the result on stdout. No shell interpolation of data,
+# repository or socket mount, network, image pull or persisted output.
+_dune_secrets_container_read() {
+  local name="$1" record="$2" root uid_gid path
+  _dune_secrets_validate_name "$name" || return 1
+  dune_secrets_backend_configured || return 1
+  root="$(pwd -P)"
+  if dune_secrets_in_container; then
+    root="${DUNE_HOST_REPO_ROOT:-}"
+  fi
+  for path in "$root" "$DUNE_KEK_FILE" "$DUNE_AGE_IDENTITY_FILE"; do
+    if [[ "$path" != /* || "$path" == *','* || "$path" == *'"'* || "$path" == *$'\n'* ]]; then
+      echo "dune secrets: helper requires absolute host paths without commas, quotes or newlines." >&2
+      return 1
+    fi
+  done
+  uid_gid="$(id -u):$(id -g)"
+  if [ "$EUID" = 0 ]; then
+    uid_gid="$(stat -c '%u:%g' .)" || return 1
+  fi
+  if ! printf '%s\n' "$record" | docker run --rm -i --pull=never \
+      --network none --cap-drop ALL --security-opt no-new-privileges \
+      --read-only --log-driver none --user "$uid_gid" \
+      --mount "type=bind,src=$root/runtime/scripts/lib,dst=/helper,readonly" \
+      --mount "type=bind,src=$DUNE_KEK_FILE,dst=/run/secret.kek,readonly" \
+      --mount "type=bind,src=$DUNE_AGE_IDENTITY_FILE,dst=/run/secret.identity,readonly" \
+      --entrypoint /bin/bash dune-orchestrator:dev -c '
+        set -euo pipefail
+        source /helper/secrets.sh
+        DUNE_KEK_FILE=/run/secret.kek
+        DUNE_AGE_IDENTITY_FILE=/run/secret.identity
+        IFS= read -r record
+        _dune_secrets_decrypt_record "$1" "$record"
+      ' helper "$name"; then
+    echo "dune secrets: container verification failed for '$name'. Rebuild the orchestrator image and check host key paths and ownership." >&2
+    return 1
+  fi
+}
+
+dune_secrets_verify_container() {
+  local actual
+  actual="$(_dune_secrets_container_read "$1" "$2")" || return 1
+  if [ -z "$actual" ] || [ "$actual" != "$3" ]; then
+    echo "dune secrets: container result differs for '$1'." >&2
+    return 1
+  fi
+}
+
+# Any error after migration is fatal, even if legacy plaintext remains.
 dune_secrets_read_encrypted() {
   local name="$1"
 
@@ -450,14 +505,20 @@ dune_secrets_read_encrypted() {
   enc_path="$(dune_secrets_encrypted_path "$name")" || return 1
   [ -r "$enc_path" ] || return 1
 
-  # Plain statement, not $(...) -- see the write path's identical
-  # comment above for why command substitution silently defeats the
-  # in-process KEK cache.
+  local line
+  line="$(cat "$enc_path")" || return 1
+  if dune_secrets_in_container; then
+    _dune_secrets_container_read "$name" "$line"
+    return $?
+  fi
+  _dune_secrets_decrypt_record "$name" "$line"
+}
+
+_dune_secrets_decrypt_record() {
+  local name="$1" line="$2" enc_path
+  enc_path="$(dune_secrets_encrypted_path "$name")" || return 1
   dune_secrets_load_kek >/dev/null || return 1
   local kek="$_DUNE_KEK_HEX"
-
-  local line
-  line="$(cat "$enc_path")"
 
   # enc:v2:1:<wrapped_dek_b64>:<ciphertext_b64>
   if [[ "$line" != enc:v2:*:*:* ]]; then
@@ -532,7 +593,7 @@ dune_secrets_read_secret() {
   # lower-level caching already being correct in isolation. Confirmed
   # via the regression test below, which counts real `age` invocations
   # through THIS function specifically, not just the lower-level ones.
-  if dune_secrets_backend_configured; then
+  if dune_secrets_backend_configured && ! dune_secrets_in_container; then
     dune_secrets_load_kek >/dev/null || true
   fi
 

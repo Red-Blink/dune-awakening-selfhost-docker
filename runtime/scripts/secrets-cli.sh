@@ -32,6 +32,13 @@ source runtime/scripts/lib/secrets.sh
 # shellcheck disable=SC1091
 source runtime/scripts/runtime-env.sh
 
+# Use the same paths as the launchers. The host's environment alone can
+# otherwise verify a different key from the one the next map will use.
+if [ -f .env ]; then
+  # shellcheck disable=SC1091
+  . runtime/scripts/read-settings.sh .env
+fi
+
 usage() {
   cat <<'EOF'
 Usage:
@@ -153,6 +160,14 @@ cmd_status() {
   done <<< "$names"
 }
 
+verify_login_secret() {
+  local name="$1" enc_path record value
+  enc_path="$(dune_secrets_encrypted_path "$name")" || return 1
+  record="$(cat "$enc_path")" || return 1
+  value="$(dune_secrets_read_encrypted "$name")" || return 1
+  dune_secrets_verify_container "$name" "$record" "$value"
+}
+
 cmd_verify() {
   local target="${1:-}"
   local names
@@ -163,11 +178,10 @@ cmd_verify() {
     names="$(_dune_secrets_stage2_names)"
   fi
 
-  local name legacy_path rc=0
+  local name rc=0
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    legacy_path="runtime/secrets/${name}.txt"
-    if ! dune_secrets_backend_configured; then
+    if ! dune_secrets_backend_configured && ! dune_secrets_has_migration_artifacts "$name"; then
       echo "$name: backend not configured -- nothing to verify"
       continue
     fi
@@ -177,7 +191,7 @@ cmd_verify() {
       echo "$name: not migrated yet -- nothing to verify"
       continue
     fi
-    if dune_secrets_read_secret "$name" "$legacy_path" >/dev/null; then
+    if verify_login_secret "$name"; then
       echo "$name: OK -- decrypts successfully"
     else
       echo "$name: FAILED -- see error above" >&2
@@ -251,7 +265,7 @@ cmd_migrate() {
   local plaintext
   plaintext="$(tr -d '\r\n' < "$legacy_path")"
 
-  if dune_secrets_write_secret "$name" "$plaintext"; then
+  if dune_secrets_write_secret "$name" "$plaintext" verify-container; then
     echo "$name: migrated. Legacy file at $legacy_path was NOT deleted -- run 'dune secrets cleanup-legacy $name' once you've verified the new path works."
   else
     echo "dune secrets migrate: failed to migrate '$name' -- see error above." >&2
@@ -290,7 +304,7 @@ cmd_cleanup_legacy() {
   # the state check above alone, which could theoretically be stale
   # by the time we act on it. This is the one destructive step in this
   # entire command surface; it must re-confirm right before acting.
-  if ! dune_secrets_read_secret "$name" "$legacy_path" >/dev/null; then
+  if ! verify_login_secret "$name"; then
     echo "dune secrets cleanup-legacy: re-verification failed immediately before deletion -- refusing to delete $legacy_path. Run 'dune secrets verify $name' for details." >&2
     return 1
   fi

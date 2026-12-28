@@ -65,6 +65,29 @@ cp "$repo_root/runtime/scripts/lib/secrets_aead.py" "$test_root/runtime/scripts/
 
 cd "$test_root"
 
+# Exercise the helper request with a real decryption and no Docker daemon.
+# The disposable Docker substitute reads exactly what a container would receive.
+mkdir -p "$test_root/docker-bin"
+cat >"$test_root/docker-bin/docker" <<'HELPER'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" = run && "$*" = *" --network none "* && "$*" = *" --log-driver none "* ]]
+[[ "$*" = *" --read-only "* && "$*" = *" --cap-drop ALL "* && "$*" = *" --security-opt no-new-privileges "* ]]
+[[ "$*" = *" --pull=never "* && "$*" != *docker.sock* && "$*" != *enc:v2:* ]]
+[[ "$*" = *"src=$DUNE_KEK_FILE,dst=/run/secret.kek,readonly"* ]]
+[[ "$*" = *"src=$DUNE_AGE_IDENTITY_FILE,dst=/run/secret.identity,readonly"* ]]
+[[ "$*" = *"src=$PWD/runtime/scripts/lib,dst=/helper,readonly"* ]]
+IFS= read -r record
+case "${TEST_HELPER_RESULT:-ok}" in
+  down) exit 1 ;;
+  mismatch) printf 'different'; exit 0 ;;
+esac
+source runtime/scripts/lib/secrets.sh
+_dune_secrets_decrypt_record "${!#}" "$record"
+HELPER
+chmod +x "$test_root/docker-bin/docker"
+export PATH="$test_root/docker-bin:$PATH"
+
 # --- Test 1 (Deliverable #1/#6): fresh install, backend not
 # configured, is byte-for-byte identical to pre-Stage-2 behavior ---
 unset DUNE_KEK_FILE DUNE_AGE_IDENTITY_FILE 2>/dev/null || true
@@ -104,6 +127,13 @@ export DUNE_AGE_IDENTITY_FILE="$identity_path"
 expected_value="$(cat /tmp/expected-value.$$)"
 rm -f /tmp/expected-value.$$
 
+for failure in down mismatch; do
+  if TEST_HELPER_RESULT="$failure" bash runtime/scripts/secrets-cli.sh migrate server-login-password-secret >/dev/null 2>&1; then
+    fail "Migration unexpectedly accepted a failed container preflight"
+  fi
+  ! dune_secrets_has_migration_artifacts server-login-password-secret || fail "Failed migration left encrypted artifacts"
+done
+
 bash runtime/scripts/secrets-cli.sh migrate server-login-password-secret >/dev/null
 [ -f runtime/secrets/server-login-password-secret.enc ] || fail "Test 2: .enc file was not created by migrate"
 [ -f runtime/generated/.secrets-migrated/server-login-password-secret.done ] || fail "Test 2: migration marker was not created"
@@ -117,6 +147,26 @@ legacy_after="$(cat runtime/secrets/server-login-password-secret.txt)"
   [ "$post_migrate_value" = "$expected_value" ] || fail "Test 2: resolver did not return the original value after migration"
 )
 echo "PASS: Test 2 (plaintext migration)"
+
+(
+  # shellcheck disable=SC1091
+  source runtime/scripts/runtime-env.sh
+  export DUNE_CONTAINER_REPO_ROOT=/repo DUNE_HOST_REPO_ROOT="$PWD"
+  resolved="$(resolve_server_login_password_secret)"
+  [ "$resolved" = "$expected_value" ] || fail "Container did not return the migrated secret"
+  export TEST_HELPER_RESULT=down
+  if resolve_server_login_password_secret >/dev/null 2>&1; then
+    fail "Container accepted plaintext during a helper outage"
+  fi
+)
+bash runtime/scripts/secrets-cli.sh verify server-login-password-secret >/dev/null
+for command in verify cleanup-legacy; do
+  if TEST_HELPER_RESULT=down bash runtime/scripts/secrets-cli.sh "$command" server-login-password-secret >/dev/null 2>&1; then
+    fail "$command succeeded with a failed helper"
+  fi
+done
+[ -s runtime/secrets/server-login-password-secret.txt ] || fail "Failed cleanup removed plaintext"
+echo "PASS: Container resolution, migration and cleanup fail closed"
 
 # --- Test 3 (Deliverable #3): wrong age identity is a hard stop once
 # migrated, propagated all the way through the resolver ---

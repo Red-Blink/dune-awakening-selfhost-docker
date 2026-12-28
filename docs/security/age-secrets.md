@@ -1,12 +1,27 @@
 # Age-encrypted runtime secrets
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 This optional backend encrypts the server-login password and username
 secrets at rest. Existing installations remain on plaintext until an
 operator explicitly migrates them.
 
 ## Prerequisites
+
+Build the current orchestrator image on the Docker host before migrating.
+If you already migrated on an older version, rebuild and run both verification
+commands below before the next restart. Keep your existing identity and KEK.
+
+```bash
+docker compose build orchestrator
+```
+
+The Console, Autoscaler and Coriolis Coordinator use a temporary container
+from that image to read migrated logins. It has no network, Docker socket
+or persistent output log. It mounts the helper library and the two key files
+read-only. Allow the account running the services to read the files. Use the
+same account for migration. Keep the Docker host paths absolute and avoid
+commas, double quotes and newlines.
 
 Install `age` and Python's `cryptography` package before configuring the
 backend. Package names for common distributions are:
@@ -51,6 +66,10 @@ encrypted secrets unrecoverable.
 
 ## Migrate and verify
 
+Migration checks that the helper can read the new encrypted value before
+writing it. Verification and cleanup check both host and helper. If a check
+fails, resolve the image or file access problem before removing any plaintext.
+
 Run the migration separately for each currently supported secret:
 
 ```bash
@@ -70,6 +89,10 @@ legacy plaintext through the guarded command:
 runtime/scripts/dune secrets cleanup-legacy server-login-password-secret
 runtime/scripts/dune secrets cleanup-legacy username-server-login-secret
 ```
+
+Cleanup removes only the two legacy secret files. The Director still needs
+plaintext logins in `runtime/director/config/director_config.ini` at startup.
+Protect this generated file, all backups containing it and access to Docker.
 
 After migration, the `.enc` file or migration marker is permanent migration
 history. If backend configuration is missing, an artifact is unreadable, or
