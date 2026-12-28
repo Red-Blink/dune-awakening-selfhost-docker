@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Info } from "lucide-react";
+import { Activity, Copy, Info, MessageSquare, MicOff, ScrollText, Settings2 } from "lucide-react";
 import { voiceRelayApi, type VoiceRelayStatus } from "../../api/voiceRelay";
 import { serverApi } from "../../api/server";
 import { setupApi, type Task } from "../../api/setup";
 import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { copyText } from "../../lib/clipboard";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "../server/restartQueueGuard";
 import { VoiceBlocks } from "./VoiceBlocks";
@@ -22,6 +23,13 @@ type VoiceRelaySectionProps = {
   restartGate?: RestartGate;
 };
 
+const TABS: PageTab[] = [
+  { id: "status", label: "Status", icon: Activity, widgets: ["status"] },
+  { id: "settings", label: "Settings", icon: Settings2, widgets: ["settings"] },
+  { id: "notices", label: "Player Notices", icon: MessageSquare, widgets: ["notices"] },
+  { id: "blocks", label: "Voice Blocks", icon: MicOff, widgets: ["blocks"] },
+  { id: "log", label: "Log", icon: ScrollText, widgets: ["log"] }
+];
 const PORT_LIMITS = [1024, 65535] as const;
 const RANGE_LIMITS = [1000, 50000] as const;
 
@@ -54,7 +62,7 @@ function presenceLabel(status: VoiceRelayStatus) {
 }
 
 function portForwardNote(port: number) {
-  return `Forward UDP ${port} on your router to this host so players outside your network can connect. Turning the relay on or off, or rotating its key, needs a Director restart, which restarts Survival_1.`;
+  return `Forward UDP ${port} on your router to this host so players outside your network can connect.`;
 }
 
 function enableConfirmMessage() {
@@ -81,6 +89,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
   const [result, setResult] = useState<InlineActionResultState | null>(null);
   // A Director restart already sent or queued: the button stays off until the notice clears.
   const [restartSent, setRestartSent] = useState<"" | "queued" | "dispatched">("");
+  const [blockCount, setBlockCount] = useState(0);
+  const { active: tab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.voiceRelayTab", TABS);
   const mounted = useRef(false);
   const busyRef = useRef(false);
   const revision = useRef(0);
@@ -198,6 +208,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
   function fields() {
     const p = inRange(port, PORT_LIMITS);
     const r = inRange(range, RANGE_LIMITS);
+    // The switch sits above every tab; show the field that stops it.
+    if (p === null || r === null) selectTab("settings");
     if (p === null) {
       setResult({ key: "action", tone: "danger", text: "Enter a UDP port from 1024 to 65535." });
       return null;
@@ -295,10 +307,17 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
   // BattlEye on: turning the relay on is refused (the server says so too); turning it off stays possible.
   const battleyeBlocks = status.battleye && !status.enabled;
 
+  const tabs = TABS.map((item) => item.id === "blocks" && blockCount > 0 ? { ...item, badge: String(blockCount) } : item);
+  const clientNote = <div className="voice-relay-requirements" role="note" aria-label="Client requirement">
+    <strong><Info size={16} aria-hidden="true" />Players need a client file</strong>
+    <p>Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye).</p>
+    <p>It must never be used on official servers. Players without it can still play; they just won't hear or be heard.</p>
+  </div>;
+
   return <div className="encrypted-api-section voice-relay-section">
     <div className="encrypted-api-intro">
       <p className="encrypted-api-description">
-        Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.
+        Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings.
       </p>
       <div className="encrypted-api-controls">
         {status.available ? <label className={`switch-checkbox encrypted-api-switch ${enabled ? "enabled" : "disabled"} ${toggling || label === "Starting" ? "is-pending" : needsAttention ? "needs-attention" : ""}`}
@@ -312,72 +331,25 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
     </div>
     {result?.key === "toggle" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="toggle" /></div>}
 
-    <div className="voice-relay-requirements" role="note" aria-label="Client requirement">
-      <strong><Info size={16} aria-hidden="true" />Players need a client file</strong>
-      <ul>
-        <li>Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.</li>
-        <li>They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.</li>
-        <li>Players without the file can still play normally; they just won't hear or be heard.</li>
-      </ul>
-    </div>
-
-    {status.available && status.battleye && <div className="voice-relay-battleye" role="alert" aria-label="BattlEye warning">
-      <strong>BattlEye is not compatible with the Voice Relay.</strong>
-      <span>{status.enabled
-        ? "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat."
-        : "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on."}</span>
-    </div>}
-    {status.available && status.stoppedReason === "battleye" && !status.enabled && <p className="attention-text" role="status">
-      The Voice Relay was stopped because BattlEye was turned on.
-    </p>}
-    {status.available && <p className="muted voice-relay-note">{portForwardNote(status.port)}</p>}
-    {status.available && <p className="muted voice-relay-note">The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.</p>}
-    {statusError && <p className="attention-text" role="alert">Could not refresh voice relay status: {statusError} Retrying automatically.</p>}
-    {!status.available && <p className="attention-text">This installation does not include the voice relay. Update Dune Docker to get it.</p>}
+    {!status.available && <>
+      {clientNote}
+      <p className="attention-text">This installation does not include the voice relay. Update Dune Docker to get it.</p>
+    </>}
 
     {status.available && <>
-      <dl className="voice-relay-tiles">
-        <div><dt>Status</dt><dd>{label}</dd></div>
-        <div><dt>UDP Port</dt><dd>{status.port}</dd></div>
-        <div><dt>Voice Range</dt><dd>{Math.round(status.maxRange / 100)} m</dd></div>
-        <div><dt>Voice Tokens</dt><dd className={tokensLabel(status) === "Restart Needed" ? "voice-relay-warn" : undefined}>{tokensLabel(status)}</dd></div>
-        <div><dt>Presence</dt><dd className={presenceLabel(status) === "Stale" ? "voice-relay-warn" : undefined}>{presenceLabel(status)}</dd></div>
-      </dl>
-
+      {status.battleye && <div className="voice-relay-battleye" role="alert" aria-label="BattlEye warning">
+        <strong>BattlEye is not compatible with the Voice Relay.</strong>
+        <span>{status.enabled
+          ? "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat."
+          : "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on."}</span>
+      </div>}
+      {status.stoppedReason === "battleye" && !status.enabled && <p className="attention-text" role="status">
+        The Voice Relay was stopped because BattlEye was turned on.
+      </p>}
+      {statusError && <p className="attention-text" role="alert">Could not refresh voice relay status: {statusError} Retrying automatically.</p>}
       {status.running && status.presence === "stale" && <p className="attention-text" role="status">
         The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.
       </p>}
-
-      <div className="voice-relay-fields">
-        <label>
-          <span>UDP Port</span>
-          <input type="number" min={PORT_LIMITS[0]} max={PORT_LIMITS[1]} step={1} value={port} disabled={locked}
-            onChange={(event) => { edited.current = true; setPort(event.target.value); }} />
-        </label>
-        <label>
-          <span>Voice Range (cm)</span>
-          <input type="number" min={RANGE_LIMITS[0]} max={RANGE_LIMITS[1]} step={100} value={range} disabled={locked}
-            onChange={(event) => { edited.current = true; setRange(event.target.value); }} />
-        </label>
-        <button type="button" disabled={locked} onClick={() => { void save(); }}>{busy === "save" ? "Saving..." : "Save"}</button>
-      </div>
-      <p className="muted voice-relay-help">Range 1000-50000 cm (10-500 m). 10000 is the game's own default.</p>
-
-      {result?.key === "action" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="action" /></div>}
-
-      <div className="encrypted-api-field">
-        <div className="encrypted-api-field-heading">
-          <span className="encrypted-api-field-label">Relay Identity</span>
-          {status.fingerprint && <button type="button" aria-label={copied ? "Relay identity copied" : "Copy relay identity"} onClick={() => { void copyFingerprint(status.fingerprint); }}>
-            <Copy size={16} aria-hidden="true" />{copied ? "Copied" : "Copy"}
-          </button>}
-        </div>
-        {status.fingerprint ? <>
-          <code className="encrypted-api-value">{status.fingerprint}</code>
-          <p className="muted">The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.</p>
-        </> : <p className="muted">Shown while the relay is running.</p>}
-      </div>
-
       {status.restartNeeded && <div className="voice-relay-restart" role="status">
         <span>Restart the Director to apply the change. This restarts Survival_1.</span>
         {restartGate
@@ -388,14 +360,70 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
       </div>}
       {result?.key === "restart" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="restart" /></div>}
 
-      <div className="voice-relay-rotate">
-        <span className="muted">Replace the voice key. Every player's current voice login stops working until the Director restarts.</span>
-        <button type="button" className="danger" disabled={locked || !status.enabled} onClick={() => { void rotate(); }}>{busy === "rotate" ? "Rotating..." : "Rotate Key"}</button>
-      </div>
+      {!layoutEditMode && <PageTabBar tabs={tabs} active={tab} onSelect={selectTab} label="Voice Relay sections" idPrefix="voice-relay-tab" panelId="voice-relay-panel" />}
+      {/* Hidden rather than unmounted, so unsaved edits survive a look at another tab. */}
+      <div id="voice-relay-panel" className="voice-relay-panel" role="tabpanel" aria-labelledby={layoutEditMode ? undefined : `voice-relay-tab-${tab}`}>
+        <div className="voice-relay-pane" hidden={!shows("status")}>
+          <dl className="voice-relay-tiles">
+            <div><dt>Status</dt><dd>{label}</dd></div>
+            <div><dt>UDP Port</dt><dd>{status.port}</dd></div>
+            <div><dt>Voice Range</dt><dd>{Math.round(status.maxRange / 100)} m</dd></div>
+            <div><dt>Voice Tokens</dt><dd className={tokensLabel(status) === "Restart Needed" ? "voice-relay-warn" : undefined}>{tokensLabel(status)}</dd></div>
+            <div><dt>Presence</dt><dd className={presenceLabel(status) === "Stale" ? "voice-relay-warn" : undefined}>{presenceLabel(status)}</dd></div>
+          </dl>
+          {clientNote}
+          <p className="muted voice-relay-note">The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.</p>
+        </div>
 
-      <VoiceBlocks confirmAction={confirmAction} />
-      <VoiceNotices confirmAction={confirmAction} />
-      {status.enabled && <VoiceRelayLogs />}
+        <div className="voice-relay-pane" hidden={!shows("settings")}>
+          <div className="encrypted-api-field">
+            <span className="encrypted-api-field-label">Connection</span>
+            <div className="voice-relay-fields">
+              <label>
+                <span>UDP Port</span>
+                <input type="number" min={PORT_LIMITS[0]} max={PORT_LIMITS[1]} step={1} value={port} disabled={locked}
+                  onChange={(event) => { edited.current = true; setPort(event.target.value); }} />
+              </label>
+              <label>
+                <span>Voice Range (cm)</span>
+                <input type="number" min={RANGE_LIMITS[0]} max={RANGE_LIMITS[1]} step={100} value={range} disabled={locked}
+                  onChange={(event) => { edited.current = true; setRange(event.target.value); }} />
+              </label>
+              <button type="button" disabled={locked} onClick={() => { void save(); }}>{busy === "save" ? "Saving..." : "Save"}</button>
+            </div>
+            <p className="muted">Range 1000-50000 cm (10-500 m). 10000 is the game's own default.</p>
+            <p className="muted">{portForwardNote(status.port)}</p>
+          </div>
+          {result?.key === "action" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="action" /></div>}
+
+          <div className="encrypted-api-field">
+            <div className="encrypted-api-field-heading">
+              <span className="encrypted-api-field-label">Relay Identity</span>
+              {status.fingerprint && <button type="button" aria-label={copied ? "Relay identity copied" : "Copy relay identity"} onClick={() => { void copyFingerprint(status.fingerprint); }}>
+                <Copy size={16} aria-hidden="true" />{copied ? "Copied" : "Copy"}
+              </button>}
+            </div>
+            {status.fingerprint ? <>
+              <code className="encrypted-api-value">{status.fingerprint}</code>
+              <p className="muted">The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.</p>
+            </> : <p className="muted">Shown while the relay is running.</p>}
+          </div>
+
+          <div className="encrypted-api-field">
+            <div className="encrypted-api-field-heading">
+              <span className="encrypted-api-field-label">Voice Key</span>
+              <button type="button" className="danger" disabled={locked || !status.enabled} onClick={() => { void rotate(); }}>{busy === "rotate" ? "Rotating..." : "Rotate Key"}</button>
+            </div>
+            <p className="muted">Replace the voice key. Every player's current voice login stops working until the Director restarts.</p>
+          </div>
+        </div>
+
+        <div className="voice-relay-pane" hidden={!shows("notices")}><VoiceNotices confirmAction={confirmAction} active={shows("notices")} /></div>
+        <div className="voice-relay-pane" hidden={!shows("blocks")}><VoiceBlocks confirmAction={confirmAction} onCount={setBlockCount} /></div>
+        <div className="voice-relay-pane" hidden={!shows("log")}>{status.enabled
+          ? <VoiceRelayLogs active={shows("log")} />
+          : <p className="muted">The relay is off. Turn it on to see its log here.</p>}</div>
+      </div>
     </>}
   </div>;
 }

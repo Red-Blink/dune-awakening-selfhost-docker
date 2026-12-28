@@ -82,17 +82,15 @@ BattlEye blocks the voice client file. "On" means `BattlEye Anti-Cheat` (User Se
 
 ### From the Console
 
-**Settings > Voice Relay** does the same as the commands above, for the owner tier only:
-- turn the relay on or off;
-- set the UDP port and the voice range;
-- copy the relay identity fingerprint;
-- rotate the key;
-- read the relay's log in the collapsible **Relay Log** row (shown while the relay is on; it refreshes
-  every 10 seconds while open and can be downloaded). It reads `GET /api/logs/voice-relay` (`logs:read`),
-  which the Logs page also offers while the relay's container exists.
-
-- see and remove [voice blocks](#kicks-bans-and-voice-blocks), and set the
-  [player notices](#player-notices).
+**Settings > API & Integrations > Voice Relay** does the same as the commands above, for the owner tier only.
+The on/off switch, the Director restart button and any warning stay above the tabs:
+- **Status**: the relay's state, port, range, voice tokens and presence;
+- **Settings**: set the UDP port and the voice range, copy the relay identity fingerprint, rotate the key;
+- **Player Notices**: set the [player notices](#player-notices);
+- **Voice Blocks**: see and remove [voice blocks](#kicks-bans-and-voice-blocks); the tab shows how many there are;
+- **Log**: the relay's log while the relay is on. It refreshes every 10 seconds while the tab is shown and can
+  be downloaded. It reads `GET /api/logs/voice-relay` (`logs:read`), which the Logs page also offers while the
+  relay's container exists.
 
 The section also explains to the owner that players need the client file and BattlEye off.
 
@@ -187,7 +185,7 @@ rebuilds with the relay.
 **Voice blocks.** In a player's Admin tab, **Block Voice** lasts 15 minutes, 1 hour, 24 hours, 7 days
 or until removed. It follows the account to any character. The player is told by whisper, with the
 reason, and again when it ends; a player who is offline is told when they are next in game (within 7
-days). Settings > Voice Relay lists every block and can remove one for a renamed or deleted character.
+days). Settings > Voice Relay > Voice Blocks lists every block and can remove one for a renamed or deleted character.
 Owners and admins can do this by default (`players:voice-block`); an API key needs the action named
 explicitly.
 
@@ -225,7 +223,7 @@ nothing to players already in game.
 
 ## Logs and monitoring
 
-**Relay.** Read it in the Console (Settings > Voice Relay > Relay Log, or the Logs page's
+**Relay.** Read it in the Console (Settings > Voice Relay > Log, or the Logs page's
 `voice-relay` entry) or with `docker logs dune-voice-relay`. It logs:
 - startup: port, identity fingerprint, range and room prefix;
 - each join (voice ID, room, address, and when the token expires) and each leave;
@@ -357,4 +355,4 @@ Feature-level changes to the voice relay, newest first.
 
 | Release | Date | Change |
 |---|---|---|
-| Unreleased | 2026-11 | The voice relay: the `dune voice-relay` command, Settings > Voice Relay with a Relay Log row, Readiness & Health rows, signed expiring voice tokens with client hints, pause/resume, BattlEye refusal, per-minute logging, kicks and bans that end voice, voice blocks, player notices, and CI tests. |
+| Unreleased | 2026-11 | The voice relay: the `dune voice-relay` command, Settings > Voice Relay with Status, Settings, Player Notices, Voice Blocks and Log tabs, Readiness & Health rows, signed expiring voice tokens with client hints, pause/resume, BattlEye refusal, per-minute logging, kicks and bans that end voice, voice blocks, player notices, and CI tests. |

@@ -21,8 +21,10 @@ describe("Voice Blocks", () => {
       ? { blocks: [block(), block({ flsId: "ABCDEF1234567890", characterName: "", reason: "", until: "2026-11-29T19:00:00Z" })] }
       : { ok: true, wasBlocked: true, enforced: true, notice: "sent" }) as never);
     const confirm = yes();
-    render(<VoiceBlocks confirmAction={confirm} />);
+    const onCount = vi.fn();
+    render(<VoiceBlocks confirmAction={confirm} onCount={onCount} />);
     const rows = await screen.findAllByRole("listitem");
+    await waitFor(() => expect(onCount).toHaveBeenLastCalledWith(2));
     expect(within(rows[0]).getByText(/Until removed \(admin\)/)).toBeVisible();
     expect(within(rows[0]).getByText("Shouting")).toBeVisible();
     expect(within(rows[1]).getByText("ABCDEF1234567890")).toBeVisible();
@@ -70,12 +72,12 @@ describe("Player Notices", () => {
   const settings = { joined: "first", tipEnabled: false, tipText: "Setup: {url}", url: "https://example.com/x" };
   const notices = (over = {}) => ({ settings, defaults: { ...settings, tipText: "Default {url}" }, maxTipLength: 400, tipsSent: 2, optedOut: 0, canReply: false, ...over });
 
-  it("loads only when opened, and saves what was changed", async () => {
+  it("loads only when its tab is shown, and saves what was changed", async () => {
     mockedApi.mockResolvedValue(notices() as never);
     mockedPost.mockImplementation(async (_path, body) => notices({ settings: (body as { settings: object }).settings }) as never);
-    render(<VoiceNotices confirmAction={yes()} />);
+    const { rerender } = render(<VoiceNotices confirmAction={yes()} active={false} />);
     expect(mockedApi).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Expand Player Notices" }));
+    rerender(<VoiceNotices confirmAction={yes()} active />);
     expect(await screen.findByRole("radio", { name: "First join and recoveries" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Every login" }));
@@ -91,8 +93,7 @@ describe("Player Notices", () => {
   it("keeps the edits when the server refuses them", async () => {
     mockedApi.mockResolvedValue(notices() as never);
     mockedPost.mockRejectedValue(new Error("Enter a setup address that starts with https://"));
-    render(<VoiceNotices confirmAction={yes()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Expand Player Notices" }));
+    render(<VoiceNotices confirmAction={yes()} active />);
     fireEvent.change(await screen.findByLabelText("Setup address"), { target: { value: "http://bad" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByText(/starts with https/)).closest("[role]")).toHaveAttribute("role", "alert");
@@ -102,8 +103,7 @@ describe("Player Notices", () => {
   it("sends the tip again only after a confirm, and keeps unsaved edits", async () => {
     mockedApi.mockResolvedValue(notices() as never);
     mockedPost.mockResolvedValue(notices({ tipsSent: 0 }) as never);
-    render(<VoiceNotices confirmAction={yes()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Expand Player Notices" }));
+    render(<VoiceNotices confirmAction={yes()} active />);
     fireEvent.click(await screen.findByRole("radio", { name: "Off" }));
     expect(screen.getByText("Sent to 2 players")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Send Tip Again" }));
@@ -116,8 +116,7 @@ describe("Player Notices", () => {
   it("clears opt-outs after a confirm, and offers no resend while replies work", async () => {
     mockedApi.mockResolvedValue(notices({ canReply: true, optedOut: 3 }) as never);
     mockedPost.mockResolvedValue(notices({ canReply: true }) as never);
-    render(<VoiceNotices confirmAction={yes()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Expand Player Notices" }));
+    render(<VoiceNotices confirmAction={yes()} active />);
     expect(await screen.findByText(/Sent to 2 players, 3 opted out/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Send Tip Again" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear Opt-Outs" }));

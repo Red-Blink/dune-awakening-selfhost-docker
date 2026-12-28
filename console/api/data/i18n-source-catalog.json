@@ -217,7 +217,7 @@
     "Addons Unavailable",
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
-    "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
+    "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings.",
     "Adjust Plan Prices",
     "Adjust Prices",
     "Admin",
@@ -1365,6 +1365,7 @@
     "ENABLE MEMORY SWAP",
     "Each active map or Sietch runs in its own game-server container. This is the maximum emergency swap each one may use; it is not a limit for the whole physical server.",
     "Each one is written when its map next restarts.",
+    "Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye).",
     "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
     "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.",
     "Earthy charcoal with saffron and olive silver.",
@@ -1971,6 +1972,7 @@
     "It cannot be unlocked here until the game writes it.",
     "It cannot be unlocked here.",
     "It has no pieces to unlock here.",
+    "It must never be used on official servers. Players without it can still play; they just won't hear or be heard.",
     "It will be placed at the nearest free position",
     "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
     "Italian",
@@ -2219,6 +2221,7 @@
     "Locked by the game",
     "Locked by the game:",
     "Locked: {count0} of {count1} pieces purchased",
+    "Log",
     "Logging In To Steam",
     "Login Password",
     "Login Password Changed",
@@ -4256,6 +4259,7 @@
     "The player must log out before recovery.",
     "The player will see it on next login.",
     "The real import creates a database safety backup first and runs in one transaction.",
+    "The relay is off. Turn it on to see its log here.",
     "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
     "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.",
@@ -4664,10 +4668,12 @@
     "Vitals",
     "Voice Blocked",
     "Voice Blocks",
+    "Voice Key",
     "Voice Range",
     "Voice Range (cm)",
     "Voice Relay",
     "Voice Relay Status",
+    "Voice Relay sections",
     "Voice Tokens",
     "Voice relay settings saved.",
     "Volcanic gray with soft silver and warm copper.",
@@ -6573,7 +6579,7 @@
     "1 opted out": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 112,
+        "line": 106,
         "nearby": [
           "Send Tip Again",
           "Sent to 1 player"
@@ -8670,13 +8676,13 @@
         ]
       }
     ],
-    "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.": [
+    "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 301,
+        "line": 320,
         "nearby": [
-          "Starting",
-          "Stopping",
+          "Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye).",
+          "It must never be used on official servers. Players without it can still play; they just won't hear or be heard.",
           "The first start builds the relay and can take a few minutes.",
           "Enable Voice Relay"
         ]
@@ -13191,9 +13197,9 @@
     "BattlEye is not compatible with the Voice Relay.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 325,
+        "line": 341,
         "nearby": [
-          "Players without the file can still play normally; they just won't hear or be heard.",
+          "This installation does not include the voice relay. Update Dune Docker to get it.",
           "BattlEye warning",
           "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
           "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on."
@@ -13203,7 +13209,7 @@
     "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 327,
+        "line": 343,
         "nearby": [
           "BattlEye warning",
           "BattlEye is not compatible with the Voice Relay.",
@@ -13215,10 +13221,10 @@
     "BattlEye warning": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 324,
+        "line": 340,
         "nearby": [
-          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
-          "Players without the file can still play normally; they just won't hear or be heard.",
+          "Voice Relay Status",
+          "This installation does not include the voice relay. Update Dune Docker to get it.",
           "BattlEye is not compatible with the Voice Relay.",
           "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat."
         ]
@@ -17276,17 +17282,17 @@
     "Clear Opt-Outs": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 67,
+        "line": 65,
         "nearby": [
           "Send Setup Tip Again",
           "Send Again",
           "Clear",
-          "Collapse Player Notices"
+          "Player Notices"
         ]
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 110,
+        "line": 104,
         "nearby": [
           "Save",
           "Restore Default Text",
@@ -17424,12 +17430,12 @@
     "Client requirement": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 315,
+        "line": 311,
         "nearby": [
-          "Voice Relay",
-          "Voice Relay Status",
+          "Starting",
+          "Stopping",
           "Players need a client file",
-          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them."
+          "Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye)."
         ]
       }
     ],
@@ -17939,18 +17945,6 @@
         ]
       }
     ],
-    "Collapse Player Notices": [
-      {
-        "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 78,
-        "nearby": [
-          "Clear Opt-Outs",
-          "Clear",
-          "Expand Player Notices",
-          "Player Notices"
-        ]
-      }
-    ],
     "Collapse Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -17960,16 +17954,6 @@
           "Settings sections",
           "Expand Public Listing Profile",
           "Public Listing Profile"
-        ]
-      }
-    ],
-    "Collapse Relay Log": [
-      {
-        "file": "console/web/src/features/settings/VoiceRelayLogs.tsx",
-        "line": 46,
-        "nearby": [
-          "Expand Relay Log",
-          "Relay Log"
         ]
       }
     ],
@@ -18966,6 +18950,16 @@
           "Name",
           "Type"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 380,
+        "nearby": [
+          "Presence",
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
+          "UDP Port",
+          "Voice Range (cm)"
+        ]
       }
     ],
     "Connection Details": [
@@ -19712,6 +19706,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 403,
+        "nearby": [
+          "Relay identity copied",
+          "Copy relay identity",
+          "Copy",
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay."
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 138,
         "nearby": [
@@ -19729,16 +19733,6 @@
           "Copy key fingerprint",
           "Copy",
           "Compare this fingerprint with the one shown by your tool before trusting the connection."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 372,
-        "nearby": [
-          "Relay identity copied",
-          "Copy relay identity",
-          "Copy",
-          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay."
         ]
       },
       {
@@ -19764,6 +19758,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 403,
+        "nearby": [
+          "Copy relay identity",
+          "Copied",
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
+          "Shown while the relay is running."
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 138,
         "nearby": [
@@ -19781,16 +19785,6 @@
           "Copied",
           "Compare this fingerprint with the one shown by your tool before trusting the connection.",
           "Created when HTTPS API access is first enabled."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 372,
-        "nearby": [
-          "Copy relay identity",
-          "Copied",
-          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
-          "Shown while the relay is running."
         ]
       },
       {
@@ -19876,7 +19870,7 @@
     "Copy relay identity": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 371,
+        "line": 402,
         "nearby": [
           "Relay Identity",
           "Relay identity copied",
@@ -20071,9 +20065,9 @@
     "Could not load the player notices:": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 81,
+        "line": 75,
         "nearby": [
-          "Expand Player Notices",
+          "Clear",
           "Player Notices",
           "Loading...",
           "Joined notice"
@@ -20083,7 +20077,7 @@
     "Could not load the relay log:": [
       {
         "file": "console/web/src/features/settings/VoiceRelayLogs.tsx",
-        "line": 59,
+        "line": 53,
         "nearby": [
           "Refresh",
           "Download"
@@ -20093,8 +20087,9 @@
     "Could not load the voice blocks:": [
       {
         "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 57,
+        "line": 58,
         "nearby": [
+          "Remove",
           "Voice Blocks",
           "Loading...",
           "Nobody is blocked. Block a player from their Admin tab."
@@ -20114,7 +20109,7 @@
     "Could not load voice relay status:": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 287,
+        "line": 299,
         "nearby": [
           "Director",
           "This also restarts Survival_1.",
@@ -20150,12 +20145,12 @@
     "Could not refresh voice relay status:": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 335,
+        "line": 349,
         "nearby": [
+          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
           "The Voice Relay was stopped because BattlEye was turned on.",
-          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
           "Retrying automatically.",
-          "This installation does not include the voice relay. Update Dune Docker to get it."
+          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile."
         ]
       }
     ],
@@ -23267,7 +23262,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 249,
+        "line": 261,
         "nearby": [
           "Rotate Voice Key",
           "Rotate Key",
@@ -23291,7 +23286,7 @@
     "Director Stopped": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 42,
+        "line": 50,
         "nearby": [
           "Off",
           "Paused",
@@ -24309,7 +24304,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelayLogs.tsx",
-        "line": 56,
+        "line": 50,
         "nearby": [
           "Loading...",
           "Refresh",
@@ -25145,15 +25140,15 @@
         ]
       }
     ],
-    "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.": [
+    "Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye).": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 318,
+        "line": 313,
         "nearby": [
           "Client requirement",
           "Players need a client file",
-          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
-          "Players without the file can still play normally; they just won't hear or be heard."
+          "It must never be used on official servers. Players without it can still play; they just won't hear or be heard.",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings."
         ]
       }
     ],
@@ -25777,9 +25772,9 @@
     "Enable Voice Relay": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 306,
+        "line": 325,
         "nearby": [
-          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings.",
           "The first start builds the relay and can take a few minutes.",
           "Voice Relay",
           "Voice Relay Status"
@@ -26387,7 +26382,7 @@
     "Every login": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 12,
+        "line": 11,
         "nearby": [
           "Off",
           "First join and recoveries",
@@ -26887,18 +26882,6 @@
         ]
       }
     ],
-    "Expand Player Notices": [
-      {
-        "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 78,
-        "nearby": [
-          "Clear",
-          "Collapse Player Notices",
-          "Player Notices",
-          "Could not load the player notices:"
-        ]
-      }
-    ],
     "Expand Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -26908,17 +26891,6 @@
           "Collapse Public Listing Profile",
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from"
-        ]
-      }
-    ],
-    "Expand Relay Log": [
-      {
-        "file": "console/web/src/features/settings/VoiceRelayLogs.tsx",
-        "line": 46,
-        "nearby": [
-          "Collapse Relay Log",
-          "Relay Log",
-          "Joins, leaves, rejections and a summary each minute. Refreshes every 10 seconds."
         ]
       }
     ],
@@ -28309,7 +28281,7 @@
     "First join and recoveries": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 11,
+        "line": 10,
         "nearby": [
           "Off",
           "Every login",
@@ -33380,10 +33352,22 @@
         ]
       }
     ],
+    "It must never be used on official servers. Players without it can still play; they just won't hear or be heard.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 314,
+        "nearby": [
+          "Players need a client file",
+          "Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye).",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings.",
+          "The first start builds the relay and can take a few minutes."
+        ]
+      }
+    ],
     "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 96,
+        "line": 90,
         "nearby": [
           "Send a setup tip",
           "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
@@ -34092,7 +34076,7 @@
     "Joined notice": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 85,
+        "line": 79,
         "nearby": [
           "Could not load the player notices:",
           "Loading...",
@@ -34101,7 +34085,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 87,
+        "line": 81,
         "nearby": [
           "Whispers a player that the server sees them on the relay.",
           "Send a setup tip",
@@ -34112,9 +34096,8 @@
     "Joins, leaves, rejections and a summary each minute. Refreshes every 10 seconds.": [
       {
         "file": "console/web/src/features/settings/VoiceRelayLogs.tsx",
-        "line": 51,
+        "line": 45,
         "nearby": [
-          "Expand Relay Log",
           "Relay Log",
           "Loading...",
           "Refresh"
@@ -35492,7 +35475,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 52,
+        "line": 60,
         "nearby": [
           "Paused",
           "Stopped",
@@ -36859,7 +36842,7 @@
     "Loading Voice Relay...": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 288,
+        "line": 300,
         "nearby": [
           "Could not load voice relay status:",
           "Retrying automatically.",
@@ -37260,6 +37243,18 @@
           "The game has not written these entries yet",
           "Locked by the game",
           "Cannot be unlocked here"
+        ]
+      }
+    ],
+    "Log": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 31,
+        "nearby": [
+          "Player Notices",
+          "Voice Blocks",
+          "Not Available",
+          "Disabled"
         ]
       }
     ],
@@ -38888,7 +38883,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 98,
+        "line": 92,
         "nearby": [
           "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
           "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
@@ -41741,7 +41736,7 @@
     "No reason given": [
       {
         "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 65,
+        "line": 66,
         "nearby": [
           "Loading...",
           "Nobody is blocked. Block a player from their Admin tab.",
@@ -42240,7 +42235,7 @@
     "Nobody is blocked. Block a player from their Admin tab.": [
       {
         "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 59,
+        "line": 60,
         "nearby": [
           "Could not load the voice blocks:",
           "Loading...",
@@ -42419,19 +42414,21 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 37,
+        "nearby": [
+          "Voice Blocks",
+          "Log",
+          "Disabled",
+          "Paused"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 9,
         "nearby": [
           "Disabled",
           "Stopped"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 29,
-        "nearby": [
-          "Disabled",
-          "Paused"
         ]
       },
       {
@@ -43201,7 +43198,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 39,
+        "line": 47,
         "nearby": [
           "Unhealthy",
           "Running",
@@ -43211,7 +43208,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 49,
+        "line": 57,
         "nearby": [
           "Restart Needed",
           "Signed",
@@ -43241,7 +43238,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 10,
+        "line": 9,
         "nearby": [
           "First join and recoveries",
           "Every login"
@@ -45945,7 +45942,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 31,
+        "line": 39,
         "nearby": [
           "Not Available",
           "Disabled",
@@ -45955,7 +45952,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 40,
+        "line": 48,
         "nearby": [
           "Running",
           "Off",
@@ -45965,7 +45962,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 50,
+        "line": 58,
         "nearby": [
           "Signed",
           "Off",
@@ -46491,7 +46488,7 @@
     "Placeholders:": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 101,
+        "line": 95,
         "nearby": [
           "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
           "Message",
@@ -46913,11 +46910,21 @@
     ],
     "Player Notices": [
       {
-        "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 79,
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 29,
         "nearby": [
-          "Collapse Player Notices",
-          "Expand Player Notices",
+          "Status",
+          "Settings",
+          "Voice Blocks",
+          "Log"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceNotices.tsx",
+        "line": 74,
+        "nearby": [
+          "Clear Opt-Outs",
+          "Clear",
           "Could not load the player notices:",
           "Loading..."
         ]
@@ -47145,12 +47152,12 @@
     "Players need a client file": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 316,
+        "line": 312,
         "nearby": [
-          "Voice Relay Status",
+          "Stopping",
           "Client requirement",
-          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
-          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers."
+          "Each player installs the gme-voice-shim client file in their game folder and launches with BattlEye off (-nobattleye).",
+          "It must never be used on official servers. Players without it can still play; they just won't hear or be heard."
         ]
       }
     ],
@@ -47220,18 +47227,6 @@
           "Online",
           "Status",
           "Search Character, FLS ID, Account ID, or Actor ID"
-        ]
-      }
-    ],
-    "Players without the file can still play normally; they just won't hear or be heard.": [
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 320,
-        "nearby": [
-          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
-          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
-          "BattlEye warning",
-          "BattlEye is not compatible with the Voice Relay."
         ]
       }
     ],
@@ -47743,12 +47738,12 @@
     "Presence": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 344,
+        "line": 372,
         "nearby": [
           "Voice Range",
           "Voice Tokens",
-          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
-          "UDP Port"
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
+          "Connection"
         ]
       }
     ],
@@ -49263,7 +49258,7 @@
     "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 364,
+        "line": 394,
         "nearby": [
           "Saving...",
           "Save",
@@ -51205,7 +51200,7 @@
     "Relay Identity": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 370,
+        "line": 401,
         "nearby": [
           "Save",
           "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
@@ -51217,7 +51212,7 @@
     "Relay identity copied": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 371,
+        "line": 402,
         "nearby": [
           "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
           "Relay Identity",
@@ -51229,10 +51224,8 @@
     "Relay Log": [
       {
         "file": "console/web/src/features/settings/VoiceRelayLogs.tsx",
-        "line": 47,
+        "line": 43,
         "nearby": [
-          "Collapse Relay Log",
-          "Expand Relay Log",
           "Joins, leaves, rejections and a summary each minute. Refreshes every 10 seconds.",
           "Loading..."
         ]
@@ -51766,7 +51759,7 @@
     "Remove Voice Block": [
       {
         "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 38,
+        "line": 40,
         "nearby": [
           "Remove",
           "Voice Blocks"
@@ -51879,7 +51872,7 @@
     "Removing...": [
       {
         "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 68,
+        "line": 69,
         "nearby": [
           "Nobody is blocked. Block a player from their Admin tab.",
           "No reason given",
@@ -52329,7 +52322,7 @@
     "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 65,
+        "line": 73,
         "nearby": [
           "Starting",
           "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
@@ -52341,12 +52334,11 @@
     "Replace the voice key. Every player's current voice login stops working until the Director restarts.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 392,
+        "line": 417,
         "nearby": [
-          "Restart Director",
-          "Restart it from Server Control.",
           "Rotating...",
-          "Rotate Key"
+          "Rotate Key",
+          "The relay is off. Turn it on to see its log here."
         ]
       }
     ],
@@ -53128,12 +53120,12 @@
     "Restart Director": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 385,
+        "line": 357,
         "nearby": [
           "Restarting...",
           "Restart Queued",
           "Restart it from Server Control.",
-          "Replace the voice key. Every player's current voice login stops working until the Director restarts."
+          "Voice Relay sections"
         ]
       }
     ],
@@ -53214,12 +53206,12 @@
     "Restart it from Server Control.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 387,
+        "line": 359,
         "nearby": [
           "Restart Queued",
           "Restart Director",
-          "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
-          "Rotating..."
+          "Voice Relay sections",
+          "Status"
         ]
       }
     ],
@@ -53261,7 +53253,7 @@
     "Restart Needed": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 43,
+        "line": 51,
         "nearby": [
           "Paused",
           "Director Stopped",
@@ -53432,6 +53424,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 357,
+        "nearby": [
+          "Restart the Director to apply the change. This restarts Survival_1.",
+          "Restarting...",
+          "Restart Director",
+          "Restart it from Server Control."
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/ExperimentalFeatures.tsx",
         "line": 64,
         "nearby": [
@@ -53439,16 +53441,6 @@
           "Game updates keep Tanks enabled when the new build is compatible. If compatibility cannot be verified, the update pauses before shutdown. Disabling Tanks restores the original Hagga image and can remove existing Tank vehicles.",
           "Loading…",
           "Enabled"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 385,
-        "nearby": [
-          "Restart the Director to apply the change. This restarts Survival_1.",
-          "Restarting...",
-          "Restart Director",
-          "Restart it from Server Control."
         ]
       }
     ],
@@ -53543,10 +53535,10 @@
     "Restart the Director to apply the change. This restarts Survival_1.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 382,
+        "line": 354,
         "nearby": [
-          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
-          "Shown while the relay is running.",
+          "Retrying automatically.",
+          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
           "Restarting...",
           "Restart Queued"
         ]
@@ -53814,9 +53806,9 @@
     "Restarting...": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 385,
+        "line": 357,
         "nearby": [
-          "Shown while the relay is running.",
+          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
           "Restart the Director to apply the change. This restarts Survival_1.",
           "Restart Queued",
           "Restart Director"
@@ -54000,7 +53992,7 @@
     "Restore Default Text": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 109,
+        "line": 103,
         "nearby": [
           "Saving...",
           "Save",
@@ -54722,6 +54714,26 @@
     ],
     "Retrying automatically.": [
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 299,
+        "nearby": [
+          "This also restarts Survival_1.",
+          "Could not load voice relay status:",
+          "Loading Voice Relay...",
+          "Starting"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 349,
+        "nearby": [
+          "The Voice Relay was stopped because BattlEye was turned on.",
+          "Could not refresh voice relay status:",
+          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
+          "Restart the Director to apply the change. This restarts Survival_1."
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 98,
         "nearby": [
@@ -54739,26 +54751,6 @@
           "Could not refresh API status:",
           "This installation does not include the encrypted API access. Update Dune Docker to get it.",
           "HTTPS API Address"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 287,
-        "nearby": [
-          "This also restarts Survival_1.",
-          "Could not load voice relay status:",
-          "Loading Voice Relay...",
-          "Starting"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 335,
-        "nearby": [
-          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
-          "Could not refresh voice relay status:",
-          "This installation does not include the voice relay. Update Dune Docker to get it.",
-          "Status"
         ]
       }
     ],
@@ -55048,7 +55040,7 @@
     "Rotate Key": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 238,
+        "line": 250,
         "nearby": [
           "Turn Off",
           "Rotate Voice Key",
@@ -55058,17 +55050,19 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 393,
+        "line": 415,
         "nearby": [
+          "Voice Key",
+          "Rotating...",
           "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
-          "Rotating..."
+          "The relay is off. Turn it on to see its log here."
         ]
       }
     ],
     "Rotate Voice Key": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 238,
+        "line": 250,
         "nearby": [
           "Turn Off Voice Relay",
           "Turn Off",
@@ -55080,11 +55074,12 @@
     "Rotating...": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 393,
+        "line": 415,
         "nearby": [
-          "Restart it from Server Control.",
-          "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
-          "Rotate Key"
+          "Shown while the relay is running.",
+          "Voice Key",
+          "Rotate Key",
+          "Replace the voice key. Every player's current voice login stops working until the Director restarts."
         ]
       }
     ],
@@ -55573,6 +55568,16 @@
     ],
     "Running": [
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 43,
+        "nearby": [
+          "Starting",
+          "Unhealthy",
+          "Off",
+          "Paused"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 14,
         "nearby": [
@@ -55580,16 +55585,6 @@
           "Unhealthy",
           "Could not load API status:",
           "Retrying automatically."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 35,
-        "nearby": [
-          "Starting",
-          "Unhealthy",
-          "Off",
-          "Paused"
         ]
       }
     ],
@@ -57386,6 +57381,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 392,
+        "nearby": [
+          "UDP Port",
+          "Voice Range (cm)",
+          "Save",
+          "Range 1000-50000 cm (10-500 m). 10000 is the game's own default."
+        ]
+      },
+      {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
         "line": 181,
         "nearby": [
@@ -57393,16 +57398,6 @@
           "OFF",
           "Save Schedule",
           "Cancel"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 362,
-        "nearby": [
-          "UDP Port",
-          "Voice Range (cm)",
-          "Save",
-          "Range 1000-50000 cm (10-500 m). 10000 is the game's own default."
         ]
       },
       {
@@ -57426,7 +57421,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 108,
+        "line": 102,
         "nearby": [
           "Placeholders:",
           "Setup address",
@@ -59255,7 +59250,7 @@
     "Send a setup tip": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 93,
+        "line": 87,
         "nearby": [
           "Whispers a player that the server sees them on the relay.",
           "Joined notice",
@@ -59267,7 +59262,7 @@
     "Send Again": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 62,
+        "line": 60,
         "nearby": [
           "Every login",
           "Send Setup Tip Again",
@@ -59367,7 +59362,7 @@
     "Send Setup Tip Again": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 62,
+        "line": 60,
         "nearby": [
           "First join and recoveries",
           "Every login",
@@ -59403,7 +59398,7 @@
     "Send Tip Again": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 111,
+        "line": 105,
         "nearby": [
           "Restore Default Text",
           "Clear Opt-Outs",
@@ -59480,7 +59475,7 @@
     "Sent to 1 player": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 112,
+        "line": 106,
         "nearby": [
           "Clear Opt-Outs",
           "Send Tip Again",
@@ -60613,6 +60608,15 @@
           "About Anonymous Count",
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development."
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 28,
+        "nearby": [
+          "Status",
+          "Player Notices",
+          "Voice Blocks"
+        ]
       }
     ],
     "Settings → Experimental Features → Regis Tanks. Enable and wait for Hagga to finish restarting.": [
@@ -60725,7 +60729,7 @@
     "Setup address": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 103,
+        "line": 97,
         "nearby": [
           "Message",
           "Placeholders:",
@@ -61169,12 +61173,12 @@
     "Shown while the relay is running.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 378,
+        "line": 409,
         "nearby": [
           "Copy",
           "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
-          "Restart the Director to apply the change. This restarts Survival_1.",
-          "Restarting..."
+          "Voice Key",
+          "Rotating..."
         ]
       }
     ],
@@ -61471,7 +61475,7 @@
     "Signed": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 44,
+        "line": 52,
         "nearby": [
           "Director Stopped",
           "Restart Needed",
@@ -62649,7 +62653,7 @@
     "Stale": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 53,
+        "line": 61,
         "nearby": [
           "Stopped",
           "Live",
@@ -62878,6 +62882,36 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 41,
+        "nearby": [
+          "Paused",
+          "Stopped",
+          "Unhealthy",
+          "Running"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 61,
+        "nearby": [
+          "Live",
+          "Stale",
+          "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
+          "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 304,
+        "nearby": [
+          "Retrying automatically.",
+          "Loading Voice Relay...",
+          "Stopping",
+          "Client requirement"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 12,
         "nearby": [
@@ -62895,36 +62929,6 @@
           "Loading Encrypted API Access...",
           "Stopping",
           "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 33,
-        "nearby": [
-          "Paused",
-          "Stopped",
-          "Unhealthy",
-          "Running"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 53,
-        "nearby": [
-          "Live",
-          "Stale",
-          "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
-          "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 292,
-        "nearby": [
-          "Retrying automatically.",
-          "Loading Voice Relay...",
-          "Stopping",
-          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below."
         ]
       }
     ],
@@ -63193,12 +63197,10 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 340,
+        "line": 27,
         "nearby": [
-          "Retrying automatically.",
-          "This installation does not include the voice relay. Update Dune Docker to get it.",
-          "UDP Port",
-          "Voice Range"
+          "Settings",
+          "Player Notices"
         ]
       }
     ],
@@ -63403,6 +63405,26 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 40,
+        "nearby": [
+          "Disabled",
+          "Paused",
+          "Starting",
+          "Unhealthy"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 59,
+        "nearby": [
+          "Off",
+          "Paused",
+          "Live",
+          "Stale"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 11,
         "nearby": [
@@ -63410,26 +63432,6 @@
           "Disabled",
           "Starting",
           "Unhealthy"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 32,
-        "nearby": [
-          "Disabled",
-          "Paused",
-          "Starting",
-          "Unhealthy"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 51,
-        "nearby": [
-          "Off",
-          "Paused",
-          "Live",
-          "Stale"
         ]
       }
     ],
@@ -63445,6 +63447,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 304,
+        "nearby": [
+          "Loading Voice Relay...",
+          "Starting",
+          "Client requirement",
+          "Players need a client file"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 103,
         "nearby": [
@@ -63452,16 +63464,6 @@
           "Starting",
           "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.",
           "The first start can take a minute."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 292,
-        "nearby": [
-          "Loading Voice Relay...",
-          "Starting",
-          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
-          "The first start builds the relay and can take a few minutes."
         ]
       }
     ],
@@ -65372,12 +65374,12 @@
     "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 377,
+        "line": 408,
         "nearby": [
           "Copied",
           "Copy",
           "Shown while the relay is running.",
-          "Restart the Director to apply the change. This restarts Survival_1."
+          "Voice Key"
         ]
       }
     ],
@@ -65699,10 +65701,10 @@
     "The first start builds the relay and can take a few minutes.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 305,
+        "line": 324,
         "nearby": [
-          "Stopping",
-          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
+          "It must never be used on official servers. Players without it can still play; they just won't hear or be heard.",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range chosen under Settings.",
           "Enable Voice Relay",
           "Voice Relay"
         ]
@@ -66460,27 +66462,37 @@
         ]
       }
     ],
+    "The relay is off. Turn it on to see its log here.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 425,
+        "nearby": [
+          "Rotate Key",
+          "Replace the voice key. Every player's current voice login stops working until the Director restarts."
+        ]
+      }
+    ],
     "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 348,
+        "line": 351,
         "nearby": [
-          "Voice Tokens",
-          "Presence",
-          "UDP Port",
-          "Voice Range (cm)"
+          "Could not refresh voice relay status:",
+          "Retrying automatically.",
+          "Restart the Director to apply the change. This restarts Survival_1.",
+          "Restarting..."
         ]
       }
     ],
     "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 334,
+        "line": 375,
         "nearby": [
-          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
-          "The Voice Relay was stopped because BattlEye was turned on.",
-          "Could not refresh voice relay status:",
-          "Retrying automatically."
+          "Voice Tokens",
+          "Presence",
+          "Connection",
+          "UDP Port"
         ]
       }
     ],
@@ -66827,24 +66839,24 @@
     "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 328,
+        "line": 344,
         "nearby": [
           "BattlEye is not compatible with the Voice Relay.",
           "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
           "The Voice Relay was stopped because BattlEye was turned on.",
-          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped."
+          "Could not refresh voice relay status:"
         ]
       }
     ],
     "The Voice Relay was stopped because BattlEye was turned on.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 331,
+        "line": 347,
         "nearby": [
           "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
           "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
-          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
-          "Could not refresh voice relay status:"
+          "Could not refresh voice relay status:",
+          "Retrying automatically."
         ]
       }
     ],
@@ -66965,18 +66977,6 @@
         ]
       }
     ],
-    "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.": [
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 319,
-        "nearby": [
-          "Players need a client file",
-          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
-          "Players without the file can still play normally; they just won't hear or be heard.",
-          "BattlEye warning"
-        ]
-      }
-    ],
     "Third Ability Slot": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -67093,7 +67093,7 @@
     "This also restarts Survival_1.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 251,
+        "line": 263,
         "nearby": [
           "Rotate Key",
           "Director",
@@ -67423,10 +67423,10 @@
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
         "line": 336,
         "nearby": [
-          "Could not refresh voice relay status:",
-          "Retrying automatically.",
-          "Status",
-          "UDP Port"
+          "Voice Relay",
+          "Voice Relay Status",
+          "BattlEye warning",
+          "BattlEye is not compatible with the Voice Relay."
         ]
       }
     ],
@@ -68752,7 +68752,7 @@
     "Turn Off": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 221,
+        "line": 233,
         "nearby": [
           "Turn On",
           "Turn Off Voice Relay",
@@ -68785,7 +68785,7 @@
     "Turn Off Voice Relay": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 221,
+        "line": 233,
         "nearby": [
           "Turn On Voice Relay",
           "Turn On",
@@ -68825,7 +68825,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 216,
+        "line": 228,
         "nearby": [
           "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.",
           "Turn On Voice Relay",
@@ -68859,7 +68859,7 @@
     "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 61,
+        "line": 69,
         "nearby": [
           "Stale",
           "Starting",
@@ -68871,7 +68871,7 @@
     "Turn On Voice Relay": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 216,
+        "line": 228,
         "nearby": [
           "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
           "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.",
@@ -69031,9 +69031,9 @@
     "UDP Port": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 341,
+        "line": 369,
         "nearby": [
-          "This installation does not include the voice relay. Update Dune Docker to get it.",
+          "Voice Relay sections",
           "Status",
           "Voice Range",
           "Voice Tokens"
@@ -69041,10 +69041,10 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 353,
+        "line": 383,
         "nearby": [
-          "Presence",
-          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
+          "Connection",
           "Voice Range (cm)",
           "Saving..."
         ]
@@ -69354,6 +69354,16 @@
     ],
     "Unhealthy": [
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 42,
+        "nearby": [
+          "Stopped",
+          "Starting",
+          "Running",
+          "Off"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 13,
         "nearby": [
@@ -69361,16 +69371,6 @@
           "Starting",
           "Running",
           "Could not load API status:"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 34,
-        "nearby": [
-          "Stopped",
-          "Starting",
-          "Running",
-          "Off"
         ]
       }
     ],
@@ -72043,28 +72043,42 @@
     ],
     "Voice Blocks": [
       {
-        "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 55,
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 30,
         "nearby": [
-          "Remove Voice Block",
-          "Remove",
-          "Could not load the voice blocks:"
+          "Settings",
+          "Player Notices",
+          "Log",
+          "Not Available"
         ]
       },
       {
         "file": "console/web/src/features/settings/VoiceBlocks.tsx",
-        "line": 56,
+        "line": 57,
         "nearby": [
+          "Remove Voice Block",
           "Remove",
           "Could not load the voice blocks:",
           "Loading..."
         ]
       }
     ],
+    "Voice Key": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 414,
+        "nearby": [
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
+          "Shown while the relay is running.",
+          "Rotating...",
+          "Rotate Key"
+        ]
+      }
+    ],
     "Voice Range": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 342,
+        "line": 370,
         "nearby": [
           "Status",
           "UDP Port",
@@ -72076,9 +72090,9 @@
     "Voice Range (cm)": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 358,
+        "line": 388,
         "nearby": [
-          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.",
+          "Connection",
           "UDP Port",
           "Saving...",
           "Save"
@@ -72108,12 +72122,12 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 308,
+        "line": 327,
         "nearby": [
           "The first start builds the relay and can take a few minutes.",
           "Enable Voice Relay",
           "Voice Relay Status",
-          "Client requirement"
+          "This installation does not include the voice relay. Update Dune Docker to get it."
         ]
       },
       {
@@ -72127,27 +72141,39 @@
         ]
       }
     ],
+    "Voice Relay sections": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 363,
+        "nearby": [
+          "Restart Director",
+          "Restart it from Server Control.",
+          "Status",
+          "UDP Port"
+        ]
+      }
+    ],
     "Voice Relay Status": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 309,
+        "line": 328,
         "nearby": [
           "Enable Voice Relay",
           "Voice Relay",
-          "Client requirement",
-          "Players need a client file"
+          "This installation does not include the voice relay. Update Dune Docker to get it.",
+          "BattlEye warning"
         ]
       }
     ],
     "Voice Tokens": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 343,
+        "line": 371,
         "nearby": [
           "UDP Port",
           "Voice Range",
           "Presence",
-          "The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile."
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped."
         ]
       }
     ],
@@ -73051,7 +73077,7 @@
     "Whispers a player that the server sees them on the relay.": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 86,
+        "line": 80,
         "nearby": [
           "Loading...",
           "Joined notice",
@@ -73062,7 +73088,7 @@
     "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 95,
+        "line": 89,
         "nearby": [
           "Joined notice",
           "Send a setup tip",

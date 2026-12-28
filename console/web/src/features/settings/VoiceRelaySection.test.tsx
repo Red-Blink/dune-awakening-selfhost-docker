@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VoiceRelaySection } from "./VoiceRelaySection";
 
 vi.mock("../../api/client", () => ({ api: vi.fn(), post: vi.fn() }));
-vi.mock("./VoiceBlocks", () => ({ VoiceBlocks: () => <div /> }));
+vi.mock("./VoiceBlocks", () => ({ VoiceBlocks: ({ onCount }: { onCount: (count: number) => void }) => <button onClick={() => onCount(2)}>Load blocks</button> }));
 vi.mock("../../lib/clipboard", () => ({ copyText: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../server/restartQueueGuard", () => ({ runGatedRestart: vi.fn(), serviceRestartTarget: vi.fn(() => undefined) }));
 
@@ -22,10 +22,12 @@ function status(over: Record<string, unknown> = {}) {
 }
 
 const confirmYes = () => vi.fn().mockResolvedValue(true);
+const openTab = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("tab", { name }));
 const switchState = () => screen.getByRole("status", { name: "Voice Relay Status" });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.localStorage.clear();
   mockedApi.mockResolvedValue(status());
   vi.mocked(copyText).mockResolvedValue(undefined);
 });
@@ -35,11 +37,14 @@ test("shows status, settings and the identity fingerprint, and copies it", async
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
   await waitFor(() => expect(switchState()).toHaveTextContent("Running"));
   expect(screen.getByRole("checkbox", { name: /enable voice relay/i })).toBeChecked();
-  expect(screen.getByText(FP)).toBeVisible();
   expect(screen.getByText("100 m")).toBeVisible();
   expect(screen.getByText("Signed")).toBeVisible();
-  expect(screen.getByText(/Forward UDP 19790 on your router/)).toBeVisible();
   expect(screen.getByText(/starts and stops with the battlegroup/)).toBeVisible();
+  expect(screen.getByText(FP)).not.toBeVisible();
+  await openTab("Settings");
+  expect(screen.getByText("Signed")).not.toBeVisible();
+  expect(screen.getByText(FP)).toBeVisible();
+  expect(screen.getByText(/Forward UDP 19790 on your router/)).toBeVisible();
   expect(screen.getByLabelText("UDP Port")).toHaveValue(19790);
   fireEvent.click(screen.getByRole("button", { name: /copy relay identity/i }));
   await waitFor(() => expect(copyText).toHaveBeenCalledWith(FP));
@@ -50,6 +55,7 @@ test("shows status, settings and the identity fingerprint, and copies it", async
 test("Save while the relay is off says nothing was stored", async () => {
   mockedApi.mockResolvedValue(status({ enabled: false, running: false }));
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await openTab("Settings");
   fireEvent.click(await screen.findByRole("button", { name: "Save" }));
   const note = await screen.findByText(/Not saved yet/);
   expect(note.closest("[role]")).toHaveAttribute("role", "status");
@@ -61,7 +67,7 @@ test("the client-file requirement is shown whether the relay is on or off", asyn
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
   const note = await screen.findByRole("note", { name: "Client requirement" });
   expect(note).toHaveTextContent("Players need a client file");
-  expect(note).toHaveTextContent("gmesdk.dll");
+  expect(note).toHaveTextContent("gme-voice-shim");
   expect(note).toHaveTextContent("-nobattleye");
 });
 
@@ -73,6 +79,7 @@ test("an installation without the relay says so and offers no controls", async (
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(screen.queryByRole("button", { name: /rotate key/i })).toBeNull();
   expect(screen.getByRole("note", { name: "Client requirement" })).toBeVisible();
+  expect(screen.queryByRole("tab")).toBeNull();
 });
 
 test("turning it on asks first, mentions the client file, and sends the port and range", async () => {
@@ -99,6 +106,7 @@ test("a declined confirm changes nothing", async () => {
 
 test("out-of-range port or range is refused before anything is sent", async () => {
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await openTab("Settings");
   const portInput = await screen.findByLabelText("UDP Port");
   fireEvent.change(portInput, { target: { value: "80" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -113,11 +121,13 @@ test("out-of-range port or range is refused before anything is sent", async () =
 test("Save applies new values while the relay is on", async () => {
   mockedPost.mockResolvedValue(status({ port: 19795, maxRange: 20000 }));
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await openTab("Settings");
   fireEvent.change(await screen.findByLabelText("UDP Port"), { target: { value: "19795" } });
   fireEvent.change(screen.getByLabelText("Voice Range (cm)"), { target: { value: "20000" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/voice-relay", { enabled: true, port: 19795, maxRange: 20000 }));
   expect(await screen.findByText("Voice relay settings saved.")).toBeVisible();
+  await openTab("Status");
   expect(screen.getByText("200 m")).toBeVisible();
 });
 
@@ -125,12 +135,14 @@ test("rotating the key needs a confirm", async () => {
   mockedPost.mockResolvedValue(status({ restartNeeded: true }));
   const declined = vi.fn().mockResolvedValue(false);
   const { unmount } = render(<VoiceRelaySection confirmAction={declined} />);
+  await openTab("Settings");
   fireEvent.click(await screen.findByRole("button", { name: /rotate key/i }));
   await act(async () => {});
   expect(mockedPost).not.toHaveBeenCalled();
   unmount();
   const confirm = confirmYes();
   render(<VoiceRelaySection confirmAction={confirm} />);
+  await openTab("Settings");
   fireEvent.click(await screen.findByRole("button", { name: /rotate key/i }));
   await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/voice-relay/rotate-key", { confirmed: true }));
   expect(confirm.mock.calls[0][1]).toMatchObject({ danger: true });
@@ -139,6 +151,7 @@ test("rotating the key needs a confirm", async () => {
 test("rotating the key keeps unsaved port and range edits", async () => {
   mockedPost.mockResolvedValue(status({ restartNeeded: true }));
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await openTab("Settings");
   const range = await screen.findByLabelText("Voice Range (cm)");
   fireEvent.change(range, { target: { value: "20000" } });
   fireEvent.click(screen.getByRole("button", { name: /rotate key/i }));
@@ -357,24 +370,71 @@ test("the Presence tile follows the feed, and a stale one is explained", async (
   expect(screen.queryByText(/isn't getting player updates/)).toBeNull();
 });
 
-test("the relay log row is collapsed until opened, then loads the relay's log", async () => {
+test("the relay log is fetched only while its tab is shown", async () => {
+  vi.useFakeTimers();
   mockedApi.mockImplementation(async (path: string) =>
     (path.startsWith("/api/logs/") ? { stdout: "joined voiceId=\"10005\" room=\"bg_0_Survival_1\"\n" } : status()) as never);
+  const logCalls = () => mockedApi.mock.calls.filter(([path]) => String(path).startsWith("/api/logs/"));
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
-  const toggle = await screen.findByRole("button", { name: "Expand Relay Log" });
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(mockedApi.mock.calls.some(([path]) => String(path).startsWith("/api/logs/"))).toBe(false);
-  fireEvent.click(toggle);
-  await waitFor(() => expect(screen.getByText(/joined voiceId="10005"/)).toBeVisible());
+  await act(async () => {});
+  expect(logCalls()).toHaveLength(0);
+  fireEvent.click(screen.getByRole("tab", { name: "Log" }));
+  await act(async () => {});
+  expect(screen.getByText(/joined voiceId="10005"/)).toBeVisible();
   expect(mockedApi).toHaveBeenCalledWith("/api/logs/voice-relay");
   expect(screen.getByRole("link", { name: /download/i })).toHaveAttribute("href", "/api/logs/voice-relay/download");
-  fireEvent.click(screen.getByRole("button", { name: "Collapse Relay Log" }));
-  expect(screen.queryByText(/joined voiceId/)).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Status" }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
+  expect(logCalls()).toHaveLength(1);
 });
 
-test("the relay log row is hidden while the relay is off", async () => {
+test("the Log tab says the relay is off instead of fetching a log", async () => {
   mockedApi.mockResolvedValue(status({ enabled: false, running: false, fingerprint: "" }));
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
-  await waitFor(() => expect(switchState()).toHaveTextContent("Disabled"));
-  expect(screen.queryByRole("button", { name: /Relay Log/ })).toBeNull();
+  await openTab("Log");
+  expect(screen.getByText(/The relay is off/)).toBeVisible();
+  expect(mockedApi.mock.calls.some(([path]) => String(path).startsWith("/api/logs/"))).toBe(false);
+});
+
+test("unsaved edits survive a look at another tab, and the last tab is remembered", async () => {
+  const { unmount } = render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await openTab("Settings");
+  fireEvent.change(screen.getByLabelText("UDP Port"), { target: { value: "19795" } });
+  await openTab("Status");
+  expect(screen.getByLabelText("UDP Port")).not.toBeVisible();
+  await openTab("Settings");
+  expect(screen.getByLabelText("UDP Port")).toBeVisible();
+  expect(screen.getByLabelText("UDP Port")).toHaveValue(19795);
+  unmount();
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  expect(await screen.findByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Settings");
+});
+
+test("turning it on with a bad port opens the Settings tab, where the error is", async () => {
+  mockedApi.mockResolvedValue(status({ enabled: false, running: false }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  fireEvent.change(await screen.findByLabelText("UDP Port"), { target: { value: "80" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /enable voice relay/i }));
+  expect(await screen.findByText(/Enter a UDP port from 1024 to 65535/)).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+  expect(mockedPost).not.toHaveBeenCalled();
+});
+
+test("warnings and the restart button show on every tab", async () => {
+  mockedApi.mockResolvedValue(status({ battleye: true, restartNeeded: true, presence: "stale" }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} restartGate={vi.fn()} />);
+  for (const name of ["Status", "Settings", "Player Notices", "Voice Blocks", "Log"]) {
+    await openTab(name);
+    expect(screen.getByRole("alert", { name: "BattlEye warning" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Restart Director" })).toBeVisible();
+    expect(screen.getByText(/isn't getting player updates/)).toBeVisible();
+  }
+});
+
+test("the Voice Blocks tab shows how many players are blocked", async () => {
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await openTab("Voice Blocks");
+  fireEvent.click(screen.getByRole("button", { name: "Load blocks" }));
+  expect(screen.getByRole("tab", { name: /Voice Blocks/ })).toHaveTextContent("Voice Blocks2");
 });

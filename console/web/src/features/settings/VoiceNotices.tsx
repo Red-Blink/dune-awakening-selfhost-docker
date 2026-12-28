@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import { voiceNoticesApi, type JoinedMode, type VoiceNotices as Notices, type VoiceNoticeSettings } from "../../api/voiceRelay";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { SegmentedControl } from "../../components/common/SegmentedControl";
@@ -14,9 +13,8 @@ const MODES: { value: JoinedMode; label: string }[] = [
 
 const PLACEHOLDERS = ["playerName", "url", "range"].map((name) => `{${name}}`);
 
-// What the server whispers players about voice chat. Collapsed by default and loaded when opened.
-export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }) {
-  const [open, setOpen] = useState(false);
+// What the server whispers players about voice chat. Loaded the first time its tab is shown.
+export function VoiceNotices({ confirmAction, active }: { confirmAction: ConfirmAction; active: boolean }) {
   const [notices, setNotices] = useState<Notices | null>(null);
   const [draft, setDraft] = useState<VoiceNoticeSettings | null>(null);
   const [error, setError] = useState("");
@@ -30,14 +28,14 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
   }, []);
 
   useEffect(() => {
-    if (!open || notices) return;
+    if (!active || notices) return;
     voiceNoticesApi.get().then((next) => {
       if (!mounted.current) return;
       setNotices(next);
       setDraft(next.settings);
       setError("");
     }, (err) => { if (mounted.current) setError(err instanceof Error ? err.message : String(err)); });
-  }, [open, notices]);
+  }, [active, notices]);
 
   const dirty = Boolean(notices && draft && JSON.stringify(draft) !== JSON.stringify(notices.settings));
 
@@ -73,14 +71,10 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
     setResult(null);
   }
 
-  return <div className="voice-relay-logs">
-    <button type="button" className="playerAdmin_toggleHeader voice-relay-logs-toggle" aria-expanded={open}
-      aria-label={open ? "Collapse Player Notices" : "Expand Player Notices"} onClick={() => setOpen(!open)}>
-      {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}<span>Player Notices</span>
-    </button>
-    {open && error && <p className="attention-text" role="alert">Could not load the player notices: {error}</p>}
-    {open && !error && !draft && <p className="muted">Loading...</p>}
-    {open && draft && notices && <div className="voice-notices-body">
+  return <section aria-label="Player Notices">
+    {error && <p className="attention-text" role="alert">Could not load the player notices: {error}</p>}
+    {!error && !draft && <p className="muted">Loading...</p>}
+    {draft && notices && <div className="voice-notices-body">
       <div className="voice-notices-group">
         <strong>Joined notice</strong>
         <p className="muted">Whispers a player that the server sees them on the relay.</p>
@@ -113,5 +107,5 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
       </div>
       {result && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="notices" /></div>}
     </div>}
-  </div>;
+  </section>;
 }

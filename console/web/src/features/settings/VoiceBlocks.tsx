@@ -8,7 +8,7 @@ type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?
 
 // Everyone who may not speak over the relay. Blocks are made from a player's Admin tab; here they
 // can also be removed for a character that was renamed or deleted.
-export function VoiceBlocks({ confirmAction }: { confirmAction: ConfirmAction }) {
+export function VoiceBlocks({ confirmAction, onCount }: { confirmAction: ConfirmAction; onCount?: (count: number) => void }) {
   const [blocks, setBlocks] = useState<VoiceBlock[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -33,6 +33,8 @@ export function VoiceBlocks({ confirmAction }: { confirmAction: ConfirmAction })
     return () => { mounted.current = false; window.clearInterval(timer); };
   }, []);
 
+  useEffect(() => { if (blocks) onCount?.(blocks.length); }, [blocks, onCount]);
+
   async function remove(block: VoiceBlock) {
     const name = block.characterName || block.flsId;
     if (!await confirmAction(`Let ${name} speak over the voice relay again?`, { title: "Remove Voice Block", confirmLabel: "Remove" })) return;
@@ -53,7 +55,6 @@ export function VoiceBlocks({ confirmAction }: { confirmAction: ConfirmAction })
   }
 
   return <section className="voice-relay-blocks" aria-label="Voice Blocks">
-    <h4>Voice Blocks</h4>
     {error && <p className="attention-text" role="alert">Could not load the voice blocks: {error}</p>}
     {blocks === null && !error && <p className="muted">Loading...</p>}
     {blocks?.length === 0 && <p className="muted">Nobody is blocked. Block a player from their Admin tab.</p>}
