@@ -197,9 +197,10 @@ it("matches players by name and bases or vehicles by owner", () => {
 });
 
 it("uses centered vector plus/minus icons as layer sections toggle", async () => {
-  const { container } = render(<LiveMapPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} waitForTask={vi.fn()} taskTechnicalDetails={vi.fn()} onOpenBase={vi.fn()} onOpenVehicle={vi.fn()} />);
-  await screen.findByRole("searchbox", { name: "Search Map" });
-  const toggle = container.querySelector<HTMLButtonElement>(".live-map-layer-group-header-toggle")!;
+  renderPanel();
+  // Layer headers appear only after the marker data arrives.
+  const toggle = await screen.findByRole("button", { name: "Spice & Resources" });
+  expect(toggle).toHaveClass("live-map-layer-group-header-toggle");
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(toggle.querySelector(".live-map-layer-expand > svg.lucide-minus")).toHaveAttribute("width", "12");
   fireEvent.click(toggle);
