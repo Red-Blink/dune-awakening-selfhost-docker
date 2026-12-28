@@ -62,7 +62,7 @@ test("native vendor prices apply to the reference build and explicitly listed co
   });
 });
 
-test("bundled prices keep 1.6.05.0 mural offers separate from older and unknown builds", () => {
+test("bundled prices keep 1.6.05 mural offers separate from older and unknown builds", () => {
   withRepo(repo => {
     const dir = join(repo, "runtime/generated");
     mkdirSync(dir, { recursive: true });
@@ -74,14 +74,16 @@ test("bundled prices keep 1.6.05.0 mural offers separate from older and unknown 
       return readMarketVendorCaps(repo);
     }
     const previous = capsFor(2201293);
-    const current = capsFor(2205802);
     assert.equal(previous.size, 305);
-    assert.equal(current.size, 307);
-    for (const [key, cap] of previous) assert.equal(current.get(key), cap);
-    for (const id of ["MTX_Atre_Troopship_Relief_Placeable_Patent", "MTX_Neut_MuralPainting_01_Patent"]) {
-      assert.equal(current.get(id + "\0" + "0"), 9999);
-      assert.equal(current.has(id + "\0" + "1"), false);
-      assert.equal(previous.has(id + "\0" + "0"), false);
+    for (const build of [2205802, 2207598]) {
+      const current = capsFor(build);
+      assert.equal(current.size, 307, String(build));
+      for (const [key, cap] of previous) assert.equal(current.get(key), cap);
+      for (const id of ["MTX_Atre_Troopship_Relief_Placeable_Patent", "MTX_Neut_MuralPainting_01_Patent"]) {
+        assert.equal(current.get(id + "\0" + "0"), 9999);
+        assert.equal(current.has(id + "\0" + "1"), false);
+        assert.equal(previous.has(id + "\0" + "0"), false);
+      }
     }
     assert.equal(capsFor(2205803).size, 0);
   });
