@@ -48,7 +48,7 @@ The bot must not call broad WebUI routes directly. It must call adapter routes t
 Authorization: Bearer <dune-bot-api-token>
 ```
 
-Every route, including `health` and `catalog`, requires the token. The console reads it from `DUNE_DISCORD_ADAPTER_TOKEN`, then `DUNE_DISCORD_ADAPTER_TOKEN_FILE`, then `DUNE_BOT_API_TOKEN_FILE`. Without a configured token the adapter answers 503. A missing or wrong token answers 401. A disabled adapter answers 404.
+Every route, including `health` and `catalog`, requires the token. The console reads it from `DUNE_DISCORD_ADAPTER_TOKEN`, then `DUNE_DISCORD_ADAPTER_TOKEN_FILE`, then `DUNE_BOT_API_TOKEN_FILE`. The stock `docker-compose.web.yml` prefers `DUNE_BOT_API_TOKEN_FILE` when both files are set. Without a configured token the adapter answers 503. A missing or wrong token answers 401. A disabled adapter answers 404.
 
 ### Rejected Patterns
 

@@ -1,6 +1,7 @@
 import pg from "pg";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { clampInt } from "./jsonStore.js";
 import { redact } from "./redact.js";
 import { resolvePorts } from "./config.js";
 
@@ -147,16 +148,27 @@ function watchRestoreFlag(cache) {
   };
 }
 
+// Largest delay a Node timer accepts; a longer one fires after 1 ms.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+export function poolLimits(env = process.env) {
+  // Unset, empty and non-numeric values all take the default.
+  const limit = (name, fallback, min, max) => clampInt(env[name] || NaN, fallback, min, max);
+  return {
+    max: limit("ADMIN_DB_POOL_SIZE", 12, 1, 100),
+    connectionTimeoutMillis: limit("ADMIN_DB_CONNECT_TIMEOUT_MS", 3000, 0, MAX_TIMEOUT_MS),
+    query_timeout: limit("ADMIN_DB_QUERY_TIMEOUT_MS", 15000, 0, MAX_TIMEOUT_MS),
+    statement_timeout: limit("ADMIN_DB_STATEMENT_TIMEOUT_MS", 15000, 0, MAX_TIMEOUT_MS)
+  };
+}
+
 export function createDb(config) {
   const dbConfig = discoverDbConfig(process.env, config?.repoRoot);
   const repoRoot = config?.repoRoot || process.cwd();
   const pool = new Pool({
     ...dbConfig,
-    max: Number(process.env.ADMIN_DB_POOL_SIZE || 12),
-    connectionTimeoutMillis: Number(process.env.ADMIN_DB_CONNECT_TIMEOUT_MS || 3000),
-    idleTimeoutMillis: Number(process.env.ADMIN_DB_IDLE_TIMEOUT_MS || 10000),
-    query_timeout: Number(process.env.ADMIN_DB_QUERY_TIMEOUT_MS || 15000),
-    statement_timeout: Number(process.env.ADMIN_DB_STATEMENT_TIMEOUT_MS || 15000)
+    ...poolLimits(),
+    idleTimeoutMillis: Number(process.env.ADMIN_DB_IDLE_TIMEOUT_MS || 10000)
   });
   const schemaCache = createSchemaCache({
     ttlMs: parseSchemaCacheTtl(process.env.DUNE_SCHEMA_CACHE_TTL_MS),
