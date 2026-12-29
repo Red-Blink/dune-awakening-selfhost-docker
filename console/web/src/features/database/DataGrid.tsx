@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { useFloatingFrame } from "../../skins/frame";
 import { openable, type MenuItem, useContextMenu } from "../../spatial";
 
 type Row = Record<string, unknown>;
@@ -30,7 +31,9 @@ export function DataGrid({ columns, rows, types = {}, label, sort, onOpen, items
   const names = columns.join("\n");
   const tracks = useMemo(() => columns.map((column) => track(column, rows)), [names, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const minimum = tracks.reduce((sum, item) => sum + item.min + 16, 40);
-  const [compact, setCompact] = useState(false);
+  const [narrow, setCompact] = useState(false);
+  // The floating frame scrolls sideways and never folds a row.
+  const compact = !useFloatingFrame() && narrow;
   useLayoutEffect(() => {
     const node = region.current;
     if (!node || typeof ResizeObserver === "undefined") return;

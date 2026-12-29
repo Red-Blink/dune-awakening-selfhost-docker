@@ -2,12 +2,13 @@ import { downloadCsv } from "../../lib/csv";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Download, History, Mail, Pencil, Plus, RefreshCw, Search, Shield, Trash2, UserMinus, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { guildsApi, type GuildDirectory, type GuildInvite, type GuildOverview, type GuildPlayer } from "../../api/guilds";
-import { Actions, Avatar, Empty, MenuButton, PageHead, SearchExpand, Skeleton, Stat, TrendChart, openable, toast, type MenuItem } from "../../spatial";
+import { Actions, Avatar, Empty, Expand, MenuButton, PageHead, SearchExpand, Skeleton, Stat, TrendChart, openable, toast, type MenuItem } from "../../spatial";
 import { AddMembersDialog, AssignDialog, DisbandDialog, InviteDialog, RemoveDialog, TransferDialog } from "./GuildDialogs";
 import { GuildPage, describeChange, type GuildActions, type GuildLinks } from "./GuildPage";
 import { GuildCrest, SlotStrip, blockLabel, memberCount } from "./GuildParts";
 import { LEADER_ROLE, MEMBER_ROLE, buildGuilds, daysAway, filterGuilds, joinBlock, lastSeenMs, playerName, playersById, rankLabel, type GuildFilter, type GuildInfo, type GuildIssue, type GuildSort } from "./guildModel";
 import { formatAbsoluteDateTime, errorText } from "../../lib/display";
+import { useFloatingFrame } from "../../skins/frame";
 import "./guilds.css";
 
 type GuildsPanelProps = GuildLinks & { onError: (text: string) => void };
@@ -52,6 +53,9 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
   const panel = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const returnTo = useRef("");
+  const floating = useFloatingFrame();
+  // The pressed card. In the floating frame the guild grows out of it.
+  const [origin, setOrigin] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const request = useRef(0);
@@ -146,11 +150,12 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
   }
 
   function openGuild(id: string, from?: HTMLElement) {
-    if (from) returnTo.current = id;
+    if (from) { returnTo.current = id; setOrigin(from); }
     setOpenId(id);
   }
 
   useEffect(() => {
+    if (floating) return;
     if (open) {
       back.current?.focus({ preventScroll: true });
       back.current?.scrollIntoView?.({ block: "start" });
@@ -184,6 +189,9 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
 
   const patchFilter = (next: Partial<GuildFilter>) => { setFilter({ ...filter, ...next }); setPage(0); };
   const factions = [...new Set(guilds.map((info) => info.guild.faction))].sort();
+  const guildPage = () => open && actions && <GuildPage key={open.guild.id} info={open} guilds={guilds} players={players} memberLimit={memberLimit} busy={busy} revision={revision} actions={actions} links={links}
+        canRename={Boolean(directory?.capabilities.guildRename)} canDescribe={Boolean(directory?.capabilities.guildDescription)}
+      previousId={previousId} nextId={nextId} onOpenGuild={openGuild} />;
   const issues = ISSUES.map((issue) => ({ ...issue, count: guilds.filter((info) => info.issues.includes(issue.id)).length })).filter((issue) => issue.count || issue.id === filter.issue);
   const filters: (MenuItem | false)[] = [
     ...(known && guilds.length > 1 ? [{ heading: "Sort by" }, ...SORTS.map(({ sort, label }) => ({ label: `${label}${filter.sort === sort ? (filter.descending ? " ↓" : " ↑") : ""}`, checked: filter.sort === sort,
@@ -197,23 +205,24 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
   const narrowed = Boolean(filter.query.trim() || filter.faction || filter.issue);
 
   return <section className="sp-stack sp-gd" ref={panel} tabIndex={-1}>
-    {!open && <PageHead title="Guilds" intro="Who belongs together, who leads and what they own.">
-      <Actions secondary={<>
+    {(floating || !open) && <PageHead title="Guilds" intro="Who belongs together, who leads and what they own.">
+      <Actions secondary={floating ? known && <SearchExpand value={filter.query} onChange={(query) => patchFilter({ query })} label="Search Guild or Member" /> : <>
         <button type="button" className="sp-btn" onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
         {known && <button type="button" className="sp-btn" disabled={!filtered.length} onClick={() => exportCsv(filtered.map(({ info }) => info))}><Download size={16} aria-hidden="true" />Export Guild List</button>}
       </>}
         primary={known && guilds.length > 0 && <MenuButton className="primary" icon={Plus} text="Add Members" label="Choose a Guild" disabled={busy || !permissions.membership}
           items={guilds.map((info) => ({ label: info.guild.name, icon: Shield, note: info.issues.includes("full") ? "Every member slot is taken" : memberCount(info.members.length), disabled: info.issues.includes("full"), run: () => setDialog({ type: "add", guildId: info.guild.id }) }))} />}
-        />
+        more={floating ? [{ label: "Refresh", icon: RefreshCw, run: () => void refresh() },
+          known && { label: "Export Guild List", note: "CSV", icon: Download, disabled: !filtered.length, run: () => exportCsv(filtered.map(({ info }) => info)) }, filters.length > 0 && "-", ...filters] : undefined} />
     </PageHead>}
     {loadError && <p className="sp-note bad" role="alert">{directory ? "The list could not be refreshed and may be out of date." : ""} {loadError}</p>}
     {!directory && !loadError && <Skeleton kinds={["cards"]} label="Loading Guilds" />}
     {unsupported && <div className="sp-card"><Empty icon={Shield} title="Guilds Are Not Available Yet">{directory.reason || "The database does not have the required tables."}</Empty></div>}
-    {known && !open && <>
-      <div className="sp-flex sp-gd-filters">
+    {known && (floating || !open) && <>
+      {!floating && <div className="sp-flex sp-gd-filters">
         <SearchExpand value={filter.query} onChange={(query) => patchFilter({ query })} label="Search Guild or Member" />
         {filters.length > 0 && <MenuButton text="Sort and Filter" items={filters} />}
-      </div>
+      </div>}
       {(filter.faction || filter.issue) && <div className="sp-flex"><span className="muted">Showing {filtered.length} of {guilds.length}: {[filter.faction, issues.find((issue) => issue.id === filter.issue)?.label].filter(Boolean).join(", ")}</span><button type="button" className="sp-btn ghost sm" onClick={() => { setFilter(START_FILTER); setPage(0); }}>Reset Filters</button></div>}
       <div className="sp-gd-grid">{shown.length ? shown.map(({ info, hit }) => <GuildCard key={info.guild.id} info={info} hit={hit} overview={overview} memberLimit={memberLimit} onOpen={openGuild} />)
         : <div className="sp-card sp-gd-none">{narrowed ? <Empty icon={Search} title="No Guilds Found">Search for a guild, a faction or a member.</Empty> : <Empty icon={Shield} title="No Guilds Yet">Players create guilds in the game. The first one appears here within seconds.</Empty>}</div>}</div>
@@ -229,7 +238,8 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
           onWithdraw={(invite, name) => setDialog({ type: "invite", invite, name, accept: false })} />
       </div>
     </>}
-    {open && actions && <section className="sp-stack sp-card sp-gd-detail" aria-label={open.guild.name}>
+    {open && actions && floating && <Expand origin={origin} label={open.guild.name} width={900} height={700} className="sp-gd" onClose={() => { returnTo.current = ""; setOpenId(""); }} header={<GuildCrest info={open} />}>{guildPage()}</Expand>}
+    {open && actions && !floating && <section className="sp-stack sp-card sp-gd-detail" aria-label={open.guild.name}>
       <div className="sp-flex sp-gd-nav">
         <button type="button" ref={back} className="sp-btn" onClick={() => setOpenId("")}><ChevronLeft size={16} aria-hidden="true" />Back to Guilds</button>
         <GuildCrest info={open} />
@@ -239,8 +249,7 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
         </div>}
         <button type="button" className="sp-btn sp-push" disabled={busy} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
       </div>
-      <GuildPage key={open.guild.id} info={open} guilds={guilds} players={players} memberLimit={memberLimit} busy={busy} revision={revision} actions={actions} links={links}
-        canRename={Boolean(directory?.capabilities.guildRename)} canDescribe={Boolean(directory?.capabilities.guildDescription)} />
+      {guildPage()}
     </section>}
     {renderDialog()}
   </section>;
@@ -286,6 +295,7 @@ export function GuildsPanel({ onError, ...links }: GuildsPanelProps) {
 }
 
 function GuildCard({ info, hit, overview, memberLimit, onOpen }: { info: GuildInfo; hit?: GuildPlayer; overview: GuildOverview | null; memberLimit: number | null; onOpen: (id: string, from: HTMLElement) => void }) {
+  const floating = useFloatingFrame();
   const { guild, members, leader, issues } = info;
   const numbers = overview?.guilds[guild.id];
   const online = numbers?.online && numbers.online.length > 1 ? numbers.online : null;
@@ -295,7 +305,7 @@ function GuildCard({ info, hit, overview, memberLimit, onOpen }: { info: GuildIn
     <GuildCrest info={info} />
     <p className="sp-gd-note">{hit ? <>Member: {playerName(hit)}</> : leader && issues.includes("inactive") ? <span className="sp-warn">Leader inactive for {daysAway(leader)} days.</span> : guild.description || <span className="muted">No description yet.</span>}</p>
     <div className="sp-gd-stats"><Stat label="Members" value={members.length} note={`${info.online} online`} /><Stat label="Bases" value={numbers?.bases ?? unknown} /><Stat label="Storage" value={numbers?.itemTypes ?? unknown} note="item types" /></div>
-    {online ? <div className="sp-stack-s"><div className="sp-flex between sp-small"><span className="muted">Members Online, Last {online.length} Days</span><span className="sp-num">Peak {Math.max(...online)}</span></div><TrendChart values={online} height={46} label={`Members online, last ${online.length} days`} /></div>
+    {online ? <div className="sp-stack-s"><div className="sp-flex between sp-small"><span className="muted">Members Online, Last {online.length} Days</span><span className="sp-num">Peak {Math.max(...online)}</span></div><TrendChart values={online} height={floating ? 72 : 46} label={`Members online, last ${online.length} days`} /></div>
       : <div className="sp-stack-s"><div className="sp-flex between sp-small"><span className="muted">Member Slots</span><span className="sp-num">{memberLimit ? `${members.length} of ${memberLimit}` : memberCount(members.length)}</span></div><SlotStrip members={members} limit={memberLimit} /></div>}
     <div className="sp-gd-faces">{faces.slice(0, 7).map((member) => <span key={member.playerId} className={member.online ? "on" : ""} title={playerName(member)}><Avatar name={playerName(member)} /></span>)}{faces.length > 7 && <span className="muted sp-small">+{faces.length - 7}</span>}</div>
   </article>;

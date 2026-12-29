@@ -10,6 +10,7 @@ import type { PinnedAddon } from "./pinnedAddons";
 import { SettingSwitch as Switch } from "../../components/common/SettingSwitch";
 import { Actions, CheckDraw, Dialog, Empty, Expand, Facts, openable, PageHead, RunButton, SearchExpand, Segments, Setting, Skeleton, toast } from "../../spatial";
 import { addonLook } from "./addonLook";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 
 type AddonsPanelProps = {
@@ -338,12 +339,13 @@ type AddonFaceProps = { row: AddonTableRow; installedAddon?: InstalledAddon; pin
 /** Picture, name, state and the one next step. The card and its opened view show the same face. */
 function AddonFace({ row, installedAddon, pinned, busy, onInstall, onUpdate, onEnable }: AddonFaceProps) {
   const id = useId();
-  const { src, Icon } = addonLook(row);
+  useFloatingFrame();
+  const { src, position, Icon } = addonLook(row);
   const [failed, setFailed] = useState<string>();
   const lifecycle = installedAddon?.lifecycle || row.lifecycle || "active";
   const blocked = isInstallBlocked(row.lifecycle), update = updateFor(row, installedAddon);
   return <div className="sp-addon-face">
-    <div className="sp-addon-art">{src && src !== failed && <img src={src} loading="lazy" alt="" onError={() => setFailed(src)} />}<span><Icon size={24} aria-hidden="true" /></span></div>
+    <div className="sp-addon-art">{src && src !== failed && <img src={src} style={{ objectPosition: position }} loading="lazy" alt="" onError={() => setFailed(src)} />}<span><Icon size={24} aria-hidden="true" /></span></div>
     <div className="sp-addon-in">
       <div className="sp-addon-top">
         <div><h2 id={id} data-no-translate>{row.name}</h2><small data-no-translate>{row.author}, {installedAddon?.version || row.version}</small></div>

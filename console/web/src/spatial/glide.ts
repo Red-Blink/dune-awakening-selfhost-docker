@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { isLively } from "../skins/frame";
 import { animate } from "./behaviors";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -23,7 +24,12 @@ export function useGlide<T extends HTMLElement>(ref: RefObject<T | null>, active
       const from = last.current;
       last.current = next;
       if (!move || !from || (from.x === next.x && from.y === next.y)) return;
-      animate(pill, [frame(from), frame(next)], { duration: 160, easing: "ease-out" });
+      if (isLively()) {
+        // The pill stretches to the new option, then settles.
+        const x = Math.min(from.x, next.x), y = Math.min(from.y, next.y);
+        const reach = { x, y, w: Math.max(from.x + from.w, next.x + next.w) - x, h: Math.max(from.y + from.h, next.y + next.h) - y };
+        animate(pill, [{ ...frame(from), easing: "ease-in" }, { ...frame(reach), offset: .32, easing: "cubic-bezier(.2,1.3,.4,1)" }, frame(next)], { duration: 420 });
+      } else animate(pill, [frame(from), frame(next)], { duration: 160, easing: "ease-out" });
       if (container.scrollWidth > container.clientWidth) container.scrollTo?.({ left: next.x - (container.clientWidth - next.w) / 2, behavior: "auto" });
     };
     place(true);

@@ -1,8 +1,9 @@
 import { createContext, useContext, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, ChevronDown, Ellipsis, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Ellipsis, EllipsisVertical, X, type LucideIcon } from "lucide-react";
 import { dismissModal, modalFocus } from "../components/common/accessibility";
 import { animate, cssZoom, prefersReducedMotion } from "./behaviors";
+import { isLively, useFloatingFrame } from "../skins/frame";
 import { HoldButton } from "./confirm";
 
 /* ---------- Origin Aware Menu ---------- */
@@ -29,7 +30,7 @@ export function Menu({ items, anchor, at, onClose, label = "Actions" }: { items:
     if (top + height > window.innerHeight - edge && box.top - gap - height > edge) top = box.top - gap - height;
     left = Math.max(edge, Math.min(left, window.innerWidth - width - edge));
     top = Math.max(edge, Math.min(top, window.innerHeight - height - edge));
-    setPlace({ left: left / zoom, top: top / zoom });
+    setPlace({ left: left / zoom, top: top / zoom, transformOrigin: `${(box.left + box.width / 2 - left) / zoom}px ${(box.top + box.height / 2 - top) / zoom}px` });
   }, [anchor, at?.x, at?.y]);
   // Position before paint, then focus a visible item. A hidden menu cannot receive Escape.
   const positioned = place.left !== undefined;
@@ -81,7 +82,11 @@ export function Menu({ items, anchor, at, onClose, label = "Actions" }: { items:
 export function MenuButton({ items, label = "More Actions", text, icon: Icon, className = "", disabled }: { items: (MenuItem | null | false | undefined)[]; label?: string; text?: string; icon?: LucideIcon; className?: string; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const Shown = Icon || (text ? undefined : Ellipsis);
+  // The floating frame keeps menus small: a text that only repeats the name of the menu becomes dots.
+  const floating = useFloatingFrame();
+  const symbol = floating && !Icon && (text === "Actions" ? EllipsisVertical : text === label ? Ellipsis : undefined);
+  if (symbol) text = undefined;
+  const Shown = Icon || symbol || (text ? undefined : Ellipsis);
   return <>
     <button ref={button} type="button" className={`sp-btn ${text ? "" : "square"} ${className}`} aria-haspopup="menu" aria-expanded={open} aria-label={text && text !== "Actions" ? undefined : label} title={text ? undefined : label} disabled={disabled} onClick={(event) => { event.stopPropagation(); setOpen((current) => !current); }}>
       {Shown && <Shown size={17} aria-hidden="true" />}{text}{text && <ChevronDown size={15} aria-hidden="true" />}
@@ -134,7 +139,8 @@ type ExpandProps = {
 
 export function Expand(props: ExpandProps) {
   const host = useContext(DetailHost);
-  if (props.inline && host) return createPortal(<DetailHost.Provider value={null}><DetailView {...props} /></DetailHost.Provider>, host);
+  const floating = useFloatingFrame();
+  if (props.inline && host && !floating) return createPortal(<DetailHost.Provider value={null}><DetailView {...props} /></DetailHost.Provider>, host);
   return <OverlayExpand {...props} />;
 }
 
@@ -170,21 +176,62 @@ function DetailView({ origin, label, header, onClose, className = "", children }
   </section>;
 }
 
-function OverlayExpand({ label, header, onClose, width = 900, height = 700, className = "", children }: ExpandProps) {
+/** Where a row or card will stand once the receded frame behind the overlay is back at full size. */
+function settledRect(element: Element) {
+  const shell = document.querySelector<HTMLElement>(".sp-shell");
+  const overlays = document.querySelectorAll("body > .sp-overlay:not(.leaving)");
+  const only = overlays.length === 1 ? overlays[0] : null;
+  if (!shell?.contains(element) || !only) return rectOf(element);
+  shell.style.transition = "none";
+  only.classList.add("leaving");
+  const box = rectOf(element);
+  only.classList.remove("leaving");
+  void shell.offsetWidth;
+  shell.style.transition = "";
+  return box;
+}
+function rectOf(element: Element) {
+  const box = element.getBoundingClientRect();
+  return { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` };
+}
+
+function OverlayExpand({ origin, label, header, onClose, width = 900, height = 700, className = "", children }: ExpandProps) {
   const panel = useRef<HTMLElement>(null);
   const closing = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const done = useRef(onClose);
   done.current = onClose;
+  // Lively skins grow the panel out of the pressed row and shrink it back into it.
+  const [grows] = useState(() => Boolean(origin) && isLively() && !prefersReducedMotion());
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!grows || !element || !origin) return undefined;
+    origin.setAttribute("data-expand-origin", "");
+    animate(element, [rectOf(origin), rectOf(element)], { duration: 520, easing: "cubic-bezier(.22,1.12,.36,1)" });
+    // The row fades out below while the detail view fades in above it, so neither look switches within one frame.
+    animate(element, [{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: "ease-out" });
+    return () => { origin.removeAttribute("data-expand-origin"); origin.getAnimations?.().forEach((item) => { if (!(item instanceof CSSAnimation) && !(item instanceof CSSTransition)) item.cancel(); }); };
+  }, [origin, grows]);
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
+    const element = panel.current;
+    const back = grows && element && origin?.isConnected ? animate(element, [rectOf(element), settledRect(origin)], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }) : null;
+    if (back) {
+      setLeaving(true);
+      origin?.setAttribute("data-expand-origin", "back");
+      animate(element, [{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0, offset: .92 }, { opacity: 0 }], { duration: 340, fill: "forwards" });
+      animate(origin, [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 1 }], { duration: 340, fill: "forwards" });
+      back.onfinish = () => done.current();
+      back.oncancel = () => done.current();
+      return;
+    }
     const fade = animate(panel.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: "ease-in", fill: "forwards" });
     if (!fade || prefersReducedMotion()) { done.current(); return; }
     setLeaving(true);
     fade.onfinish = () => done.current();
     fade.oncancel = () => done.current();
-  }, []);
+  }, [grows, origin]);
   return createPortal(<div ref={modalFocus} className={`modal-overlay sp-overlay sp-expand-overlay ${leaving ? "leaving" : ""}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }} onKeyDown={(event) => dismissModal(event, close)}>
     <section ref={panel} className={`sp-expanded ${className}`} role="dialog" aria-modal="true" aria-label={label} style={{ "--sp-w": `${width}px`, "--sp-h": `${height}px` } as CSSProperties}>
       <div className="sp-expanded-head">{header}<button type="button" className="sp-btn ghost square sm sp-expanded-close" aria-label="Close Details" onClick={close}><X size={17} aria-hidden="true" /></button></div>

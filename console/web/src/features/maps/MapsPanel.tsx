@@ -2,9 +2,10 @@ import { isTerminalTask } from "../../lib/tasks";
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AlertTriangle, Building2, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Clock, Download, FileText, Gauge, Globe, Info, Layers, List, Lock, Map as MapIcon, MapPin, MemoryStick, Mountain, Package, Play, Power, RefreshCw, RotateCcw, RotateCw, Save, Scroll, Skull, SlidersHorizontal, Sparkles, Square, Store, TestTube, Timer, Undo2, Users, X, type LucideIcon } from "lucide-react";
 import { createPortal } from "react-dom";
-import { Actions, Avatar, Dialog, Empty, Expand, Facts, HoldButton, MenuButton, Meter, PageHead, SearchExpand, Segments, openable, useContextMenu } from "../../spatial";
+import { Actions, Avatar, Dialog, Empty, Expand, Facts, HoldButton, MenuButton, Meter, PageHead, SearchExpand, Segments, openable, useContextMenu, type MenuItem } from "../../spatial";
 import { LoadingStatus } from "../../spatial/LoadingStatus";
 import { MapArt, hasMapArt } from "./MapArt";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
 import { mapsApi, type ChoamTransform, type ChoamCaptureBaseline, type ActiveSpicefieldRow, type ChoamCapturedPlacement, type ChoamTerminalOverview, type ChoamTradeCenter, type ChoamSietch, type LiveMapMemoryRow, type MapCombatStateResult, type MapRuntimeSettings, type MemoryBalancerState, type MemorySwapState, type PartitionCombatStateRow, type UserSettingField, type UserSettingsSchema } from "../../api/maps";
@@ -555,24 +556,26 @@ function MapsMemoryCard({ summary, maps, otherBytes, error, onOpen }: { summary:
   const size = (bytes: number) => ({ flexGrow: Math.max(.05, bytes / 1024 ** 3) });
   const [showBreakdown, setShowBreakdown] = useState(false);
   const breakdownId = useId();
+  const floating = useFloatingFrame();
   return <section className="sp-card sp-maps-memory" aria-label="Memory">
     <div className="sp-flex between"><h2>
       <span>Memory</span>
-      {all.length > 0 && <button type="button" className="sp-btn ghost" aria-expanded={showBreakdown} aria-controls={breakdownId} onClick={() => setShowBreakdown(!showBreakdown)}>
+      {!floating && all.length > 0 && <button type="button" className="sp-btn ghost" aria-expanded={showBreakdown} aria-controls={breakdownId} onClick={() => setShowBreakdown(!showBreakdown)}>
         Memory {showBreakdown ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
       </button>}
     </h2><span className="sp-num muted" title={`${summary.instances} server instances, limits of ${formatGiB(summary.limitBytes)} in total${summary.players === null ? "" : `, ${summary.players} players online`}${over > 0 ? `. Limits exceed the memory of this host by ${formatGiB(over)}.` : ""}`}><strong>{formatGiB(summary.usedBytes)}</strong> for {summary.runningMaps} running {summary.runningMaps === 1 ? "map" : "maps"}{summary.hostBytes ? `, ${formatGiB(Math.max(0, summary.hostBytes - used))} left of ${formatGiB(summary.hostBytes)}` : ""}</span></div>
     {all.length ? <>
-      <div className="sp-maps-scale" aria-hidden="true">
+      {!floating && <div className="sp-maps-scale" aria-hidden="true">
         {top.map((item, index) => <i key={item.map} style={{ ...size(item.bytes), "--sp-k": `${100 - index * 13}%` } as CSSProperties} />)}
         {restBytes > 0 && <i style={size(restBytes)} />}
         {otherBytes > 0 && <i style={size(otherBytes)} />}
         {summary.hostBytes > used && <i className="free" style={size(summary.hostBytes - used)} />}
-      </div>
+      </div>}
       <div id={breakdownId} className={`sp-maps-bar${showBreakdown ? " open" : ""}`}>
       {top.map((item, index) => <button type="button" key={item.map} title={friendlyMapName(item.map)} aria-label={`${friendlyMapName(item.map)}, ${formatGiB(item.bytes)}`} style={{ ...size(item.bytes), "--sp-k": `${100 - index * 13}%` } as CSSProperties} onClick={(event) => onOpen(item.map, event.currentTarget)}><span>{friendlyMapName(item.map)}</span><small className="sp-num">{formatGiB(item.bytes)}</small></button>)}
       {rest.length > 0 && <div style={size(restBytes)} title={rest.map((item) => `${friendlyMapName(item.map)}: ${formatGiB(item.bytes)}`).join("\n")}><span>{rest.length} Other Maps</span><small className="sp-num">{formatGiB(restBytes)}</small></div>}
       {otherBytes > 0 && <div style={size(otherBytes)} title="Other Services"><span>Other Services</span><small className="sp-num">{formatGiB(otherBytes)}</small></div>}
+      {floating && summary.hostBytes > used && <i style={size(summary.hostBytes - used)} />}
       </div>
     </> : <p className="muted">{error ? `Live memory could not be read: ${error}` : "No map is running."}</p>}
     {error && all.length > 0 && <p className="sp-small sp-bad">Live memory could not be read: {error}</p>}
@@ -810,6 +813,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [tool, setTool] = useState<null | "modifiers" | "spicefields" | "choam" | "files">(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [mapSection, setMapSection] = useState<MapSection>("overview");
+  const floating = useFloatingFrame();
   const [mapState, setMapState] = useState<"all" | "running" | "sleeping">("all");
   const [openGroup, setOpenGroup] = useState<{ key: MapGroupKey; origin: HTMLElement | null } | null>(null);
   const mapMenu = useContextMenu();
@@ -3137,7 +3141,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
 
   /* ---------- One map: a picture card, or a line of its group ---------- */
   const online = (map: string) => (onlinePlayers || []).filter((player) => normalizeMapKey(player.map || partitionMaps.get(player.partitionId) || "") === normalizeMapKey(map));
-  function renderMap(row: (typeof overviewRows)[number]) {
+  function renderMap(row: (typeof overviewRows)[number], large = false) {
         const rowName = String(row.map || "");
         const isSurvivalRow = rowName === "Survival_1";
         const isDeepDesertRow = /^DeepDesert_/i.test(rowName);
@@ -3364,8 +3368,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           : <button type="button" className="sp-btn sm" disabled>{String(displayStatus || "Not Available")}</button>;
 
         if (!world) return <Fragment key={rowName}><div className={`sp-row sp-maps-line ${pendingModeMaps.has(rowName) ? "map-row-pending" : ""}`} data-map-row="">
-            <div className="sp-maps-instance">
-              <MapArt mapId={rowName} />
+            <div className={floating ? undefined : "sp-maps-instance"}>
+              {!floating && <MapArt mapId={rowName} />}
               <div>{name}<div className="map-status-cell"><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} />{occupancy}</div></div>
             </div>
             <MapModeMenu mapId={rowName} mapLabel={label} mode={row.mode} draft={mapModeDrafts[rowName]} allowed={requiresFreshProcess ? ["dynamic", "disabled"] : undefined} busy={busy || modeSaveRunning} onSelect={(next) => setMapModeDraft(rowName, row.mode, next)} />
@@ -3374,7 +3378,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         </Fragment>;
 
         const live = (closed: boolean) => <div className="sp-maps-live">
-          {closed && <div className={up ? "sp-maps-thumb" : "sp-maps-thumb asleep"}><MapArt mapId={rowName} /></div>}
+          {closed && !floating && <div className={up ? "sp-maps-thumb" : "sp-maps-thumb asleep"}><MapArt mapId={rowName} /></div>}
           <div className="sp-maps-title"><div><h2>{label}</h2>{!closed && <span className="muted sp-small">{rowName}</span>}</div><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} /></div>
           {closed && <>
             <div className="sp-maps-facts">{occupancy || <span><Users size={15} aria-hidden="true" /><b className="sp-num">{playersOnMap(rowName) ?? "—"}</b></span>}<span title={pendingModeMaps.has(rowName) ? "Unsaved change" : undefined}>{mode === "always-on" ? <Power size={15} aria-hidden="true" /> : <Timer size={15} aria-hidden="true" />}{mapModeLabel(mode)}{pendingModeMaps.has(rowName) && ", Unsaved"}</span></div>
@@ -3383,9 +3387,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         </div>;
         const here = online(rowName);
         const tabs = [{ id: "overview" as const, label: "Overview", icon: Gauge }, { id: "modifiers" as const, label: "Modifiers", icon: SlidersHorizontal }, { id: "memory" as const, label: "Memory and Startup", icon: MemoryStick }, ...(placeName ? [{ id: "places" as const, label: placeName, count: placeCount, icon: Layers }] : [])];
-        return <Fragment key={rowName}><article className="sp-card flush sp-maps-card" data-map-row="" {...openable((origin) => openMap(row, origin), `Open ${label}`)}
+        return <Fragment key={rowName}><article className={`sp-card flush sp-maps-card ${floating && large ? "wide" : ""}`} data-map-row="" {...openable((origin) => openMap(row, origin), `Open ${label}`)}
             onContextMenu={(event) => { const origin = event.currentTarget; mapMenu.open(tabs.map((tab) => ({ label: tab.id === "overview" ? "Open" : tab.label, icon: tab.icon, run: () => openMap(row, origin, tab.id) })))(event); }}>
-            {live(true)}<div className="sp-maps-foot">{power}</div>
+            {floating && <div className={up ? "" : "asleep"}><MapArt mapId={rowName} /></div>}{live(true)}<div className="sp-maps-foot">{power}</div>
           </article>
           {opened && <Expand origin={editOrigin?.isConnected ? editOrigin : null} label={label} width={960} height={760} className="sp-maps-open with-art" onClose={closeMap} header={<><div className={up ? "" : "asleep"}><MapArt mapId={rowName} /></div>{live(false)}</>}>
             <Segments label="Map Details" idPrefix="map-tabs" panelId="map-panel" value={section} onChange={(next) => openMap(row, editOrigin, next)} items={tabs} />
@@ -3521,23 +3525,24 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const alerts = <>
     {mapsResult && mapsResultScope === "maps" && !mapsResultInEditor && !selectedMapName ? <div className="maps-result-slot"><HomeTaskResultCard result={mapsResult} /></div> : null}</>;
 
+  const mapTools: MenuItem[] = [
+    { label: "Memory and Startup", icon: MemoryStick, run: () => setMemoryDialogOpen(true) },
+    { label: "Active Spice Fields", icon: Sparkles, run: () => { setTool("spicefields"); void loadSpicefields().catch(() => undefined); } },
+    { label: "CHOAM Terminals", icon: Store, run: () => { setTool("choam"); void loadChoamTerminals().catch(() => undefined); } },
+    { label: "Configuration Files", icon: FileText, disabled: !modifiersAvailable, run: () => void run(openFiles) },
+    { label: "Map Modes Explained", icon: Info, run: () => setGuideOpen(true) },
+    { heading: "Show Only" }, ...MODE_FILTERS.filter((item) => item.value !== "all").map((item) => ({ label: item.label, note: `${mapModeCounts[item.value]} maps`, checked: mapModeFilter === item.value, run: () => setMapModeFilter(mapModeFilter === item.value ? "all" : item.value) })), "-",
+    { heading: "Sort Maps By" }, ...MAP_SORT_COLUMNS.map(([column, label]) => ({ label, checked: mapSort.column === column, run: () => setMapSort(mapSort.column === column ? { column: null, direction: "asc" } : { column, direction: "asc" }) }))
+  ];
   return <section className="maps-panel sp-maps">
     <PageHead title="Maps" intro={!mapRows.length && (!mapsLoaded || loading) ? <LoadingStatus label="Loading Maps" /> : "See what runs and what it costs. Open a map for its modifiers, memory and Sietches."}>
       <Actions primary={<button type="button" className="sp-btn primary" onClick={() => openModifiersFor("")}><SlidersHorizontal size={16} aria-hidden="true" />Modifiers for All Maps</button>} more={[
-        { label: loading && mapRows.length ? "Refreshing..." : "Refresh", icon: RefreshCw, disabled: loading, run: () => void run(loadMaps) }
+        ...(floating ? mapTools.slice(0, 5) : []),
+        { label: loading && mapRows.length ? "Refreshing..." : "Refresh", icon: RefreshCw, disabled: loading, run: () => void run(loadMaps) },
+        ...(floating ? ["-" as const, ...mapTools.slice(5)] : [])
       ]} />
     </PageHead>
-    <div className="sp-maps-tools">
-      <Actions more={[
-        { label: "Memory and Startup", icon: MemoryStick, run: () => setMemoryDialogOpen(true) },
-        { label: "Active Spice Fields", icon: Sparkles, run: () => { setTool("spicefields"); void loadSpicefields().catch(() => undefined); } },
-        { label: "CHOAM Terminals", icon: Store, run: () => { setTool("choam"); void loadChoamTerminals().catch(() => undefined); } },
-        { label: "Configuration Files", icon: FileText, disabled: !modifiersAvailable, run: () => void run(openFiles) },
-        { label: "Map Modes Explained", icon: Info, run: () => setGuideOpen(true) },
-        { heading: "Show Only" }, ...MODE_FILTERS.filter((item) => item.value !== "all").map((item) => ({ label: item.label, note: `${mapModeCounts[item.value]} maps`, checked: mapModeFilter === item.value, run: () => setMapModeFilter(mapModeFilter === item.value ? "all" : item.value) })), "-",
-        { heading: "Sort Maps By" }, ...MAP_SORT_COLUMNS.map(([column, label]) => ({ label, checked: mapSort.column === column, run: () => setMapSort(mapSort.column === column ? { column: null, direction: "asc" } : { column, direction: "asc" }) }))
-      ]} />
-    </div>
+    {!floating && <div className="sp-maps-tools"><Actions more={mapTools} /></div>}
     {memoryBalancer?.enabled && memoryBalancer.lastError ? <div className="sp-note bad" role="alert"><AlertTriangle size={17} aria-hidden="true" /><span>Memory Balancer error: {memoryBalancer.lastError}</span><button type="button" className="sp-btn sm" onClick={() => setMemoryDialogOpen(true)}>Open Memory and Startup</button></div> : null}
     {restartPending}
     {!tool && !selectedMapName && modifierResult}
@@ -3547,14 +3552,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     {alerts}
     {!loading && loadError && !mapRows.length && <div className="sp-card"><Empty icon={MapIcon} title="Map list could not be loaded."><span>{loadError}</span> <button type="button" className="sp-btn sm" onClick={() => run(loadMaps)}>Retry</button></Empty></div>}
     {mapRows.length > 0 && <>
-      <div className="sp-flex sp-maps-filters"><div className="sp-flex"><Segments label="Filter Maps" value={mapState} onChange={setMapState} items={[{ id: "all", label: "All", count: worlds.length }, { id: "running", label: "Running", count: runningWorlds }, { id: "sleeping", label: "Sleeping", count: worlds.length - runningWorlds }]} />
+      <div className={floating ? "sp-flex between" : "sp-flex sp-maps-filters"}><div className="sp-flex"><Segments label="Filter Maps" value={mapState} onChange={setMapState} items={[{ id: "all", label: "All", count: worlds.length }, { id: "running", label: "Running", count: runningWorlds }, { id: "sleeping", label: "Sleeping", count: worlds.length - runningWorlds }]} />
         {mapModeFilter !== "all" && <button type="button" className="sp-badge" aria-label={`Remove filter ${mapModeLabel(mapModeFilter)}`} onClick={() => setMapModeFilter("all")}>{mapModeLabel(mapModeFilter)} {mapModeCounts[mapModeFilter]} <X size={13} aria-hidden="true" /></button>}</div>
         <SearchExpand persistent label="Search Maps and Sietches" width={260} value={mapQuery} onChange={setMapQuery} /></div>
-      {shownWorlds.length ? <div className="sp-maps-grid">{shownWorlds.map(renderMap)}</div> : instanced.length ? null : <div className="sp-card"><Empty icon={MapIcon} title="No Matching Maps">Try another name or choose All.</Empty></div>}
+      {shownWorlds.length ? <div className="sp-maps-grid">{shownWorlds.map((row, index) => renderMap(row, index < 2))}</div> : instanced.length ? null : <div className="sp-card"><Empty icon={MapIcon} title="No Matching Maps">Try another name or choose All.</Empty></div>}
       {!selectedMapName && !openGroup && modeChanges}
       {instanced.length > 0 && <section className="sp-card flush"><div className="sp-card-head"><h2>Instanced Maps</h2><span className="muted sp-small">{instanced.reduce((sum, group) => sum + group.rows.length, 0)} maps that start when a group enters them</span></div>
         <div className="sp-rows">{instanced.map((group) => { const running = group.rows.reduce((sum, row) => sum + row.runtime.running, 0), modes = new Set(group.rows.map((row) => mapModeLabel(mapModeValue(row.mode)))), Icon = GROUP_ICONS[group.key];
-          const cover = group.rows.find((row) => hasMapArt(String(row.map || "")))?.map;
+          const cover = group.rows.find((row) => !floating && hasMapArt(String(row.map || "")))?.map;
           return <div className="sp-row sp-maps-group" key={group.key} {...openable((origin) => setOpenGroup({ key: group.key, origin }), `Open ${group.title}`)}>
             <div className="sp-cell">
               {cover ? <MapArt mapId={String(cover)} /> : <span className="sp-maps-group-ic"><Icon size={18} aria-hidden="true" /></span>}

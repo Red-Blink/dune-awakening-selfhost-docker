@@ -1,13 +1,13 @@
 import { downloadCsv } from "../../lib/csv";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, Copy, Download, Eye, Gift, LogOut, Megaphone, MessageCircle, RefreshCw, Search, ShieldCheck, Swords, Timer, UserRoundX, Users, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, Copy, Download, EllipsisVertical, Eye, Gift, LogOut, Megaphone, MessageCircle, RefreshCw, Search, ShieldCheck, Swords, Timer, UserRoundX, Users, UsersRound, X } from "lucide-react";
 import { guildsApi } from "../../api/guilds";
 import { playersApi, type PlayerRosterDetails, type PlayerStatusCounts } from "../../api/players";
 import type { SortDirection } from "../../components/common/DataTable";
 import type { GiveConfirm } from "../../components/common/itemGiveRules";
 import { formatAbsoluteDateTime, formatCell, formatRelativeAge, errorText } from "../../lib/display";
-import { Actions, Avatar, Empty, MenuButton, PageHead, PulseButton, RowActions, SearchExpand, Segments, openable, toast, useContextMenu, type MenuItem, type SegmentItem } from "../../spatial";
+import { Actions, Avatar, Empty, Expand, MenuButton, PageHead, PulseButton, RowActions, SearchExpand, Segments, openable, toast, useContextMenu, type MenuItem, type SegmentItem } from "../../spatial";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
 import { friendlyMapName } from "../maps/mapNames";
 import { CombatPanel } from "./CombatPanel";
@@ -15,6 +15,7 @@ import { DeletedCharacterAssets } from "./DeletedCharacterAssets";
 import { DungeonRunsPanel } from "./DungeonRunsPanel";
 import { GiveDialog, MessageDialog } from "./GiveDialog";
 import { forEachTarget, playerTarget, settleTask, targetNames, type PlayerTarget } from "./playerTargets";
+import { useFloatingFrame } from "../../skins/frame";
 import "./players.css";
 export type CharacterAdminRenderProps = {
   detail: Record<string, unknown> | null;
@@ -63,6 +64,7 @@ const PLAYER_STATUS_OPTIONS: { id: PlayerStatusFilter; label: string }[] = [{ id
 const PLAYERS_PAGE_SIZES = [25, 50, 100, 200] as const;
 const PLAYERS_DEFAULT_PAGE_SIZE = 50;
 const INACTIVE_PLAYER_WEEK_OPTIONS = [[1, "1 Week"], [2, "2 Weeks"], [3, "3 Weeks"], [4, "1 Month"], [8, "2 Months"]] as const;
+const FLOATING_ROSTER_COLUMNS = { "--sp-cols": "34px minmax(0, 1.7fr) 56px minmax(0, 1fr) minmax(64px, 110px) minmax(76px, 90px) 86px" } as CSSProperties;
 const ROSTER_COLUMNS = { "--sp-cols": "2rem minmax(0, 1.7fr) 3.5rem minmax(0, 1fr) minmax(0, .8fr) 6rem 24rem" } as CSSProperties;
 
 const rowId = (row: Record<string, unknown>) => String(row.actor_id || row.player_pawn_id || row.id || "");
@@ -110,6 +112,9 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const returnFocusIdRef = useRef("");
   const rosterRef = useRef<HTMLElement>(null);
   const backToPlayers = useRef<HTMLButtonElement>(null);
+  const floating = useFloatingFrame();
+  // The pressed row. In the floating frame the dossier grows out of it.
+  const [origin, setOrigin] = useState<HTMLElement | null>(null);
   // The roster is hidden while another view or a player's dossier is open.
   const rosterVisible = viewMode === "active" && !selected;
   const playerDetailRef = useRef<HTMLDivElement>(null);
@@ -532,6 +537,12 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     try { await navigator.clipboard.writeText(text); toast("FLS ID Copied", { text, tone: "info" }); } catch { toast("FLS ID", { text, tone: "info" }); }
   }
 
+  const pickOnline = () => void online((players) => setPicked((current) => new Map([...current, ...players.map((player) => [player.id, player] as const)])));
+  const inactiveItems: MenuItem[] = [{ heading: "Hide Inactive Players After" },
+    { label: "Never", checked: inactiveWeeks === null, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(null) },
+    ...(inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.some(([weeks]) => weeks === inactiveWeeks) ? [{ label: `${inactiveWeeks} Weeks`, checked: true, disabled: true }] : []),
+    ...INACTIVE_PLAYER_WEEK_OPTIONS.map(([weeks, label]) => ({ label, checked: inactiveWeeks === weeks, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(weeks) }))];
+  const openFrom = (row: Record<string, unknown>, from: HTMLElement | null) => { setOrigin(from); void open(row); };
   const moderationOf = (row: Record<string, unknown>): MenuItem[] => {
     const player = target(row);
     return [...(player.online && player.actionId ? [{ label: "Hold to Kick", icon: LogOut, hold: true, run: () => void kick([player]) }] : []),
@@ -539,30 +550,52 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   };
   const menuOf = (row: Record<string, unknown>): MenuItem[] => {
     const player = target(row), fls = String(row.fls_id || "");
-    return [{ label: "Open Dossier", icon: Eye, run: () => void open(row) }, { label: "Give…", icon: Gift, run: () => setDialog({ kind: "give", players: [player] }) }, { label: "Send Message", icon: MessageCircle, run: () => setDialog({ kind: "message", players: [player] }) },
+    return [{ label: "Open Dossier", icon: Eye, run: () => openFrom(row, rosterRef.current?.querySelector<HTMLElement>(`[data-player="${CSS.escape(player.id)}"]`) || null) }, { label: "Give…", icon: Gift, run: () => setDialog({ kind: "give", players: [player] }) }, { label: "Send Message", icon: MessageCircle, run: () => setDialog({ kind: "message", players: [player] }) },
       { label: "Copy FLS ID", icon: Copy, note: fls || "No ID stored", disabled: !fls, run: () => void copy(fls) }, "-",
       ...moderationOf(row), ...(confirmAction && row.is_banned ? [{ label: "Unban", icon: ShieldCheck, run: () => void unban(player) }] : [])];
   };
   const renderRow = (row: Record<string, unknown>) => {
     const id = rowId(row), name = formatCell(row.character_name) || "Unknown Character", on = isOnline(row), banned = Boolean(row.is_banned), more = details[id], seen = parseLastOnline(row.last_seen);
     const map = formatPlayerMap(row, instanceNames), last = seen ? `${formatRelativeAge(seen)} ago` : "Unknown";
-    return <div key={id} className={`sp-row sp-pl-row ${picked.has(id) ? "is-picked" : ""}`} onClick={openable(() => void open(row)).onClick} onContextMenu={(event) => rowMenu.open(menuOf(row))(event)}>
+    return <div key={id} className={`sp-row sp-pl-row ${picked.has(id) ? "is-picked" : ""}`} {...(floating ? { "data-player": id, ...openable((from) => openFrom(row, from), name) } : { onClick: openable(() => void open(row)).onClick })} onContextMenu={(event) => rowMenu.open(menuOf(row))(event)}>
       <button type="button" className="sp-pl-tick" aria-pressed={picked.has(id)} aria-label={`Select ${name}`} onClick={() => togglePick(row)}><Check size={14} strokeWidth={3} aria-hidden="true" /></button>
-      <div className="sp-cell"><Avatar name={name} online={on} /><div><button type="button" data-player={id} className="sp-pl-name" title="Open Dossier" onClick={() => void open(row)} data-no-translate>{name}</button><small className="sp-truncate"><span className="sp-pl-only-m">{on ? map : banned ? "Banned" : last}{more?.guild && " · "}</span><span data-no-translate>{more?.guild}</span></small></div></div>
+      <div className="sp-cell"><Avatar name={name} online={on} /><div>{floating ? <strong className="sp-truncate" data-no-translate>{name}</strong> : <button type="button" data-player={id} className="sp-pl-name" title="Open Dossier" onClick={() => void open(row)} data-no-translate>{name}</button>}<small className="sp-truncate"><span className="sp-pl-only-m">{on ? map : banned ? "Banned" : last}{more?.guild && " · "}</span><span data-no-translate>{more?.guild}</span></small></div></div>
       <span className="sp-num hide-s">{more?.level ?? "–"}</span><span className={`hide-s sp-truncate ${on ? "" : "sp-pl-faint"}`} title={map}>{map}</span><span className="sp-num right hide-s">{more?.solari == null ? "–" : BigInt(more.solari).toLocaleString()}</span>
       <span className={`right hide-s sp-small ${banned ? "sp-bad" : on ? "sp-ok" : "muted"}`} title={seen ? formatAbsoluteDateTime(seen) : undefined}>{banned ? "Banned" : on ? "Online" : last}</span>
-      <div className="sp-pl-acts">{banned && confirmAction ? <PulseButton className="sp-btn sm" ask="Unban Now?" onConfirm={() => void unban(target(row))}>Unban</PulseButton> : <button type="button" className="sp-btn ghost sm" aria-label={`Give to ${name}`} title={`Give to ${name}`} onClick={() => setDialog({ kind: "give", players: [target(row)] })}><Gift size={16} aria-hidden="true" />Give</button>}
-        <button type="button" className="sp-btn ghost sm" aria-label={`Message ${name}`} onClick={() => setDialog({ kind: "message", players: [target(row)] })}><MessageCircle size={16} aria-hidden="true" />Message</button>
-        <RowActions label={`Actions for ${name}`} items={moderationOf(row)} /></div></div>;
+      <div className="sp-pl-acts">{banned && confirmAction ? <PulseButton className="sp-btn sm" ask="Unban Now?" onConfirm={() => void unban(target(row))}>Unban</PulseButton> : <button type="button" className={floating ? "sp-btn ghost square sm sp-pl-hide-m" : "sp-btn ghost sm"} aria-label={`Give to ${name}`} title={`Give to ${name}`} onClick={() => setDialog({ kind: "give", players: [target(row)] })}><Gift size={floating ? 17 : 16} aria-hidden="true" />{!floating && "Give"}</button>}
+        {floating ? <MenuButton className="ghost sm" icon={EllipsisVertical} label={`Actions for ${name}`} items={menuOf(row)} /> : <>
+          <button type="button" className="sp-btn ghost sm" aria-label={`Message ${name}`} onClick={() => setDialog({ kind: "message", players: [target(row)] })}><MessageCircle size={16} aria-hidden="true" />Message</button>
+          <RowActions label={`Actions for ${name}`} items={moderationOf(row)} />
+        </>}</div></div>;
   };
   const group = (title: string, list: Record<string, unknown>[], total?: number) => list.length > 0 && <div role="group" aria-label={title}><div className="sp-pl-group"><strong>{title}</strong><span className="muted sp-num">{(total ?? list.length).toLocaleString()}</span></div>{list.map(renderRow)}</div>;
   const sortHead = (column: string, label: string, className = "") => <button type="button" className={`sp-pl-sort ${className}`} aria-pressed={sortColumn === column} aria-label={`Sort by ${label}`} onClick={() => handleSort(column)}>{label}{sortColumn === column && (sortDirection === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />)}</button>;
   const count = picked.size, selection = [...picked.values()], chosen = details[dbPlayerId], unit = (value: number) => `${value.toLocaleString()} player${value === 1 ? "" : "s"}`;
 
+  const dossierHead = () => selected && <div className="sp-pl-open"><div className="sp-cell"><Avatar name={playerName} online={isOnline(liveIdentity)} /><div><strong data-no-translate>{playerName}</strong><small data-no-translate>{chosen?.guild}</small></div></div>
+          <div className="sp-pl-state">{selected.is_banned ? <span className="sp-badge bad"><Ban size={13} aria-hidden="true" />Banned</span> : isOnline(liveIdentity) ? <span className="sp-badge ok">Online</span> : <span className="sp-badge">{parseLastOnline(selected.last_seen) ? `Last Seen ${formatRelativeAge(parseLastOnline(selected.last_seen)!)} Ago` : "Offline"}</span>}
+            <span className="muted sp-small">{[chosen?.level != null && `Level ${chosen.level}`, selected.map && formatPlayerMap(selected, instanceNames), selected.total_playtime_seconds != null && `${formatTotalPlaytime(selected.total_playtime_seconds)} played`].filter(Boolean).join(" · ")}</span></div></div>;
+  const dossier = (close: () => void) => selected && renderCharacterAdmin({
+            detail,
+            fallback: selected,
+            dbPlayerId,
+            actionPlayerId,
+            playerName,
+            initialTab,
+            onRefresh: () => { void Promise.all([open(selected), refresh(true)]); },
+            onClose: close,
+            onGive: () => setDialog({ kind: "give", players: [{ ...target({ ...selected, ...(profile || {}), actor_id: dbPlayerId, character_name: playerName }), actionId: actionPlayerId }] }),
+            onMessage: () => setDialog({ kind: "message", players: [{ ...target({ ...selected, actor_id: dbPlayerId, character_name: playerName }), actionId: actionPlayerId }] })
+          });
+
   return (
     <section className="sp-stack sp-pl" ref={rosterRef}>
       <PageHead title="Players" intro="See who is playing, help them out and keep order.">
-        {!selected && <Actions primary={<button type="button" className="sp-btn primary" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button>}
+        {floating ? <Actions primary={<button type="button" className="sp-btn primary" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button>} more={[
+          { label: "Refresh", icon: RefreshCw, note: totalPlayers ? unit(totalPlayers) : undefined, disabled: viewMode !== "active", run: () => void refresh() },
+          { label: "Message Everyone Online", icon: Megaphone, run: () => void online((players) => setDialog({ kind: "message", players })) },
+          { label: "Export Player List", icon: Download, note: "CSV", run: () => void exportPlayers() },
+          ...inactiveItems]} /> : !selected && <Actions primary={<button type="button" className="sp-btn primary" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button>}
           secondary={<>
             <button type="button" className="sp-btn sp-refresh" disabled={viewMode !== "active"} title={totalPlayers ? unit(totalPlayers) : undefined} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" /><span className="sp-btn-text">Refresh</span></button>
             <button type="button" className="sp-btn" onClick={() => void exportPlayers()}><Download size={16} aria-hidden="true" />Export Player List</button>
@@ -576,18 +609,14 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
           : viewMode === "dungeons"
             ? <DungeonRunsPanel onOpenPlayer={openFromDungeonRuns} onError={onError} />
             : <DeletedCharacterAssets onOpenBase={onOpenBase} onError={onError} confirmAction={confirmAction} />}
-      </div> : !selected && <div {...panelProps} className="sp-stack"><section className="sp-card flush sp-pl-roster">
+      </div> : (floating || !selected) && <div {...panelProps} className="sp-stack"><section className={floating ? "sp-card flush" : "sp-card flush sp-pl-roster"}>
         <div className="sp-pl-tools"><Segments items={statusOptions} value={playerFilter} onChange={setPlayerFilter} label="Status" /><div className="sp-flex sp-push">
-          <MenuButton className="sm sp-pl-sortmenu" text="Sort By" label="Sort By" items={([["character_name", "Player"], ["map", "Map"], ["last_seen", "Last Seen"]] as const).map(([column, label]) => ({ label, icon: sortColumn !== column ? undefined : sortDirection === "asc" ? ArrowUp : ArrowDown, checked: sortColumn === column, run: () => handleSort(column) }))} />
-          <MenuButton className="sm" text="Inactive Players" label="Hide Inactive Players After" items={[
-          { heading: "Hide Inactive Players After" },
-          { label: "Never", checked: inactiveWeeks === null, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(null) },
-          ...(inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.some(([weeks]) => weeks === inactiveWeeks) ? [{ label: `${inactiveWeeks} Weeks`, checked: true, disabled: true }] : []),
-          ...INACTIVE_PLAYER_WEEK_OPTIONS.map(([weeks, label]) => ({ label, checked: inactiveWeeks === weeks, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(weeks) }))]} />
+          {!floating && <><MenuButton className="sm sp-pl-sortmenu" text="Sort By" label="Sort By" items={([["character_name", "Player"], ["map", "Map"], ["last_seen", "Last Seen"]] as const).map(([column, label]) => ({ label, icon: sortColumn !== column ? undefined : sortDirection === "asc" ? ArrowUp : ArrowDown, checked: sortColumn === column, run: () => handleSort(column) }))} />
+          <MenuButton className="sm" text="Inactive Players" label="Hide Inactive Players After" items={inactiveItems} /></>}
           <select aria-label="Guild" value={guildId} disabled={!guilds.length} onChange={(event) => setGuildId(event.target.value)}><option value="">All Guilds</option>{guilds.map((guild) => <option key={guild.id} value={guild.id} data-no-translate>{guild.name}</option>)}</select>
           <SearchExpand value={q} onChange={(value) => { if (value) setQ(value); else handleClearSearch(); }} label="Search Name, FLS ID or Account" persistent width={300} onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }} /></div></div>
         {!statusFilterSupported && <p className="sp-note sp-pl-note">Status filtering isn't available on this database version.</p>}
-        <div className="sp-rows" style={ROSTER_COLUMNS} aria-busy={!ready}>
+        <div className="sp-rows" style={floating ? FLOATING_ROSTER_COLUMNS : ROSTER_COLUMNS} aria-busy={!ready}>
           <div className="sp-rows-head"><span />{sortHead("character_name", "Player")}<span>Level</span>{sortHead("map", "Map")}<span className="right">Solari</span>{sortHead("last_seen", "Last Seen", "right")}<span /></div>
           {!ready ? <p className="muted sp-pl-loading loading-dots" role="status">Loading Players</p> : rows.length ? playerFilter === "banned" ? rows.map(renderRow)
             : <div className="sp-pl-groups">{group("Online Now", rows.filter(isOnline), guildId ? undefined : statusCounts?.online)}{group("Offline", rows.filter((row) => !isOnline(row)), guildId ? undefined : statusCounts?.offline)}</div>
@@ -599,34 +628,23 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       </section></div>}
       {rowMenu.element}
       {createPortal(<div className={`sp-pl-bulk ${count > 0 && rosterVisible ? "show" : ""}`} role="toolbar" aria-label="Selected Players" inert={count === 0 || !rosterVisible}><strong className="sp-num">{count} Selected</strong>
-        <button type="button" className="sp-btn primary sm" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button><button type="button" className="sp-btn sm" onClick={() => setDialog({ kind: "message", players: selection })}><MessageCircle size={16} aria-hidden="true" />Message</button>
+        <button type="button" className="sp-btn primary sm" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button><button type="button" className={floating ? "sp-btn sm sp-pl-hide-m" : "sp-btn sm"} onClick={() => setDialog({ kind: "message", players: selection })}><MessageCircle size={16} aria-hidden="true" />Message</button>
         <PulseButton className="sp-btn sm" ask={`Kick ${kickable.length}?`} disabled={!kickable.length || kicking} onConfirm={() => void kick(kickable)}><LogOut size={16} aria-hidden="true" />{kicking ? "Kicking..." : "Kick"}</PulseButton>
-        <button type="button" className="sp-btn sm" onClick={() => void online((players) => setPicked((current) => new Map([...current, ...players.map((player) => [player.id, player] as const)])))}><Users size={16} aria-hidden="true" />Select Everyone Online</button>
+        {floating ? <MenuButton className="sm" label="More for Selected Players" items={[{ label: "Send Message", icon: MessageCircle, run: () => setDialog({ kind: "message", players: selection }) }, { label: "Select Everyone Online", icon: Users, run: pickOnline }]} /> : <button type="button" className="sp-btn sm" onClick={pickOnline}><Users size={16} aria-hidden="true" />Select Everyone Online</button>}
         <button type="button" className="sp-btn ghost square sm" aria-label="Clear Selection" title="Clear Selection" onClick={() => setPicked(new Map())}><X size={17} aria-hidden="true" /></button></div>, document.body)}
-      {selected && viewMode === "active" && <div {...panelProps} key={dbPlayerId} className="sp-stack">
-        <section aria-label={playerName} className="sp-stack sp-card sp-player-expanded">
-          <div ref={playerDetailRef} className="players-detail-anchor">
-            <button type="button" ref={backToPlayers} className="sp-btn sp-pl-back" onClick={closeDossier}><ArrowLeft size={16} aria-hidden="true" />Back to Players</button>
-            <div className="sp-pl-open"><div className="sp-cell"><Avatar name={playerName} online={isOnline(liveIdentity)} /><div><strong data-no-translate>{playerName}</strong><small data-no-translate>{chosen?.guild}</small></div></div>
-          <div className="sp-pl-state">{selected.is_banned ? <span className="sp-badge bad"><Ban size={13} aria-hidden="true" />Banned</span> : isOnline(liveIdentity) ? <span className="sp-badge ok">Online</span> : <span className="sp-badge">{parseLastOnline(selected.last_seen) ? `Last Seen ${formatRelativeAge(parseLastOnline(selected.last_seen)!)} Ago` : "Offline"}</span>}
-            <span className="muted sp-small">{[chosen?.level != null && `Level ${chosen.level}`, selected.map && formatPlayerMap(selected, instanceNames), selected.total_playtime_seconds != null && `${formatTotalPlaytime(selected.total_playtime_seconds)} played`].filter(Boolean).join(" · ")}</span></div></div>
-          </div>
-          <div data-testid="players-dossier">
-          {renderCharacterAdmin({
-            detail,
-            fallback: selected,
-            dbPlayerId,
-            actionPlayerId,
-            playerName,
-            initialTab,
-            onRefresh: () => { void Promise.all([open(selected), refresh(true)]); },
-            onClose: closeDossier,
-            onGive: () => setDialog({ kind: "give", players: [{ ...target({ ...selected, ...(profile || {}), actor_id: dbPlayerId, character_name: playerName }), actionId: actionPlayerId }] }),
-            onMessage: () => setDialog({ kind: "message", players: [{ ...target({ ...selected, actor_id: dbPlayerId, character_name: playerName }), actionId: actionPlayerId }] })
-          })}
-          </div>
-        </section>
-      </div>}
+      {selected && viewMode === "active" && (floating
+        ? <Expand key={dbPlayerId} origin={origin} label={playerName} width={980} height={740} className="sp-pl sp-player-expanded" onClose={closeDossier} header={dossierHead()}>
+          {(close) => <div ref={playerDetailRef} className="players-detail-anchor" data-testid="players-dossier">{dossier(close)}</div>}
+        </Expand>
+        : <div {...panelProps} key={dbPlayerId} className="sp-stack">
+          <section aria-label={playerName} className="sp-stack sp-card sp-player-expanded">
+            <div ref={playerDetailRef} className="players-detail-anchor">
+              <button type="button" ref={backToPlayers} className="sp-btn sp-pl-back" onClick={closeDossier}><ArrowLeft size={16} aria-hidden="true" />Back to Players</button>
+              {dossierHead()}
+            </div>
+            <div data-testid="players-dossier">{dossier(closeDossier)}</div>
+          </section>
+        </div>)}
       {dialog?.kind === "give" && <GiveDialog players={dialog.players} confirmAction={(confirmAction || noConfirm) as GiveConfirm} onDone={() => { void refresh(true); if (selected) void open(selected); }} onClose={() => setDialog(null)} />}
       {dialog?.kind === "message" && <MessageDialog players={dialog.players} onClose={() => setDialog(null)} />}
     </section>

@@ -8,6 +8,7 @@ import { Avatar, Expand, Facts, Meter, openable, RunButton, Segments, SortableGr
 import { friendlyMapName } from "../maps/mapNames";
 import { formatDuration, sortedBackups, timeAgo, type NextRestart } from "./homeGlanceData";
 import { type HomeLive } from "./useHomeLive";
+import { useFloatingFrame } from "../../skins/frame";
 import { finishedTask } from "../../lib/tasks";
 
 type Row = Record<string, unknown>;
@@ -15,6 +16,8 @@ const ORDER_KEY = "dune-console:home-glance-order";
 const TILES = ["players", "memory", "restart", "load", "backup", "readiness", "tanks", "version"] as const;
 export type TileId = typeof TILES[number];
 const TITLES: Record<TileId, string> = { players: "Players Online", memory: "Memory per Map", restart: "Next Restart", load: "CPU Load", backup: "Last Backup", readiness: "Readiness", tanks: "Regis Tanks", version: "Version" };
+/** Tile sizes of the floating frame. */
+const SIZE: Partial<Record<TileId, string>> = { players: "tall", memory: "wide", load: "wide", tanks: "wide" };
 const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(1);
 const text = (value: unknown) => String(value ?? "");
 const day = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -43,6 +46,7 @@ export type HomeTilesProps = {
 
 /** The live tiles of Home. Every tile opens into its own detail view and can be moved by its handle. */
 export function HomeTiles(props: HomeTilesProps) {
+  const floating = useFloatingFrame();
   const { live, order, onOrder, hidden = [], running, capacity, restart, restartAt, backupAt, performance, cpuTrend, readiness, facts, onNavigate, onReload } = props;
   const [open, setOpen] = useState<{ id: TileId; origin: HTMLElement } | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -103,7 +107,7 @@ export function HomeTiles(props: HomeTilesProps) {
   const shown = order.filter((id) => !hidden.includes(id));
 
   return <>
-    <SortableGrid items={shown.map((id) => ({ id }))} onOrder={(ids) => onOrder([...ids, ...hidden])} className="sp-home-bento" handleLabel={(item) => `Move ${TITLES[item.id]}`}
+    <SortableGrid items={shown.map((id) => ({ id }))} onOrder={(ids) => onOrder([...ids, ...hidden])} className="sp-home-bento" itemClassName={floating ? (item) => SIZE[item.id] || "" : undefined} handleLabel={(item) => `Move ${TITLES[item.id]}`}
       render={({ id }, handle) => <article className={`sp-card sp-home-tile ${id}`} {...openable((origin) => setOpen({ id, origin }), `Open ${TITLES[id]}`)}>
         {id === "tanks" ? <><img src="/images/features/regis-tank.jpg" alt="Regis Tanks in Hagga Basin" /><div className="sp-home-tankbar"><div><h2>Regis Tanks</h2><p>Six Tier 6 presets for Hagga Basin</p></div><span className="sp-badge warn">Experimental</span>{handle}</div></>
           : <><div className="sp-home-tilehead"><h2>{TITLES[id]}</h2>{handle}</div>{body[id]}</>}

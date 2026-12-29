@@ -7,8 +7,9 @@ import { HomeAttention, type AttentionItem } from "./HomeAttention";
 import { useHomeLive } from "./useHomeLive";
 import { nextRestart } from "./homeGlanceData";
 import { nextBackupAt, nextDailyAt } from "./homeTimelineData";
-import { Actions, CheckDraw, Empty, Facts, HoldButton, PageHead, RunButton, Segments, Setting, toast } from "../../spatial";
+import { Actions, CheckDraw, Dialog, Empty, Expand, Facts, HoldButton, MenuButton, openable, PageHead, RunButton, Segments, Setting, toast } from "../../spatial";
 import { LoadingStatus } from "../../spatial/LoadingStatus";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 import "./services.css";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
@@ -16,7 +17,7 @@ import { hasDefaultPage } from "../../skins/skinEngine";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
 import type { Tab } from "../../App";
-import { Activity, Box, ChevronRight, Copy, Database, Globe, HardDrive, History, House, LayoutGrid, ListChecks, Map as MapIcon, MessageCircle, Minus, Network, Package, Play, Plug, Power, RefreshCw, RotateCw, Satellite, Save, Server, Square, Stethoscope, Trash2, TriangleAlert, Waypoints, Wrench, X } from "lucide-react";
+import { Activity, Box, ChevronRight, Copy, Database, Globe, HardDrive, History, House, Info, LayoutGrid, ListChecks, Map as MapIcon, MessageCircle, Minus, Network, Package, Play, Plug, Power, RefreshCw, RotateCw, Satellite, Save, Server, Square, Stethoscope, Trash2, TriangleAlert, Waypoints, Wrench, X } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { serverApi, type DockerCleanupSchedule, type PerformanceSnapshot, type RestartHistoryPage, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
 import { ServerHostnameSetting, useServerHostname } from "./ServerHostnameSetting";
@@ -277,6 +278,8 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
   const [skin, layoutEditMode] = useSkinConfig();
   const plainLayout = hasDefaultPage(skin, "Home") && !layoutEditMode;
   const homeRoot = useRef<HTMLElement>(null);
+  const floating = useFloatingFrame();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // Inside another dashboard only the chosen widget is shown, so the rest is not loaded.
   const { data: live, loading: loadingTiles, checking, reload: reloadLive } = useHomeLive(() => !homeRoot.current?.closest(".skin-embedded-source"));
   const tiles = useTileOrder();
@@ -630,6 +633,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
   const [onlineText = "", capacity = ""] = populationSegment.match(/\d+/g) || [];
   const online = onlineText ? Number(onlineText) : live.players?.online ?? null;
   const running = !controlsState.stopped;
+  const sentence = homeSentence({ value: overall?.value, step: taskResult?.status === "running" ? formatResultMessage(taskResult.message || "") : "", online: !floating ? undefined : populationWarn ? null : online });
   const pendingLabel = loadingTiles ? "Loading Home Overview"
     : restartHistory === undefined ? "Loading Restart History"
       : checking ? "Checking Game Updates and Docker Storage" : "";
@@ -657,30 +661,38 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
     <LayoutZone page="Home" className="sp-home" ariaLabelledBy="home-status-heading">
       <LayoutWidget id="home.hero" widgetTitle="Battlegroup Status & Actions">
         <section ref={homeRoot} className="sp-home-hero" aria-labelledby="home-status-heading">
-          <div className="sp-home-headline"><div className="home-hero-identity">
+          <div className="sp-home-headline"><div className={floating ? undefined : "home-hero-identity"}>
             <h1 id="home-status-heading" className="sp-home-title" data-tone={stateTone}><span data-no-translate>{serverName}</span> <span>{homeHeadline(overall?.value)}</span></h1>
-            <div className="sp-home-meta">
+            {floating ? <p className="sp-home-sentence" aria-live="polite">{sentence}</p> : <div className="sp-home-meta">
               {identityLine && <span>{identityLine}</span>}
               {populationSegment && <span className={populationWarn ? "home-population-warn" : undefined}>{populationSegment}</span>}
               <StatusFreshness sampledAtMs={sampledAtMs} />
-            </div>
-          </div><div className="sp-actions sp-home-actions">
-            <button type="button" className="sp-btn sp-refresh" disabled={refreshDisabled} onClick={() => { reloadLive(); void refresh(undefined, { fresh: true }); }}>
+            </div>}
+          </div><div className={floating ? "sp-actions" : "sp-actions sp-home-actions"}>
+            {!floating && <button type="button" className="sp-btn sp-refresh" disabled={refreshDisabled} onClick={() => { reloadLive(); void refresh(undefined, { fresh: true }); }}>
               <RefreshCw size={16} aria-hidden="true" /><span className="sp-btn-text">{loading ? "Refreshing" : "Refresh Status"}</span>
-            </button>
-            {!controlsState.stopped && !startDisabled && <button type="button" className="sp-btn" onClick={() => runServerAction("start")}><Play size={16} aria-hidden="true" />Start Battlegroup</button>}
+            </button>}
+            {!floating && !controlsState.stopped && !startDisabled && <button type="button" className="sp-btn" onClick={() => runServerAction("start")}><Play size={16} aria-hidden="true" />Start Battlegroup</button>}
             {controlsState.stopped
               ? <button type="button" className="sp-btn primary" disabled={startDisabled} onClick={() => runServerAction("start")}><Play size={16} aria-hidden="true" />Start Battlegroup</button>
               : <button type="button" className="sp-btn primary" disabled={restartDisabled} onClick={(event) => runServerAction("restart", event.currentTarget)}><RotateCw size={16} aria-hidden="true" />Restart Battlegroup</button>}
-            {!controlsState.stopped && <HoldButton disabled={stopDisabled} title={online ? `Disconnects ${online} ${online === 1 ? "player" : "players"}` : undefined} onConfirm={() => { void runServerAction("stop"); }}>
+            {floating && <MenuButton items={[
+              { icon: RefreshCw, label: loading ? "Refreshing" : "Refresh Status", disabled: refreshDisabled, run: () => { reloadLive(); void refresh(undefined, { fresh: true }); } },
+              { icon: Info, label: "Server Details", note: "Address, region and last restart", run: () => setDetailsOpen(true) },
+              { icon: LayoutGrid, label: "Reset Widget Order", run: () => { const before = tiles.order; tiles.save(tiles.defaults); toast("Widget Order Reset", { undo: () => tiles.save(before) }); } },
+              ...(!controlsState.stopped && !startDisabled ? [{ icon: Play, label: "Start Battlegroup", run: () => { void runServerAction("start"); } }] : []),
+              ...(controlsState.stopped ? [] : ["-" as const, { icon: Square, label: "Stop Battlegroup", note: online ? `Disconnects ${online} ${online === 1 ? "player" : "players"}` : undefined, danger: true, hold: true, disabled: stopDisabled, run: () => { void runServerAction("stop"); } }])
+            ]} />}
+            {!floating && !controlsState.stopped && <HoldButton disabled={stopDisabled} title={online ? `Disconnects ${online} ${online === 1 ? "player" : "players"}` : undefined} onConfirm={() => { void runServerAction("stop"); }}>
               <Square size={16} aria-hidden="true" />Hold to Stop
             </HoldButton>}
           </div></div>
-          <p className="sp-home-sentence" aria-live="polite">{homeSentence({ value: overall?.value, step: taskResult?.status === "running" ? formatResultMessage(taskResult.message || "") : "" })}</p>
-          <div className="sp-home-facts"><Facts items={serverFacts()} /></div>
+          {!floating && <p className="sp-home-sentence" aria-live="polite">{sentence}</p>}
+          {!floating && <div className="sp-home-facts"><Facts items={serverFacts()} /></div>}
           {taskResult && taskResult.status !== "running" && <HomeTaskResultCard result={taskResult} />}
           {localError && <p className="sp-note bad" role="alert">{localError}</p>}
           {readinessWarning && <p className="sp-note">{readinessWarning}</p>}
+          {floating && isStatusSampleStale(sampledAtMs, now) && <StatusFreshness sampledAtMs={sampledAtMs} />}
           {pendingLabel && !localError && !readinessWarning && !actionRunning && <LoadingStatus label={pendingLabel} />}
           <PendingRefillNote />
           <HomeHorizon playersOnline={online} performance={performance} history={live.history || null} restarts={restartHistory?.rows || []} events={events} running={running} />
@@ -699,6 +711,11 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
       </LayoutWidget></>}
     </LayoutZone>
     {!plainLayout && <div className="sp-home-extra">{homeTiles(["readiness", "load", "tanks"])}</div>}
+    {detailsOpen && <Dialog title="Server Details" onClose={() => setDetailsOpen(false)}>
+      <p className="home-hero-identity">{[identityLine, populationSegment].filter(Boolean).join(" · ") || "Server details are still loading."}</p>
+      <Facts items={serverFacts()} />
+      <StatusFreshness sampledAtMs={sampledAtMs} />
+    </Dialog>}
   </>;
 
   function serverFacts(): [string, ReactNode][] {
@@ -712,7 +729,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
   function performanceDetail() { return <HomePerformance performance={performance} error={performanceError} />; }
   function homeTiles(hidden: Parameters<typeof HomeTiles>[0]["hidden"] = []) {
     return <>
-      {tiles.order.some((id, index) => id !== tiles.defaults[index]) && <div className="sp-flex"><button type="button" className="sp-btn sm" onClick={() => {
+      {!floating && tiles.order.some((id, index) => id !== tiles.defaults[index]) && <div className="sp-flex"><button type="button" className="sp-btn sm" onClick={() => {
         const before = tiles.order;
         tiles.save(tiles.defaults);
         toast("Widget Order Reset", { undo: () => tiles.save(before) });
@@ -730,14 +747,18 @@ export function homeHeadline(value: unknown) {
   const known: Record<string, string> = { Ready: "Is Ready", Starting: "Is Starting", Stopping: "Is Stopping", Restarting: "Is Restarting", Stopped: "Is Stopped", Warming: "Is Warming Up", "Getting Ready": "Is Getting Ready", "Needs Review": "Needs Review", Checking: "Is Being Checked", Unknown: "Has No Status Yet" };
   return Object.hasOwn(known, heading) ? known[heading] : `– ${heading}`;
 }
-function homeSentence({ value, step }: { value: unknown; step: string }) {
+function homeSentence({ value, step, online }: { value: unknown; step: string; /** Given in the floating frame, which has no separate line for it. */ online?: number | null }) {
   if (step) return step;
   const heading = homeOverallHeading(value);
   if (heading === "Stopped") return "Nobody can join until you start the Battlegroup.";
   if (/^(Starting|Restarting|Warming|Getting Ready)$/.test(heading)) return "Maps come back one after another. Players can join once they are ready.";
   if (heading === "Stopping") return "World state is saved before the maps close.";
   if (/^(Checking|Unknown)$/.test(heading)) return "Server details are still loading.";
-  return heading === "Ready" ? "" : "Something needs your attention. The list below says what.";
+  if (heading !== "Ready") return "Something needs your attention. The list below says what.";
+  if (online === undefined) return "";
+  if (online === null) return "Players can join.";
+  if (online === 0) return "Players can join. Nobody is in the desert right now.";
+  return online === 1 ? "Players can join. 1 is in the desert right now." : `Players can join. ${online} are in the desert right now.`;
 }
 
 export type HomeStateTone = "ok" | "motion" | "attention" | "failed" | "loading" | "nodata";
@@ -1022,6 +1043,7 @@ export function ServerPanel(props: {
   const serverTabs = usePageTabs("arrakis.serverControlTab", SERVER_CONTROL_TABS);
   const [skin] = useSkinConfig();
   // Keep the token widget available independently in custom layouts and the editor.
+  const floating = useFloatingFrame();
   const combineServerSettings = hasDefaultPage(skin, "Server Control") && !serverTabs.layoutEditMode;
   const shows = serverTabs.shows;
   const localIp = useLocalIp(serverMode === "local" && shows("server.privateNetwork"));
@@ -1590,12 +1612,13 @@ export function ServerPanel(props: {
   const columns = (left: ReactNode, right: ReactNode, a: string, b = "1fr") => plain ? <div className="sp-cols" style={{ "--sp-a": a, "--sp-b": b } as CSSProperties}>{left}{right}</div> : <>{left}{right}</>;
 
   return <>
-    <PageHead title="Server Control" intro={[saved("Title"), saved("Region"), saved("Mode")].filter((part) => !/^(unknown|unavailable)$/i.test(part)).join(" · ")}>
-      <Actions primary={!shows("server.lifecycle") && mainAction} secondary={
+    <PageHead title="Server Control" intro={floating ? "Run the Battlegroup, check how players reach it, and see what went wrong last time." : [saved("Title"), saved("Region"), saved("Mode")].filter((part) => !/^(unknown|unavailable)$/i.test(part)).join(" · ")}>
+      <Actions primary={(floating || !shows("server.lifecycle")) && mainAction} secondary={!floating &&
         <button type="button" className="sp-btn" title="Opens the setup to change values and redeploy" disabled={actionRunning || controlsBusy} onClick={() => props.onRedeploy()}>
           <Package size={16} aria-hidden="true" />Redeploy Services
         </button>
       } more={[
+        floating && { icon: Package, label: "Redeploy Services", note: "Opens the setup to change values and redeploy", disabled: actionRunning || controlsBusy, run: props.onRedeploy },
         !(shows("server.doctor") && props.doctor.split(/\r?\n/).some((line) => /^WARN\s+/i.test(line.trim()) && isPublicIpBindIssue(line))) &&
           { icon: Wrench, label: "Fix Binding", note: "Host network setting for public servers", disabled: actionRunning || controlsBusy || networkBindResult?.status === "running", run: () => { void fixNetworkBinding(); } },
         { icon: Copy, label: "Copy Battlegroup ID", note: saved("Battlegroup"), disabled: /^(unknown|unavailable)$/i.test(saved("Battlegroup")), run: () => { void copyText(saved("Battlegroup")).then(() => toast("Battlegroup ID Copied"), () => toast("Copy Failed", { tone: "danger" })); } }
@@ -1612,7 +1635,7 @@ export function ServerPanel(props: {
             </>}
             <div className="sp-push sp-flex">
               {!serverState.stopped && !serverState.running && !actionRunning && !serverState.starting && <button type="button" className="sp-btn" disabled={controlsBusy} onClick={() => runServerAction("start")}><Play size={16} aria-hidden="true" />Start Battlegroup</button>}
-              {mainAction}
+              {floating ? <span className="sp-server-embedded">{mainAction}</span> : mainAction}
               {canStop && <HoldButton disabled={controlsBusy || runningAction === "stop"} onConfirm={() => { void runServerAction("stop"); }}><Square size={16} aria-hidden="true" />Hold to Stop</HoldButton>}
             </div></div>
           {!waitingForStatus && <ServiceChain items={summary.health} details={details} disabled={actionRunning || controlsBusy} onRestart={(value, trigger) => { void restartSelectedService(value, trigger); }} />}
@@ -1665,14 +1688,35 @@ function ServiceUnits({ part, disabled, onRestart }: { part: string; disabled: b
   })}</ul>;
 }
 
+/** The parts of the Battlegroup in the order they start. Each names its services with their restart and opens into its live readings. */
+function LinkedServices({ items, details, disabled, onRestart }: { items: HomeHealthRow[]; details: Record<string, HomeDetailGroup[]>; disabled: boolean; onRestart: (service: string, trigger: HTMLButtonElement) => void }) {
+  const [open, setOpen] = useState<{ id: string; origin: HTMLElement } | null>(null);
+  const shown = items.find((item) => item.id === open?.id);
+  const head = (item: HomeHealthRow) => {
+    const Icon = CHAIN_ICONS[item.id] || Database;
+    return <div className="sp-chain-head"><span className="sp-chain-mark"><Icon size={20} aria-hidden="true" /></span><div><h3>{item.label}</h3>
+      <small>{!/^OK$/i.test(item.value) && <span>{formatDisplayValue(item.value)}</span>}{item.detail && <span>{item.detail} {/^OK$/i.test(item.value) && "ready"}</span>}</small></div></div>;
+  };
+  return <div className="sp-chain">
+    {items.map((item) => <div className={`sp-chain-link ${normalizeStatus(item.status)}`} key={item.id}>
+      <article className="sp-card" {...openable((origin) => setOpen({ id: item.id, origin }), `${item.label} details`)}>{head(item)}<ServiceUnits part={item.id} disabled={disabled} onRestart={onRestart} /></article>
+    </div>)}
+    {open && shown && <Expand origin={open.origin} label={shown.label} className={`sp-chain-view ${normalizeStatus(shown.status)}`} header={head(shown)} width={680} height={560} onClose={() => setOpen(null)}>
+      {details[shown.id]?.length ? <HomeDetailList groups={details[shown.id]} /> : <p className="muted">Readiness has not been checked yet.</p>}
+    </Expand>}
+  </div>;
+}
+
 /** One line per part. Its name opens and closes the details, so the control never moves. */
 function ServiceChain({ items, details, disabled, onRestart }: {
   items: HomeHealthRow[];
   details: Record<string, HomeDetailGroup[]>;
   disabled: boolean;
-  onRestart: (service: string, trigger: HTMLButtonElement) => void;
+  onRestart: (service: string, trigger: HTMLButtonElement | null) => void;
 }) {
+  const floating = useFloatingFrame();
   const [open, setOpen] = useState<readonly string[]>([]);
+  if (floating) return <LinkedServices items={items} details={details} disabled={disabled} onRestart={onRestart} />;
   return <div className="sp-card flush sp-services">
     {items.map((item) => {
       const Icon = CHAIN_ICONS[item.id] || Database;
@@ -1697,6 +1741,7 @@ function ServiceChain({ items, details, disabled, onRestart }: {
 }
 
 export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
+  const floating = useFloatingFrame();
   const [history, setHistory] = useState<RestartHistoryPage | null>(null);
   const [filter, setFilter] = useState<"all" | RestartHistoryRow["scope"]>("all");
   const [page, setPage] = useState(1);
@@ -1741,16 +1786,19 @@ export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
   const busy = loading || clearing;
 
   const cols = { "--sp-cols": "minmax(0,1.3fr) minmax(0,1.8fr) 170px 100px 100px" } as CSSProperties;
-  return <section className="sp-stack sp-history" aria-label="Restart History">
+  return <section className={floating ? "sp-stack" : "sp-stack sp-history"} aria-label="Restart History">
     <div className="sp-flex between"><Segments items={[{ id: "all", label: "All" }, { id: "battlegroup", label: "Battlegroup" }, { id: "map", label: "Maps" }, { id: "service", label: "Services" }]} value={filter} onChange={(next) => { setFilter(next); setPage(1); setNotice(""); }} label="Restart Type" />
-      <div className="sp-flex sp-history-actions">
+      {floating ? <MenuButton label="History Actions" disabled={clearing} items={[
+        { icon: RefreshCw, label: "Refresh", disabled: busy, run: () => { setNotice(""); setRefresh((value) => value + 1); } },
+        ...(history?.canClear ? ["-" as const, { icon: Trash2, label: "Clear History", note: "Permanently deletes all restart records", danger: true, hold: true, disabled: busy, run: () => { void clearHistory(); } }] : [])
+      ]} /> : <div className="sp-flex sp-history-actions">
         <button type="button" className="sp-btn" disabled={busy} onClick={() => { setNotice(""); setRefresh((value) => value + 1); }}>
           <RefreshCw size={16} aria-hidden="true" />Refresh
         </button>
         {history?.canClear && <HoldButton disabled={busy} title="Permanently deletes all restart records" onConfirm={() => { void clearHistory(); }}>
           <Trash2 size={16} aria-hidden="true" />Hold to Clear History
         </HoldButton>}
-      </div></div>
+      </div>}</div>
     {error && <p role="alert" className="sp-note bad">{error}</p>}
     {notice && <p role="status" className="sp-note ok">{notice}</p>}
     <div className="sp-card flush">{loading && !rows.length ? <LoadingStatus className="sp-server-pad" label="Loading Restart History" />
@@ -1758,9 +1806,9 @@ export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
       : <div className="sp-rows" role="table" aria-label="Restart History"><div className="sp-rows-head" role="row" style={cols}><span role="columnheader">Target</span><span role="columnheader">Reason</span><span role="columnheader">When</span><span role="columnheader">Duration</span><span role="columnheader" className="right">Result</span></div>
         {rows.map((row) => { const Icon = row.scope === "battlegroup" ? Server : row.scope === "map" ? MapIcon : Box; return <div className="sp-row" role="row" style={cols} key={row.id}>
           <div className="sp-cell" role="cell"><span className={`sp-server-kind ${row.scope}`} title={titleCase(row.scope)}><Icon size={17} aria-hidden="true" /></span><div><strong>{row.target}</strong><small>{row.partitionId && <><span>Partition {row.partitionId}</span> · </>}<span>{row.source}</span></small></div></div>
-          <span role="cell"><small>Reason</small>{row.reason}</span>
-          <span role="cell" className="muted sp-num" title={formatRestartTime(row.finishedAt)}><small>When</small>{Number.isFinite(Date.parse(row.finishedAt)) ? new Date(row.finishedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "Unknown"}</span>
-          <span role="cell" className="sp-num"><small>Duration</small>{formatRestartDuration(row.durationSeconds)}</span>
+          <span role="cell" className={floating ? "hide-s" : undefined}>{!floating && <small>Reason</small>}{row.reason}</span>
+          <span role="cell" className={`muted sp-num ${floating ? "hide-s" : ""}`} title={formatRestartTime(row.finishedAt)}>{!floating && <small>When</small>}{Number.isFinite(Date.parse(row.finishedAt)) ? new Date(row.finishedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "Unknown"}</span>
+          <span role="cell" className={`sp-num ${floating ? "hide-s" : ""}`}>{!floating && <small>Duration</small>}{formatRestartDuration(row.durationSeconds)}</span>
           <span role="cell" className="right"><span className={`sp-badge ${row.result === "Succeeded" ? "ok" : "bad"}`}>{row.result === "Succeeded" ? "Completed" : row.result}</span></span></div>; })}</div>}</div>
     {history && history.total > history.pageSize && <div className="sp-flex between"><span className="muted sp-num">Showing {(currentPage - 1) * history.pageSize + 1}–{(currentPage - 1) * history.pageSize + rows.length} of {history.total.toLocaleString()}</span>
       <div className="sp-flex"><button type="button" className="sp-btn sm" disabled={busy || currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button><span className="muted">Page {currentPage} of {totalPages}</span><button type="button" className="sp-btn sm" disabled={busy || currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>Next</button></div></div>}

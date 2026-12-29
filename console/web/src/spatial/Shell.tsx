@@ -4,7 +4,6 @@ import { useMedia } from "./behaviors";
 import { SearchExpand, Segments, type SegmentItem } from "./controls";
 import { useGlide } from "./glide";
 import "./workspace.css";
-import "../skins/floatingFrame.css";
 import { DetailPage, Dialog, MenuButton, type MenuItem } from "./overlays";
 
 export type ShellPage = { id: string; label: string; icon: ReactNode; onOpen: () => void };
@@ -88,9 +87,10 @@ export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenU
     { label: "Join Discord", icon: MessageCircle, href: links.discord }, { label: "Report Issues", icon: Bug, href: links.discord }, { label: "Help Keep Dune Docker Running", icon: Coffee, href: links.support }, "-",
     !directory && { label: "Sign Out", icon: LogOut, run: onSignOut }
   ]} />;
-  const pageTabs = known && pageItems.length > (floating ? 0 : 1) && <Segments key={space.id} className="sp-page-tabs" label="Pages" items={pageItems}
+  const pageTabs = known && pageItems.length > (floating ? 0 : 1) && <Segments key={space.id} className={floating ? undefined : "sp-page-tabs"} label="Pages" items={pageItems}
     value={activePage} panelId="sp-active-page" onChange={(id) => space.pages.find((page) => page.id === id)?.onOpen()} />;
   return <>
+    {floating && <div className="sp-sky" aria-hidden="true"><i /></div>}
     <div className={directory ? "sp-shell sp-directory" : "sp-shell"}>
       <aside className="sp-rail">
         <button type="button" className="sp-brand" title={brandTitle} aria-label="Open Home" onClick={onHome}><img src="/dune-docker-logo.png" alt="" />{directory && <span>{brandTitle}</span>}</button>
@@ -127,10 +127,10 @@ export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenU
         </header>
         {!singleRow && community}
         {!floating && pageTabs}
-        <div className="sp-sky" key={`sky-${space?.id}`} data-section={space?.id} aria-hidden="true" />
+        {!floating && <div className="sp-sky" key={`sky-${space?.id}`} data-section={space?.id} aria-hidden="true" />}
         <main className="sp-page" id="sp-active-page"><DetailPage>{children}</DetailPage></main>
         {footer}
-        {!directory && <div className="sp-compact-version">{versionBadge}</div>}
+        {!directory && !floating && <div className="sp-compact-version">{versionBadge}</div>}
       </div>
     </div>
     {palette && <Palette pages={pages} onClose={() => setPalette(false)} />}

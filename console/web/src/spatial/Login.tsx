@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Clock, Eye, EyeOff, Info, TriangleAlert } from "lucide-react";
 import { NamedInput } from "../components/common/accessibility";
 import { animate } from "./behaviors";
+import { useFloatingFrame } from "../skins/frame";
 import { CheckDraw } from "./CheckDraw";
 
 const SHAKE = [0, -9, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` }));
@@ -11,9 +12,10 @@ const SHAKE = [0, -9, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)`
  * Sign-in screen. The same card stays while the Console loads after a successful
  * sign-in (opening), so the way in reads as one movement.
  */
-export function LoginScreen({ onSignIn, checking = false, opening = false, welcome = false, expired = false, error = "", version = "" }: {
-  onSignIn: (password: string) => Promise<void>; /** The server has not said yet whether a session exists. */ checking?: boolean; opening?: boolean; welcome?: boolean; expired?: boolean; error?: string; version?: string;
+export function LoginScreen({ onSignIn, checking = false, opening = false, welcome = false, expired = false, error = "", version = "", docsUrl, helpUrl }: {
+  onSignIn: (password: string) => Promise<void>; /** The server has not said yet whether a session exists. */ checking?: boolean; opening?: boolean; welcome?: boolean; expired?: boolean; error?: string; version?: string; /** Links in the footer of the floating frame. */ docsUrl?: string; helpUrl?: string;
 }) {
+  const floating = useFloatingFrame();
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,15 +46,15 @@ export function LoginScreen({ onSignIn, checking = false, opening = false, welco
     try { await onSignIn(password); } finally { if (mounted.current) setBusy(false); }
   }
 
-  return <main className="login-screen sp-login">
-    <div className="sp-login-art" aria-hidden="true" />
+  return <main className={`login-screen sp-login ${floating && password && !opening ? "typing" : ""}`}>
+    <div className="sp-login-art" aria-hidden="true">{floating && <i />}</div>
     {checking ? <div className="sp-login-stage"><LoadingStatus label="Checking Your Session" /></div> : <div className="sp-login-stage">
       <form ref={card} className="login-panel sp-login-card" onSubmit={(event) => void submit(event)}>
-        <div className="sp-login-crest">
+        {floating ? <img src="/dune-docker-logo.png" alt="Dune Docker Console logo" /> : <div className="sp-login-crest">
           <span aria-hidden="true" />
           <img src="/dune-docker-logo.png" alt="Dune Docker Console logo" />
           <span aria-hidden="true" />
-        </div>
+        </div>}
         <div><h1>Dune Docker Console</h1><p>Beyond the Dunes, Every Choice Shapes the Future</p></div>
         {opening ? <div className="sp-login-opening" role="status">{welcome ? <><CheckDraw big /><strong>Welcome Back</strong></> : <span className="sp-spinner" aria-hidden="true" />}<span className="loading-dots">Loading Console</span></div> : <>
           {problem && !busy ? <div className="sp-note bad" role="alert"><TriangleAlert size={18} aria-hidden="true" /><span>{problem}</span></div>
@@ -63,10 +65,14 @@ export function LoginScreen({ onSignIn, checking = false, opening = false, welco
               onChange={(event) => { setPassword(event.target.value); setMissing(false); }} onKeyUp={(event) => setCapsLock(Boolean(event.getModifierState?.("CapsLock")))} />
             <button type="button" className="sp-btn ghost square sm" aria-label={shown ? "Hide Password" : "Show Password"} aria-pressed={shown} onClick={() => { setShown((current) => !current); input.current?.focus(); }}>{shown ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}</button>
           </div>
-          <button type="submit" className="sp-btn primary block" disabled={busy}>{busy ? <><span className="sp-spinner" aria-hidden="true" /><span className="loading-dots">Signing In</span></> : <><span>Sign In</span><ArrowRight size={18} aria-hidden="true" /></>}</button>
+          <button type="submit" className="sp-btn primary block" disabled={busy}>{busy ? <><span className="sp-spinner" aria-hidden="true" /><span className="loading-dots">Signing In</span></> : <><span>Sign In</span>{!floating && <ArrowRight size={18} aria-hidden="true" />}</>}</button>
         </>}
       </form>
     </div>}
-    {!checking && version && <footer className="sp-login-foot">{version}</footer>}
+    {!checking && (floating || version) && <footer className="sp-login-foot">{floating ? <>
+      {version && <span>{version}</span>}
+      {docsUrl && <a href={docsUrl} target="_blank" rel="noreferrer">Documentation</a>}
+      {helpUrl && <a href={helpUrl} target="_blank" rel="noreferrer">Get Help</a>}
+    </> : version}</footer>}
   </main>;
 }
