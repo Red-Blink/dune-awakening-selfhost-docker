@@ -9,6 +9,7 @@ import { browserTimeZone } from "../../lib/logTime";
 import { Actions, Empty, PageHead, SearchExpand, Segments, toast, useContextMenu } from "../../spatial";
 import { emptyLogBuffer, readLogBuffer, type LogLevel, type LogLine } from "./logParser";
 import { logService, runningContainers, sortLogServices, type LogSietchRow } from "./logServices";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 
 const LOCAL_TIME_STORAGE_KEY = "dune.logs.showLocalTime";
@@ -40,6 +41,7 @@ function savedLocalTimePreference() {
 }
 
 export function LogsPanel({ selectedService, setSelectedService, text, setText, onError }: { selectedService: string; setSelectedService: (service: string) => void; text: string; setText: Dispatch<SetStateAction<string>>; onError: (text: string) => void }) {
+  const floating = useFloatingFrame();
   const [services, setServices] = useState<string[]>([]);
   const [sietchRows, setSietchRows] = useState<LogSietchRow[]>([]);
   const [running, setRunning] = useState<Set<string> | null>(null);
@@ -162,18 +164,20 @@ export function LogsPanel({ selectedService, setSelectedService, text, setText, 
   return (
     <section className="sp-stack sp-logs">
       <PageHead title="Logs" intro="Watch what every map and service is writing right now.">
-        <div className="sp-flex sp-push">
+        <div className="sp-flex sp-push" style={floating ? { display: "contents" } : undefined}>
         <Actions
           primary={<a className="sp-btn primary" href={logsApi.downloadUrl(selectedService)}><Download size={16} aria-hidden="true" />Download Log</a>}
           more={[
             { label: "Refresh Logs", icon: RefreshCw, run: () => { streamed.current = false; if (live) setConnection((count) => count + 1); void loadSelectedLogs(selectedService); } },
+            floating && { label: "Local Time", note: `${localTimeZone}. Downloads stay in UTC.`, icon: Clock3, checked: showLocalTime, run: () => updateLocalTimePreference(!showLocalTime) },
             { label: "Copy Visible Lines", icon: Copy, disabled: !shown.length, run: () => copy(shown.map((line) => line.raw).join("\n"), "Lines Copied") },
             { label: "Filter Services", icon: Search, checked: filterOpen, run: () => { setFilterOpen(!filterOpen); setServiceFilter(""); } },
+            ...(floating ? ["-" as const, { label: "Clear View", note: "The log file is not touched", icon: Trash2, run: () => setText("") }] : [])
           ]}
         />
-        <button type="button" className="sp-btn" role="switch" aria-checked={showLocalTime} title={localTimeZone} onClick={() => updateLocalTimePreference(!showLocalTime)}>
+        {!floating && <button type="button" className="sp-btn" role="switch" aria-checked={showLocalTime} title={localTimeZone} onClick={() => updateLocalTimePreference(!showLocalTime)}>
           <Clock3 size={16} aria-hidden="true" /> Local Time
-        </button>
+        </button>}
         </div>
       </PageHead>
       <div className="sp-logs-layout">
@@ -201,7 +205,7 @@ export function LogsPanel({ selectedService, setSelectedService, text, setText, 
               <Segments label="Log Level" value={level} onChange={(next) => { setLevel(next); setMatch(null); }} items={[{ id: "all", label: "All" }, { id: "info", label: "Info" }, { id: "warning", label: "Warnings", count: counts.warning }, { id: "error", label: "Errors", count: counts.error }]} />
               <SearchExpand label="Search Log" width={230} value={filter} onChange={(value) => { setFilter(value); setMatch(null); }} onKeyDown={(event) => { if (event.key === "Enter" && filter) { event.preventDefault(); setMatch(viewer.current?.find(event.shiftKey ? -1 : 1) || null); } }} />
               <button type="button" className="sp-btn square" aria-label={live ? "Pause Live Log" : "Resume Live Log"} title={live ? "Pause Live Log" : "Resume Live Log"} onClick={() => setLive(!live)}>{live ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}</button>
-              <button type="button" className="sp-btn" title="The log file is not touched" onClick={() => setText("")}><Trash2 size={16} aria-hidden="true" /> Clear</button>
+              {!floating && <button type="button" className="sp-btn" title="The log file is not touched" onClick={() => setText("")}><Trash2 size={16} aria-hidden="true" /> Clear</button>}
             </div>
           </header>
           {filter && <p className="sp-logs-hits" role="status">{match?.total ? <span>Match {match.index} of {match.total}</span> : <span>{shown.length} {shown.length === 1 ? "line" : "lines"}</span>}<span>Enter jumps to the next match</span></p>}

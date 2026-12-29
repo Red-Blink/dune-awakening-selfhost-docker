@@ -4,6 +4,7 @@ import { Box, Building2, Car, ChevronDown, Clock, Layers, List, Maximize2, Minus
 import { Actions, Dialog, MenuButton, PageHead, SearchExpand, Segments } from "../../spatial";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
 import { LoadingStatus } from "../../spatial/LoadingStatus";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 import { liveMapApi, type LiveMapConfig, type LiveMapMarker, type LiveMapPartition, type LiveMapPoiYield } from "../../api/liveMap";
 import { useActiveShipwrecks } from "./useActiveShipwrecks";
@@ -65,6 +66,11 @@ function titleTerrainReason(reason: string): string {
 
 // Lazily loaded so a Hagga Basin user never downloads the WebGL renderer or the
 // asset-URL table that comes with it.
+/** One group of map controls. In the floating frame each has its own panel. */
+function LivePicker({ floating, children }: { floating: boolean; children: React.ReactNode }) {
+  return floating ? <div className="sp-live-float">{children}</div> : <>{children}</>;
+}
+
 function TerrainLoadFailure({ onUnavailable }: DeepDesertTerrainProps) {
   useEffect(() => onUnavailable("terrain renderer unavailable"), [onUnavailable]);
   return <></>;
@@ -144,6 +150,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const [mapKey, setMapKey] = useState("HaggaBasin");
   // On smaller screens the map centre can start below the fold. Move the
   // same status into the introduction so the first paint is informative.
+  const floating = useFloatingFrame();
   const progressInHeader = useMedia("(max-width: 1100px), (max-height: 740px)");
   const [mapConfig, setMapConfig] = useState<LiveMapConfig | null>(null);
   const [maps, setMaps] = useState<Record<string, LiveMapConfig>>({});
@@ -1084,6 +1091,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     <PageHead title="Live Map" intro={progressInHeader && mapStatus ? mapStatus : "Drag to move, scroll to zoom. Right-click any place for more."}>
       <Actions more={[
         { label: refreshing && activeMap && !progress ? "Refreshing…" : "Refresh", icon: RefreshCw, disabled: loading || refreshing, run: refreshMap },
+        floating && { label: "Fit Map", icon: Maximize2, run: fitLiveMapView },
         can3D && { label: is3D ? "Back to Top-Down" : "Tilt the Map", icon: Box, run: () => { if (is3D) { setTilt(0); setYaw(0); } else setTilt(MAX_TILT / 2); } },
         { label: "Markers in View", icon: List, disabled: !displayRows.length, run: () => setListOpen(true) },
         { label: "Default Layers", icon: Settings, title: "Which layers start switched on", run: () => { setPresetSaved(false); setLayerSettingsOpen(true); } }
@@ -1282,10 +1290,10 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
 
       <div className="sp-live-controls">
         <div className="sp-live-top">
-          <div className="sp-live-float sp-live-pickers">
-            {mapOptions.length > 0 && <Segments label="Map" value={mapKey} onChange={chooseMap} items={mapOptions.map((option) => ({ id: option.key, label: option.label }))} />}
-            {partitionOptions.length > 0 && <MenuButton text={currentPartition ? partitionLabel(currentPartition) : "No Partition"} label="Partition" items={partitionOptions.map((row) => ({ label: partitionLabel(row), note: `Partition ${row.partition_id}, ${row.marker_count} markers`, checked: String(row.partition_id) === partitionId, run: () => setPartitionId(String(row.partition_id)) }))} />}
-            <SearchExpand label="Find on Map" width={250} value={markerSearch} onChange={setMarkerSearch} />
+          <div className={floating ? "sp-live-row" : "sp-live-float sp-live-pickers"}>
+            {mapOptions.length > 0 && <LivePicker floating={floating}><Segments label="Map" value={mapKey} onChange={chooseMap} items={mapOptions.map((option) => ({ id: option.key, label: option.label }))} /></LivePicker>}
+            {partitionOptions.length > 0 && <LivePicker floating={floating}><MenuButton text={currentPartition ? partitionLabel(currentPartition) : "No Partition"} label="Partition" items={partitionOptions.map((row) => ({ label: partitionLabel(row), note: `Partition ${row.partition_id}, ${row.marker_count} markers`, checked: String(row.partition_id) === partitionId, run: () => setPartitionId(String(row.partition_id)) }))} /></LivePicker>}
+            <LivePicker floating={floating}><SearchExpand label="Find on Map" width={250} value={markerSearch} onChange={setMarkerSearch} /></LivePicker>
           </div>
           {partitionIsOffline && <div className="sp-live-float sp-live-offline live-map-partition-offline-note" role="status">
             <strong>Saved Map Data</strong>
@@ -1504,9 +1512,9 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
           </div>
         </aside>
       </div>
-      <div className="sp-live-float sp-live-footer">
-        <div className="sp-live-note sp-num"><Clock size={15} aria-hidden="true" /><span>{coriolisNextCycleAt ? `Coriolis storm in ${stormCountdown(coriolisNextCycleAt, now)}` : activePartition ? `Partition ${partitionRuntimeStatus}` : "No Partition Selected"}</span></div>
-        <div className="sp-live-zoom"><button type="button" className="sp-btn ghost square sm" aria-label="Zoom In" onClick={() => setZoomAround(zoom * 1.18)}><Plus size={16} aria-hidden="true" /></button><button type="button" className="sp-btn ghost square sm" aria-label="Zoom Out" onClick={() => setZoomAround(zoom * 0.84)}><Minus size={16} aria-hidden="true" /></button><button type="button" className="sp-btn ghost sm" aria-label="Fit Map" onClick={fitLiveMapView}><Maximize2 size={16} aria-hidden="true" />Fit Map</button></div>
+      <div className={floating ? "sp-live-row" : "sp-live-float sp-live-footer"}>
+        <div className={`sp-live-note sp-num ${floating ? "sp-live-float" : ""}`}><Clock size={15} aria-hidden="true" /><span>{coriolisNextCycleAt ? `Coriolis storm in ${stormCountdown(coriolisNextCycleAt, now)}` : activePartition ? `Partition ${partitionRuntimeStatus}` : "No Partition Selected"}</span></div>
+        <div className={floating ? "sp-live-float sp-live-zoom" : "sp-live-zoom"}><button type="button" className="sp-btn ghost square sm" aria-label="Zoom In" onClick={() => setZoomAround(zoom * 1.18)}><Plus size={16} aria-hidden="true" /></button><button type="button" className="sp-btn ghost square sm" aria-label="Zoom Out" onClick={() => setZoomAround(zoom * 0.84)}><Minus size={16} aria-hidden="true" /></button><button type="button" className={floating ? "sp-btn ghost square sm" : "sp-btn ghost sm"} aria-label="Fit Map" onClick={fitLiveMapView}><Maximize2 size={16} aria-hidden="true" />{!floating && "Fit Map"}</button></div>
       </div>
       {teleportResult && <div className="sp-live-task"><HomeTaskResultCard result={teleportResult} /></div>}
     </section>

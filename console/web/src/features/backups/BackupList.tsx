@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Archive, Database, Download, History, Lock, Trash2 } from "lucide-react";
-import { Empty, Expand, RowActions, openable, Skeleton, useContextMenu, type MenuItem } from "../../spatial";
+import { Empty, Expand, MenuButton, RowActions, openable, Skeleton, useContextMenu, type MenuItem } from "../../spatial";
+import { useFloatingFrame } from "../../skins/frame";
 import { backupWeek, momentLabel, type BackupEntry } from "./backupDays";
 
 /** The archives of one kind. Rows open into their own detail view, where a restore is reviewed first. */
@@ -15,6 +16,7 @@ export function BackupList({ kind, entries, loading, busy, week = false, everyth
   onOpen?: (entry: BackupEntry) => void; onClose?: () => void;
   children: (entry: BackupEntry, close: () => void) => ReactNode;
 }) {
+  const floating = useFloatingFrame();
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState<{ name: string; origin: HTMLElement } | null>(null);
   const menu = useContextMenu();
@@ -50,11 +52,11 @@ export function BackupList({ kind, entries, loading, busy, week = false, everyth
   const list = <div className="sp-card flush sp-backups-list">{!entries.length && loading ? <Skeleton kinds={["rows"]} label="Loading Backups" />
       : !shown.length ? <Empty icon={Archive} title={entries.length ? "No Backups Here" : "No Backups Yet"}>{entries.length ? "Pick another day, or create a backup now." : system ? "Create a system backup to protect settings and credentials too." : "No database backups have been created yet."}</Empty>
       : <div className={`sp-rows sp-backups-rows ${selecting ? "selecting" : ""}`}>
-        <div className="sp-rows-head">{selecting && <label className="sp-backups-check"><input type="checkbox" aria-label={system ? "Select all system backups" : "Select all backups"} disabled={busy} checked={names.length > 0 && names.every((name) => selected.has(name))} onChange={(event) => onSelectAll(event.target.checked ? names : [])} /><span>Select All</span></label>}<span>Created</span><span>File</span><span>Size</span><span /></div>
+        <div className="sp-rows-head">{selecting && <label className="sp-backups-check"><input type="checkbox" aria-label={system ? "Select all system backups" : "Select all backups"} disabled={busy} checked={names.length > 0 && names.every((name) => selected.has(name))} onChange={(event) => onSelectAll(event.target.checked ? names : [])} />{!floating && <span>Select All</span>}</label>}<span>Created</span><span>File</span><span>Size</span><span /></div>
         {shown.map((entry) => <div className="sp-row" data-name={entry.name} key={entry.name} {...openable((origin) => show(entry, origin), label(entry))} onContextMenu={(event) => menu.open(items(entry))(event)}>
           {selecting && <label className="sp-backups-check"><input type="checkbox" aria-label={`Select ${system ? "system " : ""}backup ${entry.name}`} disabled={busy} checked={selected.has(entry.name)} onChange={(event) => onSelect(entry.name, event.target.checked)} /></label>}
-          {head(entry)}<span className="sp-mono sp-backups-file" data-no-translate title={entry.name}>{entry.name}</span><span className="sp-num sp-backups-size" data-no-translate>{entry.size}</span>
-          <span className="right"><RowActions label={`Actions for ${entry.name}`} items={items(entry)} /></span>
+          {head(entry)}<span className={`sp-mono sp-backups-file ${floating ? "hide-s" : ""}`} data-no-translate title={entry.name}>{entry.name}</span><span className={floating ? "sp-num hide-s" : "sp-num sp-backups-size"} data-no-translate>{entry.size}</span>
+          <span className="right">{floating ? <MenuButton className="ghost sm" label={`Actions for ${entry.name}`} items={items(entry)} /> : <RowActions label={`Actions for ${entry.name}`} items={items(entry)} />}</span>
         </div>)}
       </div>}</div>;
   return <>

@@ -1,9 +1,10 @@
 // Pointer-driven movement for skins that ask for it: the sky shifts slightly behind the panels,
 // cards lean with pointer speed and dialogs grow from the last pressed point.
-import { prefersReducedMotion } from "../spatial/behaviors";
+import { animate, prefersReducedMotion } from "../spatial/behaviors";
 
-const LEANING_CARDS = ".sp-maps-card, .sp-vehicles-card, .sp-addon, .sp-feat, .sp-ex-deal";
-const LEAN_LIMIT = 6;
+const LEANING_CARDS = ".sp-maps-card, .sp-vehicles-card, .sp-addon, .sp-feat, .sp-ex-deal, .sp-home-tile.tanks";
+const LEAN_LIMIT = 8;
+const SQUASH = [{ scale: "1 1" }, { scale: "1.3 .72", offset: .35 }, { scale: ".82 1.12", offset: .7 }, { scale: "1 1" }];
 
 type Lean = { x: number; y: number; vx: number; vy: number; tx: number; ty: number };
 const clamp = (value: number) => Math.max(-LEAN_LIMIT, Math.min(LEAN_LIMIT, value));
@@ -35,7 +36,7 @@ export function startLivelyMotion(): () => void {
   function moveSky() {
     sky = 0;
     // Set on the picture itself: on the root it would restyle the whole page with every move.
-    const picture = document.querySelector<HTMLElement>(".sp-shell .sp-sky, .sp-login-art");
+    const picture = document.querySelector<HTMLElement>(".sp-sky i, .sp-login-art i");
     picture?.style.setProperty("--sp-px", (last.x / window.innerWidth * 2 - 1).toFixed(3));
     picture?.style.setProperty("--sp-py", (last.y / window.innerHeight * 2 - 1).toFixed(3));
   }
@@ -69,17 +70,23 @@ export function startLivelyMotion(): () => void {
   window.addEventListener("pointermove", onMove, { passive: true });
   window.addEventListener("pointerdown", onPress, true);
   window.addEventListener("keydown", onKey, true);
+  const onClick = (event: MouseEvent) => {
+    const toggle = event.target instanceof Element ? event.target.closest(".setting-switch, .switch-checkbox, .switch-toggle") : null;
+    if (toggle && !toggle.matches(":disabled")) animate(toggle.querySelector(".setting-switch-thumb, .switch-state"), SQUASH, { duration: 360, easing: "ease-out" });
+  };
+  document.addEventListener("click", onClick, true);
   return () => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerdown", onPress, true);
     window.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("click", onClick, true);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(sky);
     leaning.forEach((_, element) => element.style.removeProperty("transform"));
     leaning.clear();
     root.style.removeProperty("--sp-origin-x");
     root.style.removeProperty("--sp-origin-y");
-    document.querySelectorAll<HTMLElement>(".sp-sky, .sp-login-art").forEach((picture) => {
+    document.querySelectorAll<HTMLElement>(".sp-sky i, .sp-login-art i").forEach((picture) => {
       picture.style.removeProperty("--sp-px");
       picture.style.removeProperty("--sp-py");
     });

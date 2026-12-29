@@ -1,5 +1,5 @@
 import { errorText } from "../../lib/display";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { EyeOff, History, Package, RefreshCw, Settings, ShoppingCart, Store, Zap } from "lucide-react";
 import { exchangeApi } from "../../api/exchange";
 import { marketBotApi, type MarketBotStatus } from "../../api/marketBot";
@@ -15,6 +15,7 @@ import { formatCount } from "./format";
 import { confirmBuybackRun, confirmSeedRun, executeBuybackRun, executeSeedRun } from "./marketBotRuns";
 import type { MarketJump, MarketPin, TabMenu } from "./MarketTableParts";
 import { Actions, MenuButton, PageHead, PulseButton, toast, type MenuItem } from "../../spatial";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 
 type ExchangePanelProps = {
@@ -99,6 +100,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   const canReseed = canManageBot && Boolean(botStatus?.seed.exchangeId);
   const menus = { board: useRef<MenuItem[]>([]), items: useRef<MenuItem[]>([]), sales: useRef<MenuItem[]>([]) };
   const tabMenu = tabs.shows("exchange.board") ? menus.board : tabs.shows("exchange.botItems") ? menus.items : tabs.shows("exchange.transactions") ? menus.sales : null;
+  const floating = useFloatingFrame();
   const commands: (MenuItem | false | null)[] = [
     botStatus && { label: "Seller Filters", icon: EyeOff, run: () => setConfigOpen(true) },
     canManageBot && { label: busy === "buyback" ? "Buyback Running…" : "Run Buyback Now", icon: ShoppingCart, disabled: Boolean(busy) || !botStatus?.buyback.exchangeId, run: () => void runBot("buyback") }
@@ -112,7 +114,10 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   return (
     <section className="sp-stack market-board sp-ex">
       <PageHead title="Exchange" intro="What players trade, what the bot sells and how prices move.">
-        <Actions more={commands} secondary={<>{tabMenu && <TabActions key={tabs.active} menu={tabMenu} />}{canReseed && (quickReseed
+        <HeaderActions more={() => !floating ? commands : [...commands, botStatus && tabMenu?.current.length ? "-" : null,
+          // The tab fills its part once it has loaded; the menu is read again when it opens.
+          ...(tabMenu ? tabMenu.current.length ? tabMenu.current : [{ label: "Loading", busy: true, disabled: true }] : [])]}
+          secondary={<>{!floating && tabMenu && <TabActions key={tabs.active} menu={tabMenu} />}{canReseed && (quickReseed
           ? <PulseButton ask="Reseed Now?" disabled={Boolean(busy)} title="Takes a safety backup, then replaces the bot's own listings. Player listings are never touched." onConfirm={() => void runBot("seed", true)}>{reseedLabel}</PulseButton>
           : <button type="button" className="sp-btn" disabled={Boolean(busy)} onClick={() => void runBot("seed")}>{reseedLabel}</button>)}</>}
           primary={botStatus ? <button type="button" className="sp-btn primary" onClick={() => setMarketBotOpen(true)}><Settings size={16} aria-hidden="true" />Bot Settings</button>
@@ -131,6 +136,13 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
       {marketBotOpen && botStatus && <MarketBotOverlay canWrite={canManageBot} onClose={() => { setMarketBotOpen(false); marketChanged(); void loadStatus(); }} onError={onError} confirmAction={confirmAction} />}
     </section>
   );
+}
+
+// In the floating frame the rare actions of the open tab share the page menu, so they are read when it opens.
+function HeaderActions({ primary, secondary, more }: { primary: ReactNode; secondary: ReactNode; more: () => (MenuItem | false | null)[] }) {
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
+  const actions = <Actions primary={primary} secondary={secondary} more={more()} />;
+  return useFloatingFrame() ? <div className="sp-ex-actions" onClickCapture={refresh}>{actions}</div> : actions;
 }
 
 // Read the current tab's controls when opening the menu, after its data and filters have loaded.

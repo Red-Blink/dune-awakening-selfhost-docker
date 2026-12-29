@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILTIN_SKIN_PRESETS, createDefaultSkinProfile } from "./skinDefaults";
 import { applySkinProfile, clearSkinDomOverrides, hasDefaultNavigation, hasDefaultPage, isDefaultSkin, sanitizeSkinProfile, saveAndApplySkin } from "./skinEngine";
 import { startLivelyMotion } from "./livelyMotion";
 import { useSkinConfig } from "./useSkinConfig";
+import { Actions, Expand } from "../spatial";
+import { DetailPage } from "../spatial/overlays";
 import { SpatialShell } from "../spatial/Shell";
 
 const preset = (id: string) => structuredClone(BUILTIN_SKIN_PRESETS.find((skin) => skin.id === id)!);
@@ -17,16 +19,16 @@ describe("Dune Horizon presets", () => {
   it("sets the floating frame and removes it again with the standard skin", () => {
     saveAndApplySkin(preset("dune-horizon"));
     expect(root.dataset.shellFrame).toBe("floating");
-    expect(root.dataset.motion).toBeUndefined();
+    expect(root.dataset.motion).toBe("lively");
     saveAndApplySkin(createDefaultSkinProfile());
     expect(root.dataset.shellFrame).toBeUndefined();
     expect(root.getAttribute("style") ?? "").toBe("");
   });
 
   it("marks movement only for the preset that asks for it", () => {
-    applySkinProfile(preset("dune-horizon-motion"));
-    expect(root.dataset.motion).toBe("lively");
     applySkinProfile(preset("dune-horizon"));
+    expect(root.dataset.motion).toBe("lively");
+    applySkinProfile(preset("dune-horizon-calm"));
     expect(root.dataset.motion).toBeUndefined();
   });
 
@@ -68,6 +70,33 @@ describe("Dune Horizon presets", () => {
   });
 });
 
+describe("Page composition of the floating frame", () => {
+  const items = [{ label: "Refresh", run: () => {} }, { label: "Export", run: () => {} }, { label: "Delete All", hold: true, run: () => {} }];
+
+  it("puts commands into one menu and switches back with the skin", async () => {
+    applySkinProfile(preset("dune-horizon"));
+    render(<Actions primary={<button>Give</button>} more={items} />);
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Refresh", "Export", "Delete All"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    act(() => clearSkinDomOverrides());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Export" })).toBeTruthy());
+  });
+
+  it("opens details above the page instead of in it", () => {
+    const page = <DetailPage><Expand inline origin={null} label="Aster" header="Aster" onClose={() => {}}>Details</Expand></DetailPage>;
+    applySkinProfile(preset("dune-horizon"));
+    const { unmount } = render(page);
+    expect(screen.getByRole("dialog", { name: "Aster" })).toBeTruthy();
+    unmount();
+    clearSkinDomOverrides();
+    render(page);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: "Aster" })).toBeTruthy();
+  });
+});
+
 describe("Lively movement", () => {
   const move = (target: Element, x: number, time: number) => {
     const event = new MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: 10 });
@@ -75,8 +104,8 @@ describe("Lively movement", () => {
     target.dispatchEvent(event);
   };
   function scene() {
-    document.body.innerHTML = '<div class="sp-shell"><div class="sp-sky"></div><article class="sp-maps-card"></article></div>';
-    return { sky: document.querySelector<HTMLElement>(".sp-sky")!, card: document.querySelector<HTMLElement>(".sp-maps-card")! };
+    document.body.innerHTML = '<div class="sp-shell"><div class="sp-sky"><i></i></div><article class="sp-maps-card"></article></div>';
+    return { sky: document.querySelector<HTMLElement>(".sp-sky i")!, card: document.querySelector<HTMLElement>(".sp-maps-card")! };
   }
 
   it("moves sky and cards with the pointer and restores them when it ends", async () => {
@@ -103,7 +132,7 @@ describe("Lively movement", () => {
 
   it("starts once although several pages read the skin", async () => {
     const add = vi.spyOn(window, "addEventListener");
-    saveAndApplySkin(preset("dune-horizon-motion"));
+    saveAndApplySkin(preset("dune-horizon"));
     const Probe = () => { useSkinConfig(); return null; };
     const { unmount } = render(<><Probe /><Probe /><Probe /></>);
     await waitFor(() => expect(add.mock.calls.some(([type]) => type === "pointermove")).toBe(true));

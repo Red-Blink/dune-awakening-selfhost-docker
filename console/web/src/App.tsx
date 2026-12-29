@@ -508,7 +508,7 @@ function CommunityLinks() {
   </>;
 }
 
-function AppFooter({ community = false }: { community?: boolean }) {
+function AppFooter({ community = false, version }: { community?: boolean; version?: React.ReactNode }) {
   return (
     <footer className="app-footer">
       {community && <div className="app-footer-directory">
@@ -528,6 +528,7 @@ function AppFooter({ community = false }: { community?: boolean }) {
         <span aria-hidden="true">·</span>
         <a href={DUNE_DOCKER_DOCS_URL} target="_blank" rel="noreferrer">Documentation</a>
       </div>
+      {version}
     </footer>
   );
 }
@@ -908,7 +909,7 @@ export function App() {
     const expired = error === AUTH_SESSION_EXPIRED_MESSAGE;
     return <>
       <ConsoleLanguageObserver />
-      <LoginScreen onSignIn={(value) => safe(() => login(value))} checking={!auth && !authChecked} opening={auth} welcome={signedInHere.current} expired={expired} error={auth || expired ? "" : error} version={qaPreviewSha ? "QA Preview" : installedVersion ? stackVersionButtonLabel({ status: "", current: installedVersion, latest: "" }) : ""} />
+      <LoginScreen onSignIn={(value) => safe(() => login(value))} checking={!auth && !authChecked} opening={auth} welcome={signedInHere.current} expired={expired} error={auth || expired ? "" : error} version={qaPreviewSha ? "QA Preview" : installedVersion ? stackVersionButtonLabel({ status: "", current: installedVersion, latest: "" }) : ""} docsUrl={DUNE_DOCKER_DOCS_URL} helpUrl={REDBLINK_DISCORD_URL} />
     </>;
   }
 
@@ -1351,6 +1352,7 @@ export function App() {
       { label: "Stop Battlegroup", note: "Hold to Confirm", icon: Square, danger: true, hold: true, disabled: serverDown || Boolean(homeRunningAction), run: requestAction("stop") }
     ];
     const activePage = redeploySetupOpen ? "" : activeCustomPageId || (tab === "Addons" && selectedPinnedAddonId ? `addon:${selectedPinnedAddonId}` : tab);
+    const versionBadge = <button type="button" className={`stack-version-button${qaPreviewSha ? " stack-version-button-qa" : ""}`} title={stackVersionTitle} aria-label={qaPreviewSha ? `Open Updates · ${stackVersionTitle}` : stackVersionTitle} onClick={() => openTab("Updates")}>{qaPreviewSha ? "QA Preview" : stackVersionButtonLabel(stackBadgeStatus)}</button>;
     return <SpatialShell
       spaces={spaces}
       activePage={activePage}
@@ -1372,8 +1374,8 @@ export function App() {
         <a className="sp-discord" href={REDBLINK_DISCORD_URL} target="_blank" rel="noreferrer"><DiscordLogo size={18} /><span>Join Discord</span></a>
         <a className="sp-support" href={REDBLINK_KOFI_URL} target="_blank" rel="noreferrer"><KofiLogo size={19} /><span>Help Keep Dune Docker Running</span></a>
       </div>}
-      footer={<AppFooter community />}
-      versionBadge={<button type="button" className={`stack-version-button${qaPreviewSha ? " stack-version-button-qa" : ""}`} title={stackVersionTitle} aria-label={qaPreviewSha ? `Open Updates · ${stackVersionTitle}` : stackVersionTitle} onClick={() => openTab("Updates")}>{qaPreviewSha ? "QA Preview" : stackVersionButtonLabel(stackBadgeStatus)}</button>}
+      footer={<AppFooter community version={skin.shell.frame === "floating" && versionBadge} />}
+      versionBadge={versionBadge}
       overlays={<>
         <ConsoleLanguageObserver />
         {(languagePickerOpen || (!activeCustomDashboard && tab === "Language")) && <LazyDialogBoundary label="Loading Language" onDismiss={closeLanguagePicker}><LanguagePanel onClose={closeLanguagePicker} /></LazyDialogBoundary>}

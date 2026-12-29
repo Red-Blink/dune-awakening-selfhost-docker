@@ -12,6 +12,7 @@ import {
   type CheatFlagsView, type EconomyView, type OpenPlayerCombat, type SessionsView, type TransferView
 } from "./ActivityDetails";
 import { ActivityTimeline, TimelineHead, type TimelineEntry } from "./ActivityTimeline";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 
 type Kind = "sessions" | "economy" | "cheat-flags" | "transfers";
@@ -26,6 +27,7 @@ function read<T>(view: Kind, account: string, extra: Record<string, string> = {}
 }
 
 export function ServerActivityPanel({ onOpenPlayerCombat }: { onOpenPlayerCombat?: OpenPlayerCombat }) {
+  const floating = useFloatingFrame();
   const [views, setViews] = useState<Views>({});
   const [errors, setErrors] = useState<Partial<Record<Kind, string>>>({});
   const [loading, setLoading] = useState(true);
@@ -116,8 +118,9 @@ export function ServerActivityPanel({ onOpenPlayerCombat }: { onOpenPlayerCombat
 
   return <section className="sp-stack sp-activity server-activity">
     <PageHead title="Server Activity" intro="Who played, where the Solari went and what the game flagged for review.">
-      <Actions primary={views.economy?.canConfigure && <button type="button" className="sp-btn" onClick={() => setThresholdOpen(true)}><Bell size={16} aria-hidden="true" />Wallet Alert Threshold</button>}
+      <Actions primary={!floating && views.economy?.canConfigure && <button type="button" className="sp-btn" onClick={() => setThresholdOpen(true)}><Bell size={16} aria-hidden="true" />Wallet Alert Threshold</button>}
         secondary={<button type="button" className="sp-btn" disabled={loading} onClick={() => setRefresh((count) => count + 1)}><RefreshCw size={16} aria-hidden="true" />Refresh</button>}
+        more={floating ? [views.economy?.canConfigure && { label: "Wallet Alert Threshold", note: "Choose what counts as a large change", icon: Bell, run: () => setThresholdOpen(true) }] : undefined}
       />
     </PageHead>
     {!loaded ? <Skeleton kinds={["chart", "rows"]} label="Loading Server Activity" /> : <>

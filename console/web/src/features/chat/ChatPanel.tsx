@@ -9,6 +9,7 @@ import { Actions, Dialog, HoldButton, MenuButton, PageHead, SearchExpand, Segmen
 import { ChatAnnouncements, ComposeDialog, type ComposePreset } from "./ChatAnnouncements";
 import { ChatMessages, Composer, PeopleHere, usePersonMenu } from "./ChatConversation";
 import { buildChannels, peopleIn, readPeople, readSentMessages, rowChannel, sentTo, splitContext, type ChatChannel, type ChatPerson, type SentMessage } from "./chatChannels";
+import { useFloatingFrame } from "../../skins/frame";
 import "./spatial.css";
 
 const STATE_LABELS: Record<string, string> = { disabled: "Collection Off", starting: "Connecting", recording: "Collecting", unavailable: "Connection Unavailable", "storage-error": "Storage Needs Attention" };
@@ -25,6 +26,7 @@ function readSeen(): Seen {
 }
 
 export function ChatPanel({ onError }: { onError: (text: string) => void }) {
+  const floating = useFloatingFrame();
   const [tab, setTab] = useState<"talk" | "announcements">("talk");
   const [data, setData] = useState<ChatHistory | null>(null);
   const [recent, setRecent] = useState<ChatRow[]>([]);
@@ -155,8 +157,8 @@ export function ChatPanel({ onError }: { onError: (text: string) => void }) {
       <Actions
         primary={<button type="button" className="sp-btn primary" onClick={() => setCompose({})}><Megaphone size={16} aria-hidden="true" />New Announcement</button>}
         more={[
-          data?.canConfigure && { label: "Chat Collection", title: "What is stored and for how long", icon: Settings2, run: () => { setSettings(data.settings); setShowSettings(true); } },
-          { label: "All Channels", title: "Read and search everything at once", icon: MessagesSquare, checked: channel.id === ALL.id, run: () => { setTab("talk"); choose(channel.id === ALL.id ? "" : ALL.id); } },
+          data?.canConfigure && { label: "Chat Collection", title: "What is stored and for how long", note: floating ? "What is stored and for how long" : undefined, icon: Settings2, run: () => { setSettings(data.settings); setShowSettings(true); } },
+          { label: "All Channels", title: "Read and search everything at once", note: floating ? "Read and search everything at once" : undefined, icon: MessagesSquare, checked: channel.id === ALL.id, run: () => { setTab("talk"); choose(channel.id === ALL.id ? "" : ALL.id); } },
           { label: "Reload Messages", icon: RefreshCw, run: () => setRefresh((count) => count + 1) }
         ]}
       />

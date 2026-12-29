@@ -1,10 +1,11 @@
-import { Building2, ChevronLeft, Copy, Crown, Save, Settings2, Shield, Trash2, TriangleAlert, User, UserMinus, UserPlus } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, Copy, Crown, EllipsisVertical, Save, Settings2, Shield, Trash2, TriangleAlert, User, UserMinus, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { chatApi, type ChatRow } from "../../api/chat";
 import { guildsApi, type GuildBase, type GuildChange, type GuildLandsraadRow, type GuildPermissions, type GuildStorageRow } from "../../api/guilds";
 import type { VehicleRow } from "../../api/vehicles";
-import { Avatar, MenuButton, Meter, RunButton, SearchExpand, Segments, Skeleton, type MenuItem, type SegmentItem } from "../../spatial";
+import { Avatar, Dialog, MenuButton, Meter, RunButton, SearchExpand, Segments, Skeleton, type MenuItem, type SegmentItem } from "../../spatial";
 import { copyText } from "../../lib/clipboard";
+import { useFloatingFrame } from "../../skins/frame";
 import { formatAbsoluteDateTime } from "../../lib/display";
 import { housePicture, vehiclePicture } from "../../lib/gamePictures";
 import { GamePicture } from "../../components/common/GamePicture";
@@ -30,19 +31,23 @@ const EXTRA: SegmentItem<GuildSection>[] = [{ id: "overview", label: "Activity" 
 
 type MemberFilter = "all" | "online" | "inactive";
 
-export function GuildPage({ info, guilds, players, memberLimit, busy, revision, canRename, canDescribe, actions, links }: {
+export function GuildPage({ info, guilds, players, memberLimit, busy, revision, canRename, canDescribe, previousId, nextId, onOpenGuild, actions, links }: {
   info: GuildInfo; guilds: GuildInfo[]; players: Map<string, GuildPlayer>; memberLimit: number | null; busy: boolean;
   // Changes after every action, so open sections reload.
   revision: number;
-  canRename: boolean; canDescribe: boolean; actions: GuildActions; links: GuildLinks;
+  canRename: boolean; canDescribe: boolean; previousId?: string; nextId?: string; onOpenGuild: (id: string) => void; actions: GuildActions; links: GuildLinks;
 }) {
+  const floating = useFloatingFrame();
   const [section, setSection] = useState<GuildSection>("members");
   const [memberFilter, setMemberFilter] = useState<MemberFilter>("all");
   const { guild, members, leader, issues } = info;
   const inactive = members.filter((member) => rankOf(member.roleId) !== LEADER_ROLE && isInactive(member));
   const sectionProps = { guildId: guild.id, revision };
   return <>
-    <Segments className="sp-gd-sections" items={[...MAIN, ...EXTRA]} value={section} onChange={setSection} label="Guild Sections" idPrefix="guild-tab" panelId="guild-section" />
+    {floating ? <div className="sp-flex sp-gd-line"><Segments items={[...MAIN, ...EXTRA.filter((item) => item.id === section)]} value={section} onChange={setSection} label="Guild Sections" idPrefix="guild-tab" panelId="guild-section" />
+      <MenuButton className="ghost" label="More Sections" items={[...EXTRA.map(({ id, label }) => ({ label, checked: section === id, run: () => setSection(id) })), ...(previousId || nextId ? ["-" as const,
+        { label: "Previous Guild", icon: ChevronLeft, disabled: !previousId, run: () => { if (previousId) onOpenGuild(previousId); } }, { label: "Next Guild", icon: ChevronRight, disabled: !nextId, run: () => { if (nextId) onOpenGuild(nextId); } }] : [])]} /></div>
+      : <Segments className="sp-gd-sections" items={[...MAIN, ...EXTRA]} value={section} onChange={setSection} label="Guild Sections" idPrefix="guild-tab" panelId="guild-section" />}
     <div id="guild-section" className="sp-stack sp-arrive" key={section} role="tabpanel" aria-labelledby={`guild-tab-${section}`}>
       {issues.includes("leaderless") && members.length > 0 && <Notice button={actions.permissions.rank ? "Choose Leader" : ""} onClick={() => actions.transfer()} busy={busy}>This guild has no leader.</Notice>}
       {issues.includes("inactive") && leader && members.length > 1 && <Notice button={actions.permissions.rank ? "Transfer Leadership" : ""} onClick={() => actions.transfer()} busy={busy}>{playerName(leader)} has not been online for {daysAway(leader)} days.</Notice>}
@@ -121,6 +126,7 @@ export function describeChange(change: GuildChange, players: Map<string, GuildPl
   return change.action;
 }
 
+const FLOATING_MEMBER_COLUMNS = { "--sp-cols": "minmax(0, 16rem) 80px minmax(0, 1fr) 158px" } as CSSProperties;
 const MEMBER_COLUMNS = { "--sp-cols": "minmax(0, 18rem) 5rem minmax(0, 10rem) minmax(20rem, 1fr)" } as CSSProperties;
 const RANKS = [
   { role: LEADER_ROLE, icon: Crown, note: "Full control of the guild" },
@@ -148,27 +154,32 @@ function Members({ info, filter, onFilter, busy, actions }: { info: GuildInfo; f
   const selectable = shown.filter((member) => rankOf(member.roleId) !== LEADER_ROLE);
   // Only what is visible and still a non-leader member can be acted on.
   const chosen = selectable.filter((member) => selected?.has(member.playerId));
+  const floating = useFloatingFrame();
   const { rank: canRank, membership: canManage } = actions.permissions;
+  const cannotSelect = !selected && (!selectable.length || (!canRank && !canManage));
   const full = info.issues.includes("full");
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
 
   return <>
     <div className="sp-flex between"><p className="muted">{filter === "all" ? <>{memberCount(info.members.length).toLowerCase()}, {info.online} online now</> : <>{shown.length} of {info.members.length} members: {MEMBER_FILTERS.find(([id]) => id === filter)?.[1]}</>}</p>
       <div className="sp-flex sp-gd-line">{info.members.length >= SEARCH_FROM && <SearchExpand value={query} onChange={setQuery} label="Search Member" width={220} />}
-        <MenuButton className="ghost" icon={Settings2} text="Show and Sort Members" items={[{ heading: "Show" }, ...MEMBER_FILTERS.map(([id, label]) => ({ label, checked: filter === id, run: () => onFilter(id) })), "-", { heading: "Sort by" }, ...MEMBER_SORTS.map(([id, label]) => ({ label, checked: sort === id, run: () => setSort(id) }))]} />
-        <button type="button" className="sp-btn" disabled={busy || (!selected && (!selectable.length || (!canRank && !canManage)))} onClick={() => setSelected(selected ? null : new Set())}>{selected ? "Stop Selecting" : "Select Several"}</button>
+        <MenuButton className="ghost" icon={Settings2} text={floating ? undefined : "Show and Sort Members"} label="Show and Sort Members" items={[{ heading: "Show" }, ...MEMBER_FILTERS.map(([id, label]) => ({ label, checked: filter === id, run: () => onFilter(id) })), "-", { heading: "Sort by" }, ...MEMBER_SORTS.map(([id, label]) => ({ label, checked: sort === id, run: () => setSort(id) })),
+          ...(floating ? ["-" as const, { label: selected ? "Stop Selecting" : "Select Several", disabled: busy || cannotSelect, run: () => setSelected(selected ? null : new Set()) }] : [])]} />
+        {!floating && <button type="button" className="sp-btn" disabled={busy || cannotSelect} onClick={() => setSelected(selected ? null : new Set())}>{selected ? "Stop Selecting" : "Select Several"}</button>}
         <button type="button" className="sp-btn" disabled={busy || !canManage || full} title={full ? "Every member slot is taken" : undefined} onClick={actions.add}><UserPlus size={16} aria-hidden="true" />Add Member</button></div></div>
     {!shown.length ? <EmptyState title="No Member Matches" text="Try another name or show all members."><button type="button" className="sp-btn sm" onClick={() => { setQuery(""); onFilter("all"); }}>Show All Members</button></EmptyState>
       : <div className="sp-rows">{shown.map((member) => {
         const name = playerName(member), rank = rankOf(member.roleId), leads = rank === LEADER_ROLE;
-        return <div key={member.playerId} className="sp-row sp-gd-member" style={MEMBER_COLUMNS}>
+        return <div key={member.playerId} className="sp-row sp-gd-member" style={floating ? FLOATING_MEMBER_COLUMNS : MEMBER_COLUMNS}>
           <div className="sp-cell">{selected && <input type="checkbox" aria-label={`Select ${name}`} disabled={leads} checked={selected.has(member.playerId)} onChange={() => toggle(member.playerId)} />}<span className={`sp-gd-face ${member.online ? "on" : ""}`}><Avatar name={name} /></span>
             <div><strong data-no-translate>{name}</strong><small>{member.online ? <><span className="sp-ok">Online</span>{member.map && <> in {friendlyMapName(member.map)}</>}</> : <span title={formatAbsoluteDateTime(member.lastSeen, "")}>Last seen {agoLabel(member).toLowerCase()}</span>}</small></div></div>
           <span className="sp-num hide-s muted">Level {member.level || "–"}</span><span className="hide-s muted">{member.contribution > 0 ? `${Math.round(member.contribution).toLocaleString()} Landsraad` : "No contribution"}</span>
           <div className="sp-flex sp-gd-acts">
             <MenuButton className="sm" icon={RANKS.find((entry) => entry.role === rank)?.icon} text={rankLabel(member.roleId)} label={`Rank of ${name}`} disabled={busy || !canRank} items={RANKS.map(({ role, icon, note }): MenuItem => ({ label: rankLabel(role), icon, checked: rank === role, disabled: leads && role !== LEADER_ROLE, note: leads && role !== LEADER_ROLE ? "Choose another leader first" : note,
               run: () => { if (role === rank) return; if (role === LEADER_ROLE) actions.transfer(member.playerId); else actions.setRank([member], role); } }))} />
-            {leads ? <button type="button" className="sp-btn sm" disabled={busy || !canRank || info.members.length < 2} onClick={() => actions.transfer()}><Crown size={15} aria-hidden="true" />Transfer Leadership</button>
+            {floating ? <MenuButton className="ghost sm" icon={EllipsisVertical} label={`Actions for ${name}`} disabled={busy} items={[leads ? { label: "Transfer Leadership", icon: Crown, disabled: !canRank || info.members.length < 2, run: () => actions.transfer() } : { label: "Make Leader", icon: Crown, disabled: !canRank, run: () => actions.transfer(member.playerId) }, "-",
+              { label: "Remove From Guild", icon: UserMinus, danger: true, disabled: leads || !canManage, note: leads ? "Choose another leader first" : undefined, run: () => actions.remove([member]) }]} />
+              : leads ? <button type="button" className="sp-btn sm" disabled={busy || !canRank || info.members.length < 2} onClick={() => actions.transfer()}><Crown size={15} aria-hidden="true" />Transfer Leadership</button>
               : <button type="button" className="sp-btn sm danger" disabled={busy || !canManage} onClick={() => actions.remove([member])}><UserMinus size={15} aria-hidden="true" />Remove</button>}
           </div></div>;
       })}</div>}
@@ -226,6 +237,7 @@ function vehicleLocation(vehicle: VehicleRow) {
 
 function Storage({ guildId, revision }: SectionProps) {
   const [openItem, setOpenItem] = useState("");
+  const floating = useFloatingFrame();
   const returnItem = useRef("");
   const [query, setQuery] = useState("");
   const load = useCallback(() => guildsApi.storage(guildId), [guildId]);
@@ -246,7 +258,7 @@ function Storage({ guildId, revision }: SectionProps) {
   const shown = items.filter(([id, item]) => !text || `${item.name} ${id}`.toLocaleLowerCase().includes(text));
   const picked = items.find(([id]) => id === openItem)?.[1];
   return <>
-    {picked ? <section className="sp-stack" aria-label={picked.name}>
+    {picked && !floating ? <section className="sp-stack" aria-label={picked.name}>
       <div className="sp-flex">
         <button type="button" autoFocus className="sp-btn" onClick={() => { returnItem.current = openItem; setOpenItem(""); }}><ChevronLeft size={16} aria-hidden="true" />Back to Storage</button>
         <strong>{picked.name}</strong>
@@ -264,6 +276,7 @@ function Storage({ guildId, revision }: SectionProps) {
           }
         }} title={`Where Is ${item.name}?`} onClick={() => setOpenItem(id)}><GamePicture src={itemPictureUrl(id)} /><strong>{item.name}</strong><span className="sp-num muted">{item.total.toLocaleString()}</span></button>)}</div>}
     {shown.length > 200 && <p className="muted">Showing the first 200 items. Search to narrow the list.</p>}
+    {picked && <Dialog title={picked.name} onClose={() => setOpenItem("")} width={460}><p className="muted">{picked.total.toLocaleString()} in total</p><StoragePlaces places={picked.places} /></Dialog>}
     </>}
   </>;
 }

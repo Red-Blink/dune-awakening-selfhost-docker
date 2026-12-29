@@ -318,7 +318,7 @@ export function createDefaultSkinProfile(): DuneSkinProfile {
   };
 }
 
-/** The look the six-section interface was first designed with. */
+/** The original design of the six-section interface, with its own page composition (see skins/horizon). */
 const HORIZON: Omit<DuneSkinProfile, "version" | "id" | "name" | "author" | "description"> = {
   baseThemeId: "default",
   customColors: createDefaultSkinProfile().customColors,
@@ -343,17 +343,17 @@ export const BUILTIN_SKIN_PRESETS: DuneSkinProfile[] = [
     id: "dune-horizon",
     name: "Dune Horizon",
     author: "Prophet",
-    description: String("Glass panels float over a wide desert sky: a slim icon rail, page tabs in one floating bar and generously rounded cards."),
+    description: String("The original design of this interface: glass panels over a desert sky, quiet menus, and details that grow out of their row. Reduced motion in your system settings keeps it still."),
     ...HORIZON,
+    design: { ...HORIZON.design, motion: "lively" },
   },
   {
     version: 1,
-    id: "dune-horizon-motion",
-    name: "Dune Horizon in Motion",
+    id: "dune-horizon-calm",
+    name: "Dune Horizon Calm",
     author: "Prophet",
-    description: String("Dune Horizon with movement: the sky follows the pointer, cards lean and dialogs grow from the pressed point. Reduced motion in your system settings keeps it still."),
+    description: String("Dune Horizon without movement: the sky and the cards stay in place and details fade in."),
     ...HORIZON,
-    design: { ...HORIZON.design, motion: "lively" },
   },
   {
     version: 1,

@@ -1,11 +1,12 @@
 import { LoadingStatus } from "./LoadingStatus";
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { GripVertical, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { EllipsisVertical, GripVertical, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { moveOptionFocus } from "../components/common/accessibility";
 import { SettingSwitch } from "../components/common/SettingSwitch";
 import { animate, cssZoom } from "./behaviors";
 import { HoldButton } from "./confirm";
+import { isLively, useFloatingFrame } from "../skins/frame";
 import { useGlide } from "./glide";
 import { MenuButton, type MenuItem } from "./overlays";
 
@@ -22,6 +23,8 @@ function ActionButton({ item, className }: { item: Exclude<MenuItem, "-" | { hea
 
 /** The commands of one row or record, side by side. Nothing hides behind a menu. */
 export function RowActions({ items, label, className = "" }: { items: (MenuItem | null | false | undefined)[]; label: string; className?: string }) {
+  const floating = useFloatingFrame();
+  if (floating) return items.some(Boolean) ? <MenuButton className="ghost sm" icon={EllipsisVertical} label={label} items={items} /> : null;
   return <div className={`sp-row-actions ${className}`} role="group" aria-label={label}>{items.map((item) => !item || item === "-" || "heading" in item ? null : <ActionButton key={item.label} item={item} className="sp-btn ghost sm" />)}</div>;
 }
 
@@ -31,6 +34,11 @@ export function RowActions({ items, label, className = "" }: { items: (MenuItem 
  * With moreLabel, commands with a note share that menu as well: for rare maintenance work.
  */
 export function Actions({ primary, secondary, more, moreLabel }: { primary?: ReactNode; secondary?: ReactNode; more?: (MenuItem | null | false | undefined)[]; moreLabel?: string }) {
+  const floating = useFloatingFrame();
+  if (floating) {
+    const items = more?.filter(Boolean);
+    return <div className="sp-actions">{secondary}{primary}{items?.length ? <MenuButton items={items} label={moreLabel} /> : null}</div>;
+  }
   const commands: ReactNode[] = [], refresh: ReactNode[] = [];
   const options: MenuItem[] = [], risky: MenuItem[] = [];
   let group = "";
@@ -75,6 +83,8 @@ export function SearchExpand({ value, onChange, label = "Search", width = 280, p
   const own = useRef<HTMLInputElement>(null);
   const input = inputRef || own;
   const [opened, setOpened] = useState(false);
+  const floating = useFloatingFrame();
+  persistent &&= !floating;
   const open = persistent || opened || Boolean(value);
   return <div className={`sp-search ${open ? "open" : ""}`} role="search" style={{ "--sp-w": `${width}px` } as CSSProperties} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpened(false); }}>
     {persistent ? <Search size={17} className="sp-search-symbol" aria-hidden="true" /> : <button type="button" className="sp-search-go" aria-label={open ? "Close Search" : `Open ${label}`} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => { if (open && !value) { setOpened(false); input.current?.blur(); } else { setOpened(true); input.current?.focus(); } }}><Search size={17} aria-hidden="true" /></button>}
@@ -130,6 +140,8 @@ export function DuneArt({ children }: { children?: ReactNode }) {
   return <span className="sp-dune-art"><svg viewBox="0 0 220 84" aria-hidden="true"><circle className="sun" cx="110" cy="38" r="26" /><path className="far" d="M0 62C34 46 58 44 88 56s60 8 132-12v40H0Z" /><path className="near" d="M0 74c40-14 74-10 104-2s72 4 116-10v22H0Z" /></svg>{children}</span>;
 }
 export function Empty({ icon: Icon, title, children }: { icon?: LucideIcon; title: ReactNode; children?: ReactNode }) {
+  const floating = useFloatingFrame();
+  if (floating) return <div className="sp-empty">{Icon && <Icon size={28} aria-hidden="true" />}<strong>{title}</strong>{children && <p>{children}</p>}</div>;
   return <div className="sp-empty"><DuneArt>{Icon && <Icon size={22} aria-hidden="true" />}</DuneArt><strong>{title}</strong>{children && <p>{children}</p>}</div>;
 }
 export function TrendChart({ values, label, height = 90, tone = "var(--accent)", min = 0, max }: { values: number[]; label: string; height?: number; tone?: string; min?: number; max?: number }) {
@@ -178,6 +190,8 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, render,
     let x = event.clientX, y = event.clientY, live = true;
     // On very large screens the page is enlarged; the fixed card is placed in the same enlarged units.
     const zoom = cssZoom(card);
+    const lively = isLively();
+    let lastX = x, speed = 0, angle = 0;
     let order = items.map((item) => item.id);
     let swapped = "";
     Object.assign(card.style, { position: "fixed", left: "0", top: "0", width: `${start.width / zoom}px`, height: `${start.height / zoom}px`, pointerEvents: "none" });
@@ -185,7 +199,11 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, render,
     setDrag({ id, ids: order, width: start.width, height: start.height });
     const loop = () => {
       if (!live) return;
-      card.style.transform = `translate(${(x - dx) / zoom}px,${(y - dy) / zoom}px)`;
+      if (lively) {
+        speed = speed * .8 + (x - lastX) * .2; lastX = x;
+        angle += (Math.max(-14, Math.min(14, speed * 1.1)) - angle) * .22;
+      }
+      card.style.transform = `translate(${(x - dx) / zoom}px,${(y - dy) / zoom}px)${lively ? ` rotate(${angle}deg) scale(1.03)` : ""}`;
       requestAnimationFrame(loop);
     };
     loop();
@@ -215,7 +233,7 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, render,
     const up = () => {
       clean();
       const slot = node.getBoundingClientRect();
-      const landing = animate(card, [{ transform: card.style.transform }, { transform: `translate(${slot.left / zoom}px,${slot.top / zoom}px)` }], { duration: 180, easing: "ease-out", fill: "forwards" });
+      const landing = animate(card, [{ transform: card.style.transform }, { transform: `translate(${slot.left / zoom}px,${slot.top / zoom}px)${lively ? " rotate(0deg) scale(1)" : ""}` }], lively ? { duration: 280, easing: "cubic-bezier(.2,1.2,.4,1)", fill: "forwards" } : { duration: 180, easing: "ease-out", fill: "forwards" });
       if (landing) landing.onfinish = () => { landing.cancel(); settle(); }; else settle();
     };
     stop.current = clean;

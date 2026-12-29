@@ -1,0 +1,205 @@
+.server-activity {
+  container: server-activity / inline-size;
+}
+.activity-player-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.server-activity > .page-tabs {
+  margin: 0 0 1rem;
+}
+.activity-receipt-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .8rem;
+}
+.activity-character-filter { position: relative; display: grid; gap: 6px; min-width: 0; }
+.activity-character-input { position: relative; }
+.activity-character-input svg { position: absolute; inset-inline-start: 10px; inset-block-start: 13px; color: var(--muted); pointer-events: none; }
+.activity-character-input input { padding-inline-start: 34px; }
+.activity-character-options {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 4px) 0 auto;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  overflow: hidden;
+}
+.activity-character-options ul { list-style: none; margin: 0; padding: 4px; max-height: 15rem; overflow: auto; }
+.activity-character-options li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.activity-character-options li:is(:hover, .active) { background: var(--panel-muted); }
+.activity-character-options li svg { flex-shrink: 0; color: var(--accent); }
+.activity-character-options p { padding: 8px 12px; color: var(--muted); font-size: .85rem; }
+@container server-activity (max-width: 570px) {
+  .activity-character-filter { grid-column: 1 / -1; }
+}
+.activity-profiles > div {
+  background: var(--panel-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.activity-profiles > div {
+  padding: .85rem;
+}
+.activity-augments > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.activity-player-heading {
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.activity-player-heading > span {
+  font-size: .85rem;
+}
+.activity-profiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+}
+.activity-profiles > div {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: .6rem;
+  overflow-wrap: anywhere;
+}
+.activity-metrics > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: .4rem;
+  padding-block: .4rem;
+  border-block-start: 1px solid var(--border);
+}
+.activity-metrics dt,
+.activity-augments {
+  color: var(--muted);
+  font-size: .85rem;
+}
+.activity-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: end;
+}
+.activity-augments > summary {
+  cursor: pointer;
+  padding-block: .25rem;
+}
+.activity-augments ul {
+  margin-block: .25rem;
+  padding-inline-start: 1.1rem;
+}
+.activity-time > span {
+  white-space: nowrap;
+}
+.activity-table-wrap {
+  margin: 0;
+  scrollbar-gutter: auto;
+}
+.activity-table :is(th, td) {
+  padding: .65rem .75rem;
+  text-align: start;
+  vertical-align: top;
+}
+.activity-table tr:last-child td {
+  border-block-end: 0;
+}
+.activity-table .activity-number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.activity-table td.activity-number {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.activity-cell-label {
+  display: none;
+}
+/* The shared card layout supplies its own labels from the translated headers. */
+.activity-table:is([data-layout="cards"], [data-layout="narrow"]) .activity-cell-label {
+  display: none;
+}
+.activity-table:is([data-layout="cards"], [data-layout="narrow"]) td.activity-number {
+  display: block;
+  text-align: start;
+}
+.activity-table-lines > * {
+  display: block;
+}
+.activity-review {
+  color: var(--accent-strong);
+  font-weight: 650;
+}
+@container server-activity (max-width: 679px) {
+  .activity-profiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity-table-wrap {
+    position: relative;
+    max-block-size: none;
+  }
+  .activity-table :is(tbody, tr),
+  .activity-table {
+    display: block;
+  }
+  .activity-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .activity-table tbody tr {
+    padding: .4rem .75rem;
+    border-block-end: 1px solid var(--border);
+  }
+  .activity-table tbody tr:last-child {
+    border: 0;
+  }
+  .activity-table td,
+  .activity-table td.activity-number {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: baseline;
+    gap: .65rem;
+    padding: .35rem 0;
+    max-inline-size: none;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: normal;
+    text-align: end;
+  }
+  .activity-cell-value {
+    overflow-wrap: anywhere;
+  }
+  .activity-cell-label {
+    display: block;
+    text-align: start;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-size: .85rem;
+  }
+}
+@container server-activity (max-width: 480px) {
+  .server-activity > .page-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .server-activity .page-tabs button {
+    justify-content: center;
+    gap: .35rem;
+    padding-inline: .2rem;
+    font-size: .85rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .server-activity .page-tabs button svg {
+    flex: 0 0 auto;
+  }
+}

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, Copy, Eye, Info, LogOut, Mail, MessageCircle, Scroll, Search, Send, TriangleAlert } from "lucide-react";
+import { ChevronDown, Copy, Ellipsis, Eye, Info, LogOut, Mail, MessageCircle, Scroll, Search, Send, TriangleAlert } from "lucide-react";
 import { adminApi } from "../../api/admin";
 import type { ChatRow } from "../../api/chat";
 import { friendlyApiError } from "../../api/client";
 import { playersApi } from "../../api/players";
 import { copyText } from "../../lib/clipboard";
+import { useFloatingFrame } from "../../skins/frame";
 import { Avatar, Dialog, Empty, Menu, MenuButton, RowActions, RunButton, toast, useContextMenu, type MenuItem } from "../../spatial";
 import { chatContextLines } from "./chatContext";
 import { splitContext, type ChatChannel, type ChatPerson, type SentMessage } from "./chatChannels";
@@ -69,6 +70,7 @@ export function ChatMessages({ channel, rows, sent, people, query, loading, off,
   earlier?: () => void; later?: () => void; menu: ReturnType<typeof usePersonMenu>;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const floating = useFloatingFrame();
   const stick = useRef(true);
   // Rows come newest first; the conversation reads downwards like in the game.
   const oldest = rows.at(-1)?.capturedAt || "";
@@ -103,7 +105,8 @@ export function ChatMessages({ channel, rows, sent, people, query, loading, off,
             <p data-no-translate>{mark(row ? row.text : own!.text, query)}</p>
             {own && !own.delivered && <small className="sp-bad">Not Delivered</small>}
           </div>
-          {row && <RowActions className="sp-chat-actions" label={`Message Actions for ${name}`} items={menu.items(name, person, row)} />}
+          {row && floating && <button type="button" className="sp-btn ghost square sm sp-chat-dots" aria-label={`Message Actions for ${name}`} onClick={menu.fromButton(name, person, row)}><Ellipsis size={16} aria-hidden="true" /></button>}
+          {row && !floating && <RowActions className="sp-chat-actions" label={`Message Actions for ${name}`} items={menu.items(name, person, row)} />}
         </article>
       </div>;
     })}

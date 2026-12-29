@@ -1,3 +1,5 @@
+import { useFloatingFrame } from "../../skins/frame";
+import { WorldArt } from "./WorldArt";
 import arrakeen from "./art/arrakeen.webp";
 import carthag from "./art/carthag.webp";
 import cavern from "./art/cavern.webp";
@@ -80,6 +82,8 @@ export function hasMapArt(mapId: string) {
 }
 
 export function MapArt({ mapId }: { mapId: string }) {
+  const floating = useFloatingFrame();
+  if (floating) return <WorldArt mapId={mapId} />;
   if (!hasMapArt(mapId)) return null;
   return <span className="sp-maps-art">
     <img src={ART[mapId.trim().toLowerCase()]} alt="" loading="lazy" decoding="async" />

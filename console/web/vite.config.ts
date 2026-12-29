@@ -1,8 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+// @ts-expect-error plain script without types
+import { frameStyles } from "./scripts/frame-styles.mjs";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [frameStyles(), react()],
   // Terrain assets ship pre-gzipped and are inflated in the browser, so Vite
   // must hash and copy them rather than parse them; ?url imports fail without it.
   assetsInclude: ["**/*.gz"],
