@@ -23,7 +23,7 @@ const STATUSES: { id: Status; label: string }[] = [
 ];
 
 type Filters = { q: string; category: string; quality: string; content: string; pin: MarketPin | null };
-const COLUMNS = { "--sp-cols": "minmax(180px, 1.5fr) 156px 120px minmax(150px, 1fr) 60px 100px" } as CSSProperties;
+const COLUMNS = { "--sp-cols": "minmax(180px, 1.5fr) 164px 120px minmax(150px, 1fr) 60px 100px" } as CSSProperties;
 const HELP = "Switched-on items are listed by future reseeds, and buyback uses their prices. Switching an item off does not remove its current bot listings; they go on the next reseed or when bot listings are cleared. Changes take effect only after you save them.";
 const NO_FILTERS: Filters = { q: "", category: "", quality: "", content: "", pin: null };
 

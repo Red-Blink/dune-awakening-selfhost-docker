@@ -20,7 +20,7 @@ const GRADES = [0, 1, 2, 3, 4, 5];
 const LIMIT_MAX = 999_999_999_999;
 const HOURLY_MAX = 10_000;
 const EXPORT_DAYS = 30;
-const COLUMNS = { "--sp-cols": "minmax(0, 1.4fr) 156px 90px 50px 32px" } as CSSProperties;
+const COLUMNS = { "--sp-cols": "minmax(0, 1.4fr) 164px 90px 50px 32px" } as CSSProperties;
 const HELP = "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups.";
 
 const PAUSE_TEXT = {

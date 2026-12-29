@@ -478,6 +478,13 @@ try {
         for (const [width, height] of sizes) {
           await page.setViewportSize({ width, height });
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'expanded base controls stay in the table scrollport');
+          // The record settles its width a moment after a resize; measure once it stands still.
+          await cargo.evaluate(async element => {
+            for (let last = -1, tries = 0; tries < 40 && last !== element.getBoundingClientRect().width; tries += 1) {
+              last = element.getBoundingClientRect().width;
+              await new Promise(done => setTimeout(done, 60));
+            }
+          });
           const [switchBox, actionBox] = await Promise.all([toggle.boundingBox(), action.boundingBox()]);
           if (actionBox.y < switchBox.y + switchBox.height) {
             const centerGap = Math.abs((switchBox.y + switchBox.height / 2) - (actionBox.y + actionBox.height / 2));
