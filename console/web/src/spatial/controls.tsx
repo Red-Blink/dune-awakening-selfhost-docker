@@ -14,7 +14,7 @@ function ActionButton({ item, className }: { item: Exclude<MenuItem, "-" | { hea
   const Icon = item.icon;
   const content = <>{Icon && <Icon size={16} aria-hidden="true" />}<span className={item.label === "Loading" ? "loading-dots" : "sp-btn-text"}>{item.label}</span></>;
   const look = `${className} ${item.danger || item.hold ? "sp-btn-danger" : ""} ${isRefresh(item.label) ? "sp-refresh" : ""}`;
-  const title = item.title || (typeof item.note === "string" ? item.note : undefined);
+  const title = item.title || (item.note ? `${item.label}: ${item.note}` : item.label);
   if (item.href && !item.disabled) return <a className={look} href={item.href} target="_blank" rel="noreferrer" title={title}>{content}</a>;
   if (item.hold) return <HoldButton className={look} title={title} disabled={item.disabled} onConfirm={(origin) => item.run?.(origin)}>{content}</HoldButton>;
   return <button type="button" className={look} title={title} disabled={item.disabled} aria-pressed={item.checked} onClick={(event) => { event.stopPropagation(); item.run?.(event.currentTarget); }}>{content}</button>;

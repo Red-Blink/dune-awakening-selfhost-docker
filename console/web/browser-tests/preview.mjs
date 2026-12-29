@@ -185,7 +185,9 @@ try{
    const rows=main.locator('.sp-pl-row');
    assert.equal(await rows.count(),12);
    for(const row of await rows.all()){
-    await row.getByRole('button',{name:/^Actions for/}).click();
+    const commands=row.getByRole('group',{name:/^Actions for/});
+    await commands.getByRole('button',{name:'Ban…'}).waitFor();
+    await commands.click({button:'right',position:{x:2,y:2}});
     await page.getByRole('menuitem',{name:/^Copy FLS ID D0C0A11A[0-9A-F]{8}$/}).waitFor();
     await page.keyboard.press('Escape');
    }

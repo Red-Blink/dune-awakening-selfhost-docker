@@ -206,7 +206,7 @@
 }
 @media (max-width: 380px) {
   .sp-shell .sp-topbar { flex-wrap: nowrap; padding-inline: 6px; } .sp-shell .sp-topbar .sp-topbar-end { display: flex; flex-wrap: nowrap; gap: 1px; } .sp-shell .sp-topbar .sp-status { flex: 1 1 0; width: auto; min-width: 0; max-width: none; justify-content: flex-start; margin: 0; }
-  .sp-shell .sp-topbar-end > .sp-btn.square, .sp-shell .sp-topbar-end > .sp-search:not(.open) { flex: 0 0 42px; width: 42px; }
+  .sp-shell .sp-topbar-end > .sp-btn.square, .sp-shell .sp-topbar-end > .sp-search:not(.open) { flex: 0 0 44px; width: 44px; }
   .sp-shell .sp-status .sp-status-text { font-size: 12px; -webkit-line-clamp: 2; max-height: 2.5em; }
   .sp-community-links a { font-size: 11.5px; padding-block: 2px; }
 }
@@ -214,7 +214,6 @@
 
 /* ---------- Wide windows: lists use the width for a second column instead of stretching ---------- */
 @media (min-width: 2000px) {
-  .sp-pl-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(58rem, 1fr)); align-items: start; } .sp-pl-groups > div + div { border-inline-start: 1px solid var(--sp-line); }
   .sp-rows:has(> :is(.sp-bases-row, .sp-maps-group)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-rows > :is(.sp-bases-row, .sp-maps-group):nth-child(odd):not(:last-child) { border-inline-end: 1px solid var(--sp-rule); }
 }
 /* ---------- Very large windows without display scaling: everything grows together ---------- */
@@ -224,3 +223,5 @@
 .sp-shell:not(.sp-floating) { min-height: calc(100dvh / var(--sp-zoom, 1)); } .sp-shell:not(.sp-floating) > .sp-rail { height: calc(100dvh / var(--sp-zoom, 1)); }
 @media (max-width: 760px) { .sp-shell:not(.sp-floating) > .sp-rail { height: auto; } }
 @media (max-width: 760px) { .sp-shell .sp-home-hero .sp-home-actions.sp-home-actions { display: grid; grid-template-columns: 44px repeat(2, minmax(0, auto)); gap: 6px; } .sp-shell .sp-home-hero .sp-home-actions > .sp-refresh { grid-column: auto; } .sp-shell .sp-home-hero .sp-home-actions > .sp-btn { min-width: 0; padding-inline: 6px; } }
+@media (max-width: 380px) { .sp-shell .sp-home-hero .sp-home-actions.sp-home-actions { grid-template-columns: 44px minmax(0, 1fr); } .sp-shell .sp-home-hero .sp-home-actions > .sp-btn:last-child { grid-column: 1 / -1; } }
+.sp-home-actions .sp-btn { white-space: nowrap; }

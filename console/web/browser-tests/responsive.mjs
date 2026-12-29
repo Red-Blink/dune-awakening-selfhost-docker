@@ -32,17 +32,13 @@ async function checkBackupActions(page,label) {
     await page.setViewportSize({width,height});
     await checkPanelFit(page,`${label} at ${width}px`);
     for(const row of [rows.first(),rows.last()]){
-      const trigger=row.getByRole('button',{name:/^Actions for/});
-      await trigger.click();
-      const menu=page.getByRole('menu');
+      const commands=row.getByRole('group',{name:/^Actions for/});
       for(const command of [/^Download/,/^Restore/,/^Delete Backup/]){
-        const item=menu.getByRole('menuitem',{name:command});
+        const item=commands.getByRole(command.test('Download')?'link':'button',{name:command});
         await item.hover();
         const box=await item.boundingBox();
         assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,`${label} ${command} at ${width}×${height}`);
       }
-      await menu.getByRole('menuitem').first().press('Escape');
-      await menu.waitFor({state:'hidden'});
     }
   }
 }
@@ -79,8 +75,13 @@ async function checkLauncherLoading(page) {
     try {
       const before = await status.boundingBox();
       if(name==='Skin & Layout Studio'){
-        await page.getByRole('button',{name:'Help and Community'}).click();
-        await page.getByRole('menuitem',{name,exact:true}).click();
+        // Wide windows show the launcher directly, smaller ones list it under Help.
+        const direct=page.getByRole('button',{name,exact:true});
+        if(await direct.isVisible())await direct.click();
+        else{
+          await page.getByRole('button',{name:'Help and Community'}).click();
+          await page.getByRole('menuitem',{name,exact:true}).click();
+        }
       } else await page.getByRole('button',{name,exact:true}).click();
       await panel.waitFor();
       assert.ok(Math.abs((await status.boundingBox()).y-before.y)<=1,name+' leaves the heading in place');
@@ -362,7 +363,7 @@ try {
         assert.ok(await page.locator('.stack-version-button').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'version fits');
         await page.getByRole('button',{name:'Remove 60 min'}).click({trial:true});
         await page.locator('.sp-updates-bar .primary').click({trial:true});
-        await main.getByRole('button',{name:'More Actions'}).click();
+        await main.getByRole('button',{name:'Maintenance'}).click();
         const logout=page.getByRole('menuitem',{name:/Log[ ]?out|Sign Out/i});
         await logout.click({trial:true});
         await logout.press('Escape');

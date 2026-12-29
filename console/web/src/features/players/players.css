@@ -137,4 +137,9 @@ button.sp-pl-link { display: inline; min-width: 0; min-height: 0; padding: 0; bo
 @container roster (max-width: 50rem) { .sp-pl-roster .sp-pl-row { grid-template-columns: 1.75rem minmax(0, 1fr); } .sp-pl-roster .sp-pl-acts { grid-column: 2 / -1; justify-content: flex-start; } }
 @container roster (max-width: 38rem) { .sp-pl-roster .sp-pl-acts { grid-column: 1 / -1; display: flex; } .sp-pl-roster .sp-pl-acts > .sp-btn, .sp-pl-roster .sp-pl-acts .sp-row-actions, .sp-pl-roster .sp-pl-acts .sp-row-actions > .sp-btn { flex: 1 1 0; min-width: 0; min-block-size: 44px; } .sp-pl .sp-pl-acts .sp-row-actions { flex-grow: 2; } .sp-pl .sp-pl-acts .sp-btn { padding-inline: .2rem; gap: .25rem; font-size: 12px; } }
 @container roster (max-width: 24rem) { .sp-pl-roster .sp-pl-acts .sp-btn > svg { display: none; } }
-@media (min-width: 2000px) { .sp-pl-roster .sp-rows-head { display: none; } .sp-pl-roster .sp-pl-row { --sp-cols: 1.75rem minmax(12rem, 1.4fr) 3rem minmax(8rem, 1fr) 6.5rem 6rem 24rem; grid-template-columns: var(--sp-cols); } }
+/* Wide enough for two complete lists: who plays now beside everybody else. */
+@container roster (min-width: 136rem) {
+  .sp-pl-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(60rem, 1fr)); align-items: start; } .sp-pl-groups > div + div { border-inline-start: 1px solid var(--sp-line); }
+  .sp-pl-roster .sp-rows-head { display: none; } .sp-pl-roster .sp-pl-row { --sp-cols: 1.75rem minmax(12rem, 1.4fr) 3rem minmax(8rem, 1fr) 6.5rem 6rem 24rem; }
+}
+@container roster (max-width: 29rem) { .sp-pl-roster .sp-pl-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-pl-roster .sp-pl-acts .sp-row-actions { display: contents; } .sp-pl-roster .sp-pl-acts .sp-btn, .sp-pl-roster .sp-pl-acts .sp-row-actions > .sp-btn { min-block-size: 40px; font-size: 13px; background: var(--sp-well); } }

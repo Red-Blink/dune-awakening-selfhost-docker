@@ -35,7 +35,7 @@
   .sp-chat-scroll { padding-inline: 12px; } .sp-chat-message { grid-template-columns: 36px minmax(0, 1fr); gap: 4px 8px; } .sp-chat-message .sp-chat-actions { grid-column: 2; min-height: 40px; }
   .sp-chat-talk > footer button[type=submit] { width: 42px; padding: 0; flex: none; } .sp-chat-talk > footer button[type=submit] > span:last-child:not(.sp-spinner) { display: none; }
 }
-/* Commands of a message: in sight for touch, on hover or focus with a mouse. */
-.sp-chat-message .sp-chat-actions { flex-wrap: nowrap; }
+/* Commands of a message as symbols with their name as a tooltip: always in sight for touch, on hover or focus with a mouse. */
+.sp-chat-message .sp-chat-actions { flex-wrap: nowrap; gap: 0; } .sp-chat-message .sp-chat-actions .sp-btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sp-chat-message .sp-chat-actions > .sp-btn { width: 34px; min-height: 34px; padding: 0; }
 @media (hover: hover) and (min-width: 761px) { .sp-chat-message .sp-chat-actions { opacity: 0; transition: opacity .12s; } .sp-chat-message:is(:hover, :focus-within) .sp-chat-actions { opacity: 1; } }
-@media (max-width: 760px) { .sp-chat-message .sp-chat-actions .sp-btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sp-chat-message .sp-chat-actions > .sp-btn { width: 40px; min-height: 36px; padding: 0; } }
+@media (max-width: 760px) { .sp-chat-message .sp-chat-actions > .sp-btn { width: 42px; min-height: 38px; } }

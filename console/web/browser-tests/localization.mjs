@@ -75,7 +75,8 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: horizontal overflow at ${width}px`);
     if (!firstRun) {
       const shortcut = languageButton;
-      assert.ok(await shortcut.isVisible(), `${lang}: language icon hidden at ${width}px`);
+      // It moves between the rail and the top bar after a resize, so give it a moment.
+      await shortcut.waitFor({ timeout: 5000 }).catch(() => assert.fail(`${lang}: language icon hidden at ${width}px`));
       assert.equal(await shortcut.innerText(), '', 'Language shortcut should be icon-only');
       const icon = await shortcut.boundingBox();
       assert.ok(icon.width >= 44 && icon.height >= 44, 'Language icon needs a usable touch target');
