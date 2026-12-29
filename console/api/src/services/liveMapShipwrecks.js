@@ -5,11 +5,13 @@ import { partitionContainerCandidates } from "./coriolisSeed.js";
 // Fixed input shipped with the Console. Never accept a command, path, script,
 // container name or game address from the client.
 const reader = readFileSync(new URL("./liveMapShipwrecks.py", import.meta.url));
+// The instance each map's server runs; the reader refuses any other process.
+const instances = { HaggaBasin: "Survival_1", DeepDesert: "DeepDesert_1" };
 const unavailable = { status: "unavailable", rows: [] };
 
-function readSites(container) {
+function readSites(container, instance) {
   return new Promise((resolve, reject) => {
-    const child = execFile("docker", ["exec", "-i", container, "python3", "-IBS", "-"],
+    const child = execFile("docker", ["exec", "-i", container, "python3", "-IBS", "-", instance],
       { timeout: 7000, maxBuffer: 32 * 1024 }, (error, stdout) => {
         if (error) return reject(error);
         try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
@@ -19,7 +21,7 @@ function readSites(container) {
   });
 }
 
-function markers(snapshot, partitionId, bounds) {
+function markers(snapshot, map, partitionId, bounds) {
   if (snapshot?.status === "unsupported") return { status: "unsupported", rows: [] };
   const sites = snapshot?.sites;
   if (snapshot?.status !== "ready" || !Array.isArray(sites) || sites.length > 256) return unavailable;
@@ -34,7 +36,7 @@ function markers(snapshot, partitionId, bounds) {
     seen.add(key);
     rows.push({
       id: `wreck-${partitionId}-${key}`, type: "shipwreck_active", name: "Crashed Ship",
-      map: "HaggaBasin", partition_id: partitionId, x, y, z
+      map, partition_id: partitionId, x, y, z
     });
   }
   return { status: "ready", rows };
@@ -44,22 +46,25 @@ function markers(snapshot, partitionId, bounds) {
 // partition or serve an older success after a failed read.
 export function createShipwreckLayer(read = readSites, now = Date.now) {
   const cache = new Map();
-  return async function liveMapShipwrecks(partitionId, partitions, bounds) {
+  return async function liveMapShipwrecks(partitionId, partitions, maps) {
     if (!/^[1-9][0-9]{0,8}$/.test(partitionId)) return unavailable;
     const id = Number(partitionId);
-    const partition = partitions.find(row => row.map === "HaggaBasin" && row.partition_id === id);
+    const partition = partitions.find(row => Object.hasOwn(instances, row.map) && row.partition_id === id);
     if (!partition || partition.alive !== true || partition.ready !== true) {
       cache.delete(id);
       return unavailable;
     }
     const cached = cache.get(id);
     if (cached && cached.expires > now()) return cached.promise;
-    const [container] = partitionContainerCandidates("HaggaBasin", id);
+    const { map } = partition;
+    // Only the selected partition's own container: siblings hold different wrecks.
+    const [container] = partitionContainerCandidates(map, id);
     if (!container) return unavailable;
+    const bounds = maps[map].teleportBounds || maps[map];
     for (const [key, item] of cache) if (item.expires <= now()) cache.delete(key);
     if (cache.size >= 32) return unavailable;
-    const promise = Promise.resolve().then(() => read(container))
-      .then(snapshot => markers(snapshot, id, bounds)).catch(() => unavailable);
+    const promise = Promise.resolve().then(() => read(container, instances[map]))
+      .then(snapshot => markers(snapshot, map, id, bounds)).catch(() => unavailable);
     cache.set(id, { promise, expires: now() + 15000 });
     return promise;
   };

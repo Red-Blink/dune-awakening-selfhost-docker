@@ -61,7 +61,7 @@ function titleTerrainReason(reason: string): string {
 // Lazily loaded so a Hagga Basin user never downloads the WebGL renderer or the
 // asset-URL table that comes with it.
 const DeepDesertTerrain = lazy(() => import("./terrain/DeepDesertTerrain"));
-import { EXPANDABLE_KEYS, LEGEND_LAYOUT, IndeterminateCheckbox, friendlyMarkerType, spaceWords, subtypeGroups } from "./liveMapLayers";
+import { EXPANDABLE_KEYS, LEGEND_LAYOUT, IndeterminateCheckbox, friendlyMarkerType, spaceWords, subtypeGroups, WRECK_MAPS } from "./liveMapLayers";
 import { GLOBAL_SCOPE, layerCatalog, loadPresets, toggleLayers, toggleTypes, visibleSubtypes, type LayerCatalog, type LayerPreset, type LayerPresets, type PresetEdits } from "./liveMapLayerDefaults";
 import { LayerPresetDialog } from "./LayerPresetDialog";
 
@@ -416,7 +416,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
         ? "Offline"
         : "Unknown";
   const partitionIsOffline = activePartition?.ready === false && activePartition?.alive === false;
-  const hasWreckLayer = capabilities.shipwreck_active === true && activeMap?.key === mapKey && activeMap.actorMap === "HaggaBasin";
+  const hasWreckLayer = capabilities.shipwreck_active === true && activeMap?.key === mapKey && WRECK_MAPS.has(activeMap.key);
   const wrecksEnabled = hasWreckLayer && filters.shipwreck_active !== false;
   const wreckPartition = wrecksEnabled && activePartition?.alive && activePartition.ready ? partitionId : "";
   const wrecks = useActiveShipwrecks(wreckPartition, autoRefresh);
