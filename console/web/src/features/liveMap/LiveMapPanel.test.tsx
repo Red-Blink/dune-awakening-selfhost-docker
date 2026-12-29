@@ -188,15 +188,23 @@ it("shows Deep Desert wrecks for the selected partition, and no layer on the Pol
       map: String(name), partition_id: Number(id), name: "Partition " + id, marker_count: 1, alive: true, ready: true
     }))
   }));
-  vi.mocked(liveMapApi.shipwrecks).mockImplementation(async id => ({ status: "ready",
-    rows: id === "8" ? [{ ...crash, id: "wreck-8", map: "DeepDesert", partition_id: 8, x: -1115209, y: -852092 }] : [] }));
+  // A point one fifth across and four fifths down the Deep Desert, outside Hagga's bounds.
+  const wreck = { ...crash, id: "wreck-8", map: "DeepDesert", partition_id: 8, x: -783080, y: 680046, z: 5700 };
+  vi.mocked(liveMapApi.shipwrecks).mockImplementation(async id => ({ status: "ready", rows: id === "8" ? [wreck] : [] }));
   const { container } = renderPanel();
   fireEvent.click(await screen.findByRole("button", { name: "The Deep Desert" }));
-  expect(await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" })).toBeInTheDocument();
+  const pin = await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" });
   expect(liveMapApi.shipwrecks).toHaveBeenLastCalledWith("8");
+  const canvas = container.querySelector<HTMLElement>(".live-map-canvas")!;
+  // The canvas rounds its dimensions down to whole CSS pixels.
+  expect(Math.abs(parseFloat(pin.style.left) - parseFloat(canvas.style.width) * 0.2)).toBeLessThan(1);
+  expect(Math.abs(parseFloat(pin.style.top) - parseFloat(canvas.style.height) * 0.8)).toBeLessThan(1);
+  fireEvent.keyDown(pin, { key: "Enter" });
+  expect(screen.getByText("-783080, 680046, 5700")).toBeInTheDocument();
   fireEvent.change(partitionSelect(container), { target: { value: "36" } });
   await waitFor(() => expect(liveMapApi.shipwrecks).toHaveBeenLastCalledWith("36"));
   expect(screen.queryByRole("button", { name: /Crashed Ship/ })).toBeNull();
+  expect(screen.queryByText("-783080, 680046, 5700")).toBeNull();
   const calls = vi.mocked(liveMapApi.shipwrecks).mock.calls.length;
   fireEvent.click(screen.getByRole("button", { name: "Polar Sink" }));
   // Judge the Polar Sink only once it has loaded, not while the maps switch.

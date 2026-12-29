@@ -189,12 +189,14 @@ layer starts on and follows your default layers and Auto-Refresh settings.
 Switch it off to stop checking for wrecks.
 
 With Auto-Refresh on, the Console checks every 20 seconds while the map is
-visible. Only wrecks still present at an active encounter appear. A count of
-zero means the check completed and found none. Expect one or two wrecks per map:
-a new one spawns every 10 to 15 minutes, and a sandworm eats each one about 19
-minutes after it spawns. The layer reports when the map is offline, the game
-build is unsupported or live positions are unavailable. An unavailable reading
-clears old pins and leaves the other layers working.
+visible. Each pin marks the wreck itself. A sandworm can consume a wreck
+before the encounter ends. Wreck counts and timing vary by map and server
+settings, including whether sandworms are enabled.
+
+A count of zero means the last successful check found no active wrecks in
+the selected partition. If the map is still starting, the game build is
+unsupported or the Console cannot read positions, the layer shows a status
+instead of a count. Old pins disappear and the other layers keep working.
 
 This layer reads encounter and wreck positions from the running map process
 using a read-only, build-specific check inside the map container. It currently
