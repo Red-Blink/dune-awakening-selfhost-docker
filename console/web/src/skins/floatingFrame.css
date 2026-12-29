@@ -1,0 +1,120 @@
+/* The "Floating Glass" frame of the Skin & Layout Studio. It only restyles the standard shell:
+   everything is scoped to data-shell-frame, so the workspace frame stays untouched. */
+:root[data-shell-frame="floating"] { --sp-r: var(--skin-radius-lg, 20px); --sp-r-s: var(--skin-radius-sm, 11px); --sp-glass: color-mix(in srgb, var(--panel) 76%, transparent); --sp-blur: blur(var(--skin-panel-blur, 22px)) saturate(1.2); }
+:root[data-shell-frame="floating"] .sp-shell:not(.sp-floating) {
+  --sp-gutter: 0px; --sp-bar: transparent;
+  --sp-z1: color-mix(in srgb, var(--panel-soft) calc(var(--skin-panel-opacity, .82) * 100%), transparent);
+  --sp-sh1: inset 0 1px 0 color-mix(in srgb, var(--title) 6%, transparent), 0 8px 24px rgba(0, 0, 0, .22);
+  grid-template-columns: 106px minmax(0, 1fr); background: none;
+}
+
+/* ---------- Sky ---------- */
+:root[data-shell-frame="floating"] .sp-sky { position: fixed; inset: -4%; height: auto; overflow: hidden; }
+:root[data-shell-frame="floating"] .sp-sky::before {
+  inset: 0; width: auto; height: auto; mask-image: none; animation: none;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 62%, transparent) 38%, color-mix(in srgb, var(--bg) 92%, transparent)),
+    var(--skin-bg-image, url("/images/backgrounds/desert-sky.jpg")) center / cover;
+}
+
+/* ---------- Rail and top bar ---------- */
+:root[data-shell-frame="floating"] .sp-shell > .sp-rail.sp-rail {
+  top: 14px; height: calc(100dvh / var(--sp-zoom, 1) - 28px); margin: 14px 0 14px 14px; padding: 10px 8px; gap: 6px;
+  border: 1px solid var(--sp-line); border-radius: calc(var(--sp-r) + 4px); background: var(--sp-glass);
+  backdrop-filter: var(--sp-blur); box-shadow: var(--sp-sh2); scrollbar-width: none;
+}
+:root[data-shell-frame="floating"] .sp-rail button.sp-brand.sp-brand { min-height: 0; padding: 4px 0 10px; border: 0; }
+:root[data-shell-frame="floating"] .sp-rail-nav { gap: 4px; }
+:root[data-shell-frame="floating"] .sp-rail-nav > button { border-radius: 14px; }
+:root[data-shell-frame="floating"] .sp-rail-nav .sp-glide { border: 0; border-radius: 14px; background: var(--sp-pick); box-shadow: inset 0 0 0 1px var(--sp-pick-line); }
+:root[data-shell-frame="floating"] .sp-main { padding: 14px 24px 40px 20px; }
+:root[data-shell-frame="floating"] .sp-topbar.sp-topbar {
+  top: 14px; flex-wrap: nowrap; gap: 10px; min-height: 56px; padding: 7px 8px; border: 1px solid var(--sp-line); border-radius: var(--sp-r);
+  background: var(--sp-glass); backdrop-filter: var(--sp-blur); box-shadow: var(--sp-sh2);
+}
+:root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs { flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; }
+:root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs > button { min-height: 40px; padding: 6px 14px; border-radius: 10px; font-size: 13.5px; }
+:root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs > button:hover { background: none; }
+:root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs > .sp-glide { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--sp-pick-line); }
+:root[data-shell-frame="floating"] .sp-topbar .sp-topbar-end { flex: 1 0 auto; width: auto; max-width: none; justify-content: flex-end; margin-inline-start: auto; }
+:root[data-shell-frame="floating"] .sp-topbar .sp-status { margin-inline: auto 0; }
+:root[data-shell-frame="floating"] .sp-main > .sp-community-links { margin-top: 12px; border: 0; background: none; }
+
+/* ---------- Page ---------- */
+:root[data-shell-frame="floating"] main.sp-page.sp-page { margin-top: 26px; padding: 0; gap: 16px; }
+:root[data-shell-frame="floating"] main .sp-page { gap: 16px; }
+:root[data-shell-frame="floating"] .sp-main .sp-card { padding: 18px; }
+:root[data-shell-frame="floating"] .sp-main .sp-card.flush { padding: 0; }
+:root[data-shell-frame="floating"] .sp-detail-outlet .sp-record.sp-expanded { background: var(--sp-z1); box-shadow: var(--sp-sh1); }
+:root[data-shell-frame="floating"] .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) { padding: 3px; border: 1px solid var(--border); border-radius: 13px; background: var(--sp-well); }
+:root[data-shell-frame="floating"] .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > .sp-glide { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--sp-pick-line); }
+:root[data-shell-frame="floating"] .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > button { min-height: 36px; border-radius: 10px; }
+
+@media (min-width: 1101px) {
+  :root[data-shell-frame="floating"] .sp-main :is(.sp-page-head, .sp-home-headline) > .sp-actions { flex: 0 1 auto; width: auto; margin-inline-start: auto; justify-content: flex-end; }
+  :root[data-shell-frame="floating"] .sp-home-headline h1 { font-size: 40px; line-height: 1.15; }
+}
+:root[data-shell-frame="floating"] :is(.sp-maps-tools > .sp-actions, .sp-backups-week) { border-radius: var(--sp-r-s); overflow: hidden; }
+:root[data-shell-frame="floating"] .sp-home-bento { gap: 14px; border: 0; background: none; }
+:root[data-shell-frame="floating"] .sp-home-bento .sp-card.sp-home-tile { border: 1px solid var(--sp-line); border-radius: var(--sp-r); background: var(--sp-z1); box-shadow: var(--sp-sh1); }
+:root[data-shell-frame="floating"] .sp-maps-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 14px; }
+:root[data-shell-frame="floating"] .sp-maps-card > .sp-maps-live { grid-template-columns: minmax(0, 1fr); padding: 0 16px 6px; }
+:root[data-shell-frame="floating"] .sp-maps-card .sp-maps-thumb { grid-area: auto; width: auto; max-width: none; margin-inline: -16px; }
+:root[data-shell-frame="floating"] .sp-maps-thumb .sp-maps-art { aspect-ratio: auto; height: 150px; border-width: 0 0 1px; border-radius: 0; }
+
+/* Too little room for the tabs beside the status: they move to a second row of the same bar. */
+@media (max-width: 1100px) {
+  :root[data-shell-frame="floating"] .sp-topbar.sp-topbar { flex-wrap: wrap; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs { order: 2; flex: 1 1 100%; width: 100%; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs > button { flex: 1 1 auto; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs:has(> button:only-of-type) { display: none; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-topbar-end { flex: 1 1 100%; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-status { margin-inline: 0 auto; }
+}
+@media (max-width: 760px) {
+  :root[data-shell-frame="floating"] .sp-shell:not(.sp-floating) { grid-template-columns: minmax(0, 1fr); }
+  :root[data-shell-frame="floating"] .sp-main { padding: 10px 12px calc(96px + env(safe-area-inset-bottom)); }
+  :root[data-shell-frame="floating"] main.sp-page.sp-page { margin-top: 16px; gap: 12px; }
+  :root[data-shell-frame="floating"] .sp-topbar.sp-topbar { top: 8px; gap: 4px; padding: 5px 6px; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs { flex-wrap: nowrap; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs > button { flex: 1 1 min-content; min-width: min-content; min-height: 44px; padding: 6px 3px; font-size: 12.5px; line-height: 1.2; overflow-wrap: normal; }
+  :root[data-shell-frame="floating"] .sp-shell > .sp-rail.sp-rail { inset: auto 10px max(10px, env(safe-area-inset-bottom)); height: auto; min-height: 0; margin: 0; padding: 6px; }
+  :root[data-shell-frame="floating"] .sp-rail-nav .sp-glide { border: 0; }
+  /* The bar floats above the edge, so everything that sits on top of it moves up with it. */
+  :root[data-shell-frame="floating"] body:has(.sp-rail) { --sp-bottom-nav: calc(68px + max(10px, env(safe-area-inset-bottom, 0px))); }
+  :root[data-shell-frame="floating"] .sp-main .sp-card:not(.flush) { padding: 14px; }
+}
+
+@media (max-width: 380px) {
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs { flex-wrap: wrap; }
+  :root[data-shell-frame="floating"] .sp-topbar .sp-page-tabs > button { flex: 1 1 auto; padding-inline: 8px; }
+}
+
+/* ---------- Sign-in ---------- */
+:root[data-shell-frame="floating"] .login-screen.sp-login { background: var(--bg); }
+:root[data-shell-frame="floating"] .sp-login-art { inset: -4%; height: auto; mask-image: none; background: var(--skin-bg-image, url("/images/backgrounds/login-sky.jpg")) center / cover; }
+:root[data-shell-frame="floating"] .sp-login-art::after { inset: 0; background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 38%, transparent) 55%, color-mix(in srgb, var(--bg) 72%, transparent)); }
+:root[data-shell-frame="floating"] .login-screen.sp-login .sp-login-card { padding: 34px 30px 30px; border: 1px solid var(--sp-line-strong); border-radius: 26px; background: color-mix(in srgb, var(--panel-soft) 82%, transparent); backdrop-filter: blur(26px) saturate(1.2); box-shadow: var(--sp-sh4); }
+:root[data-shell-frame="floating"] .sp-login-crest > span { display: none; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-shell-frame="floating"] { --sp-glass: var(--panel); --sp-blur: none; }
+  :root[data-shell-frame="floating"] .sp-shell:not(.sp-floating) { --sp-z1: var(--panel); }
+}
+
+/* ---------- Movement: only for skins that ask for it, never against the system setting ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="lively"] { --sp-spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
+  :root[data-motion="lively"] :is(.sp-sky::before, .sp-login-art) { transform: translate3d(calc(var(--sp-px, 0) * -.6vw), calc(var(--sp-py, 0) * -.6vh), 0) scale(1.03); transition: transform .9s var(--sp-out); }
+  :root[data-motion="lively"] .sp-menu { transform-origin: 50% 0; animation: sp-lively-menu .32s var(--sp-spring) both; }
+  :root[data-motion="lively"] :is(.modal-overlay > [role=dialog], .sp-expanded) { animation: sp-lively-open .38s var(--sp-out) backwards; }
+  :root[data-motion="lively"] .sp-arrive { animation: none; }
+  :root[data-motion="lively"] .sp-arrive > * { animation: sp-lively-arrive .5s var(--sp-out) backwards; }
+  :root[data-motion="lively"] .sp-arrive > :nth-child(2) { animation-delay: 45ms; } :root[data-motion="lively"] .sp-arrive > :nth-child(3) { animation-delay: 90ms; } :root[data-motion="lively"] .sp-arrive > :nth-child(n+4) { animation-delay: 135ms; }
+  :root[data-motion="lively"] .sp-search { transition: width .42s var(--sp-spring), border-color .2s, background .2s; }
+}
+@keyframes sp-lively-menu { from { opacity: 0; scale: .6; } 40% { opacity: 1; } }
+@keyframes sp-lively-open { from { opacity: 0; translate: calc((var(--sp-origin-x, 50vw) - 50vw) * .35) calc((var(--sp-origin-y, 50vh) - 50vh) * .35); scale: .72; } }
+@keyframes sp-lively-arrive { from { opacity: 0; translate: 0 8px; } }
+/* Small round controls keep their own shape next to the larger button radius. */
+:root[data-shell-frame="floating"] .sp-shell button.sp-pl-tick { border-radius: 6px; }

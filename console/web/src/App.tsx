@@ -20,6 +20,7 @@ import { ThemeLauncher } from "./themes/ThemeLauncher";
 import { SkinStudioLauncher } from "./skins/SkinStudioLauncher";
 import { CustomDashboardView } from "./skins/CustomDashboardView";
 import { CrossPageWidgetRendererContext } from "./skins/LayoutZone";
+import { hasDefaultNavigation } from "./skins/skinEngine";
 import { useSkinConfig } from "./skins/useSkinConfig";
 import type { RestartGateChoice } from "./features/server/restartQueueGuard";
 import { loadPinnedAddons, savePinnedAddons, type PinnedAddon } from "./features/addons/pinnedAddons";
@@ -387,7 +388,7 @@ const navGroups: { title: string; items: { tab: Tab; icon: React.ReactNode }[] }
 const PAGE_ICONS: Partial<Record<Tab, React.ReactNode>> = { "Live Map": <Crosshair size={18} />, Addons: <Puzzle size={18} /> };
 
 // The default frame groups the same tabs into six spaces with at most five pages
-// each (Hick's Law). Skins with their own navigation use their groups instead.
+// each (Hick's Law). Skins with a changed navigation use their groups instead.
 const SPACES: { id: string; label: string; icon: React.ReactNode; tabs: Tab[] }[] = [
   { id: "home", label: "Home", icon: <Home size={20} />, tabs: ["Home"] },
   { id: "server", label: "Server", icon: <Server size={20} />, tabs: ["Server Control", "Updates", "Backups", "Database", "Settings"] },
@@ -1318,7 +1319,7 @@ export function App() {
     const openTab = (next: Tab) => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setSelectedPinnedAddonId(""); setTab(next); };
     const page = (next: Tab, label: string = next): ShellPage => ({ id: next, label, icon: PAGE_ICONS[next] || NAV_ICON_BY_TAB.get(next) || <LayoutDashboard size={18} />, onOpen: () => openTab(next) });
     const pinnedPages: ShellPage[] = pinnedAddons.map((addon) => ({ id: `addon:${addon.id}`, label: addon.name, icon: <Sparkles size={18} />, onOpen: () => { openTab("Addons"); setSelectedPinnedAddonId(addon.id); } }));
-    const defaultNavigation = skin.id === "default" && !(skin.customPages || []).length;
+    const defaultNavigation = hasDefaultNavigation(skin);
     const spaces: ShellSpace[] = defaultNavigation
       ? SPACES.map((space) => ({
           ...space,
@@ -1356,6 +1357,7 @@ export function App() {
       brandTitle={brandTitle}
       status={{ label: `${serverTitle} ${homeOverallHeading(overall)}`.trim(), tone: homeStateDotTone(overall, summary.health) }}
       onOpenStatus={() => openTab("Server Control")}
+      floating={skin.shell.frame === "floating"}
       onHome={() => openTab("Home")}
       version={qaPreviewSha ? stackVersionTitle : stackVersionButtonLabel(stackBadgeStatus)}
       updateAvailable={/>/.test(stackVersionButtonLabel(stackBadgeStatus))}
