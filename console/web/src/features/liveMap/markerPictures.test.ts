@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import css from "../../styles.css?raw";
+import { liveMapData } from "../../../preview/data/liveMap";
 
 // Every marker type the Console's live map can draw (what dune.markers can hold for its categories,
 // matched by POI_CATEGORY_PATTERNS in api/src/duneDb.js, plus the Polar Sink file markers) must either
@@ -64,6 +65,16 @@ describe("live map marker pictures", () => {
       else if (!MAP_FILES.has(file)) failures.push(`${type}: ${file} does not exist`);
     }
     expect(failures).toEqual([]);
+  });
+
+  it("the public preview's sample markers use only marker types the game has", () => {
+    const known = new Set(allTypes.map(({ category, type }) => `${category}/${type.toLowerCase()}`));
+    const samples = ["HaggaBasin", "DeepDesert", "PolarCap"].flatMap((map) => (liveMapData(
+      new URL(`https://try.example/api/map/markers?map=${map}`)) as { rows: { type: string; subtype?: string }[] }).rows)
+      .filter((row) => row.type in MARKER_TYPES);
+    expect(samples.length).toBeGreaterThan(0);
+    const madeUp = samples.map((row) => `${row.type}/${String(row.subtype).toLowerCase()}`).filter((key) => !known.has(key));
+    expect([...new Set(madeUp)]).toEqual([]);
   });
 
   it("keeps the no-picture list honest: real types, a reason each, and no picture rule behind them", () => {
