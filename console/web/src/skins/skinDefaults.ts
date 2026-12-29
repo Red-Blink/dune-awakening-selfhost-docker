@@ -28,6 +28,7 @@ export const DEFAULT_DESIGN_TOKENS: SkinDesignTokens = {
   headingUppercase: false,
   shadowStyle: "default",
   sandAnimation: true,
+  motion: "calm",
   customBgImageUrl: "",
   customBrandTitle: "",
   customBrandSubtitle: "",
@@ -35,6 +36,7 @@ export const DEFAULT_DESIGN_TOKENS: SkinDesignTokens = {
 
 export const DEFAULT_SHELL_LAYOUT: ShellLayoutConfig = {
   position: "sidebar-left",
+  frame: "workspace",
   density: "default",
   contentWidth: "fluid",
   stickyTopbar: false,
@@ -316,8 +318,43 @@ export function createDefaultSkinProfile(): DuneSkinProfile {
   };
 }
 
+/** The look the six-section interface was first designed with. */
+const HORIZON: Omit<DuneSkinProfile, "version" | "id" | "name" | "author" | "description"> = {
+  baseThemeId: "default",
+  customColors: createDefaultSkinProfile().customColors,
+  design: {
+    ...DEFAULT_DESIGN_TOKENS,
+    radiusSm: 11,
+    radiusMd: 16,
+    radiusLg: 20,
+    panelBlur: 22,
+    panelOpacity: 0.82,
+    headingTracking: -0.01,
+  },
+  shell: { ...DEFAULT_SHELL_LAYOUT, frame: "floating", showCommunityButtons: false },
+  navigation: structuredClone(DEFAULT_NAVIGATION_GROUPS),
+  pages: structuredClone(DEFAULT_PAGE_WIDGET_LAYOUTS),
+};
+
 export const BUILTIN_SKIN_PRESETS: DuneSkinProfile[] = [
   createDefaultSkinProfile(),
+  {
+    version: 1,
+    id: "dune-horizon",
+    name: "Dune Horizon",
+    author: "Prophet",
+    description: String("Glass panels float over a wide desert sky: a slim icon rail, page tabs in one floating bar and generously rounded cards."),
+    ...HORIZON,
+  },
+  {
+    version: 1,
+    id: "dune-horizon-motion",
+    name: "Dune Horizon in Motion",
+    author: "Prophet",
+    description: String("Dune Horizon with movement: the sky follows the pointer, cards lean and dialogs grow from the pressed point. Reduced motion in your system settings keeps it still."),
+    ...HORIZON,
+    design: { ...HORIZON.design, motion: "lively" },
+  },
   {
     version: 1,
     id: "arrakis-command-top",

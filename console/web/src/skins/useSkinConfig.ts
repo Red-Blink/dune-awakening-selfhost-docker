@@ -12,6 +12,20 @@ import {
   SKIN_LAYOUT_EDIT_MODE_EVENT,
 } from "./skinEngine";
 
+// Every page part reads the skin through this hook; the movement runs once for all of them.
+let livelyUsers = 0;
+let stopLively: (() => void) | undefined;
+function shareLivelyMotion() {
+  livelyUsers += 1;
+  void import("./livelyMotion").then((module) => { if (livelyUsers && !stopLively) stopLively = module.startLivelyMotion(); }).catch(() => {});
+  return () => {
+    livelyUsers -= 1;
+    if (livelyUsers) return;
+    stopLively?.();
+    stopLively = undefined;
+  };
+}
+
 export function useSkinConfig(): [DuneSkinProfile, boolean, (enabled: boolean) => void] {
   const [skin, setSkin] = useState<DuneSkinProfile>(() => loadActiveSkin());
   const [editMode, setEditModeState] = useState<boolean>(() => isLayoutEditMode());
@@ -78,6 +92,9 @@ export function useSkinConfig(): [DuneSkinProfile, boolean, (enabled: boolean) =
       window.removeEventListener(SKIN_LAYOUT_EDIT_MODE_EVENT, onEditMode);
     };
   }, []);
+
+  const lively = skin.design.motion === "lively";
+  useEffect(() => (lively ? shareLivelyMotion() : undefined), [lively]);
 
   return [skin, editMode, setLayoutEditMode];
 }

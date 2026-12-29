@@ -18,6 +18,7 @@ import { PresetNumber } from "../../components/common/PresetNumber";
 import { BackupList } from "./BackupList";
 import { ImportButton, ImportDrop, NO_FILES, type ImportFiles } from "./BackupImport";
 import { backupSource, momentLabel, type BackupEntry } from "./backupDays";
+import { hasDefaultPage } from "../../skins/skinEngine";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import "./spatial.css";
 import { ServerTransferImport } from "./ServerTransferImport";
@@ -745,7 +746,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     {systemImportResult?.status === "failed" && <p className="sp-note bad" role="alert"><strong>{formatResultTitle(systemImportResult.title)}</strong> <span>{systemImportResult.message}</span></p>}</>;
   const importButton = <ImportButton files={importFiles} disabled={busy} onImport={importChosen} />;
   // Skins and other dashboards place every widget themselves; the default page puts them in the designed columns.
-  const plain = skin.id === "default" && !layoutEditMode && !embedded;
+  const plain = hasDefaultPage(skin, "Backups") && !layoutEditMode && !embedded;
   const scheduleLocked = busy || backupsLoading || !autoBackup?.status || autoStatus.ok === false || Boolean(autoProblem);
   const autoInputs = <div className="sp-stack" onBlurCapture={(event) => {
     // Clicking Off should send a single disable, even from a custom input.

@@ -48,6 +48,8 @@ import type {
   DensityMode,
   DuneSkinProfile,
   FontPreset,
+  MotionMode,
+  ShellFrame,
   ShadowStyle,
   ShellPosition,
   WidgetSpan,
@@ -857,6 +859,22 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                 <h4>Custom Branding &amp; Background</h4>
                 <div className="skin-controls-grid">
                   <label>
+                    <span>Movement</span>
+                    <select
+                      value={draft.design.motion}
+                      onChange={(e) =>
+                        applyDraftLive({
+                          ...draft,
+                          id: draft.id === "default" ? "custom-working" : draft.id,
+                          design: { ...draft.design, motion: e.target.value as MotionMode },
+                        })
+                      }
+                    >
+                      <option value="calm">Calm</option>
+                      <option value="lively">Lively (Follows the Pointer)</option>
+                    </select>
+                  </label>
+                  <label>
                     <span>Custom Console Brand Title</span>
                     <input
                       value={draft.design.customBrandTitle}
@@ -927,6 +945,25 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                       <option value="compact-rail">Compact Collapsible Icon Rail (Hover to expand)</option>
                     </select>
                   </label>
+
+                  {draft.shell.position === "sidebar-left" && (
+                    <label>
+                      <span>Frame Style</span>
+                      <select
+                        value={draft.shell.frame}
+                        onChange={(e) =>
+                          applyDraftLive({
+                            ...draft,
+                            id: draft.id === "default" ? "custom-working" : draft.id,
+                            shell: { ...draft.shell, frame: e.target.value as ShellFrame },
+                          })
+                        }
+                      >
+                        <option value="workspace">Workspace (Attached to the Edges)</option>
+                        <option value="floating">Floating Glass (Over the Desert Sky)</option>
+                      </select>
+                    </label>
+                  )}
 
                   <label>
                     <span>UI Spacing &amp; Density</span>

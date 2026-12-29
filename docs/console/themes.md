@@ -47,6 +47,22 @@ The picker, browser persistence, cross-tab updates and keyboard controls work
 for every palette. A saved selection that is no longer in the catalogue falls
 back to Default, including selections from a previous preview.
 
+## Dune Horizon skin presets
+
+**Skin Presets** also offers two complete looks that use the standard navigation:
+
+- **Dune Horizon:** glass panels float over a desert sky, with a slim icon rail,
+  the page tabs in one floating bar and rounded cards.
+- **Dune Horizon in Motion:** the same look with movement. The sky follows the
+  pointer, cards lean and dialogs grow from the pressed point. It stays still
+  when the system asks for reduced motion.
+
+Two settings in the Studio control this and can be combined with any palette:
+**Frame Style** (attached to the window edges or floating) and **Movement** (calm
+or lively). Neither changes what a page can do. The default skin keeps the
+attached frame and the calm movement. The presets hide the community buttons at
+the top; the links stay in the Help menu.
+
 ## Readability and loading
 
 Follow the [Console interface guidelines](interface-design.md) for keyboard focus, touch targets, text enlargement, responsive layouts and browser checks. Check new colors against their actual surfaces, including selected, disabled and focused controls. Use the shared theme variables in new components so operator-selected palettes continue to apply.

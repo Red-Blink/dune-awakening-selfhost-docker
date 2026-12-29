@@ -4,6 +4,7 @@ import { useMedia } from "./behaviors";
 import { SearchExpand, Segments, type SegmentItem } from "./controls";
 import { useGlide } from "./glide";
 import "./workspace.css";
+import "../skins/floatingFrame.css";
 import { DetailPage, Dialog, MenuButton, type MenuItem } from "./overlays";
 
 export type ShellPage = { id: string; label: string; icon: ReactNode; onOpen: () => void };
@@ -11,18 +12,19 @@ export type ShellSpace = { id: string; label: string; icon: ReactNode; pages: Sh
 export type ShellStatus = { label: string; tone: string };
 
 /** One button per section. The active section exposes its pages across the top. */
-export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenUpdates, onLanguage, languageOpen, onSignOut, onHome, brandTitle, version, versionBadge, community, updateAvailable, power, launchers, links, footer, overlays, children }: {
+export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenUpdates, onLanguage, languageOpen, onSignOut, onHome, brandTitle, version, versionBadge, community, updateAvailable, power, floating = false, launchers, links, footer, overlays, children }: {
   spaces: ShellSpace[]; activePage: string; status: ShellStatus; onOpenStatus: () => void; onOpenUpdates: () => void; onLanguage: () => void; languageOpen: boolean; onSignOut: () => void; onHome: () => void; brandTitle: string;
   version: string; versionBadge?: ReactNode; community?: ReactNode; updateAvailable: boolean; power: MenuItem[];
+  /** Glass panels over the sky, with the page tabs inside the top bar. */ floating?: boolean;
   /** Theme and skin buttons with their dialogs. Shown directly in the full layout and via Help in compact mode. */ launchers: ReactNode; links: { discord: string; support: string; docs: string; builder: string; listing?: string }; footer: ReactNode; overlays?: ReactNode; children: ReactNode;
 }) {
   const narrow = useMedia("(max-width: 760px)");
-  const singleRow = useMedia("(min-width: 1380px)");
+  const singleRow = useMedia("(min-width: 1380px)") && !floating;
   const wide = useMedia("(min-width: 1001px)");
   const [compact, setCompact] = useState(() => {
     try { return localStorage.getItem("dune-console:compact-navigation") === "true"; } catch { return false; }
   });
-  const directory = wide && !compact;
+  const directory = wide && !compact && !floating;
   function toggleNavigation() {
     setCompact(!compact);
     try { localStorage.setItem("dune-console:compact-navigation", String(!compact)); } catch { /* storage unavailable */ }
@@ -86,6 +88,8 @@ export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenU
     { label: "Join Discord", icon: MessageCircle, href: links.discord }, { label: "Report Issues", icon: Bug, href: links.discord }, { label: "Help Keep Dune Docker Running", icon: Coffee, href: links.support }, "-",
     !directory && { label: "Sign Out", icon: LogOut, run: onSignOut }
   ]} />;
+  const pageTabs = known && pageItems.length > (floating ? 0 : 1) && <Segments key={space.id} className="sp-page-tabs" label="Pages" items={pageItems}
+    value={activePage} panelId="sp-active-page" onChange={(id) => space.pages.find((page) => page.id === id)?.onOpen()} />;
   return <>
     <div className={directory ? "sp-shell sp-directory" : "sp-shell"}>
       <aside className="sp-rail">
@@ -105,7 +109,8 @@ export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenU
       </aside>
       <div className="sp-main">
         <header className="sp-topbar">
-          {wide && <button className="sp-btn ghost square" type="button" onClick={toggleNavigation}
+          {floating && pageTabs}
+          {wide && !floating && <button className="sp-btn ghost square" type="button" onClick={toggleNavigation}
             aria-label={directory ? "Compact Navigation" : "Expand Navigation"} title={directory ? "Compact Navigation" : "Expand Navigation"}>
             {directory ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
           </button>}
@@ -121,8 +126,7 @@ export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenU
           </div>
         </header>
         {!singleRow && community}
-        {known && pageItems.length > 1 && <Segments key={space.id} className="sp-page-tabs" label="Pages" items={pageItems}
-          value={activePage} panelId="sp-active-page" onChange={(id) => space.pages.find((page) => page.id === id)?.onOpen()} />}
+        {!floating && pageTabs}
         <div className="sp-sky" key={`sky-${space?.id}`} data-section={space?.id} aria-hidden="true" />
         <main className="sp-page" id="sp-active-page"><DetailPage>{children}</DetailPage></main>
         {footer}

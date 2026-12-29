@@ -16,7 +16,7 @@ import {
   Ungroup,
 } from "lucide-react";
 import { DEFAULT_PAGE_WIDGET_LAYOUTS, GLOBAL_WIDGET_CATALOG } from "./skinDefaults";
-import { updatePageWidgetLayout } from "./skinEngine";
+import { hasDefaultPage, updatePageWidgetLayout } from "./skinEngine";
 import type { PageWidgetLayoutConfig, WidgetGroupConfig, WidgetInstanceConfig, WidgetSpan } from "./skinTypes";
 import { useSkinConfig } from "./useSkinConfig";
 import { dismissModal, modalFocus } from "../components/common/accessibility";
@@ -143,7 +143,7 @@ export function LayoutZone({
     groups: {},
   };
   const isCustomDashboardPage = page.startsWith("custom:");
-  const isCustomSkin = skin.id !== "default" || editMode || isCustomDashboardPage;
+  const isCustomSkin = !hasDefaultPage(skin, page) || editMode || isCustomDashboardPage;
 
   const widgetsById = new Map(pageConfig.widgets.map((w) => [w.id, w]));
   const groupsById = pageConfig.groups || {};

@@ -15,6 +15,7 @@ import { DatabaseSchemaBrowser } from "./DatabaseSchemaBrowser";
 import { JsonValueEditor } from "./JsonValueEditor";
 import { loadDatabaseRestartTaskId, persistDatabaseRestartTaskId } from "./databaseRestartState";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
+import { hasDefaultPage } from "../../skins/skinEngine";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import { DataGrid, shownValue, SqlText, sqlWrites, useSqlTimer } from "./DataGrid";
 import { Actions, CheckDraw, Dialog, Empty, Expand, Facts, HoldButton, MenuButton, PageHead, RunButton, SearchExpand, toast } from "../../spatial";
@@ -180,7 +181,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   const [databaseStatusError, setDatabaseStatusError] = useState("");
   const [databaseStatusLoading, setDatabaseStatusLoading] = useState(true);
   const [skin, layoutEditMode] = useSkinConfig();
-  const plain = !embeddedWidgetId && skin.id === "default" && !layoutEditMode;
+  const plain = !embeddedWidgetId && hasDefaultPage(skin, "Database") && !layoutEditMode;
   const statusTimer = useSqlTimer(), queryTimer = useSqlTimer();
   const [detail, setDetail] = useState<"" | "connection" | "columns" | "objects">("");
   const [columnHits, setColumnHits] = useState<Record<string, unknown>[]>([]);

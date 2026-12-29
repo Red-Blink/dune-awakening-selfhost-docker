@@ -12,6 +12,7 @@ import { LoadingStatus } from "../../spatial/LoadingStatus";
 import "./spatial.css";
 import "./services.css";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
+import { hasDefaultPage } from "../../skins/skinEngine";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
 import type { Tab } from "../../App";
@@ -274,7 +275,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
   const [restartHistory, setRestartHistory] = useState<RestartHistoryResponse | null>();
   const restartHistoryRequestId = useRef(0);
   const [skin, layoutEditMode] = useSkinConfig();
-  const plainLayout = skin.id === "default" && !layoutEditMode;
+  const plainLayout = hasDefaultPage(skin, "Home") && !layoutEditMode;
   const homeRoot = useRef<HTMLElement>(null);
   // Inside another dashboard only the chosen widget is shown, so the rest is not loaded.
   const { data: live, loading: loadingTiles, checking, reload: reloadLive } = useHomeLive(() => !homeRoot.current?.closest(".skin-embedded-source"));
@@ -1021,7 +1022,7 @@ export function ServerPanel(props: {
   const serverTabs = usePageTabs("arrakis.serverControlTab", SERVER_CONTROL_TABS);
   const [skin] = useSkinConfig();
   // Keep the token widget available independently in custom layouts and the editor.
-  const combineServerSettings = skin.id === "default" && !serverTabs.layoutEditMode;
+  const combineServerSettings = hasDefaultPage(skin, "Server Control") && !serverTabs.layoutEditMode;
   const shows = serverTabs.shows;
   const localIp = useLocalIp(serverMode === "local" && shows("server.privateNetwork"));
   const needsLocalIp = serverMode === "local" && (serverMode !== savedServerMode || localIp.changed);

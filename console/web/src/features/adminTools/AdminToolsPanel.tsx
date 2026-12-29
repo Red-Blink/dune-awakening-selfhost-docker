@@ -14,6 +14,7 @@ import { PlannedMessages, ScheduleFlow, useMapSchedules } from "./ScheduledMapMe
 import { TaskHead, TaskIcon } from "./TaskFlow";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
 import { itemPictureUrl } from "../players/researchRowPictures";
+import { hasDefaultPage } from "../../skins/skinEngine";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 import { setupApi, type Task } from "../../api/setup";
@@ -55,7 +56,7 @@ type Automation = { id: AutoId; icon: LucideIcon; name: string; summary: string;
 export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps) {
   const [skin, layoutEditMode] = useSkinConfig();
   // The design itself; an own skin arranges the same cards as widgets.
-  const plain = skin.id === "default" && !layoutEditMode;
+  const plain = hasDefaultPage(skin, "Admin Tools") && !layoutEditMode;
   const [task, setTask] = useState<{ id: TaskId; origin: HTMLElement | null; schedule?: ScheduledMapMessage } | null>(null);
   const [openAuto, setOpenAuto] = useState<{ id: AutoId; origin: HTMLElement } | null>(null);
   const [showFinished, setShowFinished] = useState(false);
