@@ -19,10 +19,12 @@
   --sp-sh4: inset 0 1px 0 color-mix(in srgb, var(--title) 11%, transparent), 0 40px 100px rgba(0, 0, 0, .62), 0 8px 24px rgba(0, 0, 0, .4);
   --sp-r: 8px; --sp-r-s: 6px;
   --sp-out: cubic-bezier(.2, .8, .2, 1);
-  /* Height of the phone navigation, and where bars and messages float above it. */
-  --sp-bottom-nav: 0px; --sp-float-bottom: calc(var(--sp-bottom-nav) + 24px);
   --sp-spring: cubic-bezier(.2, .8, .2, 1);
 }
+
+/* --sp-view is the window height inside the enlarged page of very large windows (see --sp-zoom).
+   Height of the phone navigation, and where bars and messages float above it. The classic frame has none. */
+body { --sp-view: calc(100dvh / var(--sp-zoom, 1)); --sp-bottom-nav: 0px; --sp-float-bottom: calc(var(--sp-bottom-nav) + 24px); }
 
 /* ---------- Shell ---------- */
 .sp-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 94px minmax(0, 1fr); min-height: 100dvh; }
@@ -142,7 +144,7 @@ main.sp-page { margin: 0; padding: 16px var(--sp-gutter) 0; align-content: start
 .sp-shell .setting-switch, .modal-overlay .setting-switch { width: auto; min-width: 0; min-height: 36px; padding: 4px; border-color: transparent; background: none; } .setting-switch .setting-switch-track { width: 46px; height: 28px; background: var(--sp-field); } .setting-switch .setting-switch-thumb { top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--muted); transition: transform .3s var(--sp-out), width .18s, background .25s; } .setting-switch.on .setting-switch-track { background: color-mix(in srgb, var(--success) 60%, var(--panel)); } .setting-switch.on .setting-switch-thumb { transform: translateX(18px); background: color-mix(in srgb, var(--success-text) 40%, #fff); } .setting-switch:active:not(:disabled) .setting-switch-thumb { width: 26px; } .setting-switch.on:active:not(:disabled) .setting-switch-thumb { transform: translateX(12px); }
 
 /* ---------- Menu ---------- */
-.sp-menu { position: fixed; z-index: 1400; min-width: 224px; max-width: 330px; max-height: calc(100vh - 24px); padding: 6px; overflow: auto; border: 1px solid var(--sp-line-strong); border-radius: 16px; background: color-mix(in srgb, var(--panel) 95%, transparent); backdrop-filter: blur(24px); box-shadow: var(--sp-sh4); animation: sp-fade .12s ease-out both; }
+.sp-menu { position: fixed; z-index: 1400; min-width: 224px; max-width: 330px; max-height: calc(var(--sp-view) - 24px); padding: 6px; overflow: auto; border: 1px solid var(--sp-line-strong); border-radius: 16px; background: color-mix(in srgb, var(--panel) 95%, transparent); backdrop-filter: blur(24px); box-shadow: var(--sp-sh4); animation: sp-fade .12s ease-out both; }
 .sp-menu hr { margin: 6px 8px; border: 0; border-top: 1px solid var(--border); } .sp-menu-heading { padding: 8px 11px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .sp-menu .sp-menu-item { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; min-height: 40px; padding: 8px 11px; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: 14px; font-weight: 500; text-align: start; text-decoration: none; } .sp-menu-item > svg { color: var(--muted-warm); } .sp-menu-item small { display: block; color: var(--text-faint); font-size: 12px; font-weight: 400; } .sp-menu-item kbd, .sp-menu-item .sp-menu-check { margin-left: auto; } .sp-menu .sp-menu-item:is(:hover, :focus-visible):not(:disabled) { background: var(--sp-tint); outline: 0; } .sp-menu .sp-menu-item.danger { color: var(--danger-text); } .sp-menu-item.danger > svg { color: inherit; } .sp-menu-item:disabled { opacity: .45; }
 .sp-menu kbd { padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--sp-well); color: var(--muted-warm); font: 600 11.5px/1.5 inherit; font-family: inherit; }
@@ -153,7 +155,7 @@ main.sp-page { margin: 0; padding: 16px var(--sp-gutter) 0; align-content: start
 .modal-overlay > [role=dialog]:not(.sp-expanded) { border: 1px solid var(--sp-line-strong); border-radius: 22px; background: var(--sp-z4); box-shadow: var(--sp-sh4); animation: sp-rise .16s ease-out backwards; }
 @keyframes sp-rise { from { opacity: 0; translate: 0 6px; } }
 .sp-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px 12px; overflow: hidden; }
-.sp-dialog { width: min(var(--sp-w, 520px), 100%); max-height: calc(100dvh - 48px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; overflow: auto; } .sp-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .sp-dialog h2 { font-size: 19px; color: var(--title); } .sp-dialog > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .sp-dialog p { margin: 0; }
+.sp-dialog { width: min(var(--sp-w, 520px), 100%); max-height: calc(var(--sp-view) - 48px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; overflow: auto; } .sp-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .sp-dialog h2 { font-size: 19px; color: var(--title); } .sp-dialog > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .sp-dialog p { margin: 0; }
 .sp-expanded { width: min(var(--sp-w), 100%); height: min(var(--sp-h), 100%); animation: sp-rise .16s ease-out backwards; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--sp-line-strong); border-radius: 22px; background: var(--sp-z4); box-shadow: var(--sp-sh4); }
 .sp-expanded-head { position: relative; flex: none; padding: 20px 64px 18px 24px; border-bottom: 1px solid var(--border); } .sp-expanded-close { position: absolute !important; top: 14px; right: 14px; z-index: 2; } .sp-expanded-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 18px; padding: 20px 24px 24px; overflow: auto; overscroll-behavior: contain; animation: sp-arrive .4s .14s var(--sp-out) backwards; } .leaving .sp-expanded-body { opacity: 0; transition: opacity .15s; }
 
@@ -206,7 +208,7 @@ main.sp-page { margin: 0; padding: 16px var(--sp-gutter) 0; align-content: start
 @media (max-width: 1000px) { .sp-cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .sp-shell { grid-template-columns: minmax(0, 1fr); }
-  :root { --sp-bottom-nav: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.sp-rail) { --sp-bottom-nav: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .sp-shell:not(.sp-floating) { --sp-gutter: 12px; }
   main.sp-page { padding-top: 12px; }
   .sp-page-head h1 { font-size: 22px; }

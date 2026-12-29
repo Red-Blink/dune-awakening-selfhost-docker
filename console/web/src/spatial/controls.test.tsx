@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, it, vi } from "vitest";
-import { RowActions, SortableGrid } from "./controls";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Actions, RowActions, SortableGrid } from "./controls";
 
 const original = Element.prototype.animate;
 afterEach(() => { Element.prototype.animate = original; vi.restoreAllMocks(); });
@@ -59,4 +59,18 @@ it("shows the commands of a row side by side and keeps the hold for risky ones",
   expect(open).not.toHaveBeenCalled();
   fireEvent.click(row.getByRole("button", { name: "Hold to Kick" }));
   expect(kick).not.toHaveBeenCalled();
+});
+
+describe("Refresh in a page head", () => {
+  it("keeps its place, its symbol and the focus while the label changes", () => {
+    const head = (label: string) => <Actions more={[{ label: "Goals", run: () => {} }, { label, refresh: true, run: () => {} }]} />;
+    const { rerender } = render(head("Refresh"));
+    const button = screen.getByRole("button", { name: "Refresh" });
+    button.focus();
+    rerender(head("Loading"));
+    expect(screen.getByRole("button", { name: "Loading" })).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(button.className).toContain("sp-refresh");
+    expect(button.nextElementSibling?.textContent).toBe("Goals");
+  });
 });

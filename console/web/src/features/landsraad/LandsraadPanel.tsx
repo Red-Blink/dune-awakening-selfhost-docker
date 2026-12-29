@@ -441,7 +441,7 @@ export function LandsraadPanel({ onError, restartGate }: LandsraadAdminSectionPr
     <PageHead title="Landsraad" intro="Follow the current term, its houses and the next decree.">
       <Actions more={[
         { label: "Goals and Rules", icon: SlidersHorizontal, run: () => document.getElementById("landsraad-rules")?.scrollIntoView?.({ behavior: "smooth" }) },
-        { label: loading ? "Loading" : "Refresh", busy: loading, icon: RefreshCw, disabled: loading || saving, run: () => void load() }
+        { label: loading ? "Loading" : "Refresh", busy: loading, refresh: true, icon: RefreshCw, disabled: loading || saving, run: () => void load() }
       ]} />
     </PageHead>
     {unsaved && <p className="sp-note" role="status">You have unsaved Landsraad changes.</p>}

@@ -9,7 +9,7 @@ import { HoldButton } from "./confirm";
 export type MenuItem =
   | "-"
   | { heading: string }
-  | { label: string; note?: string; icon?: LucideIcon; kbd?: string; checked?: boolean; danger?: boolean; disabled?: boolean; title?: string; href?: string; /** Still loading: shows moving dots behind the label. */ busy?: boolean;
+  | { label: string; note?: string; icon?: LucideIcon; kbd?: string; checked?: boolean; danger?: boolean; disabled?: boolean; title?: string; href?: string; /** Still loading: shows moving dots behind the label. */ busy?: boolean; /** Reads the page again: keeps its place and, on phones, its symbol. */ refresh?: boolean;
       /** Must be held; for actions that cannot be undone. */ hold?: boolean; run?: (trigger: HTMLElement | null) => void };
 type Point = { x: number; y: number };
 

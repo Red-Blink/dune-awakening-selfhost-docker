@@ -84,6 +84,8 @@
   .sp-backups-swap { grid-template-columns: minmax(0, 1fr); } .sp-backups-swap > svg { rotate: 90deg; justify-self: center; } .sp-card.sp-transfer { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px; } .sp-transfer-steps { grid-auto-flow: column; justify-content: space-between; gap: 4px; font-size: 12px; } .sp-transfer-steps li { flex-direction: column; gap: 5px; } .sp-transfer-steps li::after { display: none; }
 }
 
+/* The selection belongs to the list, not to the backup that is open instead of it. */
+body:has(.sp-detail-outlet > .sp-backups-view) .sp-backups-bar { display: none; }
 .sp-backups-main, .sp-backups-list { container-type: inline-size; }
 .sp-backups-check > span { display: none; }
 .sp-backups-size { overflow-wrap: anywhere; }

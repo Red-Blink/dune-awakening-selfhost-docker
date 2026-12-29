@@ -106,7 +106,14 @@ export function HoldButton({ onConfirm, holdMs = 1100, className = "sp-btn dange
   return <button type="button" aria-description="Hold to Confirm" {...props} ref={button} disabled={disabled} data-hold-state={state}
     className={`${className} sp-hold ${state === "holding" ? "sp-holding" : ""} ${state === "armed" ? "sp-armed" : ""} ${state === "done" ? "sp-done" : ""}`}
     onPointerDown={(event) => { if (event.button === 0) { pointerUsed.current = true; start(); } }}
-    onPointerLeave={(event) => { if (pointerUsed.current) cancel(); props.onPointerLeave?.(event); }}
+    onPointerLeave={(event) => {
+      if (pointerUsed.current) {
+        cancel();
+        // Released outside, no click follows that would reset this. Back on the button, the click comes first.
+        window.addEventListener("pointerup", () => window.setTimeout(() => { pointerUsed.current = false; }), { once: true });
+      }
+      props.onPointerLeave?.(event);
+    }}
     onPointerMove={(event) => {
       // Touch can retain implicit pointer capture outside the original target.
       if (pointerUsed.current && running.current && event.pointerType === "touch") {

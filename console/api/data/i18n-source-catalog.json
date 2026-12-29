@@ -7964,7 +7964,7 @@
     "{count0}–{count1} of {count2}": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 595,
+        "line": 596,
         "nearby": [
           "No Players Found",
           "Clear Filters",
@@ -7995,7 +7995,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 656,
+        "line": 657,
         "nearby": [
           "Online",
           "Offline",
@@ -8039,7 +8039,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 657,
+        "line": 658,
         "nearby": [
           "Offline",
           "{count0}h {count1}m",
@@ -11370,7 +11370,7 @@
     "All Guilds": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 586,
+        "line": 587,
         "nearby": [
           "Never",
           "Guild",
@@ -14433,7 +14433,7 @@
     "Back to Players": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 608,
+        "line": 609,
         "nearby": [
           "Clear Selection",
           "Banned",
@@ -15014,7 +15014,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 610,
+        "line": 611,
         "nearby": [
           "Clear Selection",
           "Back to Players",
@@ -15026,7 +15026,7 @@
     "Banned players appear here and can be let back in at any time.": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 593,
+        "line": 594,
         "nearby": [
           "Loading Players",
           "Nobody Is Banned",
@@ -20831,7 +20831,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 593,
+        "line": 594,
         "nearby": [
           "Banned players appear here and can be let back in at any time.",
           "No Players Found",
@@ -20900,7 +20900,7 @@
     "Clear Search": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 81,
+        "line": 83,
         "nearby": [
           "Danger Zone",
           "Close Search"
@@ -20910,7 +20910,7 @@
     "Clear Selection": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 604,
+        "line": 605,
         "nearby": [
           "Kick",
           "Select Everyone Online",
@@ -21001,7 +21001,7 @@
     "Click Again to Confirm": [
       {
         "file": "console/web/src/spatial/confirm.tsx",
-        "line": 127,
+        "line": 134,
         "nearby": [
           "Hold to Confirm"
         ]
@@ -21274,7 +21274,7 @@
     "Close Search": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 78,
+        "line": 80,
         "nearby": [
           "Danger Zone",
           "Clear Search"
@@ -25184,7 +25184,7 @@
       },
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 53,
+        "line": 55,
         "nearby": [
           "Options",
           "Close Search"
@@ -35111,7 +35111,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 601,
+        "line": 602,
         "nearby": [
           "Selected Players",
           "Selected",
@@ -35969,7 +35969,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 586,
+        "line": 587,
         "nearby": [
           "Hide Inactive Players After",
           "Never",
@@ -36419,16 +36419,16 @@
     "Hide Inactive Players After": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 581,
+        "line": 582,
         "nearby": [
-          "Status",
+          "Sort By",
           "Inactive Players",
           "Never"
         ]
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 582,
+        "line": 583,
         "nearby": [
           "Inactive Players",
           "Never",
@@ -36617,7 +36617,7 @@
       },
       {
         "file": "console/web/src/spatial/confirm.tsx",
-        "line": 128,
+        "line": 135,
         "nearby": [
           "Click Again to Confirm"
         ]
@@ -38084,10 +38084,9 @@
     "Inactive Players": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 581,
+        "line": 582,
         "nearby": [
-          "Players view",
-          "Status",
+          "Sort By",
           "Hide Inactive Players After"
         ]
       }
@@ -40520,7 +40519,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 602,
+        "line": 603,
         "nearby": [
           "Kick {count0}?",
           "Kicking...",
@@ -40532,7 +40531,7 @@
     "Kick {count0}?": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 602,
+        "line": 603,
         "nearby": [
           "Give…",
           "Message",
@@ -40638,7 +40637,7 @@
     "Kicking...": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 602,
+        "line": 603,
         "nearby": [
           "Message",
           "Kick {count0}?",
@@ -41694,7 +41693,7 @@
     "Less than 1m": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 658,
+        "line": 659,
         "nearby": [
           "{count0}h {count1}m",
           "{count0}m"
@@ -41747,7 +41746,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 590,
+        "line": 591,
         "nearby": [
           "Search Name, FLS ID or Account",
           "Status filtering isn't available on this database version.",
@@ -43368,7 +43367,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 591,
+        "line": 592,
         "nearby": [
           "Level",
           "Solari",
@@ -46056,7 +46055,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 601,
+        "line": 602,
         "nearby": [
           "Selected",
           "Give…",
@@ -47307,7 +47306,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 583,
+        "line": 584,
         "nearby": [
           "Hide Inactive Players After",
           "Guild",
@@ -47750,7 +47749,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 597,
+        "line": 598,
         "nearby": [
           "Page",
           "of",
@@ -49651,7 +49650,7 @@
     "No Players Found": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 593,
+        "line": 594,
         "nearby": [
           "Nobody Is Banned",
           "Banned players appear here and can be let back in at any time.",
@@ -50479,7 +50478,7 @@
     "Nobody Is Banned": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 593,
+        "line": 594,
         "nearby": [
           "Solari",
           "Loading Players",
@@ -52125,7 +52124,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 610,
+        "line": 611,
         "nearby": [
           "Banned",
           "Online",
@@ -52565,7 +52564,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 610,
+        "line": 611,
         "nearby": [
           "Back to Players",
           "Banned",
@@ -53452,7 +53451,7 @@
     "Options": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 52,
+        "line": 54,
         "nearby": [
           "Danger Zone"
         ]
@@ -54390,7 +54389,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 597,
+        "line": 598,
         "nearby": [
           "Rows",
           "Previous",
@@ -56768,7 +56767,7 @@
           "Export Player List",
           "Message Everyone Online",
           "Status",
-          "Inactive Players"
+          "Sort By"
         ]
       }
     ],
@@ -57611,7 +57610,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 597,
+        "line": 598,
         "nearby": [
           "{count0}–{count1} of {count2}",
           "Rows",
@@ -65659,7 +65658,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 596,
+        "line": 597,
         "nearby": [
           "Clear Filters",
           "{count0}–{count1} of {count2}",
@@ -68769,7 +68768,7 @@
     "Search Name, FLS ID or Account": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 587,
+        "line": 588,
         "nearby": [
           "Guild",
           "All Guilds",
@@ -69361,7 +69360,7 @@
     "Select Everyone Online": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 603,
+        "line": 604,
         "nearby": [
           "Kicking...",
           "Kick",
@@ -69617,7 +69616,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 600,
+        "line": 601,
         "nearby": [
           "Next",
           "Selected Players",
@@ -69707,7 +69706,7 @@
     "Selected Players": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 600,
+        "line": 601,
         "nearby": [
           "of",
           "Next",
@@ -73193,7 +73192,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 590,
+        "line": 591,
         "nearby": [
           "Status filtering isn't available on this database version.",
           "Level",
@@ -73510,6 +73509,15 @@
           "All Sets",
           "Newest",
           "Most Liked"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayersPanel.tsx",
+        "line": 581,
+        "nearby": [
+          "Players view",
+          "Status",
+          "Inactive Players"
         ]
       }
     ],
@@ -74528,8 +74536,7 @@
         "nearby": [
           "Message Everyone Online",
           "Players view",
-          "Inactive Players",
-          "Hide Inactive Players After"
+          "Sort By"
         ]
       },
       {
@@ -74546,7 +74553,7 @@
     "Status filtering isn't available on this database version.": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 588,
+        "line": 589,
         "nearby": [
           "All Guilds",
           "Search Name, FLS ID or Account",

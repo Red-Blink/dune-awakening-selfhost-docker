@@ -578,6 +578,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
             : <DeletedCharacterAssets onOpenBase={onOpenBase} onError={onError} confirmAction={confirmAction} />}
       </div> : !selected && <div {...panelProps} className="sp-stack"><section className="sp-card flush sp-pl-roster">
         <div className="sp-pl-tools"><Segments items={statusOptions} value={playerFilter} onChange={setPlayerFilter} label="Status" /><div className="sp-flex sp-push">
+          <MenuButton className="sm sp-pl-sortmenu" text="Sort By" label="Sort By" items={([["character_name", "Player"], ["map", "Map"], ["last_seen", "Last Seen"]] as const).map(([column, label]) => ({ label, icon: sortColumn !== column ? undefined : sortDirection === "asc" ? ArrowUp : ArrowDown, checked: sortColumn === column, run: () => handleSort(column) }))} />
           <MenuButton className="sm" text="Inactive Players" label="Hide Inactive Players After" items={[
           { heading: "Hide Inactive Players After" },
           { label: "Never", checked: inactiveWeeks === null, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(null) },

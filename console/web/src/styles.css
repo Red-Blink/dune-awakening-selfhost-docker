@@ -6579,6 +6579,9 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
     var(--skin-bg-image, url("./spatial/arrakis-dusk.webp")) center / cover no-repeat;
 }
 
+/* An own picture fills the window; only the built-in scene is a strip behind the heading. */
+:root[data-skin-background] .home-backdrop { position: fixed; height: auto; mask-image: none; }
+
 :root[data-shadow-style="flat"] :is(.panel, .hero-panel, .login-panel, .confirm-modal) {
   box-shadow: none;
 }

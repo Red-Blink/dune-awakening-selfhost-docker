@@ -71,7 +71,7 @@
   background:
     linear-gradient(to top, var(--bg) 0%, transparent 66%),
     linear-gradient(to right, var(--bg) 0%, color-mix(in srgb, var(--bg) 91%, transparent) 32%, transparent 74%),
-    var(--sp-scene, url("./arrakis-dusk.webp")) 78% var(--sp-horizon, 52%) / cover;
+    var(--skin-bg-image, var(--sp-scene, url("./arrakis-dusk.webp"))) 78% var(--sp-horizon, 52%) / cover;
 }
 @media (prefers-reduced-motion: no-preference) {
   .sp-sky::before { animation: sp-horizon-in .25s var(--sp-out); }

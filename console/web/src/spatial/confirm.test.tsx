@@ -146,3 +146,16 @@ it("lets later messages go after the last one was closed below the pointer", () 
   act(() => { vi.advanceTimersByTime(300); });
   expect(screen.queryByText("Second")).toBeNull();
 });
+
+describe("HoldButton after a press that ended outside", () => {
+  it("still answers the next click without a pointer", () => {
+    render(<HoldButton onConfirm={() => {}}>Stop</HoldButton>);
+    const button = screen.getByRole("button", { name: /Stop/ });
+    fireEvent.pointerDown(button, { button: 0 });
+    fireEvent.pointerLeave(button);
+    fireEvent.pointerUp(window);
+    act(() => { vi.advanceTimersByTime(1); });
+    fireEvent.click(button);
+    expect(button.textContent).toContain("Click Again to Confirm");
+  });
+});

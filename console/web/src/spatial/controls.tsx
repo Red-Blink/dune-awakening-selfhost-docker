@@ -9,11 +9,11 @@ import { HoldButton } from "./confirm";
 import { useGlide } from "./glide";
 import { MenuButton, type MenuItem } from "./overlays";
 
-const isRefresh = (label: string) => /^(Refresh|Reload)\b/.test(label);
+const isRefresh = (item: { label: string; refresh?: boolean }) => item.refresh ?? /^(Refresh|Reload)/.test(item.label);
 function ActionButton({ item, className }: { item: Exclude<MenuItem, "-" | { heading: string }>; className: string }) {
   const Icon = item.icon;
   const content = <>{Icon && <Icon size={16} aria-hidden="true" />}<span className={item.busy ? "loading-dots" : "sp-btn-text"}>{item.label}</span></>;
-  const look = `${className} ${item.danger || item.hold ? "sp-btn-danger" : ""} ${isRefresh(item.label) ? "sp-refresh" : ""}`;
+  const look = `${className} ${item.danger || item.hold ? "sp-btn-danger" : ""} ${isRefresh(item) ? "sp-refresh" : ""}`;
   const title = item.title || (item.note ? `${item.label}: ${item.note}` : item.label);
   if (item.href && !item.disabled) return <a className={look} href={item.href} target="_blank" rel="noreferrer" title={title}>{content}</a>;
   if (item.hold) return <HoldButton className={look} title={title} disabled={item.disabled} onConfirm={(origin) => item.run?.(origin)}>{content}</HoldButton>;
@@ -46,7 +46,9 @@ export function Actions({ primary, secondary, more, moreLabel }: { primary?: Rea
       options.push(item);
       continue;
     }
-    (isRefresh(item.label) ? refresh : commands).push(<ActionButton key={item.label} item={item} className="sp-btn" />);
+    // The label of a refresh button changes while it works; its key does not, so it keeps the focus.
+    if (isRefresh(item)) refresh.push(<ActionButton key={`refresh-${refresh.length}`} item={item} className="sp-btn" />);
+    else commands.push(<ActionButton key={item.label} item={item} className="sp-btn" />);
   }
   if (options.at(-1) === "-") options.pop();
   const label = moreLabel || group || "Options";
