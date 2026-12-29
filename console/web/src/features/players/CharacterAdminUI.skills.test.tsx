@@ -129,7 +129,7 @@ describe("CharacterAdminUI currency schema", () => {
       }}
     />);
 
-    const row = screen.getByText("Give Currency").closest(".playerAdmin_actionRow");
+    const row = screen.getByText("Adjust Currency").closest(".playerAdmin_actionRow");
     expect(row).not.toBeNull();
     const select = row!.querySelector("select") as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "1" } });

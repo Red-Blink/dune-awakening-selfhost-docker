@@ -68,7 +68,7 @@ Four collapsible boxes; Quick Rewards is open by default.
 | Give Water (10 `WaterPack_Consumable`) | Online | `POST …/give-item-id` | `players:give-item` |
 | Refill Container | Online | `POST …/refill-water` | `players:repair` |
 | Give XP | Online | `POST …/add-xp` | `players:grant` |
-| Give Currency (currency select + amount) | Either; "A relog is required to see the change." | `POST …/add-currency` | `players:grant` |
+| Adjust Currency | Either. Enter a positive whole number to give credit or a negative number to subtract it. Review the character, currency and amount before confirming a deduction. The player may need to log in again. | `POST …/add-currency` | `players:grant` |
 | Give Ice | Online | `POST …/give-item-id` | `players:give-item` |
 | Give Intel | Offline; never exceeds the game's spendable cap and does not purchase Research | `POST …/add-intel` | `players:grant` |
 | Give Faction Reputation (only when the character has an assigned faction) | Offline | `POST …/add-faction-reputation` | `players:grant` |

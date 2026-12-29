@@ -25,9 +25,9 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function adminElement(actionPlayerId: string, confirmAction: Confirm) {
+function adminElement(actionPlayerId: string, confirmAction: Confirm, dbPlayerId = "1") {
   return <CharacterAdminUI detail={{ player: { online_status: actionPlayerId ? "Online" : "Offline" }, capabilities: {} }} fallback={{}}
-    dbPlayerId="1" actionPlayerId={actionPlayerId} playerName="Test Player" onError={vi.fn()} onRefresh={vi.fn()}
+    dbPlayerId={dbPlayerId} actionPlayerId={actionPlayerId} playerName="Test Player" onError={vi.fn()} onRefresh={vi.fn()}
     onClose={vi.fn()} confirmAction={confirmAction} waitForTask={vi.fn().mockResolvedValue({ status: "succeeded" })}
     formatMutationResult={() => ""} restartGate={vi.fn()} />;
 }
@@ -380,11 +380,83 @@ describe("One-off player reward forms (issue #453)", () => {
     expect(give).toHaveBeenLastCalledWith("synthetic", 2500);
   });
 
+  it("confirms a signed Solari deduction and keeps the amount after cancellation", async () => {
+    const adjust = vi.spyOn(playersApi, "addCurrency").mockResolvedValue({ supported: true });
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(adminElement("", confirm));
+    const { input, button } = rewardControls("Adjust Currency");
+    fireEvent.change(input, { target: { value: "-100001343" } });
+    expect(button).toBeEnabled();
+    expect(button).toHaveTextContent("Subtract");
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(confirm).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      danger: true, cancelLabel: "Cancel",
+      details: expect.arrayContaining([
+        expect.objectContaining({ value: "Test Player" }),
+        expect.objectContaining({ value: "Solari Credit" }),
+        expect.objectContaining({ value: (100001343).toLocaleString() })
+      ])
+    }));
+    expect(adjust).not.toHaveBeenCalled();
+    expect(input.value).toBe("-100001343");
+    fireEvent.click(button);
+    await waitFor(() => expect(input.value).toBe("100"));
+    expect(adjust).toHaveBeenCalledTimes(1);
+    expect(adjust).toHaveBeenCalledWith("1", { currencyId: 0, amount: -100001343, confirmation: "ADD CURRENCY" });
+    expect(button).toHaveTextContent("Give");
+  });
+
+  it("allows only nonzero signed wallet integers within the API limits and keeps XP positive", () => {
+    render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    const { input, button } = rewardControls("Adjust Currency");
+    for (const value of ["", "-", "0", "-0", "1.2", "-2.5", "1e3", "1,000", "--1", "1000000000001", "-1000000000001"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(button).toBeDisabled();
+    }
+    for (const value of ["-1", "-1000000000000", "1000000000000", "1"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(button).toBeEnabled();
+    }
+    const xp = rewardControls("Give XP");
+    fireEvent.change(xp.input, { target: { value: "-3" } });
+    expect(xp.button).toBeDisabled();
+  });
+
+  it("discards a stale deduction confirmation when a different character is opened", async () => {
+    const approval = deferred<boolean>();
+    const adjust = vi.spyOn(playersApi, "addCurrency");
+    const confirm = vi.fn().mockReturnValue(approval.promise);
+    const { rerender } = render(adminElement("", confirm));
+    const { input, button } = rewardControls("Adjust Currency");
+    fireEvent.change(input, { target: { value: "-3" } });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    rerender(adminElement("", confirm, "2"));
+    approval.resolve(true);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(input.value).toBe("100");
+    expect(adjust).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected wallet and negative amount when a deduction fails", async () => {
+    const adjust = vi.spyOn(playersApi, "addCurrency").mockRejectedValueOnce(new Error("Try again"));
+    render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    const { input, select, button } = rewardControls("Adjust Currency");
+    fireEvent.change(select, { target: { value: "1" } });
+    fireEvent.change(input, { target: { value: "-123" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(adjust).toHaveBeenCalledWith("1", { currencyId: 1, amount: -123, confirmation: "ADD CURRENCY" });
+    expect(select.value).toBe("1");
+    expect(input.value).toBe("-123");
+  });
+
   it("resets when currency changes and preserves the next draft during an earlier grant", async () => {
     const pending = deferred<unknown>();
     const give = vi.spyOn(playersApi, "addCurrency").mockReturnValue(pending.promise as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
-    const { input, select, button } = rewardControls("Give Currency");
+    const { input, select, button } = rewardControls("Adjust Currency");
     fireEvent.change(input, { target: { value: "50000" } });
     fireEvent.change(select, { target: { value: "1" } });
     expect(input.value).toBe("100");

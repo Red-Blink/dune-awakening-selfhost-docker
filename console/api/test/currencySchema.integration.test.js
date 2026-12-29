@@ -38,7 +38,7 @@ const CURRENT_CURRENCY_SCHEMA = `
   $$;
 `;
 
-test("real PostgreSQL: current wallet enum reads and grants both supported currencies", async (t) => {
+test("real PostgreSQL: current wallet enum grants credit and can subtract Solari down to zero", async (t) => {
   await withIsolatedDatabase(t, {
     namePrefix: "dune_currency_enum",
     unavailableLabel: "the currency enum integration test",
@@ -66,5 +66,14 @@ test("real PostgreSQL: current wallet enum reads and grants both supported curre
     assert.equal(granted.balance.currency_id, "HouseCredit");
     assert.equal(granted.balance.balance, "270");
     assert.match(granted.message, /House Credit/);
+
+    const deducted = await addCurrency(db, 101, { currencyId: 0, amount: -5000 });
+    assert.equal(deducted.amount, -5000);
+    assert.equal(deducted.balance.balance, "0");
+    const after = await playerCurrency(db, 101);
+    assert.deepEqual(after.rows, [
+      { currency_id: 0, balance: "0", label: "Solari Credit" },
+      { currency_id: 1, balance: "270", label: "House Credit" }
+    ]);
   });
 });
