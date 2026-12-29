@@ -505,7 +505,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     if (scheduleLocked) return;
     const next = { enabled: autoEnabled, ...schedule.fields, ...change };
     const switching = next.enabled !== autoEnabled;
-    if (!switching && (!autoEnabled || (next.time === stored.time && next.intervalHours === stored.intervalHours && next.retentionDays === stored.retentionDays))) return;
+    if (!switching && (!autoEnabled || !schedule.differs(next))) return;
     // Disable never applies a partially edited schedule. The host ignores the
     // other fields on disable and the staged edits remain available locally.
     const values = next.enabled ? next : stored;

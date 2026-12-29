@@ -1,4 +1,4 @@
-import { coverDigest, fetchApprovedCover, readPackageCover } from "./services/addonCover.js";
+import { COVER_DIGEST, coverDigest, fetchApprovedCover, readPackageCover } from "./services/addonCover.js";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -247,7 +247,7 @@ export function normalizeCommunityAddonsIndex(data, sourceUrl = COMMUNITY_ADDONS
 }
 
 export async function addonCover(config, id, digest, fetchImpl = globalThis.fetch) {
-  if (!ADDON_ID_PATTERN.test(id) || !/^[a-f0-9]{64}$/.test(digest)) return null;
+  if (!ADDON_ID_PATTERN.test(id) || !COVER_DIGEST.test(digest)) return null;
   const installed = listInstalledAddons(config).addons.find(item => item.id === id);
   if (installed?.provenance?.coverSha256 === digest) {
     const local = readPackageCover(resolve(addonsInstalledRoot(config), id), "cover.webp");
@@ -651,7 +651,7 @@ export function normalizeCommunityAddonManifest(manifest) {
     sourceUrl: httpsUrl(manifest.sourceUrl, "sourceUrl"),
     downloadUrl: httpsUrl(manifest.downloadUrl, "downloadUrl"),
     sha256: sha256Field(manifest.sha256),
-    ...(manifest.coverSha256 !== undefined ? { coverSha256: sha256Field(manifest.coverSha256).toLowerCase() } : {}),
+    ...(manifest.coverSha256 !== undefined ? { coverSha256: sha256Field(manifest.coverSha256) } : {}),
     permissions
   };
 }
@@ -741,7 +741,7 @@ export function normalizeAddonProvenance(state = {}) {
     sourceUrl: value.sourceUrl ? httpsUrl(value.sourceUrl, "provenance.sourceUrl") : "",
     downloadUrl: value.downloadUrl ? httpsUrl(value.downloadUrl, "provenance.downloadUrl") : "",
     version: value.version ? stringField(value.version, "provenance.version") : "",
-    coverSha256: value.coverSha256 ? sha256Field(value.coverSha256).toLowerCase() : "",
+    coverSha256: value.coverSha256 ? sha256Field(value.coverSha256) : "",
     sha256: value.sha256 ? sha256Field(value.sha256) : "",
     installedAt: value.installedAt ? stringField(value.installedAt, "provenance.installedAt") : ""
   };

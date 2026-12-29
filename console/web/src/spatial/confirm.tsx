@@ -50,7 +50,10 @@ export function HoldButton({ onConfirm, holdMs = 1100, className = "sp-btn dange
     setState(Date.now() - current.at < 350 ? "hint" : "idle");
   }, []);
 
+  const active = state === "holding" || state === "armed";
   useEffect(() => {
+    // A page can show a hold button in every row, so only the pressed one listens to the window.
+    if (!active) return undefined;
     // Releasing outside the button must stop the hold as well.
     const stop = () => cancel();
     const disarm = () => {
@@ -70,10 +73,12 @@ export function HoldButton({ onConfirm, holdMs = 1100, className = "sp-btn dange
       window.removeEventListener("blur", disarm);
       window.removeEventListener("keydown", escape);
       document.removeEventListener("visibilitychange", hide);
-      if (running.current) window.clearTimeout(running.current.timer);
-      running.current = null;
     };
-  }, [cancel]);
+  }, [active, cancel]);
+  useEffect(() => () => {
+    if (running.current) window.clearTimeout(running.current.timer);
+    running.current = null;
+  }, []);
   useEffect(() => {
     if (!disabled) return;
     cancel();
@@ -148,5 +153,5 @@ export function RunButton({ run, busyLabel = "Working…", doneLabel = "Done", o
       if (mounted.current) setState("idle");
       onError?.(error instanceof Error ? error.message : String(error));
     }
-  }}>{state === "busy" ? <><span className="sp-spinner" aria-hidden="true" />{busyLabel === "Loading" ? <span className="loading-dots">{busyLabel}</span> : busyLabel}</> : state === "done" ? <><CheckDraw />{doneLabel}</> : children}</button>;
+  }}>{state === "busy" ? <><span className="sp-spinner" aria-hidden="true" />{busyLabel.endsWith("…") ? busyLabel : <span className="loading-dots">{busyLabel}</span>}</> : state === "done" ? <><CheckDraw />{doneLabel}</> : children}</button>;
 }

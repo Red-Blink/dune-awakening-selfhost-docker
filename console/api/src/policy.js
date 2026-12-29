@@ -25,19 +25,19 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES } from "./actions.js";
+import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES, REMOVED_ACTION_DENY_EXTRAS } from "./actions.js";
 import { writeJsonAtomic } from "./jsonStore.js";
 
 // ---- Policy evaluation ----
 
 export const WILDCARD = "*";
 
-// Editing the guild identity was never a delegated roster privilege. Keep a
-// legacy Deny effective against a wildcard Allow, including during migration.
+// What a removed action name means today. A legacy Deny can cover more than the
+// matching Allow, see REMOVED_ACTION_DENY_EXTRAS.
 function aliasSuccessors(pattern, effect) {
   if (!Object.hasOwn(REMOVED_ACTION_ALIASES, pattern)) return null;
   const actions = REMOVED_ACTION_ALIASES[pattern];
-  return pattern === "guilds:mutate" && effect === "Deny" ? [...actions, "guilds:edit"] : actions;
+  return effect === "Deny" ? [...actions, ...(REMOVED_ACTION_DENY_EXTRAS[pattern] || [])] : actions;
 }
 
 export function matchAction(pattern, action, effect) {

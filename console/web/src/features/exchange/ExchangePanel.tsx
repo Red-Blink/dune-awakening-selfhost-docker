@@ -137,6 +137,6 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
 function TabActions({ menu }: { menu: TabMenu }) {
   const [items, setItems] = useState<MenuItem[]>([]);
   return <div className="sp-ex-actions" onClickCapture={() => setItems(menu.current)}>
-    <MenuButton text="Sort and Filter" items={items.length ? items : [{ label: "Loading", disabled: true }]} />
+    <MenuButton text="Sort and Filter" items={items.length ? items : [{ label: "Loading", busy: true, disabled: true }]} />
   </div>;
 }

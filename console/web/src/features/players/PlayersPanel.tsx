@@ -532,24 +532,28 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     try { await navigator.clipboard.writeText(text); toast("FLS ID Copied", { text, tone: "info" }); } catch { toast("FLS ID", { text, tone: "info" }); }
   }
 
+  const moderationOf = (row: Record<string, unknown>): MenuItem[] => {
+    const player = target(row);
+    return [...(player.online && player.actionId ? [{ label: "Hold to Kick", icon: LogOut, hold: true, run: () => void kick([player]) }] : []),
+      ...(confirmAction && !row.is_banned ? [{ label: "Ban…", icon: Ban, danger: true, run: () => void ban(player) }] : [])];
+  };
   const menuOf = (row: Record<string, unknown>): MenuItem[] => {
     const player = target(row), fls = String(row.fls_id || "");
     return [{ label: "Open Dossier", icon: Eye, run: () => void open(row) }, { label: "Give…", icon: Gift, run: () => setDialog({ kind: "give", players: [player] }) }, { label: "Send Message", icon: MessageCircle, run: () => setDialog({ kind: "message", players: [player] }) },
       { label: "Copy FLS ID", icon: Copy, note: fls || "No ID stored", disabled: !fls, run: () => void copy(fls) }, "-",
-      ...(player.online && player.actionId ? [{ label: "Hold to Kick", icon: LogOut, hold: true, run: () => void kick([player]) }] : []),
-      ...(confirmAction ? [row.is_banned ? { label: "Unban", icon: ShieldCheck, run: () => void unban(player) } : { label: "Ban…", icon: Ban, danger: true, run: () => void ban(player) }] : [])];
+      ...moderationOf(row), ...(confirmAction && row.is_banned ? [{ label: "Unban", icon: ShieldCheck, run: () => void unban(player) }] : [])];
   };
   const renderRow = (row: Record<string, unknown>) => {
     const id = rowId(row), name = formatCell(row.character_name) || "Unknown Character", on = isOnline(row), banned = Boolean(row.is_banned), more = details[id], seen = parseLastOnline(row.last_seen);
     const map = formatPlayerMap(row, instanceNames), last = seen ? `${formatRelativeAge(seen)} ago` : "Unknown";
-    return <div key={id} className={`sp-row sp-pl-row ${picked.has(id) ? "is-picked" : ""}`} onClick={openable(() => void open(row)).onClick} onContextMenu={rowMenu.open(menuOf(row))}>
+    return <div key={id} className={`sp-row sp-pl-row ${picked.has(id) ? "is-picked" : ""}`} onClick={openable(() => void open(row)).onClick} onContextMenu={(event) => rowMenu.open(menuOf(row))(event)}>
       <button type="button" className="sp-pl-tick" aria-pressed={picked.has(id)} aria-label={`Select ${name}`} onClick={() => togglePick(row)}><Check size={14} strokeWidth={3} aria-hidden="true" /></button>
       <div className="sp-cell"><Avatar name={name} online={on} /><div><button type="button" data-player={id} className="sp-pl-name" title="Open Dossier" onClick={() => void open(row)} data-no-translate>{name}</button><small className="sp-truncate"><span className="sp-pl-only-m">{on ? map : banned ? "Banned" : last}{more?.guild && " · "}</span><span data-no-translate>{more?.guild}</span></small></div></div>
       <span className="sp-num hide-s">{more?.level ?? "–"}</span><span className={`hide-s sp-truncate ${on ? "" : "sp-pl-faint"}`} title={map}>{map}</span><span className="sp-num right hide-s">{more?.solari == null ? "–" : BigInt(more.solari).toLocaleString()}</span>
       <span className={`right hide-s sp-small ${banned ? "sp-bad" : on ? "sp-ok" : "muted"}`} title={seen ? formatAbsoluteDateTime(seen) : undefined}>{banned ? "Banned" : on ? "Online" : last}</span>
       <div className="sp-pl-acts">{banned && confirmAction ? <PulseButton className="sp-btn sm" ask="Unban Now?" onConfirm={() => void unban(target(row))}>Unban</PulseButton> : <button type="button" className="sp-btn ghost sm" aria-label={`Give to ${name}`} title={`Give to ${name}`} onClick={() => setDialog({ kind: "give", players: [target(row)] })}><Gift size={16} aria-hidden="true" />Give</button>}
         <button type="button" className="sp-btn ghost sm" aria-label={`Message ${name}`} onClick={() => setDialog({ kind: "message", players: [target(row)] })}><MessageCircle size={16} aria-hidden="true" />Message</button>
-        <RowActions label={`Actions for ${name}`} items={menuOf(row).filter((item) => item !== "-" && "icon" in item && (item.icon === LogOut || item.icon === Ban))} /></div></div>;
+        <RowActions label={`Actions for ${name}`} items={moderationOf(row)} /></div></div>;
   };
   const group = (title: string, list: Record<string, unknown>[], total?: number) => list.length > 0 && <div role="group" aria-label={title}><div className="sp-pl-group"><strong>{title}</strong><span className="muted sp-num">{(total ?? list.length).toLocaleString()}</span></div>{list.map(renderRow)}</div>;
   const sortHead = (column: string, label: string, className = "") => <button type="button" className={`sp-pl-sort ${className}`} aria-pressed={sortColumn === column} aria-label={`Sort by ${label}`} onClick={() => handleSort(column)}>{label}{sortColumn === column && (sortDirection === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />)}</button>;

@@ -3,12 +3,13 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const COVER_LIMIT = 256 * 1024;
+export const COVER_DIGEST = /^[a-f0-9]{64}$/;
 export const coverDigest = bytes => createHash("sha256").update(bytes).digest("hex");
 export function checkCover(bytes) {
   // One plain VP8 key frame. Exclude extended containers, metadata and animation.
   const size = bytes.length;
   const chunk = size >= 30 ? bytes.readUInt32LE(16) : 0;
-  if (size < 32 || size > 256 * 1024 ||
+  if (size < 32 || size > COVER_LIMIT ||
       bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.readUInt32LE(4) !== size - 8 ||
       bytes.toString("latin1", 8, 16) !== "WEBPVP8 " || chunk + 20 + (chunk & 1) !== size ||
       (bytes[20] & 17) !== 16 || bytes.readUIntBE(23, 3) !== 0x9d012a ||
@@ -31,7 +32,7 @@ export function readPackageCover(folder, declared) {
 // The catalog mirror is a reviewed copy of the packaged bytes. Never follow
 // author-supplied image URLs or download executable packages just to browse cards.
 export async function fetchApprovedCover(digest, fetchImpl = globalThis.fetch) {
-  if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error("Invalid cover digest.");
+  if (!COVER_DIGEST.test(digest)) throw new Error("Invalid cover digest.");
   const response = await fetchImpl(`https://raw.githubusercontent.com/Red-Blink/dune-docker-addons/main/covers/${digest}.webp`, {
     redirect: "error", signal: AbortSignal.timeout(6000)
   });

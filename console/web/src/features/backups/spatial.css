@@ -75,7 +75,7 @@
 .sp-transfer-body { min-width: 0; } .sp-transfer-body .sp-field > :is(input, select, textarea) { width: 100%; } .sp-transfer-more { padding-bottom: 14px; } .sp-transfer-end { justify-content: flex-end; } .sp-transfer-status:empty { display: none; } .sp-transfer-note { display: block; } .sp-transfer-players :is(.sp-row, .sp-rows-head) { --sp-cols: minmax(0, 1.2fr) minmax(0, 1fr) 60px 140px 60px; padding-inline: 0; }
 .sp-transfer-finish { display: grid; justify-items: center; gap: 8px; padding: 4px 0 10px; text-align: center; color: var(--success-text); } .sp-transfer-finish .sp-check.big { width: 96px; height: 96px; } .sp-shell .sp-transfer-finish h2 { margin: 0; font-size: 24px; color: var(--text-strong); } .sp-transfer-report { display: grid; gap: 8px; } .sp-transfer-report h3 { margin: 0; }
 @media (max-width: 760px) {
-  .sp-backups-bar { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); padding-inline: 12px; }
+  .sp-backups-bar { bottom: var(--sp-float-bottom); padding-inline: 12px; }
   .sp-backups-bar > div { min-width: 0; width: min(100%, 450px); padding: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sp-backups-bar strong { grid-column: 1 / -1; margin: 0; text-align: center; }
   .sp-backups-bar > div > button { width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

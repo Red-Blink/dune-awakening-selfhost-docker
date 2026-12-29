@@ -1,4 +1,4 @@
 .sp-feat-intro { margin: 0 4px; color: var(--muted); font-size: 12.5px; }
 .sp-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 16px; align-items: stretch; }
-.sp-feat { display: flex; flex-direction: column; } .sp-feat > img, .sp-feat > .sp-gm-crop { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; border-radius: 19px 19px 0 0; object-fit: cover; }
+.sp-feat { display: flex; flex-direction: column; } .sp-feat > img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; border-radius: 19px 19px 0 0; object-fit: cover; }
 .sp-feat-body { display: grid; gap: 12px; padding: 16px 18px 18px; } .sp-feat-body p { margin: 0; } .sp-feat-body small { color: var(--text-faint); font-size: 12.5px; }

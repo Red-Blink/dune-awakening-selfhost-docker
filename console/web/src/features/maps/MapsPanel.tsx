@@ -1134,6 +1134,12 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       setServerRegion("");
     }
   }
+  /** Reports a failed value source, unless the operator has already moved on to another target. */
+  const modifierReport = (isCurrent: () => boolean) => (error: unknown) => {
+    if (!isCurrent()) return;
+    setModifierValuesFailed(true);
+    onError(error instanceof Error ? error.message : String(error));
+  };
   async function loadInitialModifierSettings() {
     // The raw Advanced editor is loaded only when it is opened. Making it part
     // of this gate would add another command before the normal modifier cards
@@ -1144,12 +1150,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setModifierSettingsFailed(false);
     setModifierValuesFailed(false);
     const seq = modifierTargetSeqRef.current;
-    const report = (error: unknown) => {
-      if (seq !== modifierTargetSeqRef.current) return;
-      setModifierValuesFailed(true);
-      onError(error instanceof Error ? error.message : String(error));
-    };
     const isCurrent = () => seq === modifierTargetSeqRef.current;
+    const report = modifierReport(isCurrent);
     const globalValueLoads = [loadSelectedSettings("__global__", undefined, isCurrent), loadSelectedServerCustomSettings("__global__", undefined, isCurrent)].map((load) => load.catch(report));
     try {
       await Promise.all([loadSchema(), loadUserEngineValues(), loadServerRegion(), loadSpiceFieldSettings()]);
@@ -2205,11 +2207,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const isCurrent = () => seq === modifierTargetSeqRef.current;
     const partitionId = target.partitionId || undefined;
     setModifierValuesFailed(false);
-    const report = (error: unknown) => {
-      if (!isCurrent()) return;
-      setModifierValuesFailed(true);
-      onError(error instanceof Error ? error.message : String(error));
-    };
+    const report = modifierReport(isCurrent);
     // Drop the previous target's values and drafts now, so a load that fails
     // leaves a clean, not-ready source instead of edits that would save here.
     for (const [setValues, setDraft] of [[setEngineValues, setEngineDraft], [setGameValues, setGameDraft], [setServerCustomValues, setServerCustomDraft], [setSpiceFieldValues, setSpiceFieldDraft]] as const) {

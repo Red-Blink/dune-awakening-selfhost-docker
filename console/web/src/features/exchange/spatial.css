@@ -46,7 +46,7 @@ button.sp-ex-top { display: grid; grid-template-columns: 40px minmax(0, 1fr); ga
   .sp-ex-tools { padding-inline: 14px; } .sp-ex-tools .sp-push { margin-inline-start: 0; } .sp-ex-sub { flex-wrap: wrap; padding-inline: 14px; } .sp-ex .sp-row { padding-inline: 14px; } .sp-ex-prices { grid-template-columns: 1fr 1fr; } .sp-ex-prices .sp-stat:last-child { grid-column: 1 / -1; } .sp-ex-two, .sp-ex-sales { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .sp-ex-sums { grid-template-columns: repeat(3, auto); } .sp-ex-sums .sp-stat > strong { font-size: 18px; } .sp-ex-bars { gap: 3px; } .sp-ex-bar :is(small, span) { font-size: 10.5px; }
   .sp-row.sp-ex-bot { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; } .sp-ex-bot > .sp-cell { grid-column: 1 / -1; } .sp-row.sp-ex-buy { grid-template-columns: minmax(0, 1fr) auto 32px; } .sp-row.sp-ex-slim { grid-template-columns: minmax(0, 1fr) 60px 70px 32px; padding-inline: 0; }
-  .market-board .bot-items-unsaved-bar { bottom: 96px; width: calc(100vw - 24px); padding: 12px; } .market-board .bot-items-unsaved-copy > span { display: none; } .market-board .bot-items-unsaved-bar, .market-board .bot-items-unsaved-bar .database-pagination-controls { flex-wrap: wrap; }
+  .market-board .bot-items-unsaved-bar { bottom: var(--sp-float-bottom); width: calc(100vw - 24px); padding: 12px; } .market-board .bot-items-unsaved-copy > span { display: none; } .market-board .bot-items-unsaved-bar, .market-board .bot-items-unsaved-bar .database-pagination-controls { flex-wrap: wrap; }
 }
 
 @media (min-width: 761px) and (max-width: 960px) { .market-board :is(.sp-rows-head, .hide-s) { display: none; } }

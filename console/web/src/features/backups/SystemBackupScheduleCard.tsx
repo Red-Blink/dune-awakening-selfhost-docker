@@ -141,7 +141,7 @@ export function SystemBackupScheduleCard({ disabled, setBusy, waitForTask, toHou
     if (locked) return;
     const next = { ...schedule.fields, ...change };
     const switching = enabled !== nextEnabled;
-    if (!switching && (!enabled || (next.time === stored.time && next.intervalHours === stored.intervalHours && next.keep === stored.keep && next.includeDiagnosticLogs === stored.includeDiagnosticLogs))) return;
+    if (!switching && (!enabled || !schedule.differs(next))) return;
     const sanitizedTime = toHourMinuteTime(next.time);
     const hours = wholeNumber(next.intervalHours, 1, 168);
     const keepCount = wholeNumber(next.keep, KEEP_MIN, KEEP_MAX);

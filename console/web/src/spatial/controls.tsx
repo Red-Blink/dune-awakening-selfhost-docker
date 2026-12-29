@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { GripVertical, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { moveOptionFocus } from "../components/common/accessibility";
 import { SettingSwitch } from "../components/common/SettingSwitch";
-import { animate } from "./behaviors";
+import { animate, cssZoom } from "./behaviors";
 import { HoldButton } from "./confirm";
 import { useGlide } from "./glide";
 import { MenuButton, type MenuItem } from "./overlays";
@@ -12,7 +12,7 @@ import { MenuButton, type MenuItem } from "./overlays";
 const isRefresh = (label: string) => /^(Refresh|Reload)\b/.test(label);
 function ActionButton({ item, className }: { item: Exclude<MenuItem, "-" | { heading: string }>; className: string }) {
   const Icon = item.icon;
-  const content = <>{Icon && <Icon size={16} aria-hidden="true" />}<span className={item.label === "Loading" ? "loading-dots" : "sp-btn-text"}>{item.label}</span></>;
+  const content = <>{Icon && <Icon size={16} aria-hidden="true" />}<span className={item.busy ? "loading-dots" : "sp-btn-text"}>{item.label}</span></>;
   const look = `${className} ${item.danger || item.hold ? "sp-btn-danger" : ""} ${isRefresh(item.label) ? "sp-refresh" : ""}`;
   const title = item.title || (item.note ? `${item.label}: ${item.note}` : item.label);
   if (item.href && !item.disabled) return <a className={look} href={item.href} target="_blank" rel="noreferrer" title={title}>{content}</a>;
@@ -173,7 +173,7 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, render,
     const dx = event.clientX - start.left, dy = event.clientY - start.top;
     let x = event.clientX, y = event.clientY, live = true;
     // On very large screens the page is enlarged; the fixed card is placed in the same enlarged units.
-    const zoom = (card as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+    const zoom = cssZoom(card);
     let order = items.map((item) => item.id);
     let swapped = "";
     Object.assign(card.style, { position: "fixed", left: "0", top: "0", width: `${start.width / zoom}px`, height: `${start.height / zoom}px`, pointerEvents: "none" });

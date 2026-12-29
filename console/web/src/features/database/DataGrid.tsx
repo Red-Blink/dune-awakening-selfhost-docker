@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { openable, type MenuItem, useContextMenu } from "../../spatial";
 
@@ -26,16 +26,19 @@ export function DataGrid({ columns, rows, types = {}, label, sort, onOpen, items
 }) {
   const menu = useContextMenu();
   const region = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  // Columns can arrive as a new array with the same names; measuring depends on the names and the rows.
+  const names = columns.join("\n");
+  const tracks = useMemo(() => columns.map((column) => track(column, rows)), [names, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const minimum = tracks.reduce((sum, item) => sum + item.min + 16, 40);
+  const [compact, setCompact] = useState(false);
   useLayoutEffect(() => {
     const node = region.current;
     if (!node || typeof ResizeObserver === "undefined") return;
-    const resize = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    // Only crossing the limit renders again, not every pixel of a resize.
+    const resize = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width > 0 && entry.contentRect.width < minimum));
     resize.observe(node);
     return () => resize.disconnect();
-  }, []);
-  const tracks = columns.map((column) => track(column, rows));
-  const compact = width > 0 && width < tracks.reduce((sum, item) => sum + item.min + 16, 40);
+  }, [minimum]);
   const style = { "--sp-cols": tracks.map((item) => item.track).join(" ") } as CSSProperties;
   return <div ref={region} className="sp-database-scroll" tabIndex={0} role="region" aria-label={label}><div className={compact ? "sp-rows sp-database-grid compact" : "sp-rows sp-database-grid"} style={style}>
     <div className="sp-rows-head">{columns.map((column) => <button type="button" key={column} title={types[column]} aria-label={`Sort by ${column}`} onClick={() => sort.onSort(column)} data-no-translate>{column}{sort.sortColumn === column && (sort.sortDirection === "desc" ? <ArrowDown size={12} aria-hidden="true" /> : <ArrowUp size={12} aria-hidden="true" />)}</button>)}</div>

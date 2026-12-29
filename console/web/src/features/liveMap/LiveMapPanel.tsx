@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMedia } from "../../spatial/behaviors";
 import { Box, Building2, Car, ChevronDown, Clock, Layers, List, Maximize2, Minus, Plus, RefreshCw, Settings, Sparkles, Users, Wind, type LucideIcon } from "lucide-react";
 import { Actions, Dialog, MenuButton, PageHead, SearchExpand, Segments } from "../../spatial";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
@@ -143,14 +144,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const [mapKey, setMapKey] = useState("HaggaBasin");
   // On smaller screens the map centre can start below the fold. Move the
   // same status into the introduction so the first paint is informative.
-  const progressQuery = useMemo(() => window.matchMedia?.("(max-width: 1100px), (max-height: 740px)"), []);
-  const [progressInHeader, setProgressInHeader] = useState(Boolean(progressQuery?.matches));
-  useEffect(() => {
-    if (!progressQuery) return;
-    const update = () => setProgressInHeader(progressQuery.matches);
-    progressQuery.addEventListener?.("change", update);
-    return () => progressQuery.removeEventListener?.("change", update);
-  }, [progressQuery]);
+  const progressInHeader = useMedia("(max-width: 1100px), (max-height: 740px)");
   const [mapConfig, setMapConfig] = useState<LiveMapConfig | null>(null);
   const [maps, setMaps] = useState<Record<string, LiveMapConfig>>({});
   const [partitions, setPartitions] = useState<LiveMapPartition[]>([]);

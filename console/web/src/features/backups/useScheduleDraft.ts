@@ -14,6 +14,8 @@ export function useScheduleDraft<T extends Record<string, string | boolean>>(sto
   return {
     fields: { ...stored, ...edits },
     dirty: Object.keys(edits).some((key) => edits[key] !== stored[key]),
+    /** Whether saving these values would change the stored schedule. */
+    differs: (next: T) => Object.keys(stored).some((key) => next[key] !== stored[key]),
     edit,
     clear: () => setEdits({})
   };

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Bug, ChevronRight, CircleHelp, Coffee, Command, ExternalLink, Globe, Hammer, LogOut, MessageCircle, Palette as PaletteIcon, PanelLeftClose, PanelLeftOpen, Power, RefreshCw, Wand2 } from "lucide-react";
+import { useMedia } from "./behaviors";
 import { SearchExpand, Segments, type SegmentItem } from "./controls";
 import { useGlide } from "./glide";
 import "./workspace.css";
@@ -8,19 +9,6 @@ import { DetailPage, Dialog, MenuButton, type MenuItem } from "./overlays";
 export type ShellPage = { id: string; label: string; icon: ReactNode; onOpen: () => void };
 export type ShellSpace = { id: string; label: string; icon: ReactNode; pages: ShellPage[]; indicator?: ReactNode };
 export type ShellStatus = { label: string; tone: string };
-
-function useMedia(queryString: string) {
-  const query = typeof window.matchMedia === "function" ? window.matchMedia(queryString) : null;
-  const [narrow, setNarrow] = useState(Boolean(query?.matches));
-  useEffect(() => {
-    const media = typeof window.matchMedia === "function" ? window.matchMedia(queryString) : null;
-    if (!media) return undefined;
-    const update = () => setNarrow(media.matches);
-    media.addEventListener?.("change", update);
-    return () => media.removeEventListener?.("change", update);
-  }, [queryString]);
-  return narrow;
-}
 
 /** One button per section. The active section exposes its pages across the top. */
 export function SpatialShell({ spaces, activePage, status, onOpenStatus, onOpenUpdates, onLanguage, languageOpen, onSignOut, onHome, brandTitle, version, versionBadge, community, updateAvailable, power, launchers, links, footer, overlays, children }: {

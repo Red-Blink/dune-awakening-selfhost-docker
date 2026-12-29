@@ -962,6 +962,10 @@ export const REMOVED_ACTION_ALIASES = Object.freeze({
   ])
 });
 
+// Editing the guild identity was never a delegated roster privilege. Keep a
+// legacy Deny effective against a wildcard Allow, including during migration.
+export const REMOVED_ACTION_DENY_EXTRAS = Object.freeze({ "guilds:mutate": Object.freeze(["guilds:edit"]) });
+
 // ---- Action resolution ----
 //
 // Returns the action string for a given route path and HTTP method.

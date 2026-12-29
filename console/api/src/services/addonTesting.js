@@ -75,12 +75,12 @@ async function extractArchive(archive, folder) {
   }
 }
 
-function publicBuild(build) {
+function publicBuild(build, cover = "") {
   if (!build) return null;
   const { id, name, version, permissions } = build.manifest;
   return {
     buildId: build.buildId, id, name, version, permissions,
-    ...(build.cover ? { cover: build.cover, coverSha256: build.coverSha256 } : {}),
+    ...(cover ? { cover, coverSha256: build.coverSha256 } : {}),
     uploadedAt: build.uploadedAt, sha256: build.sha256, approved: build.approved,
     previewPermissions: permissions.filter((permission) => PREVIEW_PERMISSIONS.has(permission))
   };
@@ -98,8 +98,14 @@ export function createAddonTesting(config, { mayPreview = () => false } = {}) {
     return existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : { enabled: false, current: null, previous: null };
   }
 
+  // The state is read for every preview file and bridge call, so the image stays a file of the build.
+  function coverOf(build) {
+    const file = build?.coverSha256 && resolve(builds, build.buildId, "files", "cover.webp");
+    return file && existsSync(file) ? readFileSync(file).toString("base64") : "";
+  }
+
   function publicState(state = readState()) {
-    return { enabled: state.enabled, current: publicBuild(state.current), previous: publicBuild(state.previous), maxUploadBytes };
+    return { enabled: state.enabled, current: publicBuild(state.current, coverOf(state.current)), previous: publicBuild(state.previous), maxUploadBytes };
   }
 
   function checkIdle() {
@@ -185,7 +191,7 @@ export function createAddonTesting(config, { mayPreview = () => false } = {}) {
           throw failure(400, error.message);
         }
         const next = { enabled: true, previous: state.current, current: {
-          ...(cover ? { cover: cover.toString("base64"), coverSha256: coverDigest(cover) } : {}),
+          ...(cover ? { coverSha256: coverDigest(cover) } : {}),
           buildId, manifest, approved: false, uploadedAt: new Date().toISOString(),
           sha256: createHash("sha256").update(archive).digest("hex")
         } };

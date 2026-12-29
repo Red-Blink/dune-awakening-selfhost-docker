@@ -2,14 +2,14 @@ import { createContext, useContext, useCallback, useEffect, useId, useLayoutEffe
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronDown, Ellipsis, X, type LucideIcon } from "lucide-react";
 import { dismissModal, modalFocus } from "../components/common/accessibility";
-import { animate, prefersReducedMotion } from "./behaviors";
+import { animate, cssZoom, prefersReducedMotion } from "./behaviors";
 import { HoldButton } from "./confirm";
 
 /* ---------- Origin Aware Menu ---------- */
 export type MenuItem =
   | "-"
   | { heading: string }
-  | { label: string; note?: string; icon?: LucideIcon; kbd?: string; checked?: boolean; danger?: boolean; disabled?: boolean; title?: string; href?: string;
+  | { label: string; note?: string; icon?: LucideIcon; kbd?: string; checked?: boolean; danger?: boolean; disabled?: boolean; title?: string; href?: string; /** Still loading: shows moving dots behind the label. */ busy?: boolean;
       /** Must be held; for actions that cannot be undone. */ hold?: boolean; run?: (trigger: HTMLElement | null) => void };
 type Point = { x: number; y: number };
 
@@ -22,7 +22,7 @@ export function Menu({ items, anchor, at, onClose, label = "Actions" }: { items:
     const menu = ref.current;
     if (!menu) return;
     const box = at ? { left: at.x, right: at.x, top: at.y, bottom: at.y, width: 0, height: 0 } : anchor?.getBoundingClientRect() || { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
-    const zoom = (menu as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+    const zoom = cssZoom(menu);
     const width = menu.offsetWidth * zoom, height = menu.offsetHeight * zoom, gap = at ? 2 : 8, edge = 12;
     let left = box.left + width > window.innerWidth - edge ? box.right - width : box.left;
     let top = box.bottom + gap;
@@ -68,7 +68,7 @@ export function Menu({ items, anchor, at, onClose, label = "Actions" }: { items:
       if (item === "-") return <hr key={index} />;
       if ("heading" in item) return <div className="sp-menu-heading" key={index}>{item.heading}</div>;
       const Icon = item.icon;
-      const content = <>{Icon && <Icon size={17} aria-hidden="true" />}<span className={item.label === "Loading" ? "loading-dots" : undefined}>{item.label}{item.note && <small>{item.note}</small>}</span>{item.kbd && <kbd>{item.kbd}</kbd>}{item.checked && <Check className="sp-menu-check" size={16} aria-hidden="true" />}</>;
+      const content = <>{Icon && <Icon size={17} aria-hidden="true" />}<span className={item.busy ? "loading-dots" : undefined}>{item.label}{item.note && <small>{item.note}</small>}</span>{item.kbd && <kbd>{item.kbd}</kbd>}{item.checked && <Check className="sp-menu-check" size={16} aria-hidden="true" />}</>;
       const className = `sp-menu-item ${item.danger ? "danger" : ""}`;
       if (item.hold) return <HoldButton key={index} role="menuitem" className={className} disabled={item.disabled} title={item.title} onConfirm={() => finish(item.run)}>{content}</HoldButton>;
       if (item.href) return <a key={index} role="menuitem" className={className} href={item.href} target="_blank" rel="noreferrer" onClick={() => finish()}>{content}</a>;

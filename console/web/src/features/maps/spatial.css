@@ -60,7 +60,7 @@
 .sp-maps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr)); gap: 12px; }
 .sp-maps-card {
   display: flex; flex-direction: column;
-  flex: 1 1 calc((100% - 24px) / 3); min-width: min(100%, 310px);
+  min-width: 0;
 }
 .sp-maps-card:only-child { max-width: 44rem; }
 .sp-maps-card .sp-maps-live {

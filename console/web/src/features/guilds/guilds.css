@@ -11,7 +11,7 @@ button.sp-gd-link { min-height: 0; padding: 0; border: 0; border-radius: 4px; ba
 .sp-gd-items { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } button.sp-gd-item { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 16px 10px 14px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-align: center; } button.sp-gd-item:hover { border-color: var(--sp-line-strong); } .sp-gd-item .game-picture, .sp-gd-item img { width: 64px; height: 64px; object-fit: contain; } .sp-gd-item .game-picture { padding: 0; border: 0; background: none; margin-bottom: 4px; } .sp-gd-item strong { font-size: 13px; color: var(--text-strong); font-weight: 600; overflow-wrap: anywhere; } .sp-gd-item span.muted { font-weight: 400; }
 .sp-gd-danger { margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--border); border-bottom: 0; }
 .sp-gd-log { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; } .sp-gd-log svg { color: var(--muted); } .sp-gd-log span { overflow-wrap: anywhere; } .sp-gd-log small { color: var(--text-faint); } .sp-gd-all { justify-self: start; }
-.sp-gd-freelist { display: grid; gap: 12px; max-height: 430px; overflow-y: auto; } .sp-gd-invites { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.sp-gd-freelist { display: grid; gap: 12px; max-height: 430px; overflow-y: auto; }
 .sp-gd-notice { align-items: center; flex-wrap: wrap; } .sp-gd-notice span { flex: 1 1 240px; } .sp-gd-places dt small { display: block; color: var(--text-faint); }
 
 /* Slots: height is the rank, brightness is presence. */
