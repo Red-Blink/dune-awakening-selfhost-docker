@@ -84,6 +84,6 @@ export function LocalIpSetting({ ip, disabled, onSetup }: { ip: ReturnType<typeo
     </div>
     {ip.failed ? <span role="alert">Could not load local addresses. Try refreshing.</span>
       : ip.missing ? <span role="alert">Reconnect the interface and refresh, or choose Automatic.</span>
-      : ip.loading ? <span role="status">Loading addresses…</span> : null}
+      : ip.loading ? <span role="status" className="loading-dots">Loading Addresses</span> : null}
   </div>;
 }

@@ -1,7 +1,3 @@
-export function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export function formatCount(value: number) {
   return Number(value || 0).toLocaleString();
 }
@@ -17,13 +13,6 @@ export function formatWhole(value: string) {
 
 export function gradeLabel(quality: number) {
   return quality > 0 ? `Grade ${quality}` : "Standard";
-}
-
-// A player price relative to the bot price: -0.2 is 20% below the bot.
-export function deltaInfo(delta: number): { tone: "below" | "above" | "same"; text: string } {
-  const percent = Math.round(Math.abs(delta) * 100);
-  if (percent === 0) return { tone: "same", text: "Same as bot" };
-  return delta < 0 ? { tone: "below", text: `${percent}% below bot` } : { tone: "above", text: `${percent}% above bot` };
 }
 
 export function runFailed(status: string) {

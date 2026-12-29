@@ -128,11 +128,11 @@ describe("DeletedCharacterAssets", () => {
     expect(screen.getByText("Deleted In FLS")).toBeTruthy();
     // Same date style as Active players' Last Online one toggle away: short
     // month, no seconds. Regression guard for the two views drifting apart.
-    const deletedCell = screen.getByText(/2026/, { selector: "td" });
+    const deletedCell = screen.getAllByText(/2026/, { selector: ".sp-row > span" })[0];
     expect(deletedCell.textContent).toMatch(/[A-Za-z]{3}/);
     expect(deletedCell.textContent).not.toMatch(/^\d+\/\d+\/\d+/);
     expect(deletedCell.textContent).not.toMatch(/:\d{2}:\d{2}/);
-    expect(screen.getByText("1 base · 1 vehicle")).toBeTruthy();
+    expect(screen.getByText("1 base, 1 vehicle")).toBeTruthy();
     // The count of deleted characters holding nothing is stated rather than hidden.
     expect(screen.getByText(/1 other deleted character holds none/)).toBeTruthy();
 
@@ -374,7 +374,7 @@ describe("DeletedCharacterAssets", () => {
     render(<DeletedCharacterAssets />);
 
     await waitFor(() => expect(screen.getByText("kitty")).toBeTruthy());
-    expect(screen.getByText("0 bases · 0 vehicles")).toBeTruthy();
+    expect(screen.getByText("0 bases, 0 vehicles")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Show Assets Held By kitty/ }));
     await waitFor(() => expect(screen.getByText("No bases.")).toBeTruthy());
     expect(screen.getByText("No vehicles.")).toBeTruthy();

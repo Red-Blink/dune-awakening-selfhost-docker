@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRef } from "react";
 import { LiveMapTiles } from "./LiveMapTiles";
@@ -65,16 +65,16 @@ describe("LiveMapTiles", () => {
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { callback(0); return 0; });
     vi.stubGlobal("devicePixelRatio", 1);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  function mount(size: number, scrollLeft = 0) {
+  function mount(size: number, scrollLeft = 0, onPendingChange?: (pending: boolean) => void) {
     const frame = document.createElement("div");
     Object.defineProperty(frame, "clientWidth", { value: 1000 });
     Object.defineProperty(frame, "clientHeight", { value: 800 });
     frame.scrollLeft = scrollLeft;
     const frameRef = createRef<HTMLDivElement>() as React.RefObject<HTMLDivElement | null>;
     frameRef.current = frame;
-    const view = render(<LiveMapTiles mapKey="HaggaBasin" mapWidth={size} mapHeight={size} frameRef={frameRef} />);
+    const view = render(<LiveMapTiles mapKey="HaggaBasin" mapWidth={size} mapHeight={size} frameRef={frameRef} onPendingChange={onPendingChange} />);
     const tiles = () => [...view.container.querySelectorAll<HTMLImageElement>("img.live-map-tile")];
     return { frame, tiles };
   }
@@ -89,6 +89,26 @@ describe("LiveMapTiles", () => {
     frame.scrollLeft = 12800;
     fireEvent.scroll(frame);
     expect(tiles().map((tile) => tile.style.left)).toEqual(["12288px"]);
+  });
+
+  it("only signals slow visible tiles and clears after either load or failure", () => {
+    // Keep the frame reader synchronous, only advance the progress delay.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const pending = vi.fn();
+    const { frame, tiles } = mount(16384, 8192 - 500, pending);
+    expect(pending).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(pending).toHaveBeenLastCalledWith(true);
+    fireEvent.load(tiles()[0]);
+    expect(pending).toHaveBeenLastCalledWith(true);
+    fireEvent.error(tiles()[1]);
+    expect(pending).toHaveBeenLastCalledWith(false);
+    frame.scrollLeft = 0;
+    fireEvent.scroll(frame);
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(pending).toHaveBeenLastCalledWith(true);
+    fireEvent.load(tiles()[0]);
+    expect(pending).toHaveBeenLastCalledWith(false);
   });
 
   it("drops a tile that cannot load, so the base image shows", () => {

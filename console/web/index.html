@@ -6,9 +6,29 @@
     <link rel="icon" type="image/png" sizes="176x176" href="/dune-docker-logo.png" />
     <link rel="apple-touch-icon" sizes="176x176" href="/dune-docker-logo.png" />
     <title>Dune Docker Console</title>
+    <style>
+      .console-start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+        background: linear-gradient(#251f1a, #101113 60%); color: #f7e7c7; font: 600 15px/1.5 system-ui, sans-serif; }
+      .console-start [role=status]::after { content: "..."; content: "..." / ""; display: inline-block; }
+      @media (prefers-reduced-motion: no-preference) {
+        .console-start [role=status]::after { animation: bootDots 1.2s steps(1, end) infinite; }
+        @keyframes bootDots {
+          0% { clip-path: inset(0 66.67% 0 0); }
+          33.33% { clip-path: inset(0 33.33% 0 0); }
+          66.67%, 100% { clip-path: inset(0); }
+        }
+      }
+    </style>
+    <noscript><style>.console-start [role=status] { display: none; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="console-start">
+        <img src="/dune-docker-logo.png" width="54" height="54" alt="" />
+        <span role="status">Loading Dune Docker Console</span>
+        <noscript>Enable JavaScript to open Dune Docker Console.</noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

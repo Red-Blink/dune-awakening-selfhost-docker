@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { setupApi } from "../../api/setup";
 import { coriolisFieldMatchesRegionInference, MapsPanel } from "./MapsPanel";
+import { openAllModifiers } from "./mapsTestHelpers";
 
 vi.mock("../../api/maps", () => ({
   mapsApi: new Proxy({} as Record<string, unknown>, {
@@ -96,18 +97,12 @@ const CORIOLIS_CYCLE_START_DAY_FIELD = {
 
 const BOTH_CORIOLIS_FIELDS = [CORIOLIS_CYCLE_START_HOUR_FIELD, CORIOLIS_CYCLE_START_DAY_FIELD];
 
-// The Maps page remembers its tab and open groups per viewer; every test
-// starts on the Overview tab with all map groups open.
+// Unsaved run modes survive leaving the page; every test starts without any.
 function resetMapsPageStorage() {
-  localStorage.removeItem("arrakis.mapsTab");
   sessionStorage.removeItem("arrakis.mapsModeDrafts");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
 }
 
-async function openModifiersTab() {
-  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
-  await screen.findByLabelText("Applies To");
-}
+const openModifiersTab = openAllModifiers;
 
 function renderMapsPanel() {
   resetMapsPageStorage();

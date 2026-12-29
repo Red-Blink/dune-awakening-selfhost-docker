@@ -14,6 +14,7 @@ export function KeyValueGrid({ items }: { items: [string, unknown][] }) {
 
 export function StatusPill({ value }: { value: unknown }) {
   const text = formatDisplayValue(value || "Unknown");
+  if (text === "Loading") return <span className="loading-dots">{text}</span>;
   const normalized = normalizeStatus(text);
   return <span className={`badge badge-${normalized}`}>{text}</span>;
 }
@@ -24,13 +25,6 @@ export function TechnicalDetails({ text, title = "Technical details", className 
 
 export function OutputPanel({ title, text, action, onAction }: { title: string; text: string; action: string; onAction: () => void }) {
   return <section className="panel"><h2>{title}</h2><button onClick={onAction}>{action}</button><TechnicalDetails text={text} /></section>;
-}
-
-export function PlayerStatusCell({ value }: { value: unknown }) {
-  const status = String(value || "").toLowerCase();
-  const online = status === "online";
-  const banned = status === "banned";
-  return <span className={`player-status-cell ${banned ? "banned" : online ? "online" : "offline"}`}>{online && <span className="player-status-dot" />}<span>{banned ? "Banned" : online ? "Online" : "Offline"}</span></span>;
 }
 
 // A small (i) button that opens a custom popover on hover,

@@ -58,9 +58,25 @@ function renderSection(keys: ApiKey[] = [], confirmAction = vi.fn().mockResolved
   return { confirmAction };
 }
 
+const preset = async (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Presets" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+};
+
 async function openCreateForm() {
   fireEvent.click(await screen.findByRole("button", { name: /create key/i }));
   await screen.findByLabelText("Access level for players");
+}
+
+// Revoking lives in the key's details and is held; without a pointer it asks once more.
+async function revokeButton(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `Details for ${name}`, hidden: true }));
+  return screen.findByRole("button", { name: `Revoke ${name}` });
+}
+async function revoke(name: string) {
+  const button = await revokeButton(name);
+  fireEvent.click(button);
+  fireEvent.click(button);
 }
 
 beforeEach(() => {
@@ -79,12 +95,12 @@ test("lists keys with their scopes and status", async () => {
     makeKey({ id: "c3", name: "Old bot", expiresAt: "2020-01-01T00:00:00.000Z", expired: true })
   ]);
   expect(await screen.findByText("Grafana")).toBeVisible();
-  expect(screen.getByText("Bases RW, Players R")).toBeVisible();
+  expect(screen.getByText("Bases (Write), Players")).toBeVisible();
   expect(screen.getByText("Enabled")).toBeVisible();
   expect(screen.getByText("Disabled")).toBeVisible();
   // Expiry comes from the server's own verdict, so the UI can never disagree
   // with what the API will actually do with the key.
-  expect(screen.getByText("Expired")).toBeVisible();
+  expect(screen.getAllByText("Expired")[0]).toBeVisible();
 });
 
 describe("the create form", () => {
@@ -177,7 +193,7 @@ describe("the create form", () => {
 
     fireEvent.click(screen.getByLabelText("Read players"));
     fireEvent.click(screen.getByLabelText("Read bases"));
-    fireEvent.click(screen.getByRole("button", { name: /clear all/i }));
+    await preset("Clear All");
 
     await waitFor(() => expect(screen.getByLabelText(/no access to players/i)).toBeChecked());
     expect(screen.getByLabelText(/no access to bases/i)).toBeChecked();
@@ -190,6 +206,12 @@ describe("the create form", () => {
     renderSection([]);
     await openCreateForm();
     expect(screen.queryByRole("button", { name: /set all|grant all|select all/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Presets" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Status MonitorPlayers, Maps and Logs", "Clear All"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Status Monitor/ }));
+    expect(screen.getByLabelText("Read players")).toBeChecked();
+    expect(screen.getByLabelText("Read logs")).toBeChecked();
+    expect(screen.getByLabelText(/no access to bases/i)).toBeChecked();
   });
 
   test("Custom seeds from the level it replaces, so switching does not drop access", async () => {
@@ -214,7 +236,9 @@ describe("the create form", () => {
     };
     mocked.catalog.mockResolvedValueOnce({ namespaces: [...CATALOG, backups] });
     renderSection([makeKey({scopes: {backups: "write"}})]);
-    expect(await screen.findByText("Database downloads excluded")).toBeVisible();
+    await revokeButton("Grafana");
+    expect(screen.getByText("Database downloads excluded")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
     await openCreateForm();
     fireEvent.click(screen.getByLabelText(/Read\+write for backups/i));
     fireEvent.click(screen.getByLabelText("Custom actions for backups"));
@@ -296,7 +320,7 @@ describe("the create form", () => {
     renderSection([]);
     await openCreateForm();
 
-    const row = () => screen.getByLabelText("Access level for players").closest(".api-key-scope-row")!;
+    const row = () => screen.getByLabelText("Access level for players").closest(".sp-set-scope")!;
 
     fireEvent.click(screen.getByLabelText("Read players"));
     expect(row().className).toContain("granted");
@@ -338,7 +362,7 @@ describe("the create form", () => {
 
     fireEvent.click(screen.getByLabelText("Custom actions for players"));
     fireEvent.click(screen.getByRole("checkbox", { name: "players:moderate" }));
-    fireEvent.click(screen.getByRole("button", { name: /Clear All/i }));
+    await preset("Clear All");
 
     expect(screen.queryByRole("checkbox", { name: "players:moderate" })).toBeNull();
     expect(screen.getByRole("button", { name: /Create Key/i })).toBeDisabled();
@@ -368,22 +392,23 @@ describe("the one-time key reveal", () => {
 });
 
 describe("revoking", () => {
-  test("asks for confirmation with the danger flag and only then deletes", async () => {
-    const { confirmAction } = renderSection([makeKey({ name: "Grafana" })]);
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke Grafana" }));
-
-    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
-    expect(confirmAction.mock.calls[0][0]).toMatch(/Grafana/);
-    // "revoke" is not in ConfirmDialog's danger auto-detect regex, so this has
-    // to be passed explicitly or the dialog renders as a neutral prompt.
-    expect(confirmAction.mock.calls[0][1]).toMatchObject({ danger: true, confirmLabel: "Revoke" });
+  test("names the consequence and only deletes after the second confirmation", async () => {
+    renderSection([makeKey({ name: "Grafana" })]);
+    mocked.revoke.mockResolvedValue({ ok: true });
+    const button = await revokeButton("Grafana");
+    expect(screen.getByText(/stops working immediately, and the key cannot be restored/)).toBeVisible();
+    fireEvent.click(button);
+    expect(mocked.revoke).not.toHaveBeenCalled();
+    fireEvent.click(button);
     await waitFor(() => expect(mocked.revoke).toHaveBeenCalledWith("7f3c1a9b"));
   });
 
-  test("does nothing when the operator cancels", async () => {
-    renderSection([makeKey({ name: "Grafana" })], vi.fn().mockResolvedValue(false));
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke Grafana" }));
-    await waitFor(() => expect(mocked.revoke).not.toHaveBeenCalled());
+  test("does nothing when the operator closes the details", async () => {
+    renderSection([makeKey({ name: "Grafana" })]);
+    fireEvent.click(await revokeButton("Grafana"));
+    fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
+    expect(screen.queryByRole("button", { name: "Revoke Grafana" })).toBeNull();
+    expect(mocked.revoke).not.toHaveBeenCalled();
   });
 });
 
@@ -424,7 +449,7 @@ test("a failed revoke surfaces the server's reason after the operator confirmed"
   renderSection([makeKey({ name: "Grafana" })]);
   mocked.revoke.mockRejectedValue(new Error("Key is referenced by a running task"));
 
-  fireEvent.click(await screen.findByRole("button", { name: "Revoke Grafana" }));
+  await revoke("Grafana");
   await waitFor(() => expect(mocked.revoke).toHaveBeenCalled());
   expect(await screen.findByText(/referenced by a running task/i)).toBeVisible();
 });
@@ -480,7 +505,7 @@ test("a refresh failure after a successful revoke still says the key is gone", a
   mocked.revoke.mockResolvedValue({ ok: true });
   mocked.list.mockRejectedValue(new Error("Postgres is not running"));
 
-  fireEvent.click(await screen.findByRole("button", { name: "Revoke Grafana" }));
+  await revoke("Grafana");
   await waitFor(() => expect(mocked.revoke).toHaveBeenCalled());
   expect(await screen.findByText(/Grafana revoked/i)).toBeVisible();
   expect(screen.getByText(/could not be refreshed/i)).toBeVisible();
@@ -511,7 +536,7 @@ test("expired keys show their actual state and cannot be re-enabled by the toggl
   renderSection([makeKey({ name: "Old bot", expired: true, enabled: false })]);
   expect(await screen.findByRole("button", { name: "Expired Old bot" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Expired Old bot" })).toHaveTextContent("Expired");
-  expect(screen.getByRole("button", { name: "Revoke Old bot" })).toBeEnabled();
+  expect(await revokeButton("Old bot")).toBeEnabled();
 });
 
 test("the key control shows progress until the saved state is returned", async () => {
@@ -543,14 +568,13 @@ test("every segment's accessible name contains its visible label", async () => {
   }
 });
 
-test("the actions cell is styled, so the row icons are not flush together", async () => {
-  // Without actionClassName the <td> has no class and the only rule sizing the
-  // icon group (.actions-column .icon-toggle-group) never matches.
-  renderSection([makeKey({ name: "Grafana" })]);
-  const revoke = await screen.findByRole("button", { name: "Revoke Grafana" });
-  const cell = revoke.closest("td");
-  expect(cell).not.toBeNull();
-  expect(cell).toHaveClass("actions-column");
+test("the details show when and from where a key was used, and its limit", async () => {
+  renderSection([makeKey({ name: "Grafana", scopes: { players: ["players:read"] }, lastUsedIp: "192.0.2.10", rateLimitPerMinute: 45 })]);
+  await revokeButton("Grafana");
+  const details = screen.getByRole("dialog", { name: "API Key Grafana" });
+  expect(within(details).getByText("192.0.2.10")).toBeVisible();
+  expect(within(details).getByText("45")).toBeVisible();
+  expect(within(details).getByText("players:read")).toBeVisible();
 });
 
 test("a catalog failure explains itself instead of leaving the form a dead end", async () => {
@@ -582,7 +606,7 @@ test("a catalog refresh failure says the list may be stale, not that nothing can
 
   // Catalog starts healthy, then fails on the post-mutation refresh.
   mocked.catalog.mockRejectedValue(new Error("SIMULATED outage"));
-  fireEvent.click(screen.getByRole("button", { name: "Revoke Grafana" }));
+  await revoke("Grafana");
 
   expect(await screen.findByText(/could not be refreshed, so it may be out of date/i)).toBeVisible();
   expect(screen.queryByText(/no permissions can be chosen/i)).toBeNull();
@@ -596,7 +620,7 @@ test("the scopes cell carries a title so long grants stay readable", async () =>
   renderSection([makeKey({ name: "Grafana", scopes: { players: "read", bases: "write", maps: "read" } })]);
   const cell = await screen.findByTitle("Bases RW, Maps R, Players R");
   expect(cell).toBeVisible();
-  expect(cell).toHaveTextContent("Bases RW, Maps R, Players R");
+  expect(cell).toHaveTextContent("Bases (Write), Maps, Players");
 });
 
 test("surfaces a load failure instead of rendering an empty list as success", async () => {
@@ -627,10 +651,10 @@ test("searching permissions preserves grants outside the visible results", async
   await openCreateForm();
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Map Viewer" } });
   fireEvent.click(screen.getByLabelText("Read players"));
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search permissions" }), { target: { value: "BASES" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search Permissions" }), { target: { value: "BASES" } });
   expect(screen.queryByLabelText("Access level for players")).toBeNull();
   fireEvent.click(screen.getByLabelText(/Read\+write for bases/i));
-  expect(screen.getByText("2 of 4 selected")).toBeVisible();
+  expect(screen.getByText("2 of 4 areas selected.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: /^Create Key$/i }));
   await waitFor(() => expect(mocked.create).toHaveBeenCalledWith(expect.objectContaining({ scopes: { players: "read", bases: "write" } })));
 });
@@ -639,7 +663,7 @@ test("an empty search can be cleared without losing permissions", async () => {
   renderSection([]);
   await openCreateForm();
   fireEvent.click(screen.getByLabelText("Read players"));
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search permissions" }), { target: { value: "no-such-permission" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search Permissions" }), { target: { value: "no-such-permission" } });
   expect(screen.getByText("No permissions match your search.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Clear Search" }));
   expect(screen.getByLabelText("Read players")).toBeChecked();
@@ -649,27 +673,26 @@ test("Clear All also removes permissions hidden by a search", async () => {
   renderSection([]);
   await openCreateForm();
   fireEvent.click(screen.getByLabelText("Read players"));
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search permissions" }), { target: { value: "bases" } });
-  fireEvent.click(screen.getByRole("button", { name: "Clear All" }));
-  expect(screen.getByText("0 of 4 selected")).toBeVisible();
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search permissions" }), { target: { value: "" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search Permissions" }), { target: { value: "bases" } });
+  await preset("Clear All");
+  expect(screen.getByText(/Nothing selected/)).toBeVisible();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search Permissions" }), { target: { value: "" } });
   expect(screen.getByLabelText(/None.*no access to players/i)).toBeChecked();
 });
 
 describe("the refusal row", () => {
 const DENIED = { lastDeniedAt: "2026-12-10T08:13:16.000Z", lastDeniedAction: "bases:export-backup" };
 
-test("shows a key's last refused permission in a full-width row under it", async () => {
+test("marks a key with a refused request and names it in the key's details", async () => {
   renderSection([makeKey({ id: "a1", name: "Backup job", ...DENIED }), makeKey({ id: "b2", name: "Grafana" })]);
+  expect(await screen.findByText("Refused Request")).toBeVisible();
+  expect(within(screen.getByText("Refused Request").closest<HTMLElement>("[role=listitem]")!).getByText("Backup job")).toBeVisible();
+  await revokeButton("Backup job");
   const notice = await screen.findByRole("status");
   expect(within(notice).getByText("bases:export-backup")).toBeVisible();
   expect(within(notice).getByText("Last refused request")).toBeVisible();
   expect(within(notice).getByText(new Date(DENIED.lastDeniedAt).toLocaleString())).toBeVisible();
-  // One row, spanning the table, directly after its key's row.
-  const cell = notice.closest("td")!;
-  expect(cell).toHaveAttribute("colspan");
-  const keyRow = cell.closest("tr")!.previousElementSibling as HTMLElement;
-  expect(within(keyRow).getByText("Backup job")).toBeVisible();
+  expect(within(screen.getByRole("dialog", { name: "API Key Backup job" })).getByText("bases:export-backup")).toBeVisible();
   expect(screen.getAllByRole("status")).toHaveLength(1);
 });
 
@@ -684,6 +707,7 @@ test("Dismiss sends only clearLastDenied and removes the row", async () => {
   renderSection([makeKey({ name: "Backup job", ...DENIED })]);
   mocked.update.mockResolvedValue({ key: makeKey({ name: "Backup job" }) });
 
+  await revokeButton("Backup job");
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss the refusal for Backup job" }));
   await waitFor(() => expect(mocked.update).toHaveBeenCalledWith("7f3c1a9b", { clearLastDenied: true }));
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
@@ -693,6 +717,7 @@ test("a failed Dismiss keeps the row and says why", async () => {
   renderSection([makeKey({ name: "Backup job", ...DENIED })]);
   mocked.update.mockRejectedValue(new Error("That API key no longer exists."));
 
+  await revokeButton("Backup job");
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss the refusal for Backup job" }));
   expect(await screen.findByText("That API key no longer exists.")).toBeVisible();
   expect(screen.getByRole("status")).toBeVisible();

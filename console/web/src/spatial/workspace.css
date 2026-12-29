@@ -1,0 +1,182 @@
+/* A short list of sections, with all the pages of the current section in sight. */
+.sp-shell.sp-directory { grid-template-columns: clamp(194px, 15vw, 224px) minmax(0, 1fr); }
+.sp-directory .sp-rail button.sp-brand {
+  display: flex; align-items: center; justify-content: start; text-align: start; gap: 10px; padding: 7px 14px;
+  color: var(--title); font-size: 15px; font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
+}
+.sp-directory .sp-brand img { width: 36px; height: 36px; }
+.sp-directory .sp-rail-nav.sp-directory-nav {
+  margin-inline: 7px; flex: 1 1 auto; min-height: 96px; align-content: start; grid-template-columns: minmax(0,1fr);
+  overflow: auto; scrollbar-width: thin; scroll-padding-block: 8px;
+}
+.sp-rail-nav.sp-directory-nav > button {
+  display: flex; gap: 10px; align-items: center; justify-content: flex-start;
+  padding: 10px 11px; border-radius: 10px; min-height: 46px; font-size: 15px; font-weight: 600; text-align: start;
+}
+.sp-directory-nav > button > svg { flex: none; }
+.sp-directory-nav > button > span:first-of-type { flex: 1; min-width: 0; }
+.sp-directory-nav > button:hover { background: var(--sp-tint); }
+.sp-directory-nav > button[aria-current] { color: var(--text-strong); }
+.sp-directory-nav .sp-section-arrow { opacity: .7; }
+[dir=rtl] .sp-section-arrow { transform: scaleX(-1); }
+.sp-directory-nav > button .sidebar-nav-indicators { position: static; flex: none; }
+.sp-directory-foot { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 6px 0; border-top: 1px solid var(--sp-line); }
+.sp-directory-foot .sp-btn.ghost { flex: auto; font-size: 12px; padding: 6px; min-height: 38px; white-space: normal; overflow-wrap: anywhere; }
+.sp-main > .sp-seg.sp-page-tabs {
+  display: flex; width: 100%; padding: 0 var(--sp-gutter); gap: 0;
+  background: var(--sp-bar); border: 0; border-bottom: 1px solid var(--sp-line); border-radius: 0;
+}
+.sp-page-tabs.sp-seg > button { min-height: 45px; padding: 7px 15px; font-size: 14px; border-radius: 0; }
+.sp-page-tabs > button > svg { flex: none; }
+.sp-page-tabs > button:hover { background: var(--sp-tint); }
+.sp-page-tabs.sp-seg > button[aria-selected=true] { color: var(--title); }
+.sp-page-tabs.sp-seg > .sp-glide { border-radius: 0; background: var(--sp-pick); box-shadow: inset 0 -2px var(--sp-pick-line); }
+@media (max-width: 1100px) {
+  .sp-page-tabs.sp-seg > button { padding-inline: 10px; }
+}
+@media (max-width: 760px) {
+  .sp-main > .sp-seg.sp-page-tabs { padding-inline: 0; }
+  .sp-page-tabs.sp-seg > button { flex: 1 1 auto; min-height: 44px; padding: 6px 8px; font-size: 13px; }
+}
+@media (max-width: 540px) {
+  .sp-page-tabs.sp-seg > button { flex: 1 1 min-content; min-width: 56px; padding-inline: 4px; }
+  .sp-page-tabs.sp-seg > button > svg { display: none; }
+}
+@media (max-width: 360px) {
+  .sp-page-tabs.sp-seg > button { flex-basis: 28%; }
+}
+@media (forced-colors: active) {
+  .sp-rail-nav > [aria-current], .sp-page-tabs > [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+.sp-directory .sp-topbar-end { flex: 1; margin-inline-start: 0; }
+.sp-directory .sp-topbar-end:has(.sp-search.open) .sp-status { display: inline-flex; margin-inline-end: auto; }
+.sp-directory .sp-status-text { font-size: 13px; }
+.sp-directory .sp-topbar-end .sp-search.open { flex: 0 1 230px; border-color: var(--sp-line-strong); }
+.sp-directory .sp-topbar-end .sp-search:focus-within { border-color: var(--accent); }
+.sp-search-symbol { flex: none; margin-inline: 12px 9px; color: var(--muted-warm); }
+.sp-directory .sp-topbar-end > .sp-btn:not(.square) { max-width: 25%; white-space: normal; overflow-wrap: anywhere; }
+.sp-shell .sp-actions { min-width: 0; max-width: 100%; margin-inline: auto 0; justify-content: flex-end; }
+.sp-shell .sp-actions > .sp-btn:not(.square) { min-width: 0; max-width: 100%; padding-inline: 12px; white-space: normal; overflow-wrap: anywhere; }
+.sp-actions > .sp-btn > svg { flex: none; }
+.sp-actions > .sp-btn[aria-pressed=true] { background: var(--sp-fill); border-color: var(--accent-strong); color: var(--text-strong); }
+/* The illustration belongs to the heading. Keep the reading surface solid. */
+.sp-sky { position: relative; height: 0; z-index: -1; pointer-events: none; }
+.sp-sky[data-section="server"] { --sp-scene: url("./arrakis-server.webp"); --sp-horizon: 41%; }
+.sp-sky[data-section="activity"] { --sp-scene: url("./arrakis-activity.webp"); --sp-horizon: 45%; }
+.sp-sky[data-section="world"] { --sp-scene: url("./arrakis-world.webp"); }
+.sp-sky[data-section="people"] { --sp-scene: url("./arrakis-people.webp"); --sp-horizon: 38%; }
+.sp-sky[data-section="community"] { --sp-scene: url("./arrakis-community.webp"); }
+.sp-sky::before {
+  content: ""; position: absolute; inset: 0 0 auto auto; width: min(100%, 1560px); height: 160px;
+  background:
+    linear-gradient(to top, var(--bg) 0%, transparent 66%),
+    linear-gradient(to right, var(--bg) 0%, color-mix(in srgb, var(--bg) 91%, transparent) 32%, transparent 74%),
+    var(--sp-scene, url("./arrakis-dusk.webp")) 78% var(--sp-horizon, 52%) / cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-sky::before { animation: sp-horizon-in .48s var(--sp-out); }
+  @keyframes sp-horizon-in { from { opacity: .45; translate: -8px 0; } }
+}
+[dir=rtl] .sp-sky::before { right: auto; left: 0; transform: scaleX(-1); }
+.sp-page-head > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.sp-main :is(.sp-page-head, .sp-home-headline) > .sp-actions {
+  flex-basis: 100%; justify-content: start; margin-inline: 0;
+}
+@media (max-width: 1180px) {
+  .sp-sky::before {
+    height: 122px;
+    mask-image: linear-gradient(90deg, transparent 10%, rgba(0,0,0,.28) 72%, rgba(0,0,0,.47));
+  }
+}
+@media (max-width: 760px) {
+  .sp-sky::before {
+    background-position: center, center, 78% var(--sp-horizon, 52%);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,.68), rgba(0,0,0,.30) 34%, transparent 92%);
+  }
+}
+@media (max-width: 700px) {
+  .sp-shell .sp-page-head > .sp-actions { width: 100%; justify-content: flex-start; }
+  .sp-shell .sp-page-head > .sp-actions > .sp-btn:not(.square) { flex: 1 1 132px; min-height: 44px; }
+}
+
+/* Secondary views sit on a divider. Keep small filter sets distinct within a table. */
+.sp-page .sp-seg:not(.sp-card *, .sp-page-head *, .sp-expanded *) {
+  border: 0; border-bottom: 1px solid var(--sp-line); border-radius: 0;
+  padding: 0; background: transparent;
+}
+.sp-page .sp-seg:not(.sp-card *, .sp-page-head *, .sp-expanded *) > .sp-glide {
+  border-radius: 0; box-shadow: inset 0 -2px var(--sp-pick-line);
+}
+.sp-page .sp-seg:not(.sp-card *, .sp-page-head *, .sp-expanded *) > button { min-height: 42px; }
+@media (max-width: 540px) {
+  .sp-page .sp-pl .sp-seg:has(> button:nth-of-type(4):last-of-type):has(> button > svg) > button {
+    flex: 1 1 min-content; min-width: 60px; padding-inline: 5px; min-height: 44px;
+  }
+  .sp-page .sp-pl > .sp-flex > .sp-seg > button > svg { display: none; }
+}
+
+/* The compact community strip stays out of the working area on smaller screens. */
+.sp-community-links {
+  display: flex; align-items: stretch; justify-content: center; gap: 6px; min-width: 0;
+  font-size: 12px; line-height: 1.22; font-weight: 600;
+}
+.sp-topbar-end > .sp-community-links { flex: 0 0 386px; margin-inline: 6px 14px; }
+.sp-main > .sp-community-links {
+  padding: 3px 8px; border-bottom: 1px solid var(--sp-line);
+  background: color-mix(in srgb, var(--sp-bar) 60%, var(--bg));
+}
+.sp-community-links a {
+  min-height: 44px; min-width: 0; padding: 4px 10px; border-radius: 8px;
+  color: var(--text-strong); text-decoration: none; overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.sp-community-links a:hover, .sp-community-links a:focus-visible { background-color: var(--sp-tint); }
+.sp-community-links svg { flex: none; }
+.sp-community-links .sp-discord {
+  background-image: linear-gradient(105deg, #6978ed30, #6978ed14); flex: 0 1 auto;
+}
+.sp-discord svg { color: color-mix(in srgb, #8192ff 76%, var(--text-strong)); }
+.sp-community-links .sp-support {
+  background-image: linear-gradient(105deg, #d97cca33, #d97cca17);
+  flex: 0 1 auto;
+}
+.sp-support svg { color: color-mix(in srgb, #e991d4 75%, var(--text-strong)); }
+.sp-community-links a span { min-width: 0; text-align: center; text-wrap: balance; }
+@media (max-width: 430px) {
+  .sp-community-links { gap: 6px; }
+  .sp-community-links a { padding-inline: 6px; gap: 5px; }
+  .sp-community-links .sp-discord { flex: 1 0 110px; }
+  .sp-community-links .sp-support { flex: 1 1 215px; }
+}
+.sp-directory-foot .stack-version-button, .sp-compact-version .stack-version-button {
+  color: var(--muted-warm); width: auto; min-width: 0; min-height: 38px; padding: 5px 8px;
+  margin: 0; font-size: 12px; white-space: normal; overflow-wrap: anywhere; border: none; background: none;
+}
+.sp-directory-foot .stack-version-button:hover, .sp-compact-version .stack-version-button:hover { background: var(--sp-tint); }
+.sp-compact-version { text-align: center; }
+.sp-main > .app-footer {
+  margin: 20px var(--sp-gutter) 0; padding: 14px 0; border-top: 1px solid var(--sp-line);
+  grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; font-size: 12.5px; gap: 6px;
+}
+.sp-main .app-footer-directory { justify-content: center; gap: 5px 12px; }
+.sp-main .app-footer-directory a { display: inline-flex; align-items: center; gap: 5px; }
+.sp-main .app-footer-directory svg { flex: none; }
+.sp-main .app-footer-credit { order: 1; }
+.sp-main .app-footer-credit a { white-space: normal; }
+
+/* Reading a record is page navigation. Keep its parent mounted without a second scroll area. */
+.sp-detail-outlet:empty,
+.sp-page:has(> .sp-detail-outlet:not(:empty)) > :not(.sp-detail-outlet) { display: none; }
+.sp-detail-outlet { min-width: 0; }
+.sp-detail-outlet .sp-record.sp-expanded {
+  position: static; width: 100%; max-width: 100%; height: auto; max-height: none; overflow: visible;
+  border-radius: var(--sp-r); background: var(--panel); box-shadow: none;
+}
+.sp-record .sp-record-nav { padding: 16px 18px 0; }
+.sp-record.sp-expanded > .sp-expanded-head { min-width: 0; padding: 14px 18px; }
+.sp-record.sp-expanded > .sp-expanded-body { flex: auto; min-width: 0; overflow: visible; }
+[dir=rtl] .sp-record-nav svg { transform: scaleX(-1); }
+@media (max-width: 600px) {
+  .sp-record .sp-record-nav { padding: 12px 12px 0; }
+  .sp-record.sp-expanded > .sp-expanded-head { padding: 12px; }
+}

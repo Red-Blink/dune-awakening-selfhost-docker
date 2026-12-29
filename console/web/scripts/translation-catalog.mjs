@@ -3,8 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const visibleProperties = new Set(["label", "title", "message", "description", "detail", "placeholder", "emptyText", "emptyMessage", "confirmLabel", "caption", "helpText", "tooltip", "buttonText", "tab", "warning", "note", "tertiaryLabel", "manualLabel", "nextStep", "failure", "progressMessage"]);
-const visibleAttributes = new Set(["title", "aria-label", "placeholder", "alt", "label", "hint", "help", "emptyMessage", "note", "emptyLabel", "ariaLabel"]);
+const visibleProperties = new Set(["label", "title", "message", "description", "detail", "placeholder", "emptyText", "emptyMessage", "confirmLabel", "caption", "helpText", "tooltip", "buttonText", "tab", "warning", "note", "tertiaryLabel", "manualLabel", "nextStep", "failure", "progressMessage", "heading"]);
+const visibleAttributes = new Set(["title", "aria-label", "placeholder", "alt", "label", "hint", "help", "emptyMessage", "note", "emptyLabel", "ariaLabel", "intro", "busyLabel", "doneLabel", "ask"]);
 const skippedTags = new Set(["code", "pre", "script", "style", "textarea"]);
 const entities = { amp: "&", apos: "'", quot: '"', lt: "<", gt: ">", nbsp: "\u00a0", mdash: "—" };
 
@@ -49,6 +49,20 @@ export function extractUiPhrases(source, fileName = "Component.tsx", onPhrase = 
     if (ts.isJsxAttribute(node) && visibleAttributes.has(node.name.getText(file))) {
       if (node.initializer && ts.isJsxExpression(node.initializer)) visible(node.initializer.expression);
       else visible(node.initializer);
+    }
+    // Shared components: menu button text, fact labels and toasts.
+    if (ts.isJsxAttribute(node)) {
+      const tag = node.parent.parent.tagName.getText(file), name = node.name.getText(file);
+      const value = node.initializer && ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer;
+      if (tag === "MenuButton" && name === "text") visible(value);
+      if (tag === "Facts" && name === "items" && value && ts.isArrayLiteralExpression(value)) value.elements.forEach(item => {
+        if (ts.isArrayLiteralExpression(item)) { visible(item.elements[0]); visible(item.elements[1]); }
+      });
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "toast") {
+      visible(node.arguments[0]);
+      const options = node.arguments[1];
+      if (options && ts.isObjectLiteralExpression(options)) options.properties.forEach(prop => { if (ts.isPropertyAssignment(prop) && prop.name.getText(file) === "text") visible(prop.initializer); });
     }
     if (ts.isJsxExpression(node) && node.parent && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) visible(node.expression);
     if (ts.isPropertyAssignment(node) && visibleProperties.has(node.name.getText(file))) visible(node.initializer);

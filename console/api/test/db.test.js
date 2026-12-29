@@ -2430,7 +2430,7 @@ test("players sorted by last online rank current players ahead of stored timesta
   await listPlayers(db, { sortColumn: "last_seen", sortDirection: "desc" });
   const playerQuery = calls.find((call) => call.text.includes("from dune.actors") && !call.text.includes("count(distinct dedupe_key)"));
 
-  assert.match(playerQuery.text, /order by case when actual_online_status = 'Online' then 0 else 1 end asc, last_seen desc, actor_id desc/);
+  assert.match(playerQuery.text, /order by case when actual_online_status = 'Online' then 0 else 1 end asc, last_seen desc nulls last, actor_id desc/);
 });
 
 test("recent players filter keeps online players and hides stale or timestamp-less offline rows", async () => {
@@ -3261,6 +3261,38 @@ test("listVehicles applies the status filter from a fixed allowlist", async () =
   // Combines with the search term rather than replacing it.
   const combined = await mainQueryFor({ status: "backup", q: "bike" });
   assert.match(combined.text, /ilike \$1[\s\S]*and vc\.lifecycle_state = 'VehicleBackup'/);
+});
+
+test("listVehicles service filters narrow the matched set, count every pill and sort the worst first", async () => {
+  async function run(options, row) {
+    const calls = [];
+    const db = {
+      query: async (text, values = []) => {
+        calls.push({ text, values });
+        if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+        if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 4 }] };
+        return text.includes("module_durability") ? { rows: [row] } : { rows: [] };
+      }
+    };
+    const result = await listVehicles(db, options);
+    return { result, text: calls.find((call) => call.text.includes("module_durability")).text };
+  }
+  const counts = { all: 4, low_fuel: 1, worn: 2, stored: 1 };
+  const row = { id: null, total_count: 1, service_counts: counts };
+
+  const low = await run({ status: "low_fuel", sortColumn: "service" }, row);
+  assert.match(low.text, /select \* from matched\s+where fuel_percent < 40 and lifecycle_state not in \('VehicleBackup', 'VehicleRecovery'\)\s+order by least\(condition_percent, fuel_percent\) asc/);
+  assert.match(low.text, /count\(\*\) filter\(where fuel_percent < 40[^)]*\([^)]*\)\)::int as total_count/);
+  assert.deepEqual(low.result.serviceCounts, counts);
+  assert.equal(low.result.totalCount, 1);
+  assert.match((await run({ status: "worn" }, row)).text, /from matched\s+where condition_percent < 70/);
+  assert.match((await run({ status: "stored" }, row)).text, /from matched\s+where lifecycle_state in/);
+
+  // A lifecycle filter narrows the set before counting, so its counts would mislead.
+  assert.equal((await run({ status: "owned" }, row)).result.serviceCounts, null);
+  // Counts never leak into a row.
+  const listed = await run({}, { ...row, id: "1", modules: [], shared_with: [] });
+  assert.equal(listed.result.rows[0].service_counts, undefined);
 });
 
 test("listVehicles resolves a stored vehicle's owner from the recovery and backup records", async () => {

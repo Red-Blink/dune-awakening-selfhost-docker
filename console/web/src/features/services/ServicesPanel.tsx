@@ -1,3 +1,5 @@
+import { RefreshCw } from "lucide-react";
+import { Actions, PageHead } from "../../spatial";
 import { useEffect } from "react";
 import { serverApi } from "../../api/server";
 import type { Task } from "../../api/setup";
@@ -37,18 +39,20 @@ export function ServicesPanel({ services, setServices, setTask, openLogs, onErro
     load();
   }, []);
   return (
-    <section className="panel">
-      <div className="panel-title"><h2>Services</h2><button onClick={load}>Refresh Services</button></div>
+    <>
+      <PageHead title="Services"><Actions primary={<button type="button" className="sp-btn" onClick={load}><RefreshCw size={16} aria-hidden="true" /> Refresh Services</button>} /></PageHead>
+      <section className="sp-card">
       {rows.length === 0 ? <div className="empty">{services ? "No services parsed from the current Docker output." : "Services are loading or unavailable."}</div> : <div className="service-table">
         {rows.map((row) => <article className="service-card" key={row.name}>
           <div><strong>{friendlyServiceName(row.name)}</strong><span>{row.status}</span><span>{row.ports}</span></div>
           <div className="service-actions">
-            {serviceActionName(row.name, "restart") && <button onClick={() => restart(serviceActionName(row.name, "restart") || row.name)}>Restart</button>}
-            <button onClick={() => openLogs(serviceActionName(row.name, "logs") || row.name)}>Logs</button>
+            {serviceActionName(row.name, "restart") && <button type="button" className="sp-btn sm" onClick={() => restart(serviceActionName(row.name, "restart") || row.name)}>Restart</button>}
+            <button type="button" className="sp-btn sm ghost" onClick={() => openLogs(serviceActionName(row.name, "logs") || row.name)}>Logs</button>
           </div>
         </article>)}
       </div>}
-    </section>
+      </section>
+    </>
   );
 }
 

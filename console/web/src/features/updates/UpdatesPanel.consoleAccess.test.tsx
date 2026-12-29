@@ -24,11 +24,15 @@ function mount(confirmAction: (m: string) => Promise<boolean>) {
     commandStatusSummary={() => ({ status: "", reason: "" })} taskTechnicalDetails={() => ""}
     formatResultTitle={(s) => String(s)} formatResultMessage={(s) => String(s)} />);
 }
+function openMore() {
+  if (!screen.queryByRole("menu")) fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+  return (name: RegExp) => screen.getByRole("menuitem", { name });
+}
 test("pending IP review adds an explicit warning to the update confirmation", async () => {
   vi.mocked(fetchConsoleAuthState).mockResolvedValue({ config: { consoleAccessReviewRequired: true } });
   const confirm = vi.fn().mockResolvedValue(false);
   mount(confirm);
-  fireEvent.click(await screen.findByRole("button", { name: "Apply Console Update" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Install v1.4.48" }));
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("IP restrictions await confirmation")));
   expect(updatesApi.applyStack).not.toHaveBeenCalled();
 });
@@ -36,13 +40,13 @@ test("empty or active lists keep the existing update wording", async () => {
   vi.mocked(fetchConsoleAuthState).mockResolvedValue({ config: { consoleAccessReviewRequired: false } });
   const confirm = vi.fn().mockResolvedValue(false);
   mount(confirm);
-  fireEvent.click(await screen.findByRole("button", { name: "Apply Console Update" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Install v1.4.48" }));
   await waitFor(() => expect(confirm).toHaveBeenCalledWith("Apply the latest console update now?"));
 });
 test("a failed access preflight prevents starting an update", async () => {
   vi.mocked(fetchConsoleAuthState).mockRejectedValue(new Error("Console state check failed: 403"));
   const confirm = vi.fn(); mount(confirm);
-  fireEvent.click(await screen.findByRole("button", { name: "Apply Console Update" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Install v1.4.48" }));
   expect(await screen.findByText("Console state check failed: 403")).toBeVisible();
   expect(confirm).not.toHaveBeenCalled(); expect(updatesApi.applyStack).not.toHaveBeenCalled();
 });
@@ -55,13 +59,16 @@ test("a current public installation can reinstall through the existing Console u
   vi.mocked(updatesApi.applyStack).mockRejectedValueOnce(new Error("Another console update is already running."));
   const confirm = vi.fn().mockResolvedValue(true);
   mount(confirm);
-  const reinstall = await screen.findByRole("button", { name: "Reinstall Console Files" });
   expect((await screen.findAllByText("Up to Date", { exact: true })).length).toBeGreaterThan(0);
-  expect(screen.queryByRole("button", { name: "Apply Console Update" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Install v/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Check Console Only" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Reinstall Console Files" })).toBeNull();
+  const reinstall = openMore()(/^Reinstall Console Files/);
   expect(reinstall).toBeEnabled();
   fireEvent.click(reinstall);
   await waitFor(() => expect(updatesApi.applyStack).toHaveBeenCalledTimes(1));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining("latest public Console release"));
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Local changes to Console files are replaced by the official release."));
   expect(await screen.findByText("Another console update is already running.")).toBeVisible();
 });
 
@@ -69,7 +76,8 @@ test("the reinstall confirmation explains leaving an installed QA build after QA
   vi.mocked(fetchConsoleAuthState).mockResolvedValue({ config: { qaPreviewSha: "1234abcd", consoleAccessReviewRequired: true } });
   const confirm = vi.fn().mockResolvedValue(false);
   mount(confirm);
-  fireEvent.click(await screen.findByRole("button", { name: "Reinstall Console Files" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Check for Updates" })).toBeInTheDocument());
+  fireEvent.click(openMore()(/^Reinstall Console Files/));
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("switch the Console from QA Preview to the public release")));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining("IP restrictions await confirmation"));
   expect(updatesApi.applyStack).not.toHaveBeenCalled();
@@ -121,9 +129,9 @@ test("an interrupted detached update unlocks reinstall and retains the result on
   });
   const confirm = vi.fn().mockResolvedValue(false);
   const view = mount(confirm);
-  expect(screen.getByRole("button", { name: "Reinstall Console Files" })).toBeDisabled();
+  expect(openMore()(/^Reinstall Console Files/)).toBeDisabled();
   expect(await screen.findByRole("heading", { name: "Console Update Interrupted" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Reinstall Console Files" })).toBeEnabled();
+  expect(openMore()(/^Reinstall Console Files/)).toBeEnabled();
   view.unmount();
   mount(confirm);
   expect(await screen.findByRole("heading", { name: "Console Update Interrupted" })).toBeVisible();
@@ -144,8 +152,18 @@ test("Check for Updates replaces both results with a skeleton and hands over to 
   expect(screen.queryByText("v1.4.48")).toBeNull();
   expect(check).toBeDisabled();
   pending.forEach((resolve) => resolve());
-  expect(await screen.findByText("200")).toBeVisible();
-  expect(await screen.findByText("v1.4.49")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Build 200 Is Ready to Install" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Install v1.4.49" })).toBeVisible();
   expect(view.container.querySelectorAll(".update-handoff.handoff")).toHaveLength(2);
   await waitFor(() => expect(view.container.querySelector(".update-skeleton")).toBeNull(), { timeout: 2000 });
+});
+
+test("the pre-release channel asks for the QA login and changes nothing by itself", async () => {
+  vi.mocked(fetchConsoleAuthState).mockResolvedValue({ config: {} });
+  vi.mocked(updatesApi.qaStatus).mockResolvedValue({ authenticated: false, status: "signed_out", channel: { channel: "release", label: "Public Release", commitSha: "", shortSha: "" } });
+  mount(vi.fn());
+  fireEvent.change(await screen.findByLabelText("Update Channel"), { target: { value: "qa" } });
+  expect(screen.getByRole("button", { name: "Log In With Discord" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Apply Pre-Release" })).toBeNull();
+  expect(updatesApi.applyStack).not.toHaveBeenCalled();
 });

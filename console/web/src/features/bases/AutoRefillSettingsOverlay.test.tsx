@@ -177,7 +177,7 @@ describe("AutoRefillSettingsOverlay", () => {
   it("finishes loading when mounted under StrictMode", async () => {
     render(<StrictMode><AutoRefillSettingsOverlay onClose={() => {}} onSaved={() => {}} onError={() => {}} /></StrictMode>);
     await waitFor(() => expect(screen.getAllByRole("spinbutton")).toHaveLength(5));
-    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading")).not.toBeInTheDocument();
   });
 
   // onError alone is not enough: the panel's banner sits behind this dialog's

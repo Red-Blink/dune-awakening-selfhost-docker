@@ -49,7 +49,7 @@ describe("PlayerTeleportControls", () => {
     render(<PlayerTeleportControls {...commonProps} isOnline={false} />);
 
     const partitionSelect = await screen.findByLabelText("Teleport destination map and partition");
-    expect(partitionSelect).toHaveValue("1");
+    await waitFor(() => expect(partitionSelect).toHaveValue("1"));
     expect(screen.getByRole("option", { name: /Current Partition/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Teleport X coordinate"), { target: { value: "100" } });
     fireEvent.change(screen.getByLabelText("Teleport Y coordinate"), { target: { value: "200" } });
@@ -96,7 +96,7 @@ describe("PlayerTeleportControls", () => {
     render(<PlayerTeleportControls {...commonProps} isOnline />);
 
     const partitionSelect = await screen.findByLabelText("Teleport destination map and partition");
-    const deepDesert = screen.getByRole("option", { name: /Deep Desert PvE/ });
+    const deepDesert = await screen.findByRole("option", { name: /Deep Desert PvE/ });
     expect(deepDesert).toBeDisabled();
     expect(partitionSelect).toHaveValue("1");
     fireEvent.change(screen.getByLabelText("Teleport X coordinate"), { target: { value: "10" } });

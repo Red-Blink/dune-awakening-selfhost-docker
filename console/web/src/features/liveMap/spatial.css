@@ -1,0 +1,119 @@
+/* Live Map page: the map fills the frame; everything else floats above it. */
+.sp-live.sp-card {
+  isolation: isolate; position: relative; overflow: hidden;
+  height: calc(100dvh - var(--sp-live-offset, 15rem) - var(--sp-bottom-nav, 0px) - 12px);
+  min-height: 320px;
+}
+.sp-live .live-map-stage, .sp-live .live-map-frame { position: absolute; inset: 0; } .sp-live .live-map-frame { width: 100%; height: 100%; min-width: 0; min-height: 0; max-height: none; aspect-ratio: auto; border: 0; border-radius: inherit; clip-path: none; box-shadow: none; background: var(--bg); scrollbar-width: none; } .sp-live .live-map-frame::-webkit-scrollbar { display: none; }
+.sp-live .live-map-compass { top: auto; bottom: 64px; }
+/* Anchor the status to the viewport, outside the canvas that scrolls and zooms. */
+.sp-live-progress {
+  position: absolute;
+  inset-inline: 1rem 19.375rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  z-index: 16;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.sp-live-progress > .sp-live-float {
+  padding: .75rem 1rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  background: var(--sp-z4);
+  color: var(--text-strong);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sp-live .live-map-marker-overlay { border-radius: 14px; border-color: var(--sp-line-strong); background: var(--sp-z4); box-shadow: var(--sp-sh2); animation: sp-fade .16s both; } .sp-live .live-map-marker-overlay-action { border-radius: 9px; }
+
+/* Pins: bases as tiles, vehicles as discs, players with initials and name. */
+.sp-live .live-map-marker.marker-base, .sp-live .live-map-marker.marker-vehicle[class*="subtype-"][class*="marker-"][class*="live-"] { border: 1.5px solid var(--border-strong); border-radius: 50%; background-color: color-mix(in srgb, var(--bg) 90%, transparent); background-size: 74%; box-shadow: 0 3px 10px color-mix(in srgb, #000 50%, transparent); }
+.sp-live .live-map-marker:is(.marker-player, .marker-base) { width: 34px; height: 34px; } .sp-live .live-map-marker:is(.marker-player, .marker-base):hover { width: 41px; height: 41px; } .sp-live .live-map-marker.marker-base { border-color: var(--accent); border-radius: 11px; }
+.sp-live .live-map-marker.marker-player { display: grid; place-items: center; border: 2px solid var(--success-text); border-radius: 50%; background: color-mix(in srgb, var(--success) 45%, var(--bg)); box-shadow: 0 3px 10px color-mix(in srgb, #000 50%, transparent); color: var(--text-strong); font-size: 11.5px; font-weight: 600; } .sp-live .live-map-marker.marker-player::before { content: attr(data-pin); }
+.sp-live .live-map-marker.marker-player::after { content: attr(data-name); position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 7px; background: color-mix(in srgb, var(--bg) 86%, transparent); font-size: 12px; white-space: nowrap; pointer-events: none; } .sp-live .live-map-marker.marker-player:is(.offline:not(:hover), .overlay-open)::after { content: none; }
+.sp-live .live-map-marker.marker-player.offline { border-color: var(--muted); }
+/* An open marker's box lies above the floating controls, so its own layer must not end at the map. */
+.sp-live .live-map-frame { contain: none; isolation: auto; } .sp-live :is(.live-map-canvas, .live-map-marker-layer) { z-index: auto; }
+
+.sp-live-float {
+  border: 1px solid var(--sp-line-strong); border-radius: 10px;
+  background: color-mix(in srgb, var(--sp-z4) 92%, transparent); backdrop-filter: blur(12px);
+  box-shadow: var(--sp-sh1);
+}
+.sp-live-top {
+  position: absolute; inset-inline: 12px 300px; top: 12px; z-index: 17;
+  display: grid; justify-items: start; grid-template-columns: minmax(0, 1fr); gap: 6px; pointer-events: none;
+}
+.sp-live-top > * { pointer-events: auto; min-width: 0; max-width: 100%; }
+.sp-live-pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.sp-live-pickers .sp-seg { border: 0; background: none; }
+.sp-live-pickers .sp-btn, .sp-live-pickers .sp-search:not(.open) { border-color: transparent; background: none; box-shadow: none; }
+.sp-live-pickers .sp-btn, .sp-live-pickers .sp-search { min-height: 42px; border-radius: 9px; }
+.sp-live-pickers .sp-search:not(.open) { width: 42px; }
+.sp-live-pickers .sp-search.open { max-width: 100%; }
+.sp-live-pickers .sp-btn > span { min-width: 0; max-width: 210px; overflow-wrap: anywhere; }
+.sp-shell .sp-live-pickers > .sp-btn[aria-haspopup="menu"] {
+  min-width: 0; max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere;
+}
+.sp-live-top .sp-live-offline { display: grid; gap: 3px; max-width: 460px; margin: 0; padding: 10px 14px; font-size: 12.5px; }
+.sp-live-panel { position: absolute; inset-inline-end: 12px; top: 12px; z-index: 17; width: 276px; max-height: calc(100% - 76px); overflow: auto; scrollbar-width: thin; }
+.sp-live-panel-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 14px; border: 0; background: none; box-shadow: none; color: var(--title); } .sp-live-panel-head strong { font-weight: 650; } .sp-live-panel-head > :last-child { margin-inline-start: auto; transition: rotate .3s var(--sp-out); } .open > .sp-live-panel-head > :last-child { rotate: 180deg; }
+#live-map-layer-body { padding: 0 14px 6px; }
+.sp-live-layer { display: flex; align-items: center; gap: 9px; white-space: nowrap; min-height: 44px; font-size: 13.5px; font-weight: 550; } .sp-live-layer > svg { flex: none; color: var(--muted-warm); } .sp-live-layer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); } .sp-live-layer > :last-child { flex: none; } .sp-live-layer small { margin-inline-start: auto; color: var(--muted); } .sp-live-layer.auto { border-top: 1px solid var(--border); }
+.sp-live-panel .live-map-sidebar { display: block; width: auto; height: auto; max-height: none; min-height: 0; padding: 0 0 10px; border: 0; background: none; overflow: visible; } .sp-live-panel .live-map-layers-header h4 { margin: 0; color: var(--muted-warm); font-size: 12.5px; font-weight: 600; } .sp-live-panel .live-map-layer { font-size: 13px; }
+.sp-live-view { display: grid; gap: 12px; padding-bottom: 12px; } .sp-live-view .live-map-stats { display: grid; gap: 6px; } .sp-live-view .key-value-item { display: flex; justify-content: space-between; gap: 12px; min-height: 0; padding: 0; border: 0; background: none; } .sp-live-view .key-value-item span { color: var(--muted); font-size: 12.5px; } .sp-live-view .key-value-item strong { color: var(--text-strong); font-size: 13px; text-align: end; font-variant-numeric: tabular-nums; }
+.sp-live-view .live-map-toolbar { display: grid; gap: 10px; } .sp-live-view .live-map-toolbar label { display: grid; gap: 4px; font-size: 13px; } .sp-live-view .live-map-toolbar input[type=range].live-map-zoom-range { width: 100%; min-height: 0; } .sp-live-view .live-map-toolbar > .muted { font-size: 12.5px; white-space: normal; }
+.sp-live-footer {
+  position: absolute; inset-inline: 0; bottom: 0; z-index: 17; border: none; border-top: 1px solid var(--sp-rule);
+  border-radius: 0; box-shadow: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px;
+}
+.sp-live-note {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  color: var(--text-subtle); font-size: 13px; overflow-wrap: anywhere;
+}
+.sp-live-note svg { flex: none; }
+.sp-live-zoom { display: flex; flex: none; margin-inline-start: auto; gap: 2px; }
+.sp-live-task { position: absolute; inset-inline: 0; bottom: 58px; z-index: 18; display: grid; justify-items: center; pointer-events: none; }
+.sp-live-task > * { max-width: min(460px, calc(100% - 28px)); margin: 0; pointer-events: auto; }
+
+/* Keep a scrollable layer list and the map pickers in reach as labels wrap. */
+.sp-live-controls { display: contents; }
+@media (max-width: 1100px) {
+  .sp-live-controls {
+    position: absolute; inset: 8px 8px 60px; display: flex; flex-direction: column;
+    align-items: flex-end; gap: 6px; z-index: 17; pointer-events: none;
+  }
+  .sp-live-controls .sp-live-top { position: static; align-self: stretch; flex: none; }
+  .sp-live-controls .sp-live-panel { position: static; max-height: none; min-height: 44px; max-width: 100%; pointer-events: auto; }
+  .sp-live-controls .sp-live-panel-head { flex-wrap: wrap; }
+  .sp-live-panel:not(.open) { width: auto; }
+  .sp-live-top .sp-live-offline { max-height: 66px; overflow: auto; }
+}
+@media (max-width: 760px) {
+  .sp-live-panel { width: 240px; }
+  .sp-live-note { gap: 4px; font-size: 12px; line-height: 1.2; }
+  .sp-live-zoom .sp-btn.sm { min-height: 44px; padding-inline: 6px; }
+  .sp-live-zoom .sp-btn.square.sm { width: 44px; }
+  .sp-live-pickers { width: 100%; }
+  .sp-live-pickers .sp-btn { flex: 1 1 auto; }
+  .sp-live-pickers .sp-search.open { flex: 1 1 10rem; min-width: 0; }
+  .sp-live-pickers .sp-seg > button { padding-inline: 6px; }
+}
+@media (max-width: 380px) {
+  .sp-live-footer { padding-inline: 5px; }
+  .sp-live-note svg { display: none; }
+}
+.sp-shell .sp-live-top .sp-live-float > .sp-btn[aria-haspopup="menu"] {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 389px) {
+  .sp-live .sp-live-note { bottom: 62px; max-width: calc(100% - 28px); }
+  .sp-live .live-map-compass { bottom: 108px; }
+}

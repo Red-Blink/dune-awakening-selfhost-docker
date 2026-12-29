@@ -4,12 +4,15 @@ import { App } from "./App";
 import "./styles.css";
 import "./interface.css";
 import "./tables.css";
+import "./spatial/spatial.css";
+import { installSpatialBehaviors } from "./spatial/behaviors";
 import { syncTableLayouts } from "./lib/tableLayout";
 import { syncOverlayViewport } from "./lib/overlayViewport";
 import { initTheme } from "./themes/themeBoot";
 
 syncOverlayViewport();
 initTheme();
+installSpatialBehaviors();
 
 async function boot() {
   if (import.meta.env.VITE_CONSOLE_PREVIEW === "true") {
@@ -18,7 +21,8 @@ async function boot() {
     installPreview();
   }
   const root = document.getElementById("root")!;
-  syncTableLayouts(root);
+  // Tables also live in dialogs rendered through portals outside the app root.
+  syncTableLayouts(document.body);
   createRoot(root).render(
   <React.StrictMode>
     <App />

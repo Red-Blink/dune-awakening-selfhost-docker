@@ -33,29 +33,28 @@ describe("Database Browser", () => {
     await act(async () => { render(<DatabasePanel />); });
     const status = screen.getByRole("region", { name: "Database Status" });
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Tables", "Access", "Column Search", "SQL Console"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Tables", "SQL Console", "Access"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    expect(within(status).getByText("Connected")).toHaveClass("badge-pass");
+    expect(within(status).getByRole("status")).toHaveClass("sp-ok");
     expect(within(status).getByText("dune")).toBeVisible();
     expect(within(status).getByText("0")).toBeVisible();
 
-    const tableSearch = screen.getByPlaceholderText("Search table names");
-    const refreshTables = screen.getByRole("button", { name: "Refresh Tables" });
-    expect(refreshTables.parentElement).toBe(tableSearch.parentElement);
-    await act(async () => { fireEvent.click(refreshTables); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Refresh Tables" })); });
     expect(databaseApi.tables).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(tabs[1]);
+    fireEvent.click(tabs[2]);
     expect(screen.getByRole("button", { name: "Change Password" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "SSH Tunnel Access" }));
-    expect(screen.getByText("Connect DBeaver or another PostgreSQL application", { exact: false })).toBeVisible();
+    expect(screen.getByText("Connect DBeaver or Another App")).toBeVisible();
     expect(screen.getByDisplayValue(/ssh -N -o ExitOnForwardFailure=yes/)).toBeInTheDocument();
+    expect(screen.getByText(/Never forward or expose PostgreSQL port/)).toBeInTheDocument();
     expect(databaseApi.status).toHaveBeenCalledOnce();
 
-    fireEvent.click(tabs[3]);
+    fireEvent.click(tabs[1]);
     expect(screen.getByRole("textbox", { name: "SQL Query" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Run Query" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Database Objects" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "All Database Objects" }));
+    const objects = screen.getByRole("dialog", { name: "Database Objects" });
+    fireEvent.click(within(objects).getByRole("button", { name: "Close dialog" }));
     await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
     expect(status).toBeVisible();
     expect(within(status).getByText("Connected")).toBeVisible();
@@ -65,10 +64,9 @@ describe("Database Browser", () => {
     vi.mocked(databaseApi.status).mockRejectedValueOnce(new Error("Connection refused"));
     render(<DatabasePanel />);
     const status = within(screen.getByRole("region", { name: "Database Status" }));
-    const refresh = status.getByRole("button", { name: "Refresh Status" });
-    expect(status.getByText("Checking")).toHaveClass("badge-warn");
-    expect(refresh).toBeDisabled();
-    expect(await status.findByText("Disconnected")).toHaveClass("badge-fail");
+    const refresh = screen.getByRole("button", { name: "Check Connection" });
+    expect(status.getByRole("status")).toHaveTextContent("Checking");
+    expect((await status.findByText("Disconnected")).closest("[role=status]")).toHaveClass("sp-bad");
     expect(status.getByText("Connection refused")).toBeVisible();
 
     fireEvent.click(refresh);
@@ -79,7 +77,6 @@ describe("Database Browser", () => {
   it("renders a standalone Access widget with the Tables tab saved", async () => {
     window.localStorage.setItem("arrakis.databaseTab", "tables");
     render(<DatabasePanel embeddedWidgetId="database.controls" />);
-    fireEvent.click(screen.getByRole("button", { name: "SSH Tunnel Access" }));
     expect(await screen.findByDisplayValue(/ssh -N -o ExitOnForwardFailure=yes/)).toBeVisible();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });

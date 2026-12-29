@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/display";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { marketBotItemsApi, type MarketBotItemRow, type MarketCatalogPickItem } from "../../api/marketBotItems";
@@ -5,7 +6,7 @@ import { GamePicture } from "../../components/common/GamePicture";
 import { NamedInput, dismissModal, modalFocus } from "../../components/common/accessibility";
 import { PRICE_MAX, isRemoved, rowKey, valuesOf, type BotItemEdits, type ItemValues } from "./botItemDrafts";
 import { exchangeDisplayLabel } from "./display";
-import { errorText, formatCount, gradeLabel } from "./format";
+import { formatCount, gradeLabel } from "./format";
 
 function MarketDialog({ title, onClose, actions, children }: { title: string; onClose: () => void; actions: ReactNode; children: ReactNode }) {
   return <div onKeyDown={(event) => dismissModal(event, onClose)} ref={modalFocus} className="modal-overlay" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
@@ -91,7 +92,7 @@ export function ItemPickerDialog({ onClose, onPick, taken, title = "Add Bot Item
       </select>}
     </div>
     {error && <p className="action-help-note error-text">{error}</p>}
-    {loading && !rows.length ? <p className="muted">Loading…</p> : <ul key={shownQuery} className="market-picker">
+    {loading && !rows.length ? <p className="muted loading-dots" role="status">Loading</p> : <ul key={shownQuery} className="market-picker">
       {rows.length === 0 && <li className="muted">No matching items.</li>}
       {groups ? groups.map(({ name, label, items }) => {
         const open = openCategory === name;
@@ -126,7 +127,7 @@ export function AdjustPricesDialog({ rows, edits, onClose, onApply }: {
   const priceOf = (row: MarketBotItemRow) => changedPrice(valuesOf(row, edits).price, change, value);
   return <MarketDialog title="Adjust Plan Prices" onClose={onClose} actions={<>
     <button type="button" onClick={onClose}>Cancel</button>
-    <button type="button" className="primary" disabled={!valid} onClick={() => onApply(priceOf)}>Apply to Selection</button>
+    <button type="button" className="primary" disabled={!valid} onClick={() => onApply(priceOf)}>{`Apply to ${formatCount(rows.length)} Item${rows.length === 1 ? "" : "s"}`}</button>
   </>}>
     <div className="market-dialog-fields">
       <label>Change

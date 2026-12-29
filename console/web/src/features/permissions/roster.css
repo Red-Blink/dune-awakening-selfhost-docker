@@ -1,0 +1,10 @@
+/* People with access to a base or vehicle. */
+.sp-access { display: grid; gap: 12px; min-width: 0; } .sp-access p { margin: 0; }
+.sp-access-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--sp-rule); }
+.sp-access-tools { display: flex; align-items: center; gap: 10px; flex: none; } .sp-access-tools .sp-btn.sm { gap: 8px; }
+.sp-access-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sp-access-add { display: flex; gap: 10px; padding-top: 2px; } .sp-access-add input { flex: 1; min-width: 0; } .sp-access-add .sp-btn { flex: none; min-height: 42px; }
+.sp-access-found { display: flex; flex-wrap: wrap; gap: 8px; }
+.sp-access-save { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--sp-line-strong); border-radius: 14px; background: var(--sp-z4); } .sp-access-save p { flex: 1; min-width: 0; color: var(--text-subtle); font-size: 12.5px; }
+.sp-access-server { display: grid; justify-items: start; gap: 10px; padding-bottom: 12px; }
+@media (max-width: 760px) { .sp-access-save { flex-wrap: wrap; } .sp-access-save p { flex-basis: 100%; } }

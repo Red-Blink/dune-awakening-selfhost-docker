@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { MapsPanel } from "./MapsPanel";
+import { openWorld } from "./mapsTestHelpers";
 import { cachedInstanceNames, invalidateInstanceNames, resolveInstanceNames } from "./instanceNames";
 
 // The first full MapsPanel mount in the suite. It exists because the bug it
@@ -84,12 +85,9 @@ function stubMapsApi() {
   return api;
 }
 
-// The Maps page remembers its tab and open groups per viewer; every test
-// starts on the Overview tab with all map groups open.
+// Unsaved run modes survive leaving the page; every test starts without any.
 function resetMapsPageStorage() {
-  localStorage.removeItem("arrakis.mapsTab");
   sessionStorage.removeItem("arrakis.mapsModeDrafts");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
 }
 
 function renderMapsPanel() {
@@ -113,10 +111,11 @@ function renderMapsPanel() {
 function sietchRow(partitionId: string) {
   const meta = [...document.querySelectorAll(".sietch-child-meta")]
     .find((node) => node.textContent?.startsWith(`Partition ${partitionId} /`));
-  return meta?.closest("tr") as HTMLElement;
+  return meta?.closest("[data-map-row]") as HTMLElement;
 }
 
 async function openSietch(partitionId: string) {
+  await openWorld("Hagga Basin", "Sietches");
   const row = await waitFor(() => {
     const found = sietchRow(partitionId);
     expect(found).toBeTruthy();
@@ -141,11 +140,8 @@ describe("MapsPanel sietch drafts", () => {
     const api = stubMapsApi();
     const props = renderMapsPanel();
     props.confirmAction.mockResolvedValue(false);
+    await openWorld("Hagga Basin", "Sietches");
     await waitFor(() => expect(sietchRow("31")).toBeTruthy());
-    const row = [...document.querySelectorAll("tr")].find((node) =>
-      node.querySelector("td.actions-column") && !node.querySelector(".sietch-child-meta"));
-    expect(row).toBeTruthy();
-    fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Active Sietches"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(expect.stringContaining("Director and primary Sietch will restart")));

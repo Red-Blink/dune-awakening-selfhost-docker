@@ -584,3 +584,35 @@ export const exchangeHistoryInternals = Object.freeze({
   retentionDays,
   resetMigrationState: (db) => migrationState.delete(db)
 });
+
+const TREND_DAYS = 30;
+const TREND_ITEMS = 2000;
+
+// The average price per day of every item sold in the last 30 days, for the
+// small trend lines on the Market Board. An item sold in several grades follows
+// its most traded one, because grades differ too much in price to be mixed.
+export async function exchangePriceTrends(db, { botOwnerIds = [], blacklist = [] } = {}) {
+  const capability = await ensureExchangeHistory(db);
+  if (!capability.supported) return { capabilities: { exchangeHistory: false }, reason: capability.reason, days: TREND_DAYS, trends: {} };
+  const filters = historyWhere(parseHistoryFilters({ hours: TREND_DAYS * 24, botOwnerIds, blacklist }));
+  const { rows } = await db.query(`
+    with sales as (
+      select h.template_id, coalesce(h.quality_level, 0) as quality,
+             least(${TREND_DAYS - 1}, floor(extract(epoch from current_timestamp - h.captured_at) / 86400))::int as age,
+             h.stack_size::numeric as units, h.unit_price::numeric as price
+      ${filters.from} ${filters.whereSql} and h.template_id is not null and h.unit_price is not null
+    ), graded as (
+      select template_id, quality, count(*) as events,
+             row_number() over (partition by template_id order by count(*) desc, quality) as place
+      from sales group by template_id, quality
+    ), chosen as (
+      select template_id, quality from graded where place = 1 order by events desc, template_id limit ${TREND_ITEMS}
+    )
+    select s.template_id, s.age, round(sum(s.units * s.price) / sum(s.units))::float8 as price
+    from sales s join chosen c using (template_id, quality)
+    group by s.template_id, s.age
+    order by s.template_id, s.age desc`, filters.params);
+  const trends = {};
+  for (const row of rows) (trends[row.template_id] ??= []).push([TREND_DAYS - 1 - row.age, row.price]);
+  return { capabilities: { exchangeHistory: true }, days: TREND_DAYS, trends };
+}

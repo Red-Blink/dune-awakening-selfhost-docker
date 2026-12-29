@@ -27,7 +27,7 @@ export function useServerHostname() {
 }
 export function ServerHostnameSetting({ hostname, disabled }: { hostname: ReturnType<typeof useServerHostname>; disabled: boolean }) {
   return <div className="server-hostname-field">
-    <span className="server-hostname-label"><label htmlFor="server-hostname">Server Hostname</label><InfoTooltip id="server-hostname-help" label="About Server Hostname">Optional Datacenter ID for server-browser ping. Use a hostname pointing to your public IP, without https:// or a port, or keep your existing ID. Falls back to SERVER_PROVIDER when unset. Saving the hostname alone does not restart services; apply it at your next Battlegroup restart. Funcom controls whether ping appears.</InfoTooltip></span>
+    <span className="server-hostname-label"><label htmlFor="server-hostname">Server Hostname</label><InfoTooltip id="server-hostname-help" label="About Server Hostname" portal>Optional Datacenter ID for server-browser ping. Use a hostname pointing to your public IP, without https:// or a port, or keep your existing ID. Falls back to SERVER_PROVIDER when unset. Saving the hostname alone does not restart services; apply it at your next Battlegroup restart. Funcom controls whether ping appears.</InfoTooltip></span>
     <input id="server-hostname" value={hostname.value} placeholder="game.example.com" disabled={disabled || !hostname.ready} onChange={event => hostname.setValue(event.target.value)} />
     {hostname.error && <span role="alert">{hostname.error} <button onClick={() => void hostname.load()}>Retry</button></span>}
     {hostname.ready && !hostname.valid && <span role="alert">Use only letters, numbers, dots, and hyphens.</span>}

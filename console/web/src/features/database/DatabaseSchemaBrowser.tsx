@@ -167,7 +167,7 @@ export function DatabaseSchemaBrowser({ schema, tables, onCreateQuery }: Databas
               <span>Default</span>
               <span />
             </div>
-            {loadingTable === tableName && <div className="database-schema-message">Loading columns...</div>}
+            {loadingTable === tableName && <div className="database-schema-message loading-dots" role="status">Loading Columns</div>}
             {error && <div className="database-schema-message danger-note">{error}</div>}
             {!error && loadingTable !== tableName && columns.length === 0 && <div className="database-schema-message">No columns found.</div>}
             {columns.map((column) => {
@@ -201,13 +201,13 @@ export function DatabaseSchemaBrowser({ schema, tables, onCreateQuery }: Databas
           <option value="function">Functions</option>
           <option value="procedure">Procedures</option>
         </select></label>
-        <button disabled={routinesLoading} onClick={() => void loadRoutines()}><RefreshCw size={16} />{routinesLoading ? "Loading..." : "Refresh"}</button>
+        <button disabled={routinesLoading} onClick={() => void loadRoutines()}><RefreshCw size={16} />{routinesLoading ? <span className="loading-dots">Loading</span> : "Refresh"}</button>
         <span className="muted">{filteredRoutines.length} shown</span>
       </div>
       {routinesError && <div className="database-schema-message danger-note">{routinesError}</div>}
       <div className="database-routine-list">
         <div className="database-routine-header" aria-hidden="true"><span /><span>Routine</span><span>Type</span><span>Returns</span><span /></div>
-        {routinesLoading && routines.length === 0 && <div className="database-schema-message">Loading functions and procedures...</div>}
+        {routinesLoading && routines.length === 0 && <div className="database-schema-message loading-dots" role="status">Loading Functions and Procedures</div>}
         {!routinesLoading && filteredRoutines.length === 0 && <div className="database-schema-message">No matching functions or procedures found.</div>}
         {filteredRoutines.map((routine) => {
           const expanded = expandedRoutine === routine.oid;
@@ -222,7 +222,7 @@ export function DatabaseSchemaBrowser({ schema, tables, onCreateQuery }: Databas
             </div>
             {expanded && <div className="database-routine-definition">
               <div className="database-routine-meta"><span>Language: <strong>{routine.language}</strong></span><span>Owner: <strong>{routine.owner}</strong></span>{routine.description && <span>{routine.description}</span>}</div>
-              {definition ? <pre><code>{definition.definition}</code></pre> : <div className="database-schema-message">Loading definition...</div>}
+              {definition ? <pre><code>{definition.definition}</code></pre> : <div className="database-schema-message loading-dots" role="status">Loading Definition</div>}
             </div>}
           </div>;
         })}

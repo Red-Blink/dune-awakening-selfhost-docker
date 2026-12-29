@@ -1,5 +1,18 @@
 const DEFAULT_GUILD_MEMBER_LIMIT = 32;
 
+// The settings read starts a Python process, too heavy for a page that refreshes
+// itself. Mutations keep reading the live value; this one is for display only.
+export function createGuildMemberLimitReader(read, { ttlMs = 60_000, now = () => Date.now() } = {}) {
+  let cached = null;
+  return () => {
+    if (!cached || cached.expiresAt <= now()) {
+      const value = read().catch(() => null); // unknown limit: the page shows plain counts
+      cached = { value, expiresAt: now() + ttlMs };
+    }
+    return cached.value;
+  };
+}
+
 export function parseEffectiveGuildMemberLimit(stdout) {
   const values = new Map();
   for (const line of String(stdout || "").split(/\r?\n/)) {

@@ -16,6 +16,7 @@ export function SkinStudioLauncher({ onOpen }: { onOpen?: () => void }) {
       <button
         className="community-button language-shortcut skin-studio-shortcut"
         type="button"
+        data-launch="skin"
         title="Skin & Layout Studio"
         aria-label="Skin & Layout Studio"
         aria-haspopup="dialog"

@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/display";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
@@ -5,24 +6,7 @@ import {
   type VehiclePermissionCandidate,
   type VehiclePermissionRank
 } from "../../api/vehicles";
-import {
-  ASSOCIATE_RANK,
-  CO_OWNER_RANK,
-  EntryName,
-  OWNER_RANK,
-  OwnerHeroCard,
-  RANK_OPTIONS,
-  RANK_LABELS,
-  RankSegments,
-  type DraftEntry,
-  type SystemCustodian,
-  demoteOtherOwners,
-  errorText,
-  formatShareBreakdown,
-  sameRoster,
-  sortDraft,
-  toDraft
-} from "../permissions/rosterEditor";
+import { ASSOCIATE_RANK, OWNER_RANK, RosterEditor, type DraftEntry, type SystemCustodian, demoteOtherOwners, sameRoster, toDraft } from "../permissions/rosterEditor";
 
 const VEHICLE_DELETE_PENDING_MESSAGE = "This vehicle has a pending delete queued and cannot be modified. Cancel the delete first.";
 
@@ -48,7 +32,6 @@ export function VehiclePermissionsTab({ vehicleId, vehicleName, onSaved, confirm
   const [candidates, setCandidates] = useState<VehiclePermissionCandidate[]>([]);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
-  const [addRank, setAddRank] = useState<VehiclePermissionRank>(ASSOCIATE_RANK);
   const [systemCustodian, setSystemCustodian] = useState<SystemCustodian>({ available: false });
   // The server's explanation when the vehicle has no permission_actor row,
   // empty otherwise. A string rather than a boolean so the banner and every
@@ -117,13 +100,8 @@ export function VehiclePermissionsTab({ vehicleId, vehicleName, onSaved, confirm
   function addCandidate(candidate: VehiclePermissionCandidate) {
     setDraft((current) => {
       if (current.some((entry) => entry.playerId === candidate.playerId)) return current;
-      // No label: the rank is one this editor picked, so RANK_LABELS covers it.
-      const next = [...current, { playerId: candidate.playerId, name: candidate.name, rank: addRank, canonical: true, label: "" }];
-      // Adding straight to Owner has to demote (or remove) the incumbent for
-      // the same reason changeRank does.
-      return addRank === OWNER_RANK
-        ? demoteOtherOwners(next, candidate.playerId, systemCustodian.available ? systemCustodian.playerId : undefined)
-        : next;
+      const next = [...current, { playerId: candidate.playerId, name: candidate.name, rank: ASSOCIATE_RANK, canonical: true, label: "" }];
+      return next;
     });
     // Adding completes the search interaction. Reset it instead of leaving a
     // stale query and result list sitting beneath the newly-added roster row.
@@ -146,12 +124,6 @@ export function VehiclePermissionsTab({ vehicleId, vehicleName, onSaved, confirm
     } finally {
       setSearching(false);
     }
-  }
-
-  function clearCandidateSearch() {
-    setCandidateQuery("");
-    setCandidates([]);
-    setSearched(false);
   }
 
   async function save() {
@@ -207,165 +179,46 @@ export function VehiclePermissionsTab({ vehicleId, vehicleName, onSaved, confirm
   }
 
   if (loading) {
-    return <p className="muted" role="status">Loading permissions…</p>;
+    return <p className="muted loading-dots" role="status">Loading Permissions</p>;
   }
   if (loadError) {
-    return <p className="vehicles-permissions-error" role="alert">
-      {loadError} <button onClick={() => void load()}>Retry</button>
+    return <p className="sp-note bad" role="alert">
+      {loadError} <button className="sp-btn sm" onClick={() => void load()}>Retry</button>
     </p>;
   }
 
-  const alreadyOnRoster = new Set(draft.map((entry) => entry.playerId));
-  // The roster holds every entry except the one the Owner card is showing --
-  // keyed on that entry's id, not on "rank is not Owner". A vehicle whose rows
-  // the game wrote directly can carry a second rank-1 row (permission_set_
-  // player_rank is a plain upsert), and filtering by rank would drop it from
-  // the screen while leaving it in the draft that Save submits. Keeping it as
-  // a row makes it visible, removable, and fixable: its "Own" segment demotes
-  // the incumbent.
-  const nonOwners = sortDraft(draft.filter((entry) => entry.playerId !== owner?.playerId));
-  const coOwnerCount = nonOwners.filter((entry) => entry.rank === CO_OWNER_RANK).length;
-  const associateCount = nonOwners.filter((entry) => entry.rank === ASSOCIATE_RANK).length;
-  // Anything the game stored outside 1-3, plus any duplicate Owner row. Counted
-  // separately rather than folded into the associate tally, which would state
-  // something false about a rank nobody chose.
-  const otherRankCount = nonOwners.length - coOwnerCount - associateCount;
-  const shareBreakdown = formatShareBreakdown(coOwnerCount, associateCount, otherRankCount);
-  const ownerIsCustodian = Boolean(systemCustodian.available && owner && owner.playerId === systemCustodian.playerId);
   // Unclaimed and delete-pending are two distinct reasons the roster can be
-  // locked; merged into one gate for every disabled/tooltip check below so
-  // neither has to be checked twice, while the banner still shows whichever
-  // reason actually applies.
+  // locked, merged into the one message every disabled control explains.
   const locked = unclaimed || (deletePending ? VEHICLE_DELETE_PENDING_MESSAGE : "");
 
-  return (
-    <div className="vehicles-permissions" onClick={(event) => event.stopPropagation()}>
-      <div className="vehicles-permissions-content">
-        <div className="vehicles-permissions-intro">
-          <p className="action-help-note">
-            Exactly one Owner. Promoting a player demotes the current Owner to Co-Owner. Changes apply to the running map immediately. Transferring to the system custodian parks ownership on a reserved identity and keeps the roster intact.
-          </p>
-          <OwnerHeroCard
-            owner={owner}
-            isCustodian={ownerIsCustodian}
-            systemCustodian={systemCustodian}
-            saving={saving}
-            dirty={dirty}
-            unclaimed={locked}
-            onTransfer={() => void transferToSystemCustodian()}
-            classPrefix="vehicles"
-            subject="vehicle"
-          />
-        </div>
-
-        <div className="vehicles-permissions-toolbar">
-          <div className="vehicles-permissions-add">
-            <div className="action-row vehicles-permissions-search-row">
-              <input
-                value={candidateQuery}
-                placeholder="Search a player to add"
-                disabled={saving}
-                onChange={(event) => setCandidateQuery(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter") void submitCandidateSearch(); }}
-              />
-              <button disabled={searching || saving} onClick={() => void submitCandidateSearch()}>Search</button>
-              <button disabled={!candidateQuery && !searched} onClick={clearCandidateSearch}>Clear</button>
-              <label className="compact-select">
-                Add as
-                <select value={String(addRank)} disabled={saving} onChange={(event) => setAddRank(Number(event.target.value) as VehiclePermissionRank)}>
-                  {RANK_OPTIONS.map((rank) => <option key={rank} value={rank}>{RANK_LABELS[rank]}</option>)}
-                </select>
-              </label>
-            </div>
-            {searched && !candidates.length && <p className="muted">No players matched that search.</p>}
-            {candidates.length > 0 && <ul className="vehicles-permissions-candidates">
-              {candidates.map((candidate) => (
-                <li key={candidate.playerId}>
-                  <span>{candidate.name}</span>
-                  <button
-                    className="icon-toggle-button"
-                    disabled={alreadyOnRoster.has(candidate.playerId) || saving || Boolean(locked)}
-                    title={locked || (alreadyOnRoster.has(candidate.playerId) ? "Already shared with this vehicle" : `Add ${candidate.name} as ${RANK_LABELS[addRank]}`)}
-                    aria-label={`Add ${candidate.name}`}
-                    onClick={() => addCandidate(candidate)}
-                  ><Plus size={15} /></button>
-                </li>
-              ))}
-            </ul>}
-          </div>
-
-          <div className="vehicles-permissions-actions">
-            <span className="muted">{dirty ? "Unsaved changes" : ""}</span>
-            <button disabled={!dirty || saving} onClick={() => setDraft(saved)}>Revert</button>
-            <button
-              className="update-action"
-              disabled={!dirty || !owner || saving || Boolean(locked)}
-              title={locked || `Save permissions for ${vehicleName}`}
-              onClick={() => void save()}
-            >{saving ? "Saving…" : "Save changes"}</button>
-          </div>
-        </div>
-
-        {/* Do not reserve an empty message area. Warnings and results appear
-            only when they have useful information, matching the compact action
-            layouts elsewhere in the console. */}
-        {(dirty || !owner || locked || status) && <div className="vehicles-permissions-banner-slot">
-          {dirty && <p className="confirm-modal-warning vehicles-permissions-warning" role="status">
-            Saving writes to the live database and notifies the running map server. An online player may need to reopen the vehicle's interaction panel to see the change.
-          </p>}
-          {locked && <p className="vehicles-permissions-error" role="alert">{locked}</p>}
-          {/* Suppressed while locked: it has no Owner either, but "set one
-              before saving" describes an action that cannot be completed
-              there and would bury the reason that can. */}
-          {!owner && !locked && <p className="vehicles-permissions-error" role="alert">
-            This vehicle has no Owner. Set one before saving.
-          </p>}
-          {status && <p
-            className={`inline-task-result${statusKind ? ` result-${statusKind}` : ""}`}
-            role={statusKind === "fail" ? "alert" : "status"}
-            onAnimationEnd={() => {
-              if (statusKind !== "ok") return;
-              setStatus("");
-              setStatusKind("");
-            }}
-          >
-            <strong>{status}</strong>
-          </p>}
-        </div>}
-
-        <div className="vehicles-permissions-section-head">
-          <span className="vehicles-permissions-section-title">Shared with · {nonOwners.length}</span>
-          {shareBreakdown && <span className="vehicles-permissions-section-meta">{shareBreakdown}</span>}
-        </div>
-
-        <div className="vehicles-permissions-roster">
-          {nonOwners.map((entry) => (
-            <div className="vehicles-permissions-row" key={entry.playerId}>
-              <EntryName
-                entry={entry}
-                className="vehicles-permissions-name"
-                isSystemCustodian={systemCustodian.available && entry.playerId === systemCustodian.playerId}
-              />
-              <RankSegments
-                entry={entry}
-                scopeId={vehicleId}
-                disabled={saving || Boolean(locked)}
-                onChange={(rank) => changeRank(entry.playerId, rank)}
-                groupClassName="vehicles-rank-segments"
-                segmentClassName="vehicles-rank-segment"
-              />
-              <button
-                className="icon-toggle-button vehicles-permissions-remove"
-                disabled={saving || Boolean(locked)}
-                title={locked || `Remove ${entry.name || entry.playerId}`}
-                aria-label={`Remove ${entry.name || entry.playerId}`}
-                onClick={() => removeEntry(entry.playerId)}
-              ><Trash2 size={15} /></button>
-            </div>
-          ))}
-          {!nonOwners.length && <p className="muted">This vehicle is not shared with anyone else.</p>}
-        </div>
-      </div>
-    </div>
-  );
+  return <RosterEditor
+    subject="vehicle"
+    draft={draft}
+    dirty={dirty}
+    saving={saving}
+    locked={locked}
+    saveTitle={`Save permissions for ${vehicleName}`}
+    status={status && <p
+      className={`inline-task-result${statusKind ? ` result-${statusKind}` : ""}`}
+      role={statusKind === "fail" ? "alert" : "status"}
+      onAnimationEnd={() => {
+        if (statusKind !== "ok") return;
+        setStatus("");
+        setStatusKind("");
+      }}
+    ><strong>{status}</strong></p>}
+    systemCustodian={systemCustodian}
+    query={candidateQuery}
+    searching={searching}
+    searched={searched}
+    candidates={candidates}
+    onQuery={(value) => { setCandidateQuery(value); if (!value) { setCandidates([]); setSearched(false); } }}
+    onSearch={() => void submitCandidateSearch()}
+    onAdd={addCandidate}
+    onRank={changeRank}
+    onRemove={removeEntry}
+    onRevert={() => setDraft(saved)}
+    onSave={() => void save()}
+    onTransfer={() => void transferToSystemCustodian()}
+  />;
 }

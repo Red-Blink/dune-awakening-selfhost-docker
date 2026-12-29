@@ -1,10 +1,12 @@
+import { errorText } from "../../lib/display";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { vehiclesApi, type VehicleRow, type VehicleStatusFilter } from "../../api/vehicles";
-import { SegmentedControl, type SegmentOption } from "../../components/common/SegmentedControl";
+import { vehiclesApi, type VehicleRow, type VehicleServiceCounts, type VehicleStatusFilter } from "../../api/vehicles";
 import type { SortDirection } from "../../components/common/DataTable";
 import { usePendingVehicleDeletes } from "../../lib/usePendingRefills";
-import { VehicleTable } from "./VehicleTable";
-import { NamedInput } from "../../components/common/accessibility";
+import { ArrowUpDown, RefreshCw } from "lucide-react";
+import { Actions, Empty, MenuButton, PageHead, RunButton, SearchExpand, Segments, Skeleton } from "../../spatial";
+import { VehicleGarage } from "./VehicleGarage";
+import "./spatial.css";
 type VehiclesPanelProps = {
   onError: (text: string) => void;
   // The permissions transfer-to-custodian confirmation reuses App.tsx's
@@ -18,14 +20,30 @@ type VehiclesPanelProps = {
 const VEHICLES_AUTO_REFRESH_MS = 15 * 60_000; // 15 minutes — listVehicles is expensive
 const VEHICLES_PAGE_SIZES = [25, 50, 100, 200] as const;
 const VEHICLES_DEFAULT_PAGE_SIZE = 50;
-const VEHICLES_DEFAULT_STATUS: VehicleStatusFilter = "owned";
-// Short labels; the full rule is the spoken name.
-const VEHICLES_STATUS_OPTIONS: ReadonlyArray<SegmentOption<VehicleStatusFilter>> = [
-  { value: "owned", label: "Owned", ariaLabel: "Owned: has an owner or is in transit, and is not stored for recovery or in vehicle backup" },
-  { value: "recovery", label: "Stored for Recovery" },
-  { value: "backup", label: "Vehicle Backup" },
-  { value: "unowned", label: "Unowned", ariaLabel: "Unowned: no owner and is not in transit, stored for recovery or in vehicle backup" },
-  { value: "all", label: "All", ariaLabel: "All vehicles" }
+const VEHICLES_DEFAULT_STATUS: VehicleStatusFilter = "all";
+const VEHICLES_DEFAULT_SORT = "service";
+// The pills; the lifecycle buckets behind them are under More.
+const VEHICLES_PILLS = [
+  { id: "all", label: "All" },
+  { id: "low_fuel", label: "Low Fuel" },
+  { id: "worn", label: "Worn" },
+  { id: "stored", label: "Stored" }
+] as const;
+const VEHICLES_MORE_FILTERS: { id: VehicleStatusFilter; label: string; note: string }[] = [
+  { id: "owned", label: "Owned", note: "Has an owner or is in transit, and is not stored" },
+  { id: "unowned", label: "Unowned", note: "No owner, not in transit and not stored" },
+  { id: "recovery", label: "Stored for Recovery", note: "The owner can recover it in the game" },
+  { id: "backup", label: "Vehicle Backup", note: "Put away with the vehicle backup tool" }
+];
+
+// The columns the list endpoint can sort by.
+const VEHICLES_SORTS = [
+  { column: "service", label: "Needs Service First" },
+  { column: "name", label: "Name" },
+  { column: "owner", label: "Owner" },
+  { column: "type", label: "Type" },
+  { column: "condition_percent", label: "Condition" },
+  { column: "fuel_percent", label: "Fuel" }
 ];
 
 type VehiclesViewParams = { q: string; status: VehicleStatusFilter; page: number; pageSize: number; sortColumn: string; sortDirection: SortDirection };
@@ -34,6 +52,7 @@ type VehiclesCache = VehiclesViewParams & {
   rows: VehicleRow[];
   totalCount: number;
   totalVehicles: number;
+  counts: VehicleServiceCounts | null;
   supported: boolean;
   canEditPermissions: boolean;
   canDeleteVehicle: boolean;
@@ -79,21 +98,18 @@ const STORED_REASON_LABELS: Record<string, string> = {
   RecoveredFromLostState: "Recovered from a lost state"
 };
 
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export function VehiclesPanel({ onError, confirmAction, focusRequest }: VehiclesPanelProps) {
   const [q, setQ] = useState(() => vehiclesCache?.q ?? "");
   const [submittedQ, setSubmittedQ] = useState(() => vehiclesCache?.q ?? "");
   const [status, setStatus] = useState<VehicleStatusFilter>(() => vehiclesCache?.status ?? VEHICLES_DEFAULT_STATUS);
   const [page, setPage] = useState(() => vehiclesCache?.page ?? 0);
   const [pageSize, setPageSize] = useState<number>(() => vehiclesCache?.pageSize ?? VEHICLES_DEFAULT_PAGE_SIZE);
-  const [sortColumn, setSortColumn] = useState(() => vehiclesCache?.sortColumn ?? "name");
+  const [sortColumn, setSortColumn] = useState(() => vehiclesCache?.sortColumn ?? VEHICLES_DEFAULT_SORT);
   const [sortDirection, setSortDirection] = useState<SortDirection>(() => vehiclesCache?.sortDirection ?? "asc");
   const [rows, setRows] = useState<VehicleRow[]>(() => vehiclesCache?.rows ?? []);
   const [totalCount, setTotalCount] = useState(() => vehiclesCache?.totalCount ?? 0);
   const [totalVehicles, setTotalVehicles] = useState(() => vehiclesCache?.totalVehicles ?? 0);
+  const [counts, setCounts] = useState<VehicleServiceCounts | null>(() => vehiclesCache?.counts ?? null);
   const [supported, setSupported] = useState(() => vehiclesCache?.supported ?? true);
   const [canEditPermissions, setCanEditPermissions] = useState(() => vehiclesCache?.canEditPermissions ?? false);
   const [canDeleteVehicle, setCanDeleteVehicle] = useState(() => vehiclesCache?.canDeleteVehicle ?? false);
@@ -151,14 +167,10 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
     setPage(0);
   }
 
-  function handleSort(column: string) {
+  function changeSort(column: string, direction: SortDirection) {
     setPage(0);
-    if (column === sortColumn) {
-      setSortDirection((current) => current === "asc" ? "desc" : "asc");
-      return;
-    }
     setSortColumn(column);
-    setSortDirection("asc");
+    setSortDirection(direction);
   }
 
   function changePageSize(nextSize: number) {
@@ -186,6 +198,8 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
       }
       setTotalCount(result.totalCount || 0);
       setTotalVehicles(result.totalVehicles || 0);
+      // Absent while a lifecycle filter narrows the list: the last counts stay.
+      if (result.serviceCounts) setCounts(result.serviceCounts);
       setSupported(nextSupported);
       setCanEditPermissions(nextCanEditPermissions);
       setCanDeleteVehicle(nextCanDeleteVehicle);
@@ -198,6 +212,7 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
         rows: nextRows,
         totalCount: result.totalCount || 0,
         totalVehicles: result.totalVehicles || 0,
+        counts: result.serviceCounts || vehiclesCache?.counts || null,
         supported: nextSupported,
         canEditPermissions: nextCanEditPermissions,
         canDeleteVehicle: nextCanDeleteVehicle,
@@ -224,6 +239,7 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
       setRows(cacheHit.rows);
       setTotalCount(cacheHit.totalCount);
       setTotalVehicles(cacheHit.totalVehicles);
+      if (cacheHit.counts) setCounts(cacheHit.counts);
       setSupported(cacheHit.supported);
       setCanEditPermissions(cacheHit.canEditPermissions);
       setCanDeleteVehicle(cacheHit.canDeleteVehicle);
@@ -354,11 +370,6 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
   async function handleCancelQueuedDelete(vehicle: VehicleRow) {
     const id = String(vehicle.id);
     const label = vehicle.name || `vehicle ${id}`;
-    const confirmed = await confirmAction(`Cancel the queued delete for "${label}"?`, {
-      title: "Cancel Queued Delete",
-      confirmLabel: "Cancel Delete"
-    });
-    if (!confirmed) return;
     onError("");
     setCancelingDeleteId(id);
     try {
@@ -376,16 +387,17 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
     }
   }
 
-  if (loading && !rows.length) {
-    return (
-      <section className="panel">
-        <div className="loading-panel">
-          <span className="spinner" aria-hidden="true" />
-          <strong className="loading-dots">Loading Vehicles</strong>
-        </div>
-      </section>
-    );
-  }
+  const refresh = () => load({ q: submittedQ, status, page, pageSize, sortColumn, sortDirection });
+  const head = <PageHead title="Vehicles" intro="Every vehicle on the server. The ones that need fuel or repair come first.">
+    <Actions primary={<RunButton className="sp-btn primary" run={refresh} busyLabel="Refreshing…" doneLabel="Refreshed"><RefreshCw size={16} aria-hidden="true" />Refresh Vehicles</RunButton>} more={supported ? [
+      { heading: "Show Only" },
+      ...VEHICLES_MORE_FILTERS.map(({ id, label, note }) => ({ label, note, checked: status === id, run: () => changeStatus(status === id ? VEHICLES_DEFAULT_STATUS : id) })),
+      "-",
+      { heading: "Vehicles per Page" },
+      ...VEHICLES_PAGE_SIZES.map((size) => ({ label: String(size), checked: size === pageSize, run: () => changePageSize(size) }))
+    ] : undefined} />
+  </PageHead>;
+  if (loading && !rows.length) return <>{head}<Skeleton kinds={["cards"]} label="Loading Vehicles" /></>;
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const rangeStart = totalCount === 0 ? 0 : page * pageSize + 1;
@@ -393,86 +405,68 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
   const hasPreviousPage = page > 0;
   const hasNextPage = page + 1 < totalPages;
   const queuedDeleteVehicleIds = new Set((pendingVehicleDeletes?.pending || []).map((entry) => String(entry.vehicleId)));
+  const sortLabel = VEHICLES_SORTS.find((sort) => sort.column === sortColumn)?.label || sortColumn;
+  const notice = deleteStatus && <p
+    className={`inline-task-result${deleteStatusKind ? ` result-${deleteStatusKind}` : ""}`}
+    role={deleteStatusKind === "fail" ? "alert" : "status"}
+    onAnimationEnd={() => { if (deleteStatusKind === "ok") { setDeleteStatus(""); setDeleteStatusKind(""); } }}
+  ><strong>{deleteStatus}</strong></p>;
 
-  return (
-    <section className="panel">
-      <div className="panel-title">
-        <h2>Vehicles</h2>
-        <div className="action-row">
-          <button onClick={() => void load({ q: submittedQ, status, page, pageSize, sortColumn, sortDirection })}>Refresh</button>
-        </div>
+  if (!supported) return <>{head}<div className="sp-card"><Empty title={reason || "Vehicles are unsupported by the detected database schema."} /></div></>;
+
+  return <>
+    {head}
+    <div className="sp-flex between">
+      <Segments label="Filter Vehicles" value={status} onChange={changeStatus} items={[
+        ...VEHICLES_PILLS.map(({ id, label }) => ({ id: id as VehicleStatusFilter, label, count: counts ? counts[id] : id === "all" ? totalVehicles : undefined })),
+        ...VEHICLES_MORE_FILTERS.filter((item) => item.id === status).map(({ id, label }) => ({ id, label, count: totalCount }))
+      ]} />
+      <div className="sp-flex">
+        <SearchExpand label="Search Vehicles or Owners" width={280} value={q}
+          onChange={(value) => { setQ(value); if (!value) setSubmittedQ(""); }}
+          onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }} />
+        {q !== submittedQ && <button type="button" className="sp-btn" onClick={submitSearch}>Search</button>}
+        <MenuButton icon={ArrowUpDown} text={sortLabel} label="Sort Vehicles" items={[
+          ...VEHICLES_SORTS.map(({ column, label }) => ({ label, checked: column === sortColumn, run: () => changeSort(column, column === sortColumn ? sortDirection : "asc") })),
+          "-",
+          { label: "Reverse Order", checked: sortDirection === "desc", run: () => changeSort(sortColumn, sortDirection === "desc" ? "asc" : "desc") }
+        ]} />
       </div>
-      {supported && <SegmentedControl
-        name="vehicles-status-filter"
-        ariaLabel="Vehicles shown"
-        value={status}
-        options={VEHICLES_STATUS_OPTIONS}
-        onChange={changeStatus}
-        groupClassName="segmented-control vehicles-status-segments"
-      />}
-      {supported
-        ? <p className="action-help-note">Total Vehicles: {status === "all" && !submittedQ ? totalVehicles.toLocaleString() : `${totalCount.toLocaleString()} of ${totalVehicles.toLocaleString()}`}</p>
-        : <p className="action-help-note">{reason || "Vehicles are unsupported by the detected database schema."}</p>}
-      {deleteStatus && <p
-        className={`inline-task-result${deleteStatusKind ? ` result-${deleteStatusKind}` : ""}`}
-        role={deleteStatusKind === "fail" ? "alert" : "status"}
-        onAnimationEnd={() => { if (deleteStatusKind === "ok") { setDeleteStatus(""); setDeleteStatusKind(""); } }}
-      ><strong>{deleteStatus}</strong></p>}
-      {supported && <>
-        <div className="action-row vehicles-search-row">
-          <NamedInput
-            value={q}
-            onChange={(event) => setQ(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}
-            placeholder="Search name, type, owner, or map"
-          />
-          <button onClick={submitSearch}>Search</button>
-          <button onClick={handleClearSearch} disabled={!q && !submittedQ}>Clear</button>
-        </div>
-        <VehicleTable
-          rows={rows}
-          sortColumn={sortColumn}
-          sortDirection={sortDirection}
-          onSort={handleSort}
-          emptyMessage={status === "all" && !submittedQ ? "No vehicles have been found yet." : "No vehicles match this filter."}
-          canEditPermissions={canEditPermissions}
-          focusVehicleId={focusRequest?.vehicleId}
-          focusNonce={focusRequest?.nonce}
-          confirmAction={confirmAction}
-          // Owner and Shared With are rendered from the list response, so a
-          // saved roster has to refetch or the row above keeps showing the
-          // pre-edit names.
-          onPermissionsSaved={() => {
-            vehiclesCache = null;
-            void load({ q: submittedQ, status, page, pageSize, sortColumn, sortDirection }, { silent: true });
-          }}
-          canDeleteVehicle={canDeleteVehicle}
-          storageSupported={storageSupported}
-          canDeleteStoredVehicle={canDeleteStoredVehicle}
-          onError={onError}
-          queuedDeleteVehicleIds={queuedDeleteVehicleIds}
-          deletingId={deletingId}
-          cancelingDeleteId={cancelingDeleteId}
-          onDeleteVehicle={(vehicle) => void handleDeleteVehicle(vehicle)}
-          onCancelQueuedDelete={(vehicle) => void handleCancelQueuedDelete(vehicle)}
-        />
-        <div className="panel-title vehicles-pagination-footer">
-          <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount} vehicles.</p>
-          <div className="database-pagination-controls">
-            <label className="compact-select">
-              Rows
-              <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
-                {VEHICLES_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-              </select>
-            </label>
-            <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
-            <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
-            <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
-            <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
-            <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
-          </div>
-        </div>
-      </>}
-    </section>
-  );
+    </div>
+    {!rows.length && notice}
+    <VehicleGarage
+      rows={rows}
+      empty={status === "all" && !submittedQ ? { title: "No vehicles have been found yet.", text: "Vehicles show up here once players build them." } : { title: "No Matching Vehicles", text: submittedQ ? "Try a name, a type or an owner." : "Nothing here needs attention." }}
+      canEditPermissions={canEditPermissions}
+      focusVehicleId={focusRequest?.vehicleId}
+      focusNonce={focusRequest?.nonce}
+      confirmAction={confirmAction}
+      // Owner and Shared With come from the list response, so a saved roster
+      // has to refetch or the card keeps showing the old names.
+      onPermissionsSaved={() => {
+        vehiclesCache = null;
+        void load({ q: submittedQ, status, page, pageSize, sortColumn, sortDirection }, { silent: true });
+      }}
+      canDeleteVehicle={canDeleteVehicle}
+      storageSupported={storageSupported}
+      canDeleteStoredVehicle={canDeleteStoredVehicle}
+      onError={onError}
+      queuedDeleteVehicleIds={queuedDeleteVehicleIds}
+      deletingId={deletingId}
+      cancelingDeleteId={cancelingDeleteId}
+      notice={notice}
+      onDeleteVehicle={(vehicle) => void handleDeleteVehicle(vehicle)}
+      onCancelQueuedDelete={(vehicle) => void handleCancelQueuedDelete(vehicle)}
+    />
+    {totalPages > 1 && <div className="sp-flex between">
+      <span className="muted sp-small">Showing {rangeStart}-{rangeEnd} of {totalCount} vehicles.</span>
+      <div className="sp-flex">
+        <button type="button" className="sp-btn sm" disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
+        <button type="button" className="sp-btn sm" disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
+        <span className="muted sp-small">Page {page + 1} of {totalPages}</span>
+        <button type="button" className="sp-btn sm" disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
+        <button type="button" className="sp-btn sm" disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
+      </div>
+    </div>}
+  </>;
 }

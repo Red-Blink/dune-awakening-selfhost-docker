@@ -1,0 +1,60 @@
+.sp-activity-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; } .sp-activity-big > strong { color: var(--text-strong); font-size: 30px; font-weight: 680; line-height: 1.1; font-variant-numeric: tabular-nums; } .sp-activity-big > span { color: var(--muted); }
+.sp-activity-day > h3 { padding: 14px 18px 6px; color: var(--muted-warm); }
+.sp-activity-item { position: relative; }
+.sp-activity-item::before { content: ""; position: absolute; inset-inline-start: 107px; top: 0; bottom: 0; border-inline-start: 2px solid var(--border); }
+.sp-activity-day > h3 + .sp-activity-item::before { top: 50%; } .sp-activity-item:last-child::before { bottom: 50%; } .sp-activity-day > h3 + .sp-activity-item:last-child::before { display: none; }
+.sp-activity-row { position: relative; display: grid; grid-template-columns: 58px 36px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 62px; padding: 10px 18px; text-align: start; }
+.sp-expanded-head .sp-activity-row { min-height: 0; padding: 0; }
+.sp-activity-row[data-expand] { cursor: pointer; transition: background .15s; } .sp-activity-row[data-expand]:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); } .sp-activity-row:focus-visible { outline-offset: -2px; }
+.sp-activity-row > time { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sp-activity-row strong { color: var(--text-strong); font-weight: 650; overflow-wrap: anywhere; } .sp-activity-row strong.sp-ok { color: var(--success-text); } .sp-activity-row strong.sp-bad { color: var(--danger-text); }
+.sp-activity-what { color: var(--text-subtle); overflow-wrap: anywhere; } .sp-activity-row small { display: block; color: var(--text-faint); font-size: 12.5px; overflow-wrap: anywhere; }
+.sp-activity-node { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--panel); color: var(--muted-warm); }
+.sp-activity-node.ok { border-color: var(--success); background: color-mix(in srgb, var(--success) 22%, var(--panel)); color: var(--success-text); } .sp-activity-node.warn { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 22%, var(--panel)); color: var(--title); } .sp-activity-node.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 24%, var(--panel)); color: var(--danger-text); }
+.sp-activity-side { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 10px; color: var(--muted); }
+.sp-activity-end { justify-content: flex-end; }
+[aria-busy=true] > .sp-card { opacity: .6; transition: opacity .2s .15s; }
+@media (max-width: 760px) {
+  .sp-activity-row { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; padding-inline: 14px; } .sp-activity-row > time { grid-area: 1 / 2; } .sp-activity-node { grid-area: 1 / 1 / 3 / 2; } .sp-activity-row > div:nth-of-type(1) { grid-area: 2 / 2 / 3 / 4; } .sp-activity-side { grid-area: 1 / 3; }
+  .sp-activity-item::before { inset-inline-start: 31px; }
+}
+.sp-activity .sp-card :is(p, ul), .sp-expanded.server-activity :is(h3, h4, h5, p, dl), .sp-expanded h3.sp-activity-section { margin: 0; }
+.sp-activity .activity-character-filter > label { color: var(--muted-warm); font-size: 12.5px; font-weight: 600; }
+.sp-expanded.server-activity .activity-profiles > div { border-radius: var(--sp-r-s); background: var(--sp-well); }
+.sp-activity-gain { color: var(--success-text); font-weight: 650; }
+.sp-activity-plot { position: relative; --plot-height: clamp(82px, 8vw, 120px); margin-top: 9px; padding-bottom: 34px; } .sp-activity-plot > svg { display: block; width: calc(100% * 23 / 24); height: var(--plot-height); margin: 0 auto; } .sp-activity-plot .area { fill: color-mix(in srgb, var(--accent) 16%, transparent); } .sp-activity-plot .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sp-activity-plot > p { position: absolute; inset: 0 0 34px; display: grid; align-content: center; color: var(--muted); text-align: center; }
+.sp-activity-hours { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); direction: ltr; }
+.sp-shell .sp-activity-hours button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--text-faint); } .sp-activity-hours button::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 34px; border-left: 1px solid var(--sp-line-strong); opacity: 0; } .sp-activity-hours button:is(:hover, :focus-visible)::before { opacity: 1; }
+.sp-shell .sp-activity-hours button[aria-pressed=true] { background: var(--sp-pick); box-shadow: 0 0 0 1px var(--sp-pick-line) inset; }
+.sp-activity-hours i { position: absolute; left: 50%; width: 10px; height: 10px; margin-left: -5px; border: 2px solid var(--panel); border-radius: 50%; background: var(--title); opacity: 0; } .sp-activity-hours button:is(:hover, :focus-visible) i { opacity: 1; }
+/* A label every third hour leaves room for two digits even at phone widths.
+   Align each tick with the centre of the first button in its group of three. */
+.sp-activity-axis { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); direction: ltr; font-size: 11.5px; font-weight: 400; line-height: 1; color: var(--text-faint); text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.sp-activity-axis > span { translate: -33.333% 0; }
+.sp-activity-hours .marks { position: absolute; inset: auto 0 18px; display: flex; justify-content: center; gap: 3px; } .sp-activity-hours .marks > span { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); } .sp-activity-hours .marks > .warn { background: var(--title); } .sp-activity-hours .marks > .bad { background: var(--danger); }
+.sp-activity-hours .tip { position: absolute; z-index: 3; left: 50%; top: -8px; translate: -50% 0; padding: 6px 10px; border: 1px solid var(--sp-line-strong); border-radius: 9px; background: var(--panel); color: var(--text-subtle); font-size: 12px; font-weight: 400; line-height: 1.4; text-align: left; white-space: nowrap; pointer-events: none; opacity: 0; scale: .9; transition: opacity .12s, scale .2s var(--sp-out); } .sp-activity-hours .tip strong { display: block; color: var(--text-strong); }
+.sp-activity-hours button:not(:hover, :focus-visible) .tip { display: none; }
+.sp-activity-hours button:is(:hover, :focus-visible) .tip { opacity: 1; scale: 1; }
+.sp-activity-hours button:nth-child(-n+6) .tip { left: 0; translate: 0 0; }
+.sp-activity-hours button:nth-last-child(-n+6) .tip { left: auto; right: 0; translate: 0 0; }
+.sp-activity-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px 18px 12px; } .sp-activity-tools > div:last-child { display: flex; gap: 8px; margin-inline-start: auto; } .sp-activity-tools > :first-child { min-width: 0; max-width: 100%; }
+.sp-activity-chosen { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 10px; } .sp-shell .sp-activity-chosen .sp-btn { border-color: var(--sp-pick-line); background: var(--sp-pick); }
+.sp-activity-foot { display: grid; place-items: center; padding: 10px 18px 18px; color: var(--text-faint); font-size: 12.5px; }
+.sp-activity-aside > .sp-card > p { margin-bottom: 12px; color: var(--muted); font-size: 12.5px; } .sp-activity-days { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.sp-activity-days > li { display: grid; grid-template-columns: 48px minmax(24px, 1fr) 24px 50px 54px; align-items: center; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; } .sp-activity-days > li.single { grid-template-columns: 48px minmax(24px, 1fr) 24px 54px; } .sp-activity-days > li > :nth-child(n+3) { text-align: end; } .sp-activity-days > li > span:nth-child(n+4) { color: var(--text-faint); } .sp-activity-days strong { color: var(--text-strong); } .sp-activity-days + .sp-btn { margin-top: 12px; }
+.sp-activity-records > .sp-more:first-child { border-top: 0; } .sp-activity-samples { max-height: 320px; overflow: auto; }
+@media (min-width: 1001px) { .sp-activity-aside { position: sticky; top: 90px; } }
+@media (max-width: 760px) { .sp-activity-axis { font-size: 11px; } .sp-activity-tools { padding-inline: 14px; } }
+.sp-activity-pages { margin-top: 10px; }
+/* Daily session cards can also occupy the narrow secondary column on a desktop. */
+.sp-activity-days { container-type: inline-size; }
+.sp-activity-days > li > * { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+@container (max-width: 285px) {
+  .sp-activity-days > li, .sp-activity-days > li.single {
+    grid-template-columns: minmax(48px, auto) minmax(24px, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .sp-activity-days > li > span:nth-child(4) { grid-column: 1 / 3; text-align: start; }
+  .sp-activity-days > li.single > span:nth-child(4) { grid-column: 1 / -1; text-align: end; }
+}

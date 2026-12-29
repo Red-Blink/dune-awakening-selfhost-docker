@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { visibleLiveMapTiles, type TileView } from "./liveMapTileSet";
 
 /** How long a tile that failed to load is left out before it is tried again. */
@@ -10,13 +10,15 @@ type ReadView = TileView & { mapWidth: number; mapHeight: number };
  * Detail tiles over a flat map's base image. A tile that cannot load -- a browser
  * without AVIF, a failed fetch -- is left out for a while, and the base image shows there.
  */
-export function LiveMapTiles({ mapKey, mapWidth, mapHeight, frameRef }: {
+export function LiveMapTiles({ mapKey, mapWidth, mapHeight, frameRef, onPendingChange }: {
   mapKey: string;
   mapWidth: number;
   mapHeight: number;
   frameRef: React.RefObject<HTMLDivElement | null>;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [view, setView] = useState<ReadView | null>(null);
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlyMap<string, number>>(new Map());
   const [dprChanges, setDprChanges] = useState(0);
 
@@ -57,13 +59,26 @@ export function LiveMapTiles({ mapKey, mapWidth, mapHeight, frameRef }: {
   }, [frameRef, mapKey, mapWidth, mapHeight, dprChanges]);
 
   // Until the view is read at this size, its scroll belongs to the last one.
-  if (!view || view.mapWidth !== mapWidth || view.mapHeight !== mapHeight) return null;
   const now = Date.now();
+  const tiles = view && view.mapWidth === mapWidth && view.mapHeight === mapHeight
+    ? visibleLiveMapTiles(mapKey, mapWidth, mapHeight, view, window.devicePixelRatio || 1)
+        .filter((tile) => now - (failed.get(tile.url) ?? -Infinity) >= RETRY_FAILED_MS)
+    : [];
+  // Wait only for requested tiles still in view. Cached details and quick pans
+  // should not flash a progress label over an already usable base map.
+  const pending = tiles.some((tile) => !loaded.has(tile.url));
+  useEffect(() => {
+    if (!pending || !onPendingChange) return;
+    const timer = window.setTimeout(() => onPendingChange(true), 200);
+    return () => {
+      window.clearTimeout(timer);
+      onPendingChange(false);
+    };
+  }, [pending, onPendingChange]);
   return <>
-    {visibleLiveMapTiles(mapKey, mapWidth, mapHeight, view, window.devicePixelRatio || 1)
-      .filter((tile) => !(now - (failed.get(tile.url) ?? -Infinity) < RETRY_FAILED_MS))
-      .map((tile) => <img key={tile.key} className="live-map-tile" src={tile.url} alt="" draggable={false} decoding="async"
+    {tiles.map((tile) => <img key={tile.key} className="live-map-tile" src={tile.url} alt="" draggable={false} decoding="async"
         style={{ left: tile.left, top: tile.top, width: tile.width, height: tile.height }}
+        onLoad={() => setLoaded((current) => current.has(tile.url) ? current : new Set(current).add(tile.url))}
         onError={() => setFailed((current) => new Map(current).set(tile.url, Date.now()))} />)}
   </>;
 }

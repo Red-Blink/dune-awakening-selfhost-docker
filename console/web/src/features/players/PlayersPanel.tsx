@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { playersApi, type PlayerStatusCounts } from "../../api/players";
-import { DataTable, type SortDirection } from "../../components/common/DataTable";
-import { PageTabBar, type PageTab } from "../../components/common/PageTabs";
-import { SegmentedControl } from "../../components/common/SegmentedControl";
-import { DeletedCharacterAssets } from "./DeletedCharacterAssets";
-import { CombatPanel } from "./CombatPanel";
-import { DungeonRunsPanel } from "./DungeonRunsPanel";
-import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
-import { formatAbsoluteDateTime, formatCell, formatRelativeAge } from "../../lib/display";
+import { downloadCsv } from "../../lib/csv";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, Check, Copy, Download, Eye, Gift, LogOut, Megaphone, MessageCircle, RefreshCw, Search, ShieldCheck, Swords, Timer, UserRoundX, Users, UsersRound, X } from "lucide-react";
+import { guildsApi } from "../../api/guilds";
+import { playersApi, type PlayerRosterDetails, type PlayerStatusCounts } from "../../api/players";
+import type { SortDirection } from "../../components/common/DataTable";
+import type { GiveConfirm } from "../../components/common/itemGiveRules";
+import { formatAbsoluteDateTime, formatCell, formatRelativeAge, errorText } from "../../lib/display";
+import { Actions, Avatar, Empty, MenuButton, PageHead, PulseButton, SearchExpand, Segments, openable, toast, useContextMenu, type MenuItem, type SegmentItem } from "../../spatial";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
-import { NamedInput } from "../../components/common/accessibility";
-import { Castle, Search, Swords, UserRoundX, UsersRound, X } from "lucide-react";
+import { friendlyMapName } from "../maps/mapNames";
+import { CombatPanel } from "./CombatPanel";
+import { DeletedCharacterAssets } from "./DeletedCharacterAssets";
+import { DungeonRunsPanel } from "./DungeonRunsPanel";
+import { GiveDialog, MessageDialog } from "./GiveDialog";
+import { forEachTarget, playerTarget, settleTask, targetNames, type PlayerTarget } from "./playerTargets";
+import "./players.css";
 export type CharacterAdminRenderProps = {
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
@@ -21,6 +25,8 @@ export type CharacterAdminRenderProps = {
   initialTab?: "Combat";
   onRefresh: () => void;
   onClose: () => void;
+  onGive?: () => void;
+  onMessage?: () => void;
 };
 
 type PlayersPanelProps = {
@@ -44,30 +50,24 @@ type PlayerStatusFilter = "all" | "online" | "offline" | "banned";
 type PlayersViewMode = "active" | "deleted" | "pvp" | "dungeons";
 
 const PLAYERS_VIEW_MODES = [
-  { id: "active", label: "Active Players", icon: UsersRound, widgets: [] },
-  { id: "deleted", label: "Deleted Characters", icon: UserRoundX, widgets: [] },
-  { id: "pvp", label: "PvP", icon: Swords, widgets: [] },
-  { id: "dungeons", label: "Dungeon Runs", icon: Castle, widgets: [] }
-] satisfies (PageTab & { id: PlayersViewMode })[];
+  { id: "active", label: "Roster", icon: UsersRound },
+  { id: "pvp", label: "PvP", icon: Swords },
+  { id: "dungeons", label: "Dungeon Runs", icon: Timer },
+  { id: "deleted", label: "Deleted", icon: UserRoundX }
+] satisfies SegmentItem<PlayersViewMode>[];
 
 const PLAYERS_AUTO_REFRESH_MS = 10_000;
 const PLAYERS_SEARCH_DEBOUNCE_MS = 350;
 
-const PLAYER_STATUS_OPTIONS: ReadonlyArray<{ value: PlayerStatusFilter; label: string }> = [
-  { value: "all", label: "All Players" },
-  { value: "online", label: "Online" },
-  { value: "offline", label: "Offline" },
-  { value: "banned", label: "Banned" }
-];
+const PLAYER_STATUS_OPTIONS: { id: PlayerStatusFilter; label: string }[] = [{ id: "all", label: "All" }, { id: "online", label: "Online" }, { id: "offline", label: "Offline" }, { id: "banned", label: "Banned" }];
 const PLAYERS_PAGE_SIZES = [25, 50, 100, 200] as const;
 const PLAYERS_DEFAULT_PAGE_SIZE = 50;
-const INACTIVE_PLAYER_WEEK_OPTIONS = [1, 2, 3, 4, 8] as const;
+const INACTIVE_PLAYER_WEEK_OPTIONS = [[1, "1 Week"], [2, "2 Weeks"], [3, "3 Weeks"], [4, "1 Month"], [8, "2 Months"]] as const;
+const ROSTER_COLUMNS = { "--sp-cols": "2rem minmax(0, 1.7fr) 3.5rem minmax(0, 1fr) minmax(0, .95fr) 6rem 17.5rem" } as CSSProperties;
 
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
+const rowId = (row: Record<string, unknown>) => String(row.actor_id || row.player_pawn_id || row.id || "");
 
-type PlayersLoadParams = { q: string; page: number; pageSize: number; status: PlayerStatusFilter; sortColumn: string; sortDirection: SortDirection; recentOnly: boolean };
+type PlayersLoadParams = { q: string; page: number; pageSize: number; status: PlayerStatusFilter; sortColumn: string; sortDirection: SortDirection; recentOnly: boolean; actorIds?: string[] };
 
 export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount, onlineCount, combatFocus, onCombatFocusHandled }: PlayersPanelProps) {
   const [viewMode, setViewMode] = useState<PlayersViewMode>("active");
@@ -78,8 +78,9 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const [playerFilter, setPlayerFilter] = useState<PlayerStatusFilter>("all");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<number>(PLAYERS_DEFAULT_PAGE_SIZE);
-  const [sortColumn, setSortColumn] = useState("character_name");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  // Online first, then the most recently seen (the server ranks presence above the stored time).
+  const [sortColumn, setSortColumn] = useState("last_seen");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [instanceNames, setInstanceNames] = useState<Map<string, string>>(new Map());
   const [totalCount, setTotalCount] = useState(0);
@@ -92,6 +93,14 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const [inactiveWeeks, setInactiveWeeks] = useState<number | null>(null);
   const [canConfigureVisibility, setCanConfigureVisibility] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [details, setDetails] = useState<Record<string, PlayerRosterDetails>>({});
+  const [guilds, setGuilds] = useState<{ id: string; name: string; actorIds: string[] }[]>([]);
+  const [guildId, setGuildId] = useState("");
+  const [picked, setPicked] = useState<Map<string, PlayerTarget>>(new Map());
+  const [dialog, setDialog] = useState<{ kind: "give" | "message"; players: PlayerTarget[] } | null>(null);
+  const [kicking, setKicking] = useState(false);
+  const rowMenu = useContextMenu();
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [initialTab, setInitialTab] = useState<"Combat">();
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
@@ -100,6 +109,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const selectedPlayerIdRef = useRef("");
   const returnFocusIdRef = useRef("");
   const rosterRef = useRef<HTMLElement>(null);
+  const backToPlayers = useRef<HTMLButtonElement>(null);
   // The roster is hidden while another view or a player's dossier is open.
   const rosterVisible = viewMode === "active" && !selected;
   const playerDetailRef = useRef<HTMLDivElement>(null);
@@ -111,7 +121,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       return;
     }
     setPage(0);
-  }, [submittedQ, playerFilter, showInactive]);
+  }, [submittedQ, playerFilter, showInactive, guildId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,6 +142,17 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     const interval = window.setInterval(() => refresh(false), 60_000);
     return () => { cancelled = true; window.clearInterval(interval); };
   }, [onError]);
+
+  // The guilds with their members, for the guild filter. Sessions that may not read guilds keep the roster without it.
+  useEffect(() => {
+    let current = true;
+    guildsApi.directory().then(({ guilds: list = [], players = [] }) => {
+      if (current) setGuilds(list.map((guild) => ({ id: guild.id, name: guild.name, actorIds: players.filter((player) => player.guildId === guild.id).map((player) => player.actorId) })));
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, []);
+  const guildMembers = guildId ? guilds.find(({ id }) => id === guildId)?.actorIds : undefined;
+  const guildKey = guildMembers?.join(",");
 
   function submitSearch() {
     setSubmittedQ(q);
@@ -155,12 +176,12 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     if (!options.silent) onError("");
     try {
       const result = await playersApi.list(params);
-      if (requestIdRef.current !== requestId) return;
+      if (requestIdRef.current !== requestId) return true;
       const nextRows = result.rows || [];
       const nextTotalCount = result.totalCount || 0;
       const lastPage = Math.max(0, Math.ceil(nextTotalCount / params.pageSize) - 1);
       const nextStatusFilterSupported = result.capabilities?.statusFilterApplied !== false;
-      if (nextStatusFilterSupported && !params.q && (params.status === "all" || params.status === "online")) {
+      if (nextStatusFilterSupported && !params.q && !params.actorIds && (params.status === "all" || params.status === "online")) {
         const count = result.onlineCount ?? result.statusCounts?.online ?? (params.status === "online" ? nextTotalCount : undefined);
         if (count !== undefined) {
           onOnlineCount?.(count, requestedAt);
@@ -175,13 +196,14 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       setTotalPlayers(result.totalPlayers || 0);
       if (!nextStatusFilterSupported && params.status !== "all") {
         setPlayerFilter("all");
-        return;
+        return true;
       }
       if (params.page > lastPage) {
         setPage(lastPage);
-        return;
+        return true;
       }
       setRows(nextRows);
+      setReady(true);
       setSelected((current) => {
         if (!current) return current;
         const currentId = String(current.actor_id || current.player_pawn_id || current.id || "");
@@ -189,7 +211,9 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       });
     } catch (error) {
       if (requestIdRef.current === requestId && !options.silent) onError(errorText(error));
+      return false;
     }
+    return true;
   }, [onError, onOnlineCount]);
 
   useEffect(() => {
@@ -199,7 +223,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     if (!rosterVisible) return;
     let cancelled = false;
     let timeoutId: number | undefined;
-    const params = { q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive };
+    const params = { q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive, ...(guildKey === undefined ? {} : { actorIds: guildKey.split(",") }) };
 
     const scheduleNext = () => {
       if (cancelled) return;
@@ -225,10 +249,9 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       window.clearTimeout(timeoutId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [rosterVisible, submittedQ, page, pageSize, playerFilter, sortColumn, sortDirection, showInactive, load]);
+  }, [rosterVisible, submittedQ, page, pageSize, playerFilter, sortColumn, sortDirection, showInactive, guildKey, load]);
 
-  async function changeInactiveFilter(value: string) {
-    const weeks = value === "never" ? null : Number(value);
+  async function changeInactiveFilter(weeks: number | null) {
     if (weeks === inactiveWeeks) return;
     if (!canConfigureVisibility) {
       onError("You do not have permission to change the inactive-player filter.");
@@ -253,7 +276,8 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
         status: playerFilter,
         sortColumn,
         sortDirection,
-        recentOnly: savedWeeks !== null
+        recentOnly: savedWeeks !== null,
+        ...(guildMembers ? { actorIds: guildMembers } : {})
       });
     } catch (error) {
       setInactiveWeeks(previousWeeks);
@@ -263,6 +287,17 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       setVisibilitySaving(false);
     }
   }
+
+  // Level, guild and Solari come separately, so the shared player list stays light.
+  const detailIds = rows.map(rowId).filter(Boolean).join(",");
+  useEffect(() => {
+    if (!rosterVisible || !detailIds) return undefined;
+    let current = true;
+    const read = () => { if (!document.hidden) playersApi.rosterDetails(detailIds.split(",")).then(({ players }) => { if (current) setDetails((known) => ({ ...known, ...players })); }).catch(() => undefined); };
+    read();
+    const timer = window.setInterval(read, 60_000);
+    return () => { current = false; window.clearInterval(timer); };
+  }, [rosterVisible, detailIds]);
 
   const partitionMapsKey = [...new Set(rows
     .map((row) => String(row.partitionMap || "").trim())
@@ -305,8 +340,9 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
 
   useEffect(() => {
     if (!dbPlayerId) return undefined;
+    backToPlayers.current?.focus({ preventScroll: true });
     const frame = window.requestAnimationFrame(() => {
-      playerDetailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      playerDetailRef.current?.scrollIntoView?.({ block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [dbPlayerId]);
@@ -325,7 +361,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     if (!scrollToDetailAfterLoadRef.current || !detail || rows.length === 0) return undefined;
     scrollToDetailAfterLoadRef.current = false;
     const frame = window.requestAnimationFrame(() => {
-      playerDetailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      playerDetailRef.current?.scrollIntoView?.({ block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [detail, rows]);
@@ -368,9 +404,9 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   // continue at the player they came from.
   useEffect(() => {
     if (!rosterVisible || !returnFocusIdRef.current) return;
-    const index = rows.findIndex((row) => String(row.actor_id) === returnFocusIdRef.current);
+    const row = rosterRef.current?.querySelector<HTMLElement>(`[data-player="${CSS.escape(returnFocusIdRef.current)}"]`);
     returnFocusIdRef.current = "";
-    rosterRef.current?.querySelectorAll<HTMLElement>(".players-roster-table > tbody > tr.clickable")[index]?.focus({ preventScroll: true });
+    row?.focus();
   }, [rosterVisible, rows]);
   const playersEmptyMessage = submittedQ
     ? "No players match this search."
@@ -396,7 +432,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   // Leaving the players list closes the open character detail: its refresh
   // callback reloads the players list, which is exactly what this view mode is
   // meant to stop doing.
-  function handleViewModeChange(id: string) {
+  function handleViewModeChange(id: PlayersViewMode) {
     const next = viewModes.find(mode => mode.id === id);
     if (!next || next.id === viewMode) return;
     selectedPlayerIdRef.current = "";
@@ -426,185 +462,177 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   // The roster only counts who is online for an unfiltered list, so prefer the
   // console's live count, which keeps updating under Offline, Banned or a search.
   const shownOnlineTotal = onlineTotal === null ? null : onlineCount ?? onlineTotal;
-  const panelProps = {
-    role: "tabpanel",
-    id: "players-view-panel",
-    "aria-labelledby": `players-view-${viewMode}`
+  const panelProps = { role: "tabpanel", id: "players-view-panel", "aria-labelledby": `players-view-${viewMode}` };
+  const listParams = { q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive, ...(guildMembers ? { actorIds: guildMembers } : {}) };
+  const refresh = (silent = false) => load(listParams, { silent });
+  const closeDossier = () => {
+    returnFocusIdRef.current = dbPlayerId;
+    selectedPlayerIdRef.current = "";
+    profileRequestIdRef.current += 1;
+    setSelected(null);
+    setDetail(null);
+    setInitialTab(undefined);
   };
-  const header = (
-    <div className="players-page-header">
-      <div className="players-page-heading">
-        <h2>Players</h2>
-        {rosterVisible && <p className="players-page-summary">
-          {shownOnlineTotal !== null && <><span className="players-online-pill"><span className="player-status-dot" aria-hidden="true" />{shownOnlineTotal.toLocaleString()} Online</span> · </>}
-          {playerFilter !== "all" || submittedQ || !showInactive
-            ? `${totalCount.toLocaleString()} of ${totalPlayers.toLocaleString()} players shown`
-            : `${totalPlayers.toLocaleString()} players`}
-          {!statusFilterSupported && " · Status filtering isn't available on this database version."}
-        </p>}
-      </div>
-      <PageTabBar
-        label="Players view"
-        tabs={viewModes}
-        active={viewMode}
-        idPrefix="players-view"
-        panelId={panelProps.id}
-        onSelect={handleViewModeChange}
-      />
-    </div>
-  );
+  const playerName = selected ? String(profile?.character_name || selected.character_name || actionPlayerId || dbPlayerId || "Selected Player") : "";
+  const liveIdentity = profile ?? selected;
 
-  if (viewMode !== "active") {
-    return (
-      <section className="panel players-page">
-        {header}
-        <div {...panelProps}>
-          {viewMode === "pvp"
-            ? <CombatPanel />
-            : viewMode === "dungeons"
-              ? <DungeonRunsPanel onOpenPlayer={openFromDungeonRuns} onError={onError} />
-              : <DeletedCharacterAssets onOpenBase={onOpenBase} onError={onError} confirmAction={confirmAction} />}
-        </div>
-      </section>
-    );
+  // Only counts that match the list behind the filter are shown. The online
+  // total covers a server that does not send the counts.
+  const statusOptions = PLAYER_STATUS_OPTIONS.map((option) => {
+    const count = guildId ? null : statusCounts?.[option.id] ?? (option.id === "online" && !submittedQ ? shownOnlineTotal : null);
+    return { ...option, count: count === null ? undefined : count.toLocaleString(), disabled: !statusFilterSupported && option.id !== "all" };
+  });
+  const filtered = Boolean(submittedQ || guildId || playerFilter !== "all");
+  function clearFilters() { handleClearSearch(); setPlayerFilter("all"); setGuildId(""); }
+
+  // The menu and the bulk bar act on what the row shows right now.
+  const target = (row: Record<string, unknown>): PlayerTarget => ({ ...playerTarget(row), online: isOnline(row) });
+  const kickable = [...picked.values()].filter((player) => player.online && player.actionId);
+  function togglePick(row: Record<string, unknown>) {
+    const player = target(row);
+    setPicked((current) => { const next = new Map(current); if (!next.delete(player.id)) next.set(player.id, player); return next; });
+  }
+  // Somebody who logs in or out while selected changes what the bar can do.
+  useEffect(() => {
+    setPicked((current) => rows.some((row) => current.has(rowId(row))) ? new Map([...current].map(([id, player]) => { const row = rows.find((entry) => rowId(entry) === id); return [id, row ? { ...playerTarget(row), online: isOnline(row) } : player]; })) : current);
+  }, [rows]);
+  async function kick(players: PlayerTarget[]) {
+    setKicking(true);
+    const failed = await forEachTarget(players, async (player) => settleTask((await playersApi.kick(player.actionId)).task));
+    setKicking(false);
+    const done = players.filter((player) => !failed.some((entry) => entry.target.id === player.id));
+    if (done.length) toast(done.length === 1 ? `${done[0].name} Kicked` : `${done.length} Players Kicked`, { text: "They can join again right away.", tone: "info" });
+    if (failed.length) toast(failed.length === 1 ? `${failed[0].target.name} Was Not Kicked` : `${failed.length} Players Were Not Kicked`, { text: failed.map((entry) => `${entry.target.name}: ${entry.reason}`).join(" "), tone: "danger" });
+    void refresh(true);
+  }
+  async function ban(player: PlayerTarget) {
+    if (!confirmAction || !(await confirmAction(`Permanently ban ${player.name}? The ban follows the player's Funcom/FLS account across characters and IP addresses.`, { title: "Ban Player", confirmLabel: "Ban Player", danger: true, details: [{ label: "Player", value: player.name, tone: "accent" }, { label: "Enforcement", value: "Persistent account ban", tone: "danger" }] }))) return;
+    try { await playersApi.ban(player.id); toast(`${player.name} Banned`, { text: "Lift the ban under Banned at any time.", tone: "danger" }); } catch (error) { toast(`${player.name} Was Not Banned`, { text: errorText(error), tone: "danger" }); }
+    void refresh(true);
+  }
+  async function unban(player: PlayerTarget) {
+    try { await playersApi.unban(player.id); toast(`${player.name} Unbanned`, { text: "The account may connect again." }); } catch (error) { toast(`${player.name} Was Not Unbanned`, { text: errorText(error), tone: "danger" }); }
+    void refresh(true);
+  }
+  async function online(use: (players: PlayerTarget[]) => void) {
+    try {
+      const players = (await playersApi.online()).rows.map(target).filter(({ id }) => id);
+      if (players.length) use(players); else toast("Nobody Is Online", { tone: "info" });
+    } catch (error) { onError(errorText(error)); }
+  }
+  async function exportPlayers() {
+    try {
+      const { rows: everybody } = await playersApi.listAll();
+      const lines = [["Name", "Status", "Map", "Last Seen", "Played Seconds", "FLS ID", "Database ID"], ...everybody.map((row) => [row.character_name, row.online_status, friendlyMapName(row.partitionMap || row.map), row.last_seen, row.total_playtime_seconds, row.fls_id, row.actor_id])];
+      downloadCsv("players.csv", lines);
+      toast("Player List Exported", { text: `${everybody.length.toLocaleString()} players` });
+    } catch (error) { onError(errorText(error)); }
+  }
+  async function copy(text: string) {
+    try { await navigator.clipboard.writeText(text); toast("FLS ID Copied", { text, tone: "info" }); } catch { toast("FLS ID", { text, tone: "info" }); }
   }
 
-  // A selected player gets the whole page: the dossier replaces the roster and
-  // its back button returns to the same filter, search and page.
-  if (selected) {
-    return (
-      <section className="panel players-page players-page-dossier">
-        {header}
-        <div {...panelProps} ref={playerDetailRef} className="players-detail-anchor" data-testid="players-dossier">
+  const menuOf = (row: Record<string, unknown>): MenuItem[] => {
+    const player = target(row), fls = String(row.fls_id || "");
+    return [{ label: "Open Dossier", icon: Eye, run: () => void open(row) }, { label: "Give…", icon: Gift, run: () => setDialog({ kind: "give", players: [player] }) }, { label: "Send Message", icon: MessageCircle, run: () => setDialog({ kind: "message", players: [player] }) },
+      { label: "Copy FLS ID", icon: Copy, note: fls || "No ID stored", disabled: !fls, run: () => void copy(fls) }, "-",
+      ...(player.online && player.actionId ? [{ label: "Hold to Kick", icon: LogOut, hold: true, run: () => void kick([player]) }] : []),
+      ...(confirmAction ? [row.is_banned ? { label: "Unban", icon: ShieldCheck, run: () => void unban(player) } : { label: "Ban…", icon: Ban, danger: true, run: () => void ban(player) }] : [])];
+  };
+  const renderRow = (row: Record<string, unknown>) => {
+    const id = rowId(row), name = formatCell(row.character_name) || "Unknown Character", on = isOnline(row), banned = Boolean(row.is_banned), more = details[id], seen = parseLastOnline(row.last_seen);
+    const map = formatPlayerMap(row, instanceNames), last = seen ? `${formatRelativeAge(seen)} ago` : "Unknown";
+    return <div key={id} className={`sp-row sp-pl-row ${picked.has(id) ? "is-picked" : ""}`} onClick={openable(() => void open(row)).onClick} onContextMenu={rowMenu.open(menuOf(row))}>
+      <button type="button" className="sp-pl-tick" aria-pressed={picked.has(id)} aria-label={`Select ${name}`} onClick={() => togglePick(row)}><Check size={14} strokeWidth={3} aria-hidden="true" /></button>
+      <div className="sp-cell"><Avatar name={name} online={on} /><div><button type="button" data-player={id} className="sp-pl-name" title="Open Dossier" onClick={() => void open(row)} data-no-translate>{name}</button><small className="sp-truncate"><span className="sp-pl-only-m">{on ? map : banned ? "Banned" : last}{more?.guild && " · "}</span><span data-no-translate>{more?.guild}</span></small></div></div>
+      <span className="sp-num hide-s">{more?.level ?? "–"}</span><span className={`hide-s sp-truncate ${on ? "" : "sp-pl-faint"}`} title={map}>{map}</span><span className="sp-num right hide-s">{more?.solari == null ? "–" : BigInt(more.solari).toLocaleString()}</span>
+      <span className={`right hide-s sp-small ${banned ? "sp-bad" : on ? "sp-ok" : "muted"}`} title={seen ? formatAbsoluteDateTime(seen) : undefined}>{banned ? "Banned" : on ? "Online" : last}</span>
+      <div className="sp-pl-acts">{banned && confirmAction ? <PulseButton className="sp-btn sm" ask="Unban Now?" onConfirm={() => void unban(target(row))}>Unban</PulseButton> : <button type="button" className="sp-btn ghost sm" aria-label={`Give to ${name}`} title={`Give to ${name}`} onClick={() => setDialog({ kind: "give", players: [target(row)] })}><Gift size={16} aria-hidden="true" />Give</button>}
+        <button type="button" className="sp-btn ghost sm" aria-label={`Message ${name}`} onClick={() => setDialog({ kind: "message", players: [target(row)] })}><MessageCircle size={16} aria-hidden="true" />Message</button>
+        <MenuButton className="sm" text="Actions" label={`Actions for ${name}`} items={menuOf(row)} /></div></div>;
+  };
+  const group = (title: string, list: Record<string, unknown>[], total?: number) => list.length > 0 && <div role="group" aria-label={title}><div className="sp-pl-group"><strong>{title}</strong><span className="muted sp-num">{(total ?? list.length).toLocaleString()}</span></div>{list.map(renderRow)}</div>;
+  const sortHead = (column: string, label: string, className = "") => <button type="button" className={`sp-pl-sort ${className}`} aria-pressed={sortColumn === column} aria-label={`Sort by ${label}`} onClick={() => handleSort(column)}>{label}{sortColumn === column && (sortDirection === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />)}</button>;
+  const count = picked.size, selection = [...picked.values()], chosen = details[dbPlayerId], unit = (value: number) => `${value.toLocaleString()} player${value === 1 ? "" : "s"}`;
+
+  return (
+    <section className="sp-stack sp-pl" ref={rosterRef}>
+      <PageHead title="Players" intro="See who is playing, help them out and keep order.">
+        {!selected && <Actions primary={<button type="button" className="sp-btn primary" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button>}
+          secondary={<>
+            <button type="button" className="sp-btn" disabled={viewMode !== "active"} title={totalPlayers ? unit(totalPlayers) : undefined} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
+            <button type="button" className="sp-btn" onClick={() => void exportPlayers()}><Download size={16} aria-hidden="true" />Export Player List</button>
+            <button type="button" className="sp-btn" onClick={() => void online((players) => setDialog({ kind: "message", players }))}><Megaphone size={16} aria-hidden="true" />Message Everyone Online</button>
+          </>} />}
+      </PageHead>
+      <div className="sp-flex"><Segments items={viewModes} value={viewMode} onChange={handleViewModeChange} label="Players view" idPrefix="players-view" panelId={panelProps.id} /></div>
+      {viewMode !== "active" ? <div {...panelProps} className="sp-stack">
+        {viewMode === "pvp"
+          ? <CombatPanel />
+          : viewMode === "dungeons"
+            ? <DungeonRunsPanel onOpenPlayer={openFromDungeonRuns} onError={onError} />
+            : <DeletedCharacterAssets onOpenBase={onOpenBase} onError={onError} confirmAction={confirmAction} />}
+      </div> : !selected && <div {...panelProps} className="sp-stack"><section className="sp-card flush sp-pl-roster">
+        <div className="sp-pl-tools"><Segments items={statusOptions} value={playerFilter} onChange={setPlayerFilter} label="Status" /><div className="sp-flex sp-push">
+          <MenuButton className="sm" text="Inactive Players" label="Hide Inactive Players After" items={[
+          { heading: "Hide Inactive Players After" },
+          { label: "Never", checked: inactiveWeeks === null, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(null) },
+          ...(inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.some(([weeks]) => weeks === inactiveWeeks) ? [{ label: `${inactiveWeeks} Weeks`, checked: true, disabled: true }] : []),
+          ...INACTIVE_PLAYER_WEEK_OPTIONS.map(([weeks, label]) => ({ label, checked: inactiveWeeks === weeks, disabled: visibilitySaving || !canConfigureVisibility, run: () => void changeInactiveFilter(weeks) }))]} />
+          <select aria-label="Guild" value={guildId} disabled={!guilds.length} onChange={(event) => setGuildId(event.target.value)}><option value="">All Guilds</option>{guilds.map((guild) => <option key={guild.id} value={guild.id} data-no-translate>{guild.name}</option>)}</select>
+          <SearchExpand value={q} onChange={(value) => { if (value) setQ(value); else handleClearSearch(); }} label="Search Name, FLS ID or Account" persistent width={300} onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }} /></div></div>
+        {!statusFilterSupported && <p className="sp-note sp-pl-note">Status filtering isn't available on this database version.</p>}
+        <div className="sp-rows" style={ROSTER_COLUMNS} aria-busy={!ready}>
+          <div className="sp-rows-head"><span />{sortHead("character_name", "Player")}<span>Level</span>{sortHead("map", "Map")}<span className="right">Solari</span>{sortHead("last_seen", "Last Seen", "right")}<span /></div>
+          {!ready ? <p className="muted sp-pl-loading loading-dots" role="status">Loading Players</p> : rows.length ? playerFilter === "banned" ? rows.map(renderRow)
+            : <>{group("Online Now", rows.filter(isOnline), guildId ? undefined : statusCounts?.online)}{group("Offline", rows.filter((row) => !isOnline(row)), guildId ? undefined : statusCounts?.offline)}</>
+            : <div className="sp-pl-empty">{playerFilter === "banned" && !submittedQ && !guildId ? <Empty icon={ShieldCheck} title="Nobody Is Banned">Banned players appear here and can be let back in at any time.</Empty> : <><Empty icon={Search} title="No Players Found">{playersEmptyMessage}</Empty>{filtered && <button type="button" className="sp-btn sm" onClick={clearFilters}>Clear Filters</button>}</>}</div>}
+        </div>
+        {(totalCount > PLAYERS_PAGE_SIZES[0] || !showInactive) && <div className="sp-pl-foot"><span className="muted sp-small">{!showInactive && !filtered ? `${unit(totalCount)} shown, inactive players are hidden` : `${rangeStart}–${rangeEnd} of ${totalCount.toLocaleString()}`}</span>
+          <div className="sp-flex sp-push"><label className="sp-flex sp-small muted">Rows<select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>{PLAYERS_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+            {totalPages > 1 && <><button type="button" className="sp-btn sm" disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button><span className="muted sp-small">Page {page + 1} of {totalPages}</span><button type="button" className="sp-btn sm" disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button></>}</div></div>}
+      </section></div>}
+      {rowMenu.element}
+      {createPortal(<div className={`sp-pl-bulk ${count > 0 && rosterVisible ? "show" : ""}`} role="toolbar" aria-label="Selected Players" inert={count === 0 || !rosterVisible}><strong className="sp-num">{count} Selected</strong>
+        <button type="button" className="sp-btn primary sm" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button><button type="button" className="sp-btn sm" onClick={() => setDialog({ kind: "message", players: selection })}><MessageCircle size={16} aria-hidden="true" />Message</button>
+        <PulseButton className="sp-btn sm" ask={`Kick ${kickable.length}?`} disabled={!kickable.length || kicking} onConfirm={() => void kick(kickable)}><LogOut size={16} aria-hidden="true" />{kicking ? "Kicking..." : "Kick"}</PulseButton>
+        <button type="button" className="sp-btn sm" onClick={() => void online((players) => setPicked((current) => new Map([...current, ...players.map((player) => [player.id, player] as const)])))}><Users size={16} aria-hidden="true" />Select Everyone Online</button>
+        <button type="button" className="sp-btn ghost square sm" aria-label="Clear Selection" title="Clear Selection" onClick={() => setPicked(new Map())}><X size={17} aria-hidden="true" /></button></div>, document.body)}
+      {selected && viewMode === "active" && <div {...panelProps} key={dbPlayerId} className="sp-stack">
+        <section aria-label={playerName} className="sp-stack sp-card sp-player-expanded">
+          <div ref={playerDetailRef} className="players-detail-anchor">
+            <button type="button" ref={backToPlayers} className="sp-btn sp-pl-back" onClick={closeDossier}><ArrowLeft size={16} aria-hidden="true" />Back to Players</button>
+            <div className="sp-pl-open"><div className="sp-cell"><Avatar name={playerName} online={isOnline(liveIdentity)} /><div><strong data-no-translate>{playerName}</strong><small data-no-translate>{chosen?.guild}</small></div></div>
+          <div className="sp-pl-state">{selected.is_banned ? <span className="sp-badge bad"><Ban size={13} aria-hidden="true" />Banned</span> : isOnline(liveIdentity) ? <span className="sp-badge ok">Online</span> : <span className="sp-badge">{parseLastOnline(selected.last_seen) ? `Last Seen ${formatRelativeAge(parseLastOnline(selected.last_seen)!)} Ago` : "Offline"}</span>}
+            <span className="muted sp-small">{[chosen?.level != null && `Level ${chosen.level}`, selected.map && formatPlayerMap(selected, instanceNames), selected.total_playtime_seconds != null && `${formatTotalPlaytime(selected.total_playtime_seconds)} played`].filter(Boolean).join(" · ")}</span></div></div>
+          </div>
+          <div data-testid="players-dossier">
           {renderCharacterAdmin({
             detail,
             fallback: selected,
             dbPlayerId,
             actionPlayerId,
-            playerName: String(profile?.character_name || selected.character_name || actionPlayerId || dbPlayerId || "Selected player"),
+            playerName,
             initialTab,
-            onRefresh: () => {
-              void Promise.all([
-                open(selected),
-                load({ q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive }, { silent: true })
-              ]);
-            },
-            onClose: () => {
-              returnFocusIdRef.current = String(selected.actor_id || "");
-              selectedPlayerIdRef.current = "";
-              profileRequestIdRef.current += 1;
-              setSelected(null);
-              setDetail(null);
-              setInitialTab(undefined);
-            }
+            onRefresh: () => { void Promise.all([open(selected), refresh(true)]); },
+            onClose: closeDossier,
+            onGive: () => setDialog({ kind: "give", players: [{ ...target({ ...selected, ...(profile || {}), actor_id: dbPlayerId, character_name: playerName }), actionId: actionPlayerId }] }),
+            onMessage: () => setDialog({ kind: "message", players: [{ ...target({ ...selected, actor_id: dbPlayerId, character_name: playerName }), actionId: actionPlayerId }] })
           })}
-        </div>
-      </section>
-    );
-  }
-
-  // Only counts that match the list behind the filter are shown. The online
-  // total covers a server that does not send the counts.
-  const statusOptions = PLAYER_STATUS_OPTIONS.map((option) => {
-    const count = statusCounts?.[option.value] ?? (option.value === "online" && !submittedQ ? shownOnlineTotal : null);
-    return { ...option, label: count === null ? option.label : `${option.label} ${count.toLocaleString()}`, ariaLabel: option.label, disabled: !statusFilterSupported && option.value !== "all" };
-  });
-
-  return (
-    <section className="panel players-page" ref={rosterRef}>
-      {header}
-      <div {...panelProps} className="players-roster-content">
-        <div className="players-roster-toolbar">
-          <SegmentedControl
-            name="players-status"
-            ariaLabel="Status"
-            value={playerFilter}
-            options={statusOptions}
-            onChange={setPlayerFilter}
-            groupClassName="segmented-control players-status-segments"
-          />
-          <label className="players-search-field">
-            <Search size={16} aria-hidden="true" />
-            <NamedInput
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") submitSearch();
-                if (event.key === "Escape") handleClearSearch();
-              }}
-              placeholder="Search Character, FLS ID, Account ID, or Actor ID"
-            />
-            {(q || submittedQ) && <button type="button" className="players-search-clear icon-action" aria-label="Clear search" onClick={handleClearSearch}><X size={16} /></button>}
-          </label>
-          <label className="inline-filter-label players-inactive-filter">
-            Hide Inactive Players After
-            <select
-              value={inactiveWeeks === null ? "never" : String(inactiveWeeks)}
-              disabled={visibilitySaving || !canConfigureVisibility || playerFilter === "banned"}
-              onChange={(event) => void changeInactiveFilter(event.target.value)}
-            >
-              <option value="never">Never</option>
-              {inactiveWeeks !== null && !INACTIVE_PLAYER_WEEK_OPTIONS.includes(inactiveWeeks as typeof INACTIVE_PLAYER_WEEK_OPTIONS[number]) && <option value={inactiveWeeks}>{inactiveWeeks} Weeks</option>}
-              <option value="1">1 Week</option>
-              <option value="2">2 Weeks</option>
-              <option value="3">3 Weeks</option>
-              <option value="4">1 Month</option>
-              <option value="8">2 Months</option>
-            </select>
-          </label>
-          <button onClick={() => void load({ q: submittedQ, page, pageSize, status: playerFilter, sortColumn, sortDirection, recentOnly: !showInactive })}>Refresh</button>
-        </div>
-        <DataTable
-          rows={rows}
-          columns={["character_name", "online_status", "map", "last_seen", "total_playtime_seconds", "actor_id"]}
-          columnLabels={{
-            actor_id: "DB Player ID",
-            character_name: "Character",
-            last_seen: "Last Online",
-            total_playtime_seconds: "Total Playtime",
-            online_status: "Status",
-            map: "Location"
-          }}
-          tableClassName="players-table players-roster-table"
-          wrapClassName="players-table-wrap players-table-wrap-expanded"
-          onRowClick={open}
-          emptyMessage={playersEmptyMessage}
-          sortColumn={sortColumn}
-          sortDirection={sortDirection}
-          onSort={handleSort}
-          resizableColumns
-          rowKey={(row) => String(row.actor_id)}
-          renderCell={(row, col) => {
-            if (col === "character_name") return <span className="players-roster-name">
-              <strong data-no-translate>{formatCell(row[col]) || "Unknown Character"}</strong>
-              <span className="players-roster-fls" data-column="fls_id" data-no-translate>{formatCell(row.fls_id) || "—"}</span>
-            </span>;
-            if (col === "online_status") return <PlayerStatusCell value={row[col]} />;
-            if (col === "last_seen") return formatLastOnline(row);
-            if (col === "total_playtime_seconds") return formatTotalPlaytime(row[col]);
-            if (col === "map") return formatPlayerMap(row, instanceNames);
-            return formatCell(row[col]);
-          }}
-        />
-        <div className="panel-title players-pagination-footer">
-          <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount.toLocaleString()}</p>
-          <div className="database-pagination-controls">
-            <label className="compact-select">
-              Rows
-              <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
-                {PLAYERS_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-              </select>
-            </label>
-            <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
-            <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
-            <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
-            <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
-            <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
           </div>
-        </div>
-      </div>
+        </section>
+      </div>}
+      {dialog?.kind === "give" && <GiveDialog players={dialog.players} confirmAction={(confirmAction || noConfirm) as GiveConfirm} onDone={() => { void refresh(true); if (selected) void open(selected); }} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "message" && <MessageDialog players={dialog.players} onClose={() => setDialog(null)} />}
     </section>
   );
+}
+
+// Without a way to ask, a very large quantity is refused instead of sent.
+const noConfirm = async () => false;
+
+function isOnline(row: Record<string, unknown> | null) {
+  return String(row?.actual_online_status || row?.online_status || "").toLowerCase() === "online";
 }
 
 export function formatPlayerMap(row: Record<string, unknown>, instanceNames: Map<string, string>) {
@@ -613,14 +641,8 @@ export function formatPlayerMap(row: Record<string, unknown>, instanceNames: Map
   const partitionMap = String(row.partitionMap || "").trim();
   const partitionId = String(row.partition_id || "").trim();
   const instanceName = partitionMap && partitionId ? instanceNames.get(`${partitionMap}:${partitionId}`) : "";
-  return instanceName ? `${map} (${instanceName})` : map;
-}
-
-function formatLastOnline(row: Record<string, unknown>) {
-  if (String(row.actual_online_status || row.online_status || "").toLowerCase() === "online") return "Currently Active";
-  const date = parseLastOnline(row.last_seen);
-  if (!date) return "Unavailable";
-  return `${formatAbsoluteDateTime(date)} (${formatRelativeAge(date)} ago)`;
+  const name = friendlyMapName(map);
+  return instanceName ? `${name} (${instanceName})` : name;
 }
 
 export function formatTotalPlaytime(value: unknown) {

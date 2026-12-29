@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 vi.mock("../../api/admin", () => ({
@@ -86,9 +87,9 @@ describe("CharacterAdminUI repairs and deleted-character recovery", () => {
       formatMutationResult={() => "Action completed."}
       restartGate={vi.fn().mockResolvedValue("immediate")}
     />);
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Admin");
     const button = screen.getByRole("button", { name: "Repair Items" });
-    expect(button.closest(".playerAdmin_repairSection")).toBeInTheDocument();
+    expect(button.closest('[data-tool="Repairs"]')).toHaveAttribute("open");
     expect(playersApi.previewInventoryRepair).not.toHaveBeenCalled();
     return { button, confirmAction };
   }
@@ -158,7 +159,7 @@ describe("CharacterAdminUI repairs and deleted-character recovery", () => {
       formatMutationResult={() => "Action completed."}
       restartGate={vi.fn().mockResolvedValue("immediate")}
     />);
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Admin");
     fireEvent.click(screen.getByRole("button", { name: "Repair Login Queue" }));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(
       expect.stringContaining("close the game first. Active queues will not be deleted."),
@@ -183,7 +184,7 @@ describe("CharacterAdminUI repairs and deleted-character recovery", () => {
       restartGate={vi.fn().mockResolvedValue("immediate")}
     />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Admin");
     expect(await screen.findByRole("option", { name: /Drew · 50 Items/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Recover Character" }));
 

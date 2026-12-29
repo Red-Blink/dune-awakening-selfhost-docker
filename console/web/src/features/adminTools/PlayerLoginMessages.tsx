@@ -1,101 +1,58 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Mail } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { adminApi, type PlayerLoginMessage } from "../../api/admin";
-import { StatusPill } from "../../components/common/DisplayPrimitives";
-import { useFormSubmission } from "../../lib/formSubmission";
+import { PlayerTiles, targetNames, targetSummary, type PlayerTarget } from "../players/playerTargets";
 import { friendlyInlineError } from "../players/playerAdminUtils";
-import { LoginMessageRecipients, type LoginMessageRecipient } from "./LoginMessageRecipients";
+import { TaskFlow } from "./TaskFlow";
 
-const STATUS_LABELS = { pending: "Pending", sending: "Sending", sent: "Sent", failed: "Failed", cancelled: "Cancelled" };
-export function PlayerLoginMessages({ active = true, onAccessDenied }: { active?: boolean; onAccessDenied?: () => void }) {
+/** The queue of private messages that wait for a login. `available` turns false when the session may not read it. */
+export function useLoginMessages() {
   const [messages, setMessages] = useState<PlayerLoginMessage[] | null>(null);
   const [available, setAvailable] = useState(true);
-  const [recipients, setRecipients] = useState<LoginMessageRecipient[]>([]);
-  const [message, setMessage] = useState("");
-  const { pending: busy, run: submit } = useFormSubmission();
-  const [queueOpen, setQueueOpen] = useState(false);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [loadError, setLoadError] = useState("");
-
-  useEffect(() => {
-    if (busy || !available || !active) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function refresh() {
-      try {
-        const response = await adminApi.playerLoginMessages();
-        if (cancelled) return;
-        setMessages(response.messages);
-        setLoadError("");
-      } catch (error) {
-        if (cancelled) return;
-        if (error instanceof ApiError && error.status === 403) {
-          setAvailable(false);
-          onAccessDenied?.();
-          return;
-        }
-        setLoadError(friendlyInlineError(error));
-      }
-      if (!cancelled) timer = setTimeout(refresh, 10_000);
-    }
-    void refresh();
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [active, available, busy, onAccessDenied]);
-
-  function changeQueue(cancelId?: string) {
-    if (busy || (!cancelId && (!recipients.length || !message.trim()))) return;
-    return submit(async () => {
+  const revision = useRef(0);
+  const load = useCallback(async () => {
+    const started = revision.current;
+    try {
+      const response = await adminApi.playerLoginMessages();
+      // A list that was requested before a change must not bring the old queue back.
+      if (started !== revision.current) return;
+      setMessages(response.messages);
       setError("");
-      setNotice("");
-      try {
-        const response = cancelId ? await adminApi.cancelPlayerLoginMessage(cancelId) : await adminApi.queuePlayerLoginMessage(recipients.map(({ id }) => id), message);
-        setMessages(response.messages);
-        setQueueOpen(true);
-        if (!cancelId) {
-          setMessage("");
-          setRecipients([]);
-        }
-        setNotice(cancelId ? "Message cancelled." : "Message queued for the selected recipients.");
-      } catch (error) {
-        setError(friendlyInlineError(error));
-      }
-    });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 403) setAvailable(false);
+      else setError(friendlyInlineError(failure));
+    }
+  }, []);
+  useEffect(() => {
+    if (!available) return undefined;
+    void load();
+    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [available, load]);
+  async function change(request: () => Promise<{ messages: PlayerLoginMessage[] }>) {
+    revision.current += 1;
+    const response = await request();
+    revision.current += 1;
+    setMessages(response.messages);
   }
+  return {
+    messages, available, error,
+    queue: (playerIds: string[], message: string) => change(() => adminApi.queuePlayerLoginMessage(playerIds, message)),
+    cancel: (id: string) => change(() => adminApi.cancelPlayerLoginMessage(id))
+  };
+}
 
-  if (!available) return null;
+const MAX_LENGTH = 500;
 
-  return <section className="login-message-panel" aria-labelledby="login-message-title">
-    <h4 id="login-message-title">Message on Next Login</h4>
-    <p className="muted">Send the same private message to each selected player on their next login.</p>
-    <LoginMessageRecipients selected={recipients} onChange={setRecipients} disabled={busy || !messages} active={active} />
-    <label className="broadcast-message">Message
-      <textarea rows={3} maxLength={500} value={message} disabled={busy} onChange={(event) => setMessage(event.target.value)} placeholder="Write a private message" />
-    </label>
-    <div className="broadcast-controls-row">
-      <button type="button" disabled={busy || !recipients.length || !message.trim()} onClick={() => void changeQueue()}>Queue Message</button>
-      {notice && <span className="inline-action-result success" role="status">{notice}</span>}
-    </div>
-    {error && <p className="danger-note" role="alert">{error}</p>}
-    {loadError && <p className="danger-note" role="status">{loadError}</p>}
-    <details className="technical-details login-message-queue" open={queueOpen} onToggle={(event) => setQueueOpen(event.currentTarget.open)}>
-      <summary>Message Queue</summary>
-      {messages?.length ? <ul className="login-message-list">
-        {messages.map((entry) => <li key={entry.id}>
-          <div className="panel-title">
-            <strong data-no-translate>{entry.recipientName}</strong>
-            <StatusPill value={STATUS_LABELS[entry.status]} />
-          </div>
-          {entry.message && <p dir="auto" data-no-translate>{entry.message}</p>}
-          {entry.error && <p className="danger-note">{entry.error}</p>}
-          <div className="action-line">
-            <time className="muted" dateTime={entry.finishedAt || entry.createdAt} data-no-translate>
-              {new Date(entry.finishedAt || entry.createdAt).toLocaleString()}
-            </time>
-            {entry.status === "pending" && <button type="button" disabled={busy} onClick={() => void changeQueue(entry.id)}>Cancel Message</button>}
-          </div>
-        </li>)}
-      </ul> : <p className="muted">{messages ? "No player messages yet." : "Loading Messages…"}</p>}
-    </details>
-  </section>;
+export function LoginMessageFlow({ origin, onClose, onQueue }: { origin: HTMLElement | null; onClose: () => void; onQueue: (playerIds: string[], message: string) => Promise<void> }) {
+  const [message, setMessage] = useState("");
+  const [targets, setTargets] = useState<PlayerTarget[]>([]);
+  return <TaskFlow icon={Mail} title="Login Message" text="Leave a private note that waits for the next login." origin={origin} onClose={onClose} onReset={() => { setMessage(""); setTargets([]); }} action="Queue Message" busyLabel="Queueing..."
+    run={async () => { await onQueue(targets.map(({ id }) => id), message); return { title: "Message Queued", text: `Waiting for ${targetNames(targets)}.` }; }} steps={[
+      { title: "What Do You Want to Say?", ok: Boolean(message.trim()), summary: message, body: <label className="sp-field"><span>Private Message</span><textarea rows={4} maxLength={MAX_LENGTH} value={message} placeholder="Write a private message" onChange={(event) => setMessage(event.target.value)} /></label> },
+      { title: "Who Is It For?", ok: targets.length > 0, summary: targetSummary(targets), body: <PlayerTiles selected={targets} onChange={setTargets} hint="Offline players are fine, the message waits for them." /> },
+      { title: "Check and Queue", ok: true, summary: "", body: <><div className="sp-inset" dir="auto" data-no-translate>{message}</div><p className="muted">Each player sees it once, on the next login.</p></> }
+    ]} />;
 }

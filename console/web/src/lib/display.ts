@@ -143,3 +143,21 @@ export function formatRelativeAge(date: Date, now = Date.now()) {
   const [label, size] = units.find(([, unitSeconds]) => seconds >= unitSeconds) || units[units.length - 1];
   return `${Math.max(1, Math.floor(seconds / size))}${label}`;
 }
+
+export function errorText(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function plural(count: number, noun: string) {
+  return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** The "Label: value" lines of a dune command, with the labels as snake_case keys. */
+export function parseKeyValueText(text: string) {
+  const out: Record<string, string> = {};
+  for (const line of stripAnsi(text).split(/\r?\n/)) {
+    const match = line.trim().match(/^([^:=]{2,80}):\s*(.*)$/);
+    if (match) out[match[1].trim().toLowerCase().replace(/\s+/g, "_")] = match[2].trim();
+  }
+  return out;
+}

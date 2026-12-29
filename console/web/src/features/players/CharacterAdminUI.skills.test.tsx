@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
 import type { Task } from "../../api/setup";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 vi.mock("../../api/admin", () => ({
@@ -26,6 +27,7 @@ vi.mock("../../api/players", () => ({
   }
 }));
 
+vi.mock("./PlayerAssets", async (original) => ({ ...await original<typeof import("./PlayerAssets")>(), PlayerAssets: ({ spawn }: { spawn: React.ReactNode }) => <>{spawn}</> }));
 vi.mock("./PlayerSummary", () => ({ PlayerSummary: () => <div>Summary</div> }));
 vi.mock("./PlayerDetailTab", () => ({ PlayerDetailTab: () => <div>Inventory</div> }));
 
@@ -62,7 +64,7 @@ beforeEach(() => {
 describe("CharacterAdminUI Tank catalog", () => {
   it("uses centered icons and expands Journey children without changing their state", async () => {
     render(<CharacterAdminUI {...baseProps} detail={{ player: { actual_online_status: "Offline" } }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Journey" }));
+    openSection("Journey");
     fireEvent.click(await screen.findByRole("button", { name: "Story (2)" }));
     const expand = screen.getByRole("button", { name: "Expand" });
     expect(expand.querySelector("svg.lucide-plus")).toHaveAttribute("width", "12");
@@ -79,7 +81,8 @@ describe("CharacterAdminUI Tank catalog", () => {
     const confirm = vi.fn().mockResolvedValue(false);
     vi.mocked(adminApi.structuredVehicles).mockResolvedValue({ vehicles: [{ id: "Tank", name: "Tank", templates: ["T0"] }] });
     render(<CharacterAdminUI {...baseProps} confirmAction={confirm} detail={{ player: { actual_online_status: "Online" } }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Assets");
+    fireEvent.click(screen.getByRole("button", { name: "Spawn Vehicle" }));
     await screen.findByRole("option", { name: "Tier 6 Booster Dart" });
     fireEvent.click(screen.getByRole("button", { name: "Spawn" }));
     await waitFor(() => expect(confirm).toHaveBeenCalled());
@@ -95,7 +98,8 @@ describe("CharacterAdminUI Tank catalog", () => {
     vi.mocked(playersApi.spawnVehicle).mockResolvedValue({ task });
     const confirm = vi.fn().mockResolvedValue(true);
     render(<CharacterAdminUI {...baseProps} confirmAction={confirm} waitForTask={waiting} detail={{ player: { actual_online_status: "Online" } }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Assets");
+    fireEvent.click(screen.getByRole("button", { name: "Spawn Vehicle" }));
     await screen.findByRole("option", { name: "Tier 6 Booster Dart" });
     fireEvent.click(screen.getByRole("button", { name: "Spawn" }));
     expect(await screen.findByText("Spawning Regis Tank for OfflinePlayer")).toBeInTheDocument();
@@ -109,7 +113,8 @@ describe("CharacterAdminUI Tank catalog", () => {
   it("shows Regis Tank and six presets when enabled, even without a profile map", async () => {
     vi.mocked(adminApi.structuredVehicles).mockResolvedValue({ vehicles: [{ id: "Tank", name: "Tank", templates: ["T0", "T6_CombatDart", "T6_CombatFire", "T6_DartInventory", "T6_RocketInventory", "T6_FireInventory"] }] });
     render(<CharacterAdminUI {...baseProps} detail={{ player: { online_status: "Offline" } }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Assets");
+    fireEvent.click(screen.getByRole("button", { name: "Spawn Vehicle" }));
     expect(await screen.findByRole("option", { name: "Regis Tank" })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: "Tier 6 Booster Dart" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Tier 6 Booster Rocket" })).toBeInTheDocument();
@@ -129,6 +134,7 @@ describe("CharacterAdminUI currency schema", () => {
       }}
     />);
 
+    openSection("Quick Rewards");
     const row = screen.getByText("Give Currency").closest(".playerAdmin_actionRow");
     expect(row).not.toBeNull();
     const select = row!.querySelector("select") as HTMLSelectElement;
@@ -151,7 +157,7 @@ describe("CharacterAdminUI skill live grants", () => {
       detail={{ player: { actual_online_status: "Offline" }, capabilities: {} }}
     />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
+    openSection("Skills");
 
     expect(await screen.findByText("The player must be online to change skills or restore starter skills.")).toBeInTheDocument();
     const rankButton = await screen.findByRole("button", { name: "Set Energy Capsule rank 1" });
@@ -179,7 +185,7 @@ describe("CharacterAdminUI skill rank bars", () => {
       detail={{ player: { actual_online_status: "Online" }, capabilities: {} }}
     />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
+    openSection("Skills");
     fireEvent.click(await screen.findByRole("button", { name: "Bene Gesserit" }));
 
     expect(await screen.findByRole("button", { name: "Set Weirding Step rank 3" })).toBeInTheDocument();
@@ -206,7 +212,7 @@ describe("CharacterAdminUI skill rank from points", () => {
       detail={{ player: { actual_online_status: "Online" }, capabilities: {} }}
     />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
+    openSection("Skills");
     fireEvent.click(await screen.findByRole("button", { name: "Bene Gesserit" }));
 
     // Rank 2 of 3: clicking pip 2 would clear it, so its label reads "rank 0".
@@ -237,6 +243,7 @@ describe("CharacterAdminUI item grant results", () => {
       detail={{ player: { actual_online_status: "Offline" }, capabilities: {} }}
     />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     fireEvent.click(screen.getByRole("button", { name: "Give Items" }));
     fireEvent.click(await screen.findByRole("button", { name: /Test Augment/ }));
     fireEvent.click(screen.getByRole("button", { name: "Give Item" }));

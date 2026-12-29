@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { serverApi } from "../../api/server";
 import { AdminToolsPanel } from "./AdminToolsPanel";
@@ -24,25 +24,22 @@ afterEach(() => vi.useRealTimers());
 
 const renderPanel = () => render(<AdminToolsPanel onError={vi.fn()} confirmAction={vi.fn(async () => true)} />);
 
-test("each section shows its content straight away, with no expand step", () => {
+test("tasks, automation, planned messages and history are on one page", async () => {
   renderPanel();
-  for (const tab of ["Restart Schedule", "Character Transfer", "Command History"]) {
-    fireEvent.click(screen.getByRole("tab", { name: tab }));
-    expect(screen.queryByRole("button", { name: /^(Expand|Collapse) / })).toBeNull();
-  }
+  for (const name of ["Give Items", "Broadcast", "Login Message", "Scheduled Message", "Restart Messages"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  for (const name of ["Message of the Day", "Join and Leave Announcements", "Daily Restart", "Restart Countdown", "Character Transfer", "Public IP Monitor", "Clean Stop on Host Shutdown"]) expect(screen.getByRole("button", { name: `${name} Settings` })).toBeInTheDocument();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.getByText("Planned Messages")).toBeInTheDocument();
   expect(screen.getByText("Command history will appear here after an admin action runs.")).toBeInTheDocument();
 });
 
-test("the restart queue refreshes only while the Restart Schedule tab is open", async () => {
-  renderPanel();
+test("the restart queue refreshes while the page is open and stops with it", async () => {
+  const view = renderPanel();
   const refreshes = () => vi.mocked(serverApi.restartQueue).mock.calls.length;
-
-  fireEvent.click(screen.getByRole("tab", { name: "Restart Schedule" }));
   const opened = refreshes();
   await act(async () => { vi.advanceTimersByTime(10000); });
   expect(refreshes()).toBe(opened + 1);
-
-  fireEvent.click(screen.getByRole("tab", { name: "Live Tools" }));
+  view.unmount();
   const left = refreshes();
   await act(async () => { vi.advanceTimersByTime(30000); });
   expect(refreshes()).toBe(left);

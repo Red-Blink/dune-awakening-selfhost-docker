@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 vi.mock("../../api/admin", () => ({
@@ -49,7 +50,7 @@ beforeEach(() => {
 
 async function openContracts() {
   render(<CharacterAdminUI {...baseProps} detail={{ player: { actual_online_status: "Offline" } }} />);
-  fireEvent.click(screen.getByRole("button", { name: "Journey" }));
+  openSection("Journey");
   await screen.findByRole("button", { name: "Contracts (3)" });
   fireEvent.click(screen.getByRole("button", { name: "Contracts (3)" }));
 }

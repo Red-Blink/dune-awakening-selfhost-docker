@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { MapsPanel } from "./MapsPanel";
+import { closeOpen, openWorld, rowOf } from "./mapsTestHelpers";
 
 // The map editors keep the facts the overview table does not show: when the
 // map or Sietch last restarted and whether a Sietch has a password.
@@ -84,8 +85,6 @@ const TABLE = [
 ].join("\n");
 
 it("shows Last Restart and the Sietch password state in the map editors", async () => {
-  localStorage.removeItem("arrakis.mapsTab");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core"]));
   const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
   api.memory.mockResolvedValue({ stdout: "" });
   api.liveMemory.mockResolvedValue({ rows: [] });
@@ -99,22 +98,25 @@ it("shows Last Restart and the Sietch password state in the map editors", async 
     waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} restartGate={vi.fn().mockResolvedValue("immediate")} />);
   // The fact tiles only, not the editor's own Password field.
   const fact = (editor: HTMLElement, label: string) => [...editor.querySelectorAll(".key-value-item")].find((item) => item.querySelector("span")?.textContent === label) as HTMLElement;
-  const rows = () => [...document.querySelectorAll("tr")] as HTMLElement[];
-  await waitFor(() => expect(rows().some((row) => row.classList.contains("sietch-child-row") && row.textContent?.includes("Sietch Abbir"))).toBe(true));
 
   // Hagga Basin's primary Sietch: no restart recorded, no password.
-  const hagga = rows().find((row) => !row.classList.contains("sietch-child-row") && !row.classList.contains("maps-group-row") && row.textContent?.includes("Survival_1")) as HTMLElement;
-  fireEvent.click(within(hagga).getByRole("button", { name: "Edit" }));
+  await openWorld("Hagga Basin", "Sietches");
+  const abbir = await waitFor(() => { const row = rowOf(document.querySelector(".sietch-child-meta") as Element); expect(row).toHaveTextContent("Sietch Abbir"); return row; });
   let editor = document.querySelector(".inline-edit-panel") as HTMLElement;
   expect(fact(editor, "Last Restart")).toHaveTextContent("Not Recorded Yet");
   expect(fact(editor, "Password")).toHaveTextContent("Not Set");
-  fireEvent.click(within(hagga).getByRole("button", { name: "Close" }));
 
   // Sietch Abbir: the recorded restart of partition 31 and a set password.
-  const abbir = rows().find((row) => row.classList.contains("sietch-child-row") && row.textContent?.includes("Sietch Abbir")) as HTMLElement;
   fireEvent.click(within(abbir).getByRole("button", { name: "Edit" }));
   editor = document.querySelector(".inline-edit-panel") as HTMLElement;
   const restarted = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date("2026-12-01T10:30:00Z"));
   await waitFor(() => expect(fact(editor, "Last Restart")).toHaveTextContent(restarted));
   expect(fact(editor, "Password")).toHaveTextContent(/^PasswordSet$/);
+
+  // Closing the Sietch leaves its map open; closing the map closes both.
+  fireEvent.click(within(abbir).getByRole("button", { name: "Close" }));
+  expect(screen.getByRole("dialog", { name: "Hagga Basin" })).toBeInTheDocument();
+  expect(within(abbir).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+  closeOpen();
+  await waitFor(() => expect(document.querySelector(".inline-edit-panel")).toBeNull());
 });

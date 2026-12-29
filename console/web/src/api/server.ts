@@ -10,6 +10,9 @@ export type PerformanceSnapshot = {
   sampledAt: string;
 };
 
+// Since the last API start, at most one day.
+export type PerformanceHistory = { intervalMinutes: number; utcOffsetMinutes: number; samples: { at: string; cpuPercent: number; memoryUsedBytes: number }[] };
+
 export type RestartMessageTemplate = { title: string; body: string };
 
 export type RestartMessages = { battlegroup: RestartMessageTemplate; map: RestartMessageTemplate };
@@ -167,6 +170,7 @@ export const serverApi = {
   // isHomeActionComplete call a restart finished before it had started.
   status: (opts?: { fresh?: boolean }) => api<ServerStatusResponse & StatusStamp>(`/api/server/status${freshQuery(opts?.fresh)}`),
   performance: () => api<PerformanceSnapshot>("/api/server/performance"),
+  performanceHistory: () => api<PerformanceHistory>("/api/server/performance/history"),
   restartHistory: () => api<RestartHistoryResponse>("/api/server/restart-history"),
   restartHistoryPage: (scope: string, page: number, pageSize: number, signal?: AbortSignal) => {
     const params = new URLSearchParams({ scope, page: String(page), pageSize: String(pageSize) });

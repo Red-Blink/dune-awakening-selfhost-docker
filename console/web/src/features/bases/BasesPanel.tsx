@@ -1,5 +1,7 @@
+import { errorText } from "../../lib/display";
+import { finishedTask } from "../../lib/tasks";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Boxes, ChevronDown, ChevronUp, Download, Droplet, Fuel, Grid3X3, KeyRound, Lock, Settings, Trash2, Users, X, Zap } from "lucide-react";
+import { Boxes, ChevronDown, ChevronUp, Download, Droplet, Fuel, Grid3X3, KeyRound, Lock, Trash2, Users, X, Zap } from "lucide-react";
 import { BaseInventoryTab } from "./BaseInventoryTab";
 import { BaseChildPermissionsTab } from "./BaseChildPermissionsTab";
 import { BaseLandClaimTab } from "./BaseLandClaimTab";
@@ -7,9 +9,10 @@ import { BasePermissionsTab } from "./BasePermissionsTab";
 import { BaseWaterTab } from "./BaseWaterTab";
 import { AutoRefillSettingsOverlay } from "./AutoRefillSettingsOverlay";
 import { DownloadBaseDialog, type DownloadBaseTarget } from "./DownloadBaseDialog";
+import { AutoRefillCard, DangerZone, LOW_SUPPLY_PERCENT, NeedyBasesCard, SupplyGauge, reserveText, type NeedyBase } from "./BasePageParts";
 import { PlayerAccessSelect } from "../../components/common/PlayerAccessSelect";
 import { PLAYER_ACCESS_DEFAULT, accessCountLabel, accessEmptyAdjective, describePlayerAccess, filterRowsByAccess, type PlayerAccessFilter } from "../../lib/playerAccess";
-import { basesApi, type AutoRefillBase, type AutoRefillWaterBase, type RefillDeviceResult, type RefillWaterDeviceResult } from "../../api/bases";
+import { basesApi, type AutoRefillBase, type AutoRefillWaterBase, type BaseNeed, type BaseSupply, type RefillDeviceResult, type RefillWaterDeviceResult } from "../../api/bases";
 import { friendlyMapName } from "../maps/mapNames";
 import { mapsApi } from "../../api/maps";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
@@ -20,7 +23,9 @@ import { DataTable, type SortDirection } from "../../components/common/DataTable
 import { QueueBadges, queueCountsSummary, queueCountsTotal, type QueueCounts } from "../../components/common/QueueBadges";
 import { childAccessPieceCountForPartition, pendingRefillCountForPartition, usePendingBaseDeletes, usePendingChildAccess, usePendingRefills, usePendingWaterRefills } from "../../lib/usePendingRefills";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "../server/restartQueueGuard";
-import { NamedInput } from "../../components/common/accessibility";
+import { Building2, ChevronRight, Clock, RefreshCw, Upload } from "lucide-react";
+import { Actions, Empty, Expand, Facts, MenuButton, Meter, PageHead, PulseButton, SearchExpand, Segments, Setting, Skeleton, openable, useContextMenu } from "../../spatial";
+import "./spatial.css";
 type BasesPanelProps = {
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
@@ -32,6 +37,9 @@ type BasesPanelProps = {
   embedded?: boolean;
   // The Bases page's "Bases | Base Backups" toggle (BasesPage), in the title.
   viewSwitch?: ReactNode;
+  // Reports how many bases there are, for the count beside the toggle.
+  onCount?: (count: number) => void;
+  onOpenBackups?: () => void;
 };
 
 type SharedWithEntry = { name: string; rank: number; label: string };
@@ -42,6 +50,8 @@ type GeneratorEntry = {
   fuelName: string;
   fuelCells: number;
   generatorCount: number;
+  // What the devices of this type can hold; null for a type without a known limit.
+  fuelCapacity?: number | null;
   runtimeSeconds: number;
   // Generators of this type with no accepted fuel units queued in inventory.
   // This deliberately does not claim that a stale burn marker is still active.
@@ -123,6 +133,20 @@ const BASES_AUTO_REFRESH_MS = 15 * 60_000; // 15 minutes — listBases is expens
 const BASES_PAGE_SIZES = [25, 50, 100, 200] as const;
 const BASES_DEFAULT_PAGE_SIZE = 50;
 
+// The columns the list endpoint can sort by.
+const BASES_SORTS = [
+  { column: "supply", label: "Runs Out First" },
+  { column: "name", label: "Base Name" },
+  { column: "owner_name", label: "Owner" },
+  { column: "base_type", label: "Base Type" },
+  { column: "map", label: "Map" },
+  { column: "piece_count", label: "Building Pieces" },
+  { column: "placeable_count", label: "Placeables" },
+  { column: "shared_with", label: "Shared With" },
+  { column: "coordinates", label: "Coordinates" },
+  { column: "base_id", label: "ID" }
+];
+
 type BasesCache = {
   scope: string;
   q: string;
@@ -184,22 +208,6 @@ function readCachedRefillStatus() {
 
 function sameView(cache: BasesCache | null, scope: string, q: string, page: number, pageSize: number, sortColumn: string, sortDirection: SortDirection) {
   return !!cache && cache.scope === scope && cache.q === q && cache.page === page && cache.pageSize === pageSize && cache.sortColumn === sortColumn && cache.sortDirection === sortDirection;
-}
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
-// Polls a restart task to a terminal state. The ceiling matches the 30-minute
-// timeout the API gives restart operations, since a Deep Desert respawn has to
-// boot and load a level, not just bounce a service.
-async function waitForTask(task: Task) {
-  let current = task;
-  for (let i = 0; i < 1800 && !["succeeded", "failed", "cancelled"].includes(current.status); i += 1) {
-    await new Promise((resolveTick) => window.setTimeout(resolveTick, 1000));
-    current = (await setupApi.task(current.id)).task;
-  }
-  return current;
 }
 
 type QueueRestartTarget =
@@ -375,11 +383,15 @@ function renderBaseCell(row: Record<string, unknown>, column: string, instanceNa
   );
 }
 
-export function BasesPanel({ onError, confirmAction, restartGate, formatMutationResult, focusRequest, playerId = "", playerName = "", embedded = false, viewSwitch }: BasesPanelProps) {
+type PageTab = "overview" | "inventory" | "access" | "supply" | "land";
+
+export function BasesPanel({ onError, confirmAction, restartGate, formatMutationResult, focusRequest, playerId = "", playerName = "", embedded = false, viewSwitch, onCount, onOpenBackups }: BasesPanelProps) {
   // Per-player view only: which of the player's bases to list. The access level
   // is part of the cache scope so each choice keeps its own cached view.
   const [access, setAccess] = useState<PlayerAccessFilter>(PLAYER_ACCESS_DEFAULT);
-  const scope = playerId ? `player:${playerId}:${access}` : "all";
+  // The page's pills. Part of the scope for the same reason.
+  const [need, setNeed] = useState<BaseNeed>("");
+  const scope = playerId ? `player:${playerId}:${access}` : `all:${need}`;
   // Drop the previous level's rows at once so they cannot be acted on under the new level's header.
   // The loading branch swaps in a separate header, so the select the user just used is unmounted;
   // hand focus back to the live one once loading ends so keyboard users are not dropped on <body>.
@@ -402,7 +414,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
   const [submittedQ, setSubmittedQ] = useState(() => initialCache?.q ?? "");
   const [page, setPage] = useState(() => initialCache?.page ?? 0);
   const [pageSize, setPageSize] = useState<number>(() => initialCache?.pageSize ?? (playerId ? 5000 : BASES_DEFAULT_PAGE_SIZE));
-  const [sortColumn, setSortColumn] = useState(() => initialCache?.sortColumn ?? "name");
+  const [sortColumn, setSortColumn] = useState(() => initialCache?.sortColumn ?? (playerId ? "name" : "supply"));
   const [sortDirection, setSortDirection] = useState<SortDirection>(() => initialCache?.sortDirection ?? "asc");
   const [rows, setRows] = useState<BaseRow[]>(() => initialCache?.rows ?? []);
   // partition id -> operator-chosen instance name ("Deep Desert PvE", "Sietch
@@ -426,6 +438,22 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
       accessSelectRef.current?.focus();
     }
   }, [loading]);
+  // Fill levels of every base, not just this page of the list. Null until the
+  // first answer; false when it could not be read.
+  const [supplies, setSupplies] = useState<BaseSupply[] | null | false>(null);
+  const [pageTab, setPageTab] = useState<PageTab>("overview");
+  const [refillingMany, setRefillingMany] = useState<Set<number>>(new Set());
+  const [savingAll, setSavingAll] = useState<"" | "fuel" | "water">("");
+  const context = useContextMenu();
+  const loadSupplies = useCallback(async (fresh = false) => {
+    if (playerId) return;
+    try {
+      const result = await basesApi.supplies(fresh);
+      setSupplies(result.supported ? result.bases : false);
+    } catch {
+      setSupplies((current) => current || false);
+    }
+  }, [playerId]);
   const [downloadTarget, setDownloadTarget] = useState<DownloadBaseTarget | null>(null);
   const [refillingId, setRefillingId] = useState("");
   const [refillResult, setRefillResult] = useState(() => readCachedRefillStatus().text);
@@ -458,6 +486,9 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
   // clickable and a second restart cannot erase the first one's spinner.
   const [restartingTargets, setRestartingTargets] = useState<string[]>(() => restartingTargetsCache);
   const [expandedBaseId, setExpandedBaseId] = useState<string | null>(null);
+  // The open base as last listed: a refill can move it to another page or out of the filter.
+  const openedBase = useRef<BaseRow | null>(null);
+  const [expandOrigin, setExpandOrigin] = useState<HTMLElement | null>(null);
   // Enrollment is console-owned config, not part of a base row, so it is fetched
   // once rather than polled: it only changes when this panel changes it.
   const [autoRefillBases, setAutoRefillBases] = useState<Map<string, AutoRefillBase>>(new Map());
@@ -500,7 +531,9 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     setQ(id);
     setSubmittedQ(id);
     setPage(0);
+    setNeed("");
     setExpandedTab("power");
+    setPageTab("overview");
     setExpandedBaseId(id);
   }, [focusRequest?.nonce]);
 
@@ -516,8 +549,9 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
   const load = useCallback(async (params: { q: string; page: number; pageSize: number; sortColumn: string; sortDirection: SortDirection }, options: { silent?: boolean } = {}) => {
     const requestId = ++requestIdRef.current;
     if (!options.silent) onError("");
+    void loadSupplies();
     try {
-      const result = playerId ? await basesApi.forPlayer(playerId, { ...params, access }) : await basesApi.list(params);
+      const result = playerId ? await basesApi.forPlayer(playerId, { ...params, access }) : await basesApi.list(need ? { ...params, need } : params);
       if (requestIdRef.current !== requestId) return;
       // The server applies the access filter. Re-checking it here also covers an
       // older API that ignores the parameter; the endpoint is unpaginated for a
@@ -580,7 +614,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     } finally {
       if (requestIdRef.current === requestId) setLoading(false);
     }
-  }, [onError, playerId, scope, access]);
+  }, [onError, playerId, scope, access, need, loadSupplies]);
 
   useEffect(() => {
     let cancelled = false;
@@ -714,7 +748,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
       } else {
         // The module cache still holds pre-refill fuel counts for this view.
         basesCache = null;
-        await load({ q: submittedQ, page, pageSize, sortColumn, sortDirection });
+        await Promise.all([loadSupplies(true), load({ q: submittedQ, page, pageSize, sortColumn, sortDirection }, { silent: !playerId })]);
       }
     } catch (error) {
       const text = errorText(error);
@@ -728,11 +762,6 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
   async function handleCancelQueuedRefill(base: BaseRow) {
     const id = String(base.base_id);
     const label = base.name || `base ${id}`;
-    const confirmed = await confirmAction(`Cancel the queued generator refill for "${label}"?`, {
-      title: "Cancel Queued Refill",
-      confirmLabel: "Cancel Refill"
-    });
-    if (!confirmed) return;
     onError("");
     setCancelingId(id);
     try {
@@ -777,6 +806,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
         // BaseWaterTab fetches it separately -- so an immediate (non-queued)
         // write needs its own signal to make an already-open Water tab refetch.
         setWaterRefreshToken((token) => token + 1);
+        void loadSupplies(true);
       }
     } catch (error) {
       const text = errorText(error);
@@ -790,11 +820,6 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
   async function handleCancelQueuedWaterRefill(base: BaseRow) {
     const id = String(base.base_id);
     const label = base.name || `base ${id}`;
-    const confirmed = await confirmAction(`Cancel the queued water refill for "${label}"?`, {
-      title: "Cancel Queued Refill",
-      confirmLabel: "Cancel Refill"
-    });
-    if (!confirmed) return;
     onError("");
     setCancelingWaterId(id);
     try {
@@ -846,6 +871,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
         // reload the list rather than try to splice one row out locally --
         // the module cache still holds pre-delete counts for this view.
         setExpandedBaseId((current) => current === id ? null : current);
+        setExpandedBaseId(null);
         basesCache = null;
         await load({ q: submittedQ, page, pageSize, sortColumn, sortDirection });
       }
@@ -886,11 +912,6 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
   async function handleCancelQueuedDelete(base: BaseRow) {
     const id = String(base.base_id);
     const label = base.name || `base ${id}`;
-    const confirmed = await confirmAction(`Cancel the queued delete for "${label}"?`, {
-      title: "Cancel Queued Delete",
-      confirmLabel: "Cancel Delete"
-    });
-    if (!confirmed) return;
     onError("");
     setCancelingDeleteId(id);
     try {
@@ -1111,7 +1132,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
       writeRefillStatus(`Restarting ${label}, its queued refills apply while it is down`, "running");
       // Report what the restart actually did. Without this the running line
       // stands forever and a failed restart reads as a successful one.
-      const finished = await waitForTask(startedTask);
+      const finished = await finishedTask(startedTask, 1800);
       const [refreshedFuel, refreshedWater, refreshedDeletes, refreshedPermissions] = await Promise.all([
         refreshPendingRefills(), refreshPendingWaterRefills(), refreshPendingBaseDeletes(), refreshPendingChildAccess()
       ]);
@@ -1178,7 +1199,8 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     const target = panel ?? tab;
     if (!target) return;
     lastExpandedRef.current = expandedBaseId;
-    target.scrollIntoView?.({ block: "nearest" });
+    // The Bases page opens details in their own panel, already in view.
+    if (playerId) target.scrollIntoView?.({ block: "nearest" });
   }, [expandedBaseId, rows]);
 
   // The expanded row's own height varies with its content (a wrapped
@@ -1223,8 +1245,102 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     };
   }, [expandedBaseId, expandedTab, rows]);
 
+  useEffect(() => { if (!loading) onCount?.(totalBases); }, [loading, totalBases, onCount]);
+
+  // Several refills behind one confirmation: every base in the list, or power
+  // and water of one base. Each supply is its own request, exactly as when it
+  // is refilled alone.
+  async function refillMany(bases: { baseId: number; name: string; fuel: boolean; water: boolean }[]) {
+    const jobs = bases.flatMap((base) => [base.fuel && { base, kind: "fuel" as const }, base.water && { base, kind: "water" as const }].filter((job) => job !== false));
+    if (!jobs.length) return false;
+    const name = bases[0].name || `base ${bases[0].baseId}`, what = bases[0].fuel && bases[0].water ? "power and water" : bases[0].fuel ? "power" : "water";
+    const queueable = canQueue || canQueueWater;
+    const confirmed = await confirmAction(bases.length === 1 ? `Refill ${what} at "${name}" to full?` : `Refill what is low at ${bases.length} bases to full?`, {
+      title: bases.length === 1 ? "Refill Base" : "Refill Bases", confirmLabel: "Refill",
+      details: bases.length === 1 ? undefined : [{ label: "Power", value: `${jobs.filter((job) => job.kind === "fuel").length} bases` }, { label: "Water", value: `${jobs.filter((job) => job.kind === "water").length} bases` }],
+      warning: queueable
+        ? "If a base's map is running, the refill is queued and applied the next time that map restarts or stops, so a live server cannot overwrite it. If the map is already down, it is written now. Blood is never touched -- only water."
+        : "Refill writes fuel and water straight to the database. A running game server will not show it in-game until the map server restarts. Blood is never touched -- only water."
+    });
+    if (!confirmed) return false;
+    onError("");
+    setRefillingMany(new Set(bases.map((base) => base.baseId)));
+    let queued = 0, written = 0;
+    const failures: string[] = [];
+    for (const { base, kind } of jobs) {
+      try {
+        const response = kind === "fuel" ? await basesApi.refillGenerators(String(base.baseId)) : await basesApi.refillWater(String(base.baseId));
+        if (response.result?.queued) queued += 1; else written += 1;
+      } catch (error) {
+        failures.push(`${base.name || `Base ${base.baseId}`}, ${kind === "fuel" ? "power" : "water"}: ${errorText(error)}`);
+      }
+    }
+    const done = [queued && `${queued} refill${queued === 1 ? "" : "s"} queued for the next map restart.`, written && `${written} refill${written === 1 ? "" : "s"} written now.`].filter(Boolean).join(" ");
+    writeRefillStatus([done, failures.length ? `Not refilled: ${failures.join("; ")}` : ""].filter(Boolean).join(" "), failures.length ? "fail" : "ok");
+    if (failures.length) onError(failures.join("; "));
+    await Promise.all([refreshPendingRefills(), refreshPendingWaterRefills()]);
+    if (written) {
+      basesCache = null;
+      setWaterRefreshToken((token) => token + 1);
+      await Promise.all([loadSupplies(true), load({ q: submittedQ, page, pageSize, sortColumn, sortDirection }, { silent: true })]);
+    }
+    setRefillingMany(new Set());
+    return !failures.length;
+  }
+
+  // Automatic refill is a setting of each base; the page's switch sets it for
+  // all of them, one request per base that has to change.
+  async function toggleAutoRefillForAll(kind: "fuel" | "water", enabled: boolean) {
+    if (!supplies) return;
+    const enrolled = kind === "fuel" ? autoRefillBases : autoRefillWaterBases;
+    const targets = enabled ? supplies.map((base) => String(base.baseId)).filter((id) => !enrolled.has(id)) : [...enrolled.keys()];
+    if (!targets.length) return;
+    const what = kind === "fuel" ? "generators" : "water", threshold = kind === "fuel" ? autoRefillThreshold : autoRefillWaterThreshold, hours = kind === "fuel" ? autoRefillIntervalHours : autoRefillWaterIntervalHours;
+    const confirmed = await confirmAction(`Turn ${enabled ? "on" : "off"} automatic refill of ${what} for ${targets.length} base${targets.length === 1 ? "" : "s"}?`, {
+      title: "Automatic Refill", confirmLabel: enabled ? "Turn On" : "Turn Off",
+      warning: enabled ? `Each base is checked every ${hours}h, and a refill is queued below ${threshold}%. Queued refills are written the next time the base's map restarts or stops — automatic refill never restarts a map by itself.` : "Bases that were turned on one by one are turned off too."
+    });
+    if (!confirmed) return;
+    onError("");
+    setSavingAll(kind);
+    let failed = 0, reason = "";
+    for (const id of targets) {
+      try {
+        await (kind === "fuel" ? basesApi.setAutoRefill(id, enabled) : basesApi.setAutoRefillWater(id, enabled));
+      } catch (error) {
+        failed += 1;
+        reason ||= errorText(error);
+      }
+    }
+    const changed = targets.length - failed;
+    writeRefillStatus(`Automatic refill of ${what} is ${enabled ? "on" : "off"} for ${changed} more base${changed === 1 ? "" : "s"}.${failed ? ` ${failed} could not be changed: ${reason}` : ""}`, failed ? "fail" : "ok");
+    if (failed) onError(reason);
+    await Promise.all([refreshAutoRefill(), refreshAutoRefillWater(), ...(kind === "water" ? [refreshPendingWaterRefills()] : [])]);
+    setSavingAll("");
+  }
+
   const panelClassName = embedded ? "playerAdmin_box player-bases-panel" : "panel";
   const PanelHeading = embedded ? "h4" : "h2";
+
+  const reload = () => { basesCache = null; void loadSupplies(true); void load({ q: submittedQ, page, pageSize, sortColumn, sortDirection }); };
+  const pageHead = <>
+    <PageHead title="Bases" intro="Keep every base powered and supplied. The bases that run out first are on top.">
+      <Actions more={[
+        { label: "Refresh", icon: RefreshCw, disabled: loading, run: reload },
+        onOpenBackups && { label: "Upload Base File", icon: Upload, run: onOpenBackups },
+        "-",
+        { heading: "Sort Bases By" },
+        ...BASES_SORTS.map(({ column, label }) => ({ label, checked: column === sortColumn, run: () => { if (column !== sortColumn) handleSort(column); } })),
+        { label: "Reverse Order", checked: sortDirection === "desc", run: () => { setPage(0); setSortDirection(sortDirection === "desc" ? "asc" : "desc"); } },
+        "-",
+        { heading: "Bases per Page" },
+        ...BASES_PAGE_SIZES.map((size) => ({ label: String(size), checked: size === pageSize, run: () => changePageSize(size) }))
+      ]} />
+    </PageHead>
+    {viewSwitch && <div>{viewSwitch}</div>}
+  </>;
+
+  if (loading && !playerId) return <>{pageHead}<Skeleton kinds={["split", "rows"]} label="Loading Bases" /></>;
 
   if (loading) {
     return <section className={panelClassName}>
@@ -1233,7 +1349,6 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
           <PanelHeading className={embedded ? "sr-only" : undefined}>Bases</PanelHeading>
           {playerId && <p className="playerAdmin_note">{describePlayerAccess("Bases", playerName, access)} Expand a row to use the same tools available on the main Bases page.</p>}
         </div>
-        {viewSwitch}
         {playerId && <div className="action-row players-filter-row"><PlayerAccessSelect value={access} onChange={changeAccess} disabled /></div>}
       </div>
       <div className="loading-panel">
@@ -1396,145 +1511,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     setSortDirection("asc");
   }
 
-  return (
-    <section className={panelClassName}>
-      <div className="panel-title">
-        <div>
-          <PanelHeading className={embedded ? "sr-only" : undefined}>Bases</PanelHeading>
-          {playerId && <p className="playerAdmin_note">{describePlayerAccess("Bases", playerName, access)} Expand a row to use the same tools available on the main Bases page.</p>}
-        </div>
-        {viewSwitch}
-        <div className={playerId ? "action-row players-filter-row" : "action-row"}>
-          {/* Hidden in the per-player embed -- that view is one player's lens
-              and these settings are global -- and hidden without a refill
-              queue, matching the per-base toggles. */}
-          {!playerId && (canQueue || canQueueWater) && (
-            <button
-              className="bases-settings-button"
-              title="Auto-refill settings"
-              aria-label="Auto-refill settings"
-              onClick={() => setAutoRefillSettingsOpen(true)}
-            ><Settings size={16} /></button>
-          )}
-          {playerId && <PlayerAccessSelect value={access} onChange={changeAccess} selectRef={accessSelectRef} />}
-          <button onClick={() => void load({ q: submittedQ, page, pageSize, sortColumn, sortDirection })}>Refresh</button>
-        </div>
-      </div>
-      {playerId
-        ? <div className="player-vehicles-summary player-bases-summary" aria-label="Player base totals">
-            {access === "all"
-              ? <>
-                  <span><strong>{totalBases.toLocaleString()}</strong> Total</span>
-                  <span><strong>{totalOwned.toLocaleString()}</strong> Owned</span>
-                  <span><strong>{totalShared.toLocaleString()}</strong> Shared</span>
-                </>
-              : <span><strong>{totalBases.toLocaleString()}</strong> {accessCountLabel(access)}</span>}
-            <span><strong>{totalPieces.toLocaleString()}</strong> Building Pieces</span>
-            <span><strong>{totalPlaceables.toLocaleString()}</strong> Placeables</span>
-          </div>
-        : <p className="action-help-note">Total Bases: {totalBases.toLocaleString()} · Total Building Pieces: {totalPieces.toLocaleString()} · Total Placeables: {totalPlaceables.toLocaleString()}</p>}
-      {playerId && totalCount > rows.length && <p className="playerAdmin_note danger">This player has more bases than can be listed here; some bases may be missing.</p>}
-      {!playerId && stalledCombinedCount > 0 && <div className="bases-stalled-banner" role="alert">
-        <p className="bases-stalled-banner-title">
-          {stalledCombinedCount.toLocaleString()} base{stalledCombinedCount === 1 ? " has" : "s have"} stalled auto-refill
-          {stalledFuelCount > 0 && <span className="bases-queue-badge bases-queue-badge-fuel">
-            <Fuel size={13} aria-hidden="true" />{stalledFuelCount.toLocaleString()} fuel
-          </span>}
-          {stalledWaterCount > 0 && <span className="bases-queue-badge bases-queue-badge-water">
-            <Droplet size={13} aria-hidden="true" />{stalledWaterCount.toLocaleString()} water
-          </span>}
-        </p>
-        <p className="action-help-note">
-          Auto-refill queued 3 refills without raising the {stalledFuelCount > 0 && stalledWaterCount > 0 ? "fuel or water" : stalledFuelCount > 0 ? "fuel" : "water"} on {stalledCombinedCount === 1 ? "this base" : "these bases"}. Refill manually to find out why, or turn auto-refill off and back on to resume trying.
-        </p>
-      </div>}
-      {!playerId && combinedQueueTotal > 0 && <div className="bases-pending-refills">
-        {/* Per-resource counts rather than two bare icons over a combined
-            total: "2 refills queued" beside a fuel and a water icon does not
-            say which is which, and the split is what decides whether you go
-            looking at generators or at water containers. Same badge vocabulary
-            as the stalled banner above and the per-map rows below. */}
-        <p className="bases-pending-refills-title">
-          {/* Explicit spaces around the badges: they are inline elements, so
-              without them the text content reads "Refills queued2 fuel1 water"
-              to a screen reader and to anyone copying it. */}
-          {combinedQueueHeading} queued
-          {" "}<QueueBadges counts={combinedQueueCounts} />
-        </p>
-        <p className="action-help-note">
-          {/* No battlegroup-level advice here: this banner only offers the
-              per-map restart buttons below, so pointing at a control that
-              lives on another page is noise. Server Control's note still
-              covers the battlegroup case, next to the button that does it. */}
-          Each one is written when its map next restarts.
-        </p>
-        <ul className="bases-pending-refills-list">
-          {combinedQueueTargets.map((group) => {
-            const target = queueRestartTarget(group.partitionMap, group.partitionId, group.dimensionIndex);
-            const key = `${group.map}|${group.partitionId}`;
-            return <li key={key}>
-              <span>
-                {group.map}
-                {group.partitionMap && group.partitionMap !== group.map ? ` (${group.partitionMap})` : ""}
-                {group.partitionId ? ` · partition ${group.partitionId}` : ""}
-              </span>
-              <QueueBadges labels={false} counts={{
-                fuel: group.fuelCount, water: group.waterCount,
-                deletes: group.deleteCount, vehicleDeletes: 0, permissions: group.permissionCount
-              }} />
-              {target.kind === "none"
-                ? <span className="muted">Restart this map from the Maps tab</span>
-                : restartingTargets.includes(key)
-                  ? <span className="bases-restarting-pill">
-                      <span className="spinner" aria-hidden="true" />
-                      <span className="loading-dots" role="status">Restarting</span>
-                    </span>
-                  : <button onClick={() => void handleRestartForCombinedQueue(group)}>{target.label}</button>}
-            </li>;
-          })}
-        </ul>
-        {combinedStaleCount > 0 && <p className="bases-pending-refills-stale" role="status">
-          {combinedStaleCount.toLocaleString()} queued over 24h — {combinedStaleCount === 1 ? "its map has" : "their maps have"} not been down since. {combinedStaleHasRestartButton ? "Restart above to apply." : "Restart from the Maps tab to apply."}
-        </p>}
-      </div>}
-      {refillResult && <p
-        className={`inline-task-result bases-refill-status${refillStatus ? ` result-${refillStatus}` : ""}`}
-        role={refillStatus === "fail" ? "alert" : "status"}
-      >
-        {refillStatus === "running" && <span className="spinner" aria-hidden="true" />}
-        <strong className={refillStatus === "running" ? "loading-dots" : ""}>{refillResult}</strong>
-      </p>}
-      {!playerId && <div className="action-row bases-search-row">
-        <NamedInput
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}
-          placeholder="Search ID, name, type, or owner"
-        />
-        <button onClick={submitSearch}>Search</button>
-        <button onClick={handleClearSearch} disabled={!q && !submittedQ}>Clear</button>
-      </div>}
-      <DataTable
-        rows={rows}
-        columns={["base_id", "name", "base_type", "owner_name", "shared_with", "map", "generators", "piece_count", "placeable_count", "coordinates"]}
-        columnLabels={{
-          base_id: "ID",
-          name: "Base Name",
-          base_type: "Base Type",
-          owner_name: "Owner",
-          shared_with: "Shared With",
-          map: "Map",
-          generators: "Generators",
-          piece_count: "Building Pieces",
-          placeable_count: "Placeables",
-          coordinates: "Coordinates"
-        }}
-        tableClassName="bases-table"
-        wrapClassName="bases-table-wrap"
-        headerTitles
-        actionClassName="actions-column bases-actions-column"
-        renderCell={(row, column) => renderBaseCell(row, column, instanceNames)}
-        action={(row) => {
+  const rowActions = (row: Record<string, unknown>) => {
           const base = row as BaseRow;
           const id = String(base.base_id);
           const refillable = canRefill && base.generatorDataAvailable && refillDeviceCount(base) > 0;
@@ -1581,13 +1558,14 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
             {queuedBaseIds.has(id)
               ? <span className="bases-queued-refill" title="Refill queued — applies when this map next restarts or stops">
                   <Fuel size={16} aria-label="Refill queued for this base" />
-                  <button
+                  <PulseButton
+                    ask="Cancel Refill?"
                     className="icon-toggle-button bases-queued-refill-cancel"
                     title="Cancel Queued Refill"
                     aria-label="Cancel Queued Refill"
                     disabled={cancelingId === id}
-                    onClick={(event) => { event.stopPropagation(); void handleCancelQueuedRefill(base); }}
-                  ><X size={14} /></button>
+                    onConfirm={() => void handleCancelQueuedRefill(base)}
+                  ><X size={14} /></PulseButton>
                 </span>
               : <button
                   className={`icon-toggle-button${autoRefillStalled ? " bases-auto-refill-stalled-icon" : autoRefillOn ? " bases-auto-refill-on" : ""}`}
@@ -1599,13 +1577,14 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
             {queuedWaterBaseIds.has(id)
               ? <span className="bases-queued-refill" title="Water refill queued — applies when this map next restarts or stops">
                   <Droplet size={16} aria-label="Water refill queued for this base" />
-                  <button
+                  <PulseButton
+                    ask="Cancel Refill?"
                     className="icon-toggle-button bases-queued-refill-cancel"
                     title="Cancel Queued Refill"
                     aria-label="Cancel Queued Water Refill"
                     disabled={cancelingWaterId === id}
-                    onClick={(event) => { event.stopPropagation(); void handleCancelQueuedWaterRefill(base); }}
-                  ><X size={14} /></button>
+                    onConfirm={() => void handleCancelQueuedWaterRefill(base)}
+                  ><X size={14} /></PulseButton>
                 </span>
               : <button
                   className={`icon-toggle-button${autoRefillWaterStalled ? " bases-auto-refill-stalled-icon" : autoRefillWaterOn ? " bases-auto-refill-on" : ""}`}
@@ -1618,13 +1597,14 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
             {canDeleteBase && (deletePending
               ? <span className="bases-queued-delete" title="Delete queued — applies when this map next restarts or stops">
                   <Trash2 size={16} aria-label="Delete queued for this base" />
-                  <button
+                  <PulseButton
+                    ask="Cancel Delete?"
                     className="icon-toggle-button bases-queued-delete-cancel"
                     title="Cancel Queued Delete"
                     aria-label="Cancel Queued Delete"
                     disabled={cancelingDeleteId === id}
-                    onClick={(event) => { event.stopPropagation(); void handleCancelQueuedDelete(base); }}
-                  ><X size={14} /></button>
+                    onConfirm={() => void handleCancelQueuedDelete(base)}
+                  ><X size={14} /></PulseButton>
                 </span>
               : <button
                   className="icon-toggle-button danger"
@@ -1651,41 +1631,9 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
               ><X size={14} /></button>
             </span>}
           </span>;
-        }}
-        secondaryActionPosition="start"
-        secondaryActionLabel=""
-        secondaryActionClassName="bases-expand-column"
-        secondaryAction={(row) => {
-          const base = row as BaseRow;
-          const id = String(base.base_id);
-          const isExpanded = expandedBaseId === id;
-          // The chevron always renders now: every base can always be expanded
-          // into at least the Water tab (fetched on demand, not gated on
-          // per-row data the way generators are), so there is no longer a case
-          // with nothing to expand into, and no need to pick a granular label.
-          const label = `${isExpanded ? "Collapse" : "Show"} details for ${base.name || `base ${id}`}`;
-          return <button
-            className="bases-expand-button"
-            title={label}
-            aria-label={label}
-            aria-expanded={isExpanded}
-            onClick={(event) => { event.stopPropagation(); toggleExpanded(id); }}
-          >{isExpanded ? <ChevronUp size={14} className="bases-expand-chevron" /> : <ChevronDown size={14} className="bases-expand-chevron" />}</button>;
-        }}
-        sortColumn={sortColumn}
-        sortDirection={sortDirection}
-        onSort={handleSort}
-        nonSortableColumns={["generators"]}
-        rowKey={(row) => String(row.base_id)}
-        onRowClick={(row) => toggleExpanded(String(row.base_id))}
-        isRowExpanded={(row) => expandedBaseId === String(row.base_id)}
-        // Its own <tr>, sticky beneath the expanded row above (see that CSS
-        // rule's comment): position: sticky on an element nested inside a
-        // <td> does not reliably hold once scrolled past, only on a <tr>
-        // itself -- verified live. Everything the tab strip needs
-        // (expandedTab, setExpandedTab, the capability flags) is already in
-        // this component's scope, same as renderExpandedRow below.
-        renderExpandedSticky={(row) => {
+        };
+
+  const detailTabs = (row: Record<string, unknown>) => {
           const base = row as BaseRow;
           const id = String(base.base_id);
           return (
@@ -1755,8 +1703,9 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
               </span></button>}
             </div>
           );
-        }}
-        renderExpandedRow={(row) => {
+        };
+
+  const detailPanels = (row: Record<string, unknown>) => {
           const base = row as BaseRow;
           const id = String(base.base_id);
           const renderPower = () => {
@@ -1796,7 +1745,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
                         Auto-refill state could not be read. <button onClick={() => void refreshAutoRefill()}>Retry</button>
                       </p>
                     : <div className="memory-feature-toggle">
-                        <InfoTooltip id={`auto-refill-help-${id}`} label="About Auto-Refill">{autoRefillTooltip}</InfoTooltip>
+                        <InfoTooltip id={`auto-refill-help-${id}`} label="About Auto-Refill" portal>{autoRefillTooltip}</InfoTooltip>
                         <label className={`switch-checkbox bases-auto-refill-toggle ${autoRefillEntry ? "enabled" : "disabled"}`}>
                           <input
                             type="checkbox"
@@ -1931,36 +1880,337 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
                   </div>}
             </div>
           );
+        };
+
+  const stalledBanner = !playerId && stalledCombinedCount > 0 && <div className="bases-stalled-banner" role="alert">
+        <p className="bases-stalled-banner-title">
+          {stalledCombinedCount.toLocaleString()} base{stalledCombinedCount === 1 ? " has" : "s have"} stalled auto-refill
+          {stalledFuelCount > 0 && <span className="bases-queue-badge bases-queue-badge-fuel">
+            <Fuel size={13} aria-hidden="true" />{stalledFuelCount.toLocaleString()} fuel
+          </span>}
+          {stalledWaterCount > 0 && <span className="bases-queue-badge bases-queue-badge-water">
+            <Droplet size={13} aria-hidden="true" />{stalledWaterCount.toLocaleString()} water
+          </span>}
+        </p>
+        <p className="action-help-note">
+          Auto-refill queued 3 refills without raising the {stalledFuelCount > 0 && stalledWaterCount > 0 ? "fuel or water" : stalledFuelCount > 0 ? "fuel" : "water"} on {stalledCombinedCount === 1 ? "this base" : "these bases"}. Refill manually to find out why, or turn auto-refill off and back on to resume trying.
+        </p>
+      </div>;
+  const queueBanner = !playerId && combinedQueueTotal > 0 && <div className="bases-pending-refills">
+        {/* Per-resource counts rather than two bare icons over a combined
+            total: "2 refills queued" beside a fuel and a water icon does not
+            say which is which, and the split is what decides whether you go
+            looking at generators or at water containers. Same badge vocabulary
+            as the stalled banner above and the per-map rows below. */}
+        <p className="bases-pending-refills-title">
+          {/* Explicit spaces around the badges: they are inline elements, so
+              without them the text content reads "Refills queued2 fuel1 water"
+              to a screen reader and to anyone copying it. */}
+          {combinedQueueHeading} queued
+          {" "}<QueueBadges counts={combinedQueueCounts} />
+        </p>
+        <p className="action-help-note">
+          {/* No battlegroup-level advice here: this banner only offers the
+              per-map restart buttons below, so pointing at a control that
+              lives on another page is noise. Server Control's note still
+              covers the battlegroup case, next to the button that does it. */}
+          Each one is written when its map next restarts.
+        </p>
+        <ul className="bases-pending-refills-list">
+          {combinedQueueTargets.map((group) => {
+            const target = queueRestartTarget(group.partitionMap, group.partitionId, group.dimensionIndex);
+            const key = `${group.map}|${group.partitionId}`;
+            return <li key={key}>
+              <span>
+                {group.map}
+                {group.partitionMap && group.partitionMap !== group.map ? ` (${group.partitionMap})` : ""}
+                {group.partitionId ? ` · partition ${group.partitionId}` : ""}
+              </span>
+              <QueueBadges labels={false} counts={{
+                fuel: group.fuelCount, water: group.waterCount,
+                deletes: group.deleteCount, vehicleDeletes: 0, permissions: group.permissionCount
+              }} />
+              {target.kind === "none"
+                ? <span className="muted">Restart this map from the Maps tab</span>
+                : restartingTargets.includes(key)
+                  ? <span className="bases-restarting-pill">
+                      <span className="spinner" aria-hidden="true" />
+                      <span className="loading-dots" role="status">Restarting</span>
+                    </span>
+                  : <button onClick={() => void handleRestartForCombinedQueue(group)}>{target.label}</button>}
+            </li>;
+          })}
+        </ul>
+        {combinedStaleCount > 0 && <p className="bases-pending-refills-stale" role="status">
+          {combinedStaleCount.toLocaleString()} queued over 24h — {combinedStaleCount === 1 ? "its map has" : "their maps have"} not been down since. {combinedStaleHasRestartButton ? "Restart above to apply." : "Restart from the Maps tab to apply."}
+        </p>}
+      </div>;
+  const refillNotice = refillResult && <p
+        className={`inline-task-result bases-refill-status${refillStatus ? ` result-${refillStatus}` : ""}`}
+        role={refillStatus === "fail" ? "alert" : "status"}
+      >
+        {refillStatus === "running" && <span className="spinner" aria-hidden="true" />}
+        <strong className={refillStatus === "running" ? "loading-dots" : ""}>{refillResult}</strong>
+      </p>;
+
+  if (!playerId) {
+    openedBase.current = rows.find((row) => String(row.base_id) === expandedBaseId) ?? (String(openedBase.current?.base_id) === expandedBaseId ? openedBase.current : null);
+    const opened = openedBase.current;
+    const levels = new Map((supplies || []).map((entry) => [String(entry.baseId), entry]));
+    const lowOf = (entry: BaseSupply): NeedyBase => {
+      const id = String(entry.baseId), gone = queuedDeleteBaseIds.has(id);
+      return { ...entry, fuelLow: !gone && entry.power !== null && entry.power < LOW_SUPPLY_PERCENT && !queuedBaseIds.has(id), waterLow: !gone && entry.water !== null && entry.water < LOW_SUPPLY_PERCENT && !queuedWaterBaseIds.has(id) };
+    };
+    const needy = (supplies || []).map(lowOf).filter((entry) => entry.fuelLow || entry.waterLow);
+    const manual = (supplies || []).filter((entry) => !autoRefillBases.has(String(entry.baseId)) && !autoRefillWaterBases.has(String(entry.baseId))).length;
+    const nameOf = (base: BaseRow) => String(base.name || `base ${base.base_id}`);
+    const changeNeed = (next: BaseNeed) => { if (next === need) return; setPage(0); setNeed(next); };
+    const show = (id: string, origin: HTMLElement | null, tab: PageTab = "overview") => { setExpandOrigin(origin); setPageTab(tab); setExpandedBaseId(id); };
+    const powerNote = (level?: BaseSupply) => level?.hours == null ? "" : reserveText(level.hours).short;
+    const chips = (base: BaseRow) => {
+      const id = String(base.base_id), pieces = queuedChildAccessBaseIds.get(id);
+      return [
+        queuedDeleteBaseIds.has(id) && <span key="delete" className="sp-badge bad" title="Delete queued — applies when this map next restarts or stops"><Clock size={13} aria-hidden="true" />Delete Queued</span>,
+        (queuedBaseIds.has(id) || queuedWaterBaseIds.has(id)) && <span key="refill" className="sp-badge info" title="Refill queued — applies when this map next restarts or stops"><Clock size={13} aria-hidden="true" />Refill Queued</span>,
+        pieces && <span key="access" className="sp-badge info" title={`${pieces} permission change(s) queued — applies when this map next restarts or stops`}><Clock size={13} aria-hidden="true" />Permissions Queued</span>,
+        (stalledFuelBaseIds.has(id) || stalledWaterBaseIds.has(id)) && <span key="stalled" className="sp-badge warn" title="Automatic refill paused after refills that did not raise the level">Refill Stalled</span>
+      ].filter((chip) => Boolean(chip));
+    };
+    // What a refill of this base can write at all.
+    const refillOf = (base: BaseRow) => {
+      const id = String(base.base_id), level = levels.get(id), free = !queuedDeleteBaseIds.has(id);
+      return { baseId: Number(id), name: String(base.name || ""), fuel: free && canRefill && base.generatorDataAvailable && refillDeviceCount(base) > 0 && !queuedBaseIds.has(id), water: free && canRefillWater && level?.water !== null && !queuedWaterBaseIds.has(id) };
+    };
+
+    const overviewPane = (base: BaseRow) => {
+      const id = String(base.base_id), level = levels.get(id), fuelQueued = queuedBaseIds.has(id), waterQueued = queuedWaterBaseIds.has(id), refill = refillOf(base), deletePending = queuedDeleteBaseIds.has(id), pieces = queuedChildAccessBaseIds.get(id);
+      const reserve = level?.hours == null ? "" : `${reserveText(level.hours).value} ${reserveText(level.hours).unit} left`;
+      return <>
+        <div className="sp-cols sp-bases-pane">
+          <section className="sp-stack"><h3>Supplies</h3>
+            <SupplyGauge kind="power" percent={level?.power} note={reserve} queued={fuelQueued} />
+            <SupplyGauge kind="water" percent={level?.water} note="Cisterns and tanks" queued={waterQueued} />
+            <div className="sp-flex">
+              {fuelQueued || waterQueued ? <button type="button" className="sp-btn" disabled={cancelingId === id || cancelingWaterId === id} onClick={() => { if (fuelQueued) void handleCancelQueuedRefill(base); if (waterQueued) void handleCancelQueuedWaterRefill(base); }}><X size={16} aria-hidden="true" />Cancel Queued Refill</button>
+                : <button type="button" className="sp-btn primary" disabled={(!refill.fuel && !refill.water) || refillingMany.has(Number(id))} title={deletePending ? "Blocked while a delete is queued for this base" : !refill.fuel && !refill.water ? "Nothing at this base can be refilled" : undefined} onClick={() => void refillMany([refill])}><Zap size={16} aria-hidden="true" />{refill.fuel && !refill.water ? "Refill Power" : refill.water && !refill.fuel ? "Refill Water" : "Refill Power and Water"}</button>}
+              <MenuButton text="More Base Actions" label="More Base Actions" items={[
+                { label: "Download Base", icon: Download, run: () => setDownloadTarget({ id, name: String(base.name || ""), ownerName: String(base.owner_name || "") }) },
+                pieces ? { label: "Discard Queued Permission Changes", icon: KeyRound, disabled: cancelingChildAccessId === id, run: () => void handleCancelQueuedChildAccess(base) } : null
+              ]} />
+            </div>
+            {base.generatorUnstockedCount > 0 && <p className="sp-small sp-bad">{base.generatorUnstockedCount} of {base.generatorCount} generators have no queued fuel.</p>}
+          </section>
+          <Facts items={[["Owner", base.owner_name], ["Map", renderBaseCell(base, "map", instanceNames)], ["Type", base.base_type], ["Building Pieces", Number(base.piece_count).toLocaleString()], ["Placeables", Number(base.placeable_count).toLocaleString()], ["Shared With", base.shared_with?.length ? renderBaseCell(base, "shared_with", instanceNames) : null], ["Coordinates", base.coordinates], ["Base ID", id]]} />
+        </div>
+        {canDeleteBase && (deletePending
+          ? <DangerZone title="Delete Queued" note="The base disappears with the next restart of its map."><PulseButton ask="Keep Base?" aria-label="Cancel Queued Delete" disabled={cancelingDeleteId === id} onConfirm={() => void handleCancelQueuedDelete(base)}>Keep Base</PulseButton></DangerZone>
+          : <DangerZone title="Delete Base" note={`Removes all ${Number(base.piece_count).toLocaleString()} pieces and everything stored inside.`}><button type="button" className="sp-btn danger" disabled={deletingId === id} onClick={() => void handleDeleteBase(base)}><Trash2 size={16} aria-hidden="true" />Delete Base</button></DangerZone>)}
+      </>;
+    };
+
+    const supplyPane = (base: BaseRow) => {
+      const id = String(base.base_id), entry = autoRefillBases.get(id), waterEntry = autoRefillWaterBases.get(id), generators = base.generators ?? [], refill = refillOf(base);
+      const checked = (row?: { lastCheckedAt: string; lastLowestPercent: number | null }) => row?.lastCheckedAt ? ` Last checked ${formatAgo(row.lastCheckedAt)}${row.lastLowestPercent === null ? "" : `, lowest ${row.lastLowestPercent}%`}.` : row ? " Not checked yet." : "";
+      return <div className="sp-cols sp-bases-pane">
+        <section>
+          <div className="sp-flex between"><h3>Generators</h3><button type="button" className="sp-btn sm" disabled={!refill.fuel || refillingId === id} onClick={() => void handleRefillGenerators(base)}><Fuel size={15} aria-hidden="true" />{queuedBaseIds.has(id) ? "Refill Queued" : "Refill Fuel"}</button></div>
+          {base.generatorUptimeMultiplier > 1 && <p className="sp-badge info sp-bases-event" role="status">{base.generatorUptimeMultiplier}× Uptime Event, Ends {formatEventThroughDate(base.generatorUptimeEventEndsAt)}</p>}
+          {!base.generatorDataAvailable ? <p className="muted">Generator data is currently unavailable.</p> : !generators.length ? <p className="muted">No generators or windtraps built at this base.</p>
+            : <div className="sp-bases-gens">{generators.map((generator, index) => {
+              const full = Number(generator.fuelCapacity) || 0, share = full ? generator.fuelCells / full * 100 : null, empty = Number(generator.unstockedCount) || 0;
+              return <div className="sp-bases-gen" key={`${generator.type}-${index}`}><span>{generator.name}{generator.generatorCount > 1 && <small> × {generator.generatorCount.toLocaleString()}</small>}</span>
+                <span className="muted sp-small sp-num" title={QUEUED_RESERVE_EXPLANATION}>{hasNoQueuedFuel(empty, generator.generatorCount) ? isWindtrapType(generator.type) ? "No Queued Filters" : "No Queued Fuel" : `${formatRuntime(Number(generator.runtimeSeconds) || 0)} left`}</span>
+                {share !== null && <Meter label={generator.name} value={share} tone={share < 25 ? "bad" : ""} />}
+                <small>{generator.fuelCells.toLocaleString()}{full ? ` of ${full.toLocaleString()}` : ""} {generator.fuelName}{(full || generator.fuelCells) === 1 || UNCOUNTED_FUEL_TYPES.has(generator.type) ? "" : "s"}{empty > 0 && empty < generator.generatorCount ? `, ${empty} of ${generator.generatorCount} empty` : ""}</small></div>;
+            })}</div>}
+          {canQueue && (autoRefillUnrecoverable ? <p className="sp-small muted" role="status">Auto-refill state could not be read. <button type="button" className="sp-btn sm" onClick={() => void refreshAutoRefill()}>Retry</button></p>
+            : <Setting id={`bases-fuel-${id}`} title="Automatic Refill" note={`Below ${autoRefillThreshold}%, windtraps below ${autoRefillWindtrapThreshold}%.${checked(entry)}`} checked={Boolean(entry)} disabled={savingAutoRefillId === id || !canRefill} onChange={(enabled) => void handleToggleAutoRefill(base, enabled)} />)}
+          {entry?.stalledAt && <p className="sp-note bad" role="alert">Paused after {entry.consecutiveQueues} refills that did not raise this base's fuel or filters. Refill manually to check why, or turn auto-refill off and on to resume.</p>}
+        </section>
+        <BaseWaterTab page baseId={id} refreshToken={waterRefreshToken} onCargoChange={() => { void refreshPendingWaterRefills(); }}
+          refill={<button type="button" className="sp-btn sm" disabled={!refill.water || refillingWaterId === id} onClick={() => void handleRefillWater(base)}><Droplet size={15} aria-hidden="true" />{queuedWaterBaseIds.has(id) ? "Refill Queued" : "Refill Water"}</button>}
+          autoRefill={{
+            supported: canQueueWater, unavailable: autoRefillWaterUnrecoverable, enabled: Boolean(waterEntry), saving: savingAutoRefillWaterId === id, stalledAt: waterEntry?.stalledAt || "", consecutiveQueues: waterEntry?.consecutiveQueues || 0, canToggle: canRefillWater,
+            tooltip: `Below ${autoRefillWaterThreshold}%.${checked(waterEntry)}`,
+            onToggle: (enabled) => { void handleToggleAutoRefillWater(base, enabled); }, onRetry: () => { void refreshAutoRefillWater(); }
+          }} />
+      </div>;
+    };
+
+    const pane = (base: BaseRow) => {
+      const id = String(base.base_id), name = nameOf(base);
+      if (pageTab === "inventory") return <BaseInventoryTab key={id} board baseId={id} baseName={name} confirmAction={confirmAction} onError={onError} />;
+      if (pageTab === "land") return <BaseLandClaimTab page baseId={id} baseName={name} confirmAction={confirmAction} onError={onError} />;
+      if (pageTab === "supply") return supplyPane(base);
+      if (pageTab === "access" && (canEditPermissions || canEditChildAccess)) return <div className="sp-cols sp-bases-pane sp-bases-access">
+        {canEditPermissions && <section className="sp-stack-s"><h3>Players</h3><BasePermissionsTab baseId={id} baseName={name} confirmAction={confirmAction}
+          // Owner and Shared With come from the list response, so a saved roster has to refetch.
+          onSaved={() => { basesCache = null; void load({ q: submittedQ, page, pageSize, sortColumn, sortDirection }, { silent: true }); }} /></section>}
+        {canEditChildAccess && <section className="sp-stack-s"><h3>Who Can Use What</h3><BaseChildPermissionsTab page baseId={id} baseName={name} queueSupported={canQueueChildAccess} confirmAction={confirmAction} onError={onError} /></section>}
+      </div>;
+      return overviewPane(base);
+    };
+    const tabs = [{ id: "overview" as const, label: "Overview" }, { id: "inventory" as const, label: "Inventory" }, ...(canEditPermissions || canEditChildAccess ? [{ id: "access" as const, label: "Permissions" }] : []), { id: "supply" as const, label: "Power and Water" }, { id: "land" as const, label: "Land Claim" }];
+    const total = supplies ? supplies.length : totalBases;
+    const autoState = (kind: "fuel" | "water") => ({
+      supported: kind === "fuel" ? canQueue : canQueueWater, unknown: kind === "fuel" ? autoRefillUnrecoverable : autoRefillWaterUnrecoverable,
+      enrolled: kind === "fuel" ? autoRefillBases.size : autoRefillWaterBases.size, total: supplies ? supplies.length : 0,
+      percent: kind === "fuel" ? autoRefillThreshold : autoRefillWaterThreshold, hours: kind === "fuel" ? autoRefillIntervalHours : autoRefillWaterIntervalHours, saving: savingAll === kind
+    });
+    const identity = (base: BaseRow) => <div className="sp-cell"><img className="sp-picture" src="/images/maps/Base.webp" alt="" loading="lazy" /><div><strong data-no-translate>{base.name || `Base ${base.base_id}`}</strong><small>{[base.owner_name || "No Owner", base.base_type].filter(Boolean).join(", ")}</small></div></div>;
+
+    return <>
+      {pageHead}
+      {!opened && refillNotice}
+      <div className="sp-cols sp-bases-top">
+        <NeedyBasesCard needy={needy} known={supplies !== false} queued={combinedQueueTotal > 0} busyIds={refillingMany}
+          canRefill={(base) => (base.fuelLow && canRefill) || (base.waterLow && canRefillWater)}
+          onRefill={(bases) => refillMany(bases.map((base) => ({ baseId: base.baseId, name: base.name, fuel: base.fuelLow && canRefill, water: base.waterLow && canRefillWater })))}
+          onShowAll={() => { changeNeed("low"); document.getElementById("bases-list")?.scrollIntoView?.({ behavior: "smooth" }); }} />
+        <AutoRefillCard fuel={autoState("fuel")} water={autoState("water")} onToggleAll={(kind, enabled) => void toggleAutoRefillForAll(kind, enabled)}
+          onSaved={() => { void refreshAutoRefill(); void refreshAutoRefillWater(); }} onError={onError} onOpenSettings={() => setAutoRefillSettingsOpen(true)} onRetry={() => { void refreshAutoRefill(); void refreshAutoRefillWater(); }} />
+      </div>
+      {stalledBanner}
+      {queueBanner}
+      <section className="sp-card flush" id="bases-list">
+        <div className="sp-card-head"><h2>All Bases</h2><div className="sp-push sp-flex">
+          <Segments label="Filter Bases" value={need || "all"} onChange={(next) => changeNeed(next === "all" ? "" : next)} items={[{ id: "all", label: "All", count: total }, { id: "low", label: "Needs Refill", count: supplies ? needy.length : undefined }, { id: "manual", label: "No Auto Refill", count: supplies ? manual : undefined }]} />
+          <SearchExpand label="Search Bases or Owners" width={260} value={q}
+            onChange={(value) => { setQ(value); if (!value) handleClearSearch(); }}
+            onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }} />
+          {q !== submittedQ && <button type="button" className="sp-btn" onClick={submitSearch}>Search</button>}
+        </div></div>
+        {rows.length ? <div className="sp-rows">{rows.map((base) => {
+          const id = String(base.base_id), level = levels.get(id), state = chips(base);
+          return <div className={`sp-row sp-bases-row ${queuedDeleteBaseIds.has(id) ? "gone" : ""}`} key={id} data-base-id={id} {...openable((origin) => show(id, origin), `Open ${nameOf(base)}`)}
+            onContextMenu={(event) => { const origin = event.currentTarget, refill = refillOf(base); context.open([
+              { label: "Open", icon: Building2, run: () => show(id, origin) }, { label: "Inventory", icon: Boxes, run: () => show(id, origin, "inventory") }, ...(canEditPermissions || canEditChildAccess ? [{ label: "Permissions", icon: KeyRound, run: () => show(id, origin, "access") }] : []), "-",
+              { label: "Refill Power and Water", icon: Zap, disabled: !refill.fuel && !refill.water, run: () => void refillMany([refill]) }
+            ])(event); }}>
+            {identity(base)}
+            <div className="hide-s"><SupplyGauge kind="power" percent={level?.power} note={powerNote(level)} queued={queuedBaseIds.has(id)} /></div>
+            <div className="hide-s"><SupplyGauge kind="water" percent={level?.water} queued={queuedWaterBaseIds.has(id)} /></div>
+            <span className="hide-s right muted sp-small sp-num">{Number(base.piece_count).toLocaleString()} pieces</span>
+            <div className="right sp-bases-state">{state[0] || <span className={`sp-bases-phone sp-small sp-num ${level?.power != null && level.power < LOW_SUPPLY_PERCENT ? "sp-bad" : "muted"}`}>{powerNote(level)}</span>}<ChevronRight size={18} aria-hidden="true" /></div>
+          </div>;
+        })}</div> : <Empty icon={Building2} title={submittedQ || need ? "No Matching Bases" : "No Bases Yet"}>{submittedQ ? "Try an owner, a base name or an ID." : need === "low" ? "Every base is supplied." : need === "manual" ? "Every base has an automatic refill." : "Bases appear here once players build them."}</Empty>}
+        {totalPages > 1 && <div className="sp-flex between sp-bases-pages">
+          <span className="muted sp-small">Showing {rangeStart}-{rangeEnd} of {totalCount} rows.</span>
+          <div className="sp-flex">
+            <button type="button" className="sp-btn sm" disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
+            <button type="button" className="sp-btn sm" disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
+            <span className="muted sp-small">Page {page + 1} of {totalPages}</span>
+            <button type="button" className="sp-btn sm" disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
+            <button type="button" className="sp-btn sm" disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
+          </div>
+        </div>}
+      </section>
+      {context.element}
+      {opened && <Expand inline origin={expandOrigin?.isConnected ? expandOrigin : null} label={nameOf(opened)} width={940} height={600} className="sp-bases-open" onClose={() => setExpandedBaseId(null)} header={identity(opened)}>
+        {chips(opened).length > 0 && <div className="sp-flex">{chips(opened)}</div>}
+        {refillNotice}
+        <Segments label="Base Details" idPrefix={`bases-tab-${opened.base_id}`} panelId={`bases-panel-${opened.base_id}`} value={tabs.some((tab) => tab.id === pageTab) ? pageTab : "overview"} onChange={setPageTab} items={tabs} />
+        <div className="sp-stack" role="tabpanel" id={`bases-panel-${opened.base_id}`} aria-labelledby={`bases-tab-${opened.base_id}-${pageTab}`}>{pane(opened)}</div>
+      </Expand>}
+      {autoRefillSettingsOpen && <AutoRefillSettingsOverlay
+        onClose={() => setAutoRefillSettingsOpen(false)}
+        // The card shows these values, so it reads stale until both are refetched.
+        onSaved={() => { void refreshAutoRefill(); void refreshAutoRefillWater(); }}
+        onError={onError}
+      />}
+      {downloadTarget && <DownloadBaseDialog base={downloadTarget} onClose={() => setDownloadTarget(null)} />}
+    </>;
+  }
+
+  return (
+    <section className={panelClassName}>
+      <div className="panel-title">
+        <div>
+          <PanelHeading className={embedded ? "sr-only" : undefined}>Bases</PanelHeading>
+          {playerId && <p className="playerAdmin_note">{describePlayerAccess("Bases", playerName, access)} Expand a row to use the same tools available on the main Bases page.</p>}
+        </div>
+        <div className={playerId ? "action-row players-filter-row" : "action-row"}>
+          {playerId && <PlayerAccessSelect value={access} onChange={changeAccess} selectRef={accessSelectRef} />}
+          <button onClick={() => void load({ q: submittedQ, page, pageSize, sortColumn, sortDirection })}>Refresh</button>
+        </div>
+      </div>
+      {playerId
+        ? <div className="player-vehicles-summary player-bases-summary" aria-label="Player base totals">
+            {access === "all"
+              ? <>
+                  <span><strong>{totalBases.toLocaleString()}</strong> Total</span>
+                  <span><strong>{totalOwned.toLocaleString()}</strong> Owned</span>
+                  <span><strong>{totalShared.toLocaleString()}</strong> Shared</span>
+                </>
+              : <span><strong>{totalBases.toLocaleString()}</strong> {accessCountLabel(access)}</span>}
+            <span><strong>{totalPieces.toLocaleString()}</strong> Building Pieces</span>
+            <span><strong>{totalPlaceables.toLocaleString()}</strong> Placeables</span>
+          </div>
+        : <p className="action-help-note">Total Bases: {totalBases.toLocaleString()} · Total Building Pieces: {totalPieces.toLocaleString()} · Total Placeables: {totalPlaceables.toLocaleString()}</p>}
+      {playerId && totalCount > rows.length && <p className="playerAdmin_note danger">This player has more bases than can be listed here; some bases may be missing.</p>}
+      {stalledBanner}
+      {queueBanner}
+      {refillNotice}
+      <DataTable
+        rows={rows}
+        columns={["base_id", "name", "base_type", "owner_name", "shared_with", "map", "generators", "piece_count", "placeable_count", "coordinates"]}
+        columnLabels={{
+          base_id: "ID",
+          name: "Base Name",
+          base_type: "Base Type",
+          owner_name: "Owner",
+          shared_with: "Shared With",
+          map: "Map",
+          generators: "Generators",
+          piece_count: "Building Pieces",
+          placeable_count: "Placeables",
+          coordinates: "Coordinates"
         }}
+        tableClassName="bases-table"
+        wrapClassName="bases-table-wrap"
+        headerTitles
+        actionClassName="actions-column bases-actions-column"
+        renderCell={(row, column) => renderBaseCell(row, column, instanceNames)}
+        action={rowActions}
+        secondaryActionPosition="start"
+        secondaryActionLabel=""
+        secondaryActionClassName="bases-expand-column"
+        secondaryAction={(row) => {
+          const base = row as BaseRow;
+          const id = String(base.base_id);
+          const isExpanded = expandedBaseId === id;
+          // The chevron always renders now: every base can always be expanded
+          // into at least the Water tab (fetched on demand, not gated on
+          // per-row data the way generators are), so there is no longer a case
+          // with nothing to expand into, and no need to pick a granular label.
+          const label = `${isExpanded ? "Collapse" : "Show"} details for ${base.name || `base ${id}`}`;
+          return <button
+            className="bases-expand-button"
+            title={label}
+            aria-label={label}
+            aria-expanded={isExpanded}
+            onClick={(event) => { event.stopPropagation(); toggleExpanded(id); }}
+          >{isExpanded ? <ChevronUp size={14} className="bases-expand-chevron" /> : <ChevronDown size={14} className="bases-expand-chevron" />}</button>;
+        }}
+        sortColumn={sortColumn}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+        nonSortableColumns={["generators"]}
+        rowKey={(row) => String(row.base_id)}
+        onRowClick={(row) => toggleExpanded(String(row.base_id))}
+        isRowExpanded={(row) => expandedBaseId === String(row.base_id)}
+        // Its own <tr>, sticky beneath the expanded row above (see that CSS
+        // rule's comment): position: sticky on an element nested inside a
+        // <td> does not reliably hold once scrolled past, only on a <tr>
+        // itself -- verified live. Everything the tab strip needs
+        // (expandedTab, setExpandedTab, the capability flags) is already in
+        // this component's scope, same as renderExpandedRow below.
+        renderExpandedSticky={detailTabs}
+        renderExpandedRow={detailPanels}
         emptyMessage={playerId
           ? `${playerName || "This player"} has no ${accessEmptyAdjective(access)}bases.${access === "all" ? "" : " Try another Permission level."}`
           : "No bases have been found yet."}
       />
-      {!playerId && <div className="panel-title bases-pagination-footer">
-        <p className="action-help-note">
-          Showing {rangeStart}-{rangeEnd} of {totalCount} rows.
-        </p>
-        <div className="database-pagination-controls">
-          <label className="compact-select">
-            Rows
-            <select value={String(pageSize)} onChange={(event) => changePageSize(Number(event.target.value))}>
-              {BASES_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
-          <button disabled={!hasPreviousPage} onClick={() => setPage(0)}>First</button>
-          <button disabled={!hasPreviousPage} onClick={() => setPage(page - 1)}>Previous</button>
-          <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
-          <button disabled={!hasNextPage} onClick={() => setPage(page + 1)}>Next</button>
-          <button disabled={!hasNextPage} onClick={() => setPage(totalPages - 1)}>Last</button>
-        </div>
-      </div>}
-      {autoRefillSettingsOpen && <AutoRefillSettingsOverlay
-        onClose={() => setAutoRefillSettingsOpen(false)}
-        // Both tooltips interpolate these values, so they read stale until
-        // the two enrollment GETs are refetched.
-        onSaved={() => { void refreshAutoRefill(); void refreshAutoRefillWater(); }}
-        onError={onError}
-      />}
       {downloadTarget && <DownloadBaseDialog base={downloadTarget} onClose={() => setDownloadTarget(null)} />}
     </section>
   );

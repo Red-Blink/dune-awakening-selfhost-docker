@@ -66,7 +66,7 @@ describe("ServerTransferImport", () => {
 
   it("flags the FLS conflict, asks who owns the bases, warns about the overlap and sends the chosen plan", async () => {
     render(<ServerTransferImport confirmAction={vi.fn().mockResolvedValue(true)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     await screen.findByText(/A player with the same FLS ID already exists on this server/);
     expect(screen.getByText(/Who should own them here\?/)).toBeTruthy();
     expect(screen.getByText(/Overlaps Old Base: will be moved 100 m/)).toBeTruthy();
@@ -102,7 +102,7 @@ describe("ServerTransferImport", () => {
       }, analysis.players[1]]
     });
     render(<ServerTransferImport confirmAction={vi.fn().mockResolvedValue(true)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     await screen.findByText("Sync Overview");
     expect(screen.getByText(/Already transferred from this source server/)).toBeTruthy();
     expect(screen.getByText("3 new, 1 older here, 20 up to date")).toBeTruthy();
@@ -130,7 +130,7 @@ describe("ServerTransferImport", () => {
       bases: [{ ...analysis.bases[0], previousTransfer: { at: "2026-12-01T10:00:00Z", fls: "A1B2C3D4E5F60718", targetRef: "7" } }]
     });
     render(<ServerTransferImport confirmAction={vi.fn().mockResolvedValue(true)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     await screen.findByText("Transferred before");
     const checkbox = screen.getByLabelText("Import base Sietch") as HTMLInputElement;
     expect(checkbox.checked).toBe(false);
@@ -141,11 +141,25 @@ describe("ServerTransferImport", () => {
     expect(vi.mocked(serverTransferApi.apply).mock.calls[0][1].bases[0]).toMatchObject({ totemId: "23", repeat: true });
   });
 
+  it("offers the import after a dry run and ends on its result", async () => {
+    render(<ServerTransferImport confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start Dry Run" }));
+    expect(await screen.findByText("The Dry Run Worked")).toBeTruthy();
+    vi.mocked(serverTransferApi.apply).mockResolvedValue({ ok: true, dryRun: false, backupCreated: true, players: [], bases: [], warnings: [] } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Run Import" }));
+    expect(await screen.findByText("The Import Is Finished")).toBeTruthy();
+    expect(vi.mocked(serverTransferApi.apply).mock.calls[1][1].dryRun).toBe(false);
+    expect(screen.getByText(/safety backup was created/)).toBeTruthy();
+  });
+
   it("asks for confirmation before a real import and does nothing when cancelled", async () => {
     const confirm = vi.fn().mockResolvedValue(false);
     render(<ServerTransferImport confirmAction={confirm} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Run Import" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
+    await screen.findByLabelText("Import Chani");
+    fireEvent.click(screen.getByRole("button", { name: "More Import Actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import Without a Dry Run" }));
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(serverTransferApi.apply).not.toHaveBeenCalled();
   });
@@ -157,7 +171,7 @@ describe("ServerTransferImport errors", () => {
     vi.mocked(serverTransferApi.defaults).mockResolvedValue({ source: { host: "127.0.0.1", port: 15532, database: "dune", user: "postgres" } });
     vi.mocked(serverTransferApi.analyze).mockRejectedValue(new ApiError("down", 503, { code: "target_unavailable" }));
     render(<ServerTransferImport confirmAction={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     expect(await screen.findByText(/own game database is not running/)).toBeTruthy();
   });
 
@@ -166,7 +180,7 @@ describe("ServerTransferImport errors", () => {
     vi.mocked(serverTransferApi.defaults).mockResolvedValue({ source: { host: "127.0.0.1", port: 15532, database: "dune", user: "postgres" } });
     vi.mocked(serverTransferApi.analyze).mockRejectedValue(new ApiError("connect ECONNREFUSED", 502, { code: "source_unreachable" }));
     render(<ServerTransferImport confirmAction={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     expect(await screen.findByText(/only listens on 127\.0\.0\.1/)).toBeTruthy();
   });
 });
@@ -177,8 +191,8 @@ describe("ServerTransferImport over SSH", () => {
     vi.mocked(serverTransferApi.defaults).mockResolvedValue({ source: { host: "127.0.0.1", port: 15532, database: "dune", user: "postgres" } });
     vi.mocked(serverTransferApi.analyze).mockResolvedValue({ ...analysis, connection: { mode: "ssh", sshHost: "203.0.113.9", sshUser: "root", ampInstance: "dune01", databasePort: 15632 } });
     render(<ServerTransferImport confirmAction={vi.fn()} />);
-    fireEvent.click(screen.getByLabelText(/On another server \(SSH tunnel\)/));
-    const analyzeButton = screen.getByRole("button", { name: "Analyze Source Server" });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "ssh" } });
+    const analyzeButton = screen.getByRole("button", { name: "Analyze Server" });
     expect((analyzeButton as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("SSH Host"), { target: { value: "203.0.113.9" } });
     fireEvent.change(screen.getByLabelText("SSH Password"), { target: { value: "s3cret" } });
@@ -189,9 +203,9 @@ describe("ServerTransferImport over SSH", () => {
     expect(ssh).toEqual({ host: "203.0.113.9", port: 22, user: "root", instance: "", password: "s3cret" });
 
     // Switching to a key sends only the key.
-    fireEvent.click(screen.getByLabelText(/Private key/));
+    fireEvent.click(await screen.findByRole("button", { name: "Back" }));
     fireEvent.change(screen.getByLabelText("SSH Private Key"), { target: { value: ["-----BEGIN", "OPENSSH", "PRIVATE", "KEY-----\nabc\n-----END", "OPENSSH", "PRIVATE", "KEY-----"].join(" ") } });
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     await waitFor(() => expect(serverTransferApi.analyze).toHaveBeenCalledTimes(2));
     expect(vi.mocked(serverTransferApi.analyze).mock.calls[1][1]).not.toHaveProperty("password");
     expect(await screen.findByText(/Connected over SSH to/)).toBeTruthy();
@@ -208,7 +222,7 @@ describe("ServerTransferImport database status", () => {
       databases: { target: { state: "down", detail: "connect ECONNREFUSED 127.0.0.1:15432" }, source: { state: "ok" } }
     }));
     render(<ServerTransferImport confirmAction={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     expect(await screen.findByText("Dune Docker database (target)")).toBeTruthy();
     expect(screen.getByText(/Start Dune Docker under Server Control/)).toBeTruthy();
     expect(screen.getByText("Reachable")).toBeTruthy();
@@ -227,7 +241,7 @@ describe("ServerTransferImport new players table", () => {
     vi.mocked(serverTransferApi.analyze).mockResolvedValue(many);
     vi.mocked(serverTransferApi.apply).mockResolvedValue({ ok: true, dryRun: true, players: [], bases: [], warnings: [] });
     render(<ServerTransferImport confirmAction={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Server" }));
     await screen.findByLabelText("Import Irulan");
     expect((screen.getByLabelText("Import Jessica") as HTMLInputElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Search new players"), { target: { value: "stil" } });

@@ -101,7 +101,7 @@ export function LayerPresetDialog({ activeKey, maps, catalogs, view, presets, on
           </button>}
         </div>
         {!shared && !catalog && <p role="status">{unavailable === scope || !map
-          ? "Map details unavailable. You can still set layer categories." : "Loading layer details…"}</p>}
+          ? "Map details unavailable. You can still set layer categories." : <span className="loading-dots">Loading Layer Details</span>}</p>}
         <div className="layer-presets-list" key={scope}>
           {LEGEND_LAYOUT.map(item => {
             if ("header" in item) return <h4 key={item.header}>{item.header}</h4>;

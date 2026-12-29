@@ -1027,7 +1027,7 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                         })
                       }
                     />
-                    <span>Show Join Discord &amp; Support Project buttons in Topbar</span>
+                    <span>Show Discord and project support links in the top bar</span>
                   </label>
 
                   <label className="checkbox-line">

@@ -2033,7 +2033,7 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
   const pagedOrder = safeSortColumn === "last_seen"
     ? [
         `case when actual_online_status = 'Online' then 0 else 1 end ${safeSortDirection === "desc" ? "asc" : "desc"}`,
-        `last_seen ${safeSortDirection}`,
+        `last_seen ${safeSortDirection} nulls last`,
         `actor_id ${safeSortDirection}`
       ].join(", ")
     : [...sortOrder, ...(sortOrder.includes("actor_id") ? [] : ["actor_id"])]
@@ -3047,6 +3047,359 @@ export async function disbandGuild(db, guildId) {
     await tx.query("select dune.disband_guild($1::bigint)", [safeGuildId]);
 
     return { ok: true, guildId: safeGuildId, guildName: guild.rows[0].guild_name, memberCount: memberCount.rows[0]?.count || 0 };
+  });
+}
+
+// ---- Guild directory ----
+//
+// Everything the Guilds page lists in one read: guilds, every character with its
+// guild, rank and presence, and the open invites. A self-hosted server has at
+// most a few thousand characters, and one payload lets the page search members,
+// spot guilds without an active leader and explain why somebody cannot join
+// without a request per guild.
+export async function guildDirectory(db) {
+  if (!(await tableExists(db, "guilds")) || !(await tableExists(db, "guild_members"))) {
+    return unsupported("guilds", ["dune.guilds", "dune.guild_members"]);
+  }
+  const guildColumns = await columnsFor(db, "guilds");
+  if (!(await guildIdentityColumnsExist(db, { members: ["guild_id", "player_id", "role_id"] }))) {
+    return unsupported("guilds", ["dune.guilds", "dune.guild_members"]);
+  }
+  const [hasFactions, hasPlayerFaction, hasInvites] = await Promise.all(
+    ["factions", "player_faction", "guild_invites"].map((table) => tableExists(db, table)));
+  const factionColumn = guildColumns.has("guild_faction");
+  const [guilds, members, playerList, levels, playerFactions, factionNames, invites, contributions, rename, describe] = await Promise.all([
+    db.query(`
+      select guild_id::text as id, coalesce(guild_name, '') as name,
+             ${guildColumns.has("guild_description") ? "coalesce(guild_description, '')" : "''"} as description,
+             ${factionColumn ? `coalesce(guild_faction, ${NEUTRAL_GUILD_FACTION_ID})::int` : NEUTRAL_GUILD_FACTION_ID} as faction_id
+      from dune.guilds order by lower(guild_name), guild_id`),
+    db.query("select guild_id::text as guild_id, player_id::text as player_id, role_id::int as role_id from dune.guild_members"),
+    listAllPlayers(db, {}),
+    leadershipLevels(db).catch(() => new Map()),
+    hasPlayerFaction ? db.query("select actor_id::text as player_id, faction_id::int as faction_id from dune.player_faction") : { rows: [] },
+    hasFactions ? db.query("select id::int as id, name from dune.factions") : { rows: [] },
+    hasInvites ? db.query("select invite_id::text as id, guild_id::text as guild_id, player_id::text as player_id, sender_player_id::text as sender_id from dune.guild_invites order by invite_id desc limit 1000") : { rows: [] },
+    guildContributionsByPlayer(db).catch(() => new Map()),
+    supportsGuildRename(db),
+    supportsGuildDescriptionEdit(db)
+  ]);
+  const names = new Map(factionNames.rows.map((row) => [row.id, row.name]));
+  const factionName = (id) => id === NEUTRAL_GUILD_FACTION_ID ? "Neutral" : names.get(id) || `Faction ${id}`;
+  const factionByPlayer = new Map(playerFactions.rows.map((row) => [row.player_id, row.faction_id]));
+  const membership = new Map(members.rows.map((row) => [row.player_id, row]));
+  const describePlayer = (playerId, row = {}) => {
+    const member = membership.get(playerId);
+    const factionId = factionByPlayer.get(playerId) ?? NEUTRAL_GUILD_FACTION_ID;
+    return {
+      playerId,
+      actorId: String(row.actor_id || ""),
+      name: row.character_name || "",
+      online: row.actual_online_status === "Online",
+      lastSeen: row.last_seen || "",
+      map: row.map || "",
+      level: levels.get(playerId) || 0,
+      factionId,
+      faction: factionName(factionId),
+      contribution: contributions.get(playerId) || 0,
+      guildId: member?.guild_id || "",
+      roleId: member?.role_id || 0
+    };
+  };
+  const players = new Map();
+  for (const row of playerList.rows || []) {
+    const playerId = String(row.player_controller_id || "");
+    if (playerId && playerId !== "0") players.set(playerId, describePlayer(playerId, row));
+  }
+  // A roster row without a listed character still takes a slot and must be removable.
+  for (const row of members.rows) {
+    if (!players.has(row.player_id)) players.set(row.player_id, describePlayer(row.player_id));
+  }
+  return {
+    capabilities: { guilds: true, guildInvites: hasInvites, guildRename: rename, guildDescription: describe },
+    guilds: guilds.rows.map(({ faction_id: factionId, ...row }) => ({ ...row, factionId, faction: factionName(factionId) })),
+    players: [...players.values()],
+    invites: invites.rows.map((row) => ({ id: row.id, guildId: row.guild_id, playerId: row.player_id, senderId: row.sender_id }))
+  };
+}
+
+// What guilds:read alone may see: who is in a guild and with which rank, as in
+// guildMembers. Presence, whereabouts and everybody without a guild need players:read.
+export function guildRosterOnly(directory) {
+  if (!directory.players) return directory;
+  const players = directory.players.filter((player) => player.guildId)
+    .map((player) => ({ ...player, actorId: "", online: false, lastSeen: "", map: "", level: 0, contribution: 0 }));
+  return { ...directory, players, invites: [] };
+}
+
+async function currentLandsraadTermId(db) {
+  for (const table of ["landsraad_decree_term", "landsraad_tasks", "landsraad_task_player_contributions"]) {
+    if (!(await tableExists(db, table))) return null;
+  }
+  const result = await db.query("select max(term_id)::text as term_id from dune.landsraad_decree_term");
+  return result.rows[0]?.term_id || null;
+}
+
+async function guildContributionsByPlayer(db) {
+  const termId = await currentLandsraadTermId(db);
+  if (!termId) return new Map();
+  const result = await db.query(`
+    select pc.player_id::text as player_id, sum(pc.amount)::float8 as amount
+    from dune.landsraad_task_player_contributions pc
+    join dune.landsraad_tasks t on t.id = pc.task_id
+    where t.term_id = $1
+    group by pc.player_id`, [termId]);
+  return new Map(result.rows.map((row) => [row.player_id, Number(row.amount) || 0]));
+}
+
+// The game keeps its own per-guild totals, which include people who left since.
+export async function guildLandsraad(db, guildId) {
+  const id = intParam(guildId, "guild id", 1);
+  const termId = await currentLandsraadTermId(db);
+  if (!(await tableExists(db, "landsraad_task_guild_contributions"))) return unsupported("guildLandsraad", ["dune.landsraad_task_guild_contributions"]);
+  if (!termId) return { capabilities: { guildLandsraad: true }, termId: "", rows: [] };
+  const result = await db.query(`
+    select t.id::text as task_id, coalesce(t.house_name, '') as house_name,
+           regexp_replace(coalesce(t.house_name, ''), '^DA_House', '') as display_name,
+           coalesce(t.goal_amount, 0)::int as goal_amount, coalesce(t.completed, false) as completed,
+           sum(gc.amount)::float8 as amount
+    from dune.landsraad_task_guild_contributions gc
+    join dune.landsraad_tasks t on t.id = gc.task_id
+    where t.term_id = $1 and gc.guild_id = $2
+    group by t.id
+    having sum(gc.amount) > 0
+    order by sum(gc.amount) desc, t.id`, [termId, id]);
+  return { capabilities: { guildLandsraad: true }, termId, rows: result.rows };
+}
+
+const GUILD_STORAGE_ROW_LIMIT = 5000;
+
+// Items in containers standing on a base that a guild member owns. Ownership is
+// rank 1 only: a base somebody merely shares with a member is not guild property.
+export async function guildStorage(db, guildId) {
+  const id = intParam(guildId, "guild id", 1);
+  const required = ["placeables", "inventories", "items", "actor_fgl_entities", "permission_actor_rank", "permission_actor", "guild_members", "player_state"];
+  for (const table of required) {
+    if (!(await tableExists(db, table))) return unsupported("guildStorage", required.map((name) => `dune.${name}`));
+  }
+  const result = await db.query(`
+    with guild_bases as (
+      select par.permission_actor_id as actor_id, min(par.player_id) as owner_id
+      from dune.permission_actor_rank par
+      join dune.guild_members gm on gm.player_id = par.player_id
+      where gm.guild_id = $1 and par.rank = 1
+      group by par.permission_actor_id
+    )
+    select i.template_id, sum(i.stack_size)::float8 as quantity, p.building_type as container_type,
+           coalesce(nullif(pa.actor_name, 'None'), '') as base_name, coalesce(ps.character_name, '') as owner_name
+    from guild_bases gb
+    join dune.actor_fgl_entities afe on afe.actor_id = gb.actor_id
+    join dune.placeables p on p.owner_entity_id = afe.entity_id and p.is_hologram = false
+    join dune.inventories inv on inv.actor_id = p.id
+    join dune.items i on i.inventory_id = inv.id
+    left join dune.permission_actor pa on pa.actor_id = gb.actor_id
+    left join dune.player_state ps on ps.player_controller_id = gb.owner_id
+    group by i.template_id, p.id, p.building_type, pa.actor_name, ps.character_name
+    order by sum(i.stack_size) desc, i.template_id
+    limit ${GUILD_STORAGE_ROW_LIMIT + 1}`, [id]);
+  return {
+    capabilities: { guildStorage: true },
+    truncated: result.rows.length > GUILD_STORAGE_ROW_LIMIT,
+    rows: result.rows.slice(0, GUILD_STORAGE_ROW_LIMIT).map((row) => ({
+      templateId: row.template_id,
+      name: catalogItemName(row.template_id) || row.template_id,
+      quantity: Number(row.quantity) || 0,
+      containerType: row.container_type || "",
+      baseName: String(row.base_name || "").startsWith("##") ? "" : row.base_name,
+      ownerName: row.owner_name
+    }))
+  };
+}
+
+// ---- Guild edits ----
+
+const GUILD_NAME_MAX_LENGTH = 64; // a console-side sanity cap; the game's own limit is not in the database
+const GUILD_DESCRIPTION_MAX_LENGTH = 500;
+
+async function supportsGuildRename(db) {
+  return functionExists(db, "dune.edit_guild_name(bigint,text,bigint)");
+}
+
+async function supportsGuildDescriptionEdit(db) {
+  return functionExists(db, "dune.edit_guild_description(bigint,text,bigint)");
+}
+
+// The game pastes both values unescaped into the JSON of its own notifications
+// (add_guild_invite, remove_guild_members, disband_guild), so a quote, backslash
+// or line break saved here would corrupt a later, unrelated guild message.
+function guildText(value, label, maxLength) {
+  if (typeof value !== "string") throw new Error("Guild text must be a string.");
+  const text = value.trim();
+  if (/["\\\p{Cc}]/u.test(text)) throw new Error(`The guild ${label} cannot contain quotation marks, backslashes or line breaks.`);
+  if ([...text].length > maxLength) throw new Error(`The guild ${label} can be at most ${maxLength} characters long.`);
+  return text;
+}
+
+export async function editGuild(db, guildId, { name, description } = {}) {
+  const safeGuildId = guildInteger(guildId, "guild id");
+  if (name === undefined && description === undefined) throw new Error("Nothing to change.");
+  const safeName = name === undefined ? undefined : guildText(name, "name", GUILD_NAME_MAX_LENGTH);
+  if (safeName === "") throw new Error("Enter a guild name.");
+  const safeDescription = description === undefined ? undefined : guildText(description, "description", GUILD_DESCRIPTION_MAX_LENGTH);
+  if (safeName !== undefined) await requireCapability(await supportsGuildRename(db), "Renaming a guild requires dune.edit_guild_name(bigint,text,bigint).");
+  if (safeDescription !== undefined) await requireCapability(await supportsGuildDescriptionEdit(db), "Editing a guild description requires dune.edit_guild_description(bigint,text,bigint).");
+
+  return db.transaction(async (tx) => {
+    await lockGuildOperations(tx);
+    const guild = await tx.query("select guild_name from dune.guilds where guild_id = $1 for update", [safeGuildId]);
+    if (!guild.rowCount) throw new Error(`Guild ${safeGuildId} was not found.`);
+    const previousName = guild.rows[0].guild_name;
+    if (safeName !== undefined && safeName !== previousName) {
+      // The shipped function compares with ILIKE, where _ and % match anything. Compare exactly
+      // here first so the message can name the clash; the function still has the last word.
+      const twin = await tx.query("select guild_name from dune.guilds where lower(guild_name) = lower($1) and guild_id <> $2 limit 1", [safeName, safeGuildId]);
+      // null editor: the change came from the console, not from a character.
+      const renamed = twin.rowCount ? null : await tx.query("select out_success from dune.edit_guild_name($1::bigint, $2::text, null::bigint)", [safeGuildId, safeName]);
+      if (!renamed?.rows[0]?.out_success) throw new Error("Another guild already uses this name.");
+    }
+    if (safeDescription !== undefined) await tx.query("select dune.edit_guild_description($1::bigint, $2::text, null::bigint)", [safeGuildId, safeDescription]);
+    return { ok: true, guildId: safeGuildId, previousName, guildName: safeName ?? previousName, descriptionChanged: safeDescription !== undefined };
+  });
+}
+
+// Sets a rank directly. Promote and Demote above move one step at a time, which
+// makes Member -> Leader two separate requests that can half-fail.
+export async function setGuildMemberRank(db, guildId, playerIds, roleId) {
+  const role = guildInteger(roleId, "guild rank");
+  if (![1, GUILD_OFFICER_ROLE_ID, GUILD_LEADER_ROLE_ID].includes(role)) throw new Error("Choose Member, Officer or Leader.");
+  const ids = guildPlayerIds(playerIds);
+  if (role === GUILD_LEADER_ROLE_ID && ids.length !== 1) throw new Error("A guild has exactly one leader.");
+  await requireCapability(await supportsGuildPromotion(db) && await supportsGuildDemotion(db), "Changing guild ranks requires dune.promote_guild_member and dune.demote_guild_member.");
+  const safeGuildId = guildInteger(guildId, "guild id");
+
+  return db.transaction(async (tx) => {
+    const roles = await lockGuildRoster(tx, safeGuildId, ids);
+    const previousLeader = role === GUILD_LEADER_ROLE_ID
+      ? await tx.query("select player_id::text as player_id from dune.guild_members where guild_id = $1 and role_id = $2", [safeGuildId, GUILD_LEADER_ROLE_ID])
+      : { rows: [] };
+    const changed = ids.filter((id) => roles.get(id) !== role);
+    for (const id of changed) {
+      if (roles.get(id) >= GUILD_LEADER_ROLE_ID) throw new Error("This player is the guild leader. Make somebody else leader first.");
+      const routine = role > roles.get(id) ? "promote_guild_member" : "demote_guild_member";
+      await tx.query(`select dune.${routine}($1::bigint, $2::bigint, $3::smallint)`, [safeGuildId, id, role]);
+    }
+    return { ok: true, guildId: safeGuildId, playerIds: changed, roleId: role, previousLeaderId: previousLeader.rows[0]?.player_id || null };
+  });
+}
+
+// Reject coerced booleans, nested arrays and exponential notation before
+// constructing a roster mutation. In particular, true must never select #1.
+function guildInteger(value, label) {
+  if (typeof value !== "number" && !(typeof value === "string" && /^[0-9]+$/.test(value))) {
+    throw new Error("Invalid " + label);
+  }
+  return intParam(value, label, 1);
+}
+
+function guildPlayerIds(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 200) throw new Error("Choose between 1 and 200 players.");
+  return [...new Set(list.map((id) => String(guildInteger(id, "player id"))))];
+}
+
+async function lockGuildRoster(tx, guildId, playerIds) {
+  await lockGuildOperations(tx);
+  const guild = await tx.query("select guild_id from dune.guilds where guild_id = $1 for update", [guildId]);
+  if (!guild.rowCount) throw new Error(`Guild ${guildId} was not found.`);
+  const members = await tx.query(
+    "select player_id::text as player_id, role_id::int as role_id from dune.guild_members where guild_id = $1 and player_id = any($2::bigint[]) for update",
+    [guildId, playerIds]);
+  const roles = new Map(members.rows.map((row) => [row.player_id, row.role_id]));
+  const missing = playerIds.filter((id) => !roles.has(id));
+  if (missing.length) throw new Error(`No longer a member of this guild: player ${missing.join(", ")}. Refresh and try again.`);
+  return roles;
+}
+
+// All or nothing, so a list the operator reviewed is never applied halfway.
+export async function removeGuildMembers(db, guildId, playerIds) {
+  await requireCapability(await supportsGuildRemove(db), "Removing guild members requires dune.guild_members, dune.guilds, and dune.remove_guild_members(bigint[],bigint,smallint).");
+  const safeGuildId = guildInteger(guildId, "guild id");
+  const ids = guildPlayerIds(playerIds);
+  return db.transaction(async (tx) => {
+    const roles = await lockGuildRoster(tx, safeGuildId, ids);
+    if ([...roles.values()].some((role) => role >= GUILD_LEADER_ROLE_ID)) {
+      throw new Error("The guild leader cannot be removed. Make somebody else leader first.");
+    }
+    await tx.query("select dune.remove_guild_members($1::bigint[], $2::bigint, $3::smallint)", [ids, safeGuildId, GUILD_REMOVE_REASON_DATABASE_REMOVAL]);
+    return { ok: true, guildId: safeGuildId, playerIds: ids };
+  });
+}
+
+function guildJoinError(error) {
+  if (/Cannot insert more than \d+ members/.test(error.message)) return new Error("This guild is full.");
+  if (/Cannot insert more than/.test(error.message)) return new Error("This player is already in a guild. Remove them from their current guild first.");
+  if (/non existing guild/.test(error.message)) return new Error("This guild no longer exists.");
+  if (/non compatible/.test(error.message)) return new Error("This player's faction is not compatible with this guild.");
+  return error;
+}
+
+// playerIds are character controller ids, the ids guild_members itself stores.
+export async function addGuildMembers(db, guildId, playerIds, roleId = 1, maxMembersPerGuild = DEFAULT_MAX_MEMBERS_PER_GUILD) {
+  await requireCapability(await supportsGuildAdd(db), "Adding guild members requires dune.guild_members, dune.guilds, and dune.add_guild_member(bigint,bigint,smallint,integer,integer,smallint).");
+  const safeGuildId = guildInteger(guildId, "guild id");
+  const role = guildInteger(roleId, "guild rank");
+  if (![1, GUILD_OFFICER_ROLE_ID].includes(role)) throw new Error("New members join as Member or Officer.");
+  const safeMaxMembers = intParam(maxMembersPerGuild, "maximum guild members", 1, 2147483647);
+  const ids = guildPlayerIds(playerIds);
+  return db.transaction(async (tx) => {
+    await lockGuildRoster(tx, safeGuildId, []);
+    const count = await tx.query("select count(*)::int as count from dune.guild_members where guild_id = $1", [safeGuildId]);
+    const free = safeMaxMembers - Number(count.rows[0]?.count || 0);
+    if (free < ids.length) throw new Error(free > 0 ? `This guild has only ${free} free slot(s).` : "This guild is full.");
+    const known = await tx.query("select player_controller_id::text as id from dune.player_state where player_controller_id = any($1::bigint[])", [ids]);
+    if (new Set(known.rows.map((row) => row.id)).size !== ids.length) throw new Error("One of these characters no longer exists. Refresh and try again.");
+    for (const id of ids) {
+      try {
+        await tx.query("select dune.add_guild_member($1::bigint, $2::bigint, $3::smallint, $4::integer, $5::integer, $6::smallint)",
+          [id, safeGuildId, role, MAX_GUILD_COUNT_PER_PLAYER, safeMaxMembers, NEUTRAL_GUILD_FACTION_ID]);
+      } catch (error) {
+        throw guildJoinError(error);
+      }
+    }
+    return { ok: true, guildId: safeGuildId, playerIds: ids, roleId: role };
+  });
+}
+
+async function guildInvite(tx, guildId, inviteId) {
+  await lockGuildOperations(tx);
+  const invite = await tx.query("select player_id::text as player_id from dune.guild_invites where invite_id = $1 and guild_id = $2 for update", [inviteId, guildId]);
+  if (!invite.rowCount) throw new Error("This invite was already answered. Refresh the page.");
+  return invite.rows[0].player_id;
+}
+
+export async function acceptGuildInvite(db, guildId, inviteId, maxMembersPerGuild = DEFAULT_MAX_MEMBERS_PER_GUILD) {
+  await requireCapability(await tableExists(db, "guild_invites") && await functionExists(db, "dune.accept_guild_invite(bigint,smallint,integer,integer,smallint)"), "Accepting invites requires dune.accept_guild_invite.");
+  const safeGuildId = guildInteger(guildId, "guild id");
+  const safeInviteId = guildInteger(inviteId, "invite id");
+  const safeMaxMembers = intParam(maxMembersPerGuild, "maximum guild members", 1, 2147483647);
+  return db.transaction(async (tx) => {
+    const playerId = await guildInvite(tx, safeGuildId, safeInviteId);
+    try {
+      await tx.query("select dune.accept_guild_invite($1::bigint, 1::smallint, $2::integer, $3::integer, $4::smallint)", [safeInviteId, MAX_GUILD_COUNT_PER_PLAYER, safeMaxMembers, NEUTRAL_GUILD_FACTION_ID]);
+    } catch (error) {
+      throw guildJoinError(error);
+    }
+    return { ok: true, guildId: safeGuildId, inviteId: String(safeInviteId), playerIds: [playerId], roleId: 1 };
+  });
+}
+
+export async function withdrawGuildInvite(db, guildId, inviteId) {
+  await requireCapability(await tableExists(db, "guild_invites") && await functionExists(db, "dune.reject_guild_invite(bigint)"), "Withdrawing invites requires dune.reject_guild_invite(bigint).");
+  const safeGuildId = guildInteger(guildId, "guild id");
+  const safeInviteId = guildInteger(inviteId, "invite id");
+  return db.transaction(async (tx) => {
+    const playerId = await guildInvite(tx, safeGuildId, safeInviteId);
+    await tx.query("select dune.reject_guild_invite($1::bigint)", [safeInviteId]);
+    return { ok: true, guildId: safeGuildId, inviteId: String(safeInviteId), playerIds: [playerId] };
   });
 }
 
@@ -6565,20 +6918,16 @@ export async function updateBaseLandClaim(db, baseId, { addSegments = [], vertic
   });
 }
 
-export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", includeGenerators = true, playerId = "", access = "all" } = {}) {
-  const requiredTables = ["buildings", "building_instances", "actor_fgl_entities", "actors",
-    ...(playerId ? ["permission_actor", "permission_actor_rank", "player_state"] : [])];
-  // One round-trip each and none of them depends on another, so probe them
-  // together rather than five times in series before any real work starts.
-  const [required, hasWorldPartition, hasBaseBackups] = await Promise.all([
-    Promise.all(requiredTables.map((table) => tableExists(db, table))),
-    tableExists(db, "world_partition"),
-    tableExists(db, "base_backup_linked_actors")
-  ]);
-  if (required.some((exists) => !exists)) {
-    return { ...unsupported("bases", requiredTables.map((t) => `dune.${t}`)), totalCount: 0, totalBases: 0, totalOwned: 0, totalShared: 0, totalPieces: 0, totalPlaceables: 0 };
-  }
-  const player = playerId ? await resolvePlayerMutationTarget(db, playerId) : null;
+// What counts as a base, defined once. The paged query (`matched`) and the
+// totals query (`valid_claims`) run in separate round trips but must agree
+// exactly on the candidate set -- if they diverge, total_bases/total_pieces/
+// total_placeables silently stop describing the rows actually being listed.
+// Emitting both from here makes that divergence unrepresentable rather than
+// merely tested for. `extraJoin` is the one sanctioned variation: `matched`
+// needs the owner LATERAL joined before its group-by when searching or
+// sorting by owner, and that join cannot affect which rows qualify (it is a
+// LEFT JOIN LATERAL ... ON TRUE returning at most one row).
+function baseCandidates({ hasBaseBackups, scope = "", extraJoin = "" }) {
   // The base-backup tool ("pick up base") does not move or delete any of a
   // base's rows -- it only deletes permission_actor/permission_actor_rank
   // (unclaiming it) and registers its actor ids in base_backup_linked_actors
@@ -6593,6 +6942,48 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
   const backupExclusion = hasBaseBackups
     ? "and not (pa.actor_id is null and exists (select 1 from dune.base_backup_linked_actors bbla where bbla.actor_id = a.id))"
     : "";
+  return `
+        from dune.buildings b
+        join dune.building_instances bi on bi.building_id = b.id
+        join dune.actor_fgl_entities afe on afe.entity_id = bi.owner_entity_id
+        join dune.actors a on a.id = afe.actor_id
+        left join dune.permission_actor pa on pa.actor_id = a.id
+        ${extraJoin}
+        where a.transform is not null
+        ${scope}
+        ${backupExclusion}`;
+}
+
+// How many bases the members of each guild own, by the same rule as listBases({ guildId }).
+export async function guildBaseCounts(db) {
+  const tables = ["buildings", "building_instances", "actor_fgl_entities", "actors", "permission_actor", "permission_actor_rank", "guild_members"];
+  const [found, hasBaseBackups] = await Promise.all([Promise.all(tables.map((table) => tableExists(db, table))), tableExists(db, "base_backup_linked_actors")]);
+  if (!found.every(Boolean)) return null;
+  const { rows } = await db.query(`
+    select gm.guild_id::text as guild_id, count(distinct a.id)::int as bases
+    ${baseCandidates({ hasBaseBackups, extraJoin: `join dune.permission_actor_rank guild_par on guild_par.permission_actor_id = a.id and guild_par.rank = 1
+        join dune.guild_members gm on gm.player_id = guild_par.player_id` })}
+    group by gm.guild_id`);
+  return new Map(rows.map((row) => [row.guild_id, row.bases]));
+}
+
+export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", includeGenerators = true, playerId = "", access = "all", guildId = "", rankedIds = null, onlyRanked = false } = {}) {
+  const requiredTables = ["buildings", "building_instances", "actor_fgl_entities", "actors",
+    ...(playerId || guildId ? ["permission_actor", "permission_actor_rank", "player_state"] : []),
+    ...(guildId ? ["guild_members"] : [])];
+  // One round-trip each and none of them depends on another, so probe them
+  // together rather than five times in series before any real work starts.
+  const [required, hasWorldPartition, hasBaseBackups] = await Promise.all([
+    Promise.all(requiredTables.map((table) => tableExists(db, table))),
+    tableExists(db, "world_partition"),
+    tableExists(db, "base_backup_linked_actors")
+  ]);
+  if (required.some((exists) => !exists)) {
+    return { ...unsupported("bases", requiredTables.map((t) => `dune.${t}`)), totalCount: 0, totalBases: 0, totalOwned: 0, totalShared: 0, totalPieces: 0, totalPlaceables: 0 };
+  }
+  const player = playerId ? await resolvePlayerMutationTarget(db, playerId) : null;
+  // Guild -> Bases: every base a member owns. Mutually exclusive with playerId.
+  const guild = !player && guildId ? intParam(guildId, "guild id", 1) : null;
   // Player -> Bases uses the permission actor as its source of truth. Rank 1
   // is ownership; every other assigned rank is shared access. Filtering here
   // keeps the paged rows and aggregate totals on exactly the same scope and
@@ -6601,26 +6992,10 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
   // player cannot hold rank 1 and 2 on one actor today; it keeps co-owner exclusive of owner if that changes.
   const playerScope = player
     ? `and exists (select 1 from dune.permission_actor_rank viewer_par where viewer_par.permission_actor_id = a.id and viewer_par.player_id = $1${access === "owner" ? " and viewer_par.rank = 1" : access === "coowner" ? " and viewer_par.rank = 2" : ""})${access === "coowner" ? " and not exists (select 1 from dune.permission_actor_rank owner_par where owner_par.permission_actor_id = a.id and owner_par.player_id = $1 and owner_par.rank = 1)" : ""}`
-    : "";
-  // What counts as a base, defined once. The paged query (`matched`) and the
-  // totals query (`valid_claims`) run in separate round trips but must agree
-  // exactly on the candidate set -- if they diverge, total_bases/total_pieces/
-  // total_placeables silently stop describing the rows actually being listed.
-  // Emitting both from here makes that divergence unrepresentable rather than
-  // merely tested for. `extraJoin` is the one sanctioned variation: `matched`
-  // needs the owner LATERAL joined before its group-by when searching or
-  // sorting by owner, and that join cannot affect which rows qualify (it is a
-  // LEFT JOIN LATERAL ... ON TRUE returning at most one row).
-  const baseCandidateSource = (extraJoin = "") => `
-        from dune.buildings b
-        join dune.building_instances bi on bi.building_id = b.id
-        join dune.actor_fgl_entities afe on afe.entity_id = bi.owner_entity_id
-        join dune.actors a on a.id = afe.actor_id
-        left join dune.permission_actor pa on pa.actor_id = a.id
-        ${extraJoin}
-        where a.transform is not null
-        ${playerScope}
-        ${backupExclusion}`;
+    : guild
+      ? "and exists (select 1 from dune.permission_actor_rank guild_par join dune.guild_members gm on gm.player_id = guild_par.player_id where guild_par.permission_actor_id = a.id and guild_par.rank = 1 and gm.guild_id = $1)"
+      : "";
+  const baseCandidateSource = (extraJoin = "") => baseCandidates({ hasBaseBackups, scope: playerScope, extraJoin });
   // A base's own a.map is the game's map name ("HaggaBasin"), which cannot tell
   // two instances of it apart. world_partition resolves the partition to the
   // name the rest of the console uses ("Survival_1") plus its dimension --
@@ -6636,12 +7011,15 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
   // permission roster is small and splitting it into 50-row pages adds more UI
   // than value. Keep the normal admin list capped at 200, while allowing the
   // player-scoped endpoint to fetch its complete practical set in one request.
-  const safePageSize = intParam(pageSize, "pageSize", 1, player ? 5000 : 200);
+  const safePageSize = intParam(pageSize, "pageSize", 1, player || guild ? 5000 : 200);
   const safePage = intParam(page, "page", 0);
   const offset = safePage * safePageSize;
   const safeSortColumn = Object.hasOwn(BASE_SORT_COLUMNS, sortColumn) ? sortColumn : "name";
   const safeSortDirection = String(sortDirection).toLowerCase() === "desc" ? "desc" : "asc";
   const sortSpec = BASE_SORT_COLUMNS[safeSortColumn];
+  // An order the caller worked out itself (services/baseSupplies.js). Bases it
+  // does not know follow at the end, unless only the ranked ones are wanted.
+  const ranked = Array.isArray(rankedIds);
 
   // Owner resolution (rank 1 only) is a per-base correlated LATERAL —
   // expensive at scale. When searching, the `having` clause needs it to filter on, so it
@@ -6649,7 +7027,7 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
   // searching, defer it to the final SELECT so it only runs for the page being displayed.
   const searching = Boolean(q);
   const resolveOwnerBeforePaging = searching || sortSpec.owner;
-  const values = player ? [player.controllerId] : [];
+  const values = player ? [player.controllerId] : guild ? [guild] : [];
   let having = "";
   if (searching) {
     const query = String(q).trim();
@@ -6662,6 +7040,12 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
       exactIdCondition = ` or min(b.id) = $${values.length}`;
     }
     having = `having (${BASE_NAME_SQL}) ilike $${fuzzySearchParameter} or (${BASE_TYPE_SQL}) ilike $${fuzzySearchParameter} or coalesce(owner.character_name, '') ilike $${fuzzySearchParameter}${exactIdCondition}`;
+  }
+  let rankedParamIndex = 0;
+  if (ranked) {
+    values.push(rankedIds);
+    rankedParamIndex = values.length;
+    if (onlyRanked) having = having ? `having (${having.slice("having ".length)}) and min(b.id) = any($${rankedParamIndex}::bigint[])` : `having min(b.id) = any($${rankedParamIndex}::bigint[])`;
   }
   values.push(safePageSize, offset);
   const limitParamIndex = values.length - 1;
@@ -6695,7 +7079,8 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
     sortSpec.placeables ? "(select count(distinct count_pl.id) from dune.placeables count_pl join dune.actor_fgl_entities count_afe on count_afe.entity_id = count_pl.owner_entity_id where count_afe.actor_id = a.id)::int as placeable_count" : "",
     sortSpec.shared ? "(select count(*) from dune.permission_actor_rank count_par where count_par.permission_actor_id = a.id and count_par.rank <> 1)::int as shared_count" : ""
   ].filter(Boolean).join(",\n               ");
-  const pagedOrder = [...sortSpec.order, ...(sortSpec.order.includes("id") ? [] : ["id"])].map((column) => `${column} ${safeSortDirection}`).join(", ");
+  const pagedOrder = ranked && sortColumn === "supply" ? `array_position($${rankedParamIndex}::bigint[], id) ${safeSortDirection} nulls last, id asc`
+    : [...sortSpec.order, ...(sortSpec.order.includes("id") ? [] : ["id"])].map((column) => `${column} ${safeSortDirection}`).join(", ");
   const finalPieceCount = sortSpec.pieces ? "p.piece_count" : "(select count(*) from dune.building_instances bi join dune.actor_fgl_entities piece_afe on piece_afe.entity_id = bi.owner_entity_id where piece_afe.actor_id = p.actor_id)::int";
   const finalPlaceableCount = sortSpec.placeables ? "p.placeable_count" : "(select count(distinct pl.id) from dune.placeables pl join dune.actor_fgl_entities placeable_afe on placeable_afe.entity_id = pl.owner_entity_id where placeable_afe.actor_id = p.actor_id)::int";
 
@@ -6762,7 +7147,7 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
              (select count(*) from valid_claims where viewer_rank = 1)::int as total_owned,
              (select count(*) from valid_claims where viewer_rank is not null and viewer_rank <> 1)::int as total_shared,
              (select count(*) from dune.building_instances bi join dune.actor_fgl_entities afe on afe.entity_id = bi.owner_entity_id join valid_claims vc on vc.actor_id = afe.actor_id)::int as total_pieces,
-             (select count(distinct pl.id) from dune.placeables pl join dune.actor_fgl_entities afe on afe.entity_id = pl.owner_entity_id join valid_claims vc on vc.actor_id = afe.actor_id)::int as total_placeables`, player ? [player.controllerId] : []);
+             (select count(distinct pl.id) from dune.placeables pl join dune.actor_fgl_entities afe on afe.entity_id = pl.owner_entity_id join valid_claims vc on vc.actor_id = afe.actor_id)::int as total_placeables`, player ? [player.controllerId] : guild ? [guild] : []);
 
     // Callers that already resolve generator fuel themselves (the Discord
     // player portal) opt out so the CTE does not run twice per request.
@@ -9787,6 +10172,8 @@ const VEHICLE_SORT_COLUMNS = {
   owner: { order: ["lower(coalesce(owner, ''))"] },
   condition_percent: { order: ["condition_percent"] },
   fuel_percent: { order: ["fuel_percent"] },
+  // Needs Service First: the worse of the two, unknown values last (least() skips nulls).
+  service: { order: ["least(condition_percent, fuel_percent)"] },
   map: { order: ["lower(coalesce(map, ''))", "partition_id"] }
 };
 
@@ -9911,6 +10298,13 @@ const VEHICLE_STATUS_FILTERS = {
   unowned: `(vc.lifecycle_state <> 'Travel' and coalesce(own.owner, '') = '' and vc.lifecycle_state not in ${VEHICLE_STORED_STATES_SQL})`
 };
 
+// Filters on values only the `matched` CTE knows. Same allowlist rule as above.
+const VEHICLE_SERVICE_FILTERS = {
+  low_fuel: `fuel_percent < 40 and lifecycle_state not in ${VEHICLE_STORED_STATES_SQL}`,
+  worn: `condition_percent < 70 and lifecycle_state not in ${VEHICLE_STORED_STATES_SQL}`,
+  stored: `lifecycle_state in ${VEHICLE_STORED_STATES_SQL}`
+};
+
 // Lists every vehicle (across all players) for the admin console, one page at a
 // time. Reuses portalVehicles' module-durability and fuel-capacity CTEs, the
 // listPlayers totals + LEFT JOIN LATERAL pagination (so totalCount survives an
@@ -9918,7 +10312,7 @@ const VEHICLE_STATUS_FILTERS = {
 // and the listBases shared-with lateral (resolved only on the paged rows).
 // `status` defaults to "all" so the player-scoped list and existing API
 // callers are unchanged.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", canEditAugments = false } = {}) {
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", canEditAugments = false, guildId = "" } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -10011,6 +10405,19 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
             else null
           end`;
   }
+  if (guildId) {
+    // Guild -> Vehicles: every vehicle a member owns, stored ones included (see storedMatch).
+    values.push(intParam(guildId, "guild id", 1));
+    const guildParam = values.length;
+    filters.push(`exists (
+      select 1 from dune.guild_members gm
+      join dune.player_state gps on gps.player_controller_id = gm.player_id
+      where gm.guild_id = $${guildParam} and (
+        vc.owner_account_id = gps.account_id
+        or exists (select 1 from dune.permission_actor_rank gpar where gpar.permission_actor_id = vc.id and gpar.player_id = gm.player_id and gpar.rank = 1)
+        ${storedOwnerTables.map((table) => `or exists (select 1 from dune.${table} gsv where gsv.vehicle_id = vc.id and gsv.character_id = gps.id)`).join(" ")}
+      ))`);
+  }
   if (q) {
     values.push(`%${q}%`);
     const likeParam = values.length;
@@ -10024,6 +10431,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
   }
   const statusFilter = Object.hasOwn(VEHICLE_STATUS_FILTERS, status) ? VEHICLE_STATUS_FILTERS[status] : "";
   if (statusFilter) filters.push(statusFilter);
+  const serviceFilter = Object.hasOwn(VEHICLE_SERVICE_FILTERS, status) ? VEHICLE_SERVICE_FILTERS[status] : "";
   const filterClause = filters.length ? `where ${filters.join(" and ")}` : "";
   values.push(safePageSize, offset);
   const limitParamIndex = values.length - 1;
@@ -10098,13 +10506,16 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
         group by vc.id, vc.type, vc.clean_name, vc.map, vc.partition_id, vc.lifecycle_state, vc.transform,
           vc.owner_account_id, own.owner, ${player ? "viewer.rank," : ""} fuel.current_fuel, cap.max_fuel, cap.fuel_samples
       ), totals as (
-        select count(*)::int as total_count from matched
+        select count(*)${serviceFilter ? ` filter(where ${serviceFilter})` : ""}::int as total_count,
+          jsonb_build_object('all', count(*), ${Object.entries(VEHICLE_SERVICE_FILTERS).map(([key, filter]) => `'${key}', count(*) filter(where ${filter})`).join(", ")}) as service_counts
+        from matched
       )
-      select paged.*, totals.total_count,
+      select paged.*, totals.total_count, totals.service_counts,
         coalesce(shared.entries, '[]'::jsonb) as shared_with
       from totals
       left join lateral (
         select * from matched
+        ${serviceFilter ? `where ${serviceFilter}` : ""}
         order by ${pagedOrder}
         limit $${limitParamIndex} offset $${offsetParamIndex}
       ) paged on true
@@ -10124,7 +10535,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
 
     const rows = result.rows
       .filter((row) => row.id !== null && row.id !== undefined)
-      .map(({ total_count, ...row }) => ({
+      .map(({ total_count, service_counts, ...row }) => ({
         ...row,
         shared_with: (Array.isArray(row.shared_with) ? row.shared_with : []).map((entry) => ({
           name: entry.name,
@@ -10171,6 +10582,8 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
       capabilities: { vehicles: true, vehiclePermissions, vehicleDelete, vehicleDeleteQueue, vehicleStorage, vehicleStoredDelete },
       totalCount: result.rows[0] ? Number(result.rows[0].total_count) : 0,
       totalVehicles: totalsResult.rows[0] ? Number(totalsResult.rows[0].total_vehicles) : 0,
+      // Of everything matching the search; null when a lifecycle filter narrowed the set.
+      serviceCounts: statusFilter ? null : result.rows[0]?.service_counts || null,
       rows
     };
   } catch (error) {
@@ -14406,6 +14819,42 @@ export async function baseWaterFuelLevels(db, baseId) {
     devices: entries,
     lowestPercent: entries.length ? Math.min(...entries.map((entry) => entry.percent)) : null
   };
+}
+
+// Water held against what fits, for many bases in one query: the overview's
+// view, where baseWaterFuelLevels is one base device by device. Only holders a
+// refill can fill count, so a full bar means there is nothing left to refill.
+export async function basesWaterFill(db, baseIds) {
+  if (!baseIds.length || !(await supportsWaterRefill(db))) return new Map();
+  const pairs = WATER_BUILDING_TYPE_PAIRS.filter(([type]) => WATER_TYPES[type].refillable !== false);
+  const { rows } = await db.query(`
+    with requested_claims as (
+      select distinct b.id, afe.actor_id
+      from dune.buildings b
+      join dune.building_instances bi on bi.building_id = b.id
+      join dune.actor_fgl_entities afe on afe.entity_id = bi.owner_entity_id
+      where b.id = any($1::bigint[])
+    ), base_entities as (
+      select distinct rc.id, claim_afe.entity_id as owner_entity_id
+      from requested_claims rc
+      join dune.actor_fgl_entities claim_afe on claim_afe.actor_id = rc.actor_id
+    ), water_types as (
+      select * from unnest($2::text[], $3::numeric[]) as t(building_type, capacity)
+    )
+    select be.id::text as base_id, sum(wt.capacity)::float8 as capacity,
+           sum(least(wt.capacity, coalesce(state.stored, 0)))::float8 as stored
+    from base_entities be
+    join dune.placeables p on p.owner_entity_id = be.owner_entity_id and p.is_hologram = false
+    join water_types wt on wt.building_type = lower(p.building_type)
+    left join lateral (
+      select (fe.components->'FWaterStorageComponent'->1->>'m_WaterStored')::numeric as stored
+      from dune.actor_fgl_entities afe
+      join dune.fgl_entities fe on fe.entity_id = afe.entity_id
+      where afe.actor_id = p.id and fe.components ? 'FWaterStorageComponent'
+      limit 1
+    ) state on true
+    group by be.id`, [baseIds, pairs.map(([, buildingType]) => buildingType), pairs.map(([type]) => WATER_TYPES[type].capacity)]);
+  return new Map(rows.map((row) => [row.base_id, { stored: Number(row.stored) || 0, capacity: Number(row.capacity) || 0 }]));
 }
 
 const WATER_CARGO_TEMPLATE = "WaterContainerVehicle";

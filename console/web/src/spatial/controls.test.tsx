@@ -1,0 +1,49 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { SortableGrid } from "./controls";
+
+const original = Element.prototype.animate;
+afterEach(() => { Element.prototype.animate = original; vi.restoreAllMocks(); });
+
+function Board() {
+  const [ids, setIds] = useState(["a", "b", "c"]);
+  return <SortableGrid items={ids.map((id) => ({ id }))} onOrder={setIds} handleLabel={(item) => `Move ${item.id}`} render={(item, handle) => <article>{item.id}{handle}</article>} />;
+}
+
+it("keeps the dragged card under the pointer, swaps once per card and stores the order", () => {
+  // Three cards of 100 x 100 side by side, in their current order.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const item = this.closest("[data-sort-id]"), index = item ? [...item.parentElement!.children].indexOf(item) : 0;
+    return { left: index * 100, right: index * 100 + 100, top: 0, bottom: 100, width: 100, height: 100, x: index * 100, y: 0, toJSON: () => "" } as DOMRect;
+  });
+  const moved: { id?: string; animation: { onfinish: (() => void) | null; cancel: () => void } }[] = [];
+  Element.prototype.animate = function (this: HTMLElement) {
+    const animation = { onfinish: null as (() => void) | null, cancel: () => undefined };
+    moved.push({ id: this.dataset.sortId, animation });
+    return animation as unknown as Animation;
+  };
+  const order = () => [...document.querySelectorAll("[data-sort-id]")].map((node) => node.getAttribute("data-sort-id")).join("");
+  render(<Board />);
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Move a" }), { button: 0, clientX: 50, clientY: 50 });
+  act(() => { fireEvent.pointerMove(window, { clientX: 150, clientY: 50 }); });
+  expect(order()).toBe("bac");
+  // The place of the dragged card is never animated: that would carry the fixed card away.
+  expect(moved.map((entry) => entry.id)).toEqual(["b"]);
+  // While a card still glides, nothing swaps back.
+  act(() => { fireEvent.pointerMove(window, { clientX: 50, clientY: 50 }); });
+  expect(order()).toBe("bac");
+  act(() => { moved[0].animation.onfinish?.(); });
+  act(() => { fireEvent.pointerMove(window, { clientX: 250, clientY: 50 }); });
+  expect(order()).toBe("bca");
+  act(() => { fireEvent.pointerUp(window); });
+  act(() => { moved.at(-1)!.animation.onfinish?.(); });
+  expect(order()).toBe("bca");
+  expect(document.querySelector(".sp-dragging")).toBeNull();
+});
+
+it("moves a card with the arrow keys", () => {
+  render(<Board />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Move a" }), { key: "ArrowRight" });
+  expect([...document.querySelectorAll("[data-sort-id]")].map((node) => node.getAttribute("data-sort-id"))).toEqual(["b", "a", "c"]);
+});

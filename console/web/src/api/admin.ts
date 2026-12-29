@@ -133,6 +133,22 @@ export type LandsraadOverview = {
   rewards: LandsraadReward[];
 };
 
+// Both factions' amounts, the strongest contributors and the last recorded vote of the newest term.
+export type LandsraadBoard = {
+  termId: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  factions: { taskId: string; faction: string; amount: number }[];
+  contributors: { taskId: string; playerId: string; name: string; faction: string; amount: number }[];
+  lastVote: { termId: string; decrees: { name: string; votes: number }[] } | null;
+};
+
+export type LandsraadDecreePool = {
+  // Names in the current rotation, the pool the next vote is held on.
+  rotation: string[];
+  decrees: { name: string; weight: number; disabled: boolean; inRotation: boolean; active: boolean; elected: boolean }[];
+};
+
 export type LandsraadMilestonePreset = {
   enabled: boolean;
   goalAmount: number;
@@ -164,6 +180,8 @@ export const adminApi = {
   savePlayerAnnouncements: (settings: PlayerAnnouncementSettings) => post<{ ok: boolean; settings: PlayerAnnouncementSettings; defaults: PlayerAnnouncementSettings }>("/api/admin/player-announcements", { settings }),
   restorePlayerAnnouncements: () => post<{ ok: boolean; settings: PlayerAnnouncementSettings; defaults: PlayerAnnouncementSettings }>("/api/admin/player-announcements", { restoreDefaults: true }),
   landsraad: () => api<LandsraadOverview>("/api/admin/landsraad"),
+  landsraadBoard: () => api<LandsraadBoard>("/api/admin/landsraad/board"),
+  landsraadDecrees: () => api<LandsraadDecreePool>("/api/admin/landsraad/decrees"),
   landsraadMilestonePreset: () => api<{ preset: LandsraadMilestonePreset }>("/api/admin/landsraad/milestone-preset"),
   saveLandsraadMilestonePreset: (body: { enabled: boolean; goalAmount: number; thresholds: number[] }) => post<{ preset: LandsraadMilestonePreset; result: { applied: boolean; reason?: string; termId?: string } }>("/api/admin/landsraad/milestone-preset", body),
   setLandsraadTaskGoal: (taskId: string | number, goalAmount: number) => post<{ ok: boolean }>("/api/admin/landsraad/task-goal", { taskId, goalAmount }),

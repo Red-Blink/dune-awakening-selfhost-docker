@@ -92,7 +92,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
       </div>
     </div>
     <div className={`catalog-item-picker ${viewMode === "list" ? "list-view" : "grid-view"}`} aria-label={label}>
-      {loading ? <div className="catalog-loading">Loading Items...</div> : viewMode === "list" ? <table className="catalog-item-table">
+      {loading ? <div className="catalog-loading loading-dots" role="status">Loading Items</div> : viewMode === "list" ? <table className="catalog-item-table">
         <thead><tr><th>Preview</th><th>Item Name</th><th>Item ID</th><th>Category</th><th>Source</th></tr></thead>
         <tbody>{filteredItems.map((item) => {
           const active = selected?.id === item.id && selected?.name === item.name;

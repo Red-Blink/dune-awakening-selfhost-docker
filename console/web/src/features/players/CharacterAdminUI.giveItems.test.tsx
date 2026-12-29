@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
@@ -34,7 +35,8 @@ function adminElement(actionPlayerId: string, confirmAction: Confirm) {
 
 async function openGiveItems(actionPlayerId = "synthetic", confirmAction: Confirm = vi.fn().mockResolvedValue(true)) {
   const view = render(adminElement(actionPlayerId, confirmAction));
-  fireEvent.click(screen.getAllByRole("button", { name: "Give Items" })[0]);
+  fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+  fireEvent.click(screen.getByRole("button", { name: "Give Items" }));
   await screen.findByRole("button", { name: /Copper Ingot/ });
   return { ...view, confirmAction };
 }
@@ -315,6 +317,7 @@ describe("Give Ice amount (issue #435)", () => {
   it("goes back to 100 after a successful give and keeps the amount after a failed one", async () => {
     const give = vi.spyOn(playersApi, "giveItemId").mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce({ task: { id: "t1" } } as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     fireEvent.change(iceControls().input, { target: { value: "250" } });
     fireEvent.click(iceControls().button);
     await waitFor(() => expect(give).toHaveBeenCalledTimes(1));
@@ -330,6 +333,7 @@ describe("Give Ice amount (issue #435)", () => {
     const give = vi.spyOn(playersApi, "giveItemId").mockResolvedValue({ task: { id: "t1" } } as never);
     const confirmAction = vi.fn<Confirm>().mockResolvedValue(false);
     render(adminElement("synthetic", confirmAction));
+    openSection("Quick Rewards");
     fireEvent.change(iceControls().input, { target: { value: "5001" } });
     fireEvent.click(iceControls().button);
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
@@ -344,6 +348,7 @@ describe("Give Ice amount (issue #435)", () => {
     const pending = deferred<{ task: { id: string } }>();
     const give = vi.spyOn(playersApi, "giveItemId").mockReturnValue(pending.promise as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     fireEvent.change(iceControls().input, { target: { value: "250" } });
     fireEvent.click(iceControls().button);
     await waitFor(() => expect(give).toHaveBeenCalledWith("synthetic", { itemId: "ProcessedIce", quantity: 250 }));
@@ -369,6 +374,7 @@ describe("One-off player reward forms (issue #453)", () => {
       .mockRejectedValueOnce(new Error("Try again"))
       .mockResolvedValueOnce({ task: { id: "xp" } } as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     const { input, button } = rewardControls("Give XP");
     fireEvent.change(input, { target: { value: "2500" } });
     fireEvent.click(button);
@@ -384,6 +390,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const pending = deferred<unknown>();
     const give = vi.spyOn(playersApi, "addCurrency").mockReturnValue(pending.promise as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     const { input, select, button } = rewardControls("Give Currency");
     fireEvent.change(input, { target: { value: "50000" } });
     fireEvent.change(select, { target: { value: "1" } });

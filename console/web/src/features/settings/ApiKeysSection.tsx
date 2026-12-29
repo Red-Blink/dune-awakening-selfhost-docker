@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Ban, Clock3, Copy, KeyRound, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
+import { Activity, AlertTriangle, Copy, KeyRound, Plus, Trash2, X } from "lucide-react";
 import {
   apiKeysApi,
   describeScopes,
@@ -15,11 +15,12 @@ import {
   type ScopeCatalogEntry,
   type ScopeLevel
 } from "../../api/apiKeys";
-import { DataTable } from "../../components/common/DataTable";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { SegmentedControl, type SegmentOption } from "../../components/common/SegmentedControl";
 import { copyText } from "../../lib/clipboard";
+import { formatRelativeAge } from "../../lib/display";
 import { RealtimeAgentNotice } from "./RealtimeAgentNotice";
+import { Dialog, Empty, Expand, Facts, HoldButton, MenuButton, openable, SearchExpand, Skeleton } from "../../spatial";
 
 type ConfirmAction = (
   message: string,
@@ -37,20 +38,19 @@ function todayIso() {
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
 }
 
-const COLUMNS = ["name", "prefix", "scopes", "lastUsed", "expires"];
-const COLUMN_LABELS: Record<string, string> = {
-  name: "Name",
-  prefix: "Prefix",
-  scopes: "Permissions",
-  lastUsed: "Last Used",
-  expires: "Expires"
-};
+const ROW = { "--sp-cols": "minmax(0,1.5fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 60px" } as React.CSSProperties;
+// A narrow starting point for the most common tool. There is no "read everything":
+// each further area stays a choice of its own.
+const MONITOR_AREAS = ["players", "maps", "logs"];
+const accessLabel = (value: ScopeLevel | string[]) => Array.isArray(value) ? `${value.length} Custom` : value === "write" ? "Read and Write" : "Read";
+const accessSummary = (scopes: ApiKeyScopes) => Object.entries(scopes).sort(([a], [b]) => a.localeCompare(b)).map(([namespace, value]) => `${scopeLabel(namespace)}${value === "read" ? "" : value === "write" ? " (Write)" : ` (${value.length} Custom)`}`).join(", ") || "No access";
 
 export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction }) {
   const [keys, setKeys] = useState<ApiKey[] | null>(null);
   const [catalog, setCatalog] = useState<ScopeCatalogEntry[]>([]);
   const [result, setResult] = useState<InlineActionResultState | null>(null);
   const [busyId, setBusyId] = useState("");
+  const [detail, setDetail] = useState<{ id: string; origin: HTMLElement } | null>(null);
   const [creating, setCreating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -216,31 +216,24 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
     }
   }
 
-  // Full-width, under the key's row, so the permission name and time fit
-  // without widening the table. Settings cannot edit an existing key's
+  // The row only says that a request was refused; the permission name and time
+  // are in the key's details. Settings cannot edit an existing key's
   // scopes, so Dismiss is how an operator clears it after acting on it.
   function denialNotice(key: ApiKey) {
-    return <div className="api-key-denial" role="status">
-      <AlertTriangle size={16} aria-hidden="true" />
-      <p className="api-key-denial-text">
+    return <div className="sp-note sp-set-denial" role="status">
+      <AlertTriangle size={17} aria-hidden="true" />
+      <p>
         <strong>Last refused request</strong>{" "}
         <code data-no-translate>{key.lastDeniedAction}</code>{" "}
-        <span className="api-key-denial-time" data-no-translate>{new Date(key.lastDeniedAt!).toLocaleString()}</span>
-        <span className="api-key-denial-hint">The key did not have this permission when the request arrived.</span>
+        <span data-no-translate>{new Date(key.lastDeniedAt!).toLocaleString()}</span>
+        <span className="sp-set-hint">The key did not have this permission when the request arrived.</span>
       </p>
-      <button type="button" disabled={Boolean(busyId)} aria-label={`Dismiss the refusal for ${key.name}`}
+      <button type="button" className="sp-btn sm" disabled={Boolean(busyId)} aria-label={`Dismiss the refusal for ${key.name}`}
         onClick={(event) => { event.stopPropagation(); void dismissDenial(key); }}>Dismiss</button>
     </div>;
   }
 
   async function revokeKey(key: ApiKey) {
-    // "revoke" is not in ConfirmDialog's danger auto-detect regex, so this is
-    // passed explicitly rather than inferred from the message.
-    const confirmed = await confirmAction(
-      `Revoke the API key "${key.name}"? Anything using it will stop working immediately, and the key cannot be restored.`,
-      { title: "Revoke API Key", confirmLabel: "Revoke", danger: true }
-    );
-    if (!confirmed) return;
     setBusyId(key.id);
     try {
       await apiKeysApi.revoke(key.id);
@@ -272,55 +265,87 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
     }
   }
 
-  const rows = useMemo(() => (keys || []).map((key) => ({
-    id: key.id,
-    name: key.name,
-    prefix: key.prefix,
-    // Keep a full-text tooltip as well as the wrapped permission summary.
-    scopes: describeScopes(key.scopes),
-    backupAccess: key.scopes.backups
-      ? Array.isArray(key.scopes.backups) && key.scopes.backups.includes("backups:download-database")
-      : null,
-    lastUsed: key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleString() : "Never",
-    expires: key.expiresAt ? new Date(key.expiresAt).toLocaleDateString() : "Never"
-  })), [keys]);
-
-  const keyById = useMemo(() => new Map((keys || []).map((key) => [key.id, key])), [keys]);
-
   function keyControl(key: ApiKey) {
     const pending = busyId === key.id;
     const state = key.expired ? "expired" : key.enabled ? "enabled" : "disabled";
     const text = pending ? "Updating" : key.expired ? "Expired" : key.enabled ? "Enabled" : "Disabled";
-    const Icon = pending ? LoaderCircle : key.expired ? Clock3 : key.enabled ? KeyRound : Ban;
-    return <button type="button" className={`api-key-state-button is-${state}`} disabled={Boolean(busyId) || key.expired}
+    // Looks and works like the other switches, and names what a press does.
+    return <button type="button" className={`setting-switch api-key-switch is-${state} ${key.enabled && !key.expired ? "on" : "off"}`} disabled={Boolean(busyId) || key.expired}
       aria-busy={pending}
       aria-label={key.expired ? `Expired ${key.name}` : `${key.enabled ? "Disable" : "Enable"} ${key.name}`}
       title={key.expired ? "This key has expired. Create a new key to restore access." : `${key.enabled ? "Disable" : "Enable"} this key`}
       onClick={() => { void toggleEnabled(key); }}>
-      <Icon size={16} aria-hidden="true" />
-      <span className="api-key-state-name">{key.name}</span>
-      <span className="api-key-state-label">{text}</span>
+      <span className="setting-switch-track" aria-hidden="true"><span className="setting-switch-thumb" /></span>
+      <span className="setting-switch-text">{text}</span>
     </button>;
   }
+
+  function keyName(key: ApiKey) {
+    return <div className="sp-cell"><span className={`sp-set-tile ${key.enabled && !key.expired ? "" : "off"}`} aria-hidden="true"><KeyRound size={17} /></span><div><strong data-no-translate>{key.name}</strong><small><code data-no-translate>{key.prefix}</code></small></div></div>;
+  }
+
+  const openKey = keys?.find((key) => key.id === detail?.id);
+  const catalogNotice = catalogError && <p className="sp-note bad">
+    {catalog.length
+      ? `The permission list could not be refreshed, so it may be out of date. ${catalogError}`
+      : `The permission list could not be loaded, so no permissions can be chosen. ${catalogError}`}
+  </p>;
 
   // Realtime Data needs the position agent: true while an active key, or the key
   // being created, holds the permission.
   const realtimeNeeded = Boolean(keys?.some((key) => key.enabled && !key.expired && scopeValueOf(key.scopes, "realtime") !== undefined))
     || (formOpen && scopeValueOf(draftScopes, "realtime") !== undefined);
 
-  return <div className="api-keys-section">
-    <div className="api-keys-header">
-      <p className="muted">Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.</p>
-      {!formOpen && <button onClick={() => { resetForm(); setFormOpen(true); }}>
-        <Plus size={16} aria-hidden="true" /> Create Key
-      </button>}
+  return <section className="sp-card flush sp-set-wide">
+    <div className="sp-card-head"><h2>API Keys</h2><span className="sp-set-hint">Each tool gets its own key with only the access it needs.</span>
+      <button type="button" className="sp-btn primary sp-push" style={{ visibility: formOpen ? "hidden" : undefined }} onClick={() => { resetForm(); setResult(null); setFormOpen(true); }}>
+        <Plus size={16} aria-hidden="true" />Create Key
+      </button>
     </div>
+    <RealtimeAgentNotice needed={realtimeNeeded} confirmAction={confirmAction} />
+
+    {keys === null
+      ? <Skeleton kinds={["rows"]} label="Loading API Keys" />
+      : keys.length === 0 ? <Empty icon={KeyRound} title="No API Keys Yet">Create a key to connect an external tool.</Empty>
+      : <div className="sp-rows" role="list" aria-label="API Keys">
+        <div className="sp-rows-head" style={ROW} role="presentation"><span>Name</span><span>Access</span><span>Last Used</span><span>Expires</span><span>Active</span></div>
+        {keys.map((key) => <div role="listitem" key={key.id}>
+          <div className="sp-row" style={ROW} {...openable((origin) => setDetail({ id: key.id, origin }), `Details for ${key.name}`)}>
+            {keyName(key)}
+            <span className="hide-s sp-small muted" title={describeScopes(key.scopes)}>{accessSummary(key.scopes)}{key.lastDeniedAt && <small className="sp-set-warn">Refused Request</small>}</span>
+            <span className="hide-s sp-small">{key.lastUsedAt ? <time dateTime={key.lastUsedAt} title={new Date(key.lastUsedAt).toLocaleString()}>{formatRelativeAge(new Date(key.lastUsedAt))} ago</time> : "Never"}</span>
+            <span className="hide-s sp-small">{key.expired ? <span className="sp-bad">Expired</span> : key.expiresAt ? <span data-no-translate>{new Date(key.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</span> : "Never"}</span>
+            {keyControl(key)}
+          </div>
+        </div>)}
+      </div>}
+
+    {!formOpen && catalogNotice}
+    {!openKey && <InlineActionResult result={result} resultKey="list" />}
+
+    {detail && openKey && <Expand key={openKey.id} origin={detail.origin} label={`API Key ${openKey.name}`} width={760} height={510} onClose={() => setDetail(null)} header={<div className="sp-row sp-set-key-head">{keyName(openKey)}{keyControl(openKey)}</div>}>
+      {openKey.lastDeniedAt && denialNotice(openKey)}
+      <div className="sp-cols" style={{ "--sp-a": "1fr" } as React.CSSProperties}>
+        <div className="sp-stack-s"><h3>Access</h3>{Object.entries(openKey.scopes).map(([namespace, value]) => <div className="sp-flex between" key={namespace}><span>{scopeLabel(namespace)}</span><span className={`sp-badge ${value === "read" ? "" : "warn"}`}>{accessLabel(value)}</span>
+          {Array.isArray(value) && <span className="sp-set-actions">{value.map((action) => <code key={action} data-no-translate>{action}</code>)}</span>}</div>)}
+          {openKey.scopes.backups && <small className="sp-set-hint">{Array.isArray(openKey.scopes.backups) && openKey.scopes.backups.includes("backups:download-database") ? "Database downloads enabled" : "Database downloads excluded"}</small>}</div>
+        <Facts items={[
+          ["Created", <span data-no-translate>{new Date(openKey.createdAt).toLocaleString()}</span>],
+          ["Expires", openKey.expiresAt ? <span data-no-translate>{new Date(openKey.expiresAt).toLocaleString()}</span> : "Never"],
+          ["Last Used", openKey.lastUsedAt ? <span data-no-translate>{new Date(openKey.lastUsedAt).toLocaleString()}</span> : "Never"],
+          ["Last Address", openKey.lastUsedIp && <span data-no-translate>{openKey.lastUsedIp}</span>],
+          ["Requests per Minute", openKey.rateLimitPerMinute]
+        ]} />
+      </div>
+      <p className="sp-set-hint">Access cannot be changed later. Create a new key instead, then revoke this one. Anything using a revoked key stops working immediately, and the key cannot be restored.</p>
+      <div className="sp-flex"><HoldButton aria-label={`Revoke ${openKey.name}`} disabled={Boolean(busyId)} onConfirm={() => { void revokeKey(openKey); }}><Trash2 size={16} aria-hidden="true" />Hold to Revoke</HoldButton>
+        <InlineActionResult result={result} resultKey="list" /></div>
+    </Expand>}
 
     {/* role="alert" + aria-live: the secret cannot be recovered, so its
-        appearance has to be announced rather than only shown. Focus moves to
-        the field itself (below) because the button the operator activated is
-        unmounted at this point, which would otherwise drop focus to the body. */}
-    {revealed && <div className="api-key-reveal" role="alert" aria-live="assertive">
+        appearance has to be announced rather than only shown. It closes only
+        through its own button, never by a stray click. */}
+    {revealed && <Dialog title="Save Your API Key" dismissable={false} onClose={() => undefined}><div className="api-key-reveal" role="alert" aria-live="assertive">
       <div className="api-key-reveal-warning">
         <AlertTriangle size={16} aria-hidden="true" />
         <span>Copy this key now. It will not be shown again.</span>
@@ -333,87 +358,37 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
           aria-label={`API key for ${revealed.name}. Copy it now, it will not be shown again.`}
           onFocus={(event) => event.target.select()}
         />
-        <button onClick={() => { void copySecret(); }}><Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy"}</button>
+        <button type="button" className="sp-btn" onClick={() => { void copySecret(); }}><Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy"}</button>
       </div>
-      <div className="action-row">
-        <button onClick={() => setRevealed(null)}>I&apos;ve Saved It</button>
+      <div className="sp-flex">
+        <button type="button" className="sp-btn primary" onClick={() => setRevealed(null)}>I&apos;ve Saved It</button>
         <InlineActionResult result={result} resultKey="reveal" />
       </div>
-    </div>}
+    </div></Dialog>}
 
-    {keys === null
-      ? <p className="muted">Loading API Keys...</p>
-      : keys.length === 0 ? <div className="api-keys-empty"><KeyRound size={24} aria-hidden="true" /><div><strong>No API keys yet.</strong><p className="muted">Create a key to connect an external tool.</p></div></div>
-      : <DataTable
-        tableClassName="api-keys-table"
-        wrapClassName="api-keys-table-wrap"
-        rows={rows}
-        columns={COLUMNS}
-        columnLabels={COLUMN_LABELS}
-        renderCell={(row: Record<string, unknown>, col: string) =>
-          col === "scopes"
-            ? <span className="api-key-scope-summary" title={String(row.scopes)}>
-              {String(row.scopes)}
-              {row.backupAccess === true && <small>Database downloads enabled</small>}
-              {row.backupAccess === false && <small className="muted">Database downloads excluded</small>}
-            </span>
-            : col === "name" && keyById.has(String(row.id)) ? keyControl(keyById.get(String(row.id))!)
-            : col === "prefix" ? <code>{String(row.prefix)}</code>
-            : String(row[col] ?? "")}
-        rowKey={(row: Record<string, unknown>) => String(row.id)}
-        isRowExpanded={(row: Record<string, unknown>) => Boolean(keyById.get(String(row.id))?.lastDeniedAt)}
-        renderExpandedRow={(row: Record<string, unknown>) => {
-          const key = keyById.get(String(row.id));
-          return key ? denialNotice(key) : null;
-        }}
-        emptyMessage="No API keys yet. Create one to call this console from outside the browser."
-        // Without this the <td> has no class and `.actions-column
-        // .icon-toggle-group` never matches, leaving the two row icons flush
-        // against each other. Every other DataTable consumer passes it.
-        actionClassName="actions-column"
-        action={(row: Record<string, unknown>) => {
-          const key = keyById.get(String(row.id));
-          if (!key) return null;
-          return <div className="icon-toggle-group">
-            <button
-              className="icon-toggle-button danger"
-              disabled={Boolean(busyId)}
-              title="Revoke this key"
-              aria-label={`Revoke ${key.name}`}
-              onClick={(event) => { event.stopPropagation(); void revokeKey(key); }}
-            ><Trash2 size={16} /></button>
-          </div>;
-        }}
-      />}
-
-    {/* Rendered outside the create form: a catalog outage while the form is
-        closed used to be invisible, and the state does not auto-dismiss, so it
-        could be arbitrarily stale by the time anyone opened the form. */}
-    {catalogError && <p className="error">
-      {catalog.length
-        ? `The permission list could not be refreshed, so it may be out of date. ${catalogError}`
-        : `The permission list could not be loaded, so no permissions can be chosen. ${catalogError}`}
-    </p>}
-
-    <InlineActionResult result={result} resultKey="list" />
-
-    <RealtimeAgentNotice needed={realtimeNeeded} confirmAction={confirmAction} />
-
-    {formOpen && <div className="api-key-form">
-      <div className="api-key-form-heading"><h3>Create API Key</h3><p className="muted">Name the key, choose its limits, then select its permissions.</p></div>
-      <div className="settings-password-grid api-key-form-grid">
-        <div className="api-key-form-field"><label>Name<input aria-describedby="api-key-name-help" value={name} disabled={creating} maxLength={64} placeholder="e.g. Map Viewer" onChange={(event) => setName(event.target.value)} /></label><p id="api-key-name-help" className="muted">The tool or service that will use this key.</p></div>
-        <div className="api-key-form-field"><label>Expires<input aria-describedby="api-key-expiry-help" type="date" min={todayIso()} value={expiresAt} disabled={creating} onChange={(event) => setExpiresAt(event.target.value)} /></label><p id="api-key-expiry-help" className="muted">Optional. Leave blank for no expiry.</p></div>
-        <div className="api-key-form-field"><label>Requests per Minute<input aria-describedby="api-key-rate-help" type="number" min="1" max="10000" value={rateLimit} disabled={creating} onChange={(event) => setRateLimit(event.target.value.replace(/[^\d]/g, ""))} /></label><p id="api-key-rate-help" className="muted">The maximum request rate for this key.</p></div>
+    {formOpen && <Dialog title="Create API Key" width={680} className="sp-set-create" dismissable={!creating} onClose={() => { setFormOpen(false); resetForm(); }} footer={<>
+        <InlineActionResult result={result} resultKey="create" />
+        <button type="button" className="sp-btn ghost" disabled={creating} onClick={() => { setFormOpen(false); resetForm(); }}>Cancel</button>
+        <button type="button" className="sp-btn primary" disabled={creating || !name.trim() || !grants} onClick={() => { void createKey(); }}>
+          {creating ? "Creating..." : "Create Key"}
+        </button>
+      </>}>
+      {catalogNotice}
+      <div className="sp-form">
+        <label className="sp-field"><span>Name</span><input value={name} disabled={creating} maxLength={64} placeholder="Map Viewer" onChange={(event) => setName(event.target.value)} /></label>
+        <label className="sp-field"><span>Expires</span><input title="Leave blank for no expiry." type="date" min={todayIso()} value={expiresAt} disabled={creating} onChange={(event) => setExpiresAt(event.target.value)} /></label>
+        <label className="sp-field"><span>Requests per Minute</span><input type="number" min="1" max="10000" value={rateLimit} disabled={creating} onChange={(event) => setRateLimit(event.target.value.replace(/[^\d]/g, ""))} /></label>
+      </div>
+      <div className="sp-flex between sp-set-access">
+        <div><h3>Access</h3><p className="sp-set-hint" aria-live="polite">{grants ? `${grants} of ${catalog.length} areas selected.` : "Nothing selected. Every area starts at None. Choose at least one permission to continue."}</p></div>
+        <SearchExpand label="Search Permissions" width={190} value={scopeQuery} onChange={setScopeQuery} />
+        <MenuButton text="Presets" className="sm" disabled={creating} items={[
+          { label: "Status Monitor", note: "Players, Maps and Logs", icon: Activity, run: () => setDraftScopes(Object.fromEntries(MONITOR_AREAS.filter((area) => catalog.some((entry) => entry.namespace === area)).map((area) => [area, "read" as const]))) },
+          "-", { label: "Clear All", icon: X, disabled: !grants, run: () => setDraftScopes({}) }
+        ]} />
       </div>
 
-      <div className="api-key-scope-header">
-        <div><h3>Permissions</h3><p className="muted">Choose access for each area. Everything starts at None.</p></div>
-        <div className="api-key-scope-selection"><span aria-live="polite">{grants} of {catalog.length} selected</span><button disabled={creating || !grants} onClick={() => setDraftScopes({})}>Clear All</button></div>
-      </div>
-      <label className="api-key-scope-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search permissions" placeholder="Search permissions..." value={scopeQuery} disabled={creating} onChange={(event) => setScopeQuery(event.target.value)} /></label>
-
-      <div className="api-key-scope-grid">
+      <div className="sp-set-scopes">
         {visibleCatalog.map((entry) => {
           const stored = scopeValueOf(draftScopes, entry.namespace);
           const level: SegmentValue = Array.isArray(stored) ? "custom" : stored ?? "none";
@@ -438,8 +413,8 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
           // the server does. `level !== "none"` alone paints an empty Custom
           // row as reached while Create stays disabled.
           const granted = level === "custom" ? chosen.length > 0 : level !== "none";
-          return <div className={`api-key-scope-row${granted ? " granted" : ""}`} key={entry.namespace}>
-            <span className="api-key-scope-name">{scopeLabel(entry.namespace)}</span>
+          return <div className={`sp-set-scope${granted ? " granted" : ""}`} key={entry.namespace}>
+            <span>{scopeLabel(entry.namespace)}</span>
             <SegmentedControl
               name={`api-key-scope-${entry.namespace}`}
               ariaLabel={`Access level for ${entry.namespace}`}
@@ -447,16 +422,16 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
               options={options}
               disabled={creating}
               onChange={(next) => setLevel(entry.namespace, next)}
-              groupClassName="segmented-control api-key-scope-segments"
+              groupClassName="segmented-control sp-set-scope-seg"
             />
             {entry.explicitActions?.includes("backups:download-database") &&
-              <p className="muted backup-scope-note">Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.</p>}
-            {level === "custom" && <fieldset className="api-key-scope-actions">
-              <legend className="muted">
+              <p className="sp-set-hint">Only the signed-in owner can import or restore database and system backups. For database downloads, select Custom and enable Download Database Backup.</p>}
+            {level === "custom" && <fieldset className="sp-set-picks">
+              <legend>
                 {chosen.length} of {actions.length} actions selected
-                {!chosen.length && " — tick at least one, or switch back to None"}
+                {!chosen.length && ", tick at least one or switch back to None"}
               </legend>
-              {actions.map((action) => <label key={action} className="api-key-scope-action">
+              {actions.map((action) => <label key={action}>
                 <input aria-label={action === "backups:download-database" ? "Download Database Backup" : action}
                   type="checkbox"
                   checked={chosen.includes(action)}
@@ -469,16 +444,7 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
           </div>;
         })}
       </div>
-      {scopeQuery.trim() && !visibleCatalog.length && <div className="api-key-scope-empty"><p className="muted">No permissions match your search.</p><button disabled={creating} onClick={() => setScopeQuery("")}>Clear Search</button></div>}
-
-      <div className="action-row api-key-form-footer">
-        <button disabled={creating || !name.trim() || !grants} onClick={() => { void createKey(); }}>
-          {creating ? "Creating..." : "Create Key"}
-        </button>
-        <button disabled={creating} onClick={() => { setFormOpen(false); resetForm(); }}>Cancel</button>
-        {!grants && <span className="muted">Choose at least one permission to continue.</span>}
-        <InlineActionResult result={result} resultKey="create" />
-      </div>
-    </div>}
-  </div>;
+      {scopeQuery.trim() && !visibleCatalog.length && <div className="sp-set-none"><p className="muted">No permissions match your search.</p></div>}
+    </Dialog>}
+  </section>;
 }

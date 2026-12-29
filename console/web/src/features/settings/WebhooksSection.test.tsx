@@ -40,15 +40,26 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
+/** Opens a saved webhook; its controls live in the opened row. */
+async function openHook(name = "Ops") {
+  fireEvent.click(await screen.findByRole("button", { name }));
+  return screen.findByRole("dialog", { name });
+}
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+const type = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+
 test("adds a webhook and saves it with its URL and sensible defaults", async () => {
   mockedApi.mockResolvedValue(settings());
   mockedPost.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  expect(await screen.findByText(/No webhooks configured/)).toBeVisible();
+  expect(await screen.findByText("No Webhooks Yet")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Add Webhook" }));
-  fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: "https://discord.com/api/webhooks/1/abcd" } });
-  expect(screen.getByRole("switch", { name: "Map started" })).not.toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  const dialog = await screen.findByRole("dialog", { name: "Add Webhook" });
+  expect(within(dialog).getByRole("button", { name: "Add Webhook" })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText(/Webhook URL/), { target: { value: "https://discord.com/api/webhooks/1/abcd" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add Webhook" }));
+  expect(mockedPost).not.toHaveBeenCalled();
+  save();
   await waitFor(() => expect(mockedPost).toHaveBeenCalled());
   expect(lastSavedHooks()).toEqual([{
     id: undefined, name: "Discord", type: "discord", enabled: true,
@@ -59,52 +70,86 @@ test("adds a webhook and saves it with its URL and sensible defaults", async () 
     url: "https://discord.com/api/webhooks/1/abcd"
   }]);
   expect(await screen.findByText("Webhook settings saved.")).toBeVisible();
-  expect(screen.getByLabelText("Webhook URL")).toHaveAttribute("placeholder", expect.stringContaining("discord.com/…abcd"));
+  expect(screen.getByText("discord.com/…abcd")).toBeVisible();
+  await openHook();
+  expect(screen.getByLabelText("Webhook URL")).toHaveValue("");
+  expect(screen.getByLabelText("Webhook URL")).toHaveAttribute("placeholder", "Saved. Leave empty to keep it.");
+  expect(screen.getByRole("switch", { name: "Map Started" })).not.toBeChecked();
 });
 
-test("a single saved webhook opens on its own, keeps its URL and can send a test", async () => {
+test("an opened webhook keeps its URL and can send a test", async () => {
   mockedApi.mockResolvedValue(settings([saved]));
   mockedPost.mockResolvedValue({ ok: true, status: 204, error: "" });
   render(<WebhooksSection />);
-  fireEvent.click(await screen.findByRole("button", { name: /Send Test/ }));
+  await openHook();
+  fireEvent.click(screen.getByRole("button", { name: /Send Test/ }));
   await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/webhooks/test", { id: "hook-1" }));
   expect(await screen.findByText("Test message sent.")).toBeVisible();
 
-  fireEvent.click(screen.getByRole("switch", { name: "Game update available" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Game Update Available" }));
   expect(screen.getByRole("button", { name: /Send Test/ })).toBeDisabled();
-  expect(screen.getByText("Unsaved changes")).toBeVisible();
+  expect(screen.getByRole("button", { name: "1 Unsaved Change" })).toBeVisible();
   mockedPost.mockResolvedValue(settings([{ ...saved, events: ["serverRestart", "consoleUpdate"] }]));
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  save();
   await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({ id: "hook-1", events: ["serverRestart", "consoleUpdate"] }));
   expect(lastSavedHooks()[0]).not.toHaveProperty("url");
 });
 
-test("several webhooks start collapsed and open on click", async () => {
+test("webhooks are rows that open one at a time", async () => {
   mockedApi.mockResolvedValue(settings([saved, { ...saved, id: "hook-2", name: "Second" }]));
   render(<WebhooksSection />);
-  expect(await screen.findByRole("button", { name: "Expand webhook 1" })).toHaveAttribute("aria-expanded", "false");
+  const list = await screen.findByRole("list", { name: "Webhooks" });
+  expect(within(list).getAllByRole("listitem")).toHaveLength(2);
   expect(screen.queryByLabelText("Webhook URL")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Expand webhook 2" }));
-  expect(screen.getByLabelText("Webhook URL")).toBeVisible();
+  const dialog = await openHook("Second");
+  expect(within(dialog).getByLabelText("Webhook URL")).toBeVisible();
+  expect(within(dialog).getByLabelText("Name")).toHaveValue("Second");
+});
+
+test("the row switch and a removal are saved with the rest, and each change can be undone alone", async () => {
+  mockedApi.mockResolvedValue(settings([saved, { ...saved, id: "hook-2", name: "Second" }]));
+  mockedPost.mockResolvedValue(settings([]));
+  render(<WebhooksSection />);
+  fireEvent.click(await screen.findByRole("switch", { name: "Ops" }));
+  await openHook("Second");
+  fireEvent.click(screen.getByRole("button", { name: "Remove Webhook" }));
+  fireEvent.click(await screen.findByRole("button", { name: "2 Unsaved Changes" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Webhook: Ops" }));
+  expect(screen.getByRole("switch", { name: "Ops" })).toBeChecked();
+  save();
+  await waitFor(() => expect(lastSavedHooks()).toHaveLength(1));
+  expect(lastSavedHooks()[0]).toMatchObject({ id: "hook-1", enabled: true });
+});
+
+test("the update check interval keeps an unusual value and allows a custom one", async () => {
+  mockedApi.mockResolvedValue({ ...settings(), updateCheckMinutes: 45 });
+  mockedPost.mockResolvedValue({ ...settings(), updateCheckMinutes: 90 });
+  render(<WebhooksSection />);
+  const select = await screen.findByRole("combobox", { name: "Update Check Interval" });
+  expect(select).toHaveDisplayValue("Every 45 Minutes");
+  fireEvent.change(select, { target: { value: "custom" } });
+  fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "90" } });
+  save();
+  await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/webhooks", { updateCheckMinutes: 90, webhooks: [] }));
 });
 
 test("restart and map filters are saved per webhook", async () => {
   mockedApi.mockResolvedValue(settings([saved]));
   mockedPost.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  const restarts = await screen.findByRole("region", { name: "Server restarts" });
+  await openHook();
+  const restarts = screen.getByRole("group", { name: "Restart Filters" });
   fireEvent.click(within(within(restarts).getByRole("group", { name: "Scope" })).getByRole("button", { name: "Maps" }));
   fireEvent.click(within(within(restarts).getByRole("group", { name: "Trigger" })).getByRole("button", { name: "Manual" }));
-  fireEvent.click(within(restarts).getByRole("switch", { name: "Only failed restarts" }));
+  fireEvent.click(within(restarts).getByRole("switch", { name: "Only Failed Restarts" }));
 
-  const maps = screen.getByRole("region", { name: "Map instances" });
-  expect(within(maps).queryByRole("group", { name: "Map types" })).toBeNull();
-  fireEvent.click(within(maps).getByRole("switch", { name: "Map stopped" }));
-  const types = within(maps).getByRole("group", { name: "Map types" });
+  expect(screen.queryByRole("group", { name: "Map Types" })).toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Map Stopped" }));
+  const types = screen.getByRole("group", { name: "Map Types" });
   for (const keep of ["Landsraad", "Dungeon"]) expect(within(types).getByRole("button", { name: keep })).toHaveAttribute("aria-pressed", "true");
   for (const drop of ["Story", "Deep Desert", "Social Hub", "Overland", "Event", "Other"]) fireEvent.click(within(types).getByRole("button", { name: drop }));
 
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  save();
   await waitFor(() => expect(mockedPost).toHaveBeenCalled());
   expect(lastSavedHooks()[0]).toMatchObject({
     events: ["serverRestart", "mapStopped", "gameUpdate", "consoleUpdate"],
@@ -118,7 +163,8 @@ test("restart and map filters are saved per webhook", async () => {
 test("a warning shows when a filter would let nothing through", async () => {
   mockedApi.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  const restarts = await screen.findByRole("region", { name: "Server restarts" });
+  await openHook();
+  const restarts = screen.getByRole("group", { name: "Restart Filters" });
   fireEvent.click(within(within(restarts).getByRole("group", { name: "Scope" })).getByRole("button", { name: "Battlegroup" }));
   expect(within(restarts).getByText(/no restart is sent/)).toBeVisible();
 });
@@ -127,12 +173,13 @@ test("Discord webhooks can mention a role; the mode needs a role ID first", asyn
   mockedApi.mockResolvedValue(settings([saved]));
   mockedPost.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  const failures = await screen.findByRole("radio", { name: "On failures" });
-  expect(failures).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Mention role (ID, optional)"), { target: { value: `<@&${ROLE_ID}>` } });
-  expect(screen.getByLabelText("Mention role (ID, optional)")).toHaveValue(ROLE_ID);
-  fireEvent.click(screen.getByRole("radio", { name: "On failures" }));
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await openHook();
+  const mode = screen.getByRole("combobox", { name: "Mention the Role" });
+  expect(mode).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Mention Role"), { target: { value: `<@&${ROLE_ID}>` } });
+  expect(screen.getByLabelText("Mention Role")).toHaveValue(ROLE_ID);
+  fireEvent.change(mode, { target: { value: "failures" } });
+  save();
   await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({ discordMentionRoleId: ROLE_ID, discordMentionOn: "failures" }));
 });
 
@@ -141,17 +188,16 @@ test("edits made while a test message is sending are kept", async () => {
   let finishTest: (value: unknown) => void = () => {};
   mockedPost.mockReturnValue(new Promise((done) => { finishTest = done; }));
   render(<WebhooksSection />);
-  fireEvent.click(await screen.findByRole("button", { name: "Expand webhook 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "Expand webhook 2" }));
-  fireEvent.click(screen.getAllByRole("button", { name: /Send Test/ })[0]);
-  fireEvent.change(screen.getAllByLabelText("Webhook URL")[1], { target: { value: "https://discord.com/api/webhooks/2/typed" } });
+  await openHook();
+  fireEvent.click(screen.getByRole("button", { name: /Send Test/ }));
+  fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: "https://discord.com/api/webhooks/2/typed" } });
   mockedApi.mockResolvedValue(settings([
     { ...saved, lastDelivery: { at: "2026-11-28T10:00:00Z", event: "test", ok: true, status: 204, error: "" } },
     { ...saved, id: "hook-2", name: "Second" }
   ]));
   finishTest({ ok: true, status: 204, error: "" });
-  expect(await screen.findByText(/Last message delivered/)).toBeVisible();
-  expect(screen.getAllByLabelText("Webhook URL")[1]).toHaveValue("https://discord.com/api/webhooks/2/typed");
+  expect(await screen.findAllByText(/^Delivered /)).not.toHaveLength(0);
+  expect(screen.getByLabelText("Webhook URL")).toHaveValue("https://discord.com/api/webhooks/2/typed");
   expect(screen.getByRole("button", { name: "Save Webhooks" })).toBeEnabled();
 });
 
@@ -160,8 +206,8 @@ test("the Save button does not read Saving... while a test message is sending", 
   let finishTest: (value: unknown) => void = () => {};
   mockedPost.mockReturnValue(new Promise((done) => { finishTest = done; }));
   render(<WebhooksSection />);
-  fireEvent.click(await screen.findByRole("button", { name: /Send Test/ }));
-  expect(screen.getByRole("button", { name: "Save Webhooks" })).toBeDisabled();
+  await openHook();
+  fireEvent.click(screen.getByRole("button", { name: /Send Test/ }));
   expect(screen.queryByRole("button", { name: "Saving..." })).toBeNull();
   finishTest({ ok: true, status: 204, error: "" });
   expect(await screen.findByText("Test message sent.")).toBeVisible();
@@ -173,14 +219,15 @@ test("generic webhooks can set, keep and remove a signing secret", async () => {
   mockedApi.mockResolvedValue(settings([generic]));
   mockedPost.mockResolvedValue(settings([{ ...generic, hasSigningSecret: true }]));
   render(<WebhooksSection />);
-  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: typedSecret } });
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await openHook();
+  fireEvent.change(screen.getByLabelText("Signing Secret"), { target: { value: typedSecret } });
+  save();
   await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({ id: "hook-1", signingSecret: typedSecret }));
-  expect(await screen.findByLabelText("Signing secret (optional)")).toHaveAttribute("placeholder", "Saved. Leave empty to keep it.");
+  expect(await screen.findByLabelText("Signing Secret")).toHaveAttribute("placeholder", "Saved. Leave empty to keep it.");
 
   mockedPost.mockResolvedValue(settings([generic]));
-  fireEvent.click(screen.getByRole("switch", { name: "Remove signing secret" }));
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Remove Signing Secret" }));
+  save();
   await waitFor(() => expect(lastSavedHooks()[0]).toMatchObject({ id: "hook-1", signingSecret: "" }));
 });
 
@@ -189,8 +236,9 @@ test("a signing secret is sent exactly as typed, never trimmed", async () => {
   mockedPost.mockRejectedValue(new Error("Signing secret must not start or end with spaces."));
   render(<WebhooksSection />);
   const padded = ` ${"x".repeat(20)} `;
-  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: padded } });
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await openHook();
+  fireEvent.change(screen.getByLabelText("Signing Secret"), { target: { value: padded } });
+  save();
   await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({ signingSecret: padded }));
   expect(await screen.findByText(/must not start or end with spaces/)).toBeVisible();
 });
@@ -199,10 +247,11 @@ test("a secret typed before switching the type to Discord is not sent", async ()
   mockedApi.mockResolvedValue(settings([generic]));
   mockedPost.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: "short" } });
-  fireEvent.click(screen.getByRole("radio", { name: "Discord" }));
-  expect(screen.queryByLabelText("Signing secret (optional)")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await openHook();
+  fireEvent.change(screen.getByLabelText("Signing Secret"), { target: { value: "short" } });
+  type("Discord");
+  expect(screen.queryByLabelText("Signing Secret")).toBeNull();
+  save();
   await waitFor(() => expect(mockedPost).toHaveBeenCalled());
   expect(lastSavedHooks()[0].type).toBe("discord");
   expect(lastSavedHooks()[0]).not.toHaveProperty("signingSecret");
@@ -211,9 +260,21 @@ test("a secret typed before switching the type to Discord is not sent", async ()
 test("Discord webhooks show no signing secret field, generic ones no role mention", async () => {
   mockedApi.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  await screen.findByRole("button", { name: /Send Test/ });
-  expect(screen.queryByLabelText("Signing secret (optional)")).toBeNull();
-  fireEvent.click(screen.getByRole("radio", { name: "Generic JSON" }));
-  expect(screen.queryByLabelText("Mention role (ID, optional)")).toBeNull();
-  expect(screen.getByLabelText("Signing secret (optional)")).toBeVisible();
+  await openHook();
+  expect(screen.queryByLabelText("Signing Secret")).toBeNull();
+  type("Generic JSON");
+  expect(screen.queryByLabelText("Mention Role")).toBeNull();
+  expect(screen.getByLabelText("Signing Secret")).toBeVisible();
+});
+
+test("Discard Changes restores the saved webhooks without a request", async () => {
+  mockedApi.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  await openHook();
+  fireEvent.click(screen.getByRole("switch", { name: "Game Update Available" }));
+  expect(screen.getByRole("switch", { name: "Game Update Available" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  expect(screen.getByRole("switch", { name: "Game Update Available" })).toBeChecked();
+  expect(screen.queryByRole("button", { name: "Save Webhooks" })).toBeNull();
+  expect(mockedPost).not.toHaveBeenCalled();
 });

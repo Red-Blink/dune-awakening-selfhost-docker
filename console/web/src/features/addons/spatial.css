@@ -1,0 +1,40 @@
+.sp-grid.sp-addon-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px; align-items: stretch;
+}
+.sp-addon-grid .sp-card.sp-addon { width: 100%; max-width: 400px; overflow: hidden; }
+.sp-addon-grid .sp-addon-art:has(img) { height: auto; aspect-ratio: 3 / 1; width: 100%; }
+.sp-addon-grid .sp-addon-top { flex-wrap: wrap; }
+.sp-addon-grid .sp-addon-top > div { flex-basis: 135px; }
+.sp-addon-grid .sp-addon-act { flex-wrap: wrap; }
+.sp-addon-grid .sp-addon-in { overflow-wrap: anywhere; }
+@media (min-width: 840px) {
+  .sp-addon-expanded .sp-addon-face { display: grid; grid-template-columns: minmax(220px, 30%) minmax(0, 1fr); align-items: center; }
+  .sp-addon-expanded .sp-addon-face .sp-addon-art { width: min(100%, 420px); aspect-ratio: 3 / 1; height: auto; }
+  .sp-addon-expanded .sp-addon-face .sp-addon-art img { border-radius: var(--sp-r); }
+  .sp-addon-expanded .sp-addon-face .sp-addon-in { padding-block: 10px; }
+}
+.sp-card.sp-addon { display: flex; flex-direction: column; } .sp-addon-face { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.sp-test-cover { width: min(100%, 480px); margin: 0; }
+.sp-test-cover img { display: block; width: 100%; aspect-ratio: 3 / 1; border-radius: var(--sp-r); }
+.sp-test-cover figcaption { margin-block-start: 6px; color: var(--muted-warm); font-size: 13px; }
+.sp-addon-art { position: relative; height: clamp(105px, 10vw, 164px); }
+.sp-addon-art:not(:has(img)) { height: 40px; }
+.sp-addon-art:has(img) { background: var(--sp-well); } .sp-addon-art img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--sp-r) var(--sp-r) 0 0; transition: filter .3s; }
+.sp-addon-art > span { position: absolute; inset-inline-start: 18px; bottom: -20px; display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--sp-line-strong); border-radius: 16px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--title); box-shadow: var(--sp-sh2); }
+.sp-addon-in { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 10px; flex: 1; padding: 30px 18px 16px; }
+.sp-addon-top { display: flex; align-items: center; gap: 10px; } .sp-addon-top > div { flex: 1; min-width: 0; } .sp-addon-top h2 { margin: 0; overflow-wrap: anywhere; } .sp-addon-top small { display: block; color: var(--text-faint); font-size: 11.67px; overflow-wrap: anywhere; } .sp-addon-pin { display: grid; color: var(--muted-warm); }
+.sp-shell .sp-addon-in p, .modal-overlay .sp-addon-in p { margin: 0; color: var(--muted); font-size: 13.5px; } .sp-addon-grid .sp-addon-in p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.sp-addon-act { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; } .sp-addon-act > span { color: var(--text-faint); font-size: 12.5px; } .sp-addon-act .setting-switch { margin: -1px -4px; }
+.sp-addon.available .sp-addon-art img, .sp-addon-expanded.available .sp-addon-art img { filter: saturate(.95) brightness(.92); } .sp-addon.dead .sp-addon-art img, .sp-addon-expanded.dead .sp-addon-art img { filter: grayscale(1) brightness(.5); }
+.sp-shell .sp-addon > .sp-addon-open { position: absolute; inset: 0; z-index: -1; min-height: 0; border: 0; border-radius: var(--sp-r); background: none; box-shadow: none; } .sp-shell .sp-addon > .sp-addon-open:focus-visible { z-index: 1; pointer-events: none; outline-offset: -3px; }
+.sp-addon-expanded > .sp-expanded-head { padding: 0 0 18px; border: 0; } .sp-addon-expanded > .sp-expanded-head::after { content: ""; position: absolute; inset-inline: 24px; bottom: 0; border-bottom: 1px solid var(--border); } .sp-addon-expanded .sp-addon-art { height: 116px; } .sp-addon-expanded .sp-addon-art img { border-radius: 21px 21px 0 0; } .sp-addon-expanded .sp-addon-in { padding: 32px 24px 0; } .sp-addon-expanded .sp-addon-art > span { inset-inline-start: 24px; }
+.sp-addon-expanded .sp-expanded-close { border-color: var(--sp-line-strong); background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.sp-addon-expanded .addon-frame { display: block; min-height: clamp(360px, 46dvh, 560px); }
+.sp-addon-access { display: grid; margin: 0; padding: 0; list-style: none; } .sp-addon-access > li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--sp-rule); } .sp-addon-access > li:last-child { border-bottom: 0; } .sp-addon-access li > div { flex: 1; min-width: 0; } .sp-addon-access strong { margin-inline-end: 8px; color: var(--text-strong); font-weight: 650; } .sp-addon-access small { display: block; color: var(--text-faint); font-size: 12px; }
+.sp-addon-tile { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--sp-line-strong); border-radius: 12px; background: var(--sp-tint); color: var(--title); }
+.sp-shell .sp-addon-note, .modal-overlay .sp-addon-note { margin: 10px 0 0; color: var(--text-faint); font-size: 12.5px; } .sp-dialog .sp-addon-note { margin: 0; }
+.sp-addon-center { display: grid; justify-items: center; gap: 10px; padding: 16px 0; text-align: center; } .sp-addon-center strong { color: var(--text-strong); } .sp-addon-center p { font-size: 12.5px; } .sp-spinner.big { width: 34px; height: 34px; border-width: 3px; }
+.sp-addon-testing-head { display: flex; align-items: center; gap: 14px; } .sp-addon-testing-head > div { flex: 1; min-width: 0; } .sp-shell .sp-addon-testing-head p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.addon-testing-panel { padding-top: 16px; } .addon-testing-panel p { margin: 0; } .addon-testing-panel .addon-testing-diagnostics { margin: 0 0 12px; padding: 12px 14px 12px 30px; border-radius: var(--sp-r-s); background: var(--sp-well); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; } .addon-testing-panel code { overflow-wrap: anywhere; }
+.sp-shell .sp-addon-drop { display: grid; place-content: center; justify-items: center; gap: 6px; width: 100%; min-height: 130px; border: 1.5px dashed var(--border-strong); border-radius: 14px; background: var(--sp-well); color: var(--text-strong); } .sp-shell .sp-addon-drop:is(:hover, .over) { border-color: var(--accent); background: var(--sp-tint); } .sp-addon-drop svg { color: var(--accent-strong); } .sp-addon-drop span { color: var(--muted); font-size: 12.5px; font-weight: 400; }

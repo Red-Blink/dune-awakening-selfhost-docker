@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerPanel, applyStorageCleanupReport, type HomeTaskResult, type StorageCleanupOperation } from "./ServerPanels";
+import { statusText } from "./homeStatusFixtures";
 
 const mocks = vi.hoisted(() => ({
   task: vi.fn(), images: vi.fn(), cache: vi.fn(), doctor: vi.fn().mockResolvedValue({ stdout: "WARN Docker has 6 reclaimable images" }),
@@ -15,7 +16,7 @@ vi.mock("../../api/server", () => ({ serverApi: {
   ports: vi.fn().mockResolvedValue({ stdout: "" }), doctor: mocks.doctor,
   restartSchedule: vi.fn().mockResolvedValue({ stdout: "" }), restartHistory: vi.fn().mockResolvedValue({ rows: [] }),
   cleanupDockerImages: mocks.images, cleanupDockerBuildCache: mocks.cache, dockerCleanupSchedule: mocks.schedule,
-  saveDockerCleanupSchedule: mocks.saveSchedule, saveConfig: vi.fn()
+  saveDockerCleanupSchedule: mocks.saveSchedule, saveConfig: vi.fn(), restartService: vi.fn(), stop: vi.fn(), restartQueue: vi.fn()
 } }));
 vi.mock("../../api/setup", () => ({ setupApi: { task: mocks.task } }));
 import { serverApi } from "../../api/server";
@@ -29,14 +30,14 @@ vi.mock("../../api/client", async (original) => ({
 vi.mock("./ServerHostnameSetting", () => ({ useServerHostname: () => ({ ready: true, valid: true }), ServerHostnameSetting: () => null }));
 vi.mock("../../lib/usePendingRefills", async (importOriginal) => ({ ...await importOriginal<typeof import("../../lib/usePendingRefills")>(), usePendingQueues: () => ({ fuel: {}, water: {}, deletes: {}, vehicleDeletes: {}, permissions: {} }) }));
 
-function Harness() {
+function Harness({ status = "", readiness = "READY: all checks passed" }: { status?: string; readiness?: string }) {
   const [doctor, setDoctor] = useState("WARN Docker has 6 reclaimable images\nWARN Docker has 11.05GB of reclaimable build cache\nWARN Keep this unrelated diagnostic");
   const [visible, setVisible] = useState(true);
   const [result, setResult] = useState<HomeTaskResult | null>(null);
   const [configResult, setConfigResult] = useState<HomeTaskResult | null>(null);
   const [operation, setOperation] = useState<StorageCleanupOperation>("");
   return <><button onClick={() => setVisible(!visible)}>Navigate</button>{visible && <ServerPanel
-    status="" readiness="READY: all checks passed" ports="" doctor={doctor}
+    status={status} readiness={readiness} ports="" doctor={doctor}
     setTask={vi.fn()} setStatus={mocks.setStatus} setReadiness={vi.fn()} setPorts={vi.fn()} setDoctor={setDoctor}
     storageCleanupResult={result} setStorageCleanupResult={setResult} storageCleanupOperation={operation} setStorageCleanupOperation={setOperation}
     serverConfigResult={configResult} setServerConfigResult={setConfigResult}
@@ -46,27 +47,67 @@ function Harness() {
   />}</>;
 }
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); window.localStorage.clear(); });
+describe("Battlegroup parts and stop", () => {
+  it("shows a single initial lifecycle wait and ends it when the status request fails", async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(serverApi.status).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    vi.mocked(serverApi.readiness).mockRejectedValueOnce(new Error("Readiness unavailable"));
+    await act(async () => { render(<Harness readiness="" />); });
+    expect(screen.getByText("Loading Server Status and Readiness").closest('[role="status"]')).toBeVisible();
+    expect(screen.getByRole("button", { name: "Restart Battlegroup" })).toBeDisabled();
+    await act(async () => { fail(new Error("Status unavailable")); });
+    expect(screen.queryByText("Loading Server Status and Readiness")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Server Status Unavailable" })).toBeVisible();
+  });
+
+  it("shows service restarts beside the correct subsystem and runs the existing restart gate directly", async () => {
+    vi.mocked(serverApi.restartService).mockResolvedValue({ queued: true });
+    vi.mocked(serverApi.restartQueue).mockRejectedValue(new Error("unavailable"));
+    await act(async () => { render(<Harness status={statusText()} />); });
+    const view = within(screen.getByRole("article", { name: "Messaging" }));
+    expect(view.queryByRole("button", { name: "Restart Director" })).toBeNull();
+    expect(view.getByRole("button", { name: "Restart RabbitMQ Admin" })).toBeVisible();
+    const details = view.getByText("Details");
+    fireEvent.click(details);
+    expect(details.closest("details")).toHaveAttribute("open");
+    expect(view.getByText("dune-rmq-game")).toBeVisible();
+    expect(serverApi.restartService).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Restart Battlegroup" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => { fireEvent.click(view.getByRole("button", { name: "Restart Text Router" })); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(serverApi.restartService).toHaveBeenCalledWith("text-router", expect.anything());
+  });
+  it("stops only after the second confirmation and asks no further dialog", async () => {
+    vi.mocked(serverApi.stop).mockRejectedValue(new Error("stop refused"));
+    await act(async () => { render(<Harness />); });
+    fireEvent.click(screen.getByRole("button", { name: "Hold to Stop" }));
+    expect(serverApi.stop).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Click Again to Confirm" })); });
+    expect(serverApi.stop).toHaveBeenCalledOnce();
+    expect(confirmation).not.toHaveBeenCalled();
+  });
+});
 // Server Control is split into page tabs; the chosen tab is remembered across
 // navigation, like the section a user left open.
 describe("server settings save navigation", () => {
   beforeEach(() => { window.localStorage.setItem("arrakis.serverControlTab", "configuration"); });
-  it.each(["controls", "configuration"])("opens Manage for the old %s tab with actions above settings", async (previousTab) => {
+  it.each(["controls", "configuration"])("opens Control for the old %s tab with actions above settings", async (previousTab) => {
     window.localStorage.setItem("arrakis.serverControlTab", previousTab);
     await act(async () => { render(<Harness />); });
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Manage", "Private Network", "Health", "Doctor Diagnostics", "Restart History"
+      "Control", "Connection", "Health", "Restarts"
     ]);
-    expect(screen.getByRole("tab", { name: "Manage" })).toHaveAttribute("aria-selected", "true");
-    const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
-    expect(headings).toEqual(["Battlegroup & Service Controls", "Server Settings"]);
-    expect(screen.getByRole("button", { name: "Redeploy" })).toBeVisible();
-    expect(screen.getByLabelText("Restart Service")).toBeVisible();
-    expect(screen.getByLabelText("Current Server Title")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Control" })).toHaveAttribute("aria-selected", "true");
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.slice(1)).toEqual(["Server Settings", "Scheduled Restart"]);
+    expect(screen.getByRole("button", { name: /^Redeploy Services/ })).toBeVisible();
+    expect(screen.getByLabelText(/^Server Title/)).toBeVisible();
     expect(screen.getByLabelText("Funcom token")).toBeVisible();
   });
   it("shows animated settings progress and a temporary success message on Private Network", async () => {
     vi.useFakeTimers();
-    window.localStorage.setItem("arrakis.serverControlTab", "private-network");
+    window.localStorage.setItem("arrakis.serverControlTab", "connection");
     const task: Awaited<ReturnType<typeof serverApi.saveConfig>>["task"] = {
       id: "network", type: "server", operation: "serverConfig", status: "succeeded",
       currentStep: "Done", progressMessage: "", logLines: [], warnings: [],
@@ -98,8 +139,9 @@ describe("server settings save navigation", () => {
     vi.mocked(serverApi.saveConfig).mockResolvedValue({ task } as Awaited<ReturnType<typeof serverApi.saveConfig>>);
     mocks.task.mockResolvedValue({ task: { ...task, logLines: [{ line: "Restarting Overmap so the updated network addresses can be used..." }] } });
     await act(async () => { render(<Harness />); });
-    fireEvent.change(screen.getByLabelText("Current Server Title"), { target: { value: "Test Server" } });
-    await act(async () => { fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "local" } }); });
+    fireEvent.change(screen.getByLabelText(/^Server Title/), { target: { value: "Test Server" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Connection" }));
+    await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Local" })); });
     expect(screen.getByLabelText("Local IP")).toHaveValue("auto");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Settings" })); });
     expect(serverApi.saveConfig).toHaveBeenCalledWith({ title: "Test Server", mode: "local", localIp: "auto" });
@@ -108,7 +150,7 @@ describe("server settings save navigation", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     navigate();
     expect(screen.getByText(/Restarting Overmap/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save Settings" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     navigate();
     mocks.task.mockResolvedValue({ task: { ...task, status } });
     await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
@@ -119,20 +161,17 @@ describe("server settings save navigation", () => {
 });
 describe("storage cleanup navigation", () => {
   beforeEach(() => {
-    window.localStorage.setItem("arrakis.serverControlTab", "doctor");
+    window.localStorage.setItem("arrakis.serverControlTab", "health");
     mocks.schedule.mockResolvedValue(disabledSchedule);
   });
-  it("places Doctor Diagnostics immediately after Health and defaults automatic cleanup to off", async () => {
-    window.localStorage.setItem("arrakis.serverControlTab", "health");
+  it("keeps the storage schedule on Health only, with other findings below it and automatic cleanup off", async () => {
+    window.localStorage.setItem("arrakis.serverControlTab", "control");
     await act(async () => { render(<Harness />); });
-    const health = screen.getByRole("tab", { name: "Health" });
-    const doctor = screen.getByRole("tab", { name: "Doctor Diagnostics" });
-    expect(health.nextElementSibling).toBe(doctor);
     expect(screen.queryByRole("heading", { name: "Doctor Diagnostics" })).toBeNull();
     expect(mocks.schedule).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.click(doctor); });
-    expect(screen.getByRole("heading", { name: "Doctor Diagnostics" })).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Automatic Docker Cleanup" })).not.toBeChecked();
+    await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Health" })); });
+    expect(screen.getByRole("heading", { name: "Docker Storage" })).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Clean Up Every Week" })).not.toBeChecked();
   });
   it("saves an explicit opt-in with host-wide confirmation and shows the next run", async () => {
     let schedule: { enabled: boolean; canConfigure: boolean; running: boolean; lastRunAt: null; nextRunAt: string | null; lastStatus: null } = disabledSchedule;
@@ -142,7 +181,7 @@ describe("storage cleanup navigation", () => {
       return schedule;
     });
     await act(async () => { render(<Harness />); });
-    const toggle = screen.getByRole("checkbox", { name: "Automatic Docker Cleanup" });
+    const toggle = screen.getByRole("switch", { name: "Clean Up Every Week" });
     confirmation.mockResolvedValueOnce(false);
     await act(async () => { fireEvent.click(toggle); });
     expect(mocks.saveSchedule).not.toHaveBeenCalled();
@@ -194,10 +233,10 @@ describe("storage cleanup navigation", () => {
     expect(next).not.toContain("6 reclaimable images");
   });
   it("loads server status without waiting for slow diagnostics", async () => {
+    window.localStorage.setItem("arrakis.serverControlTab", "control");
     mocks.doctor.mockImplementationOnce(() => new Promise(() => {}));
     await act(async () => { render(<Harness />); });
     expect(mocks.setStatus).toHaveBeenCalledWith("");
-    expect(screen.getByText("Scanning")).toHaveClass("loading-dots");
   });
   it.each(["succeeded", "failed"])("keeps the running task and its %s result across page changes", async (status) => {
     vi.useFakeTimers();

@@ -3066,3 +3066,48 @@ describe("BaseInventoryTab", () => {
     });
   });
 });
+
+describe("BaseInventoryTab as the Bases page's slot board", () => {
+  beforeEach(() => {
+    mockInventory();
+    mockSlots();
+    mockCatalog();
+  });
+  const renderBoard = () => render(<BaseInventoryTab board baseId="1006" baseName="Test Base" confirmAction={confirmAction} onError={onError} />);
+
+  it("shows the fullest storage container's slots in place and switches containers", async () => {
+    renderBoard();
+    expect(await screen.findAllByRole("button", { name: /^Granite Stone ×/ })).toHaveLength(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(basesApi.containerSlots).toHaveBeenLastCalledWith("1006", "40001");
+    fireEvent.click(screen.getByRole("tab", { name: "Refining" }));
+    await waitFor(() => expect(basesApi.containerSlots).toHaveBeenLastCalledWith("1006", "40003"));
+    // Only Storage can take items.
+    expect(screen.queryByRole("button", { name: "Add Item" })).toBeNull();
+  });
+
+  it("deletes a stack from the slot's own menu and opens the container for the rest", async () => {
+    vi.mocked(basesApi.deleteContainerItem).mockResolvedValue({ supported: true, result: { ok: true, message: "Deleted." } } as never);
+    renderBoard();
+    fireEvent.click(await screen.findByRole("button", { name: /^Iron Ore ×200/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete Stack" }));
+    await waitFor(() => expect(basesApi.deleteContainerItem).toHaveBeenCalled());
+    expect(vi.mocked(basesApi.deleteContainerItem).mock.calls[0].slice(0, 3)).toEqual(["1006", "40001", "502"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Add to container" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close contents" }));
+    // Closing returns to the slots of the same container.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Iron Ore ×200/ })).toBeTruthy();
+  });
+
+  it("keeps the list of all items and containers one step away", async () => {
+    renderBoard();
+    fireEvent.click(await screen.findByRole("button", { name: "Inventory Options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "All Items and Containers" }));
+    expect(screen.getAllByRole("button", { name: /View Contents/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Back to Slots" }));
+    expect(await screen.findAllByRole("button", { name: /^Granite Stone ×/ })).toHaveLength(2);
+  });
+});

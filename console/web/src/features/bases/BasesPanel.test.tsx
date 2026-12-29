@@ -8,6 +8,7 @@ import { invalidateInstanceNames } from "../maps/instanceNames";
 vi.mock("../../api/bases", () => ({
   basesApi: {
     list: vi.fn(),
+    supplies: vi.fn(),
     forPlayer: vi.fn(),
     refillGenerators: vi.fn(),
     cancelQueuedRefill: vi.fn(),
@@ -76,6 +77,15 @@ function renderPanel(overrides: Partial<Parameters<typeof BasesPanel>[0]> = {}) 
   return props;
 }
 
+// The same tools in the table of a player's bases, fed from the list mock.
+function renderTable(overrides: Partial<Parameters<typeof BasesPanel>[0]> = {}) {
+  vi.mocked(basesApi.forPlayer).mockImplementation(async (_id, params) => {
+    const response = await basesApi.list(params);
+    return { ...response, rows: response.rows.map((row) => ({ relationship: "Owner", ...row })) };
+  });
+  return renderPanel({ playerId: "42", ...overrides });
+}
+
 const commonRow = {
   base_type: "Sub-Fief",
   owner_name: "Chani",
@@ -94,6 +104,7 @@ const commonRow = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(basesApi.supplies).mockResolvedValue({ supported: true, bases: [] });
   // Instance names are cached at module scope so remounting the panel does not
   // respawn the CLI. That cache outlives a single test, so a case asserting a
   // cold lookup would otherwise read the previous case's resolved names.
@@ -233,7 +244,131 @@ describe("BasesPanel focused navigation", () => {
 
     await waitFor(() => expect(basesApi.list).toHaveBeenCalledWith(expect.objectContaining({ q: "31573", page: 0 })));
     expect(await screen.findByDisplayValue("31573")).toBeInTheDocument();
-    expect(await screen.findByRole("tab", { name: "Power" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("dialog", { name: "Desert Home" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("BasesPanel page", () => {
+  const supply = (baseId: number, name: string, hours: number | null, power: number | null, water: number | null) => ({ baseId, name, ownerName: "Chani", hours, power, water });
+  const row = (id: number, name: string, extra = {}) => ({ ...commonRow, base_id: String(id), name, generatorDataAvailable: true, generatorCount: 2, generatorUptimeMultiplier: 1, generators: [{ type: "fuel", name: "Fuel-Powered Generator", fuelName: "Fuel Cell", fuelCells: 5, fuelCapacity: 50, generatorCount: 2, runtimeSeconds: 7200, unstockedCount: 0 }], ...extra });
+  const queue = (baseId: number) => ({ supported: true, total: 1, pending: [{ baseId, map: "DeepDesert", partitionId: 59, queuedAt: new Date().toISOString(), attempts: 0, lastError: "" }], byTarget: [] });
+
+  beforeEach(() => {
+    vi.mocked(basesApi.list).mockResolvedValue({
+      capabilities: { bases: true, generatorRefill: true, generatorRefillQueue: true, waterRefill: true, waterRefillQueue: true, basePermissions: true, baseChildAccess: true, baseDelete: true, baseDeleteQueue: true },
+      totalCount: 3, totalBases: 3, totalPieces: 30, totalPlaceables: 12, rows: [row(1, "Dry"), row(2, "Thirsty"), row(3, "Full")]
+    } as never);
+    vi.mocked(basesApi.supplies).mockResolvedValue({ supported: true, bases: [supply(1, "Dry", 2, 10, 80), supply(2, "Thirsty", 100, 90, 20), supply(3, "Full", 200, 95, 95)] });
+    for (const pending of [basesApi.pendingRefills, basesApi.pendingWaterRefills, basesApi.pendingDeletes, basesApi.pendingChildAccess]) vi.mocked(pending).mockResolvedValue({ supported: true, total: 0, pending: [], byTarget: [] });
+    const rules = { supported: true, thresholdPercent: 50, windtrapThresholdPercent: 40, intervalHours: 24, nextRunAt: "", lastRunAt: "", lastRunStatus: "", lastRunDetail: "", total: 0, bases: [] };
+    vi.mocked(basesApi.autoRefill).mockResolvedValue(rules);
+    vi.mocked(basesApi.autoRefillWater).mockResolvedValue(rules);
+    vi.mocked(basesApi.water).mockResolvedValue({ supported: true, baseId: 1, containers: [{ type: "waterCistern", name: "Water Cistern", count: 1, stored: 500, capacity: 1000, percent: 50 }] });
+  });
+
+  it("asks for the bases in supply order and counts what needs attention", async () => {
+    renderPanel();
+    expect(await screen.findByRole("heading", { name: "2 Bases Need a Refill" })).toBeInTheDocument();
+    expect(basesApi.list).toHaveBeenCalledWith(expect.objectContaining({ sortColumn: "supply", sortDirection: "asc" }));
+    const pills = within(screen.getByRole("tablist", { name: "Filter Bases" }));
+    expect(pills.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["All3", "Needs Refill2", "No Auto Refill3"]);
+    fireEvent.click(pills.getByRole("tab", { name: /^Needs Refill/ }));
+    await waitFor(() => expect(basesApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ need: "low", page: 0 })));
+  });
+
+  it("refills all bases that need it behind one confirmation, each with only what is low", async () => {
+    vi.mocked(basesApi.refillGenerators).mockResolvedValue({ supported: true, result: { ok: true, baseId: 1, queued: true } });
+    vi.mocked(basesApi.refillWater).mockRejectedValue(new Error("no storage"));
+    const props = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Refill All 2/ }));
+    await waitFor(() => expect(basesApi.refillWater).toHaveBeenCalledWith("2"));
+    expect(vi.mocked(basesApi.refillGenerators).mock.calls).toEqual([["1"]]);
+    expect(basesApi.refillWater).toHaveBeenCalledTimes(1);
+    expect(props.confirmAction).toHaveBeenCalledTimes(1);
+    expect(props.confirmAction).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ warning: expect.stringContaining("queued and applied the next time") }));
+    expect(await screen.findByText(/1 refill queued for the next map restart\. Not refilled: Thirsty, water: no storage/)).toBeInTheDocument();
+  });
+
+  it("writes nothing when the confirmation is declined", async () => {
+    renderPanel({ confirmAction: vi.fn().mockResolvedValue(false) });
+    fireEvent.click((await screen.findAllByRole("button", { name: "Refill" }))[0]);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Refill" })[0]).toBeEnabled());
+    expect(basesApi.refillGenerators).not.toHaveBeenCalled();
+    expect(basesApi.refillWater).not.toHaveBeenCalled();
+  });
+
+  it("drops a base from the list of needy ones once its refill is queued", async () => {
+    vi.mocked(basesApi.pendingRefills).mockResolvedValue(queue(1));
+    renderPanel();
+    expect(await screen.findByRole("heading", { name: "1 Base Needs a Refill" })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("button", { name: "Open Dry" })).findByText("Refill Queued")).toBeInTheDocument();
+  });
+
+  it("keeps a base open that its refill moved out of the list, until it is closed", async () => {
+    vi.mocked(basesApi.refillGenerators).mockResolvedValue({ supported: true, result: { ok: true, baseId: 1 } } as never);
+    vi.mocked(basesApi.refillWater).mockResolvedValue({ supported: true, result: { ok: true, baseId: 1 } } as never);
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Open Dry" }));
+    const loads = vi.mocked(basesApi.list).mock.calls.length;
+    vi.mocked(basesApi.list).mockResolvedValue({ capabilities: { bases: true, generatorRefill: true }, totalCount: 1, totalBases: 3, totalPieces: 30, totalPlaceables: 12, rows: [row(2, "Thirsty")] } as never);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Dry" })).getByRole("button", { name: /^Refill/ }));
+    await waitFor(() => expect(vi.mocked(basesApi.list).mock.calls.length).toBeGreaterThan(loads));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Open Dry" })).toBeNull());
+    expect(screen.getByRole("dialog", { name: "Dry" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dry" })).toBeNull());
+  });
+
+  it("says so when the levels cannot be read, instead of calling every base supplied", async () => {
+    vi.mocked(basesApi.supplies).mockRejectedValue(new Error("offline"));
+    renderPanel();
+    expect(await screen.findByText("Supplies Are Not Known")).toBeInTheDocument();
+    expect(screen.queryByText("All Bases Are Supplied")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Dry" })).toBeInTheDocument();
+  });
+
+  it("opens a base on its overview and keeps every tool in one of its tabs", async () => {
+    vi.mocked(basesApi.permissions).mockResolvedValue({ supported: true, baseId: 1, actorId: "1", map: "DeepDesert", mapNameId: 7, entries: [{ playerId: "4", name: "Chani", rank: 1, label: "Owner", canonical: true }] } as never);
+    vi.mocked(basesApi.childAccess).mockResolvedValue({ supported: true, inspected: 1, rows: [{ actorId: "9", name: "Main Door", buildingType: "door", group: "door", currentAccess: 3, currentAccessLabel: "Sub-Fief", isSubFief: false }] } as never);
+    vi.mocked(basesApi.deleteBase).mockResolvedValue({ supported: true, backupCreated: false, result: { ok: true, baseId: 1, queued: true } });
+    vi.mocked(basesApi.setChildAccess).mockResolvedValue({ supported: true, result: { ok: true, baseId: 1, queued: true } });
+    const props = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Open Dry" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Dry" }));
+    expect(dialog.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Inventory", "Permissions", "Power and Water", "Land Claim"]);
+
+    fireEvent.click(dialog.getByRole("button", { name: /Delete Base/ }));
+    await waitFor(() => expect(basesApi.deleteBase).toHaveBeenCalledWith("1"));
+    expect(props.confirmAction).toHaveBeenCalledWith(expect.stringContaining('Delete "Dry"'), expect.objectContaining({ danger: true, warning: expect.stringContaining("full database backup") }));
+
+    fireEvent.click(dialog.getByRole("tab", { name: "Power and Water" }));
+    expect(dialog.getByRole("meter", { name: "Fuel-Powered Generator" })).toHaveAttribute("aria-valuenow", "10");
+    expect(dialog.getByText("2h 0m left")).toBeInTheDocument();
+    expect(await dialog.findByRole("meter", { name: "Water Cistern" })).toHaveAttribute("aria-valuenow", "50");
+    expect(dialog.getAllByRole("switch", { name: "Automatic Refill" })).toHaveLength(2);
+
+    fireEvent.click(dialog.getByRole("tab", { name: "Permissions" }));
+    expect(await dialog.findByRole("group", { name: "Rank for Chani" })).toBeInTheDocument();
+    fireEvent.click(within(await dialog.findByRole("group", { name: "Access to Door" })).getByRole("button"));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Guild" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(basesApi.setChildAccess).toHaveBeenCalledWith("1", [{ actorId: "9", accessLevel: 4 }]));
+  });
+
+  it("keeps a base with a queued delete out of reach for refills and offers to keep it", async () => {
+    vi.mocked(basesApi.pendingDeletes).mockResolvedValue(queue(1));
+    vi.mocked(basesApi.cancelQueuedDelete).mockResolvedValue({ supported: true, result: { ok: true, baseId: 1, pending: 0 } });
+    renderPanel();
+    expect(await within(await screen.findByRole("button", { name: "Open Dry" })).findByText("Delete Queued")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open Dry" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Dry" }));
+    expect(dialog.getByRole("button", { name: /Refill Power and Water/ })).toBeDisabled();
+    const keep = dialog.getByRole("button", { name: "Cancel Queued Delete" });
+    fireEvent.click(keep);
+    expect(basesApi.cancelQueuedDelete).not.toHaveBeenCalled();
+    fireEvent.click(keep);
+    await waitFor(() => expect(basesApi.cancelQueuedDelete).toHaveBeenCalledWith("1"));
   });
 });
 
@@ -272,12 +407,10 @@ describe("BasesPanel generator details", () => {
       ]
     });
 
-    renderPanel();
+    renderTable();
 
     await waitFor(() => expect(screen.getByText("2 · Lowest Queued Reserve 2h 0m", { selector: ".bases-generator-summary" })).toBeInTheDocument());
-    expect(screen.getByRole("columnheader", { name: /Base Name/ })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: /Building Pieces/ })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: /Placeables/ })).toBeInTheDocument();
+    expect(screen.getAllByText("10", { selector: "td, td *" })).toHaveLength(2);
     // A native title tooltip repeats the same text so a hover always shows it
     // in full, even if a narrow column ever clips the visible text.
     expect(screen.getByText("2 · Lowest Queued Reserve 2h 0m", { selector: ".bases-generator-summary" })).toHaveAttribute(
@@ -288,9 +421,6 @@ describe("BasesPanel generator details", () => {
     // The chevron always renders now -- every base can be expanded into at
     // least the Water tab, even one with no generator data at all.
     expect(screen.getByRole("button", { name: "Show details for Sietch Two" })).toBeInTheDocument();
-    // Column headers get the same tooltip treatment for when their label is
-    // wider than the (user-resizable) column default.
-    expect(screen.getByRole("columnheader", { name: /Building Pieces/ })).toHaveAttribute("title", "Building Pieces");
 
     fireEvent.click(screen.getByRole("button", { name: "Show details for Sietch One" }));
 
@@ -300,7 +430,7 @@ describe("BasesPanel generator details", () => {
     expect(screen.getAllByText("Fuel Queued")).toHaveLength(2);
     expect(screen.getByText("1 Fuel Cell")).toBeInTheDocument();
     expect(screen.getByText("2 Spice-infused Fuel Cells")).toBeInTheDocument();
-    expect(screen.getByText("2h 0m")).toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).getByText("2h 0m")).toBeInTheDocument();
     expect(screen.getByText("6h 0m")).toBeInTheDocument();
     expect(screen.getByText("2× Uptime Event")).toHaveClass("bases-uptime-event-badge");
     expect(screen.getByText(/Ends Aug 31, 2026/)).toBeInTheDocument();
@@ -336,7 +466,7 @@ describe("BasesPanel generator details", () => {
       ]
     });
 
-    renderPanel();
+    renderTable();
 
     // Wait for this test's API response specifically. Waiting for any summary
     // is flaky because the panel intentionally renders its module-level cache
@@ -385,7 +515,7 @@ describe("BasesPanel generator details", () => {
       ]
     });
 
-    renderPanel();
+    renderTable();
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Traps" }));
 
     const card = (title: string) => screen.getByText(title, { selector: ".bases-card-title" }).closest(".bases-card");
@@ -419,7 +549,7 @@ describe("BasesPanel generator details", () => {
       ]
     });
 
-    renderPanel();
+    renderTable();
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Ice" }));
 
     const card = screen.getByText("Industrial Cooling System", { selector: ".bases-card-title" }).closest(".bases-card");
@@ -451,7 +581,7 @@ describe("BasesPanel generator details", () => {
       ]
     });
 
-    renderPanel();
+    renderTable();
 
     const alert = await screen.findByText("No generators have queued fuel", { selector: ".bases-fuel-alert" });
     const summary = alert.closest(".bases-generator-summary");
@@ -499,7 +629,7 @@ describe("BasesPanel generator refill", () => {
     const isotope = { type: "isotope", name: "Isotope Generator", fuelName: "Isotope Fuel", fuelCells: 5, generatorCount: 1, runtimeSeconds: 36000, unstockedCount: 0 };
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true },
       { ...stockedBase, name: "Sietch Isotope Mixed", generatorCount: 3, generators: [isotope] }));
-    const props = renderPanel();
+    const props = renderTable();
     fireEvent.click(await awaitFreshRows("Sietch Isotope Mixed"));
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
       'Refill 2 power devices at "Sietch Isotope Mixed" to full fuel?', expect.anything()));
@@ -507,7 +637,7 @@ describe("BasesPanel generator refill", () => {
 
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true },
       { ...stockedBase, name: "Sietch Isotope Only", generatorCount: 1, generators: [isotope] }));
-    renderPanel();
+    renderTable();
     expect(await awaitFreshRows("Sietch Isotope Only")).toBeDisabled();
   });
 
@@ -526,7 +656,7 @@ describe("BasesPanel generator refill", () => {
       }
     });
 
-    const props = renderPanel();
+    const props = renderTable();
     const refill = await awaitFreshRows("Sietch Refill");
     expect(refill).toBeEnabled();
 
@@ -553,7 +683,7 @@ describe("BasesPanel generator refill", () => {
   it("does not post when the confirm dialog is declined", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true }, { ...stockedBase, base_id: "2002", name: "Sietch Declined" }));
 
-    renderPanel({ confirmAction: vi.fn().mockResolvedValue(false) });
+    renderTable({ confirmAction: vi.fn().mockResolvedValue(false) });
     fireEvent.click(await awaitFreshRows("Sietch Declined"));
 
     await waitFor(() => expect(basesApi.refillGenerators).not.toHaveBeenCalled());
@@ -573,7 +703,7 @@ describe("BasesPanel generator refill", () => {
       }
     });
 
-    renderPanel();
+    renderTable();
     fireEvent.click(await awaitFreshRows("Sietch Full"));
 
     expect(await screen.findByText("All 1 device was already full. Nothing added.")).toBeInTheDocument();
@@ -606,12 +736,13 @@ describe("BasesPanel generator refill", () => {
       }
     });
 
-    const props = renderPanel();
+    const props = renderTable();
     const refill = await awaitFreshRows("Sietch Windtraps");
     // The accessible name stays "Refill Generators"; the tooltip says what it does here.
     expect(refill).toHaveAttribute("title", "Refill Windtrap Filters");
     // The Generators column has nothing to report, but the filters still refill.
     const row = screen.getByText("Sietch Windtraps").closest("tr");
+    expect(row).not.toBeNull();
     expect(row?.querySelector(".bases-generator-summary")).toBeNull();
     expect(refill).toBeEnabled();
 
@@ -629,7 +760,7 @@ describe("BasesPanel generator refill", () => {
   it("disables refill when the database cannot support it or the base has no generators", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: false }, { ...stockedBase, base_id: "2004", name: "Sietch Unsupported" }));
 
-    renderPanel();
+    renderTable();
 
     const refill = await awaitFreshRows("Sietch Unsupported");
     expect(refill).toBeDisabled();
@@ -642,7 +773,7 @@ describe("BasesPanel generator refill", () => {
       { ...stockedBase, base_id: "2005", name: "Sietch Unknown", generatorDataAvailable: false, generatorCount: 0, generators: [] }
     ));
 
-    renderPanel();
+    renderTable();
 
     const refill = await awaitFreshRows("Sietch Unknown");
     expect(refill).toBeDisabled();
@@ -684,7 +815,7 @@ describe("BasesPanel base deletion", () => {
   it("hides the Delete Base action when the schema does not support it", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true }, { ...deletableBase, base_id: "2100", name: "Sietch NoDelete" }));
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch NoDelete");
 
     expect(screen.queryByRole("button", { name: "Delete Base" })).not.toBeInTheDocument();
@@ -698,7 +829,7 @@ describe("BasesPanel base deletion", () => {
       result: { ok: true, baseId: 2101, deletedActorCount: 5, deletedBuildingCount: 3, deletedPlaceableCount: 1 }
     });
 
-    const props = renderPanel();
+    const props = renderTable();
     const deleteButton = await awaitFreshRows("Sietch Delete");
     expect(deleteButton).toBeEnabled();
 
@@ -731,7 +862,7 @@ describe("BasesPanel base deletion", () => {
       { ...deletableBase, base_id: "2102", name: "Sietch Declined Delete" }
     ));
 
-    renderPanel({ confirmAction: vi.fn().mockResolvedValue(false) });
+    renderTable({ confirmAction: vi.fn().mockResolvedValue(false) });
     fireEvent.click(await awaitFreshRows("Sietch Declined Delete"));
 
     await waitFor(() => expect(basesApi.deleteBase).not.toHaveBeenCalled());
@@ -748,7 +879,7 @@ describe("BasesPanel base deletion", () => {
       result: { ok: true, queued: true, baseId: 2103, map: "HaggaBasin", partitionId: 3 }
     });
 
-    const props = renderPanel();
+    const props = renderTable();
     fireEvent.click(await awaitFreshRows("Sietch Queue Delete"));
 
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
@@ -772,7 +903,7 @@ describe("BasesPanel base deletion", () => {
       byTarget: [{ map: "HaggaBasin", partitionId: 3, partitionMap: "Survival_1", dimensionIndex: 0, count: 1 }]
     });
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch Pending Delete");
 
     expect(await screen.findByRole("button", { name: "Cancel Queued Delete" })).toBeInTheDocument();
@@ -798,15 +929,15 @@ describe("BasesPanel base deletion", () => {
     });
     vi.mocked(basesApi.cancelQueuedDelete).mockResolvedValue({ supported: true, result: { ok: true, baseId: 2105, pending: 0 } });
 
-    const props = renderPanel();
+    renderTable();
     await screen.findByText("Sietch Cancel Delete");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel Queued Delete" }));
-
-    await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
-      'Cancel the queued delete for "Sietch Cancel Delete"?',
-      { title: "Cancel Queued Delete", confirmLabel: "Cancel Delete" }
-    ));
+    // The button asks once more in place; one click alone changes nothing.
+    const cancel = await screen.findByRole("button", { name: "Cancel Queued Delete" });
+    fireEvent.click(cancel);
+    expect(cancel).toHaveTextContent("Cancel Delete?");
+    expect(basesApi.cancelQueuedDelete).not.toHaveBeenCalled();
+    fireEvent.click(cancel);
     await waitFor(() => expect(basesApi.cancelQueuedDelete).toHaveBeenCalledWith("2105"));
     expect(await screen.findByText('Queued delete for "Sietch Cancel Delete" was canceled.')).toBeInTheDocument();
   });
@@ -830,11 +961,8 @@ describe("BasesPanel base deletion", () => {
     });
     vi.mocked(basesApi.cancelQueuedChildAccess).mockResolvedValue({ supported: true, result: { ok: true, baseId: 2106, pending: 0 } });
 
-    const props = renderPanel();
+    const props = renderTable();
     await screen.findByText("Sietch Pending Permissions");
-
-    // Two pieces on one base reads as 2, not 1 -- a restart applies two writes.
-    expect(await screen.findByText(/2 permissions/)).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole("button", { name: "Discard Queued Permission Changes" }));
     await waitFor(() => expect(basesApi.cancelQueuedChildAccess).toHaveBeenCalledWith("2106"));
@@ -911,14 +1039,36 @@ describe("BasesPanel auto-refill", () => {
     vi.mocked(basesApi.autoRefillSettings).mockResolvedValue(autoRefillSettingsState());
   });
 
-  it("puts the settings gear left of Refresh and opens the overlay", async () => {
+  it("shows the auto-refill rules, saves a new limit once it is let go, and opens all settings", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(queueCapableList({ base_id: "3002", name: "Sietch Enroll" }));
+    vi.mocked(basesApi.saveAutoRefillSettings).mockResolvedValue({} as never);
     renderPanel();
-    const gear = await screen.findByRole("button", { name: "Auto-refill settings" });
-    expect(gear.nextElementSibling?.textContent).toBe("Refresh");
+    const slider = await screen.findByRole("slider", { name: "Refill Below" });
+    expect(slider).toHaveValue("50");
+    fireEvent.change(slider, { target: { value: "35" } });
+    fireEvent.change(slider, { target: { value: "30" } });
+    expect(basesApi.saveAutoRefillSettings).not.toHaveBeenCalled();
+    fireEvent.pointerUp(slider);
+    fireEvent.blur(slider);
+    await waitFor(() => expect(basesApi.saveAutoRefillSettings).toHaveBeenCalledTimes(1));
+    // Only what this server can automate is written.
+    expect(basesApi.saveAutoRefillSettings).toHaveBeenCalledWith({ thresholdPercent: 30 });
 
-    fireEvent.click(gear);
+    fireEvent.click(screen.getByText("Windtraps and Single Values"));
     expect(await screen.findByText("Auto-refill settings", { selector: "h3" })).toBeInTheDocument();
+  });
+
+  it("turns automatic refill on for every base that does not have it, after one confirmation", async () => {
+    vi.mocked(basesApi.list).mockResolvedValue(queueCapableList({ base_id: "1", name: "One" }));
+    vi.mocked(basesApi.supplies).mockResolvedValue({ supported: true, bases: [1, 2, 3].map((baseId) => ({ baseId, name: `Base ${baseId}`, ownerName: "Chani", power: 90, hours: 40, water: 90 })) });
+    vi.mocked(basesApi.autoRefill).mockResolvedValue(autoRefillState([enrolled(2)]));
+    vi.mocked(basesApi.setAutoRefill).mockImplementation(async (id) => { if (id === "3") throw new Error("limit reached"); return { ok: true, baseId: Number(id), enabled: true, total: 2 }; });
+    const props = renderPanel();
+    expect(await screen.findByText("On for 1 of 3 bases.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Generators" }));
+    await waitFor(() => expect(vi.mocked(basesApi.setAutoRefill).mock.calls).toEqual([["1", true], ["3", true]]));
+    expect(props.confirmAction).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/on for 1 more base\. 1 could not be changed: limit reached/)).toBeInTheDocument();
   });
 
   // Without the refill queue there is no scanner to tune, so the gear goes --
@@ -930,7 +1080,9 @@ describe("BasesPanel auto-refill", () => {
     });
     renderPanel();
     await screen.findByText("Sietch NoQueue");
-    expect(screen.queryByRole("button", { name: "Auto-refill settings" })).not.toBeInTheDocument();
+    expect(screen.getByText("This database does not support automatic refills.")).toBeInTheDocument();
+    expect(screen.queryByText("Windtraps and Single Values")).not.toBeInTheDocument();
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   });
 
   async function expandRow(name: string) {
@@ -948,7 +1100,7 @@ describe("BasesPanel auto-refill", () => {
       rows: [{ ...enrollableBase, base_id: "3001", name: "Sietch NoQueue" }]
     });
 
-    renderPanel();
+    renderTable();
     await expandRow("Sietch NoQueue");
 
     // Without dune.world_partition a refill cannot wait for a safe window, so
@@ -961,7 +1113,7 @@ describe("BasesPanel auto-refill", () => {
     vi.mocked(basesApi.list).mockResolvedValue(queueCapableList({ base_id: "3002", name: "Sietch Enroll" }));
     vi.mocked(basesApi.setAutoRefill).mockResolvedValue({ ok: true, baseId: 3002, enabled: true, total: 1 });
 
-    const props = renderPanel();
+    const props = renderTable();
     await waitFor(() => expect(basesApi.autoRefill).toHaveBeenCalled());
     await expandRow("Sietch Enroll");
 
@@ -993,7 +1145,7 @@ describe("BasesPanel auto-refill", () => {
   it("does not enroll when the confirm dialog is declined", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(queueCapableList({ base_id: "3003", name: "Sietch Declined Auto" }));
 
-    renderPanel({ confirmAction: vi.fn().mockResolvedValue(false) });
+    renderTable({ confirmAction: vi.fn().mockResolvedValue(false) });
     await expandRow("Sietch Declined Auto");
     fireEvent.click(screen.getByText("Auto-Refill"));
 
@@ -1007,7 +1159,7 @@ describe("BasesPanel auto-refill", () => {
     ]));
     vi.mocked(basesApi.setAutoRefill).mockResolvedValue({ ok: true, baseId: 3004, enabled: false, total: 0 });
 
-    const props = renderPanel();
+    const props = renderTable();
     await expandRow("Sietch Disable");
 
     expect(await screen.findByText("ON")).toBeInTheDocument();
@@ -1027,7 +1179,7 @@ describe("BasesPanel auto-refill", () => {
       enrolled(3005, { lastCheckedAt: new Date(Date.now() - 3 * 3600_000).toISOString(), lastLowestPercent: 78 })
     ]));
 
-    renderPanel();
+    renderTable();
     await expandRow("Sietch Checked");
 
     await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent(/Last checked 3h ago . lowest 78%\./));
@@ -1043,7 +1195,7 @@ describe("BasesPanel auto-refill", () => {
       result: { ok: true, baseId: 3006, queued: true, map: "DeepDesert_1", partitionId: 8 }
     });
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch Marked");
 
     // No new column and no extra glyph: the actions column is a fixed 96px.
@@ -1070,7 +1222,7 @@ describe("BasesPanel auto-refill", () => {
       byTarget: [{ map: "DeepDesert", partitionId: 8, partitionMap: "DeepDesert_1", dimensionIndex: 0, count: 1 }]
     });
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch Queued Auto");
 
     // The queued state has to keep that slot: its X is the only way to cancel.
@@ -1122,7 +1274,7 @@ describe("BasesPanel auto-refill", () => {
     vi.mocked(basesApi.list).mockResolvedValue(queueCapableList({ base_id: "3011", name: "Sietch Unreadable" }));
     vi.mocked(basesApi.autoRefill).mockRejectedValue(new Error("Postgres is not running"));
 
-    renderPanel();
+    renderTable();
     await expandRow("Sietch Unreadable");
 
     // Rendering OFF here would let an operator conclude automation had stopped
@@ -1150,11 +1302,7 @@ describe("BasesPanel auto-refill", () => {
       })
     ]));
 
-    renderPanel();
-
-    // A stalled base surfaces at the page level too, not only inside its own
-    // expanded row -- otherwise the operator has to know to look for it.
-    expect(await screen.findByText("1 base has stalled auto-refill")).toBeInTheDocument();
+    renderTable();
 
     // The actions-column icon turns red rather than staying the "healthy"
     // green: a stalled base is a worse state than "on", not a variant of it.
@@ -1185,9 +1333,7 @@ describe("BasesPanel auto-refill", () => {
     await screen.findByText("Sietch Healthy Auto");
 
     expect(screen.queryByText(/stalled auto-refill/)).not.toBeInTheDocument();
-    const refill = await screen.findByRole("button", { name: "Refill Generators (auto-refill on)" });
-    expect(refill).toHaveClass("bases-auto-refill-on");
-    expect(refill).not.toHaveClass("bases-auto-refill-stalled-icon");
+    expect(screen.queryByText("Refill Stalled")).not.toBeInTheDocument();
   });
 });
 
@@ -1226,6 +1372,8 @@ describe("BasesPanel permissions editing", () => {
     await waitFor(() => expect(screen.getByRole("tab", { name: "Sub-Fief Permissions" })).toHaveAttribute("aria-selected", "true"));
   }
 
+  const rankButton = (who: string) => within(screen.getByRole("group", { name: `Rank for ${who}` })).getByRole("button");
+
   function mockRoster() {
     vi.mocked(basesApi.permissions).mockResolvedValue({
       supported: true,
@@ -1243,7 +1391,7 @@ describe("BasesPanel permissions editing", () => {
 
   it("hides the Permissions tab when the schema does not support it, but still allows expanding into Power/Water", async () => {
     mockList(false);
-    renderPanel();
+    renderTable();
     expect(await screen.findByText("Sietch One")).toBeInTheDocument();
     // The chevron always renders now -- every base can always be expanded
     // into at least the Water tab -- so this base's lack of permission
@@ -1251,9 +1399,6 @@ describe("BasesPanel permissions editing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch One" }));
     const powerTab = screen.getByRole("tab", { name: "Power" });
     expect(powerTab).toBeInTheDocument();
-    // Details render directly under the clicked row (DataTable's default
-    // "inline" placement), not in a separate panel after the whole table.
-    expect(powerTab.closest("table")).not.toBeNull();
     expect(screen.getByRole("tab", { name: "Water" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Inventory" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Sub-Fief Permissions" })).not.toBeInTheDocument();
@@ -1274,7 +1419,7 @@ describe("BasesPanel permissions editing", () => {
       inspected: 1,
       rows: [{ actorId: "14274", name: "Generator", buildingType: "Generator_Placeable", currentAccess: 2, currentAccessLabel: "Guild", isSubFief: false }]
     } as never);
-    renderPanel();
+    renderTable();
 
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch One" }));
     expect(screen.queryByRole("tab", { name: "Sub-Fief Permissions" })).not.toBeInTheDocument();
@@ -1309,7 +1454,7 @@ describe("BasesPanel permissions editing", () => {
       totals: { items: 1000, distinct: 1, containers: 1, usedSlots: 1, maxSlots: 45 }
     } as never);
 
-    renderPanel();
+    renderTable();
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch One" }));
 
     const tabs = screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label") || tab.textContent);
@@ -1369,7 +1514,7 @@ describe("BasesPanel permissions editing", () => {
       }
     } as never);
 
-    const props = renderPanel();
+    const props = renderTable();
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch One" }));
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(await screen.findByText("Vault")).toBeInTheDocument();
@@ -1378,7 +1523,7 @@ describe("BasesPanel permissions editing", () => {
     await waitFor(() => expect(basesApi.containerSlots).toHaveBeenCalledWith("1006", "40001"));
     // The overlay opens on grid; the per-row delete button lives in the list.
     await waitFor(() => expect(document.querySelectorAll(".bases-inventory-slot-cell").length).toBeGreaterThan(0));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /List/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^List/ }));
 
     fireEvent.click(await screen.findByRole("button", { name: /^Delete Granite Stone/ }));
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalled());
@@ -1395,26 +1540,24 @@ describe("BasesPanel permissions editing", () => {
   it("gives a generator-less base an expand chevron once permissions are editable", async () => {
     mockList(true);
     mockRoster();
-    renderPanel();
+    renderTable();
     expect(await screen.findByRole("button", { name: "Show details for Sietch One" })).toBeInTheDocument();
   });
 
   it("reaches the roster by expanding the row and switching tabs", async () => {
     mockList(true);
     mockRoster();
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
-    // DarkShark is the Owner, so he is in the hero card and not the roster. The
-    // selector scopes past the Owner cell of the collapsed row above, which
-    // also says "DarkShark".
-    expect(await screen.findByText("DarkShark", { selector: ".bases-permissions-owner-name" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Co-Owner for Yaida" })).toBeChecked();
+    // The selector scopes past the Owner cell of the row above, which also says "DarkShark".
+    expect(await screen.findByText("DarkShark", { selector: ".sp-access-name" })).toBeInTheDocument();
+    expect(rankButton("Yaida")).toHaveTextContent("Co-Owner");
   });
 
   it("defaults to the Power tab when the row is expanded normally", async () => {
     mockList(true);
     mockRoster();
-    renderPanel();
+    renderTable();
     fireEvent.click(await screen.findByText("Sietch One"));
     await waitFor(() => expect(screen.getByRole("tab", { name: "Power" })).toHaveAttribute("aria-selected", "true"));
   });
@@ -1424,44 +1567,43 @@ describe("BasesPanel permissions editing", () => {
   it("demotes the current owner when another player is promoted", async () => {
     mockList(true);
     mockRoster();
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
-    fireEvent.click(await screen.findByRole("radio", { name: "Owner for Yaida" }));
+    await screen.findByRole("group", { name: "Rank for Yaida" });
+    fireEvent.click(rankButton("Yaida"));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Owner/ }));
     await waitFor(() => {
-      expect(screen.getByText("Yaida", { selector: ".bases-permissions-owner-name" })).toBeInTheDocument();
-      expect(screen.getByRole("radio", { name: "Co-Owner for DarkShark" })).toBeChecked();
+      expect(rankButton("Yaida").textContent).toBe("Owner");
+      expect(rankButton("DarkShark").textContent).toBe("Co-Owner");
     });
-    // The new Owner leaves the roster entirely -- there is no second place a
-    // rank can be edited, so the one-owner rule cannot be violated on screen.
-    expect(screen.queryByRole("radio", { name: "Owner for Yaida" })).not.toBeInTheDocument();
+    // The one owner is always the first row.
+    expect(document.querySelector(".sp-access-row")).toHaveTextContent("Yaida");
   });
 
   it("blocks removing the owner and enables Save only once the roster is dirty", async () => {
     mockList(true);
     mockRoster();
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
-    // The Owner has no remove control at all now -- promoting a replacement is
-    // the only way to free him, which is what the old disabled button said.
-    expect(await screen.findByText("DarkShark", { selector: ".bases-permissions-owner-name" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove DarkShark" })).not.toBeInTheDocument();
+    // Promoting a replacement is the only way to free the Owner.
+    expect(await screen.findByText("DarkShark", { selector: ".sp-access-name" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove DarkShark" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove Yaida" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Yaida" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
-    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled());
   });
 
   it("reverts local edits without calling the server", async () => {
     mockList(true);
     mockRoster();
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
     fireEvent.click(await screen.findByRole("button", { name: "Remove Yaida" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Revert" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Revert" }));
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Co-Owner for Yaida" })).toBeChecked());
+    await waitFor(() => expect(rankButton("Yaida")).toHaveTextContent("Co-Owner"));
     expect(basesApi.setPermissions).not.toHaveBeenCalled();
   });
 
@@ -1472,11 +1614,11 @@ describe("BasesPanel permissions editing", () => {
       supported: true,
       result: { ok: true, baseId: 1006, actorId: "1004", map: "DeepDesert", added: 0, reranked: 0, removed: 1, total: 1, message: "Permissions were updated." }
     } as never);
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
     fireEvent.click(await screen.findByRole("button", { name: "Remove Yaida" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(basesApi.setPermissions).toHaveBeenCalledWith("1006", [{ playerId: "4", rank: 1 }]));
   });
 
@@ -1487,7 +1629,7 @@ describe("BasesPanel permissions editing", () => {
       supported: true,
       result: { ok: true, baseId: 1006, actorId: "1004", map: "DeepDesert", added: 1, reranked: 1, removed: 0, total: 3, message: "Ownership was transferred to the Server system custodian." }
     });
-    const props = renderPanel();
+    const props = renderTable();
     await openPermissionsTab();
     fireEvent.click(await screen.findByRole("button", { name: "Transfer to Server" }));
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
@@ -1497,10 +1639,7 @@ describe("BasesPanel permissions editing", () => {
     await waitFor(() => expect(basesApi.transferToSystemCustodian).toHaveBeenCalledWith("1006"));
     expect(basesApi.permissionCandidates).not.toHaveBeenCalled();
     expect(await screen.findByText("Ownership was transferred to the Server system custodian.")).toBeInTheDocument();
-    // The custodian control now lives in the Owner hero card rather than a
-    // section of its own -- assert the placement, not just its presence.
-    expect(document.querySelector(".bases-permissions-owner-card"))
-      .toContainElement(screen.getByRole("button", { name: "Transfer to Server" }));
+    expect(screen.getByRole("button", { name: "Transfer to Server" }).closest("details")).toHaveTextContent("Server Ownership");
   });
 
   it("disables the custodian transfer when Server is unavailable", async () => {
@@ -1514,7 +1653,7 @@ describe("BasesPanel permissions editing", () => {
       systemCustodian: { available: false, reason: "No supported system custodian was found." },
       entries: [{ playerId: "4", name: "DarkShark", rank: 1, label: "Owner", canonical: true }]
     });
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
     expect(await screen.findByRole("button", { name: "Transfer to Custodian" })).toBeDisabled();
     expect(screen.getByText(/No supported system custodian/)).toBeInTheDocument();
@@ -1541,7 +1680,7 @@ describe("BasesPanel permissions editing", () => {
       supported: true,
       result: { ok: true, baseId: 1006, actorId: "1004", map: "DeepDesert", added: 1, reranked: 1, removed: 0, total: 2, message: "Ownership was transferred to the Server system custodian." }
     });
-    const props = renderPanel();
+    const props = renderTable();
     await openPermissionsTab();
     const transfer = await screen.findByRole("button", { name: "Transfer to Server" });
     expect(transfer).toBeEnabled();
@@ -1569,7 +1708,7 @@ describe("BasesPanel permissions editing", () => {
       supported: true,
       result: { ok: true, baseId: 1006, actorId: "1004", map: "DeepDesert", added: 1, reranked: 1, removed: 0, total: 2, message: "Ownership was transferred to the GM system custodian." }
     });
-    const props = renderPanel();
+    const props = renderTable();
     await openPermissionsTab();
     fireEvent.click(await screen.findByRole("button", { name: "Transfer to GM" }));
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
@@ -1597,7 +1736,7 @@ describe("BasesPanel permissions editing", () => {
         { playerId: "5", name: "DarkShark", rank: 3, label: "Associate", canonical: false }
       ]
     } as never);
-    renderPanel();
+    renderTable();
     await openPermissionsTab();
     expect(await screen.findByLabelText("Ignored by the game")).toBeInTheDocument();
   });
@@ -1669,7 +1808,7 @@ describe("BasesPanel water refill", () => {
       initialCheck: { status: "ok", detail: "Checked 1, queued 1", checked: 1, queued: 1, failures: 0 }
     });
 
-    const props = renderPanel();
+    const props = renderTable();
     await screen.findByText("Sietch Auto Water");
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Auto Water" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
@@ -1713,7 +1852,7 @@ describe("BasesPanel water refill", () => {
       }
     });
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch Immediate");
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Immediate" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
@@ -1739,7 +1878,7 @@ describe("BasesPanel water refill", () => {
       result: { ok: true, baseId: 4003, queued: true, map: "DeepDesert_1", partitionId: 8 }
     });
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch Queued Water");
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Queued Water" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
@@ -1767,7 +1906,7 @@ describe("BasesPanel water refill", () => {
       containers: []
     });
 
-    renderPanel();
+    renderTable();
     await screen.findByText("Sietch Unsupported");
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Unsupported" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
@@ -1925,7 +2064,7 @@ describe("BasesPanel map column", () => {
     vi.mocked(mapsApi.sietchDimensions).mockImplementation((_map?: string, ids?: boolean) =>
       Promise.resolve({ stdout: ids ? DEEP_DESERT_IDS : DEEP_DESERT_TABLE }) as never);
 
-    renderPanel();
+    renderTable();
     expect(await screen.findByText("PvP Outpost")).toBeInTheDocument();
 
     // "DeepDesert" is the game's internal name; the column shows the real one,
@@ -1945,7 +2084,7 @@ describe("BasesPanel map column", () => {
     mockTwoDeepDesertBases();
     vi.mocked(mapsApi.sietchDimensions).mockRejectedValue(new Error("spawn runtime/scripts/dune ENOENT"));
 
-    renderPanel();
+    renderTable();
     expect(await screen.findByText("PvP Outpost")).toBeInTheDocument();
 
     expect(mapCells()).toEqual([
@@ -1990,7 +2129,7 @@ describe("BasesPanel map column", () => {
     vi.mocked(mapsApi.sietchDimensions).mockImplementation((map?: string, ids?: boolean) =>
       Promise.resolve({ stdout: map === "DeepDesert_1" && !ids ? DEEP_DESERT_TABLE : "" }) as never);
 
-    renderPanel();
+    renderTable();
     expect(await screen.findByText("Basin Hold")).toBeInTheDocument();
     await settleInstanceNames("Survival_1");
 
@@ -2011,7 +2150,7 @@ describe("BasesPanel map column", () => {
     vi.mocked(mapsApi.sietchDimensions).mockImplementation((_map?: string, ids?: boolean) =>
       Promise.resolve({ stdout: ids ? DEEP_DESERT_IDS : DEEP_DESERT_TABLE, exitCode: 1 }) as never);
 
-    renderPanel();
+    renderTable();
     expect(await screen.findByText("PvP Outpost")).toBeInTheDocument();
     await settleInstanceNames("DeepDesert_1");
 

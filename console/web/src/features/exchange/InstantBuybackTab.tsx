@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Pause, Play, Plus } from "lucide-react";
+import { errorText } from "../../lib/display";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Download, Pause, Play, Plus, ShieldCheck, X } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { instantBuybackApi, type InstantBuybackRow, type InstantBuybackView } from "../../api/instantBuyback";
 import { marketBotApi, type MarketExchange } from "../../api/marketBot";
 import type { MarketCatalogPickItem } from "../../api/marketBotItems";
-import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { ItemPickerDialog } from "./BotItemDialogs";
 import { NumberField, Switch } from "./BotItemsTab";
 import { PRICE_MAX, rowKey } from "./botItemDrafts";
 import { exchangeDisplayLabel, exchangeName } from "./display";
-import { errorText, formatCount, formatWhole, gradeLabel, timeSince } from "./format";
-import { MarketEmpty, MarketItem } from "./MarketTableParts";
+import { formatCount, formatWhole, gradeLabel, timeSince } from "./format";
+import { FloatingBar, Meter, Skeleton } from "../../spatial";
+import { GamePicture } from "../../components/common/GamePicture";
+import { itemPictureUrl } from "../players/researchRowPictures";
+import { MarketEmpty, MarketItem, PriceStepper } from "./MarketTableParts";
 
 const REFRESH_MS = 5_000;
 const GRADES = [0, 1, 2, 3, 4, 5];
 const LIMIT_MAX = 999_999_999_999;
 const HOURLY_MAX = 10_000;
 const EXPORT_DAYS = 30;
+const COLUMNS = { "--sp-cols": "minmax(0, 1.4fr) 156px 90px 50px 32px" } as CSSProperties;
+const HELP = "The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups.";
 
 const PAUSE_TEXT = {
   operator: "Paused by an admin. Nothing is bought until you resume.",
@@ -49,13 +54,13 @@ function settingsOf({ enabled, exchangeId, dailyLimit, hourlyPurchases, items }:
 }
 
 function PriceNote({ row }: { row: InstantBuybackRow }) {
-  if (row.vendorOnly) return <span className="market-note error-text">A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.</span>;
-  if (row.blocked) return <span className="market-note error-text">This item cannot be traded on the Exchange, so it is never bought.</span>;
+  if (row.vendorOnly) return <small className="sp-bad">A vendor sells this only for Processed Ice or House Scrip, so it is never bought. You can allow it in the Market Bot settings.</small>;
+  if (row.blocked) return <small className="sp-bad">This item cannot be traded on the Exchange, so it is never bought.</small>;
   if (row.vendorCap !== null && row.price > row.vendorCap) {
-    return <span className="market-note error-text">{`A vendor sells this for ${formatCount(row.vendorCap + 1)}. The bot pays ${formatCount(row.vendorCap)} at most.`}</span>;
+    return <small className="sp-bad">{`A vendor sells this for ${formatCount(row.vendorCap + 1)}. The bot pays ${formatCount(row.vendorCap)} at most.`}</small>;
   }
   if (row.botPrice !== null && row.price > row.botPrice) {
-    return <span className="market-note error-text">{`The bot sells this for ${formatCount(row.botPrice)}. Players could sell it back at a profit.`}</span>;
+    return <small className="sp-bad">{`The bot sells this for ${formatCount(row.botPrice)}. Players could sell it back at a profit.`}</small>;
   }
   return null;
 }
@@ -95,6 +100,22 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBack
   const elsewhereId = view?.elsewhere?.exchangeId ?? "";
   useEffect(() => { if (active) void marketBotApi.exchanges().then((result) => setExchanges(result.rows || [])).catch(() => undefined); }, [active, elsewhereId]);
 
+  // Units per item bought since midnight UTC, the day the spending limit follows. Null until known.
+  const [boughtToday, setBoughtToday] = useState<Map<string, bigint> | null>(null);
+  const purchasesToday = view?.today?.purchases;
+  useEffect(() => {
+    if (!active || purchasesToday === undefined) return;
+    if (!purchasesToday) { setBoughtToday(new Map()); return; }
+    let current = true;
+    void Promise.resolve(instantBuybackApi.purchases(1)).then((result) => {
+      if (!current || !result) return;
+      const today = new Date().toISOString().slice(0, 10), units = new Map<string, bigint>();
+      for (const entry of result.rows) if (new Date(entry.at).toISOString().startsWith(today)) units.set(rowKey(entry), (units.get(rowKey(entry)) || 0n) + BigInt(entry.units));
+      setBoughtToday(result.truncated ? null : units);
+    }).catch(() => { if (current) setBoughtToday(null); });
+    return () => { current = false; };
+  }, [active, purchasesToday]);
+
   const dirty = Boolean(view && draft && JSON.stringify(settingsOf(draft)) !== JSON.stringify(settingsOf(view)));
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
@@ -107,7 +128,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBack
   if (!view) {
     return failed
       ? <MarketEmpty title="Instant Buyback Could Not Be Loaded" text="Your account may not have access to the Market Bot, or the server did not answer." action={<button type="button" onClick={() => void load()}>Try Again</button>} />
-      : <div className="loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Instant Buyback</strong></div>;
+      : <Skeleton kinds={["rows"]} label="Loading Instant Buyback" />;
   }
 
   const current: Draft = draft && dirty ? draft : view;
@@ -202,93 +223,65 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBack
   const limitReached = view.enabled && view.today !== null && Number(view.today.spent) >= view.dailyLimit;
   const limitMissing = current.enabled && !current.dailyLimit;
 
-  return <fieldset className="market-fieldset" disabled={saving}>
+  return <fieldset className="market-fieldset sp-ex" disabled={saving}>
     {!canWrite && <p className="action-help-note">You have read-only access to Instant Buyback.</p>}
     {failed && <p className="action-help-note">The current state could not be refreshed. <button type="button" onClick={() => void load()}>Retry</button></p>}
-    {view.lastError && <p className="action-help-note error-text" role="alert">{`Last problem, ${timeSince(view.lastErrorAt, Date.now())}: ${view.lastError}`}</p>}
-    {restorePending && <p className="action-help-note error-text" role="alert">Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.</p>}
-    {view.enabled && view.ledger === "missing" && <p className="action-help-note error-text" role="alert">The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.</p>}
-    {view.enabled && view.ledger === "unavailable" && <p className="action-help-note error-text" role="alert">The spending record cannot be read right now, so nothing is bought.</p>}
-    {view.enabled && view.ledger === "ready" && view.paused && <p className="action-help-note error-text" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
-    {view.enabled && view.elsewhere && <p className="action-help-note error-text" role="alert">{`${formatCount(view.elsewhere.listings)} matching listing${view.elsewhere.listings === 1 ? " is" : "s are"} on ${exchangeName(exchanges.find((exchange) => exchange.exchangeId === view.elsewhere!.exchangeId) ?? { exchangeId: view.elsewhere.exchangeId })}. The bot buys only on the exchange selected here.`}</p>}
-    <section className="market-strip" aria-label="Instant Buyback Settings">
-      <div className="market-strip-cell">
-        <span>Instant Buyback <InfoTooltip portal id="instant-buyback-help" label="How Instant Buyback Works">The bot buys whole listings at the asking price if the grade matches and the unit price is within your limit. It records each purchase and observes your daily and hourly limits. Scheduled buyback skips these items. With Safety Backups on, enabling Instant Buyback creates one full database backup. Individual purchases never trigger backups. Schedule regular database backups.</InfoTooltip></span>
-        <span className="instant-buyback-toggle"><Switch label="Instant Buyback" state={current.enabled} disabled={locked || restorePending && !current.enabled} onToggle={() => edit({ enabled: !current.enabled })} /><strong>{current.enabled ? "On" : "Off"}</strong></span>
+    {view.lastError && <p className="sp-note bad" role="alert">{`Last problem, ${timeSince(view.lastErrorAt, Date.now())}: ${view.lastError}`}</p>}
+    {restorePending && <p className="sp-note bad" role="alert">Instant Buyback is blocked until the database restore finishes successfully. If it failed, correct the error and retry the restore.</p>}
+    {view.enabled && view.ledger === "missing" && <p className="sp-note bad" role="alert">The spending record is missing, so nothing is bought. Set Instant Buyback to Off and select Save Changes. Then set it to On and save again to start a new record.</p>}
+    {view.enabled && view.ledger === "unavailable" && <p className="sp-note bad" role="alert">The spending record cannot be read right now, so nothing is bought.</p>}
+    {view.enabled && view.ledger === "ready" && view.paused && <p className="sp-note bad" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
+    {view.enabled && view.elsewhere && <p className="sp-note bad" role="alert">{`${formatCount(view.elsewhere.listings)} matching listing${view.elsewhere.listings === 1 ? " is" : "s are"} on ${exchangeName(exchanges.find((exchange) => exchange.exchangeId === view.elsewhere!.exchangeId) ?? { exchangeId: view.elsewhere.exchangeId })}. The bot buys only on the exchange selected here.`}</p>}
+    <div className="sp-cols" style={{ "--sp-a": "1.7fr" } as CSSProperties}>
+      <section className="sp-card flush"><div className="sp-card-head"><ShieldCheck size={18} aria-hidden="true" /><h2>Items to Buy</h2>{canWrite && <span className="sp-push"><button type="button" className="sp-btn sm" disabled={saving} onClick={() => setPicking(true)}><Plus size={16} aria-hidden="true" />Add Item</button></span>}</div>
+        {current.items.length === 0 ? <MarketEmpty title="Nothing on the List" text="Add an item the bot should buy and set the most it pays for one unit." />
+          : <div className="sp-rows"><div className="sp-rows-head" style={COLUMNS}><span>Item</span><span>Highest Price</span><span className="right">Bought Today</span><span>Buy</span><span /></div>
+            {current.items.map((row, index) => {
+              const used = gradesOf(row.templateId);
+              const name = `${row.displayName} ${gradeLabel(row.qualityLevel)}`;
+              return <div key={index} style={COLUMNS} className={`sp-row sp-ex-bot sp-ex-buy ${row.enabled && !row.blocked && current.enabled ? "" : "is-off"}`}>
+                <MarketItem icon={row.icon} templateId={row.templateId} name={row.displayName} title={exchangeDisplayLabel(row.category, true)} meta={<><select className="sp-ex-quiet" aria-label={`Grade of ${row.displayName}`} value={row.qualityLevel} disabled={locked} onChange={(event) => editRow(row, { qualityLevel: Number(event.target.value), vendorCap: null, botPrice: null })}>
+                  {GRADES.map((grade) => <option key={grade} value={grade} disabled={grade !== row.qualityLevel && used.has(grade)}>{gradeLabel(grade)}</option>)}
+                </select>{row.botPrice !== null && ` · bot sells for ${formatCount(row.botPrice)}`}</>}><PriceNote row={row} /></MarketItem>
+                <PriceStepper name={name} value={row.price} max={PRICE_MAX} disabled={locked} onStep={(price) => editRow(row, { price })}><NumberField label={`${name} Maximum Price`} value={row.price} max={PRICE_MAX} changed={savedPrices.get(rowKey(row)) !== row.price} disabled={locked} onCommit={(price) => editRow(row, { price })} /></PriceStepper>
+                <span className="sp-num right muted hide-s">{boughtToday ? (boughtToday.get(rowKey(row)) || 0n).toLocaleString() : "–"}</span>
+                <Switch label={`Buy ${name}`} state={row.enabled} disabled={locked || row.blocked && !row.enabled} onToggle={() => editRow(row, { enabled: !row.enabled })} />
+                {canWrite ? <button type="button" disabled={saving} className="sp-btn ghost square sm" aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => edit({ items: current.items.filter((item) => item !== row) })}><X size={16} aria-hidden="true" /></button> : <span />}
+              </div>;
+            })}</div>}
+      </section>
+      <div className="sp-stack">
+        <section className="sp-card sp-stack" aria-label="Instant Buyback Settings">
+          <div className="sp-flex between sp-ex-nowrap"><div title={HELP}><h2>Instant Buyback</h2><p className="muted sp-small">Buys fair player offers seconds after they appear.</p></div><Switch label="Instant Buyback" state={current.enabled} disabled={locked || restorePending && !current.enabled} onToggle={() => edit({ enabled: !current.enabled })} /></div>
+          <div className="sp-stack-s"><div className="sp-flex between"><span className="muted" title="Counts from midnight UTC">Spent Today</span><strong className={`sp-num ${limitReached ? "sp-bad" : ""}`}><span>{view.today ? formatWhole(view.today.spent) : "Unknown"}</span>{view.dailyLimit > 0 && ` of ${formatCount(view.dailyLimit)}`}</strong></div>
+            {view.today && view.dailyLimit > 0 && <Meter value={Number(view.today.spent) / view.dailyLimit * 100} tone={limitReached ? "bad" : ""} label="Spent Today (UTC)" />}
+            {view.today && (limitReached ? <small className="sp-bad">Daily limit reached</small> : view.today.purchases > 0 && <small className="muted">{`${formatCount(view.today.purchases)} purchase${view.today.purchases === 1 ? "" : "s"}, ${formatCount(view.today.lastHour)} in the last hour`}</small>)}</div>
+          <label className="sp-field"><span>Daily Solari Limit</span><NumberField label="Daily Solari Limit" value={current.dailyLimit} max={LIMIT_MAX} changed={current.dailyLimit !== view.dailyLimit} disabled={locked} onCommit={(dailyLimit) => edit({ dailyLimit })} />{limitMissing && <small className="sp-bad">Required to turn on</small>}</label>
+          <label className="sp-field"><span>Pause After Purchases per Hour</span><NumberField label="Pause After Purchases per Hour" value={current.hourlyPurchases} max={HOURLY_MAX} changed={current.hourlyPurchases !== view.hourlyPurchases} disabled={locked} onCommit={(hourlyPurchases) => edit({ hourlyPurchases })} /><small>Protects against sudden floods of offers.</small></label>
+          <label className="sp-field"><span>Exchange</span><select value={exchangeId} disabled={locked} onChange={(event) => edit({ exchangeId: event.target.value })}>
+            {!exchangeId && <option value="">Select an Exchange</option>}
+            {exchangeId && !selectedExchange && <option value={exchangeId}>{exchangeName({ exchangeId })}</option>}
+            {exchanges.map((exchange) => {
+              const label = `${exchangeName(exchange)}: ${listingCount(exchange)}`;
+              return <option key={exchange.exchangeId} value={exchange.exchangeId} aria-label={label}>{exchange === selectedExchange ? exchangeName(exchange) : label}</option>;
+            })}
+          </select>{selectedExchange && <small>{listingCount(selectedExchange)}</small>}</label>
+          {canWrite && view.enabled && view.ledger === "ready" && (view.paused
+            ? <button type="button" className="sp-btn" disabled={saving} onClick={() => void toggle(instantBuybackApi.resume)}><Play size={16} aria-hidden="true" />Resume</button>
+            : <button type="button" className="sp-btn" disabled={saving} onClick={() => void toggle(instantBuybackApi.pause)}><Pause size={16} aria-hidden="true" />Pause Now</button>)}
+        </section>
+        <section className="sp-card sp-stack" aria-label="Recent Instant Purchases"><div className="sp-flex between"><h2>Recent Purchases</h2>{view.recent.length > 0 && <button type="button" className="sp-btn ghost square sm" aria-label="Export 30 Days" title="Export 30 Days as CSV" onClick={() => void exportPurchases()}><Download size={16} aria-hidden="true" /></button>}</div>
+          {view.recent.length ? <div className="sp-stack sp-ex-recent">{view.recent.map((entry) => <div className="sp-cell" key={entry.orderId} title={`${formatWhole(entry.unitPrice)} each, ${new Date(entry.at).toLocaleString()}`}><GamePicture src={itemPictureUrl(entry.templateId)} /><div><strong>{formatWhole(entry.units)} × <span data-no-translate>{entry.displayName}</span></strong><small>{entry.qualityLevel > 0 && `${gradeLabel(entry.qualityLevel)} · `}{timeSince(entry.at, Date.now())}</small></div><span className="sp-push sp-ex-sol">{formatWhole(entry.total)}</span></div>)}</div>
+            : <p className="muted">Nothing was bought yet.</p>}</section>
       </div>
-      <label className="market-strip-cell instant-exchange"><span>Exchange</span>
-        <select value={exchangeId} disabled={locked} onChange={(event) => edit({ exchangeId: event.target.value })}>
-          {!exchangeId && <option value="">Select an Exchange</option>}
-          {exchangeId && !selectedExchange && <option value={exchangeId}>{exchangeName({ exchangeId })}</option>}
-          {exchanges.map((exchange) => {
-            const label = `${exchangeName(exchange)}: ${listingCount(exchange)}`;
-            return <option key={exchange.exchangeId} value={exchange.exchangeId} aria-label={label}>{exchange === selectedExchange ? exchangeName(exchange) : label}</option>;
-          })}
-        </select>
-        {selectedExchange && <span>{listingCount(selectedExchange)}</span>}
-      </label>
-      <label className="market-strip-cell"><span>Daily Solari Limit</span>
-        <NumberField label="Daily Solari Limit" value={current.dailyLimit} max={LIMIT_MAX} changed={current.dailyLimit !== view.dailyLimit} disabled={locked} onCommit={(dailyLimit) => edit({ dailyLimit })} />
-        {limitMissing && <span className="market-strip-failed">Required to turn on</span>}
-      </label>
-      <label className="market-strip-cell"><span>Pause After Purchases per Hour</span>
-        <NumberField label="Pause After Purchases per Hour" value={current.hourlyPurchases} max={HOURLY_MAX} changed={current.hourlyPurchases !== view.hourlyPurchases} disabled={locked} onCommit={(hourlyPurchases) => edit({ hourlyPurchases })} />
-      </label>
-      <div className="market-strip-cell">
-        <span>Spent Today (UTC)</span>
-        <strong className={limitReached ? "market-strip-failed" : ""}>{view.today ? formatWhole(view.today.spent) : "Unknown"}</strong>
-        {view.today && <span>{limitReached ? "Daily limit reached" : `${formatCount(view.today.purchases)} purchase${view.today.purchases === 1 ? "" : "s"}, ${formatCount(view.today.lastHour)} in the last hour`}</span>}
-      </div>
-      {canWrite && <div className="market-strip-actions">
-        {view.enabled && view.ledger === "ready" && (view.paused
-          ? <button type="button" disabled={saving} onClick={() => void toggle(instantBuybackApi.resume)}><Play size={16} aria-hidden="true" />Resume</button>
-          : <button type="button" className="danger" disabled={saving} onClick={() => void toggle(instantBuybackApi.pause)}><Pause size={16} aria-hidden="true" />Pause Now</button>)}
-        <button type="button" disabled={saving} onClick={() => setPicking(true)}><Plus size={16} aria-hidden="true" />Add Item</button></div>}
-    </section>
-    {current.items.length === 0
-      ? <MarketEmpty title="No Instant Buyback Items" text="Add an item and set the most the bot should pay for one unit." />
-      : <div className="table-wrap market-table-wrap"><table className="data-table market-table">
-        <thead><tr>
-          <th scope="col" className="market-item-column">Item</th>
-          <th scope="col">Grade</th>
-          <th scope="col" className="market-number">Maximum Price per Unit</th>
-          <th scope="col" className="market-sell">Buy</th>
-          {canWrite && <th scope="col"><span className="sr-only">Remove</span></th>}
-        </tr></thead>
-        <tbody>{current.items.map((row, index) => {
-          const used = gradesOf(row.templateId);
-          const name = `${row.displayName} ${gradeLabel(row.qualityLevel)}`;
-          return <tr key={index} className={row.enabled && !row.blocked ? undefined : "market-off"}>
-            <td><MarketItem icon={row.icon} name={row.displayName} meta={exchangeDisplayLabel(row.category, true)} /></td>
-            <td><select aria-label={`Grade of ${row.displayName}`} value={row.qualityLevel} disabled={locked} onChange={(event) => editRow(row, { qualityLevel: Number(event.target.value), vendorCap: null, botPrice: null })}>
-              {GRADES.map((grade) => <option key={grade} value={grade} disabled={grade !== row.qualityLevel && used.has(grade)}>{gradeLabel(grade)}</option>)}
-            </select></td>
-            <td className="market-number"><NumberField label={`${name} Maximum Price`} value={row.price} max={PRICE_MAX} changed={savedPrices.get(rowKey(row)) !== row.price} disabled={locked} onCommit={(price) => editRow(row, { price })} /><PriceNote row={row} /></td>
-            <td className="market-sell"><Switch label={`Buy ${name}`} state={row.enabled} disabled={locked || row.blocked && !row.enabled} onToggle={() => editRow(row, { enabled: !row.enabled })} /></td>
-            {canWrite && <td className="market-number"><button type="button" disabled={saving} aria-label={`Remove ${name}`} onClick={() => edit({ items: current.items.filter((item) => item !== row) })}>Remove</button></td>}
-          </tr>;
-        })}</tbody>
-      </table></div>}
-    {view.recent.length > 0 && <section aria-label="Recent Instant Purchases">
-      <div className="panel-title"><h3>Recent Instant Purchases</h3><button type="button" onClick={() => void exportPurchases()}><Download size={16} aria-hidden="true" />Export 30 Days</button></div>
-      <div className="table-wrap market-table-wrap"><table className="data-table market-table">
-        <thead><tr><th scope="col">Item</th><th scope="col" className="market-number">Units</th><th scope="col" className="market-number">Price per Unit</th><th scope="col" className="market-number">Total</th><th scope="col" className="market-number">Bought</th></tr></thead>
-        <tbody>{view.recent.map((entry) => <tr key={entry.orderId}>
-          <td><span data-no-translate>{entry.displayName}</span> <span className="muted">{gradeLabel(entry.qualityLevel)}</span></td>
-          <td className="market-number">{formatWhole(entry.units)}</td>
-          <td className="market-number">{formatWhole(entry.unitPrice)}</td>
-          <td className="market-number">{formatWhole(entry.total)}</td>
-          <td className="market-number" title={new Date(entry.at).toLocaleString()}>{timeSince(entry.at, Date.now())}</td>
-        </tr>)}</tbody>
-      </table></div>
-    </section>}
-    {dirty && <div className="bot-items-unsaved-bar" role="status" aria-live="polite">
+    </div>
+    {dirty && active && <FloatingBar className="market-board sp-ex"><div className="bot-items-unsaved-bar" role="status" aria-live="polite">
       <div className="bot-items-unsaved-copy"><strong>Unsaved Changes</strong><span>The bot keeps using the saved settings until you save.</span></div>
       <div className="database-pagination-controls">
-        <button type="button" disabled={saving} onClick={() => { setDraft(null); void load(); }}>Discard Changes</button>
-        <button type="button" className="primary" disabled={saving || current.enabled && (!exchangeId || restorePending) || limitMissing} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
+        <button type="button" className="sp-btn ghost" disabled={saving} onClick={() => { setDraft(null); void load(); }}>Discard Changes</button>
+        <button type="button" className="sp-btn primary" disabled={saving || current.enabled && (!exchangeId || restorePending) || limitMissing} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button>
       </div>
-    </div>}
+    </div></FloatingBar>}
     {picking && <ItemPickerDialog title="Add Instant Buyback Item" note="Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable." search={searchCatalog}
       onClose={() => setPicking(false)} onPick={add} taken={new Set(current.items.map((row) => row.templateId).filter((id) => gradesOf(id).size === GRADES.length))} />}
   </fieldset>;

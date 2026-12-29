@@ -134,7 +134,9 @@ it("presents a private QR and watches approval without applying a game restart",
 it("shows the saved address, verifies the game and protects an active tunnel", async () => {
   read.mockResolvedValue({ ...connected, selected: ip, binding: "matched" });
   show();
-  expect(await screen.findByText("Using Tailscale")).toBeVisible();
+  const facts = await screen.findByText("Using Tailscale");
+  fireEvent.click(screen.getByText("Connection Details"));
+  expect(facts).toBeVisible();
   expect(button("Disconnect")).toBeDisabled();
   expect(button("Remove Tailscale")).toBeDisabled();
   expect(button("Copy Instructions")).toBeVisible();

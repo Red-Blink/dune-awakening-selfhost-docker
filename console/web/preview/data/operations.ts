@@ -1,6 +1,7 @@
 import settingsSchema from './settingsSchema.json';
 import mapCatalog from './mapCatalog.json';
 import landsraadDefaults from './landsraadDefaults.json';
+import { activityData } from './activity';
 import { ago, later, baseRows, capabilities, itemRows, people, vehicleRows } from './shared';
 import { sampleTransferDefaults } from './serverTransfer';
 
@@ -25,6 +26,7 @@ export const settingsFields={
  partition:nativeFields(settingsSchema.partition),serverCustom:nativeFields(settingsSchema.serverCustom)
 };
 export function operationsData(url:URL):unknown|undefined {
+ const activity=activityData(url);if(activity!==undefined)return activity;
  const path=url.pathname;
  if(path==='/api/public-directory/status')return {available:true,enabled:true,claimed:true,serverId:'sample-server',title:'Docker Community',status:'online',lastHeartbeatAt:ago(0.01)};
  if(path==='/api/settings')return {config:{appName:'Dune Docker Console',port:8088,repoRoot:'/srv/dune-docker',runtimePath:'/srv/dune-docker/runtime',authEnabled:true,secureCookies:true,allowHostBootstrap:true,mockMode:false,taskRetention:'7 days'},files:{env:true,token:true,battlegroup:true,install:true,compose:true,runtime:true},publicDirectory:{available:true,enabled:true,claimed:true,claimRequired:false,claimedBy:'Docker Community',anonymousCountEnabled:true,serverId:'sample-server'},serverStartup:{settings:{autoStartBattlegroup:true},defaults:{autoStartBattlegroup:true}},consoleAccess:{pending:false,configuredCount:2,activeCount:2,canConfirm:false,fingerprint:'sample',recovery:'Use your server terminal to review access settings.'}};
@@ -33,8 +35,10 @@ export function operationsData(url:URL):unknown|undefined {
  if(path==='/api/settings/realtime-agent')return {available:true,installed:false,running:false,state:'',reachable:false,reason:'not-running',busy:null};
  if(path==='/api/settings/api-keys/catalog')return {namespaces:['players','guilds','bases','vehicles','maps','logs','backups','database','updates','server'].map(namespace=>({namespace,readActions:['list','profile'],writeActions:namespace==='logs'?[]:['update'],supportsWrite:namespace!=='logs'}))};
  if(path==='/api/settings/api-keys')return {keys:[{id:'sample-monitor-key',name:'Community Monitor',prefix:'sample_',scopes:{players:'read',maps:'read',logs:'read'},enabled:true,createdAt:ago(168),expiresAt:later(720),lastUsedAt:ago(0.1),lastUsedIp:'192.0.2.10',rateLimitPerMinute:60,expired:false},{id:'sample-backup-key',name:'Backup Dashboard',prefix:'sample_',scopes:{backups:'read'},enabled:true,createdAt:ago(48),expiresAt:null,lastUsedAt:ago(2),lastUsedIp:'192.0.2.20',rateLimitPerMinute:30,expired:false}]};
+ if(path==='/api/server/performance/history')return {intervalMinutes:5,utcOffsetMinutes:-new Date().getTimezoneOffset(),samples:Array.from({length:240},(_,i)=>({at:ago((239-i)/12),cpuPercent:Math.round(24+11*Math.sin(i/38)+3*Math.sin(i/5)),memoryUsedBytes:(38+5*Math.sin(i/52))*2**30}))};
+ if(path==='/api/server-activity'&&url.searchParams.get('view')==='sessions')return {days:[],players:[],progression:[],sessions:([[30,17],[21,16],[20,15.5],[16,9],[15,8],[14.5,10],[13.5,7],[13,8],[12.4,5],[12,7],[10,4],[9,6],[7,3],[6,0],[5,0],[3,0],[1.2,0]] as const).map(([from,to],i)=>({account_id:String(i),name:'Sample '+i,started_at:ago(from),last_seen_at:ago(to),ended_at:to?ago(to):null,active_seconds:(from-to)*3600,active:!to}))};
  if(path==='/api/server/doctor')return out('PASS Docker daemon reachable\nPASS Game assets installed\nPASS Database connection healthy\nPASS Funcom token valid\nPASS All public game ports are reachable\nPASS Disk space available: 392 GiB\nPASS All readiness checks passed');
- if(path==='/api/server/services')return out(['SERVICE NAME STATUS','dune-postgres postgres running (healthy)','dune-rmq-admin rabbitmq-admin running (healthy)','dune-rmq-game rabbitmq-game running (healthy)','dune-text-router text-router running (healthy)','dune-director director running (healthy)',...mapNames.map(name=>name+' game-server running (healthy)')].join('\n'));
+ if(path==='/api/server/services')return out(['SERVICE NAME STATUS','dune-postgres postgres running (healthy)','dune-rmq-admin rabbitmq-admin running (healthy)','dune-rmq-game rabbitmq-game running (healthy)','dune-text-router text-router running (healthy)','dune-director director running (healthy)','dune-server-gateway gateway running (healthy)','dune-orchestrator orchestrator running','dune-autoscaler autoscaler running','dune-coriolis-coordinator coriolis running','redblink-dune-docker-console console running',...mapNames.map(name=>'dune-server-'+name.toLowerCase().replaceAll('_','-')+' game-server running (healthy)')].join('\n'));
  if(path==='/api/server/ports')return out('SERVICE\tPORT\tPROTOCOL\tSTATUS\nGame Traffic\t7777-7840\tUDP\tListening\nConsole\t8088\tTCP\tListening\nDirector\t11717\tTCP\tListening\nRabbitMQ Game\t31982\tTCP\tListening');
  if(path==='/api/server/ip-change-restart')return out('Public IP Change Restart Enabled: true\nCheck Interval: 10 minutes\nIn Game Notice: 5 minutes\nLast Known Public IP: 198.51.100.42\nLast Check: '+ago(0.1)+'\nLast Restart: '+ago(48)+'\nSystemd Timer: active');
  if(path==='/api/server/shutdown-protection')return out('Shutdown Protection Enabled: true\nSystemd Service: active\nSystemd Enabled: enabled\nGrace Period: 15 minutes\nLast Check: '+ago(0.1));
@@ -69,14 +73,14 @@ export function operationsData(url:URL):unknown|undefined {
  if(path==='/api/backups'){
   const rows=[1.79,1.74,1.68,1.61].map((size,index)=>{
    const createdAt=ago(index*24+4),stamp=createdAt.replace(/[-:]/g,'').replace('T','-').slice(0,15),name='dune-db-Dawnspire__'+stamp+'.backup';
-   return {name,backupName:name,battlegroupId:'Dawnspire',created:createdAt.slice(0,19).replace('T',' '),createdAt,createdSort:Date.parse(createdAt),modified:createdAt,sizeBytes:Math.round(size*2**20),size:size.toFixed(2)+' MB',type:'Database Backup',source:index===1?'Manual':'Scheduled'};
+   return {name,backupName:name,battlegroupId:'Dawnspire',created:createdAt.slice(0,19).replace('T',' '),createdAt,createdSort:Date.parse(createdAt),modified:createdAt,sizeBytes:Math.round(size*2**20),size:size.toFixed(2)+' MB',type:index===1?'Manual Backup':'Automatic Backup',source:index===1?'Manual':'Scheduled'};
   });
   return {currentBattlegroupId:'Dawnspire',rows,stdout:rows.map(row=>`${row.created}\t${row.name}\t${row.size}`).join('\n')};
  }
  if(path==='/api/backups/transfer/defaults')return sampleTransferDefaults;
- if(path==='/api/backups/system')return {rows:[1.79,1.72].map((size,index)=>({name:'dune-system-dawnspire-'+ago(index*24+6).slice(0,10)+'.tar.gz.enc',createdAt:ago(index*24+6),origin:'Dawnspire',type:'System Backup',source:index?'Manual':'Scheduled',encryption:'OpenPGP',serverTitle:'Docker Community',battlegroupId:'Dawnspire',hasSidecar:true,includesAuditLog:true,sizeBytes:Math.round(size*2**20),size:size.toFixed(2)+' MB'}))};
+ if(path==='/api/backups/system')return {rows:[1.79,1.72].map((size,index)=>({name:'dune-system-dawnspire-'+ago(index*24+6).slice(0,10)+'.tar.gz.enc',createdAt:ago(index*24+6),origin:'Dawnspire',type:index?'Manual Backup':'Automatic Backup',source:index?'Manual':'Scheduled',encryption:'OpenPGP',serverTitle:'Docker Community',battlegroupId:'Dawnspire',hasSidecar:true,includesAuditLog:true,sizeBytes:Math.round(size*2**20),size:size.toFixed(2)+' MB'}))};
  if(path==='/api/backups/system/auto')return {status:{ok:true,enabled:true,backupTime:'04:30',intervalHours:'24',keep:'7',execution:'image',timer:'enabled',nextRun:later(14),lastRunAt:ago(10),lastResult:'success',lastMessage:'',lastArchive:'',passphraseSaved:true,passphraseSavedAt:ago(240),automaticCount:9,automaticBytes:Math.round(9*1.75*2**20)}};
- if(path==='/api/backups/auto')return {enabled:true,intervalHours:6,keep:12,settings:{enabled:true,intervalHours:6,retentionDays:7,keep:12},defaults:{enabled:false,intervalHours:24,keep:7},nextRunAt:later(2),lastRunAt:ago(4),lastStatus:'Succeeded',stdout:'Enabled: true\nInterval: 6 hours\nKeep: 12\nLast backup: Succeeded'};
+ if(path==='/api/backups/auto')return {enabled:true,intervalHours:6,keep:12,settings:{enabled:true,intervalHours:6,retentionDays:7,keep:12},defaults:{enabled:false,intervalHours:24,keep:7},nextRunAt:later(2),lastRunAt:ago(4),lastStatus:'Succeeded',status:{ok:true,enabled:true,backupTime:'05:00',intervalHours:'6',retentionDays:'7',retentionLabel:'7 Days',timer:'active',nextRun:later(2),lastRun:ago(4)},stdout:'Enabled: true\nInterval: 6 hours\nKeep: 12\nLast backup: Succeeded'};
  if(path==='/api/database/status')return {connected:true,config:{host:'127.0.0.1',port:15432,database:'dune',user:'dune'},server:{current_database:'dune',current_user:'dune',version:'PostgreSQL 17'},duneTableCount:7,usesDefaultPassword:false,sshTunnelAccess:{available:true,loopbackOnly:true,host:'127.0.0.1',port:15432,database:'dune',user:'dune'}};
  if(path==='/api/database/schemas')return ['dune','public'];
  if(path==='/api/database/tables')return ['players','guilds','bases','vehicles','items','world_partitions','exchange_orders'].map((name,index)=>({schema:'dune',name,row_count:String([people.length,2,baseRows.length,vehicleRows.length,people.length*itemRows.length,partitionRows.length,24][index])}));
@@ -87,12 +91,13 @@ export function operationsData(url:URL):unknown|undefined {
   const records:Record<string,Record<string,unknown>[]>={players:people,bases:baseRows,vehicles:vehicleRows,items:itemRows,guilds:[{id:1,name:'Dawn Seekers',members:6},{id:2,name:'Sandwardens',members:6}],world_partitions:partitionRows,exchange_orders:[{id:1,item:'Steel Ingot',price:180,stock:64}]};
   const rows=records[table[1]]||people,keys=Object.keys(rows[0]).slice(0,10);
   if(table[2]==='count')return {count:String(rows.length)};
-  if(table[2]==='columns')return keys.map((column_name,index)=>({column_name,data_type:index===0?'bigint':'text',is_nullable:'NO',column_default:null,ordinal_position:index+1}));
+  if(table[2]==='columns')return keys.map((column_name,index)=>({name:column_name,column_name,data_type:index===0?'bigint':'text',is_nullable:'NO',column_default:null,ordinal_position:index+1}));
   return {columns:keys.map(name=>({name})),rows:rows.map((row,index)=>({...Object.fromEntries(keys.map(key=>[key,row[key]])),__rowid:String(index+1)}))};
  }
- if(path==='/api/database/search')return [{table_schema:'dune',table_name:'players',column_name:'character_name',data_type:'text'},{table_schema:'dune',table_name:'guilds',column_name:'guild_name',data_type:'text'}];
+ if(path==='/api/database/search')return [{schema:'dune',table:'players',column:'character_name',table_schema:'dune',table_name:'players',column_name:'character_name',data_type:'text'},{schema:'dune',table:'guilds',column:'guild_name',table_schema:'dune',table_name:'guilds',column_name:'guild_name',data_type:'text'}];
  if(path==='/api/updates/auto-game')return out('Auto Updates Enabled: true\nSystemd Timer: active\nCheck Interval Minutes: 30\nApply Updates: true\nNotify Players: true\nNotify Minutes: 15,10,5,1\nWait Until Empty: true\nMax Wait Minutes: 60\nUpdate Console: true\nManage Regis Tanks: true\nLast Check: '+ago(0.25));
  if(path==='/api/updates/qa/status')return {authenticated:false,status:'signed_out',channel:{channel:'release',label:'Public Release',commitSha:'sample-release',shortSha:'sample'}};
  if(path==='/api/updates/qa/build')return {sha:'sample-release',shortSha:'sample',ready:true,status:'Ready',installedSha:'sample-release',commitsAheadOfRelease:0,updateAvailable:false,channel:{channel:'release',label:'Public Release',commitSha:'sample-release',shortSha:'sample'}};
+ if(path==='/api/updates/release-notes')return {version:'v1.4.59',notes:['Memory limits can be set for each map.','System backups can be encrypted with a saved passphrase.','Fixed a wrong player count after a map went to sleep.','Faster loading of the Live Map.']};
  if(path==='/api/updates/stack-progress')return {runId:'sample-completed-update',state:'succeeded',stage:'complete',percent:100,message:'Console updated successfully.',startedAt:ago(48),updatedAt:ago(47.99),finishedAt:ago(47.99),consoleReplaced:true};
 }

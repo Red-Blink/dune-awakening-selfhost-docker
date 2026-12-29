@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { UpdatesPanel } from "./UpdatesPanel";
+import { gameUpdateSteps, UpdatesPanel } from "./UpdatesPanel";
 import { updatesApi } from "../../api/updates";
 import { GAME_UPDATE_TASK_KEY, STACK_UPDATE_TASK_KEY, loadPersistedUpdateTask, persistUpdateTask, UPDATE_RESULT_DISMISS_MS } from "./updateUtils";
 import type { Task } from "../../api/setup";
@@ -75,6 +75,13 @@ describe("install-game-files request", () => {
   });
 });
 
+// The game log opens in a dialog; the Console card keeps it behind its summary.
+function readLog(key: string) {
+  if (key === GAME_UPDATE_TASK_KEY) fireEvent.click(screen.getByRole("button", { name: "Update Log" }));
+  expect(screen.getByText("Lifecycle operation was already running.")).toBeTruthy();
+  if (key === GAME_UPDATE_TASK_KEY) fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" }).at(-1)!);
+}
+
 describe("update diagnostics retention", () => {
   beforeEach(() => {
     vi.mocked(updatesApi.applyGame).mockReset();
@@ -93,13 +100,13 @@ describe("update diagnostics retention", () => {
     persistUpdateTask(key, failed);
     const view = renderPanel(0, vi.fn().mockResolvedValue(false));
     await act(async () => { await vi.advanceTimersByTimeAsync(UPDATE_RESULT_DISMISS_MS * 2); });
-    expect(screen.getByText("Lifecycle operation was already running.")).toBeTruthy();
+    readLog(key);
     expect(loadPersistedUpdateTask(key)?.status).toBe("failed");
     view.unmount();
     renderPanel(0, vi.fn().mockResolvedValue(false));
-    expect(screen.getByText("Lifecycle operation was already running.")).toBeTruthy();
+    readLog(key);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText("Lifecycle operation was already running.")).toBeNull();
+    expect(screen.queryByText("Update Log")).toBeNull();
     expect(loadPersistedUpdateTask(key)).toBeNull();
   });
 
@@ -126,7 +133,8 @@ describe("update diagnostics retention", () => {
     vi.mocked(updatesApi.applyGame).mockResolvedValue({ task: blockedTask });
     await act(async () => { renderPanel(0, vi.fn().mockResolvedValue(true)); });
     expect(screen.queryByText("Game Update Paused")).toBeNull();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Apply Game Update" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Hold to Update" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Click Again to Confirm" })); });
     expect(screen.getByText("Game Update Paused")).toBeVisible();
     expect(screen.getByText(/can remove existing Tank vehicles/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
@@ -139,7 +147,7 @@ describe("update diagnostics retention", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1001); });
     expect(screen.queryByText("Game Update Paused")).toBeNull();
     expect(document.querySelector(".game-update-blocked-notice")).toBeNull();
-    expect(screen.getByRole("button", { name: "Apply Game Update" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Hold to Update" })).toBeEnabled();
   });
 
   it("repairs SteamCMD and then retries the game update", async () => {
@@ -173,8 +181,10 @@ describe("update diagnostics retention", () => {
     let view!: ReturnType<typeof renderPanel>;
     await act(async () => { view = renderPanel(0, vi.fn().mockResolvedValue(true)); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Fix SteamCMD and Retry" })); });
-    for (const name of ["Dismiss", "Retry Game Update", "Reinstall Game Files"]) expect(screen.getByRole("button", { name })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Apply Game Update" })).toBeNull();
+    for (const name of ["Dismiss", "Retry Game Update", "Check Game Only"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+    expect(screen.getByRole("menuitem", { name: /^Reinstall Game Files/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Hold to Update" })).toBeNull();
     view.unmount();
     await act(async () => { finish({ task: { ...task, operation: "updateFixSteamcmd", status: "succeeded" } }); });
     expect(updatesApi.applyGame).not.toHaveBeenCalled();
@@ -249,6 +259,18 @@ describe("sidebar version badge sync", () => {
     api.checkStack = vi.fn().mockResolvedValue(checkTask([], "failed"));
     renderWithSync(vi.fn(), "1.4.44");
     await screen.findAllByText("Check Failed");
-    expect(screen.getByText("Installed Version").parentElement?.textContent).toContain("v1.4.44");
+    expect(document.querySelector(".sp-updates-ver")?.textContent).toBe("v1.4.44");
+  });
+});
+
+describe("game update steps", () => {
+  const at = (operation: string, status: Task["status"], ...lines: string[]) => gameUpdateSteps({ ...task, operation, status, logLines: lines.map((line) => ({ timestamp: "", stream: "stdout", line })) } as Task).map((step) => `${step.title}:${step.state}`);
+  it("follows the lines the update script prints", () => {
+    expect(at("updateApply", "running", "=== Check Docker volume free space ===", "=== Create pre-update database backup ===", "=== Stop game servers before update ===")).toEqual([
+      "Check Disk Space:past", "Create Safety Backup:past", "Stop Game Servers:now", "Download Server Files:", "Update the Database:", "Restart the Battlegroup:"
+    ]);
+  });
+  it("names no backup, stop or restart for an install that does none of it, and marks where it failed", () => {
+    expect(at("updateInstallAssets", "failed", "=== Download/update server files with SteamCMD ===")).toEqual(["Check Disk Space:past", "Download Server Files:failed", "Load Game Images:"]);
   });
 });

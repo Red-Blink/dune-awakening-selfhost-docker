@@ -1,3 +1,4 @@
+import { COVER_LIMIT, coverDigest, readPackageCover } from "./addonCover.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
@@ -62,6 +63,7 @@ async function extractArchive(archive, folder) {
       expandedBytes += entry.uncompressedSize;
       if (expandedBytes > MAX_EXPANDED_BYTES) throw failure(400, "Expanded addon archive exceeds 80 MB.");
       if (directory) continue;
+      if (path === "cover.webp" && entry.uncompressedSize > COVER_LIMIT) throw failure(400, "Addon cover exceeds 256 KiB.");
       if (path === "addon.json" && entry.uncompressedSize > MAX_MANIFEST_BYTES) throw failure(400, "Addon manifest exceeds 64 KB.");
       if (extname(path).toLowerCase() === ".html" && entry.uncompressedSize > MAX_HTML_BYTES) throw failure(400, "Addon HTML file exceeds 2 MB.");
       const destination = resolve(folder, path);
@@ -78,6 +80,7 @@ function publicBuild(build) {
   const { id, name, version, permissions } = build.manifest;
   return {
     buildId: build.buildId, id, name, version, permissions,
+    ...(build.cover ? { cover: build.cover, coverSha256: build.coverSha256 } : {}),
     uploadedAt: build.uploadedAt, sha256: build.sha256, approved: build.approved,
     previewPermissions: permissions.filter((permission) => PREVIEW_PERMISSIONS.has(permission))
   };
@@ -175,7 +178,14 @@ export function createAddonTesting(config, { mayPreview = () => false } = {}) {
         if (extname(entry) !== ".html" || !existsSync(entry) || !lstatSync(entry).isFile()) {
           throw failure(400, "Addon entry must point to an HTML file inside the ZIP.");
         }
+        let cover;
+        try {
+          cover = readPackageCover(files, manifest.cover);
+        } catch (error) {
+          throw failure(400, error.message);
+        }
         const next = { enabled: true, previous: state.current, current: {
+          ...(cover ? { cover: cover.toString("base64"), coverSha256: coverDigest(cover) } : {}),
           buildId, manifest, approved: false, uploadedAt: new Date().toISOString(),
           sha256: createHash("sha256").update(archive).digest("hex")
         } };

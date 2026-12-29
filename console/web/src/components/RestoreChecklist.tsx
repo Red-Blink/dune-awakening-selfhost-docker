@@ -116,9 +116,9 @@ export function installProgressDetail(lines: string[]): string {
   for (let index = lines.length - 1; index >= 0; index -= 1) {
     const line = lines[index] || "";
     const loading = ASSET_LOAD_MARKER.exec(line);
-    if (loading) return `Loading images ${loading[1]} of ${loading[2]}`;
+    if (loading) return `Loading Images ${loading[1]} of ${loading[2]}`;
     const phase = ASSET_PHASE_MARKER.exec(line);
-    if (phase) return phase[1].trim();
+    if (phase) return phase[1].trim().replace(/^Loading images\b/, "Loading Images");
   }
   return "";
 }
@@ -130,7 +130,7 @@ export function RestoreChecklist({ title, rows, note }: { title: string; rows: R
       {rows.map((row) => <li key={row.id} className={`restore-step restore-step-${row.state}`}>
         <RestoreStepIcon state={row.state} />
         <span className="restore-step-label">{row.label}</span>
-        {row.detail && <span className="restore-step-detail">{row.detail}</span>}
+        {row.detail && <span className={`restore-step-detail${row.state === "active" && row.detail.startsWith("Loading ") ? " loading-dots" : ""}`}>{row.detail}</span>}
       </li>)}
     </ol>
     {/* A caution, not a failure: danger-note's red would read as something

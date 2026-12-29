@@ -1,0 +1,118 @@
+/* Ported from the design. Cards, faces and rows of the Guilds page. */
+.sp-gd-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); } .sp-gd-none { grid-column: 1 / -1; }
+.sp-gd-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; padding: 14px; }
+.sp-gd-head { display: flex; gap: 16px; align-items: center; min-width: 0; } .sp-gd-head > div { min-width: 0; } .sp-gd .sp-gd-head h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; } .sp-gd-head p { margin: 0; } .sp-gd-crest .sp-avatar { width: 56px; height: 56px; border-radius: 18px; font-size: 19px; }
+.sp-gd .sp-gd-note { margin: 0; color: var(--text-subtle); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .sp-gd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .sp-gd-stats .sp-stat { align-content: start; }
+.sp-gd-faces { display: flex; align-items: center; } .sp-gd-faces > span:not(:first-child) { margin-inline-start: -3px; } .sp-gd-faces .sp-avatar { box-shadow: 0 0 0 3px var(--panel); border-radius: 50%; opacity: .6; } .sp-gd-faces .on .sp-avatar { opacity: 1; border-color: var(--success-text); } .sp-gd-faces > span.muted { margin-inline-start: 8px; }
+.sp-gd-face .sp-avatar { opacity: .7; } .sp-gd-face.on .sp-avatar { opacity: 1; border-color: var(--success-text); }
+.sp-gd-line { flex-wrap: nowrap; } .sp-gd-line > .sp-seg { flex: 0 1 auto; min-width: 0; } .sp-gd p { margin: 0; } .sp-expanded.sp-gd .sp-row { padding-inline: 2px; } .sp-gd-acts { flex-wrap: nowrap; justify-content: flex-end; }
+.sp-gd-ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--sp-tint); color: var(--accent-strong); } .sp-gd-power { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+button.sp-gd-link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; } button.sp-gd-link:hover { color: var(--title); text-decoration: underline; text-underline-offset: 3px; }
+.sp-gd-items { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } button.sp-gd-item { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 16px 10px 14px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-align: center; } button.sp-gd-item:hover { border-color: var(--sp-line-strong); } .sp-gd-item .game-picture, .sp-gd-item img { width: 64px; height: 64px; object-fit: contain; } .sp-gd-item .game-picture { padding: 0; border: 0; background: none; margin-bottom: 4px; } .sp-gd-item strong { font-size: 13px; color: var(--text-strong); font-weight: 600; overflow-wrap: anywhere; } .sp-gd-item span.muted { font-weight: 400; }
+.sp-gd-danger { margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--border); border-bottom: 0; }
+.sp-gd-log { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; } .sp-gd-log svg { color: var(--muted); } .sp-gd-log span { overflow-wrap: anywhere; } .sp-gd-log small { color: var(--text-faint); } .sp-gd-all { justify-self: start; }
+.sp-gd-freelist { display: grid; gap: 12px; max-height: 430px; overflow-y: auto; } .sp-gd-invites { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.sp-gd-notice { align-items: center; flex-wrap: wrap; } .sp-gd-notice span { flex: 1 1 240px; } .sp-gd-places dt small { display: block; color: var(--text-faint); }
+
+/* Slots: height is the rank, brightness is presence. */
+.guild-strip { display: flex; align-items: flex-end; gap: 4px; height: 72px; } .guild-strip i { flex: 1 1 0; min-width: 2px; max-width: 22px; height: 26px; border-radius: 3px; background: var(--muted); opacity: .55; } .guild-strip i.officer { height: 46px; } .guild-strip i.leader { height: 68px; } .guild-strip i.online { background: var(--success-text); opacity: .9; } .guild-strip i.free { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+/* Extra sections and dialogs */
+.guild-number { text-align: right; font-variant-numeric: tabular-nums; }
+.guild-warning { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-f, #ffd9a8); }
+.guild-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.guild-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+.guild-table th, .guild-table td { padding: 10px 12px; overflow: visible; }
+.guild-table th { position: static; color: var(--muted-warm); white-space: nowrap; }
+.guild-table th.guild-number, .guild-table td.guild-number { text-align: right; }
+.guild-table tbody tr:last-child td { border-bottom: 0; }
+.guild-with-picture { display: flex; align-items: center; gap: 10px; }
+.guild-with-picture img { width: 40px; height: 40px; object-fit: contain; }
+.guild-presence, .guild-faction { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.guild-presence::before { content: ""; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-faint); }
+.guild-presence.online { color: var(--success-text); }
+.guild-presence.online::before { background: var(--success-text); box-shadow: none; }
+.guild-faction::before { content: ""; width: 8px; height: 8px; transform: rotate(45deg); background: var(--muted-warm); }
+.guild-faction[data-faction="Atreides"]::before { background: #6fb58a; }
+.guild-faction[data-faction="Harkonnen"]::before { background: #d9685c; }
+.guild-faction[data-faction="Smuggler"]::before { background: var(--state-motion); }
+.guild-columns { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 32px; }
+.guild-columns > * { min-width: 0; }
+.guild-columns > div > section + section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.guild-columns h3 { margin-bottom: 10px; }
+.guild-bars { display: grid; gap: 9px; }
+.guild-bar { display: grid; grid-template-columns: minmax(90px, 150px) minmax(0, 1fr) 62px; align-items: center; gap: 12px; }
+.guild-bar > span:first-child { overflow-wrap: anywhere; }
+.guild-track { height: 8px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.guild-track i { display: block; height: 100%; background: var(--accent); }
+.guild-list { margin: 0; }
+.guild-list > div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.guild-list > div:last-child { border-bottom: 0; }
+.guild-list dt { flex: none; max-width: 45%; color: var(--muted); overflow-wrap: anywhere; }
+.guild-list dd { min-width: 0; margin: 0; text-align: right; overflow-wrap: anywhere; }
+.guild-list dd .guild-presence { display: flex; justify-content: flex-end; margin-left: auto; color: var(--text-faint); font-size: 13px; }
+.guild-list dd .guild-presence.online { color: var(--success-text); }
+.guild-bulk { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--sp-z4); box-shadow: var(--sp-sh2); }
+.guild-bulk b { flex: 1 1 200px; }
+.guild-house { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.guild-house:last-child { border-bottom: 0; }
+.guild-house img { width: 40px; height: 40px; object-fit: contain; }
+.guild-house .guild-track { height: 6px; margin-top: 6px; }
+.guild-chat > div { display: grid; grid-template-columns: 150px 150px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.guild-chat time { color: var(--text-faint); }
+.guild-chat span, .guild-chat b { overflow-wrap: anywhere; }
+.guild-dialog .guild-field { display: grid; gap: 6px; color: var(--muted-warm); }
+.guild-field textarea { resize: vertical; }
+.guild-field [aria-invalid="true"] { border-color: var(--danger-signal); }
+.guild-pick { max-height: min(320px, 42vh); overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; }
+.guild-pick > p { padding: 14px; }
+.guild-pick label { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--border); cursor: pointer; }
+.guild-pick label:first-child { border-top: 0; }
+.guild-pick label.blocked { cursor: not-allowed; color: var(--text-faint); }
+.guild-pick b { font-weight: 600; overflow-wrap: anywhere; }
+.guild-pick .guild-warning { font-size: 12.5px; }
+.guild-dialog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.guild-dialog-count { margin-left: auto; }
+.guild-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.guild-swap > div { display: grid; padding: 12px; border: 1px solid var(--border); border-radius: 14px; overflow-wrap: anywhere; }
+.guild-consequences { display: grid; gap: 5px; margin: 0; padding-left: 18px; color: var(--text-subtle); }
+@media (max-width: 900px) { .guild-columns { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+@media (max-width: 760px) {
+  .sp-gd-acts .sp-btn > svg:first-child:not(:only-child) { display: none; } .sp-gd-acts .sp-btn { padding-inline: 9px; }
+  .sp-gd-log { grid-template-columns: 20px minmax(0, 1fr); } .sp-gd-log small { grid-column: 2; } .sp-gd-danger { flex-wrap: wrap; } .sp-gd .sp-gd-danger > div { flex-basis: 100%; }
+  .guild-table-wrap { overflow: visible; border: 0; } .guild-table, .guild-table tbody { display: block; } .guild-table thead { display: none; }
+  .guild-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; margin-bottom: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+  .guild-table td { display: block; max-width: none; padding: 0; border: 0; } .guild-table td.wide { grid-column: 1 / -1; }
+  .guild-chat > div { grid-template-columns: 1fr auto; } .guild-chat time { order: 2; } .guild-chat span { grid-column: 1 / -1; order: 3; }
+}
+
+/* Guild profiles use the page scroll and share a single row of section tabs. */
+.sp-gd-detail { container: guild-profile / inline-size; }
+.sp-gd-nav .sp-gd-paging { gap: 2px; }
+.sp-gd-nav { padding-block-end: .6rem; border-block-end: 1px solid var(--sp-rule); }
+.sp-gd-nav .sp-btn { scroll-margin-block-start: 5rem; }
+.sp-gd-nav .sp-gd-head { flex: 1 1 16rem; }
+.sp-gd-nav:dir(rtl) > button:first-child svg, .sp-gd-paging:dir(rtl) svg { transform: rotate(180deg); }
+.sp-gd .sp-gd-sections { display: grid; inline-size: 100%; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.sp-gd-sections[role=tablist] > button { padding-inline: .35rem; min-inline-size: 0; }
+.sp-gd .sp-gd-line, .sp-gd .sp-gd-acts { flex-wrap: wrap; }
+.sp-gd .sp-gd-member { padding-inline: .25rem; overflow-wrap: anywhere; }
+.sp-gd .sp-gd-member :is(strong, small) { white-space: normal; }
+@container guild-profile (max-width: 60rem) {
+  .sp-gd .sp-gd-sections { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sp-gd .sp-gd-member { grid-template-columns: minmax(0, 1fr) auto; }
+  .sp-gd .sp-gd-member .hide-s { display: none; }
+}
+@container guild-profile (max-width: 40rem) {
+  .sp-gd .sp-gd-member { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .sp-gd .sp-gd-acts, .sp-gd .sp-gd-line, .sp-gd .sp-gd-paging { inline-size: 100%; }
+  .sp-gd .sp-gd-acts > button, .sp-gd .sp-gd-line > button, .sp-gd .sp-gd-paging > button {
+    flex: 1 1 8rem;
+    min-block-size: var(--ui-target, 44px);
+  }
+  .sp-gd .sp-gd-nav .sp-gd-head { order: 1; flex-basis: 100%; }
+  .sp-gd .sp-gd-nav > button { flex: 1 1 8rem; }
+  .sp-gd .sp-gd-nav .sp-gd-paging { order: 2; }
+  .sp-gd .sp-gd-sections { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.6rem), 1fr)); }
+  .sp-gd .sp-gd-sections > button { min-height: 44px; padding-inline: .2rem; }
+}

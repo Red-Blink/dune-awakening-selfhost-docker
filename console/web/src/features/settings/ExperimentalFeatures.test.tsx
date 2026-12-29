@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
+vi.mock("../../api/players", () => ({ playersApi: { online: vi.fn().mockResolvedValue({ rows: [{ map: "HaggaBasin" }, { map: "DeepDesert" }], totalCount: 2 }) } }));
 import { ExperimentalFeatures } from "./ExperimentalFeatures";
 import { friendlyVehicleName, friendlyVehicleTemplateName } from "../players/playerAdminUtils";
 import { api, post } from "../../api/client";
@@ -40,7 +41,7 @@ test.each([true, false])("immediately shows the requested enabled=%s border and 
   fireEvent.click(button);
   const pending = await screen.findByText("Applying Changes");
   expect(pending).toHaveClass("loading-dots");
-  expect(pending.closest(".experimental-feature-status")).toBeVisible();
+  expect(pending.closest(".sp-badge")).toBeVisible();
   expect(screen.getByRole("article")).toHaveClass(enabled ? "enabled" : "disabled");
   expect(screen.getByRole("button", { name: enabled ? "Enabling..." : "Disabling..." })).toBeDisabled();
   expect(screen.getByRole("article").querySelector(".inline-task-result")).toBeNull();
@@ -143,6 +144,8 @@ test("keeps the experimental explanation behind the standard info icon", async (
   fireEvent.click(help);
   expect(help).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByRole("tooltip")).toHaveTextContent("the update pauses before shutdown");
+  // On body, because the card clips what reaches over its edge.
+  expect(screen.getByRole("tooltip").closest("article")).toBeNull();
 });
 
 test("enabled cards have a green-state class and offer disabling even on unsupported builds", async () => {
@@ -163,5 +166,5 @@ test("prevents another apply while the server reports an operation in progress",
   vi.mocked(api).mockResolvedValue({ enabled: true, supported: true, applying: true, error: "" });
   render(<ExperimentalFeatures confirmAction={vi.fn()} />);
   expect(await screen.findByRole("button", { name: "Enabling..." })).toBeDisabled();
-  expect(screen.getByText("Applying Changes").closest(".experimental-feature-status")).toBeVisible();
+  expect(screen.getByText("Applying Changes").closest(".sp-badge")).toBeVisible();
 });
