@@ -37,6 +37,9 @@ export const SUBGROUP_RESOLVERS: Record<string, (subtype: string) => { group: st
 };
 export const SUBGROUP_ORDER = ["Ore", "Pickup", "Wreckage", "Part"];
 
+// Maps whose servers run the crashing-ship encounter.
+export const WRECK_MAPS = new Set(["HaggaBasin", "DeepDesert"]);
+
 type LegendItem =
   | { header: string }
   | { key: string };

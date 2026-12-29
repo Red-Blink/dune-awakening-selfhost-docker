@@ -178,6 +178,41 @@ it("removes expired wrecks on auto-refresh and pauses reads with the rest of the
   }
 });
 
+it("shows Deep Desert wrecks for the selected partition, and no layer on the Polar Sink", async () => {
+  const maps = { HaggaBasin: map, DeepDesert: deepDesert, PolarCap: polarSink };
+  vi.mocked(liveMapApi.markers).mockImplementation(async key => ({
+    map: maps[key as keyof typeof maps] || map, maps, defaultMap: "HaggaBasin", rows: [], overlays: {},
+    // True everywhere: the panel itself must keep the layer off the Polar Sink.
+    capabilities: { shipwreck_active: true },
+    partitions: [["HaggaBasin", 1], ["DeepDesert", 8], ["DeepDesert", 36], ["PolarCap_1", 70]].map(([name, id]) => ({
+      map: String(name), partition_id: Number(id), name: "Partition " + id, marker_count: 1, alive: true, ready: true
+    }))
+  }));
+  vi.mocked(liveMapApi.shipwrecks).mockImplementation(async id => ({ status: "ready",
+    rows: id === "8" ? [{ ...crash, id: "wreck-8", map: "DeepDesert", partition_id: 8, x: -1115209, y: -852092 }] : [] }));
+  const { container } = renderPanel();
+  fireEvent.click(await screen.findByRole("button", { name: "The Deep Desert" }));
+  expect(await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" })).toBeInTheDocument();
+  expect(liveMapApi.shipwrecks).toHaveBeenLastCalledWith("8");
+  fireEvent.change(partitionSelect(container), { target: { value: "36" } });
+  await waitFor(() => expect(liveMapApi.shipwrecks).toHaveBeenLastCalledWith("36"));
+  expect(screen.queryByRole("button", { name: /Crashed Ship/ })).toBeNull();
+  const calls = vi.mocked(liveMapApi.shipwrecks).mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Polar Sink" }));
+  // Judge the Polar Sink only once it has loaded, not while the maps switch.
+  await waitFor(() => expect(partitionSelect(container)).toHaveValue("70"));
+  await screen.findByText("Ready");
+  expect(screen.queryByRole("checkbox", { name: /Active Shipwrecks/ })).toBeNull();
+  expect(liveMapApi.shipwrecks).toHaveBeenCalledTimes(calls);
+});
+
+it("offers no wreck layer when the server does not report the capability", async () => {
+  renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  expect(screen.queryByRole("checkbox", { name: /Active Shipwrecks/ })).toBeNull();
+  expect(liveMapApi.shipwrecks).not.toHaveBeenCalled();
+});
+
 it("retains static markers during live-only refreshes without carrying them across maps", () => {
   const previous = [
     { id: "ore-1", type: "ore" as const, map: "HaggaBasin", x: 1, y: 1 },
@@ -1357,7 +1392,7 @@ function presetMaps() {
   const response = (key = "HaggaBasin") => {
     const current = maps[key as keyof typeof maps];
     return {
-      map: current, maps, partitions, defaultMap: "HaggaBasin", capabilities: { shipwreck_active: key === "HaggaBasin" }, overlays: {},
+      map: current, maps, partitions, defaultMap: "HaggaBasin", capabilities: { shipwreck_active: true }, overlays: {},
       knownSubtypes: { vehicle: key === "PolarCap" ? ["PolarVehicle"] : ["Tank", "Sandbike"] },
       rows: [{ id: 1, type: "base" as const, name: current.label + " Home", map: current.actorMap, partition_id: current.defaultPartitionId, x: 10, y: 10 }]
     };
@@ -1383,6 +1418,8 @@ it("saves several scopes at once, applies them on map switches, and discards can
     fireEvent.click(await dialog.findByRole("button", { name: "Vehicle" }));
     fireEvent.click(dialog.getByRole("checkbox", { name: "Polar Vehicle" }));
     expect(dialog.queryByText("Active Shipwrecks")).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Deep Desert" }));
+    expect(await dialog.findByText("Active Shipwrecks")).toBeInTheDocument();
     fireEvent.click(dialog.getByRole("button", { name: "Save Changes" }));
     expect(base()).not.toBeChecked();
     fireEvent.click(dd);

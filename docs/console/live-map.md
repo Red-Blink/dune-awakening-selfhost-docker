@@ -183,16 +183,18 @@ wrapped result from `field_id` alone. This is why the committed archive's
 ground-truth position always wins over the decode when both are available.
 
 **Active Shipwrecks** shows orange LIVE icons for small crashed ships in the
-selected Hagga Basin sietch. Select an icon to see the sietch and world
-coordinates. Search for `shipwreck` to narrow the view. The layer starts on
-and follows your default layers and Auto-Refresh settings. Switch it off to
-stop checking for wrecks.
+selected Hagga Basin sietch or Deep Desert partition. Select an icon to see the
+partition and world coordinates. Search for `shipwreck` to narrow the view. The
+layer starts on and follows your default layers and Auto-Refresh settings.
+Switch it off to stop checking for wrecks.
 
 With Auto-Refresh on, the Console checks every 20 seconds while the map is
 visible. Only wrecks still present at an active encounter appear. A count of
-zero means the check completed and found none. The layer reports when the
-map is offline, the game build is unsupported or live positions are unavailable.
-An unavailable reading clears old pins and leaves the other layers working.
+zero means the check completed and found none. Expect one or two wrecks per map:
+a new one spawns every 10 to 15 minutes, and a sandworm eats each one about 19
+minutes after it spawns. The layer reports when the map is offline, the game
+build is unsupported or live positions are unavailable. An unavailable reading
+clears old pins and leaves the other layers working.
 
 This layer reads encounter and wreck positions from the running map process
 using a read-only, build-specific check inside the map container. It currently
@@ -855,6 +857,7 @@ Feature-level changes to the Live Map, newest first.
 
 | Release | Date | Change |
 |---|---|---|
+| Unreleased | 2026-12 | **Active Shipwrecks** covers the Deep Desert as well as Hagga Basin. |
 | v1.4.74 | 2026-12 | The marker overlay lists what a cave, ecolab, shipwreck, trading post or Polar Sink location yields ("Found here"). `ExplorationPointOfInterest` and `HeatSource` markers from the database show under POI's. |
 | v1.4.74 | 2026-12 | **Hagga Basin redrawn at 8448 px** (the old picture held 1152 px of detail), with detail tiles loaded as the map is magnified and the map rect corrected to the game's own frame plus 1.5% each side, so markers sit on their landmarks and the edge's rock is not cut off. Zoom limit per map (Hagga Basin 6x); the zoom slider is logarithmic. Region outlines and hazard areas (quicksand, drumsand, radiation) are drawn from the game's data instead of being painted into the picture. `hagga-basin.png` is removed. |
 | v1.4.47 | 2026-10 | Instances under 8 pixels across draw with a reduced triangle list built at load: 15-45% less frame time on the views that were slowest. |

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Layers, RotateCcw, Save, X } from "lucide-react";
 import { liveMapApi, type LiveMapConfig } from "../../api/liveMap";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
-import { friendlyMarkerType, IndeterminateCheckbox, LEGEND_LAYOUT, spaceWords, subtypeGroups } from "./liveMapLayers";
+import { friendlyMarkerType, IndeterminateCheckbox, LEGEND_LAYOUT, spaceWords, subtypeGroups, WRECK_MAPS } from "./liveMapLayers";
 import {
   builtInPreset, GLOBAL_SCOPE, layerCatalog, savePresets, toggleLayers, toggleTypes, visibleSubtypes,
   type LayerCatalog, type LayerFlags, type LayerPreset, type LayerPresets, type PresetEdits
@@ -106,7 +106,7 @@ export function LayerPresetDialog({ activeKey, maps, catalogs, view, presets, on
           {LEGEND_LAYOUT.map(item => {
             if ("header" in item) return <h4 key={item.header}>{item.header}</h4>;
             const key = item.key;
-            if (!shared && ((key === "shipwreck_active" && scope !== "HaggaBasin") || catalog?.capabilities[key] === false)) return null;
+            if (!shared && ((key === "shipwreck_active" && !WRECK_MAPS.has(scope)) || catalog?.capabilities[key] === false)) return null;
             const values = key === "player" ? { online: draft.filters.player_online, offline: draft.filters.player_offline } : choices[key] || {};
             return <PresetLayer key={key} category={key} active={draft.filters[key]} values={values} labels={catalog?.labels[key]}
               onToggle={selected => edit(toggleLayers(draft, [key], selected))}
