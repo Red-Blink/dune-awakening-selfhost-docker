@@ -107,11 +107,11 @@ export function HomeHorizon({ playersOnline, performance, history, restarts, eve
           // so their labels never collide, even at the same time or in longer translations.
           const label = `${event.kind === "backup" ? "Backup" : "Restart"} ${clock(event.at)}`;
           const Icon = event.kind === "backup" ? Archive : RotateCw;
-          const left = `clamp(17px, ${100 * (event.at - start) / (SPAN * HOUR)}%, 100% - 17px)`;
+          const left = `clamp(44px, ${100 * (event.at - start) / (SPAN * HOUR)}%, 100% - 44px)`;
           return <button type="button" key={event.kind}
             className={`sp-home-mark ${x(event.at) > width - 120 ? "end" : ""} ${index === 1 ? "raised" : ""}`}
             style={{ left }} aria-label={label} onClick={event.run}>
-            <Icon size={15} aria-hidden="true" /><span>{label}</span>
+            <Icon size={15} aria-hidden="true" /><span className="word">{event.kind === "backup" ? "Backup" : "Restart"}</span><span data-no-translate>{clock(event.at)}</span>
           </button>;
         })}
     </div>

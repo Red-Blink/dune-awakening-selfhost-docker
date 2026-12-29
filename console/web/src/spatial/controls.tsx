@@ -1,17 +1,38 @@
 import { LoadingStatus } from "./LoadingStatus";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { GripVertical, Search, X, type LucideIcon } from "lucide-react";
+import { GripVertical, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { moveOptionFocus } from "../components/common/accessibility";
 import { SettingSwitch } from "../components/common/SettingSwitch";
 import { animate } from "./behaviors";
+import { HoldButton } from "./confirm";
 import { useGlide } from "./glide";
 import { MenuButton, type MenuItem } from "./overlays";
 
-/** Keep routine commands visible. Group related choices and protected operations. */
+const isRefresh = (label: string) => /^(Refresh|Reload)\b/.test(label);
+function ActionButton({ item, className }: { item: Exclude<MenuItem, "-" | { heading: string }>; className: string }) {
+  const Icon = item.icon;
+  const content = <>{Icon && <Icon size={16} aria-hidden="true" />}<span className={item.label === "Loading" ? "loading-dots" : "sp-btn-text"}>{item.label}</span></>;
+  const look = `${className} ${item.danger || item.hold ? "sp-btn-danger" : ""} ${isRefresh(item.label) ? "sp-refresh" : ""}`;
+  const title = item.title || (typeof item.note === "string" ? item.note : undefined);
+  if (item.href && !item.disabled) return <a className={look} href={item.href} target="_blank" rel="noreferrer" title={title}>{content}</a>;
+  if (item.hold) return <HoldButton className={look} title={title} disabled={item.disabled} onConfirm={(origin) => item.run?.(origin)}>{content}</HoldButton>;
+  return <button type="button" className={look} title={title} disabled={item.disabled} aria-pressed={item.checked} onClick={(event) => { event.stopPropagation(); item.run?.(event.currentTarget); }}>{content}</button>;
+}
+
+/** The commands of one row or record, side by side. Nothing hides behind a menu. */
+export function RowActions({ items, label, className = "" }: { items: (MenuItem | null | false | undefined)[]; label: string; className?: string }) {
+  return <div className={`sp-row-actions ${className}`} role="group" aria-label={label}>{items.map((item) => !item || item === "-" || "heading" in item ? null : <ActionButton key={item.label} item={item} className="sp-btn ghost sm" />)}</div>;
+}
+
+/**
+ * The commands of a page. Routine commands are visible. Choices under a heading share a menu named after them, and
+ * commands that remove data or disconnect players wait together in the Danger Zone.
+ * With moreLabel, commands with a note share that menu as well: for rare maintenance work.
+ */
 export function Actions({ primary, secondary, more, moreLabel }: { primary?: ReactNode; secondary?: ReactNode; more?: (MenuItem | null | false | undefined)[]; moreLabel?: string }) {
-  const commands: ReactNode[] = [];
-  const options: MenuItem[] = [];
+  const commands: ReactNode[] = [], refresh: ReactNode[] = [];
+  const options: MenuItem[] = [], risky: MenuItem[] = [];
   let group = "";
   for (const item of more ?? []) {
     if (!item) continue;
@@ -20,20 +41,16 @@ export function Actions({ primary, secondary, more, moreLabel }: { primary?: Rea
       continue;
     }
     if ("heading" in item) group ||= item.heading;
-    if ("heading" in item || group || item.hold || item.danger || item.note) {
+    if (!("heading" in item) && (item.hold || item.danger)) { risky.push(item); continue; }
+    if ("heading" in item || group || (moreLabel && item.note)) {
       options.push(item);
       continue;
     }
-    const Icon = item.icon;
-    const content = <>{Icon && <Icon size={16} aria-hidden="true" />}{item.label === "Loading" ? <span className="loading-dots">{item.label}</span> : item.label}</>;
-    commands.push(item.href && !item.disabled
-      ? <a className="sp-btn" href={item.href} target="_blank" rel="noreferrer" key={item.label} title={item.title}>{content}</a>
-      : <button type="button" className="sp-btn" key={item.label} title={item.title} disabled={item.disabled}
-          aria-pressed={item.checked} onClick={(event) => item.run?.(event.currentTarget)}>{content}</button>);
+    (isRefresh(item.label) ? refresh : commands).push(<ActionButton key={item.label} item={item} className="sp-btn" />);
   }
   if (options.at(-1) === "-") options.pop();
-  const label = moreLabel || group || "More Actions";
-  return <div className="sp-actions">{commands}{options.length > 0 && <MenuButton items={options} text={label} label={label} />}{secondary}{primary}</div>;
+  const label = moreLabel || group || "Options";
+  return <div className="sp-actions">{primary}{refresh}{secondary}{commands}{options.length > 0 && <MenuButton items={options} text={label} label={label} />}{risky.length > 0 && <MenuButton className="sp-btn-danger" icon={TriangleAlert} items={risky} text="Danger Zone" label="Danger Zone" />}</div>;
 }
 export function PageHead({ title, intro, children }: { title: string; intro?: ReactNode; children?: ReactNode }) {
   return <div className="sp-page-head"><div><h1>{title}</h1>{intro && <p>{intro}</p>}</div>{children}</div>;
@@ -104,8 +121,12 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   const shown = items.filter(([, value]) => value !== undefined && value !== null && value !== "");
   return <dl className="sp-facts">{shown.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>;
 }
+/** Small drawn dunes for places without content yet. The icon stands in the sun. */
+export function DuneArt({ children }: { children?: ReactNode }) {
+  return <span className="sp-dune-art"><svg viewBox="0 0 220 84" aria-hidden="true"><circle className="sun" cx="110" cy="38" r="26" /><path className="far" d="M0 62C34 46 58 44 88 56s60 8 132-12v40H0Z" /><path className="near" d="M0 74c40-14 74-10 104-2s72 4 116-10v22H0Z" /></svg>{children}</span>;
+}
 export function Empty({ icon: Icon, title, children }: { icon?: LucideIcon; title: ReactNode; children?: ReactNode }) {
-  return <div className="sp-empty">{Icon && <Icon size={28} aria-hidden="true" />}<strong>{title}</strong>{children && <p>{children}</p>}</div>;
+  return <div className="sp-empty"><DuneArt>{Icon && <Icon size={22} aria-hidden="true" />}</DuneArt><strong>{title}</strong>{children && <p>{children}</p>}</div>;
 }
 export function TrendChart({ values, label, height = 90, tone = "var(--accent)", min = 0, max }: { values: number[]; label: string; height?: number; tone?: string; min?: number; max?: number }) {
   if (values.length < 2) return null;
@@ -114,8 +135,8 @@ export function TrendChart({ values, label, height = 90, tone = "var(--accent)",
   return <svg className="sp-chart" viewBox={`0 0 400 ${height}`} preserveAspectRatio="none" style={{ height }} role="img" aria-label={label}><path d={`M${points}L400 ${height}L0 ${height}Z`} fill={tone} opacity=".13" /><path d={`M${points}`} fill="none" stroke={tone} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" /></svg>;
 }
 
-/* ---------- Velocity Tilt while dragging ---------- */
-/** Reorderable grid. The dragged card leans with its speed; arrow keys on the handle work too. render gets the handle to place. */
+/* ---------- Reordering ---------- */
+/** Reorderable grid. The card follows the pointer; arrow keys on the handle work too. render gets the handle to place. */
 export function SortableGrid<T extends { id: string }>({ items, onOrder, render, className = "sp-grid", style, itemClassName, handleLabel }: { items: T[]; onOrder: (ids: string[]) => void; render: (item: T, handle: ReactNode) => ReactNode; className?: string; style?: CSSProperties; itemClassName?: (item: T) => string; handleLabel: (item: T) => string }) {
   const box = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ id: string; ids: string[]; width: number; height: number } | null>(null);
@@ -150,17 +171,17 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, render,
     event.preventDefault();
     const start = card.getBoundingClientRect();
     const dx = event.clientX - start.left, dy = event.clientY - start.top;
-    let x = event.clientX, y = event.clientY, lastX = x, speed = 0, angle = 0, live = true;
+    let x = event.clientX, y = event.clientY, live = true;
+    // On very large screens the page is enlarged; the fixed card is placed in the same enlarged units.
+    const zoom = (card as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
     let order = items.map((item) => item.id);
     let swapped = "";
-    Object.assign(card.style, { position: "fixed", left: "0", top: "0", width: `${start.width}px`, height: `${start.height}px`, pointerEvents: "none" });
+    Object.assign(card.style, { position: "fixed", left: "0", top: "0", width: `${start.width / zoom}px`, height: `${start.height / zoom}px`, pointerEvents: "none" });
     card.classList.add("sp-dragging");
     setDrag({ id, ids: order, width: start.width, height: start.height });
     const loop = () => {
       if (!live) return;
-      speed = speed * .8 + (x - lastX) * .2; lastX = x;
-      angle += (Math.max(-14, Math.min(14, speed * 1.1)) - angle) * .22;
-      card.style.transform = `translate(${x - dx}px,${y - dy}px) rotate(${angle}deg) scale(1.03)`;
+      card.style.transform = `translate(${(x - dx) / zoom}px,${(y - dy) / zoom}px)`;
       requestAnimationFrame(loop);
     };
     loop();
@@ -190,7 +211,7 @@ export function SortableGrid<T extends { id: string }>({ items, onOrder, render,
     const up = () => {
       clean();
       const slot = node.getBoundingClientRect();
-      const landing = animate(card, [{ transform: card.style.transform }, { transform: `translate(${slot.left}px,${slot.top}px) rotate(0deg) scale(1)` }], { duration: 280, easing: "cubic-bezier(.2,1.2,.4,1)", fill: "forwards" });
+      const landing = animate(card, [{ transform: card.style.transform }, { transform: `translate(${slot.left / zoom}px,${slot.top / zoom}px)` }], { duration: 180, easing: "ease-out", fill: "forwards" });
       if (landing) landing.onfinish = () => { landing.cancel(); settle(); }; else settle();
     };
     stop.current = clean;

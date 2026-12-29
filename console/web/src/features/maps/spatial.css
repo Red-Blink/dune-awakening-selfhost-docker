@@ -57,12 +57,11 @@
 /* ---------- Cards ---------- */
 /* Six worlds form two rows of three. Let narrower containers and the final
    pair in a five-world result share the available width. */
-.sp-maps-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.sp-maps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr)); gap: 12px; }
 .sp-maps-card {
   display: flex; flex-direction: column;
   flex: 1 1 calc((100% - 24px) / 3); min-width: min(100%, 310px);
 }
-.sp-maps-grid:has(> .sp-maps-card:nth-child(4):last-child) > .sp-maps-card { flex-basis: calc((100% - 12px) / 2); }
 .sp-maps-card:only-child { max-width: 44rem; }
 .sp-maps-card .sp-maps-live {
   flex: 1; display: grid; gap: 5px 12px; padding: 12px 14px 10px;

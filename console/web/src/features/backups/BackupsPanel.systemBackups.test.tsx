@@ -95,11 +95,11 @@ async function openRow() {
   fireEvent.click(await system().findByRole("button", { name: `System backup ${ARCHIVE}` }, { timeout: 5000 }));
 }
 async function rowAction(name: RegExp) {
-  fireEvent.click(await system().findByRole("button", { name: `Actions for ${ARCHIVE}` }, { timeout: 5000 }));
-  return screen.getByRole("menuitem", { name });
+  const row = within(await system().findByRole("group", { name: `Actions for ${ARCHIVE}` }, { timeout: 5000 }));
+  return row.queryByRole("link", { name }) || row.getByRole("button", { name });
 }
 async function more(name: RegExp) {
-  fireEvent.click(await screen.findByRole("button", { name: "More Actions" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Danger Zone" }));
   return screen.getByRole("menuitem", { name });
 }
 

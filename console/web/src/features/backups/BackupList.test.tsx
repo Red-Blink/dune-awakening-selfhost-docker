@@ -59,17 +59,17 @@ it("opens a row with its detail, and deletes only after the second confirmation"
   const view = screen.getByRole("dialog", { name: "a.backup" });
   expect(within(view).getByText("sh-1")).toBeVisible();
   fireEvent.click(within(view).getByRole("button", { name: "Close Details" }));
-  fireEvent.click(screen.getByRole("button", { name: "Actions for a.backup" }));
-  expect(screen.getByRole("menuitem", { name: /^Download/ })).toHaveAttribute("href", "/api/backups/a.backup/download");
-  fireEvent.click(screen.getByRole("menuitem", { name: "Delete Backup" }));
+  const row = within(screen.getByRole("group", { name: "Actions for a.backup" }));
+  expect(row.getByRole("link", { name: /^Download/ })).toHaveAttribute("href", "/api/backups/a.backup/download");
+  fireEvent.click(row.getByRole("button", { name: "Delete Backup" }));
   expect(onDelete).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Click Again to Confirm" }));
+  fireEvent.click(row.getByRole("button", { name: "Click Again to Confirm" }));
   expect(onDelete).toHaveBeenCalledWith(entries[0]);
 });
 
 it("locks every action while another backup task runs", () => {
   mount({ busy: true });
-  fireEvent.click(screen.getByRole("button", { name: "Actions for a.backup" }));
-  expect(screen.getByRole("menuitem", { name: /^Restore/ })).toBeDisabled();
-  expect(screen.getByRole("menuitem", { name: "Delete Backup" })).toBeDisabled();
+  const row = within(screen.getByRole("group", { name: "Actions for a.backup" }));
+  expect(row.getByRole("button", { name: /^Restore/ })).toBeDisabled();
+  expect(row.getByRole("button", { name: "Delete Backup" })).toBeDisabled();
 });

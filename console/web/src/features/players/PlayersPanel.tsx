@@ -7,7 +7,7 @@ import { playersApi, type PlayerRosterDetails, type PlayerStatusCounts } from ".
 import type { SortDirection } from "../../components/common/DataTable";
 import type { GiveConfirm } from "../../components/common/itemGiveRules";
 import { formatAbsoluteDateTime, formatCell, formatRelativeAge, errorText } from "../../lib/display";
-import { Actions, Avatar, Empty, MenuButton, PageHead, PulseButton, SearchExpand, Segments, openable, toast, useContextMenu, type MenuItem, type SegmentItem } from "../../spatial";
+import { Actions, Avatar, Empty, MenuButton, PageHead, PulseButton, RowActions, SearchExpand, Segments, openable, toast, useContextMenu, type MenuItem, type SegmentItem } from "../../spatial";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
 import { friendlyMapName } from "../maps/mapNames";
 import { CombatPanel } from "./CombatPanel";
@@ -63,7 +63,7 @@ const PLAYER_STATUS_OPTIONS: { id: PlayerStatusFilter; label: string }[] = [{ id
 const PLAYERS_PAGE_SIZES = [25, 50, 100, 200] as const;
 const PLAYERS_DEFAULT_PAGE_SIZE = 50;
 const INACTIVE_PLAYER_WEEK_OPTIONS = [[1, "1 Week"], [2, "2 Weeks"], [3, "3 Weeks"], [4, "1 Month"], [8, "2 Months"]] as const;
-const ROSTER_COLUMNS = { "--sp-cols": "2rem minmax(0, 1.7fr) 3.5rem minmax(0, 1fr) minmax(0, .95fr) 6rem 17.5rem" } as CSSProperties;
+const ROSTER_COLUMNS = { "--sp-cols": "2rem minmax(0, 1.7fr) 3.5rem minmax(0, 1fr) minmax(0, .8fr) 6rem 24rem" } as CSSProperties;
 
 const rowId = (row: Record<string, unknown>) => String(row.actor_id || row.player_pawn_id || row.id || "");
 
@@ -549,7 +549,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       <span className={`right hide-s sp-small ${banned ? "sp-bad" : on ? "sp-ok" : "muted"}`} title={seen ? formatAbsoluteDateTime(seen) : undefined}>{banned ? "Banned" : on ? "Online" : last}</span>
       <div className="sp-pl-acts">{banned && confirmAction ? <PulseButton className="sp-btn sm" ask="Unban Now?" onConfirm={() => void unban(target(row))}>Unban</PulseButton> : <button type="button" className="sp-btn ghost sm" aria-label={`Give to ${name}`} title={`Give to ${name}`} onClick={() => setDialog({ kind: "give", players: [target(row)] })}><Gift size={16} aria-hidden="true" />Give</button>}
         <button type="button" className="sp-btn ghost sm" aria-label={`Message ${name}`} onClick={() => setDialog({ kind: "message", players: [target(row)] })}><MessageCircle size={16} aria-hidden="true" />Message</button>
-        <MenuButton className="sm" text="Actions" label={`Actions for ${name}`} items={menuOf(row)} /></div></div>;
+        <RowActions label={`Actions for ${name}`} items={menuOf(row).filter((item) => item !== "-" && "icon" in item && (item.icon === LogOut || item.icon === Ban))} /></div></div>;
   };
   const group = (title: string, list: Record<string, unknown>[], total?: number) => list.length > 0 && <div role="group" aria-label={title}><div className="sp-pl-group"><strong>{title}</strong><span className="muted sp-num">{(total ?? list.length).toLocaleString()}</span></div>{list.map(renderRow)}</div>;
   const sortHead = (column: string, label: string, className = "") => <button type="button" className={`sp-pl-sort ${className}`} aria-pressed={sortColumn === column} aria-label={`Sort by ${label}`} onClick={() => handleSort(column)}>{label}{sortColumn === column && (sortDirection === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />)}</button>;
@@ -560,7 +560,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       <PageHead title="Players" intro="See who is playing, help them out and keep order.">
         {!selected && <Actions primary={<button type="button" className="sp-btn primary" onClick={() => setDialog({ kind: "give", players: selection })}><Gift size={16} aria-hidden="true" />Give…</button>}
           secondary={<>
-            <button type="button" className="sp-btn" disabled={viewMode !== "active"} title={totalPlayers ? unit(totalPlayers) : undefined} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
+            <button type="button" className="sp-btn sp-refresh" disabled={viewMode !== "active"} title={totalPlayers ? unit(totalPlayers) : undefined} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" /><span className="sp-btn-text">Refresh</span></button>
             <button type="button" className="sp-btn" onClick={() => void exportPlayers()}><Download size={16} aria-hidden="true" />Export Player List</button>
             <button type="button" className="sp-btn" onClick={() => void online((players) => setDialog({ kind: "message", players }))}><Megaphone size={16} aria-hidden="true" />Message Everyone Online</button>
           </>} />}
@@ -585,7 +585,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
         <div className="sp-rows" style={ROSTER_COLUMNS} aria-busy={!ready}>
           <div className="sp-rows-head"><span />{sortHead("character_name", "Player")}<span>Level</span>{sortHead("map", "Map")}<span className="right">Solari</span>{sortHead("last_seen", "Last Seen", "right")}<span /></div>
           {!ready ? <p className="muted sp-pl-loading loading-dots" role="status">Loading Players</p> : rows.length ? playerFilter === "banned" ? rows.map(renderRow)
-            : <>{group("Online Now", rows.filter(isOnline), guildId ? undefined : statusCounts?.online)}{group("Offline", rows.filter((row) => !isOnline(row)), guildId ? undefined : statusCounts?.offline)}</>
+            : <div className="sp-pl-groups">{group("Online Now", rows.filter(isOnline), guildId ? undefined : statusCounts?.online)}{group("Offline", rows.filter((row) => !isOnline(row)), guildId ? undefined : statusCounts?.offline)}</div>
             : <div className="sp-pl-empty">{playerFilter === "banned" && !submittedQ && !guildId ? <Empty icon={ShieldCheck} title="Nobody Is Banned">Banned players appear here and can be let back in at any time.</Empty> : <><Empty icon={Search} title="No Players Found">{playersEmptyMessage}</Empty>{filtered && <button type="button" className="sp-btn sm" onClick={clearFilters}>Clear Filters</button>}</>}</div>}
         </div>
         {(totalCount > PLAYERS_PAGE_SIZES[0] || !showInactive) && <div className="sp-pl-foot"><span className="muted sp-small">{!showInactive && !filtered ? `${unit(totalCount)} shown, inactive players are hidden` : `${rangeStart}–${rangeEnd} of ${totalCount.toLocaleString()}`}</span>

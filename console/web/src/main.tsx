@@ -5,14 +5,12 @@ import "./styles.css";
 import "./interface.css";
 import "./tables.css";
 import "./spatial/spatial.css";
-import { installSpatialBehaviors } from "./spatial/behaviors";
 import { syncTableLayouts } from "./lib/tableLayout";
 import { syncOverlayViewport } from "./lib/overlayViewport";
 import { initTheme } from "./themes/themeBoot";
 
 syncOverlayViewport();
 initTheme();
-installSpatialBehaviors();
 
 async function boot() {
   if (import.meta.env.VITE_CONSOLE_PREVIEW === "true") {

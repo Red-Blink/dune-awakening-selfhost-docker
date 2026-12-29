@@ -663,8 +663,8 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
               <StatusFreshness sampledAtMs={sampledAtMs} />
             </div>
           </div><div className="sp-actions sp-home-actions">
-            <button type="button" className="sp-btn" disabled={refreshDisabled} onClick={() => { reloadLive(); void refresh(undefined, { fresh: true }); }}>
-              <RefreshCw size={16} aria-hidden="true" />{loading ? "Refreshing" : "Refresh Status"}
+            <button type="button" className="sp-btn sp-refresh" disabled={refreshDisabled} onClick={() => { reloadLive(); void refresh(undefined, { fresh: true }); }}>
+              <RefreshCw size={16} aria-hidden="true" /><span className="sp-btn-text">{loading ? "Refreshing" : "Refresh Status"}</span>
             </button>
             {!controlsState.stopped && !startDisabled && <button type="button" className="sp-btn" onClick={() => runServerAction("start")}><Play size={16} aria-hidden="true" />Start Battlegroup</button>}
             {controlsState.stopped

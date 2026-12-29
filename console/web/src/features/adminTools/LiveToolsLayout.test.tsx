@@ -209,7 +209,7 @@ test("hydrating and kicking everyone ask first, with the number of players", asy
   await waitFor(() => expect(confirmAction).toHaveBeenLastCalledWith("Hydrate all 2 online players?"));
   expect(screen.getByRole("button", { name: "Show Full Command History" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Kick Everyone" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Danger Zone" }));
   fireEvent.click(screen.getByRole("menuitem", { name: /^Kick Everyone/ }));
   await waitFor(() => expect(confirmAction).toHaveBeenLastCalledWith("Kick 2 online players?", expect.objectContaining({ danger: true })));
   expect(playersApi.giveItems).not.toHaveBeenCalled();

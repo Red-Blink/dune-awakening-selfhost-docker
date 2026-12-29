@@ -5,7 +5,7 @@ import type { ChatRow } from "../../api/chat";
 import { friendlyApiError } from "../../api/client";
 import { playersApi } from "../../api/players";
 import { copyText } from "../../lib/clipboard";
-import { Avatar, Dialog, Empty, Menu, MenuButton, RunButton, toast, useContextMenu, type MenuItem } from "../../spatial";
+import { Avatar, Dialog, Empty, Menu, MenuButton, RowActions, RunButton, toast, useContextMenu, type MenuItem } from "../../spatial";
 import { chatContextLines } from "./chatContext";
 import { splitContext, type ChatChannel, type ChatPerson, type SentMessage } from "./chatChannels";
 
@@ -43,6 +43,7 @@ export function usePersonMenu(onSearch: (name: string) => void) {
     ...(person?.online && person.actionId ? ["-" as const, { label: "Kick Player", note: "They can join again", icon: LogOut, danger: true, hold: true, run: () => { playersApi.kick(person.actionId).then(() => toast("Kick Sent", { text: `${name} is being disconnected.`, tone: "info" }), (error) => toast("Kick Failed", { text: friendlyApiError(error), tone: "danger" })); } }] : [])
   ];
   return {
+    items,
     fromButton: (name: string, person?: ChatPerson, row?: ChatRow) => (event: React.MouseEvent<HTMLElement>) => setOpen({ name, person, row, anchor: event.currentTarget }),
     fromPoint: (name: string, person?: ChatPerson, row?: ChatRow) => context.open(items(name, person, row)),
     element: <>
@@ -102,7 +103,7 @@ export function ChatMessages({ channel, rows, sent, people, query, loading, off,
             <p data-no-translate>{mark(row ? row.text : own!.text, query)}</p>
             {own && !own.delivered && <small className="sp-bad">Not Delivered</small>}
           </div>
-          {row && <button type="button" className="sp-btn ghost sm sp-chat-actions" aria-haspopup="menu" aria-label={`Message Actions for ${name}`} onClick={menu.fromButton(name, person, row)}>Actions<ChevronDown size={14} aria-hidden="true" /></button>}
+          {row && <RowActions className="sp-chat-actions" label={`Message Actions for ${name}`} items={menu.items(name, person, row)} />}
         </article>
       </div>;
     })}

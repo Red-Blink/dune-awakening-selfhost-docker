@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { SortableGrid } from "./controls";
+import { RowActions, SortableGrid } from "./controls";
 
 const original = Element.prototype.animate;
 afterEach(() => { Element.prototype.animate = original; vi.restoreAllMocks(); });
@@ -46,4 +46,17 @@ it("moves a card with the arrow keys", () => {
   render(<Board />);
   fireEvent.keyDown(screen.getByRole("button", { name: "Move a" }), { key: "ArrowRight" });
   expect([...document.querySelectorAll("[data-sort-id]")].map((node) => node.getAttribute("data-sort-id"))).toEqual(["b", "a", "c"]);
+});
+
+it("shows the commands of a row side by side and keeps the hold for risky ones", () => {
+  const copy = vi.fn(), kick = vi.fn(), open = vi.fn();
+  render(<div onClick={open}><RowActions label="Actions for Chani" items={[{ heading: "Chani" }, { label: "Copy", run: copy }, "-", { label: "Hold to Kick", hold: true, run: kick }]} /></div>);
+  const row = within(screen.getByRole("group", { name: "Actions for Chani" }));
+  expect(row.getAllByRole("button")).toHaveLength(2);
+  fireEvent.click(row.getByRole("button", { name: "Copy" }));
+  expect(copy).toHaveBeenCalledTimes(1);
+  // The row itself opens on click; its commands must not.
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(row.getByRole("button", { name: "Hold to Kick" }));
+  expect(kick).not.toHaveBeenCalled();
 });

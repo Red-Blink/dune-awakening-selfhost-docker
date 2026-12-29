@@ -8343,14 +8343,11 @@ button.market-switch[aria-checked="mixed"]::after { top: 8px; left: 11px; height
 .update-skeleton .line { grid-column: 1 / -1; width: 340px; max-width: 100%; height: 16px; margin-block: 3px; }
 .update-skeleton .action { grid-column: 1 / -1; width: 180px; height: 40px; border-radius: 6px; }
 /* Outlasts the content animations, which stop when the skeleton is removed. */
-.update-handoff.handoff .update-skeleton { animation: update-handoff-out .8s ease-in both; }
-.update-handoff.handoff .update-handoff-content > * { animation: update-handoff-in .5s cubic-bezier(.2, .7, .3, 1) both; }
-.update-handoff.handoff .update-handoff-content > :nth-child(1) { animation-delay: .12s; }
-.update-handoff.handoff .update-handoff-content > :nth-child(2) { animation-delay: .2s; }
-.update-handoff.handoff .update-handoff-content > :nth-child(n + 3) { animation-delay: .28s; }
+.update-handoff.handoff .update-skeleton { animation: update-handoff-out .25s ease-in both; }
+.update-handoff.handoff .update-handoff-content > * { animation: update-handoff-in .2s ease-out both; }
 @keyframes update-skeleton-sweep { to { transform: translateX(100%); } }
-@keyframes update-handoff-out { 55%, 100% { opacity: 0; filter: blur(5px); } }
-@keyframes update-handoff-in { from { opacity: 0; filter: blur(6px); } }
+@keyframes update-handoff-out { 55%, 100% { opacity: 0; } }
+@keyframes update-handoff-in { from { opacity: 0; } }
 /* The same sweep as the skeleton, only while the update runs: a long step at
    one percentage still reads as working. */
 @container (max-width: 560px) {

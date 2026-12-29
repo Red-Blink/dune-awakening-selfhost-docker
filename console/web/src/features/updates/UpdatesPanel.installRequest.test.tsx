@@ -182,7 +182,7 @@ describe("update diagnostics retention", () => {
     await act(async () => { view = renderPanel(0, vi.fn().mockResolvedValue(true)); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Fix SteamCMD and Retry" })); });
     for (const name of ["Dismiss", "Retry Game Update", "Check Game Only"]) expect(screen.getByRole("button", { name })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Maintenance" }));
     expect(screen.getByRole("menuitem", { name: /^Reinstall Game Files/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Hold to Update" })).toBeNull();
     view.unmount();

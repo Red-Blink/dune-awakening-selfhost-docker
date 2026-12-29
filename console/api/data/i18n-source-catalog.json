@@ -2879,6 +2879,7 @@
     "MOTD",
     "Macedonian",
     "Made First",
+    "Maintenance",
     "Make Leader",
     "Make Member",
     "Make Officer",
@@ -3631,6 +3632,7 @@
     "Optional, sent with the package",
     "Optional. Leave blank for no expiry.",
     "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net.",
+    "Options",
     "Or use a key below",
     "Orchestrator",
     "Order",
@@ -9449,24 +9451,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 57,
-        "nearby": [
-          "File",
-          "Size"
-        ]
-      },
-      {
-        "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 105,
-        "nearby": [
-          "Offline",
-          "Not Delivered",
-          "Later Messages",
-          "Guild chat is read only. The game lets the server write to maps, not to guilds."
-        ]
-      },
-      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 3713,
         "nearby": [
@@ -9474,16 +9458,6 @@
           "Status",
           "Sietches",
           "Custom"
-        ]
-      },
-      {
-        "file": "console/web/src/features/players/PlayersPanel.tsx",
-        "line": 552,
-        "nearby": [
-          "Give",
-          "Message",
-          "Players",
-          "See who is playing, help them out and keep order."
         ]
       },
       {
@@ -9497,30 +9471,20 @@
         ]
       },
       {
-        "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 102,
-        "nearby": [
-          "Scheduled and login messages appear here.",
-          "Paused",
-          "Send Now",
-          "Edit"
-        ]
-      },
-      {
-        "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 105,
-        "nearby": [
-          "Private Message",
-          "For",
-          "Cancel Message",
-          "Not scheduled"
-        ]
-      },
-      {
         "file": "console/web/src/components/common/DataTable.tsx",
         "line": 186,
         "nearby": [
           "Scrollable data table"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/SpecializationTab.tsx",
+        "line": 325,
+        "nearby": [
+          "No keystones",
+          "XP",
+          "Add XP…",
+          "Set to Maximum"
         ]
       }
     ],
@@ -14436,7 +14400,7 @@
       },
       {
         "file": "console/web/src/spatial/overlays.tsx",
-        "line": 185,
+        "line": 166,
         "nearby": [
           "Close dialog",
           "Close Details"
@@ -14620,6 +14584,15 @@
           "Restore",
           "Battlegroup",
           "Delete System Backup"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/HomeHorizon.tsx",
+        "line": 114,
+        "nearby": [
+          "Memory",
+          "Time of Day",
+          "Restart"
         ]
       }
     ],
@@ -17763,8 +17736,8 @@
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
         "line": 105,
         "nearby": [
+          "Private Message",
           "For",
-          "Actions",
           "Not scheduled"
         ]
       }
@@ -19164,7 +19137,7 @@
     "Chat Messages": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 82,
+        "line": 83,
         "nearby": [
           "Login Message",
           "Only this player sees it, the next time they join.",
@@ -20179,7 +20152,7 @@
     "Choose a map to write to its players.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 119,
+        "line": 120,
         "nearby": [
           "Guild chat is read only. The game lets the server write to maps, not to guilds.",
           "Proximity chat is read only. Private whispers are never collected.",
@@ -20926,9 +20899,9 @@
     "Clear Search": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 64,
+        "line": 81,
         "nearby": [
-          "More Actions",
+          "Danger Zone",
           "Close Search"
         ]
       }
@@ -21200,7 +21173,7 @@
     "Close Details": [
       {
         "file": "console/web/src/spatial/overlays.tsx",
-        "line": 224,
+        "line": 190,
         "nearby": [
           "Close dialog",
           "Back"
@@ -21219,7 +21192,7 @@
       },
       {
         "file": "console/web/src/spatial/overlays.tsx",
-        "line": 108,
+        "line": 109,
         "nearby": [
           "Back",
           "Close Details"
@@ -21300,9 +21273,9 @@
     "Close Search": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 61,
+        "line": 78,
         "nearby": [
-          "More Actions",
+          "Danger Zone",
           "Clear Search"
         ]
       }
@@ -21486,7 +21459,7 @@
     "Collection is off. Turn it on under Chat Collection to see new messages; stored ones stay until they expire.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "Only this player sees it, the next time they join.",
           "Chat Messages",
@@ -25206,6 +25179,14 @@
           "Recover Character",
           "Kick Now?",
           "Kick"
+        ]
+      },
+      {
+        "file": "console/web/src/spatial/controls.tsx",
+        "line": 53,
+        "nearby": [
+          "Options",
+          "Close Search"
         ]
       }
     ],
@@ -29639,7 +29620,7 @@
     "Earlier Messages": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 84,
+        "line": 85,
         "nearby": [
           "Chat Messages",
           "Collection is off. Turn it on under Chat Collection to see new messages; stored ones stay until they expire.",
@@ -29773,7 +29754,7 @@
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
         "line": 102,
         "nearby": [
-          "Actions",
+          "Paused",
           "Send Now",
           "Delete",
           "Private Message"
@@ -32020,8 +32001,7 @@
         "nearby": [
           "Select All",
           "Created",
-          "Size",
-          "Actions"
+          "Size"
         ]
       }
     ],
@@ -33345,8 +33325,8 @@
         "nearby": [
           "Delete",
           "Private Message",
-          "Actions",
-          "Cancel Message"
+          "Cancel Message",
+          "Not scheduled"
         ]
       }
     ],
@@ -34825,7 +34805,7 @@
           "Unban Now?",
           "Unban",
           "Message",
-          "Actions"
+          "Players"
         ]
       },
       {
@@ -36032,9 +36012,9 @@
     "Guild chat is read only. The game lets the server write to maps, not to guilds.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 119,
+        "line": 120,
         "nearby": [
-          "Actions",
+          "Not Delivered",
           "Later Messages",
           "Proximity chat is read only. Private whispers are never collected.",
           "Choose a map to write to its players."
@@ -38288,7 +38268,7 @@
     "Insert Template": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 143,
+        "line": 144,
         "nearby": [
           "Choose a map to write to its players.",
           "Message",
@@ -41361,10 +41341,10 @@
     "Later Messages": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 109,
+        "line": 110,
         "nearby": [
+          "Offline",
           "Not Delivered",
-          "Actions",
           "Guild chat is read only. The game lets the server write to maps, not to guilds.",
           "Proximity chat is read only. Private whispers are never collected."
         ]
@@ -42689,7 +42669,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "No Messages Found",
           "Quiet in Here",
@@ -44092,7 +44072,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 61,
+        "line": 62,
         "nearby": [
           "Queued",
           "Queue Message",
@@ -45190,7 +45170,7 @@
         "nearby": [
           "Bot Settings",
           "Seller Filters",
-          "More Actions",
+          "Sort and Filter",
           "Loading"
         ]
       }
@@ -45632,6 +45612,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/server/HomeHorizon.tsx",
+        "line": 95,
+        "nearby": [
+          "Last 20 Hours and Next 8 Hours",
+          "Players",
+          "Time of Day",
+          "Backup"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 558,
         "nearby": [
@@ -45693,15 +45683,6 @@
           "Edit",
           "GB",
           "Name"
-        ]
-      },
-      {
-        "file": "console/web/src/features/server/HomeHorizon.tsx",
-        "line": 95,
-        "nearby": [
-          "Last 20 Hours and Next 8 Hours",
-          "Players",
-          "Time of Day"
         ]
       },
       {
@@ -46054,7 +46035,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 142,
+        "line": 143,
         "nearby": [
           "Proximity chat is read only. Private whispers are never collected.",
           "Choose a map to write to its players.",
@@ -46068,8 +46049,8 @@
         "nearby": [
           "Unban",
           "Give",
-          "Actions",
-          "Players"
+          "Players",
+          "See who is playing, help them out and keep order."
         ]
       },
       {
@@ -46649,25 +46630,6 @@
           "the Dune Docker Console (",
           "Game Map Ports",
           "Game UDP ports start at"
-        ]
-      }
-    ],
-    "More Actions": [
-      {
-        "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 140,
-        "nearby": [
-          "Seller Filters",
-          "Market Board Sections",
-          "Loading"
-        ]
-      },
-      {
-        "file": "console/web/src/spatial/controls.tsx",
-        "line": 35,
-        "nearby": [
-          "Close Search",
-          "Clear Search"
         ]
       }
     ],
@@ -47545,7 +47507,7 @@
     "New messages appear as players write them.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Loading Chat",
           "Try another word or channel.",
@@ -49355,7 +49317,7 @@
     "No Messages Found": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Collection is off. Turn it on under Chat Collection to see new messages; stored ones stay until they expire.",
           "Earlier Messages",
@@ -50528,7 +50490,7 @@
     "Nobody is on this map right now.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "Send",
           "The players on this map are not known.",
@@ -50586,7 +50548,7 @@
     "Nobody right now.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 153,
+        "line": 154,
         "nearby": [
           "Online Here",
           "Not available with your permissions."
@@ -50850,7 +50812,7 @@
     "Not available with your permissions.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 153,
+        "line": 154,
         "nearby": [
           "Online Here",
           "Nobody right now."
@@ -50894,12 +50856,12 @@
     "Not Delivered": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 103,
+        "line": 104,
         "nearby": [
           "Server",
           "Offline",
-          "Actions",
-          "Later Messages"
+          "Later Messages",
+          "Guild chat is read only. The game lets the server write to maps, not to guilds."
         ]
       }
     ],
@@ -51263,7 +51225,7 @@
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
         "line": 123,
         "nearby": [
-          "Actions",
+          "For",
           "Cancel Message"
         ]
       },
@@ -52142,12 +52104,12 @@
     "Offline": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "Today",
           "Server",
           "Not Delivered",
-          "Actions"
+          "Later Messages"
         ]
       },
       {
@@ -52427,7 +52389,7 @@
     "on this map.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "player",
           "players",
@@ -52643,7 +52605,7 @@
     "Online Here": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 151,
+        "line": 152,
         "nearby": [
           "players",
           "on this map.",
@@ -52877,7 +52839,7 @@
     "Only this player sees it, the next time they join.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 61,
+        "line": 62,
         "nearby": [
           "Queue Message",
           "Login Message",
@@ -53483,6 +53445,15 @@
           "Ask the affected players to log out on both servers.",
           "2. Connect to the AMP database",
           "AMP on the same host (recommended):"
+        ]
+      }
+    ],
+    "Options": [
+      {
+        "file": "console/web/src/spatial/controls.tsx",
+        "line": 52,
+        "nearby": [
+          "Danger Zone"
         ]
       }
     ],
@@ -55095,8 +55066,8 @@
         "nearby": [
           "Nothing Planned",
           "Scheduled and login messages appear here.",
-          "Actions",
-          "Send Now"
+          "Send Now",
+          "Edit"
         ]
       },
       {
@@ -55992,7 +55963,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "Nobody is on this map right now.",
           "Reaches",
@@ -56406,7 +56377,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "Reaches",
           "player",
@@ -56454,6 +56425,15 @@
           "Addons",
           "Maps",
           "Live Map"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/HomeHorizon.tsx",
+        "line": 95,
+        "nearby": [
+          "Last 20 Hours and Next 8 Hours",
+          "Memory",
+          "Time of Day"
         ]
       },
       {
@@ -56520,18 +56500,10 @@
         "file": "console/web/src/features/players/PlayersPanel.tsx",
         "line": 560,
         "nearby": [
+          "Give",
           "Message",
-          "Actions",
           "See who is playing, help them out and keep order.",
           "Give…"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/SalesChart.tsx",
-        "line": 6,
-        "nearby": [
-          "Market Bots",
-          "NPC Broker"
         ]
       }
     ],
@@ -57910,7 +57882,7 @@
           "Edit",
           "Delete",
           "For",
-          "Actions"
+          "Cancel Message"
         ]
       },
       {
@@ -58100,7 +58072,7 @@
     "Proximity chat is read only. Private whispers are never collected.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 119,
+        "line": 120,
         "nearby": [
           "Later Messages",
           "Guild chat is read only. The game lets the server write to maps, not to guilds.",
@@ -58703,7 +58675,7 @@
     "Queue Message": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 60,
+        "line": 61,
         "nearby": [
           "Saving…",
           "Queued",
@@ -58739,7 +58711,7 @@
     "Queued": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 60,
+        "line": 61,
         "nearby": [
           "Cancel",
           "Saving…",
@@ -58936,7 +58908,7 @@
     "Quiet in Here": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Earlier Messages",
           "No Messages Found",
@@ -59195,7 +59167,7 @@
     "Reaches": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "The players on this map are not known.",
           "Nobody is on this map right now.",
@@ -63473,6 +63445,14 @@
           "Copy Address",
           "Details",
           "Restart History"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/HomeHorizon.tsx",
+        "line": 114,
+        "nearby": [
+          "Time of Day",
+          "Backup"
         ]
       },
       {
@@ -67917,7 +67897,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 60,
+        "line": 61,
         "nearby": [
           "Kick Failed",
           "Cancel",
@@ -68216,7 +68196,7 @@
           "Loading Messages",
           "Nothing Planned",
           "Paused",
-          "Actions"
+          "Send Now"
         ]
       }
     ],
@@ -69046,7 +69026,7 @@
         "file": "console/web/src/features/players/PlayersPanel.tsx",
         "line": 560,
         "nearby": [
-          "Actions",
+          "Message",
           "Players",
           "Give…",
           "Refresh"
@@ -69799,7 +69779,7 @@
           "Takes a safety backup, then replaces the bot's own listings. Player listings are never touched.",
           "Bot Settings",
           "Market Board Sections",
-          "More Actions"
+          "Sort and Filter"
         ]
       }
     ],
@@ -69818,7 +69798,7 @@
     "Send": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 144,
+        "line": 145,
         "nearby": [
           "Message",
           "Insert Template",
@@ -69927,8 +69907,8 @@
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
         "line": 102,
         "nearby": [
+          "Scheduled and login messages appear here.",
           "Paused",
-          "Actions",
           "Edit",
           "Delete"
         ]
@@ -70138,7 +70118,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 97,
+        "line": 98,
         "nearby": [
           "New messages appear as players write them.",
           "Today",
@@ -72737,8 +72717,7 @@
         "line": 53,
         "nearby": [
           "Created",
-          "File",
-          "Actions"
+          "File"
         ]
       },
       {
@@ -73455,6 +73434,15 @@
           "Search Guild or Member",
           "Showing",
           "of"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/ExchangePanel.tsx",
+        "line": 140,
+        "nearby": [
+          "Seller Filters",
+          "Market Board Sections",
+          "Loading"
         ]
       }
     ],
@@ -78414,7 +78402,7 @@
     "The players on this map are not known.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "Send",
           "Nobody is on this map right now.",
@@ -80115,7 +80103,9 @@
         "line": 101,
         "nearby": [
           "Players",
-          "Memory"
+          "Memory",
+          "Backup",
+          "Restart"
         ]
       }
     ],
@@ -80385,7 +80375,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 92,
+        "line": 93,
         "nearby": [
           "Try another word or channel.",
           "New messages appear as players write them.",
@@ -81284,7 +81274,7 @@
     "Try another word or channel.": [
       {
         "file": "console/web/src/features/chat/ChatConversation.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Quiet in Here",
           "Loading Chat",

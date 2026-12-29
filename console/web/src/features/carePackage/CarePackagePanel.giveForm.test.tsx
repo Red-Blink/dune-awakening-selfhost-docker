@@ -305,7 +305,7 @@ describe("Care Package editing", () => {
   it("deletes a package only after a second confirmation", async () => {
     const save = vi.spyOn(carePackageApi, "saveConfig").mockImplementation(async (next) => next as never);
     await renderPanel(["kit-1", "kit-2"]);
-    fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Danger Zone" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete Package/ }));
     expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("menuitem", { name: "Click Again to Confirm" }));

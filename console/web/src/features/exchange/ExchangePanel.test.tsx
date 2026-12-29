@@ -54,8 +54,8 @@ function renderPanel(overrides: Partial<Parameters<typeof ExchangePanel>[0]> = {
   render(<><ExchangePanel {...props} /><ToastStack /></>);
   return props;
 }
-// The rare actions of a tab sit in a menu.
-function choose(item: string | RegExp, menu = "More Actions") {
+// Sorting and filters of a tab share a menu.
+function choose(item: string | RegExp, menu = "Sort and Filter") {
   fireEvent.click(screen.getByRole("button", { name: menu }));
   const name = typeof item === "string" ? new RegExp(`^${item}`) : item;
   fireEvent.click(screen.queryByRole("menuitem", { name }) || screen.getByRole("menuitemradio", { name }));

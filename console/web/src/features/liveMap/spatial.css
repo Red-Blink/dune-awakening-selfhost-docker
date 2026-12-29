@@ -117,3 +117,5 @@
   .sp-live .sp-live-note { bottom: 62px; max-width: calc(100% - 28px); }
   .sp-live .live-map-compass { bottom: 108px; }
 }
+/* The map measures its own pixels, so it stays out of the enlargement of very large windows. */
+.live-map-frame { zoom: calc(1 / var(--sp-zoom, 1)); }

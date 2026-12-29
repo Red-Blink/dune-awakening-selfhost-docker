@@ -58,7 +58,8 @@ const bannedPlayer = {
 const statusTab = (name: string) => within(screen.getByRole("tablist", { name: "Status" })).getByRole("tab", { name: new RegExp(`^${name}`) });
 const openMore = () => fireEvent.click(screen.getByRole("button", { name: "Inactive Players" }));
 const weeks = (name: string) => screen.getByRole("menuitemradio", { name });
-const openMenu = (name: string) => fireEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+const rowOf = (name: string) => within(screen.getByRole("group", { name: `Actions for ${name}` }));
+const openMenu = (name: string) => fireEvent.contextMenu(screen.getByRole("group", { name: `Actions for ${name}` }));
 
 it("reports the server's online total even when the Players table is paginated", async () => {
   vi.mocked(playersApi.list).mockResolvedValue({
@@ -580,8 +581,7 @@ describe("PlayersPanel roster actions", () => {
     const selected = within(screen.getByRole("toolbar", { name: "Selected Players" }));
     expect(selected.getByRole("button", { name: "Select Everyone Online" })).toBeEnabled();
     expect(selected.queryByRole("button", { name: /Ban/ })).toBeNull();
-    openMenu("Aster");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Ban…" }));
+    fireEvent.click(rowOf("Aster").getByRole("button", { name: "Ban…" }));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining("Permanently ban Aster?"), expect.objectContaining({ title: "Ban Player", danger: true })));
     expect(playersApi.ban).not.toHaveBeenCalled();
   });

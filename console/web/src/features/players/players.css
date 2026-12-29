@@ -109,7 +109,7 @@ button.sp-pl-link { display: inline; min-width: 0; min-height: 0; padding: 0; bo
 }
 @container roster (max-width: 38rem) {
   .sp-pl-roster .sp-pl-row { grid-template-columns: 1.75rem minmax(0, 1fr); }
-  .sp-pl-roster .sp-pl-acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sp-pl-roster .sp-pl-acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sp-pl .sp-pl-acts > button { padding-inline: .25rem; min-block-size: var(--ui-target, 44px); gap: .25rem; }
   .sp-pl-roster .sp-pl-tools > .sp-flex { inline-size: 100%; margin-inline-start: 0; }
   .sp-pl .sp-pl-tools :is(select, .sp-btn) { flex: 1 1 8rem; min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; }
@@ -132,3 +132,9 @@ button.sp-pl-link { display: inline; min-width: 0; min-height: 0; padding: 0; bo
   .sp-pl-track > .sp-btn { grid-column: 2 / -1; justify-self: start; }
   .sp-pl-track > div:nth-child(2) { grid-column: 2 / -1; }
 }
+/* Give, Message, Kick and Ban of a row. Kick needs an online player, so Ban keeps its place at the end. */
+.sp-pl .sp-pl-acts { flex-wrap: nowrap; justify-content: flex-end; } .sp-pl .sp-pl-acts .sp-row-actions { flex: none; flex-wrap: nowrap; gap: .35rem; } .sp-pl .sp-pl-acts .sp-btn { padding-inline: .55rem; }
+@container roster (max-width: 50rem) { .sp-pl-roster .sp-pl-row { grid-template-columns: 1.75rem minmax(0, 1fr); } .sp-pl-roster .sp-pl-acts { grid-column: 2 / -1; justify-content: flex-start; } }
+@container roster (max-width: 38rem) { .sp-pl-roster .sp-pl-acts { grid-column: 1 / -1; display: flex; } .sp-pl-roster .sp-pl-acts > .sp-btn, .sp-pl-roster .sp-pl-acts .sp-row-actions, .sp-pl-roster .sp-pl-acts .sp-row-actions > .sp-btn { flex: 1 1 0; min-width: 0; min-block-size: 44px; } .sp-pl .sp-pl-acts .sp-row-actions { flex-grow: 2; } .sp-pl .sp-pl-acts .sp-btn { padding-inline: .2rem; gap: .25rem; font-size: 12px; } }
+@container roster (max-width: 24rem) { .sp-pl-roster .sp-pl-acts .sp-btn > svg { display: none; } }
+@media (min-width: 2000px) { .sp-pl-roster .sp-rows-head { display: none; } .sp-pl-roster .sp-pl-row { --sp-cols: 1.75rem minmax(12rem, 1.4fr) 3rem minmax(8rem, 1fr) 6.5rem 6rem 24rem; grid-template-columns: var(--sp-cols); } }

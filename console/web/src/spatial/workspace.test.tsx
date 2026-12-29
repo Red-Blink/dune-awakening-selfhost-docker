@@ -47,7 +47,7 @@ describe("Console workspace", () => {
     expect(run).toHaveBeenCalledWith(days);
     expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
     expect(screen.queryByText("Delete All")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Danger Zone" }));
     expect(screen.getByText("Delete All")).toBeVisible();
     expect(run).toHaveBeenCalledTimes(1);
   });

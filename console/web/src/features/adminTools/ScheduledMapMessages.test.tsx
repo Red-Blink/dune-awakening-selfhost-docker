@@ -139,13 +139,11 @@ describe("scheduled map messages", () => {
     fireEvent.click(await screen.findByRole("switch", { name: schedule.name }));
     await waitFor(() => expect(screen.getByRole("switch", { name: schedule.name })).not.toBeChecked());
     expect(adminApi.saveMapChatSchedule).toHaveBeenLastCalledWith(expect.objectContaining({ id: schedule.id, enabled: false }));
-    fireEvent.click(screen.getByRole("button", { name: `Actions for ${schedule.name}` }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Send Now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Now" }));
     await waitFor(() => expect(adminApi.runMapChatSchedule).toHaveBeenCalledWith(schedule.id));
     clearToasts();
-    await waitFor(() => expect(screen.getByRole("button", { name: `Actions for ${schedule.name}` })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: `Actions for ${schedule.name}` }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Schedule Deleted")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(vi.mocked(adminApi.saveMapChatSchedule).mock.lastCall![0]).not.toHaveProperty("id"));

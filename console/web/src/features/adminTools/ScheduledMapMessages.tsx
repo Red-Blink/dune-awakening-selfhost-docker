@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Calendar, Pencil, Send, Trash2 } from "lucide-react";
 import { adminApi, type PlayerLoginMessage, type ScheduledMapMessage, type ScheduledMapMessageDraft } from "../../api/admin";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
-import { Empty, MenuButton, toast } from "../../spatial";
+import { Empty, RowActions, toast } from "../../spatial";
 import { friendlyMapName } from "../maps/mapNames";
 import { friendlyInlineError } from "../players/playerAdminUtils";
 import { Banner, TaskFlow } from "./TaskFlow";
@@ -99,10 +99,10 @@ export function PlannedMessages({ schedules, scheduleError, busy, login, loginEr
       {schedules?.map((schedule) => { const { id: _id, ...copy } = draftOf(schedule); void _id; return <div className={`sp-at-q ${schedule.enabled ? "" : "off"}`} key={schedule.id}><div><strong id={`schedule-${schedule.id}`} data-no-translate>{schedule.name || "Map Message"}</strong><p className="sp-small" dir="auto" data-no-translate>{schedule.message}</p>
         <small title={`${dayText(schedule.frequency === "daily" ? ALL_DAYS : schedule.daysOfWeek)} at ${schedule.time} · ${schedule.timezone}`}>{mapLabel(schedule, options)} · {schedule.enabled ? formatScheduleDate(schedule.nextRunAt, schedule.timezone) : "Paused"}</small>{schedule.lastError && <small className="sp-bad">{schedule.lastError}</small>}</div>
         <SettingSwitch labelledBy={`schedule-${schedule.id}`} checked={schedule.enabled} disabled={busy} onChange={(enabled) => void act(() => onSave({ ...draftOf(schedule), enabled }), enabled ? "Schedule Running" : "Schedule Paused", schedule.name, () => onSave({ ...draftOf(schedule), enabled: !enabled }))} />
-        <MenuButton className="ghost sm" text="Actions" label={`Actions for ${schedule.name}`} disabled={busy} items={[{ label: "Send Now", icon: Send, run: () => void act(() => onSend(schedule.id), "Message Sent", schedule.name) }, { label: "Edit", icon: Pencil, note: lastResultLabel(schedule), run: () => onEdit(schedule) },
-          { label: "Delete", icon: Trash2, danger: true, run: () => void act(() => onRemove(schedule.id), "Schedule Deleted", schedule.name, () => onSave(copy)) }]} /></div>; })}
+        <RowActions label={`Actions for ${schedule.name}`} items={[{ label: "Send Now", icon: Send, disabled: busy, run: () => void act(() => onSend(schedule.id), "Message Sent", schedule.name) }, { label: "Edit", icon: Pencil, note: lastResultLabel(schedule), disabled: busy, run: () => onEdit(schedule) },
+          { label: "Delete", icon: Trash2, danger: true, disabled: busy, run: () => void act(() => onRemove(schedule.id), "Schedule Deleted", schedule.name, () => onSave(copy)) }]} /></div>; })}
       {notes.map((note) => <div className={`sp-at-q ${note.status === "pending" || note.status === "sending" ? "" : "off"}`} key={note.id}><div><strong>Private Message</strong>{note.message && <p className="sp-small" dir="auto" data-no-translate>{note.message}</p>}<small title={new Date(note.finishedAt || note.createdAt).toLocaleString()}>For <span data-no-translate>{note.recipientName}</span>, {LOGIN_STATUS[note.status]}</small>{note.error && <small className="sp-bad">{note.error}</small>}</div>
-        {note.status === "pending" && <MenuButton className="ghost sm" text="Actions" label={`Actions for the message to ${note.recipientName}`} items={[{ label: "Cancel Message", icon: Trash2, danger: true, run: () => void act(() => onCancelLogin(note.id), "Message Canceled", note.recipientName) }]} />}</div>)}</>}
+        {note.status === "pending" && <RowActions label={`Actions for the message to ${note.recipientName}`} items={[{ label: "Cancel Message", icon: Trash2, danger: true, run: () => void act(() => onCancelLogin(note.id), "Message Canceled", note.recipientName) }]} />}</div>)}</>}
   </div>;
 }
 

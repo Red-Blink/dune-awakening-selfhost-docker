@@ -39,7 +39,7 @@
 .sp-backups-bars { display: flex; justify-content: center; align-items: flex-end; gap: min(3%, 3px); width: 100%; height: 11px; margin-bottom: 2px; }
 .sp-backups-bars i { min-width: 0; width: 5px; height: 7px; border-radius: 1px; background: var(--accent); }
 .sp-backups-bars i.special { height: 11px; background: var(--title); }
-.sp-backups-rows :is(.sp-row, .sp-rows-head) { --sp-cols: minmax(0, 1fr) minmax(0, 1.5fr) 90px auto; } .sp-backups-rows.selecting :is(.sp-row, .sp-rows-head) { --sp-cols: 24px minmax(0, 1fr) minmax(0, 1.5fr) 90px auto; } .sp-backups-check { display: grid; place-items: center; } .sp-backups-file { min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--text-faint); }
+.sp-backups-rows :is(.sp-row, .sp-rows-head) { --sp-cols: minmax(11rem, .8fr) minmax(0, 1.2fr) 66px auto; } .sp-backups-rows.selecting :is(.sp-row, .sp-rows-head) { --sp-cols: 24px minmax(11rem, .8fr) minmax(0, 1.2fr) 66px auto; } .sp-backups-check { display: grid; place-items: center; } .sp-backups-file { min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--text-faint); }
 .sp-backups-mark { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--sp-tint); color: var(--muted-warm); } .sp-backups-view .sp-backups-mark { width: 44px; height: 44px; border-radius: 13px; color: var(--title); } .sp-backups-view .sp-expanded-head strong { font-size: 19px; } .sp-backups-view p { margin: 0; }
 .sp-shell .sp-card.sp-backups-schedule { container: backup-schedule / inline-size; gap: .55rem; padding: .75rem .9rem; }
 .sp-backups-schedule .sp-card-head { margin: 0; }
@@ -110,3 +110,5 @@
   .sp-dialog .sp-backups-kinds { grid-template-columns: minmax(0, 1fr); }
   .sp-dialog .sp-backups-kinds > button { padding: 12px; }
 }
+/* Narrow lists: the commands of an archive get their own line below its name. */
+@container (max-width: 595px) { .sp-backups-rows .sp-row { grid-template-columns: minmax(0, 1fr); } .sp-backups-rows.selecting .sp-row { grid-template-columns: 24px minmax(0, 1fr); } .sp-backups-rows .sp-row > .right { grid-row: auto; grid-column: 1 / -1; justify-self: stretch; } .sp-backups-rows .sp-row-actions { justify-content: flex-start; } .sp-backups-rows .sp-row-actions > .sp-btn { flex: 1 1 auto; min-height: 40px; } }

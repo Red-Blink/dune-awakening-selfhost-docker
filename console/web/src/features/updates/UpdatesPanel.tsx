@@ -495,7 +495,7 @@ export function UpdatesPanel({
       ? [{ heading: `${qaStatus.user?.username || "Discord User"} · ${qaStatus.user?.role || "QA Tester"}` }, { icon: LogOut, label: "Logout", disabled: qaBusy || stackUpdateRunning, run: () => void logoutQa() }]
       : [{ icon: LogIn, label: qaPending ? "Waiting for Discord..." : "QA Tester Login", note: "Opens Discord", disabled: qaBusy, run: () => void loginQa() }])
   ];
-  const actions = <Actions secondary={checkButton} more={more} moreLabel="More Actions" />;
+  const actions = <Actions secondary={checkButton} more={more} moreLabel="Maintenance" />;
 
   const [headline, lead] = assetsMissing ? ["The Game Files Are Not Installed", "Nothing that needs the database or the game images can run on this host. Install the game files to continue."]
     : gameCanApply ? [<>Build <span className="sp-num">{gameStatus.latest}</span> Is Ready to Install</>, "Players who already updated their game cannot join until the server runs the same build. The game servers stop during the update, and online players are disconnected."]

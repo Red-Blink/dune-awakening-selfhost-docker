@@ -22,13 +22,14 @@ export function Menu({ items, anchor, at, onClose, label = "Actions" }: { items:
     const menu = ref.current;
     if (!menu) return;
     const box = at ? { left: at.x, right: at.x, top: at.y, bottom: at.y, width: 0, height: 0 } : anchor?.getBoundingClientRect() || { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
-    const width = menu.offsetWidth, height = menu.offsetHeight, gap = at ? 2 : 8, edge = 12;
+    const zoom = (menu as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+    const width = menu.offsetWidth * zoom, height = menu.offsetHeight * zoom, gap = at ? 2 : 8, edge = 12;
     let left = box.left + width > window.innerWidth - edge ? box.right - width : box.left;
     let top = box.bottom + gap;
     if (top + height > window.innerHeight - edge && box.top - gap - height > edge) top = box.top - gap - height;
     left = Math.max(edge, Math.min(left, window.innerWidth - width - edge));
     top = Math.max(edge, Math.min(top, window.innerHeight - height - edge));
-    setPlace({ left, top, transformOrigin: `${box.left + box.width / 2 - left}px ${box.top + box.height / 2 - top}px` });
+    setPlace({ left: left / zoom, top: top / zoom });
   }, [anchor, at?.x, at?.y]);
   // Position before paint, then focus a visible item. A hidden menu cannot receive Escape.
   const positioned = place.left !== undefined;
@@ -117,27 +118,7 @@ export function FloatingBar({ className = "", children }: { className?: string; 
   return createPortal(<div className={`sp-shell sp-floating ${className}`}>{children}</div>, document.body);
 }
 
-/* ---------- Expand the Same Element ---------- */
-/** Where a row or card will stand once the receded frame behind the overlay is back at full size. */
-function settledRect(element: Element) {
-  const shell = document.querySelector<HTMLElement>(".sp-shell");
-  const overlays = document.querySelectorAll("body > .sp-overlay:not(.leaving)");
-  const only = overlays.length === 1 ? overlays[0] : null;
-  if (!shell?.contains(element) || !only) { const box = element.getBoundingClientRect(); return { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }; }
-  shell.style.transition = "none";
-  only.classList.add("leaving");
-  const box = element.getBoundingClientRect();
-  only.classList.remove("leaving");
-  void shell.offsetWidth;
-  shell.style.transition = "";
-  return { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` };
-}
-
-/**
- * Grows a row or card into its detail view from its own place, and shrinks it back on close.
- * origin is the pressed row/card; it is hidden meanwhile. Pass the same header content as `header`,
- * so the element reads as the same one. Call the `close` argument of children to close with animation.
- */
+/* ---------- Details of a row or card ---------- */
 // The list stays mounted behind the detail route so queries, filters and pagination survive Back.
 const DetailHost = createContext<HTMLDivElement | null>(null);
 export function DetailPage({ children }: { children: ReactNode }) {
@@ -189,36 +170,21 @@ function DetailView({ origin, label, header, onClose, className = "", children }
   </section>;
 }
 
-function OverlayExpand({ origin, label, header, onClose, width = 900, height = 700, className = "", children }: ExpandProps) {
+function OverlayExpand({ label, header, onClose, width = 900, height = 700, className = "", children }: ExpandProps) {
   const panel = useRef<HTMLElement>(null);
   const closing = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const done = useRef(onClose);
   done.current = onClose;
-  const rect = (element: Element) => { const box = element.getBoundingClientRect(); return { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }; };
-  useLayoutEffect(() => {
-    const element = panel.current;
-    if (!element || !origin) return undefined;
-    origin.setAttribute("data-expand-origin", "");
-    animate(element, [rect(origin), rect(element)], { duration: 520, easing: "cubic-bezier(.22,1.12,.36,1)" });
-    // The row fades out below while the detail view fades in above it, so neither look switches within one frame.
-    animate(element, [{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: "ease-out" });
-    return () => { origin.removeAttribute("data-expand-origin"); origin.getAnimations?.().forEach((item) => { if (!(item instanceof CSSAnimation) && !(item instanceof CSSTransition)) item.cancel(); }); };
-  }, [origin]);
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    const element = panel.current;
-    const back = element && origin?.isConnected && !prefersReducedMotion() ? animate(element, [rect(element), settledRect(origin)], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }) : null;
-    const finish = () => done.current();
-    if (!back) { finish(); return; }
+    const fade = animate(panel.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: "ease-in", fill: "forwards" });
+    if (!fade || prefersReducedMotion()) { done.current(); return; }
     setLeaving(true);
-    origin?.setAttribute("data-expand-origin", "back");
-    animate(element, [{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0, offset: .92 }, { opacity: 0 }], { duration: 340, fill: "forwards" });
-    animate(origin, [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 1 }], { duration: 340, fill: "forwards" });
-    back.onfinish = finish;
-    back.oncancel = finish;
-  }, [origin]);
+    fade.onfinish = () => done.current();
+    fade.oncancel = () => done.current();
+  }, []);
   return createPortal(<div ref={modalFocus} className={`modal-overlay sp-overlay sp-expand-overlay ${leaving ? "leaving" : ""}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }} onKeyDown={(event) => dismissModal(event, close)}>
     <section ref={panel} className={`sp-expanded ${className}`} role="dialog" aria-modal="true" aria-label={label} style={{ "--sp-w": `${width}px`, "--sp-h": `${height}px` } as CSSProperties}>
       <div className="sp-expanded-head">{header}<button type="button" className="sp-btn ghost square sm sp-expanded-close" aria-label="Close Details" onClick={close}><X size={17} aria-hidden="true" /></button></div>

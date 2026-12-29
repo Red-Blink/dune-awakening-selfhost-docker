@@ -25,7 +25,7 @@ function mount(confirmAction: (m: string) => Promise<boolean>) {
     formatResultTitle={(s) => String(s)} formatResultMessage={(s) => String(s)} />);
 }
 function openMore() {
-  if (!screen.queryByRole("menu")) fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
+  if (!screen.queryByRole("menu")) fireEvent.click(screen.getByRole("button", { name: "Maintenance" }));
   return (name: RegExp) => screen.getByRole("menuitem", { name });
 }
 test("pending IP review adds an explicit warning to the update confirmation", async () => {

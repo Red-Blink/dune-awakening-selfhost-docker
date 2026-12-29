@@ -6599,7 +6599,9 @@
     "Loading Webhooks",
     "Loading Contents",
     "Signing In",
-    "Help Keep Dune Docker Running"
+    "Help Keep Dune Docker Running",
+    "Maintenance",
+    "Options"
   ],
   "translations": {
     "FR": {

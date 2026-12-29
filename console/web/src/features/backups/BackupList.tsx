@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Archive, Database, Download, History, Lock, Trash2 } from "lucide-react";
-import { Empty, Expand, MenuButton, openable, Skeleton, useContextMenu, type MenuItem } from "../../spatial";
+import { Empty, Expand, RowActions, openable, Skeleton, useContextMenu, type MenuItem } from "../../spatial";
 import { backupWeek, momentLabel, type BackupEntry } from "./backupDays";
 
 /** The archives of one kind. Rows open into their own detail view, where a restore is reviewed first. */
@@ -54,7 +54,7 @@ export function BackupList({ kind, entries, loading, busy, week = false, everyth
         {shown.map((entry) => <div className="sp-row" data-name={entry.name} key={entry.name} {...openable((origin) => show(entry, origin), label(entry))} onContextMenu={menu.open(items(entry))}>
           {selecting && <label className="sp-backups-check"><input type="checkbox" aria-label={`Select ${system ? "system " : ""}backup ${entry.name}`} disabled={busy} checked={selected.has(entry.name)} onChange={(event) => onSelect(entry.name, event.target.checked)} /></label>}
           {head(entry)}<span className="sp-mono sp-backups-file" data-no-translate title={entry.name}>{entry.name}</span><span className="sp-num sp-backups-size" data-no-translate>{entry.size}</span>
-          <span className="right"><MenuButton className="ghost sm" text="Actions" label={`Actions for ${entry.name}`} items={items(entry)} /></span>
+          <span className="right"><RowActions label={`Actions for ${entry.name}`} items={items(entry)} /></span>
         </div>)}
       </div>}</div>;
   return <>

@@ -45,3 +45,8 @@
 }
 
 .sp-landsraad-house-name :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
+/* Between phone and desktop the 25 houses keep their 5 by 5 board: crest above the name, so no name breaks inside a word. */
+@media (min-width: 761px) and (max-width: 1320px) {
+  .sp-landsraad-ends .vote { display: none; }
+  .sp-landsraad-house { padding: 10px 5px; } .sp-landsraad-house .sp-landsraad-house-top { flex-direction: column; gap: 5px; text-align: center; } .sp-landsraad-house .sp-landsraad-house-name { width: 100%; } .sp-landsraad-house .sp-landsraad-house-name strong { font-size: 13px; } .sp-landsraad-house .sp-landsraad-house-name small { font-size: 11.5px; } .sp-landsraad-house .word { display: none; }
+}

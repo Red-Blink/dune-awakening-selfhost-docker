@@ -1,5 +1,5 @@
-.sp-chat-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr) 215px; gap: 16px; align-items: stretch; height: max(520px, calc(100vh - 275px)); }
-.sp-chat-side { padding: 12px 10px; overflow-y: auto; scrollbar-width: thin; } .sp-chat-side > div { display: grid; gap: 2px; } .sp-chat-side > div + div { margin-top: 10px; }
+.sp-chat-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr) 215px; gap: 16px; align-items: stretch; height: clamp(460px, calc(100dvh - 285px), 820px); }
+.sp-chat-side { align-self: start; max-height: 100%; padding: 12px 10px; overflow-y: auto; scrollbar-width: thin; } .sp-chat-side > div { display: grid; gap: 2px; } .sp-chat-side > div + div { margin-top: 10px; }
 .sp-chat-side h3 { padding: 8px 10px 4px; color: var(--muted); font-size: 12.5px; } .sp-chat-side p { margin: 0; padding: 4px 10px; color: var(--muted); font-size: 12.5px; }
 .sp-shell .sp-chat-side button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: none; box-shadow: none; color: var(--text-subtle); font-size: 14px; font-weight: 550; line-height: 1.35; text-align: start; }
 .sp-shell .sp-chat-side button:hover { background: var(--sp-tint); color: var(--text-strong); } .sp-shell .sp-chat-side button[aria-current] { border-color: var(--sp-pick-line); background: var(--sp-pick); color: var(--text-strong); }
@@ -35,3 +35,7 @@
   .sp-chat-scroll { padding-inline: 12px; } .sp-chat-message { grid-template-columns: 36px minmax(0, 1fr); gap: 4px 8px; } .sp-chat-message .sp-chat-actions { grid-column: 2; min-height: 40px; }
   .sp-chat-talk > footer button[type=submit] { width: 42px; padding: 0; flex: none; } .sp-chat-talk > footer button[type=submit] > span:last-child:not(.sp-spinner) { display: none; }
 }
+/* Commands of a message: in sight for touch, on hover or focus with a mouse. */
+.sp-chat-message .sp-chat-actions { flex-wrap: nowrap; }
+@media (hover: hover) and (min-width: 761px) { .sp-chat-message .sp-chat-actions { opacity: 0; transition: opacity .12s; } .sp-chat-message:is(:hover, :focus-within) .sp-chat-actions { opacity: 1; } }
+@media (max-width: 760px) { .sp-chat-message .sp-chat-actions .sp-btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sp-chat-message .sp-chat-actions > .sp-btn { width: 40px; min-height: 36px; padding: 0; } }
