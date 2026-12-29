@@ -60,6 +60,8 @@ it("reports the server's online total even when the Players table is paginated",
 it("keeps the icon tabs connected to the selected Players view and supports keyboard navigation", async () => {
   render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
   const views = await screen.findByRole("tablist", { name: "Players view" });
+  // PvP appears only once its visibility setting has loaded.
+  await screen.findByRole("tab", { name: "PvP" });
   const tabs = Array.from(views.querySelectorAll("button"));
   expect(tabs.map(tab => tab.textContent)).toEqual(["Active Players", "Deleted Characters", "PvP", "Dungeon Runs"]);
   for (const tab of tabs) {
