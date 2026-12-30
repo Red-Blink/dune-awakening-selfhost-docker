@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Clock, Map as MapIcon, Plus, RotateCw, Rocket, Send, Trash2 } from "lucide-react";
+import { ChartNoAxesColumn, ChevronDown, ChevronUp, Clock, Map as MapIcon, Plus, RotateCw, Rocket, Send, Trash2 } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
 import {
   webhooksApi,
@@ -15,13 +15,16 @@ import {
 import { SecretInput } from "../../components/SecretInput";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { formatAbsoluteDateTime } from "../../lib/display";
+import { browserTimezone, supportedTimezones } from "../../lib/timezones";
 
 const ALL_SCOPES: RestartScope[] = ["battlegroup", "map", "service"];
 const ALL_TRIGGERS: TriggerKind[] = ["manual", "automatic"];
 const SCOPE_LABELS: Record<RestartScope, string> = { battlegroup: "Battlegroup", map: "Maps", service: "Services" };
 const TRIGGER_LABELS: Record<TriggerKind, string> = { manual: "Manual", automatic: "Automatic" };
 const MENTION_LABELS: Record<MentionMode, string> = { never: "Never", failures: "On failures", always: "Always" };
-const EVENT_ORDER: WebhookEvent[] = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate"];
+const EVENT_ORDER: WebhookEvent[] = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate", "dailyReport"];
+// One list for all webhooks; as a constant, React skips it when the form changes.
+const TIMEZONES = <datalist id="webhook-timezones">{supportedTimezones().map((timezone) => <option key={timezone} value={timezone} />)}</datalist>;
 // Shown until the server reports its own list.
 const FALLBACK_MAP_CATEGORIES: MapCategoryOption[] = [
   { id: "landsraad", label: "Landsraad" }, { id: "dungeon", label: "Dungeon" }, { id: "story", label: "Story" },
@@ -47,6 +50,7 @@ function newDraft(categories: MapCategoryOption[]): Draft {
     events: ["serverRestart", "gameUpdate", "consoleUpdate"],
     restartScopes: ["battlegroup"], restartTriggers: [...ALL_TRIGGERS], restartFailuresOnly: false,
     mapCategories: categories.map((category) => category.id), mapTriggers: [...ALL_TRIGGERS],
+    dailyReportTime: "09:00", dailyReportTimezone: browserTimezone(),
     discordMentionRoleId: "", discordMentionOn: "never",
     hasUrl: false, urlHint: "", hasSigningSecret: false, lastDelivery: null, signingSecret: "", removeSigningSecret: false
   };
@@ -176,6 +180,8 @@ export function WebhooksSection() {
         restartFailuresOnly: draft.restartFailuresOnly,
         mapCategories: draft.mapCategories,
         mapTriggers: draft.mapTriggers,
+        dailyReportTime: draft.dailyReportTime,
+        dailyReportTimezone: draft.dailyReportTimezone,
         discordMentionRoleId: draft.type === "discord" ? draft.discordMentionRoleId : "",
         discordMentionOn: draft.type === "discord" && draft.discordMentionRoleId ? draft.discordMentionOn : "never",
         ...(draft.url.trim() ? { url: draft.url.trim() } : {}),
@@ -227,6 +233,7 @@ export function WebhooksSection() {
   const triggerOptions = ALL_TRIGGERS.map((id) => ({ id, label: TRIGGER_LABELS[id] }));
 
   return <div className="wh">
+    {TIMEZONES}
     <p className="muted wh-intro">
       Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.
     </p>
@@ -241,6 +248,7 @@ export function WebhooksSection() {
       const status = draft.lastDelivery ? (draft.lastDelivery.ok ? "ok" : "fail") : "none";
       const mapOn = draft.events.includes("mapStarted") || draft.events.includes("mapStopped");
       const restartOn = draft.events.includes("serverRestart");
+      const dailyOn = draft.events.includes("dailyReport");
       const updatesOn = draft.events.includes("gameUpdate") || draft.events.includes("consoleUpdate");
       return <article className={`wh-card${open ? " open" : ""}${draft.enabled ? "" : " paused"}`} key={draft.key} aria-label={`Webhook ${index + 1}`}>
         <header className="wh-card-head">
@@ -336,6 +344,18 @@ export function WebhooksSection() {
                   <Switch label="Game update available" checked={draft.events.includes("gameUpdate")} onChange={() => toggleEvent(draft, "gameUpdate")} />
                   <Switch label="Console update available" checked={draft.events.includes("consoleUpdate")} onChange={() => toggleEvent(draft, "consoleUpdate")} />
                 </div>
+              </EventGroup>
+
+              <EventGroup icon={<ChartNoAxesColumn size={18} />} title="Daily Report" description="One summary a day: map starts, restarts, failures and the most started maps of the last 24 hours." active={dailyOn}>
+                <Switch label="Daily Report" checked={dailyOn} onChange={() => update(draft.key, { events: toggled(draft.events, "dailyReport", EVENT_ORDER), dailyReportTimezone: draft.dailyReportTimezone || browserTimezone() })} />
+                {dailyOn && <div className="wh-report-time">
+                  <label>Time
+                    <input type="time" step="60" required value={draft.dailyReportTime} onChange={(event) => update(draft.key, { dailyReportTime: event.target.value })} />
+                  </label>
+                  <label>Timezone
+                    <input list="webhook-timezones" required value={draft.dailyReportTimezone} placeholder="UTC" onChange={(event) => update(draft.key, { dailyReportTimezone: event.target.value })} />
+                  </label>
+                </div>}
               </EventGroup>
             </div>
           </section>

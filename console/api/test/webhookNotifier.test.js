@@ -178,7 +178,7 @@ test("Discord payloads disable mentions and generic payloads carry structured da
   assert.equal(discord.embeds, undefined, "V2 messages cannot carry embeds");
   assert.equal(discord.content, undefined);
   const text = discordTexts(discord).join("\n");
-  assert.match(text, /-# Dune Docker v1 · <t:\d+:f>/);
+  assert.match(text, /<t:1793491275:R>/, "the time is shown in each reader's own language and zone");
   // Mentions stay text (allowed_mentions above); formatting characters are escaped.
   const formatted = buildPayload("discord", restartEvent(restartRow("q", { target: "Hagga_Basin *test*" })), "x");
   assert.match(discordTexts(formatted).join("\n"), /Hagga\\_Basin \\\*test\\\*/);
@@ -555,7 +555,7 @@ test("the Console update message carries a release link button for Discord", asy
   assert.equal(card.type, 17);
   assert.deepEqual(card.components.at(-1), { type: 1, components: [{ type: 2, style: 5, label: "View release", url: releaseUrl }] });
   const text = discordTexts(discord.body).join("\n");
-  assert.match(text, /## 🚀 Console update available/);
+  assert.match(text, /## Console update available/);
   assert.match(text, /### `v1\.4\.69` ➜ `v1\.4\.70`/);
   assert.doesNotMatch(text, /Installed version/);
   assert.equal(new URL(discord.url).searchParams.get("with_components"), "true");
@@ -564,23 +564,23 @@ test("the Console update message carries a release link button for Discord", asy
   assert.equal(generic.body.fields["New version"], "v1.4.70", "generic JSON keeps its fields");
 });
 
-test("the Discord card uses the accent color, logo and field icons", () => {
-  const payload = buildPayload("discord", restartEvent(restartRow("ok", { source: "Console" })), "Dune Docker v1.4.69");
-  const card = payload.components[0];
-  assert.equal(card.accent_color, 0x2e9d5b);
-  assert.match(payload.avatar_url, /dune-docker-logo\.png$/);
-  const section = card.components[0];
-  assert.equal(section.type, 9);
-  assert.equal(section.accessory.type, 11);
-  assert.equal(section.accessory.media.url, payload.avatar_url);
-  const text = discordTexts(payload).join("\n");
-  assert.match(text, /## 🔄 Server restarted/);
-  assert.match(text, /🧭 \*\*Trigger:\*\* Manual \(Console\)/);
-  assert.match(text, /✅ \*\*Result:\*\* Succeeded/);
+test("Discord restart cards: a banner for the battlegroup, a picture for maps, red for failures", () => {
+  const card = (over) => buildPayload("discord", restartEvent(restartRow("10", { source: "Console", ...over })), "Dune Docker v1.4.69");
+  const battlegroup = card({});
+  assert.equal(battlegroup.components[0].accent_color, 0x2e9d5b);
+  assert.match(battlegroup.avatar_url, /dune-docker-logo\.png$/);
+  assert.equal(battlegroup.components[0].components[0].type, 12);
+  assert.match(discordTexts(battlegroup).join("\n"), /## Battlegroup restarted\n✅ \*\*Scheduled restart\*\* · 1m 15s\n-# Manual \(Console\) · <t:/);
 
-  const failed = buildPayload("discord", restartEvent(restartRow("bad", { result: "Failed" })), "x");
+  const map = card({ scope: "map", target: "Hagga Basin", map: "Survival_1" }).components[0].components[0];
+  assert.equal(map.type, 9);
+  assert.match(map.accessory.media.url, /maps\/hagga-basin\.webp$/);
+  const service = card({ scope: "service", target: "Director" }).components[0].components[0];
+  assert.match(service.accessory.media.url, /dune-docker-logo\.png$/, "the logo when there is no picture");
+
+  const failed = card({ result: "Failed" });
   assert.equal(failed.components[0].accent_color, 0xd64545);
-  assert.match(discordTexts(failed).join("\n"), /## ⚠️ Server restart failed[\s\S]*❌ \*\*Result:\*\* Failed/);
+  assert.match(discordTexts(failed).join("\n"), /## Battlegroup restart failed\n⚠️/);
 });
 
 // ---- Third review round (PR #310) ----

@@ -1,7 +1,7 @@
 // Reader for runtime/generated/map-instance-history.jsonl, which
 // runtime/scripts/map-instance-history.sh writes whenever spawn-server.sh or
 // despawn-server.sh starts or stops a dynamic map instance.
-import { readJournalRowsSince } from "./jsonlJournal.js";
+import { readJournalRows, readJournalRowsSince } from "./jsonlJournal.js";
 
 export const MAP_INSTANCE_ACTIONS = ["started", "stopped", "start-failed"];
 
@@ -21,6 +21,10 @@ export function normalizeMapInstanceRow(row = {}) {
     source: safe(row.source, 80) || "Runtime",
     reason: safe(row.reason, 160)
   };
+}
+
+export function readMapInstanceRows(file) {
+  return readJournalRows(file, normalizeMapInstanceRow);
 }
 
 export function readMapInstanceRowsSince(file, cursor = {}, { maxRows = 20 } = {}) {

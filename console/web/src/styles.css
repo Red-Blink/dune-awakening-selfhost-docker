@@ -9484,6 +9484,9 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .wh-event-icon { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--panel); color: var(--muted-warm); }
 .wh-event-group.active .wh-event-icon { color: var(--accent-strong); background: rgba(198, 139, 74, .14); }
 .wh-event-group-body { display: grid; gap: 12px; }
+.wh-report-time { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.wh-report-time label { font-size: 13px; }
+.wh-report-time input { width: 100%; min-width: 0; }
 .wh-switch-row { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .wh-switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; width: fit-content; }
 .wh-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }

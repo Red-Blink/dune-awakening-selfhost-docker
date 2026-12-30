@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { adminApi, type ScheduledMapMessage, type ScheduledMapMessageDraft } from "../../api/admin";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
+import { browserTimezone, supportedTimezones } from "../../lib/timezones";
 
 type MapOption = { key: string; label: string; chatRegion: string; dimension: number };
 type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>;
@@ -211,16 +212,6 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
 function emptyDraft(options: MapOption[]): ScheduledMapMessageDraft {
   const target = options[0];
   return { name: "", enabled: true, mapName: target?.chatRegion || "HaggaBasin", dimension: target?.dimension || 0, message: "", frequency: "daily", daysOfWeek: [1, 2, 3, 4, 5], time: "09:00", timezone: browserTimezone() };
-}
-
-function browserTimezone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
-function supportedTimezones() {
-  const supportedValuesOf = (Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }).supportedValuesOf;
-  const values = supportedValuesOf ? supportedValuesOf("timeZone") : [];
-  return [...new Set(["UTC", browserTimezone(), ...values])];
 }
 
 function mapKey(mapName: string, dimension: number) {

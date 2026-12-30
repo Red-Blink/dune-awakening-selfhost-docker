@@ -144,7 +144,7 @@ Two overlapping doc sets — start with whichever matches your role:
 
 ## Webhook Notifications
 
-- [webhooks/README.md](integrations/webhooks/README.md) — Current, **operator-facing**. Discord or generic HTTPS webhooks for server restarts (manual and automatic), map starts and stops, and available game and Console updates: setup, message format, security, API. German: [README_de.md](integrations/webhooks/README_de.md).
+- [webhooks/README.md](integrations/webhooks/README.md) — Current, **operator-facing**. Discord or generic HTTPS webhooks for server restarts (manual and automatic), map starts and stops, available game and Console updates, and a daily report: setup, message format, security, API. German: [README_de.md](integrations/webhooks/README_de.md).
 
 ## Security
 

@@ -11,6 +11,13 @@
 //                     is started, fails to start, or is stopped.
 //   gameUpdate     -- the Steam update check reports a new build.
 //   consoleUpdate  -- the stack self-update check reports a new release.
+//   dailyReport    -- once a day at a time set per webhook.
+//
+// Generic webhooks get one message per event. Discord webhooks get cards
+// (discordCards.js), and some messages are edited instead of repeated: maps
+// that start together share one message that also shows their stops
+// (webhookDigest.js), and a battlegroup restart is one message from its first
+// phase to its result (restartProgress.js).
 //
 // Each webhook filters further: restart scope, manual vs. automatic trigger,
 // failures only, map types; Discord webhooks can mention a role.
@@ -23,16 +30,22 @@ import { BlockList, isIP } from "node:net";
 import { lookup } from "node:dns";
 import { request as httpsRequest } from "node:https";
 import { resolve } from "node:path";
+import { readRawBody } from "../httpSafety.js";
 import { redact } from "../redact.js";
 import { clampInt, writeJsonAtomic } from "../jsonStore.js";
-import { readRestartRowsSince } from "./restartHistory.js";
+import { formatDuration, readRestartRowsSince, restartTrigger } from "./restartHistory.js";
+import { readRestartProgress } from "./restartProgress.js";
 import { readMapInstanceRowsSince } from "./mapInstanceHistory.js";
+import { dailyReportEvent } from "./dailyReport.js";
+import { localDateParts, nextScheduledRun, validateTime, validateTimezone } from "./localSchedule.js";
+import { discordMessage, eventCard, mapsCard, restartProgressCard } from "./discordCards.js";
+import { planDigest, storeDigest } from "./webhookDigest.js";
 import { MAP_CATEGORIES, MAP_CATEGORY_LABELS, friendlyMapName, mapCategory } from "./mapCatalog.js";
 
 const SETTINGS_PATH = "runtime/generated/webhook-settings.json";
 const STATE_PATH = "runtime/generated/webhook-state.json";
 
-const WEBHOOK_EVENTS = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate"];
+const WEBHOOK_EVENTS = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate", "dailyReport"];
 // What a webhook gets when no event list was ever saved. Map instances start
 // and stop often, so they are opt-in.
 const DEFAULT_EVENTS = ["serverRestart", "gameUpdate", "consoleUpdate"];
@@ -42,6 +55,7 @@ const MENTION_MODES = ["never", "failures", "always"];
 const UPDATE_EVENTS = ["gameUpdate", "consoleUpdate"];
 const WEBHOOK_TYPES = ["discord", "generic"];
 const MAX_WEBHOOKS = 5;
+const DAILY_REPORT_TIME_DEFAULT = "09:00";
 const UPDATE_CHECK_MINUTES_DEFAULT = 60;
 // The game update check result is cached for 30 minutes (config
 // updateCheckCacheMs); a shorter interval would only re-read that cache.
@@ -59,11 +73,13 @@ const MAX_QUEUED_RESTARTS = 20;
 const RESTART_RETRY_MS = 60_000;
 const DELIVERY_TIMEOUT_MS = 10_000;
 const MAX_RETRY_AFTER_MS = 30_000;
-const COLORS = { ok: 0x2e9d5b, fail: 0xd64545, update: 0xe0a526, info: 0x4f7fd9, mapUp: 0x3aa6a0, mapDown: 0x8a8f98 };
-// Discord fetches this for the webhook avatar and the card thumbnail. It is the
-// Console's own logo (console/web/public), served from the public repository.
-const DISCORD_LOGO_URL = "https://raw.githubusercontent.com/Red-Blink/dune-awakening-selfhost-docker/main/console/web/public/dune-docker-logo.png";
-const IS_COMPONENTS_V2 = 1 << 15;
+const MAX_RESPONSE_BYTES = 256 * 1024;
+// A daily report that could not be sent on time (Console down, webhook
+// unreachable) is still sent within this time, then skipped until tomorrow.
+const DAILY_REPORT_GRACE_MS = 60 * 60_000;
+// A restart that left no journal entry: how long its message keeps waiting
+// once the restart is no longer running.
+const LOST_RESTART_MS = 10 * 60_000;
 
 function badRequest(message) {
   return Object.assign(new Error(message), { statusCode: 400 });
@@ -148,6 +164,11 @@ function subset(value, allowed, fallback) {
   return Array.isArray(value) ? allowed.filter((entry) => value.includes(entry)) : [...fallback];
 }
 
+// A stored value that is no longer valid falls back instead of failing.
+function validOr(validate, value, fallback) {
+  try { return validate(value); } catch { return fallback; }
+}
+
 function normalizeWebhook(raw) {
   if (!raw || typeof raw !== "object") return null;
   const type = WEBHOOK_TYPES.includes(raw.type) ? raw.type : "discord";
@@ -166,6 +187,8 @@ function normalizeWebhook(raw) {
     restartFailuresOnly: raw.restartFailuresOnly === true,
     mapCategories: subset(raw.mapCategories, MAP_CATEGORIES, MAP_CATEGORIES),
     mapTriggers: subset(raw.mapTriggers, TRIGGER_KINDS, TRIGGER_KINDS),
+    dailyReportTime: validOr(validateTime, raw.dailyReportTime, DAILY_REPORT_TIME_DEFAULT),
+    dailyReportTimezone: validOr(validateTimezone, raw.dailyReportTimezone, ""),
     discordMentionRoleId: type === "discord" ? roleId : "",
     discordMentionOn: type === "discord" && roleId && MENTION_MODES.includes(raw.discordMentionOn) ? raw.discordMentionOn : "never",
     signingSecret: typeof raw.signingSecret === "string" ? raw.signingSecret : ""
@@ -223,6 +246,11 @@ function validateSettings(payload, current) {
     if (raw.discordMentionOn !== undefined && !MENTION_MODES.includes(raw.discordMentionOn)) {
       throw badRequest(`discordMentionOn must be one of: ${MENTION_MODES.join(", ")}.`);
     }
+    for (const [key, validate] of [["dailyReportTime", validateTime], ["dailyReportTimezone", validateTimezone]]) {
+      // An empty timezone means none was chosen yet (UTC).
+      if (raw[key] === undefined || (key === "dailyReportTimezone" && raw[key] === "")) continue;
+      try { validate(raw[key]); } catch (error) { throw badRequest(`Daily report: ${error.message}`); }
+    }
     if (raw.discordMentionRoleId !== undefined && raw.discordMentionRoleId !== "" && !/^\d{5,25}$/.test(String(raw.discordMentionRoleId))) {
       throw badRequest("Discord role ID must be the numeric ID of the role (Server Settings → Roles → Copy Role ID).");
     }
@@ -253,34 +281,18 @@ function validateSettings(payload, current) {
 
 // ---- Event messages ----
 
-const RESTART_TRIGGERS = {
-  Console: "Manual (Console)",
-  Scheduled: "Automatic (scheduled restart)",
-  Automatic: "Automatic (recovery)",
-  "Game Update": "Game update",
-  Runtime: "Runtime (CLI or script)"
-};
-
-function formatDuration(seconds) {
-  const total = Math.max(0, Math.round(Number(seconds) || 0));
-  const minutes = Math.floor(total / 60);
-  return minutes ? `${minutes}m ${total % 60}s` : `${total}s`;
-}
-
 export function restartEvent(row) {
   const ok = row.result === "Succeeded";
   return {
     type: "serverRestart",
     title: ok ? "Server restarted" : "Server restart failed",
-    icon: ok ? "🔄" : "⚠️",
     message: `${row.target}: ${row.reason}`,
-    color: ok ? COLORS.ok : COLORS.fail,
     failed: !ok,
     fields: [
-      { name: "Trigger", value: RESTART_TRIGGERS[row.source] || row.source || "Unknown", icon: "🧭" },
-      { name: "Scope", value: row.scope === "battlegroup" ? "Battlegroup" : row.scope === "map" ? "Map" : "Service", icon: "🗺️" },
-      { name: "Result", value: row.result, icon: ok ? "✅" : "❌" },
-      { name: "Duration", value: formatDuration(row.durationSeconds), icon: "⏱️" }
+      { name: "Trigger", value: restartTrigger(row.source) },
+      { name: "Scope", value: row.scope === "battlegroup" ? "Battlegroup" : row.scope === "map" ? "Map" : "Service" },
+      { name: "Result", value: row.result },
+      { name: "Duration", value: formatDuration(row.durationSeconds) }
     ],
     timestamp: row.finishedAt || new Date().toISOString(),
     id: `serverRestart:${row.id}`,
@@ -312,14 +324,12 @@ export function mapInstanceEvent(row) {
   return {
     type: row.action === "stopped" ? "mapStopped" : "mapStarted",
     title: failed ? "Map failed to start" : started ? "Map started" : "Map stopped",
-    icon: failed ? "⚠️" : started ? "🟢" : "⚪",
     message: row.partitionId ? `${instance} (partition ${row.partitionId})` : instance,
-    color: failed ? COLORS.fail : started ? COLORS.mapUp : COLORS.mapDown,
     failed,
     fields: [
-      { name: "Map type", value: MAP_CATEGORY_LABELS[mapCategory(row.map)], icon: "🗺️" },
-      { name: "Trigger", value: MAP_TRIGGERS[row.source] || row.source || "Unknown", icon: "🧭" },
-      ...(row.reason ? [{ name: "Reason", value: row.reason, icon: failed ? "❌" : "ℹ️" }] : [])
+      { name: "Map type", value: MAP_CATEGORY_LABELS[mapCategory(row.map)] },
+      { name: "Trigger", value: MAP_TRIGGERS[row.source] || row.source || "Unknown" },
+      ...(row.reason ? [{ name: "Reason", value: row.reason }] : [])
     ],
     timestamp: row.at || new Date().toISOString(),
     id: `${row.action === "stopped" ? "mapStopped" : "mapStarted"}:${row.id}`,
@@ -350,21 +360,11 @@ export function parseConsoleUpdate(stdout) {
   };
 }
 
-// "`v1.4.69` ➜ `v1.4.70`": backticks are stripped from the values so they
-// cannot break out of the code span.
-function versionChange(installed, latest) {
-  const code = (value) => `\`${String(value || "Unknown").replace(/`/g, "").slice(0, 60)}\``;
-  return `${code(installed)} ➜ ${code(latest)}`;
-}
-
 function gameUpdateEvent({ installed, latest }) {
   return {
     type: "gameUpdate",
     title: "Game update available",
-    icon: "🎮",
     message: "A new Dune: Awakening server build is available on Steam.",
-    highlight: versionChange(installed, latest),
-    color: COLORS.update,
     fields: [
       { name: "Installed build", value: installed || "Unknown" },
       { name: "New build", value: latest || "Unknown" }
@@ -380,12 +380,7 @@ function consoleUpdateEvent({ installed, latest, repository }) {
   return {
     type: "consoleUpdate",
     title: "Console update available",
-    icon: "🚀",
     message: "A new Dune Docker release is available.",
-    highlight: versionChange(installed, latest),
-    color: COLORS.update,
-    url: releaseUrl,
-    links: releaseUrl ? [{ label: "View release", url: releaseUrl }] : [],
     fields: [
       { name: "Installed version", value: installed || "Unknown" },
       { name: "New version", value: latest || "Unknown" }
@@ -400,60 +395,11 @@ function testEvent() {
   return {
     type: "test",
     title: "Webhook test",
-    icon: "🔔",
     message: "Dune Docker can reach this webhook.",
-    color: COLORS.info,
     fields: [],
     timestamp: new Date().toISOString(),
     id: `test:${randomUUID()}`,
     data: {}
-  };
-}
-
-// Values from the journal (map names, reasons) are shown as text, never as
-// Discord formatting.
-function escapeMarkdown(value) {
-  return String(value ?? "").replace(/[\\*_`~|>[\]<]/g, "\\$&");
-}
-
-// A Discord "Components V2" card: a container with the event's accent color,
-// a section with the heading, text and the logo as thumbnail, the details,
-// and a small footer with a Discord timestamp (shown in each reader's own
-// time zone). Plain (not application-owned) webhooks may send these
-// non-interactive components and link buttons, but only with
-// ?with_components=true (see discordUrl). IS_COMPONENTS_V2 replaces
-// content/embeds entirely, so everything is a component.
-function discordPayload(event, footer, mentionRoleId = "") {
-  const header = [
-    { type: 10, content: `## ${event.icon ? `${event.icon} ` : ""}${escapeMarkdown(event.title)}`.slice(0, 300) },
-    { type: 10, content: escapeMarkdown(event.message).slice(0, 1500) }
-  ];
-  if (event.highlight) header.push({ type: 10, content: `### ${event.highlight}` });
-  const card = [{ type: 9, components: header, accessory: { type: 11, media: { url: DISCORD_LOGO_URL }, description: "Dune Docker" } }];
-  // A role mention lives in its own line above the card; only that role may
-  // be pinged (allowed_mentions below), never @everyone from journal text.
-  const mention = mentionRoleId ? [{ type: 10, content: `<@&${mentionRoleId}>` }] : [];
-  // Update messages show the version change as their highlight; listing the
-  // same two versions again as fields would only repeat it.
-  if (event.fields.length && !event.highlight) {
-    card.push({ type: 14, divider: true, spacing: 1 });
-    card.push({ type: 10, content: event.fields.map((field) => `${field.icon || "▸"} **${escapeMarkdown(field.name)}:** ${escapeMarkdown(field.value) || "-"}`).join("\n").slice(0, 1500) });
-  }
-  const seconds = Math.floor(Date.parse(event.timestamp) / 1000);
-  card.push({ type: 14, divider: false, spacing: 1 });
-  card.push({ type: 10, content: `-# ${escapeMarkdown(footer).slice(0, 200)}${Number.isFinite(seconds) ? ` · <t:${seconds}:f>` : ""}` });
-  const links = (event.links || []).filter((link) => /^https:\/\//.test(link.url)).slice(0, 5);
-  if (links.length) {
-    card.push({ type: 1, components: links.map((link) => ({ type: 2, style: 5, label: link.label.slice(0, 80), url: link.url })) });
-  }
-  return {
-    username: "Dune Docker",
-    avatar_url: DISCORD_LOGO_URL,
-    flags: IS_COMPONENTS_V2,
-    // Mentions are disabled except the configured role: a map name or reason
-    // must never ping @everyone.
-    allowed_mentions: mentionRoleId ? { parse: [], roles: [mentionRoleId] } : { parse: [] },
-    components: [...mention, { type: 17, accent_color: event.color, components: card }]
   };
 }
 
@@ -462,7 +408,7 @@ function discordPayload(event, footer, mentionRoleId = "") {
 // delivery attempt and is covered by the signature, so a receiver can reject
 // old (replayed) messages; `id` is stable across retries for deduplication.
 export function buildPayload(type, event, footer, sentAt = new Date().toISOString(), { mentionRoleId = "" } = {}) {
-  if (type === "discord") return discordPayload(event, footer, mentionRoleId);
+  if (type === "discord") return discordMessage(eventCard(event, footer), mentionRoleId);
   return {
     source: "dune-docker",
     id: event.id,
@@ -485,9 +431,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // message (an invalid component, a forum channel without thread_id), so a lost
 // message would be reported as delivered. A thread_id in the saved URL is
 // kept.
-export function discordUrl(url, payload) {
+// With a messageId the URL edits that message; Discord confirms edits anyway.
+export function discordUrl(url, payload, messageId = "") {
   const target = new URL(url);
-  target.searchParams.set("wait", "true");
+  if (messageId) target.pathname = `${target.pathname.replace(/\/$/, "")}/messages/${messageId}`;
+  else target.searchParams.set("wait", "true");
   if (payload.components) target.searchParams.set("with_components", "true");
   return target.toString();
 }
@@ -517,15 +465,28 @@ export function publicWebhookLookup(host, options, callback, resolveHost = looku
   });
 }
 
-function postWebhook(url, { headers, body, signal }) {
+function requestWebhook(url, { method, headers, body, signal }) {
   return new Promise((resolveResponse, reject) => {
-    const request = httpsRequest(url, { method: "POST", headers, signal, agent: false, lookup: publicWebhookLookup }, response => {
-      resolveResponse({ status: response.statusCode, headers: { get: name => response.headers[name] } });
-      response.destroy();
+    const request = httpsRequest(url, { method, headers, signal, agent: false, lookup: publicWebhookLookup }, response => {
+      resolveResponse({
+        status: response.statusCode,
+        headers: { get: name => response.headers[name] },
+        text: async () => (await readRawBody(response, MAX_RESPONSE_BYTES)).toString("utf8"),
+        body: { cancel: async () => { response.destroy(); } }
+      });
     });
     request.on("error", reject);
     request.end(body);
   });
+}
+
+// Discord answers with the saved message. Without a readable id the message is
+// still delivered; it just cannot be edited later.
+async function savedMessageId(response) {
+  try {
+    const { id } = JSON.parse(await response.text());
+    return /^\d{5,25}$/.test(id) ? id : "";
+  } catch { return ""; }
 }
 
 // The Discord role to ping for this message, if the webhook asks for one.
@@ -537,13 +498,18 @@ export function mentionFor(hook, event) {
   return event.failed ? hook.discordMentionRoleId : "";
 }
 
-export async function deliverWebhook(hook, event, { fetchImpl = postWebhook, footer = "Dune Docker", wait = sleep } = {}) {
-  const payload = buildPayload(hook.type, event, footer, undefined, { mentionRoleId: mentionFor(hook, event) });
-  const body = JSON.stringify(payload);
+export function deliverWebhook(hook, event, { footer = "Dune Docker", ...options } = {}) {
+  return deliverPayload(hook, buildPayload(hook.type, event, footer, undefined, { mentionRoleId: mentionFor(hook, event) }), options);
+}
+
+// Sends a message, or edits the Discord message `messageId`.
+async function deliverPayload(hook, payload, { fetchImpl = requestWebhook, wait = sleep, messageId = "" } = {}) {
+  const { username, avatar_url, ...edit } = payload;
+  const body = JSON.stringify(messageId ? edit : payload);
   let url;
   try {
     const target = validateWebhookUrl(hook.url, hook.type);
-    url = hook.type === "discord" ? discordUrl(target, payload) : target;
+    url = hook.type === "discord" ? discordUrl(target, payload, messageId) : target;
   } catch (error) {
     return { ok: false, status: 400, error: error.message };
   }
@@ -553,7 +519,7 @@ export async function deliverWebhook(hook, event, { fetchImpl = postWebhook, foo
     let response;
     try {
       response = await fetchImpl(url, {
-        method: "POST",
+        method: messageId ? "PATCH" : "POST",
         headers,
         body,
         redirect: "manual",
@@ -562,8 +528,9 @@ export async function deliverWebhook(hook, event, { fetchImpl = postWebhook, foo
     } catch (error) {
       return { ok: false, status: 0, error: redact(error?.name === "TimeoutError" ? "Request timed out." : error?.message || "Request failed.") };
     }
-    // Only the status is used; release the body so the connection returns
-    // to the pool instead of waiting for garbage collection.
+    const ok = response.status >= 200 && response.status < 300;
+    const savedId = ok && hook.type === "discord" && !messageId ? await savedMessageId(response) : "";
+    // Nothing else of the body is used; release the connection.
     try { await response.body?.cancel(); } catch {}
     if (response.status === 429 && attempt === 0) {
       // A missing header is null, and Number(null) would be 0 (retry at once).
@@ -572,7 +539,7 @@ export async function deliverWebhook(hook, event, { fetchImpl = postWebhook, foo
       const waitMs = Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter * 1000 : 2000;
       if (waitMs <= MAX_RETRY_AFTER_MS) { await wait(waitMs); continue; }
     }
-    if (response.status >= 200 && response.status < 300) return { ok: true, status: response.status, error: "" };
+    if (ok) return { ok: true, status: response.status, error: "", messageId: savedId || messageId };
     return { ok: false, status: response.status, error: `Webhook answered with HTTP ${response.status}.` };
   }
   return { ok: false, status: 429, error: "Webhook is rate limited." };
@@ -597,7 +564,7 @@ export function createWebhookNotifier(options) {
   const stateFile = resolve(options.repoRoot || "", STATE_PATH);
   const restartHistoryFile = options.restartHistoryFile;
   const mapInstanceHistoryFile = options.mapInstanceHistoryFile || resolve(options.repoRoot || "", "runtime/generated/map-instance-history.jsonl");
-  const fetchImpl = options.fetchImpl || postWebhook;
+  const fetchImpl = options.fetchImpl || requestWebhook;
   const now = options.now || Date.now;
   const footer = options.version ? `Dune Docker ${options.version}` : "Dune Docker";
   const updateKinds = {
@@ -616,6 +583,8 @@ export function createWebhookNotifier(options) {
   let stateMtime;
   let nextUpdateCheckAt = now() + (options.firstUpdateCheckDelayMs ?? FIRST_UPDATE_CHECK_DELAY_MS);
   let journalPassRunning = false;
+  let dailyReportRunning = false;
+  let dailyReport = null;
   let mapJournalReadFailed = false;
   let updatePass = null;
 
@@ -651,10 +620,19 @@ export function createWebhookNotifier(options) {
   }
 
   async function send(hook, event) {
-    const result = await deliverWebhook(hook, event, { fetchImpl, footer });
-    deliveries[hook.id] = { at: new Date(now()).toISOString(), event: event.type, ...result };
-    if (!result.ok) console.warn(`Webhook "${hook.name}" (${event.type}) failed: ${result.error}`);
-    return result;
+    return delivered(hook, event.type, await deliverWebhook(hook, event, { fetchImpl, footer }));
+  }
+
+  // Sends a Discord card, or edits the message `messageId`.
+  async function sendCard(hook, type, card, messageId = "") {
+    const payload = discordMessage(card, mentionFor(hook, { type }));
+    return delivered(hook, type, await deliverPayload(hook, payload, { fetchImpl, messageId }));
+  }
+
+  function delivered(hook, type, { messageId, ...result }) {
+    deliveries[hook.id] = { at: new Date(now()).toISOString(), event: type, ...result };
+    if (!result.ok) console.warn(`Webhook "${hook.name}" (${type}) failed: ${result.error}`);
+    return { ...result, messageId };
   }
 
   // Deliveries can take a while (a slow endpoint, a 429 wait, a minutes-long
@@ -717,9 +695,12 @@ export function createWebhookNotifier(options) {
     const queues = state.journalQueue || {};
     const next = {};
     for (const hook of settings.webhooks) {
-      if (!isActive(hook)) continue; // queues of removed or disabled hooks are dropped
+      if (!isActive(hook)) { // queues of removed or disabled hooks are dropped
+        delete state.restartMessages?.[hook.id];
+        continue;
+      }
       const queued = queues[hook.id] || { items: [], retryAt: 0 };
-      const pending = [...queued.items, ...items.filter((item) => wants(hook, item))].slice(-MAX_QUEUED_RESTARTS);
+      const pending = [...queued.items, ...items.filter((item) => wants(hook, item) || finishesRestartMessage(hook, item))].slice(-MAX_QUEUED_RESTARTS);
       if (pending.length) next[hook.id] = { items: pending, retryAt: queued.retryAt || 0 };
     }
     state.journalQueue = next;
@@ -742,12 +723,13 @@ export function createWebhookNotifier(options) {
       const item = queue.items[0];
       // Filters changed since it was queued (event switched off, map type
       // deselected ...): the message is no longer wanted.
-      if (!wants(hook, item)) {
+      if (!wants(hook, item) && !finishesRestartMessage(hook, item)) {
         queue.items.shift();
         persistState();
         continue;
       }
-      const result = await send(hook, eventFor(item));
+      const message = messageFor(hook, queue.items);
+      const result = await message.send();
       const live = state.journalQueue?.[id];
       // Settings changed while sending (new URL/type dropped the queue, or
       // the hook was disabled): the next loop pass sorts that out.
@@ -760,10 +742,104 @@ export function createWebhookNotifier(options) {
       // Delivered, or a permanent error (e.g. 404 for a deleted Discord
       // webhook): either way the message is done and must not block the
       // ones behind it. send() has logged the warning.
-      live.items.shift();
+      live.items.splice(0, message.settled(result));
       live.retryAt = 0;
       persistState();
     }
+  }
+
+  // How the first item of a queue is sent. settled() records the outcome of a
+  // final answer and returns how many items are done with it; 0 means the
+  // message to edit is gone and the item is sent again as a new message.
+  function messageFor(hook, items) {
+    const [item] = items;
+    const single = { send: () => send(hook, eventFor(item)), settled: () => 1 };
+    if (hook.type !== "discord") return single;
+
+    if (item.event === "serverRestart") {
+      if (!finishesRestartMessage(hook, item)) return single;
+      const restart = state.restartMessages[hook.id];
+      return {
+        send: () => sendCard(hook, item.event, restartProgressCard({ ...restart, ...item.row, updatedAt: item.row.finishedAt }), restart.messageId),
+        settled(result) {
+          delete state.restartMessages[hook.id];
+          // Discord does not notify about edits, so a failure is also sent as a message.
+          return result.ok && item.row.result === "Succeeded" ? 1 : 0;
+        }
+      };
+    }
+
+    if (!isDigestItem(item)) return single;
+    // A battlegroup restart removes all maps without journaling their stops,
+    // so later maps never go into a message from before it.
+    const beforeRestart = (at) => Date.parse(at) < (state.mapsClearedAt || 0);
+    const early = beforeRestart(item.row.at);
+    const digests = (state.mapMessages?.[hook.id] || []).filter((digest) => early || !beforeRestart(digest.updatedAt));
+    const other = items.findIndex((entry) => !isDigestItem(entry) || !wants(hook, entry) || beforeRestart(entry.row.at) !== early);
+    const rows = (other < 0 ? items : items.slice(0, other)).map((entry) => entry.row);
+    const { digest, count } = planDigest(digests, rows, now());
+    return {
+      send: () => sendCard(hook, item.event, mapsCard(digest.maps, digest.updatedAt), digest.messageId),
+      settled(result) {
+        state.mapMessages ||= {};
+        if (result.ok && result.messageId) state.mapMessages[hook.id] = storeDigest(digests, { ...digest, messageId: result.messageId }, now());
+        else if (digest.messageId) state.mapMessages[hook.id] = digests.filter((entry) => entry.id !== digest.id);
+        return result.ok || !digest.messageId ? count : 0;
+      }
+    };
+  }
+
+  // The result of the restart whose progress message this webhook got. It is
+  // written there even if the filters have changed since.
+  function finishesRestartMessage(hook, item) {
+    const restart = state.restartMessages?.[hook.id];
+    return Boolean(restart?.messageId) && item.event === "serverRestart" && item.row.scope === "battlegroup" && item.row.startedAt === restart.startedAt;
+  }
+
+  function isDigestItem(item) {
+    return item.event === "mapStopped" || (item.event === "mapStarted" && item.row.action === "started");
+  }
+
+  // ---- Running battlegroup restart ----
+  //
+  // state.restartMessages[id] is the Discord message of the restart that is
+  // running ({ startedAt, messageId, phase, reason, missingSince }). Its result
+  // arrives through the journal queue (messageFor).
+  async function updateRestartMessage(hook, progress) {
+    const current = state.restartMessages?.[hook.id];
+    if (current && progress?.startedAt !== current.startedAt) {
+      // The restart ended. Its result normally arrives through the queue; give
+      // it at least one more tick, because it may have been journaled just now.
+      if (state.journalQueue?.[hook.id]?.items.some((item) => finishesRestartMessage(hook, item))) return;
+      current.missingSince ||= now();
+      if (now() === current.missingSince || (!progress && now() - current.missingSince < LOST_RESTART_MS)) return;
+      if (!await editRestartMessage(hook, current, { result: "Unknown" })) return;
+      delete state.restartMessages[hook.id];
+    } else if (current) {
+      if (progress.phase === current.phase) return;
+      const next = { ...current, phase: progress.phase };
+      if (await editRestartMessage(hook, current, next)) state.restartMessages[hook.id] = next;
+      return;
+    }
+    if (progress) await announceRestart(hook, progress);
+  }
+
+  async function announceRestart(hook, progress) {
+    // As if it had already succeeded: "Only failed restarts" wants no progress.
+    if (!wants(hook, { event: "serverRestart", row: { scope: "battlegroup", source: progress.source, result: "Succeeded" } })) return;
+    const result = await sendCard(hook, "serverRestart", restartProgressCard({ ...progress, updatedAt: new Date(now()).toISOString() }));
+    if (isRetryable(result) || !sameDestination(activeHook(hook.id), hook)) return;
+    // Also remembered without a messageId (refused, or an unreadable answer),
+    // so the restart is not announced again on the next tick.
+    state.restartMessages = { ...state.restartMessages, [hook.id]: { ...progress, messageId: result.messageId || "" } };
+  }
+
+  // Whether `current` is settled with this edit; false to try again later.
+  async function editRestartMessage(hook, current, changes) {
+    if (!current.messageId) return true;
+    const card = restartProgressCard({ ...current, ...changes, updatedAt: new Date(now()).toISOString() });
+    const result = await sendCard(hook, "serverRestart", card, current.messageId);
+    return state.restartMessages?.[hook.id] === current && !isRetryable(result);
   }
 
   async function journalPass() {
@@ -787,11 +863,20 @@ export function createWebhookNotifier(options) {
         ...restarts.rows.map((row) => ({ event: "serverRestart", row, at: row.finishedAt })),
         ...maps.rows.map((row) => ({ event: row.action === "stopped" ? "mapStopped" : "mapStarted", row, at: row.at }))
       ].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+      // Read after the journal: a restart that has just ended has its result there.
+      const progress = readRestartProgress(restartHistoryFile, now());
+      state.mapsClearedAt = Math.max(state.mapsClearedAt || 0, ...[progress, ...restarts.rows.filter((row) => row.scope === "battlegroup")]
+        .map((restart) => Date.parse(restart?.startedAt) || 0));
       enqueue(items);
       state.restart = restarts.cursor;
       state.mapInstances = maps.cursor;
       persistState();
-      await Promise.all(Object.keys(state.journalQueue).map((id) => drainQueue(id)));
+      await Promise.all(settings.webhooks.filter(isActive).map(async ({ id }) => {
+        await drainQueue(id);
+        const hook = activeHook(id);
+        if (hook?.type === "discord") await updateRestartMessage(hook, progress);
+      }));
+      persistState();
     } finally {
       journalPassRunning = false;
     }
@@ -848,9 +933,60 @@ export function createWebhookNotifier(options) {
     return updatePass;
   }
 
+  // ---- Daily report ----
+  //
+  // state.dailyReports[id] = { time, timezone, nextAt, retryAt }. A webhook that
+  // subscribes, or changes its time, starts with the next occurrence.
+  // Webhooks with the same time, and retries, share one report.
+  function dailyReportAt(until) {
+    if (dailyReport?.data.to !== new Date(until).toISOString()) dailyReport = dailyReportEvent({ restartHistoryFile, mapInstanceHistoryFile, until });
+    return dailyReport;
+  }
+
+  async function sendDailyReport(hook) {
+    const time = hook.dailyReportTime;
+    const timezone = hook.dailyReportTimezone || "UTC";
+    const next = (excludedDate) => ({ time, timezone, retryAt: 0, nextAt: Date.parse(nextScheduledRun({ time, timezone }, new Date(now()), excludedDate)) });
+    const plan = state.dailyReports?.[hook.id];
+    if (!plan || plan.time !== time || plan.timezone !== timezone) {
+      state.dailyReports = { ...state.dailyReports, [hook.id]: next() };
+      return;
+    }
+    if (now() < plan.nextAt || now() < plan.retryAt) return;
+    if (now() - plan.nextAt <= DAILY_REPORT_GRACE_MS) {
+      let result;
+      try {
+        result = await send(hook, dailyReportAt(plan.nextAt));
+      } catch (error) {
+        console.warn(`Daily report could not be created: ${redact(error?.message || "Unexpected error.")}`);
+      }
+      if (state.dailyReports?.[hook.id] !== plan) return;
+      if (!result || isRetryable(result)) {
+        plan.retryAt = now() + RESTART_RETRY_MS;
+        return;
+      }
+    }
+    // The date is excluded because a time can occur twice when clocks go back.
+    state.dailyReports[hook.id] = next(localDateParts(new Date(plan.nextAt), timezone).date);
+  }
+
+  async function dailyReportPass() {
+    if (dailyReportRunning) return;
+    dailyReportRunning = true;
+    try {
+      const hooks = settings.webhooks.map((hook) => currentHook(hook.id, "dailyReport")).filter(Boolean);
+      await Promise.all(hooks.map(sendDailyReport));
+      const subscribed = new Set(hooks.map((hook) => hook.id));
+      state.dailyReports = Object.fromEntries(Object.entries(state.dailyReports || {}).filter(([id]) => subscribed.has(id)));
+      persistState();
+    } finally {
+      dailyReportRunning = false;
+    }
+  }
+
   async function tick() {
     reloadChangedFiles();
-    await Promise.all([journalPass(), startUpdatePass()]);
+    await Promise.all([journalPass(), startUpdatePass(), dailyReportPass()]);
   }
 
   function view() {
@@ -863,16 +999,15 @@ export function createWebhookNotifier(options) {
     writeJsonAtomic(settingsFile, next, 0o600);
     // A webhook pointed at a new URL or type is a new destination: forget
     // which updates it was told about, so a pending update reaches it, and
-    // drop its queued restart messages, which were meant for the old one.
-    const previous = new Map(settings.webhooks.map((hook) => [hook.id, hook]));
+    // drop its queued messages and the ones it would edit, which belong to
+    // the old one. The same goes for a removed webhook.
+    const saved = new Map(next.webhooks.map((hook) => [hook.id, hook]));
     let newDestination = false;
-    for (const hook of next.webhooks) {
-      const before = previous.get(hook.id);
-      if (!before || sameDestination(before, hook)) continue;
-      for (const kind of UPDATE_EVENTS) delete state[kind]?.notified?.[hook.id];
-      delete state.journalQueue?.[hook.id];
-      delete state.restartQueue?.[hook.id];
-      newDestination = true;
+    for (const before of settings.webhooks) {
+      if (sameDestination(before, saved.get(before.id))) continue;
+      for (const kind of UPDATE_EVENTS) delete state[kind]?.notified?.[before.id];
+      for (const perHook of [state.journalQueue, state.restartQueue, state.mapMessages, state.restartMessages]) delete perHook?.[before.id];
+      if (saved.has(before.id)) newDestination = true;
     }
     persistState();
     if (newDestination || updateScheduleKey(next) !== updateScheduleKey(settings)) nextUpdateCheckAt = 0;
