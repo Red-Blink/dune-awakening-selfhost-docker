@@ -5010,7 +5010,9 @@
     "Subtract",
     "Subtract Currency",
     "Subtract this amount from the player's wallet?",
-    "Use a minus sign to subtract. Changes apply on next login."
+    "Use a minus sign to subtract. Changes apply on next login.",
+    "Daily Report",
+    "Loading Webhooks"
   ],
   "translations": {
     "FR": {

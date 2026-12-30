@@ -9475,7 +9475,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .wh-segmented button { width: auto; min-width: 0; padding: 6px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--muted-warm); font-weight: 600; }
 .wh-segmented button[aria-checked="true"] { background: var(--accent); color: #1a120a; }
 .wh-segmented button:disabled { opacity: .45; cursor: not-allowed; }
-.wh-event-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.wh-event-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 .wh-event-group { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-muted); transition: border-color .15s ease, background .15s ease; }
 .wh-event-group.active { border-color: rgba(198, 139, 74, .45); background: linear-gradient(180deg, rgba(198, 139, 74, .07), transparent 70%), var(--panel-muted); }
 .wh-event-group-head { display: flex; gap: 10px; align-items: flex-start; }
@@ -9484,6 +9484,9 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .wh-event-icon { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--panel); color: var(--muted-warm); }
 .wh-event-group.active .wh-event-icon { color: var(--accent-strong); background: rgba(198, 139, 74, .14); }
 .wh-event-group-body { display: grid; gap: 12px; }
+.wh-report-time { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; }
+.wh-report-time label { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
+.wh-report-time input { width: 100%; min-width: 0; }
 .wh-switch-row { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .wh-switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; width: fit-content; }
 .wh-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -9514,9 +9517,12 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 @media (max-width: 640px) {
   .wh-card-head { flex-wrap: wrap; padding-right: 10px; }
   .wh-badge { display: none; }
-  .wh-card-body { padding: 4px 12px 14px; }
-  .wh-segmented { width: 100%; }
-  .wh-segmented button { flex: 1 1 0; }
+  .wh-card-body { padding: 4px 12px 14px; grid-template-columns: minmax(0, 1fr); }
+  .wh-block, .wh-fields, .wh-event-group, .wh-event-group-body { grid-template-columns: minmax(0, 1fr); }
+  .wh-event-group-head, .wh-switch-label { overflow-wrap: anywhere; }
+  .wh-switch-label { white-space: normal; }
+  .wh-segmented { flex-wrap: wrap; width: 100%; }
+  .wh-segmented button { flex: 1 1 0; padding-inline: 6px; overflow-wrap: anywhere; white-space: normal; }
   /* On a phone a pinned bar would cover most of a card. */
   .wh-save-bar { position: static; box-shadow: none; }
 }

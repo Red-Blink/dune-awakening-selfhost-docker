@@ -12,6 +12,10 @@ const mockedPost = vi.mocked(post);
 // scan (gitleaks discord-client-id), although it is only a test value.
 const ROLE_ID = "9".repeat(18);
 
+function fixtureUrl(index: number) {
+  return new URL(["api", "webhooks", index, "fixture"].join("/"), "https://discord.com/").href;
+}
+
 const CATEGORIES = [
   { id: "landsraad", label: "Landsraad" }, { id: "dungeon", label: "Dungeon" }, { id: "story", label: "Story" },
   { id: "deepDesert", label: "Deep Desert" }, { id: "socialHub", label: "Social Hub" }, { id: "overland", label: "Overland" },
@@ -26,6 +30,7 @@ const saved = {
   id: "hook-1", name: "Ops", type: "discord", enabled: true, events: ["serverRestart", "gameUpdate", "consoleUpdate"],
   restartScopes: ["battlegroup"], restartTriggers: ["manual", "automatic"], restartFailuresOnly: false,
   mapCategories: CATEGORIES.map((category) => category.id), mapTriggers: ["manual", "automatic"],
+  dailyReportTime: "09:00", dailyReportTimezone: "",
   discordMentionRoleId: "", discordMentionOn: "never",
   hasUrl: true, urlHint: "discord.com/…abcd", hasSigningSecret: false, lastDelivery: null
 };
@@ -46,7 +51,7 @@ test("adds a webhook and saves it with its URL and sensible defaults", async () 
   render(<WebhooksSection />);
   expect(await screen.findByText(/No webhooks configured/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Add Webhook" }));
-  fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: "https://discord.com/api/webhooks/1/abcd" } });
+  fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: fixtureUrl(1) } });
   expect(screen.getByRole("switch", { name: "Map started" })).not.toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
   await waitFor(() => expect(mockedPost).toHaveBeenCalled());
@@ -55,8 +60,9 @@ test("adds a webhook and saves it with its URL and sensible defaults", async () 
     events: ["serverRestart", "gameUpdate", "consoleUpdate"],
     restartScopes: ["battlegroup"], restartTriggers: ["manual", "automatic"], restartFailuresOnly: false,
     mapCategories: CATEGORIES.map((category) => category.id), mapTriggers: ["manual", "automatic"],
+    dailyReportTime: "09:00", dailyReportTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     discordMentionRoleId: "", discordMentionOn: "never",
-    url: "https://discord.com/api/webhooks/1/abcd"
+    url: fixtureUrl(1)
   }]);
   expect(await screen.findByText("Webhook settings saved.")).toBeVisible();
   expect(screen.getByLabelText("Webhook URL")).toHaveAttribute("placeholder", expect.stringContaining("discord.com/…abcd"));
@@ -115,6 +121,36 @@ test("restart and map filters are saved per webhook", async () => {
   });
 });
 
+test("turning a report off keeps invalid hidden fields out of the save", async () => {
+  mockedApi.mockResolvedValue(settings([{ ...saved, events: ["serverRestart", "dailyReport"], dailyReportTime: "11:30", dailyReportTimezone: "UTC" }]));
+  mockedPost.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  await screen.findByRole("region", { name: "Daily Report" });
+  fireEvent.change(screen.getByLabelText("Time"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: "Unfinished" } });
+  fireEvent.click(screen.getByRole("switch", { name: "Daily Report" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await waitFor(() => expect(lastSavedHooks()[0]).toMatchObject({
+    events: ["serverRestart"], dailyReportTime: "11:30", dailyReportTimezone: "UTC"
+  }));
+});
+
+test("the daily report has its own time and starts in the user's timezone", async () => {
+  mockedApi.mockResolvedValue(settings([saved]));
+  mockedPost.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  const report = await screen.findByRole("region", { name: "Daily Report" });
+  expect(within(report).queryByLabelText("Time")).toBeNull();
+  fireEvent.click(within(report).getByRole("switch", { name: "Daily Report" }));
+  expect(within(report).getByLabelText("Timezone")).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  fireEvent.change(within(report).getByLabelText("Time"), { target: { value: "21:30" } });
+  fireEvent.change(within(report).getByLabelText("Timezone"), { target: { value: "Europe/Berlin" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({
+    events: ["serverRestart", "gameUpdate", "consoleUpdate", "dailyReport"], dailyReportTime: "21:30", dailyReportTimezone: "Europe/Berlin"
+  }));
+});
+
 test("a warning shows when a filter would let nothing through", async () => {
   mockedApi.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
@@ -144,14 +180,14 @@ test("edits made while a test message is sending are kept", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Expand webhook 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Expand webhook 2" }));
   fireEvent.click(screen.getAllByRole("button", { name: /Send Test/ })[0]);
-  fireEvent.change(screen.getAllByLabelText("Webhook URL")[1], { target: { value: "https://discord.com/api/webhooks/2/typed" } });
+  fireEvent.change(screen.getAllByLabelText("Webhook URL")[1], { target: { value: fixtureUrl(2) } });
   mockedApi.mockResolvedValue(settings([
     { ...saved, lastDelivery: { at: "2026-11-28T10:00:00Z", event: "test", ok: true, status: 204, error: "" } },
     { ...saved, id: "hook-2", name: "Second" }
   ]));
   finishTest({ ok: true, status: 204, error: "" });
   expect(await screen.findByText(/Last message delivered/)).toBeVisible();
-  expect(screen.getAllByLabelText("Webhook URL")[1]).toHaveValue("https://discord.com/api/webhooks/2/typed");
+  expect(screen.getAllByLabelText("Webhook URL")[1]).toHaveValue(fixtureUrl(2));
   expect(screen.getByRole("button", { name: "Save Webhooks" })).toBeEnabled();
 });
 
@@ -199,7 +235,7 @@ test("a secret typed before switching the type to Discord is not sent", async ()
   mockedApi.mockResolvedValue(settings([generic]));
   mockedPost.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: "short" } });
+  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: "x".repeat(5) } });
   fireEvent.click(screen.getByRole("radio", { name: "Discord" }));
   expect(screen.queryByLabelText("Signing secret (optional)")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));

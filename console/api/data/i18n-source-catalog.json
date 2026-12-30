@@ -1057,6 +1057,7 @@
     "Daily",
     "Daily Bonus Refresh",
     "Daily Contract Bonus",
+    "Daily Report",
     "Daily Restart",
     "Daily Restart Time",
     "Daily Sessions",
@@ -2150,6 +2151,7 @@
     "Loading Transfer Receipt…",
     "Loading Updates",
     "Loading Vehicles",
+    "Loading Webhooks",
     "Loading active Spice Fields...",
     "Loading addresses…",
     "Loading arrival snapshot…",
@@ -8097,7 +8099,7 @@
     "Add one to get notified in Discord or in your own tools.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 236,
+        "line": 252,
         "nearby": [
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
           "No webhooks configured yet.",
@@ -8133,7 +8135,7 @@
     "Add Schedule": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 165,
+        "line": 166,
         "nearby": [
           "Scheduled Messages",
           "Send recurring announcements using each schedule’s timezone.",
@@ -8179,7 +8181,7 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 360,
+        "line": 389,
         "nearby": [
           "Send Test",
           "Remove",
@@ -8526,7 +8528,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 279,
+        "line": 296,
         "nearby": [
           "Generic JSON",
           "Webhook URL",
@@ -9250,7 +9252,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 11,
+        "line": 12,
         "nearby": [
           "Delete Scheduled Message",
           "Delete"
@@ -9671,7 +9673,7 @@
     "Always": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "Never",
           "On failures",
@@ -10784,7 +10786,7 @@
     "At least 16 characters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 281,
+        "line": 298,
         "nearby": [
           "Signing secret (optional)",
           "Saved. Leave empty to keep it.",
@@ -11378,7 +11380,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 22,
+        "line": 23,
         "nearby": [
           "Services",
           "Manual",
@@ -12927,7 +12929,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 21,
+        "line": 22,
         "nearby": [
           "Maps",
           "Services"
@@ -14421,7 +14423,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 182,
+        "line": 183,
         "nearby": [
           "Saving...",
           "Save Schedule",
@@ -16740,7 +16742,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 172,
+        "line": 173,
         "nearby": [
           "Schedule Name",
           "Name",
@@ -18836,7 +18838,7 @@
     "Connection": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 261,
+        "line": 278,
         "nearby": [
           "Generic JSON",
           "Enabled",
@@ -18845,7 +18847,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 262,
+        "line": 279,
         "nearby": [
           "Enabled",
           "Name",
@@ -19046,12 +19048,11 @@
     "Console update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 337,
+        "line": 354,
         "nearby": [
           "Updates",
           "Game update available",
-          "No message sent since the Console started.",
-          "Save this webhook to send a test."
+          "Daily Report"
         ]
       }
     ],
@@ -19934,11 +19935,11 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 221,
+        "line": 236,
         "nearby": [
           "Event",
           "Other",
-          "Loading webhooks...",
+          "Loading Webhooks",
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters."
         ]
       }
@@ -20062,7 +20063,7 @@
     "Create a daily or weekly map announcement.": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 169,
+        "line": 170,
         "nearby": [
           "New Schedule",
           "Update this recurring message.",
@@ -20156,7 +20157,7 @@
     "Create one to send recurring map announcements automatically.": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 188,
+        "line": 189,
         "nearby": [
           "Loading scheduled messages...",
           "No scheduled messages yet",
@@ -20842,7 +20843,7 @@
     "Daily": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 173,
+        "line": 174,
         "nearby": [
           "Choose Map",
           "Frequency",
@@ -20895,6 +20896,26 @@
           "Unknown",
           "Resume",
           "Pause Now"
+        ]
+      }
+    ],
+    "Daily Report": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 358,
+        "nearby": [
+          "Game update available",
+          "Console update available",
+          "Time"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 359,
+        "nearby": [
+          "Console update available",
+          "Time",
+          "Timezone"
         ]
       }
     ],
@@ -21498,7 +21519,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 31,
         "nearby": [
           "Dungeon",
           "Story",
@@ -21824,7 +21845,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 136,
+        "line": 137,
         "nearby": [
           "All Maps",
           "Delete Scheduled Message",
@@ -21834,7 +21855,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 204,
+        "line": 205,
         "nearby": [
           "Disable",
           "Enable",
@@ -22155,7 +22176,7 @@
     "Delete Scheduled Message": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 136,
+        "line": 137,
         "nearby": [
           "All Maps",
           "Delete",
@@ -22578,7 +22599,7 @@
     "Delivery failed": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 252,
+        "line": 243,
         "nearby": [
           "Missed while offline",
           "Sending..."
@@ -23153,7 +23174,7 @@
     "Disable": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 203,
+        "line": 204,
         "nearby": [
           "Edit",
           "Send Now",
@@ -23710,7 +23731,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 254,
+        "line": 271,
         "nearby": [
           "event",
           "events",
@@ -23720,7 +23741,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 271,
+        "line": 288,
         "nearby": [
           "Name",
           "Type",
@@ -23744,7 +23765,7 @@
     "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 289,
+        "line": 306,
         "nearby": [
           "At least 16 characters",
           "Remove signing secret",
@@ -24681,7 +24702,7 @@
     "Dungeon": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 27,
+        "line": 30,
         "nearby": [
           "Always",
           "Landsraad",
@@ -25130,7 +25151,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 201,
+        "line": 202,
         "nearby": [
           "Disabled",
           "Last Result",
@@ -25274,7 +25295,7 @@
     "Edit Schedule": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 169,
+        "line": 170,
         "nearby": [
           "Send recurring announcements using each schedule’s timezone.",
           "Add Schedule",
@@ -25436,7 +25457,7 @@
     "Enable": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 203,
+        "line": 204,
         "nearby": [
           "Send Now",
           "Disable",
@@ -26139,7 +26160,7 @@
     "event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 252,
+        "line": 269,
         "nearby": [
           "Add one to get notified in Discord or in your own tools.",
           "Webhook",
@@ -26151,7 +26172,7 @@
     "Event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 30,
+        "line": 33,
         "nearby": [
           "Social Hub",
           "Overland",
@@ -26174,7 +26195,7 @@
     "events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 252,
+        "line": 269,
         "nearby": [
           "Webhook",
           "event",
@@ -26186,7 +26207,7 @@
     "Events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 305,
+        "line": 322,
         "nearby": [
           "Mention role (ID, optional)",
           "Mention the role",
@@ -26195,7 +26216,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 306,
+        "line": 323,
         "nearby": [
           "Mention the role",
           "Server restarts",
@@ -28751,7 +28772,7 @@
     "Frequency": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 173,
+        "line": 174,
         "nearby": [
           "Name",
           "Choose Map",
@@ -29350,12 +29371,12 @@
     "Game update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 336,
+        "line": 353,
         "nearby": [
           "Pick at least one map type and one trigger, or no map message is sent.",
           "Updates",
           "Console update available",
-          "No message sent since the Console started."
+          "Daily Report"
         ]
       }
     ],
@@ -29675,7 +29696,7 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 254,
+        "line": 271,
         "nearby": [
           "events",
           "Discord",
@@ -29685,7 +29706,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 271,
+        "line": 288,
         "nearby": [
           "Type",
           "Discord",
@@ -34431,7 +34452,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 27,
+        "line": 30,
         "nearby": [
           "On failures",
           "Always",
@@ -34666,7 +34687,7 @@
     "Last Result": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 197,
+        "line": 198,
         "nearby": [
           "Next Delivery",
           "Disabled",
@@ -36415,7 +36436,7 @@
     "Loading scheduled messages...": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 188,
+        "line": 189,
         "nearby": [
           "Save Schedule",
           "Cancel",
@@ -36671,10 +36692,10 @@
         ]
       }
     ],
-    "Loading webhooks...": [
+    "Loading Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 222,
+        "line": 237,
         "nearby": [
           "Other",
           "Could not load webhook settings:",
@@ -37296,7 +37317,7 @@
     "Manual": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 22,
+        "line": 23,
         "nearby": [
           "Maps",
           "Services",
@@ -37613,7 +37634,7 @@
     "Map instances": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 320,
+        "line": 337,
         "nearby": [
           "Only failed restarts",
           "Pick at least one scope and one trigger, or no restart is sent.",
@@ -37694,7 +37715,7 @@
     "Map started": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 322,
+        "line": 339,
         "nearby": [
           "Pick at least one scope and one trigger, or no restart is sent.",
           "Map instances",
@@ -37718,7 +37739,7 @@
     "Map stopped": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 323,
+        "line": 340,
         "nearby": [
           "Map instances",
           "Map started",
@@ -37730,7 +37751,7 @@
     "Map types": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 326,
+        "line": 343,
         "nearby": [
           "Map started",
           "Map stopped",
@@ -37857,7 +37878,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 21,
+        "line": 22,
         "nearby": [
           "Battlegroup",
           "Services",
@@ -38587,7 +38608,7 @@
     "Mention role (ID, optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 289,
+        "line": 306,
         "nearby": [
           "Remove signing secret",
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
@@ -38599,7 +38620,7 @@
     "Mention the role": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 294,
+        "line": 311,
         "nearby": [
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
           "Mention role (ID, optional)",
@@ -38661,7 +38682,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 178,
+        "line": 179,
         "nearby": [
           "Timezone",
           "Send On",
@@ -38884,7 +38905,7 @@
     "Missed while offline": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 250,
+        "line": 241,
         "nearby": [
           "Not sent yet",
           "No players online",
@@ -39206,7 +39227,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 264,
+        "line": 281,
         "nearby": [
           "Connection",
           "Type",
@@ -39235,7 +39256,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 171,
+        "line": 172,
         "nearby": [
           "Create a daily or weekly map announcement.",
           "Schedule Name",
@@ -39657,7 +39678,7 @@
     "Never": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "Manual",
           "Automatic",
@@ -39883,7 +39904,7 @@
     "New Schedule": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 169,
+        "line": 170,
         "nearby": [
           "Add Schedule",
           "Edit Schedule",
@@ -40070,7 +40091,7 @@
     "Next Delivery": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 196,
+        "line": 197,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -41078,10 +41099,10 @@
     "No message sent since the Console started.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 346,
+        "line": 375,
         "nearby": [
-          "Game update available",
-          "Console update available",
+          "Time",
+          "Timezone",
           "Save this webhook to send a test.",
           "Save your changes first."
         ]
@@ -41455,7 +41476,7 @@
     "No players online": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 249,
+        "line": 240,
         "nearby": [
           "Not scheduled",
           "Not sent yet",
@@ -41720,7 +41741,7 @@
     "No scheduled messages yet": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 188,
+        "line": 189,
         "nearby": [
           "Cancel",
           "Loading scheduled messages...",
@@ -42033,9 +42054,9 @@
     "No webhooks configured yet.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 235,
+        "line": 251,
         "nearby": [
-          "Loading webhooks...",
+          "Loading Webhooks",
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
           "Add one to get notified in Discord or in your own tools.",
           "Webhook"
@@ -42543,7 +42564,7 @@
     "Not scheduled": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 240,
+        "line": 231,
         "nearby": [
           "Enable",
           "Delete",
@@ -42552,7 +42573,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 242,
+        "line": 233,
         "nearby": [
           "Delete",
           "Not sent yet",
@@ -42573,7 +42594,7 @@
     "Not sent yet": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 247,
+        "line": 238,
         "nearby": [
           "Not scheduled",
           "No players online",
@@ -43477,7 +43498,7 @@
     "On failures": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "Automatic",
           "Never",
@@ -43671,7 +43692,7 @@
     "Only failed restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 315,
+        "line": 332,
         "nearby": [
           "Scope",
           "Trigger",
@@ -44281,12 +44302,12 @@
     "Other": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 30,
+        "line": 33,
         "nearby": [
           "Overland",
           "Event",
           "Could not load webhook settings:",
-          "Loading webhooks..."
+          "Loading Webhooks"
         ]
       },
       {
@@ -44381,7 +44402,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 29,
+        "line": 32,
         "nearby": [
           "Polar Sink",
           "Social Hub",
@@ -46064,7 +46085,7 @@
     "Pick at least one map type and one trigger, or no map message is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 330,
+        "line": 347,
         "nearby": [
           "Map types",
           "Trigger",
@@ -46076,7 +46097,7 @@
     "Pick at least one scope and one trigger, or no restart is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 316,
+        "line": 333,
         "nearby": [
           "Trigger",
           "Only failed restarts",
@@ -46978,7 +46999,7 @@
     "Polar Sink": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 31,
         "nearby": [
           "Story",
           "Deep Desert",
@@ -47183,10 +47204,10 @@
     "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 231,
+        "line": 247,
         "nearby": [
           "Could not load webhook settings:",
-          "Loading webhooks...",
+          "Loading Webhooks",
           "No webhooks configured yet.",
           "Add one to get notified in Discord or in your own tools."
         ]
@@ -51116,7 +51137,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 351,
+        "line": 380,
         "nearby": [
           "Save your changes first.",
           "Send Test",
@@ -51369,7 +51390,7 @@
     "Remove signing secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 285,
+        "line": 302,
         "nearby": [
           "Saved. Leave empty to keep it.",
           "At least 16 characters",
@@ -56139,7 +56160,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 181,
+        "line": 182,
         "nearby": [
           "OFF",
           "Saving...",
@@ -56204,9 +56225,9 @@
     "Save this webhook to send a test.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 346,
+        "line": 375,
         "nearby": [
-          "Console update available",
+          "Timezone",
           "No message sent since the Console started.",
           "Save your changes first.",
           "Send Test"
@@ -56264,7 +56285,7 @@
     "Save Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 370,
+        "line": 399,
         "nearby": [
           "Unsaved changes",
           "Saving..."
@@ -56274,7 +56295,7 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 348,
+        "line": 377,
         "nearby": [
           "No message sent since the Console started.",
           "Save this webhook to send a test.",
@@ -56408,7 +56429,7 @@
     "Saved. Leave empty to keep it.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 281,
+        "line": 298,
         "nearby": [
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
           "Signing secret (optional)",
@@ -56858,7 +56879,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 370,
+        "line": 399,
         "nearby": [
           "Update check interval (minutes)",
           "Unsaved changes",
@@ -56907,7 +56928,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 181,
+        "line": 182,
         "nearby": [
           "ON",
           "OFF",
@@ -57098,7 +57119,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 180,
+        "line": 181,
         "nearby": [
           "Send On",
           "Message",
@@ -57110,7 +57131,7 @@
     "Schedule Name": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 171,
+        "line": 172,
         "nearby": [
           "Update this recurring message.",
           "Create a daily or weekly map announcement.",
@@ -57250,7 +57271,7 @@
     "Scheduled Messages": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 164,
+        "line": 165,
         "nearby": [
           "Delete Scheduled Message",
           "Delete",
@@ -57297,7 +57318,7 @@
     "Scope": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 311,
+        "line": 328,
         "nearby": [
           "Server restarts",
           "Server restart",
@@ -58807,7 +58828,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 202,
+        "line": 203,
         "nearby": [
           "Last Result",
           "Edit",
@@ -58819,7 +58840,7 @@
     "Send On": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 177,
+        "line": 178,
         "nearby": [
           "Time",
           "Timezone",
@@ -58831,7 +58852,7 @@
     "Send recurring announcements using each schedule’s timezone.": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 164,
+        "line": 165,
         "nearby": [
           "Delete",
           "Scheduled Messages",
@@ -58843,7 +58864,7 @@
     "Send Test": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 349,
+        "line": 378,
         "nearby": [
           "Save this webhook to send a test.",
           "Save your changes first.",
@@ -58899,7 +58920,7 @@
     "Sending...": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 251,
+        "line": 242,
         "nearby": [
           "No players online",
           "Missed while offline",
@@ -59299,7 +59320,7 @@
     "Server restart": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 309,
+        "line": 326,
         "nearby": [
           "Events",
           "Server restarts",
@@ -59311,7 +59332,7 @@
     "Server restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 308,
+        "line": 325,
         "nearby": [
           "Events",
           "Server restart",
@@ -59581,7 +59602,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 21,
+        "line": 22,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -60900,7 +60921,7 @@
     "Signing secret (optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 279,
+        "line": 296,
         "nearby": [
           "Webhook URL",
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
@@ -61386,7 +61407,7 @@
     "Social Hub": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 29,
+        "line": 32,
         "nearby": [
           "Deep Desert",
           "Polar Sink",
@@ -63036,7 +63057,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 27,
+        "line": 30,
         "nearby": [
           "Landsraad",
           "Dungeon",
@@ -67181,8 +67202,17 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 361,
+        "nearby": [
+          "Daily Report",
+          "Timezone",
+          "No message sent since the Console started."
+        ]
+      },
+      {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 174,
+        "line": 175,
         "nearby": [
           "Daily",
           "Weekly",
@@ -67246,8 +67276,18 @@
     ],
     "Timezone": [
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 364,
+        "nearby": [
+          "Daily Report",
+          "Time",
+          "No message sent since the Console started.",
+          "Save this webhook to send a test."
+        ]
+      },
+      {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 175,
+        "line": 176,
         "nearby": [
           "Weekly",
           "Time",
@@ -67938,7 +67978,7 @@
     "Trigger": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 313,
+        "line": 330,
         "nearby": [
           "Server restart",
           "Scope",
@@ -67948,7 +67988,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 328,
+        "line": 345,
         "nearby": [
           "Map stopped",
           "Map types",
@@ -68244,7 +68284,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 268,
+        "line": 285,
         "nearby": [
           "Connection",
           "Name",
@@ -69322,7 +69362,7 @@
     "Unsaved changes": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 369,
+        "line": 398,
         "nearby": [
           "Add Webhook",
           "Update check interval (minutes)",
@@ -69680,7 +69720,7 @@
     "Update check interval (minutes)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 364,
+        "line": 393,
         "nearby": [
           "Remove",
           "Add Webhook",
@@ -69806,7 +69846,7 @@
     "Update this recurring message.": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 169,
+        "line": 170,
         "nearby": [
           "Edit Schedule",
           "New Schedule",
@@ -69903,7 +69943,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 334,
+        "line": 351,
         "nearby": [
           "Trigger",
           "Pick at least one map type and one trigger, or no map message is sent.",
@@ -71943,7 +71983,7 @@
     "Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 251,
+        "line": 268,
         "nearby": [
           "No webhooks configured yet.",
           "Add one to get notified in Discord or in your own tools.",
@@ -71955,7 +71995,7 @@
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 274,
+        "line": 291,
         "nearby": [
           "Discord",
           "Generic JSON",
@@ -71979,7 +72019,7 @@
     "Weekly": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 173,
+        "line": 174,
         "nearby": [
           "Frequency",
           "Daily",

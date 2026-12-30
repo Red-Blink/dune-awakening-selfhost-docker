@@ -1892,6 +1892,8 @@ else
   history_started_epoch="$(date +%s)"
   restart_result=Succeeded
   restart_rc=0
+  # The game servers were already stopped for the update.
+  runtime/scripts/restart-progress.sh begin services "Game Update" "Game update" "$history_started" 2>/dev/null || true
   runtime/scripts/start-all.sh || { restart_rc=$?; restart_result=Failed; }
   history_finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   # Record the real lifecycle branch, not merely a successful download/task.
