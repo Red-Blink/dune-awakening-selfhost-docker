@@ -46,6 +46,8 @@ source runtime/scripts/sietch-login-password-args.sh
 source runtime/scripts/fake-k8s-serviceaccount.sh
 # shellcheck source=runtime/scripts/lib/game-container.sh
 source runtime/scripts/lib/game-container.sh
+# shellcheck source=runtime/scripts/lib/map-allocation.sh
+source runtime/scripts/lib/map-allocation.sh
 
 
 TOKEN_FILE="runtime/secrets/funcom-token.txt"
@@ -272,36 +274,20 @@ commit;
 }
 
 clear_dead_partition_assignment() {
-  local partition_id="$1"
-  local assigned_server="$2"
-  local alive_state
+  dune_release_dead_assignment "$MAP_NAME" "$1" "$2"
+}
 
-  [ -n "$partition_id" ] || return 1
-  [ -n "$assigned_server" ] || return 1
-
-  alive_state="$(psql_value "
-    select coalesce(alive::text, '')
-    from dune.farm_state
-    where server_id = '${assigned_server//\'/\'\'}'
-    limit 1;
-  ")"
-
-  if [ "$alive_state" = "true" ]; then
-    return 1
-  fi
-
-  dune_psql -v ON_ERROR_STOP=1 -c "
-begin;
-update dune.world_partition
-set server_id = null
-where partition_id = $partition_id
-  and server_id = '${assigned_server//\'/\'\'}';
-delete from dune.farm_state
-where server_id = '${assigned_server//\'/\'\'}';
-commit;
-" >/dev/null
-
-  return 0
+# Selection happens before the partition lock. A competing launch can finish
+# before we get the lock, or be running without having bound a server ID yet.
+partition_available_for_spawn() {
+  local partition="$1" map="$2" available
+  dune_partition_container_absent "$map" "$partition" || return 1
+  available="$(DUNE_PSQL_TIMEOUT_SECONDS=10 psql_value "
+    select partition_id from dune.world_partition
+    where partition_id = $partition and map = '$map'
+      and blocked is false and coalesce(server_id, '') = '';
+  ")" || return 1
+  [ "$available" = "$partition" ]
 }
 
 bind_partition_to_live_server() {
@@ -382,8 +368,12 @@ else
   if [ -z "$ROW" ]; then
     ROW="$(psql_value "
       select partition_id || '|' || map || '|' || dimension_index || '|' || coalesce(label,'') || '|' || coalesce(server_id,'')
-      from dune.world_partition
-      where lower(map) = lower('$SAFE_TARGET')
+      from dune.world_partition wp
+      where lower(map) = lower('$SAFE_TARGET') and blocked is false
+        and not exists (
+          select 1 from dune.farm_state fs
+          where fs.server_id = wp.server_id and fs.alive is not false
+        )
       order by partition_id
       limit 1;
     ")"
@@ -391,7 +381,7 @@ else
 fi
 
 if [ -z "$ROW" ]; then
-  echo "Could not find map or partition: $TARGET"
+  echo "No available map or partition found for: $TARGET"
   exit 1
 fi
 
@@ -422,6 +412,11 @@ if [ -n "$ASSIGNED_SERVER" ]; then
     echo "Partition $PARTITION_ID ($MAP_NAME / $LABEL) is already assigned to server: $ASSIGNED_SERVER"
     exit 1
   fi
+fi
+
+if [ "$FORCE" != 1 ] && ! partition_available_for_spawn "$PARTITION_ID" "$MAP_NAME"; then
+  echo "Partition $PARTITION_ID is blocked, already in use, or could not be verified." >&2
+  exit 1
 fi
 
 safe_name="$(echo "$MAP_NAME-$PARTITION_ID" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')"

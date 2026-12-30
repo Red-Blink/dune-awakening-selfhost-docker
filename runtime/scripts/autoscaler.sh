@@ -16,8 +16,8 @@ source runtime/scripts/lib/postgres.sh
 # shellcheck source=runtime/scripts/lib/polar-worlds.sh
 source runtime/scripts/lib/polar-worlds.sh
 
-# shellcheck source=runtime/scripts/lib/game-presence.sh
-source runtime/scripts/lib/game-presence.sh
+# shellcheck source=runtime/scripts/lib/map-allocation.sh
+source runtime/scripts/lib/map-allocation.sh
 
 # shellcheck source=runtime/scripts/farm-readiness.sh
 source runtime/scripts/farm-readiness.sh
@@ -470,7 +470,7 @@ container_count_for_map() {
   local safe
   safe="$(echo "$map" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')"
 
-  docker ps --format '{{.Names}}' | grep -Ec "^dune-server-${safe}-[0-9]+$" || true
+  timeout --kill-after=2s 8s docker ps --format '{{.Names}}' | awk -v name="^dune-server-${safe}-[0-9]+$" '$0 ~ name { n++ } END { print n+0 }'
 }
 
 max_dimensions_for_map() {
@@ -681,7 +681,7 @@ dynamic_container_name_for_partition() {
 
 dynamic_ready_desync_heal() {
   local now cooldown_until stale_since
-  local rows partition_id map_name server_id ready alive container log_tail
+  local rows partition_id map_name server_id ready alive container
 
   director_heal_due dynamic_ready "$DYNAMIC_READY_HEAL_SCAN_SECONDS" || return 0
 
@@ -707,8 +707,7 @@ dynamic_ready_desync_heal() {
     container="$(dynamic_container_name_for_partition "$partition_id" 2>/dev/null || true)"
     [ -n "$container" ] || continue
 
-    log_tail="$(docker logs --since 10m "$container" 2>&1 | tail -220 || true)"
-    if [[ "$log_tail" != *"Server farm is READY"* ]]; then
+    if ! dune_map_warmed "$container" "$partition_id" "$server_id" recent; then
       continue
     fi
 
@@ -1934,12 +1933,6 @@ handle_demand() {
     return 0
   fi
 
-  local assigned
-  assigned="$(map_assigned_count "$map")"
-
-  local running
-  running="$(container_count_for_map "$map")"
-
   if [ "$map" = "DeepDesert_1" ]; then
     # A Dimension request may target any configured Deep Desert partition.
     # Spawning by map here races the response handler and starts the first
@@ -1948,6 +1941,10 @@ handle_demand() {
     remember_demand_event "$event_id" "$map" "$now"
     return 0
   fi
+
+  local assigned running
+  assigned="$(dune_reconcile_demand_assignments "$map")" || return 0
+  running="$(container_count_for_map "$map")" || return 0
 
   if [ -n "$event_id" ]; then
     remember_demand_event "$event_id" "$map" "$now"
@@ -2170,8 +2167,8 @@ ensure_overmap_travel_maps_prewarmed() {
     if [ "$map" = "DeepDesert_1" ]; then
       continue
     fi
-    assigned="$(map_assigned_count "$map")"
-    running="$(container_count_for_map "$map")"
+    assigned="$(dune_reconcile_demand_assignments "$map")" || continue
+    running="$(container_count_for_map "$map")" || continue
 
     if [ "$assigned" != "0" ] || [ "$running" != "0" ]; then
       continue
@@ -2187,8 +2184,8 @@ ensure_overmap_travel_maps_prewarmed() {
   map_is_overmap_active "$map" || return 0
   map_is_disabled "$map" && return 0
 
-  assigned="$(map_assigned_count "$map")"
-  running="$(container_count_for_map "$map")"
+  assigned="$(dune_reconcile_demand_assignments "$map")" || return 0
+  running="$(container_count_for_map "$map")" || return 0
   if [ "$assigned" != "0" ] || [ "$running" != "0" ]; then
     return 0
   fi
@@ -2820,8 +2817,12 @@ scan_world_login_resumes() {
     fi
     # One spawn attempt per partition per cooldown, even if the spawn fails.
     director_heal_due "world_login_spawn_${partition_id}" 60 || continue
-    if [ "$map" = "PolarCap_1" ] && [ "$(container_count_for_map "$map")" -gt 0 ]; then
-      runtime/scripts/host-memory-safety.sh check-map-throttled "$map" "$partition_id" || continue
+    if [ "$map" = "PolarCap_1" ]; then
+      local running
+      running="$(container_count_for_map "$map")" || continue
+      if [ "$running" -gt 0 ]; then
+        runtime/scripts/host-memory-safety.sh check-map-throttled "$map" "$partition_id" || continue
+      fi
     fi
 
     echo "SPAWN login-resume map=$map partition=$partition_id"
@@ -2965,7 +2966,7 @@ scan_reconnect_demand() {
           echo "SKIP reconnect partition=$target_partition_id map=$target_map account=$account_id mode=dynamic"
           continue
         fi
-        running="$(container_count_for_map "$target_map")"
+        running="$(container_count_for_map "$target_map")" || continue
         if [ "$running" = "0" ]; then
           echo "SPAWN reconnect partition=$target_partition_id map=$target_map account=$account_id"
           runtime/scripts/spawn-server.sh "$target_partition_id" || {
@@ -3191,12 +3192,12 @@ for line in sys.stdin:
       reconcile_always_on_map "$map"
     elif map_is_overmap_active "$map" && ! map_has_active_presence "Overmap"; then
       assigned="$(map_assigned_count "$map")"
-      running="$(container_count_for_map "$map")"
+      running="$(container_count_for_map "$map")" || continue
       echo "SKIP igwo-unavailable map=$map mode=overmap-active overmap=idle assigned=$assigned containers=$running"
       forget_map_demand "$map"
     elif map_is_dynamic "$map"; then
       assigned="$(map_assigned_count "$map")"
-      running="$(container_count_for_map "$map")"
+      running="$(container_count_for_map "$map")" || continue
       echo "SKIP igwo-unavailable map=$map mode=dynamic assigned=$assigned containers=$running"
     else
       echo "HEAL igwo-unavailable map=$map mode=dynamic-demand"
