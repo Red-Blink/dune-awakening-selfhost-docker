@@ -1586,16 +1586,15 @@ export function ServerPanel(props: {
     </form>
   </LayoutWidget>;
   const portsCard = <LayoutWidget id="server.ports" widgetTitle="Port Checklist"><PortsCard status={props.status} ports={props.ports} onTest={async () => { const [status, ports] = await Promise.all([loadControlStatus(false), serverApi.ports()]); if (!status.statusLoaded) throw new Error(status.statusError); props.setPorts(ports.stdout); }} /></LayoutWidget>;
-  const networkCards = <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network"><div className="sp-stack">
-    <section className="sp-card sp-stack"><div className="sp-card-head"><Globe size={18} aria-hidden="true" /><h2>Address</h2></div>
+  const addressCard = <section className="sp-card sp-stack"><div className="sp-card-head"><Globe size={18} aria-hidden="true" /><h2>Address</h2></div>
       <Facts items={[[serverMode === "local" ? "Server IP" : "Public IP", <span dir="ltr" data-no-translate>{address}</span>], ["Region", saved("Region")], ["Battlegroup ID", <span data-no-translate>{saved("Battlegroup")}</span>]]} />
       <form className="sp-server-host" onSubmit={(event) => { event.preventDefault(); void saveServerConfig(); }}>
         <ServerHostnameSetting hostname={hostname} disabled={actionRunning || controlsBusy} />
         {serverMode === "local" && <LocalIpSetting ip={localIp} disabled={actionRunning || controlsBusy} />}
         <button type="submit" className="sp-btn" disabled={actionRunning || controlsBusy || !connectionChanged || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)}>Save</button>
-      </form>{settingsResult}</section>
-    {!serverTabs.layoutEditMode && <PrivateNetwork confirm={confirmAction} apply={saveServerConfig} result={null} serverTitle={savedServerTitle} disabled={actionRunning || controlsBusy} />}
-  </div></LayoutWidget>;
+      </form>{settingsResult}</section>;
+  const privateNetwork = !serverTabs.layoutEditMode && <PrivateNetwork confirm={confirmAction} apply={saveServerConfig} result={null} serverTitle={savedServerTitle} disabled={actionRunning || controlsBusy} />;
+  const networkCards = <LayoutWidget id="server.privateNetwork" widgetTitle="Private Network"><div className="sp-stack">{addressCard}{privateNetwork}</div></LayoutWidget>;
   const readinessCard = <LayoutWidget id="server.readiness" widgetTitle="Readiness Timeline"><ReadinessCard readiness={props.readiness} status={props.status} onRun={async () => { const result = await loadControlStatus(true); if (!result.statusLoaded && !result.readinessLoaded) throw new Error(result.statusError || result.readinessError); }} /></LayoutWidget>;
   const doctorCard = <LayoutWidget id="server.doctor" widgetTitle="Doctor Diagnostics & Storage Cleanup"><div className="sp-stack">
     <section className="sp-card sp-stack"><div className="sp-card-head"><HardDrive size={18} aria-hidden="true" /><h2>Docker Storage</h2></div>
@@ -1652,7 +1651,7 @@ export function ServerPanel(props: {
         <div className="sp-flex"><Segments items={[{ id: "public", label: "Public", icon: Globe, disabled: titleSaving }, { id: "local", label: "Local", icon: House, disabled: titleSaving }]} value={serverMode} onChange={setServerMode} label="Server Mode" />
           {serverMode !== savedServerMode ? <button type="button" className="sp-btn primary" disabled={actionRunning || controlsBusy || !hostname.ready || !hostname.valid || (needsLocalIp && !localIp.ready)} onClick={() => { void saveServerConfig(); }}><Save size={16} aria-hidden="true" />Save Settings</button>
             : <RunButton className="sp-btn primary" doneLabel="Copied" busyLabel="Copying…" run={() => copyText(address)} onError={() => toast("Copy Failed", { tone: "danger" })}><Copy size={16} aria-hidden="true" />Copy Address</RunButton>}</div></section>}
-      {shows("server.ports") && columns(portsCard, networkCards, "1.15fr")}
+      {shows("server.ports") && (plain ? <>{columns(portsCard, addressCard, "1.35fr")}{privateNetwork}</> : <>{portsCard}{networkCards}</>)}
       {shows("server.readiness") && columns(readinessCard, doctorCard, "1.7fr")}
       {shows("server.history") && <LayoutWidget id="server.history" widgetTitle="Restart History">
         <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} />

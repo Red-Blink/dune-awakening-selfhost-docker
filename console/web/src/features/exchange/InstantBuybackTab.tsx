@@ -233,7 +233,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBack
     {view.enabled && view.ledger === "ready" && view.paused && <p className="sp-note bad" role="alert">{PAUSE_TEXT[view.paused.reason] ?? PAUSE_TEXT.operator}</p>}
     {view.enabled && view.elsewhere && <p className="sp-note bad" role="alert">{`${formatCount(view.elsewhere.listings)} matching listing${view.elsewhere.listings === 1 ? " is" : "s are"} on ${exchangeName(exchanges.find((exchange) => exchange.exchangeId === view.elsewhere!.exchangeId) ?? { exchangeId: view.elsewhere.exchangeId })}. The bot buys only on the exchange selected here.`}</p>}
     <div className="sp-cols" style={{ "--sp-a": "1.7fr" } as CSSProperties}>
-      <section className="sp-card flush"><div className="sp-card-head"><ShieldCheck size={18} aria-hidden="true" /><h2>Items to Buy</h2>{canWrite && <span className="sp-push"><button type="button" className="sp-btn sm" disabled={saving} onClick={() => setPicking(true)}><Plus size={16} aria-hidden="true" />Add Item</button></span>}</div>
+      <div className="sp-stack"><section className="sp-card flush"><div className="sp-card-head"><ShieldCheck size={18} aria-hidden="true" /><h2>Items to Buy</h2>{canWrite && <span className="sp-push"><button type="button" className="sp-btn sm" disabled={saving} onClick={() => setPicking(true)}><Plus size={16} aria-hidden="true" />Add Item</button></span>}</div>
         {current.items.length === 0 ? <MarketEmpty title="Nothing on the List" text="Add an item the bot should buy and set the most it pays for one unit." />
           : <div className="sp-rows"><div className="sp-rows-head" style={COLUMNS}><span>Item</span><span>Highest Price</span><span className="right">Bought Today</span><span>Buy</span><span /></div>
             {current.items.map((row, index) => {
@@ -250,8 +250,11 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBack
               </div>;
             })}</div>}
       </section>
-      <div className="sp-stack">
-        <section className="sp-card sp-stack" aria-label="Instant Buyback Settings">
+        <section className="sp-card sp-stack" aria-label="Recent Instant Purchases"><div className="sp-flex between"><h2>Recent Purchases</h2>{view.recent.length > 0 && <button type="button" className="sp-btn ghost square sm" aria-label="Export 30 Days" title="Export 30 Days as CSV" onClick={() => void exportPurchases()}><Download size={16} aria-hidden="true" /></button>}</div>
+          {view.recent.length ? <div className="sp-stack sp-ex-recent">{view.recent.map((entry) => <div className="sp-cell" key={entry.orderId} title={`${formatWhole(entry.unitPrice)} each, ${new Date(entry.at).toLocaleString()}`}><GamePicture src={itemPictureUrl(entry.templateId)} /><div><strong>{formatWhole(entry.units)} × <span data-no-translate>{entry.displayName}</span></strong><small>{entry.qualityLevel > 0 && `${gradeLabel(entry.qualityLevel)} · `}{timeSince(entry.at, Date.now())}</small></div><span className="sp-push sp-ex-sol">{formatWhole(entry.total)}</span></div>)}</div>
+            : <p className="muted">Nothing was bought yet.</p>}</section>
+      </div>
+      <section className="sp-card sp-stack" aria-label="Instant Buyback Settings">
           <div className="sp-flex between sp-ex-nowrap"><div title={HELP}><h2>Instant Buyback</h2><p className="muted sp-small">Buys fair player offers seconds after they appear.</p></div><Switch label="Instant Buyback" state={current.enabled} disabled={locked || restorePending && !current.enabled} onToggle={() => edit({ enabled: !current.enabled })} /></div>
           <div className="sp-stack-s"><div className="sp-flex between"><span className="muted" title="Counts from midnight UTC">Spent Today</span><strong className={`sp-num ${limitReached ? "sp-bad" : ""}`}><span>{view.today ? formatWhole(view.today.spent) : "Unknown"}</span>{view.dailyLimit > 0 && ` of ${formatCount(view.dailyLimit)}`}</strong></div>
             {view.today && view.dailyLimit > 0 && <Meter value={Number(view.today.spent) / view.dailyLimit * 100} tone={limitReached ? "bad" : ""} label="Spent Today (UTC)" />}
@@ -269,11 +272,7 @@ export function InstantBuybackTab({ onError, confirmAction, canWrite, safetyBack
           {canWrite && view.enabled && view.ledger === "ready" && (view.paused
             ? <button type="button" className="sp-btn" disabled={saving} onClick={() => void toggle(instantBuybackApi.resume)}><Play size={16} aria-hidden="true" />Resume</button>
             : <button type="button" className="sp-btn" disabled={saving} onClick={() => void toggle(instantBuybackApi.pause)}><Pause size={16} aria-hidden="true" />Pause Now</button>)}
-        </section>
-        <section className="sp-card sp-stack" aria-label="Recent Instant Purchases"><div className="sp-flex between"><h2>Recent Purchases</h2>{view.recent.length > 0 && <button type="button" className="sp-btn ghost square sm" aria-label="Export 30 Days" title="Export 30 Days as CSV" onClick={() => void exportPurchases()}><Download size={16} aria-hidden="true" /></button>}</div>
-          {view.recent.length ? <div className="sp-stack sp-ex-recent">{view.recent.map((entry) => <div className="sp-cell" key={entry.orderId} title={`${formatWhole(entry.unitPrice)} each, ${new Date(entry.at).toLocaleString()}`}><GamePicture src={itemPictureUrl(entry.templateId)} /><div><strong>{formatWhole(entry.units)} × <span data-no-translate>{entry.displayName}</span></strong><small>{entry.qualityLevel > 0 && `${gradeLabel(entry.qualityLevel)} · `}{timeSince(entry.at, Date.now())}</small></div><span className="sp-push sp-ex-sol">{formatWhole(entry.total)}</span></div>)}</div>
-            : <p className="muted">Nothing was bought yet.</p>}</section>
-      </div>
+      </section>
     </div>
     {dirty && active && <FloatingBar className="market-board sp-ex"><div className="bot-items-unsaved-bar" role="status" aria-live="polite">
       <div className="bot-items-unsaved-copy"><strong>Unsaved Changes</strong><span>The bot keeps using the saved settings until you save.</span></div>

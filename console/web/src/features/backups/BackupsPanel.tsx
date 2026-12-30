@@ -11,7 +11,7 @@ import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { gameAssetsMissingInText } from "../updates/updateUtils";
 import { SystemBackupScheduleCard } from "./SystemBackupScheduleCard";
-import { Archive, ArrowRight, CalendarDays, Clock, Database, Download, FileUp, History, Info, ListChecks, Lock, Plus, RefreshCw, Trash2, Truck } from "lucide-react";
+import { Archive, ArrowRight, Clock, Database, Download, FileUp, History, Info, ListChecks, Lock, Plus, RefreshCw, Trash2, Truck } from "lucide-react";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
 import { Actions, Dialog, Facts, FloatingBar, PageHead, Setting, toast } from "../../spatial";
 import { PresetNumber } from "../../components/common/PresetNumber";
@@ -110,7 +110,6 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   const [embedded, setEmbedded] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const [selecting, setSelecting] = useState(false);
-  const [everyDay, setEveryDay] = useState(false);
   const [createKind, setCreateKind] = useState<"database" | "system">("database");
   const [importOpen, setImportOpen] = useState(false);
   const [importFiles, setImportFiles] = useState<ImportFiles>(NO_FILES);
@@ -735,7 +734,6 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     { icon: FileUp, label: "Import Backup File", disabled: busy, run: () => setImportOpen(true) },
     { icon: RefreshCw, label: "Refresh List", disabled: busy, run: () => { void run(system ? refreshSystemBackups : refresh); } },
     ...(transfer ? [] : [
-      ...(system ? [] : [{ icon: CalendarDays, label: "Show All Days", checked: everyDay, run: () => setEveryDay(!everyDay) }]),
       { icon: ListChecks, label: "Select Several", checked: selecting, run: () => setSelecting(!selecting) },
       "-" as const,
       { icon: Trash2, label: system ? "Delete All System Backups" : "Delete All Database Backups", note: `${(system ? systemRows : rows).length} files, this cannot be undone.`, danger: true, disabled: busy || !(system ? systemRows : rows).length, run: () => { void run(deleteAll); } }
@@ -777,7 +775,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   </section></LayoutWidget>;
   const databaseList = <LayoutWidget id="backups.main" widgetTitle="Backup Archives & Restore"><div className="sp-stack sp-backups-main">
     {embedded && actions}
-    <BackupList kind="database" week aside={plain && databaseSchedule} everything={everyDay} entries={databaseEntries} loading={backupsLoading} busy={busy} selecting={selecting} selected={selectedBackups} onSelect={toggleBackup} onSelectAll={(names) => setSelectedBackups(new Set(names))}
+    <BackupList kind="database" week aside={plain && databaseSchedule} entries={databaseEntries} loading={backupsLoading} busy={busy} selecting={selecting} selected={selectedBackups} onSelect={toggleBackup} onSelectAll={(names) => setSelectedBackups(new Set(names))}
       downloadUrl={backupsApi.downloadUrl} holdDelete onDelete={(entry) => { void run(() => runBackupTask("delete", () => backupsApi.delete(entry.name), "Backup Deleted", "Backup Delete Failed")); }}>{(entry, close) => <>
       <Facts items={[["File", <span data-no-translate>{entry.name}</span>], ["Size", entry.size], ["Source", entry.source], ["Battlegroup", <span data-no-translate>{String(entry.row.battlegroupId || "Unknown")}</span>], ["Contains", "Game Database"]]} />
       <div className="sp-backups-swap"><div className="sp-inset"><small>Now</small><strong>Current World</strong><span data-no-translate>{currentBattlegroupId}</span></div><ArrowRight size={18} aria-hidden="true" /><div className="sp-inset to"><small>After the Restore</small><strong>World of {momentLabel(entry.created) || "This Backup"}</strong><span data-no-translate>{String(entry.row.battlegroupId || "Unknown")}</span></div></div>

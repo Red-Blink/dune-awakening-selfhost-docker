@@ -245,7 +245,6 @@ try{
    await profile.getByRole('button',{name:'Back to Players'}).click();
    await main.getByRole('button',{name:'Aster Vale',exact:true}).waitFor();
   }else if(name==='Backups'){
-   await main.getByRole('button',{name:'Show All Days'}).click();
    const rows=main.locator('.sp-backups-rows:visible .sp-row');
    assert.equal(await rows.count(),4);
    for(const row of await rows.all()){

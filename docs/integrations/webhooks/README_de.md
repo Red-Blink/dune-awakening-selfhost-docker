@@ -1,6 +1,6 @@
 # Webhook-Benachrichtigungen
 
-**Status:** Aktuell | **Zuletzt aktualisiert:** November 2026
+**Status:** Aktuell | **Zuletzt aktualisiert:** Dezember 2026
 
 > English version: [README.md](README.md)
 
@@ -12,6 +12,7 @@ Die Console kann eine Nachricht an Discord oder an einen beliebigen HTTPS-Endpun
 | **Karte gestartet / gestoppt** | Eine dynamische Karteninstanz (Landsraad, Dungeon, Story, Deep Desert, Social Hub …) wurde gestartet, konnte nicht starten oder wurde gestoppt, meist durch den Autoscaler. Standardmäßig aus. |
 | **Game-Update verfügbar** | Die Steam-Prüfung findet einen neueren Dune: Awakening-Server-Build als den installierten. |
 | **Console-Update verfügbar** | Auf GitHub ist eine neuere Dune-Docker-Version veröffentlicht. |
+| **Tagesbericht** | Einmal am Tag zur gewählten Uhrzeit: Kartenstarts, Neustarts, Fehler und die am häufigsten gestarteten Karten der letzten 24 Stunden. Standardmäßig aus. |
 
 Webhooks werden unter **Settings → Notifications** eingerichtet. Dafür ist weder eine Änderung an der `.env` noch ein Neustart nötig.
 
@@ -29,7 +30,10 @@ Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts 
 ### Discord-Details
 
 - **Mention role (ID, optional):** Die Console kann eine Discord-Rolle anpingen. Die ID der Rolle in Discord kopieren (**Servereinstellungen → Rollen**, Rechtsklick auf die Rolle, **Rollen-ID kopieren**; der Entwicklermodus muss aktiv sein) und **On failures** (fehlgeschlagene Neustarts und Karten, die nicht starten) oder **Always** wählen. Nur diese Rolle wird angepingt; `@everyone` und `@here` in einem Kartennamen oder Grund pingen nie. Bei **Never** (Standard) wird nie gepingt. Sonst pingt eine Testnachricht die Rolle immer, damit man es prüfen kann.
-- Nachrichten sind Discord-Karten ("Components V2"): ein farbiger Akzentbalken (grün für einen erfolgreichen Neustart, rot für einen fehlgeschlagenen, gold für Updates, blau für den Test), eine Überschrift mit Icon, das Dune-Docker-Logo, die Details und eine kleine Fußzeile mit Version und Zeitangabe in der Ortszeit des jeweiligen Lesers. Als Absender erscheint "Dune Docker" mit dem Logo als Avatar. Discord lädt das Logo aus dem öffentlichen GitHub-Repository.
+- Nachrichten sind Discord-Karten ("Components V2") mit farbigem Akzentbalken: grün für einen erfolgreichen Neustart, rot für einen Fehler, gold für Updates und laufende Neustarts, türkis für laufende Karten, grau für gestoppte. Neustarts der Battlegroup, Updates und der Tagesbericht haben ein Banner; Karten zeigen ihr eigenes Bild, oder das Logo, wenn es keines gibt. Zeiten erscheinen in der Sprache und Ortszeit des jeweiligen Lesers, zum Beispiel "vor 2 Minuten". Als Absender erscheint "Dune Docker" mit dem Logo als Avatar. Discord lädt alle Bilder aus dem öffentlichen GitHub-Repository.
+- **Karten teilen sich eine Nachricht.** Karten, die innerhalb von zehn Minuten starten, kommen in dieselbe Nachricht, höchstens sechs. Stoppt eine davon, wird die Nachricht aktualisiert, die ihren Start gemeldet hat, statt eine neue zu senden. Stopps von Karten, die keine Nachricht gemeldet hat, werden eigenständig gesendet. Eine Karte, die nicht starten konnte, bekommt immer eine eigene Nachricht.
+- **Ein Neustart der Battlegroup ist eine einzige Nachricht**, die von Phase zu Phase aktualisiert wird (Stoppen, Dienste, Karten, Abschluss) und am Ende das Ergebnis zeigt. Die Console prüft alle 15 Sekunden, sehr kurze Phasen können deshalb fehlen. Webhooks mit **Only failed restarts** bekommen keine Fortschrittsnachricht.
+- **Discord benachrichtigt nicht über aktualisierte Nachrichten.** Ein fehlgeschlagener Neustart wird deshalb zusätzlich als neue Nachricht gesendet, die auch die Rolle anpingen kann. Löscht jemand eine Nachricht in Discord, beginnt das nächste Ereignis eine neue.
 - **Forum- und Medienkanäle** brauchen einen Thread: `?thread_id=<Thread-ID>` an die Webhook-URL anhängen. Ohne lehnt Discord die Nachricht ab (HTTP 400), und die Console zeigt den Fehler unter dem Webhook.
 - Die Console sendet mit `wait=true`, damit Discord bestätigt, dass die Nachricht wirklich gespeichert wurde. Eine Nachricht, die Discord ablehnt, erscheint als Fehler statt als "zugestellt".
 - **Console-Update**-Nachrichten haben einen Button **View release**, der das Release auf GitHub öffnet. Das ist ein Discord-Link-Button. Update-Nachrichten zeigen den Versionssprung, zum Beispiel `v1.4.69 ➜ v1.4.70`.
@@ -47,6 +51,7 @@ Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts 
 | **Server restarts** | **Server restart** schaltet das Ereignis ein. **Scope**: Battlegroup, Maps (einzelne Karten und Sietches) und/oder Services (Standard: nur Battlegroup). **Trigger**: Manual (Console, CLI) und/oder Automatic (Zeitplan, Spiel-Update, Wiederherstellung). **Only failed restarts** meldet erfolgreiche Neustarts nicht. |
 | **Map instances** | **Map started** und **Map stopped** schalten die Ereignisse ein (standardmäßig aus). **Map types**: welche Kartenarten (siehe [Karteninstanzen](#karteninstanzen)). **Trigger**: Manual und/oder Automatic (Autoscaler, Always On, Deep Desert). |
 | **Updates** | **Game update available** und **Console update available**. |
+| **Daily Report** | **Daily Report** schaltet das Ereignis ein. **Time** und **Timezone**: wann er gesendet wird. Voreingestellt ist die Zeitzone deines Browsers; die Sommerzeit wird berücksichtigt. |
 | **Mention role** / **Mention the role** | Nur Discord, siehe [Discord-Details](#discord-details). |
 | **Update check interval (minutes)** | Wie oft die Console für Webhooks nach Game- und Console-Updates sucht (30 bis 1440, Standard 60). |
 
@@ -117,6 +122,13 @@ Jede neue Version wird pro Webhook einmal gemeldet:
 
 Update-Nachrichten sagen nur, dass ein Update **verfügbar** ist. Installieren und den anschließenden Neustart erledigst weiterhin du oder die automatischen Updates. Dieser Neustart erscheint dann als eigene Nachricht **Server-Neustart** mit dem Trigger **Game update**.
 
+### Tagesbericht
+
+Der Bericht entsteht aus dem Neustart-Journal und dem Karten-Journal. Er umfasst die 24 Stunden vor der gewählten Uhrzeit und den ganzen Server: Die Filter des Webhooks für Kartentyp, Scope und Trigger gelten hier nicht. **Failures** zählt fehlgeschlagene Neustarts und Karten, die nicht starten konnten; **restarts** zählt die erfolgreichen, auch die einzelner Karten und Dienste.
+
+- Den Bericht einzuschalten oder seine Uhrzeit zu ändern sendet nie sofort einen. Der erste Bericht kommt beim nächsten Erreichen dieser Uhrzeit.
+- Ist die Console zu dieser Zeit aus oder der Webhook nicht erreichbar, wird der Bericht noch innerhalb einer Stunde gesendet. Danach entfällt er bis zum nächsten Tag.
+
 ## Format für Generic JSON
 
 Webhooks vom Typ **Generic JSON** erhalten einen `POST` mit `content-type: application/json`:
@@ -159,9 +171,10 @@ Webhooks vom Typ **Generic JSON** erhalten einen `POST` mit `content-type: appli
 | `mapStarted`, `mapStopped` | Map type, Trigger, Reason | `id`, `at`, `action` (`started`, `start-failed`, `stopped`), `map`, `mapName`, `category`, `partitionId`, `label`, `source`, `reason` |
 | `gameUpdate` | Installed build, New build | `installed`, `latest` |
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
+| `dailyReport` | Map starts, Restarts, Failures | `from`, `to`, `mapsStarted`, `restarts`, `failures`, `topMaps` (`name`, `count`; höchstens drei) |
 | `test` | keine | `{}` |
 
-- `id` kennzeichnet das Ereignis und bleibt bei einem erneuten Zustellversuch gleich; ein Empfänger kann damit Doppelte erkennen: `serverRestart:<Neustart-ID>`, `mapStarted:<Eintrags-ID>`, `mapStopped:<Eintrags-ID>`, `gameUpdate:<Build>`, `consoleUpdate:<Version>`, `test:<zufällig>`.
+- `id` kennzeichnet das Ereignis und bleibt bei einem erneuten Zustellversuch gleich; ein Empfänger kann damit Doppelte erkennen: `serverRestart:<Neustart-ID>`, `mapStarted:<Eintrags-ID>`, `mapStopped:<Eintrags-ID>`, `gameUpdate:<Build>`, `consoleUpdate:<Version>`, `dailyReport:<Zeitpunkt>`, `test:<zufällig>`.
 - `timestamp` ist der Zeitpunkt des Ereignisses (bei einem Neustart: sein Ende). `sentAt` wird bei jedem Zustellversuch neu gesetzt; eine wiederholte Neustart-Nachricht kann Stunden jünger sein als ihr `timestamp`.
 
 Eine Antwort mit `2xx` gilt als zugestellt. Weiterleitungen werden nicht verfolgt. Die Anfrage bricht nach 10 Sekunden ab. Bei HTTP `429` wartet die Console die Zeit aus `Retry-After` ab (höchstens 30 Sekunden; 2 Sekunden, wenn der Header fehlt) und versucht es noch einmal.

@@ -57,6 +57,7 @@ runtime/scripts/sietches.sh preflight
 python3 runtime/scripts/usersettings.py preflight
 python3 runtime/scripts/usersettings.py materialize-current
 
+runtime/scripts/restart-progress.sh begin stopping "$history_source" "$history_reason" "$history_started" 2>/dev/null || true
 echo "Stopping autoscaler and state publishers..."
 runtime/scripts/autoscaler-control.sh stop || true
 runtime/scripts/publish-sietch-overrides.sh stop || true

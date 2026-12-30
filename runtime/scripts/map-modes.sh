@@ -17,6 +17,8 @@ source runtime/scripts/lib/postgres.sh
 # shellcheck source=runtime/scripts/lib/polar-worlds.sh
 source runtime/scripts/lib/polar-worlds.sh
 source runtime/scripts/lib/startup-jobs.sh
+# shellcheck source=runtime/scripts/lib/map-allocation.sh
+source runtime/scripts/lib/map-allocation.sh
 
 STATE_FILE="${DUNE_MAP_MODES_FILE:-runtime/generated/map-runtime-modes.json}"
 STATE_VERSION=3
@@ -468,7 +470,7 @@ recent_spawn_blocking() {
 }
 
 warming_always_on_count() {
-  local rows map partition_id server_id container logs pending running warming=0
+  local rows map partition_id server_id container pending running warming=0
 
   rows="$(dune_psql -At -F '|' -c "
     select wp.map, wp.partition_id, coalesce(wp.server_id, '')
@@ -477,9 +479,9 @@ warming_always_on_count() {
     where wp.map not in ('Survival_1', 'Overmap')
       and coalesce(fs.ready, false) = false
     order by wp.partition_id;
-  " 2>/dev/null || true)"
+  ")" || return 1
 
-  running="$(docker ps --format '{{.Names}}')" || return 1
+  running="$(timeout --kill-after=2s 8s docker ps --format '{{.Names}}')" || return 1
   while IFS='|' read -r map partition_id server_id; do
     [ -n "${map:-}" ] && [ -n "${partition_id:-}" ] || continue
     # Parent-owned launch jobs are counted separately, including ones that
@@ -493,11 +495,7 @@ warming_always_on_count() {
     # Count only a live container that has not logged readiness; stale database
     # assignments and log-confirmed ready servers must not block the next map.
     grep -Fxq "$container" <<<"$running" || continue
-    logs="$(timeout --kill-after=2s 12s docker logs --tail 4000 "$container" 2>&1 || true)"
-    if awk -v identity="partition $partition_id, server $server_id," '
-      index($0, "Server farm is READY") && index($0, identity) { found=1; exit }
-      END { exit !found }
-    ' <<<"$logs"; then
+    if dune_map_warmed "$container" "$partition_id" "$server_id"; then
       continue
     fi
     warming=$((warming + 1))
@@ -624,8 +622,9 @@ reconcile_map() {
   while IFS='|' read -r partition_id assigned; do
     [ -n "${partition_id:-}" ] || continue
     container="$(container_name_for_map_partition "$map" "$partition_id")"
-    running="$(docker ps --format '{{.Names}}' | grep -Ec "^${container}$" || true)"
-    if [ -n "$assigned" ]; then
+    running="$(timeout --kill-after=2s 8s docker ps --format '{{.Names}}' \
+      | awk -v name="$container" '$0 == name { n++ } END { print n+0 }')" || return 1
+    if [ -n "$assigned" ] && { [ "$running" != 0 ] || ! dune_recover_partition "$map" "$partition_id" "$assigned"; }; then
       echo "OK   always-on map=$map partition=$partition_id"
       continue
     fi

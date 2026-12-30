@@ -34,18 +34,23 @@ it("names moments and reasons in plain words, and keeps a text it cannot read", 
   expect(["Automatic Backup", "Pre-update Backup", "Restore Safety Backup", "Manual Backup", ""].map(backupSource)).toEqual(["Scheduled", "Before Update", "Before Restore", "Manual", "Unknown"]);
 });
 
-it("filters by day, and Select All only takes what is shown", () => {
+it("shows every backup first, and a day in the strip filters the list until it is chosen again", () => {
   const { onSelectAll } = mount();
-  expect(days().at(-1)).toHaveAttribute("aria-pressed", "true");
+  expect(days().every((day) => day.getAttribute("aria-pressed") === "false")).toBe(true);
+  for (const name of ["a.backup", "old.backup", "d.backup"]) expect(screen.getByLabelText(`Select backup ${name}`)).toBeVisible();
   fireEvent.click(days()[5]);
   expect(screen.queryByLabelText("Select backup a.backup")).toBeNull();
   fireEvent.click(screen.getByLabelText("Select all backups"));
   expect(onSelectAll).toHaveBeenCalledWith(["c.backup"]);
+  fireEvent.click(days()[5]);
+  expect(screen.getByLabelText("Select backup a.backup")).toBeVisible();
 });
 
-it("keeps older and undated archives reachable by showing every day", () => {
-  mount({ everything: true });
-  for (const name of ["old.backup", "d.backup"]) expect(screen.getByLabelText(`Select backup ${name}`)).toBeVisible();
+it("starts a long list with its newest ten entries", () => {
+  mount({ entries: Array.from({ length: 14 }, (_, index) => ({ ...entries[0], name: `n${index}.backup` })) });
+  expect(screen.queryByLabelText("Select backup n10.backup")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show All 14 Backups" }));
+  expect(screen.getByLabelText("Select backup n13.backup")).toBeVisible();
 });
 
 it("shows everything when no backup falls into the week", () => {

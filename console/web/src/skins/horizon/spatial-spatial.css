@@ -1,5 +1,7 @@
 /* Spatial interface. Every color derives from the console tokens, so palettes and skins keep working. */
 :root {
+  /* Stylesheets shared by both frames take their font sizes from here. */
+  --sp-fs-xs: .8rem; --sp-fs-s: .8667rem; --sp-fs-m: .9334rem; --sp-fs-l: 1.0667rem; --sp-fs-xl: 1.2667rem; --sp-fs-2xl: 1.4667rem; --sp-fs-3xl: 1.8rem;
   --sp-z1: color-mix(in srgb, var(--panel-soft) 82%, transparent);
   --sp-z3: color-mix(in srgb, var(--panel) 76%, transparent);
   --sp-z4: color-mix(in srgb, var(--text) 1.5%, var(--panel));

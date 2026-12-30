@@ -45,9 +45,9 @@ dialog.confirm-modal.arrival-inspection[open] {
 }
 
 .arrival-heading, .arrival-history { flex-wrap: wrap; justify-content: space-between; }
-.arrival-heading h4 { font-size: 1.2rem; margin: 0; color: var(--text-strong); }
+.arrival-heading h4 { font-size: var(--sp-fs-xl); margin: 0; color: var(--text-strong); }
 .arrival-heading > span, .arrival-inspection small, .arrival-times dt {
-  font-size: .85rem;
+  font-size: var(--sp-fs-s);
   line-height: 1.45;
 }
 
@@ -68,13 +68,13 @@ dialog.confirm-modal.arrival-inspection[open] {
 .arrival-history:dir(rtl) svg { transform: rotate(180deg); }
 .arrival-inspection .page-tabs[role="tablist"] { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .arrival-inspection .page-tabs[role="tablist"] button { min-inline-size: 0; justify-content: center; padding: .4rem; }
-.arrival-filter { display: grid; gap: .25rem; font-size: .85rem; }
+.arrival-filter { display: grid; gap: .25rem; font-size: var(--sp-fs-s); }
 .arrival-filter input { min-inline-size: 0; }
 .arrival-results > button { justify-self: center; }
 .arrival-comparison {
   border: 1px solid var(--border);
   border-radius: var(--ui-radius);
-  font-size: .9rem;
+  font-size: var(--sp-fs-m);
   font-variant-numeric: tabular-nums;
 }
 
@@ -96,9 +96,9 @@ dialog.confirm-modal.arrival-inspection[open] {
 }
 
 .arrival-stack + .arrival-stack { margin-block-start: .6rem; border-block-start: 1px solid var(--border); padding-block-start: .6rem; }
-.arrival-stack > span { font-size: .85rem; margin-inline-start: .5rem; }
+.arrival-stack > span { font-size: var(--sp-fs-s); margin-inline-start: .5rem; }
 .arrival-equipped { color: var(--accent-strong); font-weight: 600; }
-.arrival-augment { font-size: .85rem; margin-block-start: .45rem; }
+.arrival-augment { font-size: var(--sp-fs-s); margin-block-start: .45rem; }
 
 @container arrival (max-width: 38rem) {
   .arrival-inspection .page-tabs[role="tablist"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -116,5 +116,5 @@ dialog.confirm-modal.arrival-inspection[open] {
   .arrival-times > div + div { border-inline-start: none; border-block-start: 1px solid var(--border); }
   .arrival-times > div { padding: .4rem .6rem; }
   .arrival-comparison [role="row"] > * { padding: .5rem; }
-  .arrival-inspection .page-tabs[role="tablist"] button { font-size: .85rem; }
+  .arrival-inspection .page-tabs[role="tablist"] button { font-size: var(--sp-fs-s); }
 }

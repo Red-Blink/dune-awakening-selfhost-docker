@@ -3,7 +3,7 @@
   display: grid;
   gap: 8px;
   overflow-wrap: anywhere;
-  font-size: .9rem;
+  font-size: var(--sp-fs-m);
 }
 .welcomeBackRepair .welcomeBackContent label {
   display: flex;

@@ -555,6 +555,7 @@ run_now() {
   echo "Stopping battlegroup..."
   history_started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   history_started_epoch="$(date +%s)"
+  runtime/scripts/restart-progress.sh begin stopping Scheduled "Scheduled restart" "$history_started" 2>/dev/null || true
   runtime/scripts/stop-all.sh || {
     rc=$?
     history_finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

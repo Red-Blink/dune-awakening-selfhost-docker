@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { EllipsisVertical, GripVertical, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { moveOptionFocus } from "../components/common/accessibility";
 import { SettingSwitch } from "../components/common/SettingSwitch";
-import { animate, cssZoom } from "./behaviors";
+import { animate, cssZoom, useMedia } from "./behaviors";
 import { HoldButton } from "./confirm";
 import { isLively, useFloatingFrame } from "../skins/frame";
 import { useGlide } from "./glide";
@@ -35,11 +35,13 @@ export function RowActions({ items, label, className = "" }: { items: (MenuItem 
  */
 export function Actions({ primary, secondary, more, moreLabel }: { primary?: ReactNode; secondary?: ReactNode; more?: (MenuItem | null | false | undefined)[]; moreLabel?: string }) {
   const floating = useFloatingFrame();
+  // A phone shows the main commands. The others share one named menu, so the page itself stays in sight.
+  const phone = useMedia("(max-width: 760px)");
   if (floating) {
     const items = more?.filter(Boolean);
     return <div className="sp-actions">{secondary}{primary}{items?.length ? <MenuButton items={items} label={moreLabel} /> : null}</div>;
   }
-  const commands: ReactNode[] = [], refresh: ReactNode[] = [];
+  const commands: MenuItem[] = [], refresh: ReactNode[] = [];
   const options: MenuItem[] = [], risky: MenuItem[] = [];
   let group = "";
   for (const item of more ?? []) {
@@ -56,11 +58,17 @@ export function Actions({ primary, secondary, more, moreLabel }: { primary?: Rea
     }
     // The label of a refresh button changes while it works; its key does not, so it keeps the focus.
     if (isRefresh(item)) refresh.push(<ActionButton key={`refresh-${refresh.length}`} item={item} className="sp-btn" />);
-    else commands.push(<ActionButton key={item.label} item={item} className="sp-btn" />);
+    else commands.push(item);
   }
   if (options.at(-1) === "-") options.pop();
   const label = moreLabel || group || "Options";
-  return <div className="sp-actions">{primary}{refresh}{secondary}{commands}{options.length > 0 && <MenuButton items={options} text={label} label={label} />}{risky.length > 0 && <MenuButton className="sp-btn-danger" icon={TriangleAlert} items={risky} text="Danger Zone" label="Danger Zone" />}</div>;
+  const button = (item: MenuItem) => item !== "-" && !("heading" in item) && <ActionButton key={item.label} item={item} className="sp-btn" />;
+  const room = primary && secondary ? 0 : primary || secondary ? 1 : 2;
+  if (phone && commands.length + Number(options.length > 0) + Number(risky.length > 0) > room + 1) {
+    const rest: MenuItem[] = [...commands.slice(room), ...(options.length ? ["-" as const, ...options] : []), ...(risky.length ? ["-" as const, ...risky] : [])];
+    return <div className="sp-actions">{primary}{refresh}{secondary}{commands.slice(0, room).map(button)}<MenuButton items={rest} text="More" label="More" /></div>;
+  }
+  return <div className="sp-actions">{primary}{refresh}{secondary}{commands.map(button)}{options.length > 0 && <MenuButton items={options} text={label} label={label} />}{risky.length > 0 && <MenuButton className="sp-btn-danger" icon={TriangleAlert} items={risky} text="Danger Zone" label="Danger Zone" />}</div>;
 }
 export function PageHead({ title, intro, children }: { title: string; intro?: ReactNode; children?: ReactNode }) {
   return <div className="sp-page-head"><div><h1>{title}</h1>{intro && <p>{intro}</p>}</div>{children}</div>;

@@ -1,10 +1,10 @@
-.server-local-ip .pn-shortcut { min-height: 28px; padding: 3px 6px; background: none; border: 0; color: var(--title); font-size: .85rem; text-decoration: underline; }
+.server-local-ip .pn-shortcut { min-height: 28px; padding: 3px 6px; background: none; border: 0; color: var(--title); font-size: var(--sp-fs-s); text-decoration: underline; }
 .private-network { display: grid; gap: 18px; overflow-wrap: anywhere; container-type: inline-size; }
 .private-network :is(h4, h5, p, ol, dl, dd) { margin: 0; }
 .private-network :is(h4, h5, a, button) { display: inline-flex; align-items: center; gap: 8px; }
 .private-network svg { flex: none; }
-.private-network h4 { font-size: 1.15rem; color: var(--title); }
-.private-network h5 { color: var(--text-strong); font-size: 1.05rem; }
+.private-network h4 { font-size: var(--sp-fs-xl); color: var(--title); }
+.private-network h5 { color: var(--text-strong); font-size: var(--sp-fs-l); }
 .private-network p { color: var(--text-subtle); line-height: 1.55; max-inline-size: 75ch; }
 .private-network a { color: var(--title); min-block-size: var(--ui-target); }
 .pn-heading, .pn-buttons, .pn-auth { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -14,7 +14,7 @@
 .pn-status.connected, .pn-steps .done { color: var(--success-text); }
 .pn-steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 0; list-style: none; gap: 10px; }
 .pn-steps li { display: flex; gap: 9px; align-items: center; padding: 10px 2px; border-block-end: 2px solid var(--border); color: var(--text-subtle); }
-.pn-step-marker { display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; inline-size: 28px; block-size: 28px; flex: none; font-size: .875rem; line-height: 1; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+.pn-step-marker { display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; inline-size: 28px; block-size: 28px; flex: none; font-size: var(--sp-fs-s); line-height: 1; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
 .pn-step-marker > span { text-box: trim-both cap alphabetic; }
 .pn-steps li[aria-current] { border-color: var(--accent); color: var(--title); }
 .pn-steps li[aria-current] .pn-step-marker { background: var(--title); color: var(--panel-muted); }
@@ -53,7 +53,7 @@
   .pn-buttons, .pn-content, .pn-auth { inline-size: 100%; }
   .pn-buttons > :is(button, a) { inline-size: 100%; justify-content: center; text-align: center; }
   .pn-auth { justify-content: center; text-align: center; }
-  .pn-steps li { font-size: .86rem; gap: 5px; }
+  .pn-steps li { font-size: var(--sp-fs-s); gap: 5px; }
   .pn-step-marker { inline-size: 24px; block-size: 24px; }
 }
 @media (pointer: coarse) { .server-local-ip .pn-shortcut { min-height: var(--ui-target); } }

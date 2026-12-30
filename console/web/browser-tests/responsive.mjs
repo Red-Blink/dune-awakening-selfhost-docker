@@ -27,6 +27,9 @@ async function checkPanelFit(page,label) {
 async function checkBackupActions(page,label) {
   const rows=page.locator('.sp-backups-rows:visible .sp-row');
   await rows.last().waitFor();
+  // A long list of database backups starts with its newest ten.
+  const all=page.getByRole('button',{name:'Show All 18 Backups'});
+  if(label==='Database'){assert.equal(await rows.count(),10);await all.click();}
   assert.equal(await rows.count(),18);
   for(const [width,height] of sizes){
     await page.setViewportSize({width,height});
@@ -365,7 +368,8 @@ try {
         assert.ok(await page.locator('.stack-version-button').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'version fits');
         await page.getByRole('button',{name:'Remove 60 min'}).click({trial:true});
         await page.locator('.sp-updates-bar .primary').click({trial:true});
-        await main.getByRole('button',{name:'Maintenance'}).click();
+        // A phone may keep the rare commands together in the menu More.
+        await main.getByRole('button',{name:/^(More|Maintenance)$/}).click();
         const logout=page.getByRole('menuitem',{name:/Log[ ]?out|Sign Out/i});
         await logout.click({trial:true});
         await logout.press('Escape');
@@ -459,7 +463,6 @@ try {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
     if(tab==='Backups'){
-      await main.getByRole('button',{name:'Show All Days'}).click();
       await checkBackupActions(page,'Database');
       await select(main,'System');
       await checkBackupActions(page,'System');
