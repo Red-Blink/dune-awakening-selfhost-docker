@@ -1,5 +1,6 @@
 import { previewVersionTask, sampleLogs, sampleResponse } from './sampleData';
 import { sampleTransferAnalysis, sampleTransferReport } from './data/serverTransfer';
+import { sampleSchedules } from './data/operations';
 import { SetupUpload, setupPreview, setupResponse } from './data/setup';
 const notice='Explore the Console with sample data. Server management actions are disabled.';
 const previewDetails='This preview is close to v1.4.59. Some values and details are simplified or not yet populated.';
@@ -26,6 +27,7 @@ export function installPreview(){
   const method=options?.method||request?.method||'GET';
   const setup=setupResponse(url.pathname,method.toUpperCase());
   if(setup!==undefined)return new Response(JSON.stringify(setup),{headers:{'content-type':'application/json'}});
+  if(interactive&&method.toUpperCase()==='POST'&&/^\/api\/server\/(restart-schedule|ip-change-restart)$/.test(url.pathname))Object.assign(sampleSchedules[url.pathname.endsWith('schedule')?'daily':'address'],JSON.parse(String(options?.body||'{}')));
   if(interactive&&url.pathname.startsWith('/api/')&&!['GET','HEAD'].includes(method.toUpperCase())&&!url.pathname.startsWith('/api/backups/transfer/')&&!url.pathname.startsWith('/api/updates/check'))return new Response(JSON.stringify({ok:true,supported:true,message:'Accepted in the preview.',task:{...previewVersionTask('stack'),id:'preview-task'}}),{headers:{'content-type':'application/json'}});
   if(url.pathname.startsWith('/api/')&&!['GET','HEAD'].includes(method.toUpperCase()))return previewApiResponse(url,method,options?.body);
   if(url.pathname==='/api/i18n/languages')return nativeFetch('/preview-data/languages.json');

@@ -81,7 +81,7 @@
 .asleep > .sp-maps-art { filter: saturate(.7) brightness(.86); }
 .sp-maps-instance { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sp-maps-instance > div { min-width: 0; overflow-wrap: anywhere; }
-:is(.sp-maps-instance, .sp-maps-group) .sp-maps-art {
+:is(.sp-maps-instance, .sp-maps-kind) .sp-maps-art {
   flex: none; width: clamp(58px, 9vw, 90px); aspect-ratio: 1.8;
   border: 1px solid var(--sp-rule); border-radius: 6px;
 }
@@ -99,7 +99,7 @@
 }
 
 /* ---------- Instanced maps ---------- */
-.sp-maps-group { --sp-cols: minmax(0, 1.3fr) minmax(0, 2fr) 130px 20px; } .sp-maps-group > .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sp-maps-group > svg { color: var(--muted-warm); } .sp-maps-group-ic { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--sp-tint); color: var(--accent-strong); }
+.sp-maps-group-ic { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--sp-tint); color: var(--accent-strong); }
 .sp-maps-lines .sp-maps-line { padding-inline: 0; --sp-cols: minmax(0, 24rem) 190px auto; justify-content: start; } .sp-maps-line .map-status-cell { margin-top: 5px; } .sp-maps-line-edit { display: grid; gap: 14px; justify-items: start; padding: 4px 0 18px; border-bottom: 1px solid var(--sp-rule); } .sp-maps-line .map-mode-button { width: 100%; }
 
 /* ---------- Open map ---------- */
@@ -136,4 +136,10 @@
   .sp-row.sp-maps-place, .sp-maps-lines .sp-row.sp-maps-line { grid-template-columns: minmax(0, 1fr) auto; } .sp-maps-line > .map-mode-menu { grid-column: 1; }
   .sp-maps-line > .sp-maps-instance { grid-column: 1 / -1; }
 }
-.sp-maps-group > .muted { white-space: normal; overflow-wrap: anywhere; }
+
+/* Kinds of instanced maps. Their maps show after a click. */
+.sp-maps-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1px; margin-top: 10px; border-top: 1px solid var(--sp-rule); }
+.sp-maps-kind { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 12px 18px; box-shadow: 0 0 0 1px var(--sp-rule); cursor: pointer; }
+.sp-maps-kind:hover { background: var(--sp-tint); }
+.sp-maps-kind small { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.sp-maps-kind > svg { flex: none; color: var(--muted-warm); }

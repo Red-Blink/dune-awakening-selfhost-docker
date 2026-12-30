@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { cssZoom } from "../../spatial/behaviors";
 
 export type AugmentEffect = { label: string; value: string; tone: "positive" | "negative" | "neutral"; text: string };
 export type AugmentOption = { id: string; name: string; displayName?: string; effects?: AugmentEffect[] };
@@ -57,7 +58,8 @@ export function AugmentDropdown({
     const left = Math.min(Math.max(controlRect.left, minLeft), Math.max(minLeft, maxLeft - width));
     const rawTop = openBelow ? controlRect.bottom + gap : controlRect.top - gap - maxHeight;
     const top = Math.min(Math.max(rawTop, mainRect.top + inset), Math.max(mainRect.top + inset, mainRect.bottom - inset - maxHeight));
-    setMenuStyle({ left, top, width, maxHeight });
+    const zoom = cssZoom(root);
+    setMenuStyle({ left: left / zoom, top: top / zoom, width: width / zoom, maxHeight: maxHeight / zoom });
   }, []);
 
   useEffect(() => {

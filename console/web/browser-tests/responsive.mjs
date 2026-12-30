@@ -572,7 +572,7 @@ try {
         for(const [width,height]of sizes){
           await page.setViewportSize({width,height});
           await checkPanelFit(page,`${section} at ${width}px`);
-          assert.ok(await table.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1),`${section} fits its panel without horizontal scrolling`);
+          assert.ok(await table.evaluate(e=>e.offsetWidth<=e.parentElement.clientWidth+1),`${section} fits its panel without horizontal scrolling`);
           if(section!=='Inventory')for(const cell of await table.locator('th').all())assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'headings fit');
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${section} detail panel fits ${width}px`);
           assert.ok(await profile.locator('.playerAdmin_container').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} dossier fits`);
@@ -586,7 +586,7 @@ try {
               const rail = items.parentElement;
               const rule = getComputedStyle(rail, '::before');
               const icon = items.querySelector('button')?.getBoundingClientRect();
-              const center = rail.getBoundingClientRect().top + parseFloat(rule.top);
+              const center = rail.getBoundingClientRect().top + parseFloat(rule.top) * (rail.currentCSSZoom || 1);
               return rule.display !== 'none' && rule.backgroundImage.includes('linear-gradient')
                 && parseFloat(rule.height) > 0 && icon && Math.abs(center - icon.top - icon.height / 2) <= 1;
             }), `${section} gold rule runs behind the category icons at ${width}px`);
@@ -615,7 +615,7 @@ try {
           for(const [width,height]of sizes){
             await page.setViewportSize({width,height});
             await checkPanelFit(page,'Give Items '+width);
-            if(width>=1280)assert.ok(await packageTable.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1),'Give Items draft fits its panel');
+            if(width>=1280)assert.ok(await packageTable.evaluate(e=>e.offsetWidth<=e.parentElement.clientWidth+1),'Give Items draft fits its panel');
             for(const cell of await packageTable.locator('th').all())assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`Give Items ${await cell.textContent()} heading fits at ${width}px`);
             for(const control of await packageTable.locator('button,input,select').all())assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('td').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),'Give Items edit controls stay in their cells');
           }
@@ -654,7 +654,7 @@ try {
     await table.locator('tbody tr').first().waitFor();
     for(const [width,height]of sizes){
       await page.setViewportSize({width,height});
-      if(width>=1280)assert.ok(await table.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1),`${name} fits its panel`);
+      if(width>=1280)assert.ok(await table.evaluate(e=>e.offsetWidth<=e.parentElement.clientWidth+1),`${name} fits its panel`);
       for(const cell of await table.locator('th').all())assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${name} heading fits`);
       for(const control of await table.locator('button,input,select').all())assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('td,th').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),`${name} controls stay in their columns`);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name} fits ${width}px`);

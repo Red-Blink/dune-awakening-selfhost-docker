@@ -6,6 +6,7 @@ import "./interface.css";
 import "./tables.css";
 import "./spatial/spatial.css";
 import "./spatial/pairs.css";
+import "./spatial/frame.css";
 import { syncTableLayouts } from "./lib/tableLayout";
 import { syncOverlayViewport } from "./lib/overlayViewport";
 import { initTheme } from "./themes/themeBoot";

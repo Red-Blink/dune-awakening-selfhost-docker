@@ -1,5 +1,5 @@
 .sp-backups, .sp-backups .backups-tab-group:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; } .sp-backups > .page-tabs { margin: 0; } .sp-backups p { margin: 0; } .sp-backups .backup-result { margin: 0; } .sp-backups .backups-widget-zone { min-width: 0; }
-.sp-backups .sp-cols > *, .sp-backups-main { min-width: 0; } .sp-backups .backups-tab-group > .sp-cols, .sp-backups .backups-widget-zone:not(.skin-widget-grid) > .sp-cols { align-items: start; } .sp-shell p.sp-backups-foot { max-width: 100ch; padding: 0 4px; font-size: 12.5px; }
+.sp-backups .sp-cols > *, .sp-backups-main { min-width: 0; } .sp-shell p.sp-backups-foot { max-width: 100ch; padding: 0 4px; font-size: 12.5px; }
 .sp-backups .sp-backups-main { gap: .65rem; }
 .sp-backups-week {
   display: grid;

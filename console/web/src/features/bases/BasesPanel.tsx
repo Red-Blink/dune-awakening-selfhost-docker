@@ -25,6 +25,7 @@ import { childAccessPieceCountForPartition, pendingRefillCountForPartition, useP
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "../server/restartQueueGuard";
 import { Building2, ChevronRight, Clock, RefreshCw, Upload } from "lucide-react";
 import { Actions, Empty, Expand, Facts, MenuButton, Meter, PageHead, PulseButton, SearchExpand, Segments, Setting, Skeleton, openable, useContextMenu } from "../../spatial";
+import { cssZoom } from "../../spatial/behaviors";
 import "./spatial.css";
 type BasesPanelProps = {
   onError: (text: string) => void;
@@ -1225,8 +1226,8 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
     // z-index).
     const header = wrap.querySelector<HTMLElement>(".bases-table > thead > tr");
     const update = () => {
-      wrap.style.setProperty("--bases-expanded-row-height", `${row.getBoundingClientRect().height}px`);
-      if (header) wrap.style.setProperty("--bases-header-height", `${header.getBoundingClientRect().height}px`);
+      wrap.style.setProperty("--bases-expanded-row-height", `${row.getBoundingClientRect().height / cssZoom(row)}px`);
+      if (header) wrap.style.setProperty("--bases-header-height", `${header.getBoundingClientRect().height / cssZoom(header)}px`);
     };
     const clear = () => {
       wrap.style.removeProperty("--bases-expanded-row-height");

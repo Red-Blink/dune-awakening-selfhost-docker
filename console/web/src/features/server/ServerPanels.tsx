@@ -1653,15 +1653,32 @@ export function lifeSentence(value: unknown, { parts, ready, upFor, step }: { pa
 const CHAIN_ICONS: Record<string, typeof Database> = { database: Database, messaging: MessageCircle, battlegroup: Waypoints, games: MapIcon, fls: Satellite };
 const CHAIN_SERVICES: Record<string, string[]> = { database: ["postgres"], messaging: ["rmq-admin", "rmq-game", "text-router"], battlegroup: ["gateway", "director"], games: ["survival-1", "overmap"] };
 
-/** The services inside one part, each with its own restart. */
-function ServiceUnits({ part, disabled, onRestart }: { part: string; disabled: boolean; onRestart: (service: string, trigger: HTMLButtonElement) => void }) {
-  const services = CHAIN_SERVICES[part];
-  if (!services) return null;
-  return <ul className="sp-units">{services.map((service) => {
-    const label = RESTARTABLE_SERVICES.find((target) => target.value === service)?.label || service;
-    return <li key={service}><span>{label}</span><button type="button" className="sp-btn sp-unit-restart" aria-label={`Restart ${label}`} title={`Restart ${label}`} disabled={disabled}
-      onClick={(event) => onRestart(service, event.currentTarget)}><RotateCw size={15} aria-hidden="true" /></button></li>;
-  })}</ul>;
+/** Raw labels such as "Director heartbeat", "TextRouter" or "READY" in the spelling of the Console. */
+const titled = (text: string) => text.replace(/([a-z])([A-Z][a-z])/g, "$1 $2").replaceAll("_", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase()).replace(/\b(READY|WAIT|WARN|FAIL|PENDING|QUEUED)\b/g, (word) => word[0] + word.slice(1).toLowerCase());
+
+type ServiceRestart = (service: string, trigger: HTMLButtonElement) => void;
+
+/** What stands behind one part: a box per topic. A service and its container are one line, with the restart at its end. */
+function ServiceDetails({ part, groups, disabled, onRestart }: { part: string; groups: HomeDetailGroup[]; disabled: boolean; onRestart: ServiceRestart }) {
+  const services = (CHAIN_SERVICES[part] || []).map((id) => ({ id, label: RESTARTABLE_SERVICES.find((target) => target.value === id)?.label || id }));
+  const serviceOf = (name: string) => services.find(({ id }) => name.toLowerCase().replaceAll("_", "-").replace(/^dune-(server-)?/, "") === id);
+  const runs = (group: HomeDetailGroup) => /^(Containers|Maps)$/.test(group.title);
+  const lines = groups.map((group) => ({ title: group.title === "Containers" ? "Services" : group.title, rows: group.rows.map((row) => {
+    const service = runs(group) ? serviceOf(row.name) : undefined, port = group.title === "Ports" ? row.name.match(/^(.+) (\d+\/\w+)$/) : null;
+    const map = group.title === "Maps" ? friendlyMapName(row.name) : "";
+    return { ...row, service, name: service?.label || map || titled(port?.[1] || row.name), note: row.note || (service && map !== service.label ? map : ""), code: port?.[2] || (service && group.title === "Containers" ? row.name : "") };
+  }) }));
+  // Without a reading of the containers the services can still be restarted.
+  if (services.length && !groups.some(runs)) lines.unshift({ title: "Services", rows: services.map((service) => ({ name: service.label, value: "", note: "", code: "", service })) });
+  return <div className="sp-parts">{lines.map((group) => <section className={group.rows.length > 8 ? "wide" : undefined} aria-label={group.title} key={group.title}>
+    <h4>{group.title}</h4>
+    <ul>{[...group.rows].sort((one, two) => Number(Boolean(two.service)) - Number(Boolean(one.service))).map((row, index) => <li key={`${row.name}-${row.code}-${index}`}>
+      <div><strong data-no-translate>{row.name}</strong>{row.code && <small className="sp-mono" dir="ltr" data-no-translate>{row.code}</small>}{row.note && <small data-no-translate>{row.note}</small>}</div>
+      <span className={`sp-parts-state ${homeDetailTone(row.value)}`} data-no-translate>{group.title === "Services" ? row.value : titled(row.value)}</span>
+      {row.service ? <button type="button" className="sp-btn sp-unit-restart" aria-label={`Restart ${row.service.label}`} title={`Restart ${row.service.label}`} disabled={disabled}
+        onClick={(event) => { if (row.service) onRestart(row.service.id, event.currentTarget); }}><RotateCw size={15} aria-hidden="true" /></button> : null}
+    </li>)}</ul>
+  </section>)}</div>;
 }
 
 /** One line per part. Its name opens and closes the details, so the control never moves. */
@@ -1671,28 +1688,28 @@ function ServiceChain({ items, details, disabled, onRestart }: {
   disabled: boolean;
   onRestart: (service: string, trigger: HTMLButtonElement) => void;
 }) {
-  const [open, setOpen] = useState<readonly string[]>([]);
-  return <div className="sp-card flush sp-services">
+  const [open, setOpen] = useState("");
+  return <div className="sp-card flush sp-services"><div className="sp-services-row" style={{ "--sp-parts": items.length } as CSSProperties}>
     {items.map((item) => {
       const Icon = CHAIN_ICONS[item.id] || Database;
       const groups = details[item.id] || [];
-      const shown = groups.length > 0 && open.includes(item.id);
+      const known = groups.length > 0 || Boolean(CHAIN_SERVICES[item.id]);
+      const shown = known && open === item.id;
       return <article key={item.id} aria-label={item.label} className={`sp-service ${normalizeStatus(item.status)}`}>
         <div className="sp-service-line">
-          <button type="button" className="sp-service-name" aria-label={`${item.label} details`} aria-expanded={shown} aria-controls={shown ? `sp-service-${item.id}` : undefined} disabled={!groups.length}
-            onClick={() => setOpen((current) => shown ? current.filter((id) => id !== item.id) : [...current, item.id])}>
+          <button type="button" className="sp-service-name" aria-label={`${item.label} details`} aria-expanded={shown} aria-controls={shown ? `sp-service-${item.id}` : undefined} disabled={!known}
+            onClick={() => setOpen(shown ? "" : item.id)}>
             <ChevronRight className="turn" size={16} aria-hidden="true" />
             <Icon className="mark" size={18} aria-hidden="true" />
             <span><strong>{item.label}</strong>
               <small><span>{formatDisplayValue(item.value)}</span>{item.detail && <span>{item.detail}</span>}</small>
             </span>
           </button>
-          <ServiceUnits part={item.id} disabled={disabled} onRestart={onRestart} />
         </div>
-        {shown && <div className="sp-service-detail" id={`sp-service-${item.id}`}><HomeDetailList groups={groups} /></div>}
+        {shown && <div className="sp-service-detail" id={`sp-service-${item.id}`}><ServiceDetails part={item.id} groups={groups} disabled={disabled} onRestart={onRestart} /></div>}
       </article>;
     })}
-  </div>;
+  </div></div>;
 }
 
 export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
@@ -2003,7 +2020,7 @@ function ReadinessCard({ readiness, status, onRun }: { readiness: string; status
   let index = 0;
   return <section className="sp-card"><div className="sp-card-head"><ListChecks size={18} aria-hidden="true" /><h2>Readiness Checks</h2><span className="sp-push sp-flex"><span className="muted sp-num sp-server-count">{all.length ? `${passed} of ${all.length} passed` : ""}</span><RunButton className="sp-btn primary sm" busyLabel="Checking…" doneLabel="Checked" onError={setFailed} run={async () => { setFailed(""); await onRun(); setRound((value) => value + 1); }}>Run Checks</RunButton></span></div>
     {failed && <p className="sp-note bad" role="alert">{failed}</p>}
-    {all.length ? <div className="sp-server-checks" key={round}>{groups.map(([group, rows]) => <div className="sp-server-checkgroup" key={group}><h3>{CHECK_GROUPS[group] || group}</h3><ul>{rows.map((row, at) => { const tone = row.status === "Ready" ? "ok" : row.status === "Failed" ? "bad" : "warn"; index += 1; return <li className={tone} key={`${row.name}-${at}`} title={row.detail}><span className="sp-server-dot" style={{ "--sp-at": Math.min(index, 60) } as CSSProperties}>{tone === "ok" ? <CheckDraw /> : tone === "bad" ? <X size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}</span><span>{row.name}{tone !== "ok" && <small>{row.detail || row.status}</small>}</span></li>; })}</ul></div>)}</div> : <p className="muted">Readiness has not been checked yet.</p>}
+    {all.length ? <div className="sp-probes" key={round}>{groups.map(([group, rows]) => { const good = rows.filter((row) => row.status === "Ready").length, bad = rows.some((row) => row.status === "Failed"); return <details className="sp-probe" key={`${group}-${good === rows.length}`} open={good < rows.length || undefined}><summary><ChevronRight className="turn" size={16} aria-hidden="true" /><span className={`sp-probe-mark ${good === rows.length ? "ok" : bad ? "bad" : "warn"}`}>{good === rows.length ? <CheckDraw /> : bad ? <X size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}</span><strong>{CHECK_GROUPS[group] || group}</strong><span className="sp-num">{good} of {rows.length} passed</span></summary><ul>{rows.map((row, at) => { const tone = row.status === "Ready" ? "ok" : row.status === "Failed" ? "bad" : "warn"; index += 1; return <li className={tone} key={`${row.name}-${at}`} title={row.detail}><span className="sp-server-dot" style={{ "--sp-at": Math.min(index, 60) } as CSSProperties}>{tone === "ok" ? <CheckDraw /> : tone === "bad" ? <X size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}</span><span>{row.name}{tone !== "ok" && <small>{row.detail || row.status}</small>}</span></li>; })}</ul></details>; })}</div> : <p className="muted">Readiness has not been checked yet.</p>}
   </section>;
 }
 

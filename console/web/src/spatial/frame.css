@@ -1,0 +1,26 @@
+/* The Console keeps a readable width on every screen and stays in the middle of the window.
+   Boxes that stand side by side share one height. */
+:root { --sp-frame: 1600px; }
+
+.sp-shell:not(.sp-floating) { width: 100%; max-width: var(--sp-frame); margin-inline: auto; }
+
+/* ---------- Large windows: everything grows together instead of getting wider ---------- */
+@media (min-width: 2400px) and (min-height: 1100px) { :root { --sp-zoom: 1.15; } }
+@media (min-width: 3000px) and (min-height: 1200px) { :root { --sp-zoom: 1.25; } }
+@media (min-width: 3600px) and (min-height: 1800px) { :root { --sp-zoom: 1.5; } }
+
+/* ---------- Boxes side by side ---------- */
+.sp-shell .sp-cols,
+.sp-shell .sp-settings .settings-section-stack:not(.skin-widget-grid) { align-items: stretch; }
+/* In a column of several boxes the last one takes the rest of the height. */
+.sp-shell .sp-cols > .sp-stack:not(.sp-card) { display: flex; flex-direction: column; align-items: stretch; }
+.sp-shell .sp-cols > .sp-stack:not(.sp-card) > * { flex: none; }
+.sp-shell .sp-cols > .sp-stack:not(.sp-card) > :last-child { flex: 1 0 auto; }
+.sp-shell :is(.sp-chat-side, .sp-database-side) { align-self: stretch; }
+/* Titles stand on one line, with or without a switch beside them. */
+.sp-shell .sp-card-head { min-height: 2rem; }
+/* Older dialogs grow with the page too and still fit into the window. */
+@media (min-width: 2400px) and (min-height: 1100px) {
+  body > .modal-overlay > :not(.sp-dialog, .sp-expanded) { zoom: var(--sp-zoom, 1); }
+  .modal-overlay > :not(.sp-dialog, .sp-expanded) { max-height: calc(var(--sp-view) - 40px); }
+}

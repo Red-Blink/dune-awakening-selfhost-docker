@@ -217,13 +217,10 @@
 }
 @media (max-width: 760px) and (max-height: 700px) { .sp-page-head p { display: none; } }
 
-/* ---------- Wide windows: lists use the width for a second column instead of stretching ---------- */
-@media (min-width: 2000px) {
-  .sp-rows:has(> :is(.sp-bases-row, .sp-maps-group)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-rows > :is(.sp-bases-row, .sp-maps-group):nth-child(odd):not(:last-child) { border-inline-end: 1px solid var(--sp-rule); }
-}
-/* ---------- Very large windows without display scaling: everything grows together ---------- */
-@media (min-width: 3000px) and (min-height: 1200px) { :root { --sp-zoom: 1.2; } }
-@media (min-width: 3600px) and (min-height: 1800px) { :root { --sp-zoom: 1.45; } }
+/* ---------- Windows wider than the Console: a line marks where it ends ---------- */
+body:has(.sp-shell) { background: var(--bg); }
+@media (min-width: 1601px) { .sp-shell:not(.sp-floating) { border-inline: 1px solid var(--sp-line); } }
+/* ---------- Very large windows without display scaling: everything grows together (sizes in frame.css) ---------- */
 .sp-shell:not(.sp-floating), .sp-floating > *, .sp-dialog, .sp-expanded, .sp-menu, .sp-toasts, .login-screen .sp-login-card { zoom: var(--sp-zoom, 1); }
 .sp-shell:not(.sp-floating) { min-height: calc(100dvh / var(--sp-zoom, 1)); } .sp-shell:not(.sp-floating) > .sp-rail { height: calc(100dvh / var(--sp-zoom, 1)); }
 @media (max-width: 760px) { .sp-shell:not(.sp-floating) > .sp-rail { height: auto; } }

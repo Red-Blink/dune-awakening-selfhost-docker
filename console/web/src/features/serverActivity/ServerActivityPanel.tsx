@@ -304,7 +304,7 @@ function Arrivals({ first, full = false }: { first: TransferView; full?: boolean
   return <>
     {full
       ? <section className="activity-arrivals" aria-label="Incoming Characters"><h2>Incoming Characters</h2>{roster}</section>
-      : <details className="sp-more activity-arrivals" open><summary>Incoming Characters</summary>{roster}</details>}
+      : <details className="sp-more activity-arrivals"><summary>Incoming Characters</summary>{roster}</details>}
     {arrivalId && <ArrivalInspection arrivalId={arrivalId} onClose={() => setArrivalId(null)} />}
   </>;
 }

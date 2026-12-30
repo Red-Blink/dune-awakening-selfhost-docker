@@ -66,15 +66,17 @@ describe("Battlegroup parts and stop", () => {
     await act(async () => { render(<Harness status={statusText()} />); });
     const view = within(screen.getByRole("article", { name: "Messaging" }));
     expect(view.queryByRole("button", { name: "Restart Director" })).toBeNull();
-    expect(view.getByRole("button", { name: "Restart RabbitMQ Admin" })).toBeVisible();
+    expect(view.queryByRole("button", { name: "Restart RabbitMQ Admin" })).not.toBeInTheDocument();
     // The same control opens and closes, and it stays in its place.
     const details = view.getByRole("button", { name: "Messaging details" });
     expect(view.queryByText("dune-rmq-game")).toBeNull();
     fireEvent.click(details);
     expect(details).toHaveAttribute("aria-expanded", "true");
     expect(view.getByText("dune-rmq-game")).toBeVisible();
+    expect(view.getByRole("button", { name: "Restart RabbitMQ Admin" })).toBeVisible();
     fireEvent.click(details);
     expect(view.queryByText("dune-rmq-game")).toBeNull();
+    fireEvent.click(details);
     expect(serverApi.restartService).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Restart Battlegroup" })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();

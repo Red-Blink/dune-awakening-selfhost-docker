@@ -17,13 +17,13 @@ beforeEach(() => {
 });
 const mount = () => act(async () => { render(<ScheduledRestart disabled={false} onBusy={onBusy} />); });
 
-it("saves a changed time once the field is left, with the saved notice", async () => {
+it("saves a changed time with its button, with the saved notice", async () => {
   api.saveRestartSchedule.mockResolvedValue(done);
   await mount();
   const time = screen.getByLabelText("Time");
   fireEvent.change(time, { target: { value: "05:30" } });
   expect(api.saveRestartSchedule).not.toHaveBeenCalled();
-  await act(async () => { fireEvent.blur(time); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Schedule" })); });
   expect(api.saveRestartSchedule).toHaveBeenCalledWith({ enabled: true, time: "05:30", notifyMinutes: 15 });
   expect(onBusy.mock.calls).toEqual([[true], [false]]);
 });
@@ -33,8 +33,35 @@ it("reports a timer the host did not install and shows the stored state again", 
   await mount();
   expect(screen.getByText("No Restart Scheduled")).toBeVisible();
   await act(async () => { fireEvent.click(screen.getByRole("switch", { name: "Scheduled Restart" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Schedule" })); });
   expect(screen.getByRole("alert")).toHaveTextContent("host timer could not be changed");
   expect(screen.getByRole("switch", { name: "Scheduled Restart" })).not.toBeChecked();
+});
+it("schedules nothing by switching on until the time is saved", async () => {
+  api.restartSchedule.mockResolvedValue(schedule(false, "inactive"));
+  await mount();
+  const toggle = screen.getByRole("switch", { name: "Scheduled Restart" });
+  await act(async () => { fireEvent.click(toggle); });
+  expect(screen.getByText("Not Scheduled Yet")).toBeVisible();
+  expect(api.saveRestartSchedule).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(toggle); });
+  expect(screen.getByText("No Restart Scheduled")).toBeVisible();
+  expect(api.saveRestartSchedule).not.toHaveBeenCalled();
+});
+it("ends a running schedule at once", async () => {
+  api.saveRestartSchedule.mockResolvedValue(done);
+  await mount();
+  api.restartSchedule.mockResolvedValue(schedule(false, "inactive"));
+  await act(async () => { fireEvent.click(screen.getByRole("switch", { name: "Scheduled Restart" })); });
+  expect(api.saveRestartSchedule).toHaveBeenCalledWith({ enabled: false, time: "04:00", notifyMinutes: 15 });
+  expect(screen.getByText("No Restart Scheduled")).toBeVisible();
+});
+it("shows the next restart in server time and names the own time when it differs", async () => {
+  const own = -new Date().getTimezoneOffset();
+  api.performanceHistory.mockResolvedValue({ intervalMinutes: 5, utcOffsetMinutes: own + 120, samples: [] });
+  await mount();
+  expect(screen.getByText(/, 04:00$/)).toBeVisible();
+  expect(screen.getByText("02:00")).toBeVisible();
 });
 it("keeps interval and notice of the address check when switching it", async () => {
   api.saveIpChangeRestart.mockResolvedValue(done);

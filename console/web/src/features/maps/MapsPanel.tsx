@@ -33,6 +33,7 @@ import { MAP_MODE_OPTIONS, countMapModes, groupMapRows, isCoreMapId, liveMemoryT
 import { invalidateInstanceNames } from "./instanceNames";
 import { settingSliderRange, sliderFraction, sliderPosition, sliderValueText } from "./settingSlider";
 import { formatSecondsDuration, isSecondsField } from "./settingDuration";
+import { cssZoom } from "../../spatial/behaviors";
 import { MapIdleCountdown, useMapIdleState } from "./mapIdle";
 import { COMBAT_SETTING_IDS, fieldCategory, groupFieldsByTopic, modifierTopicFor, type ModifierTopicId } from "./modifierTopics";
 // Re-exported so existing importers (and MapsPanel.sietchNames.test.ts) keep working.
@@ -409,13 +410,14 @@ export function MapModeMenu({ mapId = "", mapLabel, mode, draft, allowed, busy =
     }
     const rect = buttonRef.current?.getBoundingClientRect();
     if (rect) {
-      const width = Math.min(280, window.innerWidth - 24);
+      const zoom = buttonRef.current ? cssZoom(buttonRef.current) : 1;
+      const width = Math.min(280 * zoom, window.innerWidth - 24);
       const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
       const spaceBelow = window.innerHeight - rect.bottom;
       // Open upwards near the bottom of the window; scroll inside when short.
       setPosition(spaceBelow < 240 && rect.top > spaceBelow
-        ? { bottom: window.innerHeight - rect.top + 6, left, maxHeight: Math.max(120, rect.top - 18) }
-        : { top: rect.bottom + 6, left, maxHeight: Math.max(120, spaceBelow - 18) });
+        ? { bottom: (window.innerHeight - rect.top + 6) / zoom, left: left / zoom, maxHeight: Math.max(120, (rect.top - 18) / zoom) }
+        : { top: (rect.bottom + 6) / zoom, left: left / zoom, maxHeight: Math.max(120, (spaceBelow - 18) / zoom) });
     }
     setOpen(true);
   }
@@ -3553,14 +3555,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       {shownWorlds.length ? <div className="sp-maps-grid">{shownWorlds.map(renderMap)}</div> : instanced.length ? null : <div className="sp-card"><Empty icon={MapIcon} title="No Matching Maps">Try another name or choose All.</Empty></div>}
       {!selectedMapName && !openGroup && modeChanges}
       {instanced.length > 0 && <section className="sp-card flush"><div className="sp-card-head"><h2>Instanced Maps</h2><span className="muted sp-small">{instanced.reduce((sum, group) => sum + group.rows.length, 0)} maps that start when a group enters them</span></div>
-        <div className="sp-rows">{instanced.map((group) => { const running = group.rows.reduce((sum, row) => sum + row.runtime.running, 0), modes = new Set(group.rows.map((row) => mapModeLabel(mapModeValue(row.mode)))), Icon = GROUP_ICONS[group.key];
+        <div className="sp-maps-kinds">{instanced.map((group) => { const running = group.rows.reduce((sum, row) => sum + row.runtime.running, 0), modes = new Set(group.rows.map((row) => mapModeLabel(mapModeValue(row.mode)))), Icon = GROUP_ICONS[group.key];
           const cover = group.rows.find((row) => hasMapArt(String(row.map || "")))?.map;
-          return <div className="sp-row sp-maps-group" key={group.key} {...openable((origin) => setOpenGroup({ key: group.key, origin }), `Open ${group.title}`)}>
+          return <div className="sp-maps-kind" key={group.key} {...openable((origin) => setOpenGroup({ key: group.key, origin }), `Open ${group.title}`)}>
             <div className="sp-cell">
               {cover ? <MapArt mapId={String(cover)} /> : <span className="sp-maps-group-ic"><Icon size={18} aria-hidden="true" /></span>}
-              <div><strong>{group.title}</strong><small>{group.rows.length} {group.rows.length === 1 ? "map" : "maps"}</small></div>
+              <div><strong>{group.title}</strong><small><span>{group.rows.length} {group.rows.length === 1 ? "map" : "maps"}</span><span>{running ? `${running} Running` : modes.size > 1 ? "Mixed" : [...modes][0]}</span></small></div>
             </div>
-            <span className="muted sp-small hide-s">{group.rows.map((row) => friendlyMapName(String(row.map || ""))).join(", ")}</span><span className="hide-s sp-small">{running ? `${running} Running` : modes.size > 1 ? "Mixed" : [...modes][0]}</span><ChevronRight size={18} aria-hidden="true" /></div>; })}</div></section>}
+            <ChevronRight size={18} aria-hidden="true" /></div>; })}</div></section>}
       {loadError ? <p className="danger-note">Some map data could not be refreshed: {loadError}</p> : null}
     </>}
     {openGroup && groupShown && <Expand inline origin={openGroup.origin} label={groupShown.title} width={760} height={Math.min(720, 210 + groupShown.rows.length * 64)} className="sp-maps-open" onClose={() => { setOpenGroup(null); closeMap(); }} header={<div className="sp-cell"><div><h2>{groupShown.title}</h2><small>{groupShown.hint}</small></div></div>}>

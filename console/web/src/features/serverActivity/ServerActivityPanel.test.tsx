@@ -37,6 +37,8 @@ const serve = (views: Record<string, unknown>) => vi.mocked(api).mockImplementat
 });
 const queries = (view: string) => vi.mocked(api).mock.calls.map(([path]) => new URLSearchParams(String(path).split("?")[1])).filter((query) => query.get("view") === view);
 const lastQuery = (view = "cheat-flags") => queries(view).at(-1)!;
+/** The roster of arrivals is closed until it is asked for. */
+const openArrivals = async () => { fireEvent.click(await screen.findByText("Incoming Characters")); };
 const openFilters = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Filter by Severity or Character" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: /More Filters/ }));
@@ -66,6 +68,7 @@ describe("Server Activity transfers", () => {
       { name: "Earlier", count: 1, deleted: true, current_name: "Local" }
     ] } });
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await openArrivals();
     const table = await screen.findByRole("table", { name: "Game Transfer Counts" });
     expect(within(table).getByText("Visitor")).toBeVisible();
     expect(table.querySelector("time")).toHaveAttribute("datetime", "2026-12-26T10:00:00Z");
@@ -102,6 +105,7 @@ describe("Server Activity transfers", () => {
     mockNativeDialog();
     serve({ transfers: roster, arrival: snapshot });
     render(<ServerActivityPanel />);
+    await openArrivals();
     const open = await screen.findByRole("button", { name: "Inspect Arrival" });
     expect(screen.getByText(/New arrival snapshots are kept for 90 days/)).toBeVisible();
     for (const label of ["No Snapshot", "Capturing…", "Expired", "Restricted", "Unavailable"]) expect(screen.getByText(label)).toBeVisible();
@@ -140,6 +144,7 @@ describe("Server Activity transfers", () => {
       { name: "Hidden", count: 2, arrival_status: "restricted", previous_arrival_id: "43" }
     ] }, arrival: snapshot });
     render(<ServerActivityPanel />);
+    await openArrivals();
     const previous = await screen.findByRole("button", { name: "Previous Arrival" });
     expect(screen.getByText(status === "pending" ? "Capturing…" : "Unavailable")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Inspect Arrival" })).toBeNull();
@@ -170,6 +175,7 @@ describe("Server Activity transfers", () => {
     mockNativeDialog();
     serve({ transfers: roster });
     render(<ServerActivityPanel />);
+    await openArrivals();
     const open = await screen.findByRole("button", { name: "Inspect Arrival" });
     vi.mocked(api).mockRejectedValueOnce(new Error("Try later")).mockResolvedValueOnce(snapshot)
       .mockResolvedValueOnce({ ...snapshot, id: "21", previous_id: null, next_id: "42", current: null });
@@ -190,6 +196,7 @@ describe("Server Activity transfers", () => {
     mockNativeDialog();
     serve({ transfers: { ...roster, ledger: [{ name: "Visitor", kind: "Import", transferred_at: snapshot.detected_at }] }, arrival: snapshot });
     render(<ServerActivityPanel />);
+    await openArrivals();
     const transfers = await screen.findByRole("tab", { name: /^Transfers/ });
     expect(await screen.findByRole("button", { name: "Inspect Arrival" })).toBeVisible();
     fireEvent.click(transfers);
@@ -212,6 +219,7 @@ describe("Server Activity transfers", () => {
       return { ...empty.transfers, entries, ...(query.get("gamePage") ? { gameCounts: [{ name: "Another", count: 2 }] } : { gameCounts: [{ name: "Visitor", count: 1 }], hasMoreGameCounts: true }) } as never;
     });
     render(<ServerActivityPanel />);
+    await openArrivals();
     fireEvent.click(await screen.findByRole("button", { name: "Next Characters" }));
     expect(await screen.findByText("Another")).toBeVisible();
     expect(lastQuery("transfers").get("gamePage")).toBe("1");

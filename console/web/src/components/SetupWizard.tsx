@@ -103,6 +103,16 @@ const datacenterIdPattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.
 export const DATACENTER_ID_GUIDANCE = "Recommended for server-browser ping: enter a hostname whose IPv4 A record points directly to the Server IP. Enter only the hostname—without https://, a port, or a path. Short IDs remain supported, but may not give Funcom a resolvable ping target. A Battlegroup restart applies this change; Funcom may still display ping intermittently.";
 export const DIRECT_LISTING_PING_GUIDANCE = "To let DuneDocker.app measure your server directly, allow or forward UDP 32000–32015 to this Docker host through the host firewall and any internet-to-DMZ firewall or router. This is optional: if the range is closed, the public listing automatically uses the ping relay instead.";
 
+function CheckGrid({ checks }: { checks: Check[] }) {
+  return <div className="setup-check-grid">{[...checks].sort((a, b) => CHECK_ORDER[a.status] - CHECK_ORDER[b.status]).map((check) => <article key={check.name} className={`setup-check ${check.status}`}>
+    <span className="setup-check-icon" aria-hidden="true">{check.status === "pass" ? <CheckIcon size={14} strokeWidth={3} /> : check.status === "fail" ? <X size={14} strokeWidth={3} /> : check.status === "warn" ? "!" : <Info size={14} />}</span>
+    <div>
+      <strong>{check.name}</strong>
+      <p>{check.message}</p>
+    </div>
+  </article>)}</div>;
+}
+
 export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy", onSetupComplete }: { initialStep?: number; jumpNonce?: number; mode?: "first-run" | "redeploy"; onSetupComplete?: () => void }) {
   const [path, setPath] = useState<SetupPath>("deploy");
   const steps = mode !== "first-run" ? redeploySteps : path === "restore" ? restoreSteps : firstRunSteps;
@@ -527,6 +537,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
     setStep(next);
   }
 
+  const checkProblems = checks.filter((check) => check.status === "fail" || check.status === "warn");
   const checkCounts = {
     pass: checks.filter((check) => check.status === "pass").length,
     warn: checks.filter((check) => check.status === "warn").length,
@@ -727,13 +738,8 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
             <button type="button" className="sp-btn sm" disabled={checksRunning} onClick={() => void runPreflight()}><RefreshCw size={14} aria-hidden="true" /> Run Checks</button>
           </div>}
           {checks.length === 0 && !checksRunning && <button type="button" className="sp-btn setup-go" onClick={() => void runPreflight()}><RefreshCw size={16} aria-hidden="true" />Run Checks</button>}
-          <div className="setup-check-grid">{[...checks].sort((a, b) => CHECK_ORDER[a.status] - CHECK_ORDER[b.status]).map((check) => <article key={check.name} className={`setup-check ${check.status}`}>
-            <span className="setup-check-icon" aria-hidden="true">{check.status === "pass" ? <CheckIcon size={14} strokeWidth={3} /> : check.status === "fail" ? <X size={14} strokeWidth={3} /> : check.status === "warn" ? "!" : <Info size={14} />}</span>
-            <div>
-              <strong>{check.name}</strong>
-              <p>{check.message}</p>
-            </div>
-          </article>)}</div>
+          {checkProblems.length > 0 && <CheckGrid checks={checkProblems} />}
+          {checks.length > checkProblems.length && <details className="setup-advanced"><summary>Checks Without Problems</summary><CheckGrid checks={checks.filter((check) => !checkProblems.includes(check))} /></details>}
         </>}
         {activeStep === "identity" && <>
           <h2>Server Identity</h2>
