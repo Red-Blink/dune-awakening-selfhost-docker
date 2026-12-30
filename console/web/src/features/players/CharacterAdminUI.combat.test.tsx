@@ -2,9 +2,13 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CharacterAdminUI } from './CharacterAdminUI';
 import { openSection } from './openSection';
+import type { PlayerTool } from './PlayerBoxes';
 
 vi.mock('./CombatPanel', () => ({ CombatPanel: ({ controllerId }: { controllerId?: string }) => <div>Controller: {controllerId}</div> }));
-vi.mock('./PlayerSummary', () => ({ PlayerSummary: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('./PlayerSummary', async () => {
+  const { PlayerTools } = await vi.importActual<typeof import('./PlayerBoxes')>('./PlayerBoxes');
+  return { PlayerSummary: ({ tools = [] }: { tools?: PlayerTool[] }) => <PlayerTools tools={tools} /> };
+});
 vi.mock('./PlayerDetailTab', () => ({ PlayerDetailTab: () => <div>Inventory</div> }));
 
 function open(controllerId?: string) {

@@ -555,7 +555,7 @@ try {
       assert.equal(await sections.getByRole('tab').count(),5);
       await select(sections,'Progress');
       for(const section of ['Crafting','Research','Skills','Journey']){
-        await profile.locator(`[data-tool="${section}"]>summary`).click();
+        await profile.locator(`button[data-tool="${section}"]`).click();
         const icons = page.locator('.playerAdmin_iconRailButton:has(img)');
         await icons.first().waitFor();
         await icons.last().hover();
@@ -566,7 +566,7 @@ try {
       }
       for(const [section,selector] of [['Inventory','.sp-pl-items'],['Crafting','.playerAdmin_craftingTable'],['Research','.playerAdmin_researchTable'],['Blueprints','.blueprints-table']]){
         await select(sections,section==='Inventory'?'Inventory':section==='Blueprints'?'Assets':'Progress');
-        if(section!=='Inventory')await profile.locator(`[data-tool="${section}"]>summary`).click();
+        if(section!=='Inventory')await profile.locator(`button[data-tool="${section}"]`).click();
         const table=profile.locator(selector);
         await table.locator(section==='Inventory'?'.sp-pl-item':'tbody tr').first().waitFor();
         for(const [width,height]of sizes){

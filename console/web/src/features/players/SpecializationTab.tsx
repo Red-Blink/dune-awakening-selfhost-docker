@@ -3,6 +3,7 @@ import { Award, KeyRound, Plus, RefreshCw, RotateCcw, Star, Trophy } from "lucid
 import { playersApi } from "../../api/players";
 import { InlineActionResult } from "../../components/common/InlineActionResult";
 import { specializationPicture } from "../../lib/gamePictures";
+import { Box } from "./PlayerBoxes";
 import { MenuButton, Meter } from "../../spatial";
 import { resetSubmittedDraft } from "../../lib/formSubmission";
 
@@ -313,7 +314,7 @@ export function SpecializationTab({
   const anyBusy = Object.values(actionResults).some((result) => result.pending);
   const canAct = Boolean(dbPlayerId) && !isOnline;
 
-  return <div className="sp-stack">
+  return <Box title="Specializations" icon={Trophy}>
     {isOnline && <p className="sp-note">The player must be offline for all specialization changes. A relog is required to see changes in-game.</p>}
     {error && <p className="sp-note bad" role="alert">{error}</p>}
     <InlineActionResult result={actionResults[KEYSTONE_RESULT_KEY] ?? null} resultKey={KEYSTONE_RESULT_KEY} />
@@ -330,5 +331,5 @@ export function SpecializationTab({
           <button type="button" className="sp-btn sm" disabled={locked} aria-label={`Add XP to ${row.trackType}`} onClick={() => void addXp(row.trackType)}>Add XP</button></div>}
         <InlineActionResult result={actionResults[resultKey] ?? null} resultKey={resultKey} /></div>;
     })}</div>}
-  </div>;
+  </Box>;
 }

@@ -54,3 +54,97 @@
 
 @container player-dossier (max-width: 1250px) { .sp-ov { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container player-dossier (max-width: 620px) { .sp-ov { grid-template-columns: minmax(0, 1fr); } }
+
+/* The other sections use the same boxes, in two or three columns. */
+.sp-ov.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sp-ov.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container player-dossier (max-width: 980px) { .sp-ov.three { grid-template-columns: minmax(0, 1fr); } }
+@container player-dossier (max-width: 760px) { .sp-ov.two { grid-template-columns: minmax(0, 1fr); } }
+.sp-ov-box.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--sp-line)); }
+.sp-ov-box.danger > header > :is(svg, h3) { color: var(--danger-text); }
+.sp-ov-box > header > :is(.sp-btn, .sp-flex):last-child { margin-inline-start: auto; }
+
+/* ---------- Tools: a tile each, what is open stands below ---------- */
+.sp-ov-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
+.sp-ov-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.sp-ov-tiles:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container player-dossier (max-width: 620px) { .sp-ov-tiles, .sp-ov-tiles:has(> :nth-child(6):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container player-dossier (max-width: 460px) { .sp-ov-tiles, .sp-ov-tiles:has(> :nth-child(6):last-child) { grid-template-columns: minmax(0, 1fr); gap: .5rem; } }
+button.sp-ov-tile {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  min-height: 3.6rem;
+  padding: .55rem .85rem;
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-s);
+  background: var(--sp-well);
+  color: var(--text);
+  text-align: start;
+}
+button.sp-ov-tile:hover { border-color: var(--accent); background: var(--sp-tint); }
+button.sp-ov-tile[aria-expanded=true] { border-color: var(--sp-pick-line); background: var(--sp-pick); }
+.sp-ov-tile > svg:first-child {
+  box-sizing: border-box;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: .5rem;
+  border-radius: .6rem;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--title);
+}
+.sp-ov-tile strong { display: block; color: var(--text-strong); font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+.sp-ov-tile small { display: block; color: var(--text-faint); font-size: .76rem; font-weight: 400; }
+.sp-ov-tile > .turn { color: var(--muted-warm); transition: transform .18s var(--sp-out); }
+.sp-ov-tile[aria-expanded=true] > .turn { transform: rotate(180deg); }
+
+/* ---------- Content of the boxes ---------- */
+.sp-ov-box .sp-pl-tracks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: .6rem; }
+.sp-ov-box .sp-pl-track { gap: .8rem; padding: .65rem .75rem; border: 1px solid var(--sp-rule); border-radius: var(--sp-r-s); background: var(--sp-tint); }
+.sp-ov-box .sp-pl-track > :is(img, .sp-pl-asset-ic) { width: 2.75rem; height: 2.75rem; }
+.sp-pl-assets { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .6rem; max-height: 27rem; overflow: auto; scrollbar-width: thin; }
+.sp-pl-assets > .sp-pl-asset {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: .6rem .75rem;
+  align-items: center;
+  padding: .65rem .75rem;
+  border: 1px solid var(--sp-rule);
+  border-radius: var(--sp-r-s);
+  background: var(--sp-tint);
+}
+.sp-pl-assets > .sp-pl-asset > :is(img, .sp-pl-asset-ic) { width: 3rem; height: 2.5rem; }
+.sp-pl-assets > .sp-pl-asset > :is(.sp-pl-line, .sp-pl-asset-actions) { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; }
+.sp-pl-assets .sp-pl-asset-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0; }
+.sp-pl-assets > .sp-pl-asset > .sp-btn { grid-area: 1 / 3; }
+.sp-ov-box .sp-setting { flex-wrap: wrap; max-width: none; }
+.sp-ov-box .sp-setting > div:first-child { flex: 1 1 11rem; }
+.sp-ov-box > div > .sp-setting:last-child { padding-block-end: 0; }
+.sp-ov-box > div > .sp-setting:first-child { padding-block-start: 0; }
+
+/* Quick Rewards: a field per reward, all of one size. */
+.sp-ov-box .playerAdmin_quickRewardsSection { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: .6rem; max-width: none; }
+.sp-ov-box .playerAdmin_quickRewardsSection > :is(.playerAdmin_quickButtonRow, .playerAdmin_actionGroup) {
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--sp-rule);
+  border-radius: var(--sp-r-s);
+  background: var(--sp-tint);
+}
+.sp-ov-box .playerAdmin_quickRewardsSection > .playerAdmin_quickButtonRow { grid-column: 1 / -1; }
+.sp-ov-box .playerAdmin_quickRewardsSection > .playerAdmin_actionGroup { display: grid; align-content: center; }
+.sp-ov-box .playerAdmin_quickRewardsSection > .playerAdmin_actionGroup > .playerAdmin_actionRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem) auto; align-items: center; gap: .5rem .75rem; }
+.sp-ov-box .playerAdmin_quickRewardsSection .playerAdmin_actionRow > * { grid-column: auto; min-width: 0; }
+.sp-ov-box .playerAdmin_quickRewardsSection .playerAdmin_actionLabel em { white-space: normal; }
+.sp-ov-box .playerAdmin_quickRewardsSection .playerAdmin_fieldGroup:has(.playerAdmin_currencyAmount) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.sp-ov-box .playerAdmin_quickRewardsSection > .playerAdmin_quickButtonRow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.sp-ov-box .playerAdmin_quickButtonRow > .playerAdmin_quickButtonResult { flex: 1 1 12rem; min-height: 0; }
+@container player-dossier (max-width: 1150px) { .sp-ov-box .playerAdmin_quickRewardsSection { grid-template-columns: minmax(0, 1fr); } }
+@container player-dossier (max-width: 480px) { .sp-ov-box .playerAdmin_quickRewardsSection > .playerAdmin_actionGroup > .playerAdmin_actionRow { grid-template-columns: minmax(0, 1fr) auto; } .sp-ov-box .playerAdmin_quickRewardsSection .playerAdmin_actionLabel { grid-column: 1 / -1; } }
+.sp-ov-box .playerAdmin_box + .playerAdmin_box { padding-block-start: .85rem; border-block-start: 1px solid var(--sp-rule); }
+.sp-player-expanded .sp-pl-body, .sp-pl-body .sp-pl-overview { gap: .75rem; }

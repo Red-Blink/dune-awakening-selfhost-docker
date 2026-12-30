@@ -224,9 +224,9 @@ try{
       await page.setViewportSize({width:1440,height:1000});
      }
     }
-    for(const tool of await profile.locator('.sp-pl-tool[data-tool]').all()){
-     const label=await tool.getAttribute('data-tool');
-     await tool.locator(':scope > summary').click();
+    for(const label of await profile.locator('.sp-ov-tile').evaluateAll(tiles=>tiles.map(tile=>tile.dataset.tool))){
+     await profile.locator(`button[data-tool="${label}"]`).click();
+     const tool=profile.locator(`[data-tool-panel="${label}"]`);
      await report('Player/'+label);
      if(['Building Sets','Customizations'].includes(label)){
       const table=tool.locator('.playerAdmin_previewTable');

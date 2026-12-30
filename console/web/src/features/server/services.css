@@ -38,7 +38,7 @@
 .sp-parts > .wide { grid-column: 1 / -1; }
 .sp-card .sp-parts h4, .sp-parts h4 { margin: 0; padding: .6rem .9rem; border-block-end: 1px solid var(--sp-rule); color: var(--title); font-size: .8rem; font-weight: 650; }
 .sp-parts ul { display: grid; margin: 0; padding: 0 .9rem; list-style: none; }
-.sp-parts li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 2.25rem; align-items: center; gap: .75rem; min-height: 3rem; }
+.sp-parts li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(5.75rem, 1fr) 2.25rem; align-items: center; gap: .75rem; min-height: 3rem; }
 .sp-parts li + li { border-block-start: 1px solid var(--sp-rule); }
 .sp-parts li strong { display: block; color: var(--text-strong); font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
 .sp-parts li small { display: block; color: var(--text-faint); font-size: .74rem; overflow-wrap: anywhere; }
@@ -61,7 +61,7 @@
   .sp-service-line:has(> [aria-expanded=true]) { background: var(--sp-tint); }
   .sp-service > .sp-service-detail { order: 1; grid-column: 1 / -1; padding: .75rem; border-block-start: 1px solid var(--sp-rule); }
 }
-@media (pointer: coarse) { .sp-btn.sp-unit-restart { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; min-height: 2.75rem; } .sp-parts li { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 2.75rem; } }
+@media (pointer: coarse) { .sp-btn.sp-unit-restart { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; min-height: 2.75rem; } .sp-parts li { grid-template-columns: minmax(0, 11rem) minmax(5.75rem, 1fr) 2.75rem; } }
 
 /* Scheduled Restart: the hidden state keeps its room. */
 .sp-schedule-states { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }

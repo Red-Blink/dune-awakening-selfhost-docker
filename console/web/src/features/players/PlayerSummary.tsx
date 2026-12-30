@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Brain, Coins, Copy, Crosshair, Droplets, Gem, HeartPulse, Landmark, type LucideIcon, Shield, Skull, Snowflake, Sparkles, Star, Sun, Swords, TrendingUp, Wallet, Wind, Zap } from "lucide-react";
+import { Brain, Coins, Copy, Crosshair, Droplets, Gem, HeartPulse, IdCard, Landmark, type LucideIcon, Shield, Skull, Snowflake, Sparkles, Star, Sun, Swords, Timer, TrendingUp, Wallet, Wind, Zap } from "lucide-react";
 import { combatApi, type CombatStats } from "../../api/combat";
 import { Facts, Meter, toast } from "../../spatial";
-import "./overview.css";
+import { Box, PlayerTools, type PlayerTool } from "./PlayerBoxes";
 import { firstDefined } from "../../lib/display";
 import { playersApi } from "../../api/players";
 import type { DungeonRun } from "../../api/players";
@@ -23,14 +23,6 @@ const RANKS = 20;
 
 const WALLET_ICONS: Record<string, LucideIcon> = { "Solari Credit": Wallet, "Solari Coin": Coins, "Processed Ice": Gem, "House Credit": Landmark };
 
-/** A titled box of the overview. */
-function Box({ title, icon: Icon, side, className = "", children }: { title: string; icon: LucideIcon; side?: ReactNode; className?: string; children: ReactNode }) {
-  return <section className={`sp-ov-box ${className}`} aria-label={title}>
-    <header><Icon size={17} aria-hidden="true" /><h3>{title}</h3>{side}</header>
-    {children}
-  </section>;
-}
-
 /** Icon, value and its name as one unit. */
 function Figure({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return <div className="sp-ov-figure"><Icon size={18} aria-hidden="true" /><span>{label}</span><strong className="sp-num" data-no-translate>{value}</strong></div>;
@@ -49,7 +41,7 @@ export function PlayerSummary({
   onRepairFactionReputation,
   factionRepairDisabled = false,
   factionRepairResult,
-  children
+  tools = []
 }: {
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
@@ -59,7 +51,8 @@ export function PlayerSummary({
   factionRepairDisabled?: boolean;
   factionRepairResult?: FactionRepairResult | null;
   /** More sections below the design's own, such as the combat history. */
-  children?: ReactNode;
+  /** More tools beside the ones of the overview. */
+  tools?: PlayerTool[];
 }) {
   const player = ((detail?.player as Record<string, unknown> | undefined) || fallback) as Record<string, unknown>;
   const [currencyRows, setCurrencyRows] = useState<CurrencyRow[]>([]);
@@ -73,6 +66,7 @@ export function PlayerSummary({
   const [showAllBestTimes, setShowAllBestTimes] = useState(false);
   const [showAllDungeonRuns, setShowAllDungeonRuns] = useState(false);
   const [showIdentity, setShowIdentity] = useState(false);
+  const [showDungeons, setShowDungeons] = useState(false);
   const [combat, setCombat] = useState<CombatStats | null | undefined>(undefined);
   useEffect(() => {
     setShowAllBestTimes(false);
@@ -277,9 +271,9 @@ export function PlayerSummary({
       </Box>
       <Box title="Combat" icon={Swords}><div className="sp-ov-figures"><Figure icon={Crosshair} label="Kills" value={combat ? combat.kills : "–"} /><Figure icon={Skull} label="Deaths" value={combat ? combat.deaths : "–"} /><Figure icon={Swords} label="K/D" value={kd == null ? "–" : kd.toFixed(2)} /></div>{combat === null && <p className="muted sp-small">No fight has been recorded for this character.</p>}</Box>
     </div>
-    <div>
-      <details className="sp-more" onToggle={(event) => setShowIdentity(event.currentTarget.open)}><summary>Identity</summary>{showIdentity && <Facts items={[...identityRows.map(id), ...databaseIdRows.map(id), ["Map", map]]} />}</details>
-      {dungeonRuns && hasDungeonCard && <details className="sp-more sp-pl-tool"><summary>Dungeon Runs<span className="muted sp-num sp-pl-sum">{dungeonRuns.totalRuns.toLocaleString()}</span></summary><div className="summary-dungeons">
+    <PlayerTools tools={[
+      { id: "Identity", title: "Identity", icon: IdCard, open: showIdentity, toggle: () => setShowIdentity(!showIdentity), content: () => <Facts items={[...identityRows.map(id), ...databaseIdRows.map(id), ["Map", map]]} /> },
+      dungeonRuns && hasDungeonCard && { id: "Dungeon Runs", title: "Dungeon Runs", icon: Timer, count: dungeonRuns.totalRuns.toLocaleString(), open: showDungeons, toggle: () => setShowDungeons(!showDungeons), content: () => <div className="summary-dungeons">
         <div className="summary-mini-stats">
           <div className="summary-mini-stat"><span>Dungeons</span><strong data-no-translate>{bestByDungeon.length.toLocaleString()}</strong></div>
           {hardest && <div className="summary-mini-stat"><span>Highest Difficulty</span><strong data-no-translate>{hardest.difficulty}</strong><small data-no-translate>{hardest.dungeon}</small></div>}
@@ -338,8 +332,8 @@ export function PlayerSummary({
           className="summary-dungeons-show-all"
           onClick={() => setShowAllDungeonRuns(!showAllDungeonRuns)}
         >{showAllDungeonRuns ? "Show Fewer Items" : `Show All ${dungeonRows.length.toLocaleString()} Items`}</button>}
-      </div></details>}
-      {children}
-    </div>
+      </div> },
+      ...tools
+    ]} />
   </div>;
 }

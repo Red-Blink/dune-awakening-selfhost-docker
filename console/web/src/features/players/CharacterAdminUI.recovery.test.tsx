@@ -89,7 +89,7 @@ describe("CharacterAdminUI repairs and deleted-character recovery", () => {
     />);
     openSection("Admin");
     const button = screen.getByRole("button", { name: "Repair Items" });
-    expect(button.closest('[data-tool="Repairs"]')).toHaveAttribute("open");
+    expect(button.closest('[data-tool="Repairs"]')).toBeVisible();
     expect(playersApi.previewInventoryRepair).not.toHaveBeenCalled();
     return { button, confirmAction };
   }

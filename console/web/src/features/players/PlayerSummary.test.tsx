@@ -19,13 +19,13 @@ vi.mock("../../api/players", () => ({
 
 vi.mock("../../api/combat", () => ({ combatApi: { history: vi.fn() } }));
 
-// Opens the folded identity block, like the browser does on a click.
-function openIdentity() {
-  const block = screen.getByText("Identity").closest("details")!;
-  block.open = true;
-  fireEvent(block, new Event("toggle"));
-  return block;
+// Opens a tool below the boxes and returns its panel.
+function openTool(title: string) {
+  fireEvent.click(screen.getByRole("button", { name: title }));
+  return screen.getByRole("region", { name: title });
 }
+const openIdentity = () => openTool("Identity");
+const openDungeons = async () => { fireEvent.click(await screen.findByRole("button", { name: "Dungeon Runs" })); };
 const fact = (label: string) => screen.getByText(label, { selector: "dt, .sp-ov-figure > span" }).nextElementSibling;
 
 const baseProps = {
@@ -556,6 +556,7 @@ describe("PlayerSummary", () => {
         ]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await openDungeons();
       await screen.findByText("Best Time by Difficulty");
       // Sand Storm: its best-time row, the Highest Difficulty stat and two run rows.
       expect(screen.getAllByText("Sand Storm")).toHaveLength(4);
@@ -579,6 +580,7 @@ describe("PlayerSummary", () => {
         ]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Zed" } }} fallback={{}} />);
+      await openDungeons();
       await screen.findByText("Zed", { selector: 'td[data-column="party"] span' });
       fireEvent.click(screen.getByRole("columnheader", { name: /Party/ }).querySelector("button") ?? screen.getByRole("columnheader", { name: /Party/ }));
       const partyCells = screen.getAllByRole("cell").filter((cell) => cell.dataset.column === "party").map((cell) => cell.textContent);
@@ -593,6 +595,7 @@ describe("PlayerSummary", () => {
       }));
       vi.mocked(playersApi.dungeons).mockResolvedValue({ capabilities: { dungeons: true }, totalRuns: 12, truncated: false, runs });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await openDungeons();
       await screen.findByText("Best Time by Difficulty");
       const chips = () => document.querySelectorAll("span.summary-chip");
       const runRows = () => document.querySelectorAll(".summary-dungeons-table tbody tr");
@@ -627,6 +630,7 @@ describe("PlayerSummary", () => {
         runs: [{ completionId: 9, dungeonId: "DA_Dgn_998_Dust", difficulty: 1, durationMs: 1000, playerCount: 1, party }]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await openDungeons();
       await waitFor(() => expect(screen.getByText("Showing the latest 1 runs.")).toBeInTheDocument());
     });
 
