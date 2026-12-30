@@ -157,6 +157,7 @@ Unavailable numeric and boolean values are `null`, and unavailable collections a
 | GET | `/api/updates/qa/build` | Latest QA pre-release build (`sha`, `ready`, `updateAvailable`, `commitsAheadOfRelease`). 403 unless the QA login is authorized | None |
 | POST | `/api/updates/qa/apply` | Install the latest QA build as a task. 409 if the build has not passed all checks or is already installed | None |
 | POST | `/api/updates/qa/reinstall-release` | Reinstall the public release (leave the QA channel) as a task. Needs an authorized QA login | None |
+| GET | `/api/updates/release-notes` | Changes of one public release from GitHub, cached for 15 minutes. Empty if they cannot be read | `version?` (release tag; without it, the latest release) |
 | GET | `/api/updates/stack-progress` | Progress of a running Console self-update; `consoleReplaced` is true once the Console process was replaced. 400 on a bad `runId` | `runId` (query, required UUID; 400 if missing or invalid), `startedAt?` (query, ISO timestamp of the task start) |
 | POST | `/api/updates/check-stack` | Check for stack updates | None |
 | POST | `/api/updates/apply-stack` | Apply stack updates | None |

@@ -283,7 +283,6 @@ export function UpdatesPanel({
     // Extras of this page. Without them the update itself still works.
     let active = true;
     setEmbedded(Boolean(rootRef.current?.closest(".skin-embedded-source")));
-    void Promise.resolve().then(() => updatesApi.releaseNotes()).then((result) => { if (active && Array.isArray(result?.notes)) setReleaseNotes(result); }).catch(() => undefined);
     void Promise.resolve().then(() => playersApi.list({ status: "online", page: 0, pageSize: 1 })).then((result) => { if (active) setOnline(result?.statusCounts?.online ?? null); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
@@ -473,6 +472,14 @@ export function UpdatesPanel({
   const gameChecking = /checking/i.test(gameStatus.status);
   const stackChecking = /checking/i.test(stackStatus.status);
   const installedStack = withInstalledVersion(stackStatus, installedConsoleVersion);
+  // The notes belong to the newest release: the one on offer, or the installed one when it is up to date.
+  const notesVersion = stackStatus.latest || stackStatus.current || installedConsoleVersion || "";
+  useEffect(() => {
+    if (stackChecking) return undefined;
+    let active = true;
+    void Promise.resolve().then(() => updatesApi.releaseNotes(notesVersion)).then((result) => { if (active) setReleaseNotes(Array.isArray(result?.notes) ? result : null); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [notesVersion, stackChecking]);
   const qaPending = qaBusy || qaStatus?.status === "pending";
   const installedChannel = qaStatus?.channel.channel === "qa" ? "qa" : "release";
   const channel = channelView || installedChannel;
@@ -546,7 +553,7 @@ export function UpdatesPanel({
             <button type="button" className="sp-btn primary" disabled={stackUpdateRunning || !qaBuild?.ready || !qaBuild.updateAvailable} title={qaApplyReason} onClick={() => void applyQaUpdate()}><Download size={16} aria-hidden="true" />Apply Pre-Release</button></div>
           : <div className="sp-stack-s"><p className="muted">Pre-releases may contain unfinished features and are open to QA testers.</p><button type="button" className="sp-btn" disabled={qaBusy} onClick={() => void loginQa()}><LogIn size={16} aria-hidden="true" />{qaPending ? "Waiting for Discord..." : "Log In With Discord"}</button></div>)}
         {(Boolean(releaseNotes?.notes.length) || stackReleaseNotes) && <details className="sp-more" open><summary>Patch Notes{releaseNotes?.notes.length ? <> for <span className="sp-num">{releaseNotes.version}</span></> : null}</summary>
-          {Boolean(releaseNotes?.notes.length) && <ul className="sp-updates-notes">{releaseNotes?.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+          {Boolean(releaseNotes?.notes.length) && <ul className="sp-updates-notes" tabIndex={0} aria-label={`Patch Notes for ${releaseNotes?.version}`}>{releaseNotes?.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
           {stackReleaseNotes && <a className="sp-updates-link" href={stackReleaseNotes} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />Patch Notes on GitHub</a>}</details>}
         </div>
       </section>

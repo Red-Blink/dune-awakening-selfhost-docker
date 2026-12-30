@@ -57,7 +57,7 @@ export const updatesApi = {
     if (startedAt) query.set("startedAt", startedAt);
     return api<StackUpdateProgress>(`/api/updates/stack-progress?${query.toString()}`, { cache: "no-store" });
   },
-  releaseNotes: () => api<{ version: string; notes: string[] }>("/api/updates/release-notes"),
+  releaseNotes: (version = "") => api<{ version: string; notes: string[] }>(`/api/updates/release-notes${version ? `?version=${encodeURIComponent(version)}` : ""}`),
   autoGameStatus: () => api<{ stdout: string; stderr?: string; exitCode?: number }>("/api/updates/auto-game"),
   saveAutoGame: (body: {
     enabled: boolean;

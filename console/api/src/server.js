@@ -48,7 +48,7 @@ import { addonCover, assertInstalledAddonPermission, fetchCommunityAddons, insta
 import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
 import { serveAddonTestContent } from "./http/addonTestContent.js";
 import { createHardwareStatusProvider, createUsageSampler, performanceSnapshot as collectPerformanceSnapshot } from "./services/performance.js";
-import { readReleaseNotes } from "./services/releaseNotes.js";
+import { currentReleaseNotes } from "./services/releaseNotes.js";
 import { createPerformanceHistory } from "./services/performanceHistory.js";
 import { serveStatic, contentTypeForPath } from "./http/staticFiles.js";
 import { discoverServices } from "./services/serviceDiscovery.js";
@@ -1118,7 +1118,7 @@ async function handleApi(req, res) {
       return task(req, res, "updates", "selfUpdateApply", {});
     } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled.") }); }
   }
-  if (path === "/api/updates/release-notes" && req.method === "GET") return json(res, 200, readReleaseNotes(config.repoRoot));
+  if (path === "/api/updates/release-notes" && req.method === "GET") return json(res, 200, await currentReleaseNotes(config.repoRoot, url.searchParams.get("version") || ""));
   if (path === "/api/updates/stack-progress") {
     try {
       const taskStartedAt = url.searchParams.get("startedAt");
