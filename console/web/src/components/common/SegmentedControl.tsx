@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import { useGlide } from "../../spatial/glide";
+
 // A small fixed-option picker rendered as a pill radiogroup, matching the
 // markup RankSegments uses in features/permissions/rosterEditor.tsx.
 //
@@ -35,8 +38,10 @@ export function SegmentedControl<T extends string>({
   groupClassName?: string;
   segmentClassName?: string;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  useGlide(group, `${value}|${options.length}`);
   return (
-    <div className={groupClassName} role="radiogroup" aria-label={ariaLabel}>
+    <div ref={group} className={groupClassName} role="radiogroup" aria-label={ariaLabel}>
       {options.map((option) => (
         <label className={segmentClassName} key={option.value}>
           <input

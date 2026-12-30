@@ -1,7 +1,8 @@
+import { errorText } from "../../lib/display";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { basesApi, type BaseAccessLevel, type BaseChildAccessGroup, type BaseChildAccessRow } from "../../api/bases";
 import { usePendingChildAccess } from "../../lib/usePendingRefills";
-import { errorText } from "../permissions/rosterEditor";
+import { MenuButton } from "../../spatial";
 
 type Props = {
   baseId: string;
@@ -18,6 +19,8 @@ type Props = {
     details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[];
   }) => Promise<boolean>;
   onError: (message: string) => void;
+  // The Bases page: one line per kind of device, single pieces below.
+  page?: boolean;
 };
 
 // permission_actor.access_level: a distinct 5-tier scale from the Sub-Fief
@@ -80,7 +83,7 @@ function AccessLevelSegments({ actorId, name, level, disabled, onChange }: {
   );
 }
 
-export function BaseChildPermissionsTab({ baseId, baseName, queueSupported = false, confirmAction, onError }: Props) {
+export function BaseChildPermissionsTab({ baseId, baseName, queueSupported = false, confirmAction, onError, page = false }: Props) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [supported, setSupported] = useState(true);
@@ -261,8 +264,24 @@ export function BaseChildPermissionsTab({ baseId, baseName, queueSupported = fal
     }
   }
 
+  if (page && !loading && !loadError && supported && rows.length > 0) {
+    const levelOf = (group: BaseChildAccessGroup) => { const levels = new Set(rows.filter((row) => row.group === group).map((row) => draft[row.actorId])); return levels.size === 1 ? [...levels][0] : null; };
+    const setGroup = (group: BaseChildAccessGroup, level: BaseAccessLevel) => setDraft((current) => ({ ...current, ...Object.fromEntries(rows.filter((row) => row.group === group).map((row) => [row.actorId, level])) }));
+    const pieceMenu = (level: BaseAccessLevel | null, label: string, onPick: (next: BaseAccessLevel) => void) => <span role="group" aria-label={label}><MenuButton className="sm" text={level === null ? "Mixed" : ACCESS_LEVEL_LABELS[level]} disabled={saving} items={ACCESS_LEVEL_OPTIONS.map((next) => ({ label: ACCESS_LEVEL_LABELS[next], checked: next === level, run: () => onPick(next) }))} /></span>;
+    return <div className="sp-stack-s">
+      {queuedForBase && <p className="sp-note" role="status"><span>{queuedForBase.updates.length} {queuedForBase.updates.length === 1 ? "change waits" : "changes wait"} for the next restart of this map.</span><button type="button" className="sp-btn sm" disabled={saving} onClick={() => void cancelQueued()}>Discard</button></p>}
+      <div>{presentGroups.map((group) => <div className="sp-setting" key={group}><div><strong>{GROUP_LABELS[group]}</strong></div>{pieceMenu(levelOf(group), `Access to ${GROUP_LABELS[group]}`, (level) => setGroup(group, level))}</div>)}</div>
+      {status && <p className={`inline-task-result${statusKind ? ` result-${statusKind}` : ""}`} role={statusKind === "fail" ? "alert" : "status"} onAnimationEnd={() => { if (statusKind === "ok") { setStatus(""); setStatusKind(""); } }}><strong>{status}</strong></p>}
+      {dirty && <div className="sp-access-save"><p role="status">Saving writes to the live database, or queues the change if this base's map is currently live.</p>
+        <button type="button" className="sp-btn ghost sm" disabled={saving} onClick={() => setDraft(saved)}>Revert</button>
+        <button type="button" className="sp-btn primary sm" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save Changes"}</button></div>}
+      <details className="sp-more"><summary>Single Pieces, {rows.length}</summary><div className="sp-bases-pieces">{rows.map((row) => <div className="sp-setting" key={row.actorId}><div><strong title={row.buildingType}>{row.name}</strong>
+        {queuedLevels[row.actorId] !== undefined && queuedLevels[row.actorId] !== row.currentAccess && <small>{ACCESS_LEVEL_LABELS[queuedLevels[row.actorId]]} at restart</small>}</div>{pieceMenu(draft[row.actorId], `Access level for ${row.name}`, (level) => changeLevel(row.actorId, level))}</div>)}</div></details>
+    </div>;
+  }
+
   if (loading) {
-    return <p className="muted" role="status">Loading base permissions…</p>;
+    return <p className="muted loading-dots" role="status">Loading Base Permissions</p>;
   }
   if (loadError) {
     return <p className="bases-permissions-error" role="alert">

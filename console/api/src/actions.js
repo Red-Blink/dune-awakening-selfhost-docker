@@ -81,6 +81,7 @@ export const ROUTE_ACTIONS = {
   // --- Server ---
   "GET /api/server/status":                    "server:read",
   "GET /api/server/performance":               "server:read",
+  "GET /api/server/performance/history":       "server:read",
   "GET /api/server/restart-history":           "server:read",
   "DELETE /api/server/restart-history":        "admin:restart-history:clear",
   "GET /api/server/readiness":                 "server:read",
@@ -184,6 +185,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/updates/qa/apply":                "updates:apply",
   "POST /api/updates/qa/reinstall-release":    "updates:apply",
   "GET /api/updates/stack-progress":            "updates:read",
+  "GET /api/updates/release-notes":             "updates:read",
   "POST /api/updates/auto-game":               "updates:write-config",
   "POST /api/updates/repair-runtime":          "updates:repair",
 
@@ -238,6 +240,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/players/combat":                   "players:read",
   "GET /api/players/online":                   "players:read",
   "GET /api/players/search":                   "players:read",
+  "GET /api/players/roster-details":           "players:read",
   "GET /api/players/deleted-characters":       "players:read",
   "GET /api/dungeons/runs":                    "players:read",
   "GET /api/dungeons/leaderboard":             "players:read",
@@ -255,6 +258,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/exchange/stats":                   "exchange:read",
   "GET /api/exchange/transactions":            "exchange:read",
   "GET /api/exchange/transactions/overview":   "exchange:read",
+  "GET /api/exchange/price-trends":            "exchange:read",
   "GET /api/exchange/config":                  "exchange:read",
   "POST /api/exchange/config":                 "exchange:write-config",
 
@@ -294,6 +298,7 @@ export const ROUTE_ACTIONS = {
 
   // --- Bases (read) ---
   "GET /api/bases":                            "bases:read",
+  "GET /api/bases/supplies":                   "bases:read",
   "GET /api/bases/pending-refills":            "bases:read",
   "GET /api/bases/auto-refill":                "bases:read",
   "GET /api/bases/auto-refill/settings":       "bases:read",
@@ -369,6 +374,7 @@ export const ROUTE_ACTIONS = {
   // --- Landsraad ---
   "GET /api/admin/landsraad":                  "landsraad:read",
   "GET /api/admin/landsraad/terms":            "landsraad:read",
+  "GET /api/admin/landsraad/board":            "landsraad:read",
   "GET /api/admin/landsraad/decrees":          "landsraad:read",
   "POST /api/admin/landsraad":                 "landsraad:write",
   "POST /api/admin/landsraad/task-goal":       "landsraad:write",
@@ -379,6 +385,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/admin/landsraad/player-contribution":"landsraad:write",
 
   // --- Addons ---
+  "GET /api/addons/cover":                     "addons:read",
   "GET /api/addons/community":                 "addons:read",
   "GET /api/addons/installed":                 "addons:read",
   "POST /api/addons/community/install":        "addons:install",
@@ -840,6 +847,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   //                      disband. Add/remove stay one action: two directions of
   //                      the same roster knob. Split if a one-way case appears.
   //   guilds:rank        promote/demote. Rank only; nobody joins or leaves.
+  //   guilds:edit        name and description. Touches nobody's membership.
   //
   // Both DELETE patterns are anchored so "/api/guilds/{id}" and
   // "/api/guilds/{id}/members/{playerId}" cannot be confused -- the variable
@@ -849,6 +857,17 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/members$/, action: "guilds:membership" },
   { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/members\/[^/]+\/promote$/, action: "guilds:rank" },
   { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/members\/[^/]+\/demote$/, action: "guilds:rank" },
+  // A guild's possessions need the same grant as the pages that list them, so
+  // guilds:read alone never becomes a way around bases, vehicles or storage.
+  { method: "GET",    pattern: /^\/api\/guilds\/[^/]+\/bases$/, action: "bases:read" },
+  { method: "GET",    pattern: /^\/api\/guilds\/[^/]+\/vehicles$/, action: "vehicles:read" },
+  { method: "GET",    pattern: /^\/api\/guilds\/[^/]+\/storage$/, action: "storage:read" },
+  { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/members\/add$/, action: "guilds:membership" },
+  { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/members\/remove$/, action: "guilds:membership" },
+  { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/invites\/[^/]+\/accept$/, action: "guilds:membership" },
+  { method: "DELETE", pattern: /^\/api\/guilds\/[^/]+\/invites\/[^/]+$/, action: "guilds:membership" },
+  { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/members\/rank$/, action: "guilds:rank" },
+  { method: "POST",   pattern: /^\/api\/guilds\/[^/]+\/edit$/, action: "guilds:edit" },
   { method: "DELETE", pattern: /^\/api\/guilds\/[^/]+$/, action: "guilds:disband" },
 
   // ---- Blueprints ----
@@ -942,6 +961,10 @@ export const REMOVED_ACTION_ALIASES = Object.freeze({
     "addons:remove", "addons:toggle", "addons:bridge", "addons:unclassified"
   ])
 });
+
+// Editing the guild identity was never a delegated roster privilege. Keep a
+// legacy Deny effective against a wildcard Allow, including during migration.
+export const REMOVED_ACTION_DENY_EXTRAS = Object.freeze({ "guilds:mutate": Object.freeze(["guilds:edit"]) });
 
 // ---- Action resolution ----
 //

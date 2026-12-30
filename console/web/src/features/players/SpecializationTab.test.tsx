@@ -49,6 +49,23 @@ beforeEach(() => {
   mockConfirmAction.mockResolvedValue(true);
 });
 
+const ITEMS: Record<string, string> = { "Grant Max for": "Set to Maximum", Reset: "Reset Track", "Grant All Keystones": "Grant All Keystones", "Reset All Keystones": "Reset All Keystones", Reload: "Reload" };
+/** Finds an action in the menu of a track. Actions for every track are in each menu. */
+function action(name: string, track = "Trooper") {
+  const other = screen.queryByRole("menu");
+  if (other && other.getAttribute("aria-label") !== `Actions for ${track}`) fireEvent.keyDown(other, { key: "Escape" });
+  if (!screen.queryByRole("menu", { name: `Actions for ${track}` })) fireEvent.click(screen.getByRole("button", { name: `Actions for ${track}` }));
+  return screen.getByRole("menuitem", { name: new RegExp(`^${ITEMS[name]}`) });
+}
+/** Opens the XP field of every track. */
+function openXp() {
+  for (const button of screen.getAllByRole("button", { name: /^Actions for / })) {
+    if (screen.queryByLabelText(`XP amount for ${button.getAttribute("aria-label")!.replace("Actions for ", "")}`)) continue;
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add XP…" }));
+  }
+}
+
 describe("SpecializationTab", () => {
   describe("rendering", () => {
     it("shows loading state when no data", async () => {
@@ -79,16 +96,16 @@ describe("SpecializationTab", () => {
         ]
       });
       render(<SpecializationTab {...defaultProps} />);
-      const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr") as HTMLElement;
+      const rowOf = async (name: string) => screen.findByRole("group", { name });
 
-      const combat = (await rowOf("Combat")).querySelector(".game-picture img") as HTMLImageElement;
+      const combat = (await rowOf("Combat")).querySelector("img") as HTMLImageElement;
       expect(combat.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Combat_D.png");
       expect(combat.getAttribute("alt")).toBe("");
-      expect((await rowOf("Sabotage")).querySelector(".game-picture img")?.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Sabotage_D.png");
+      expect((await rowOf("Sabotage")).querySelector("img")?.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Sabotage_D.png");
       // A track the game has no icon for keeps the trophy glyph and shows no image.
       const trooper = await rowOf("Trooper");
       expect(trooper.querySelector("img")).toBeNull();
-      expect(trooper.querySelector("svg.spec-track-icon")).not.toBeNull();
+      expect(trooper.querySelector("svg.lucide-trophy")).not.toBeNull();
     });
 
     it("displays XP values formatted with locale", async () => {
@@ -145,7 +162,7 @@ describe("SpecializationTab", () => {
       });
       render(<SpecializationTab {...defaultProps} />);
       await waitFor(() => {
-        expect(screen.getByText("Granted")).toBeInTheDocument();
+        expect(screen.getByText(/41 of 41 keystones/)).toBeInTheDocument();
       });
     });
 
@@ -157,7 +174,7 @@ describe("SpecializationTab", () => {
       });
       render(<SpecializationTab {...defaultProps} />);
       await waitFor(() => {
-        expect(screen.getByText("12/41")).toBeInTheDocument();
+        expect(screen.getByText(/12 of 41 keystones/)).toBeInTheDocument();
       });
       expect(screen.queryByText("Granted")).not.toBeInTheDocument();
     });
@@ -173,7 +190,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Combat")).toBeInTheDocument();
       });
       expect(screen.queryByText("Granted")).not.toBeInTheDocument();
-      expect(screen.getByText("—")).toBeInTheDocument();
+      expect(screen.getByText(/0 of 41 keystones/)).toBeInTheDocument();
     });
   });
 
@@ -186,7 +203,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Reset All Keystones" }));
+      fireEvent.click(action("Reset All Keystones"));
 
       await waitFor(() => {
         expect(screen.getByText(/205 keystones reset/i)).toBeInTheDocument();
@@ -201,7 +218,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Reset All Keystones" }));
+      fireEvent.click(action("Reset All Keystones"));
 
       await waitFor(() => {
         expect(screen.getByText(/no keystones to reset/i)).toBeInTheDocument();
@@ -217,7 +234,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Grant All Keystones" }));
+      fireEvent.click(action("Grant All Keystones"));
 
       await waitFor(() => {
         expect(screen.getByText(/205 keystones granted/i)).toBeInTheDocument();
@@ -232,7 +249,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Grant All Keystones" }));
+      fireEvent.click(action("Grant All Keystones"));
 
       await waitFor(() => {
         expect(screen.getByText(/already granted/i)).toBeInTheDocument();
@@ -248,6 +265,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const addButtons = screen.getAllByRole("button", { name: /Add XP to/i });
       expect(addButtons.length).toBeGreaterThan(0);
       addButtons.forEach((btn) => {
@@ -262,7 +280,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const keystoneButton = screen.getByText("Grant All Keystones").closest("button");
+      const keystoneButton = action("Grant All Keystones");
       expect(keystoneButton).toBeDisabled();
     });
 
@@ -273,7 +291,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      expect(screen.getByRole("button", { name: "Reset All Keystones" })).toBeDisabled();
+      expect(action("Reset All Keystones")).toBeDisabled();
       expect(playersApi.resetAllSpecializationKeystones).not.toHaveBeenCalled();
     });
 
@@ -284,18 +302,18 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const addButtons = screen.getAllByRole("button", { name: /Add XP to/i });
-      const grantButtons = screen.getAllByText("Grant Max");
-      const resetButtons = screen.getAllByText("Reset");
-
-      [...addButtons, ...grantButtons, ...resetButtons].forEach((btn) => {
-        expect(btn).not.toBeDisabled();
-      });
+      addButtons.forEach((btn) => expect(btn).not.toBeDisabled());
+      for (const track of ["Trooper", "Mentat", "Planetologist"]) {
+        expect(action("Grant Max for", track)).not.toBeDisabled();
+        expect(action("Reset", track)).not.toBeDisabled();
+      }
     });
 
     it("shows offline notice in header", async () => {
       vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
-      render(<SpecializationTab {...defaultProps} />);
+      render(<SpecializationTab {...defaultProps} isOnline />);
       await waitFor(() => {
         expect(screen.getByText(/offline for all specialization changes/i)).toBeInTheDocument();
       });
@@ -310,6 +328,8 @@ describe("SpecializationTab", () => {
         .mockResolvedValueOnce({ supported: true });
       render(<SpecializationTab {...defaultProps} />);
 
+      await screen.findByText("Trooper");
+      openXp();
       const amount = await screen.findByRole("spinbutton", { name: "XP amount for Trooper" });
       const other = screen.getByRole("spinbutton", { name: "XP amount for Mentat" });
       const add = screen.getByRole("button", { name: "Add XP to Trooper" });
@@ -331,6 +351,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const addButtons = screen.getAllByRole("button", { name: /Add XP to/i });
       await act(async () => {
         fireEvent.click(addButtons[0]);
@@ -354,6 +375,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const xpInputs = screen.getAllByRole("spinbutton");
       await fireEvent.change(xpInputs[0], { target: { value: "" } });
 
@@ -372,6 +394,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const xpInputs = screen.getAllByRole("spinbutton");
       await fireEvent.change(xpInputs[0], { target: { value: "5000" } });
 
@@ -388,6 +411,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       await fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "5000" } });
 
       const addButtons = screen.getAllByRole("button", { name: /Add XP to/i });
@@ -423,6 +447,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       await fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "5000" } });
       expect(screen.getAllByRole("spinbutton")[0]).toHaveValue(5000);
 
@@ -452,6 +477,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       fireEvent.click(screen.getByRole("button", { name: "Add XP to Trooper" }));
       await waitFor(() => {
         expect(playersApi.addSpecializationXp).toHaveBeenCalledTimes(1);
@@ -485,7 +511,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Grant Max for Trooper" }));
+      fireEvent.click(action("Grant Max for", "Trooper"));
       await waitFor(() => {
         expect(mockConfirmAction).toHaveBeenCalledTimes(1);
       });
@@ -505,6 +531,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const addButtons = screen.getAllByRole("button", { name: /Add XP to/i });
       fireEvent.click(addButtons[0]);
       expect(addButtons[0]).toBeDisabled();
@@ -526,16 +553,17 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      openXp();
       const addButtons = screen.getAllByRole("button", { name: /Add XP to/i });
       await act(async () => {
         fireEvent.click(addButtons[0]);
       });
 
       expect(addButtons[0]).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Grant Max for Trooper" })).toBeDisabled();
+      expect(action("Grant Max for", "Trooper")).toBeDisabled();
       expect(addButtons[1]).not.toBeDisabled();
       expect(screen.getAllByRole("spinbutton")[1]).not.toBeDisabled();
-      expect(screen.getByRole("button", { name: "Grant Max for Mentat" })).not.toBeDisabled();
+      expect(action("Grant Max for", "Mentat")).not.toBeDisabled();
 
       await act(async () => {
         resolveAdd({ supported: true });
@@ -553,11 +581,13 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
+      const grantAll = action("Grant All Keystones");
       await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Grant All Keystones" }));
+        fireEvent.click(grantAll);
       });
 
       await waitFor(() => {
+      openXp();
         screen.getAllByRole("button", { name: /Add XP to/i }).forEach((btn) => {
           expect(btn).toBeDisabled();
         });
@@ -579,8 +609,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const grantButtons = screen.getAllByText("Grant Max");
-      fireEvent.click(grantButtons[0]);
+      fireEvent.click(action("Grant Max for"));
 
       await waitFor(() => {
         expect(mockConfirmAction).toHaveBeenCalledWith(
@@ -598,8 +627,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const grantButtons = screen.getAllByText("Grant Max");
-      fireEvent.click(grantButtons[0]);
+      fireEvent.click(action("Grant Max for"));
 
       await waitFor(() => {
         expect(playersApi.grantMaxSpecialization).toHaveBeenCalledWith("player-123", {
@@ -620,8 +648,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const resetButtons = screen.getAllByText("Reset");
-      fireEvent.click(resetButtons[0]);
+      fireEvent.click(action("Reset"));
 
       await waitFor(() => {
         expect(mockConfirmAction).toHaveBeenCalledWith(
@@ -639,8 +666,7 @@ describe("SpecializationTab", () => {
         expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const resetButtons = screen.getAllByText("Reset");
-      fireEvent.click(resetButtons[0]);
+      fireEvent.click(action("Reset"));
 
       await waitFor(() => {
         expect(mockConfirmAction).toHaveBeenCalled();
@@ -656,10 +682,10 @@ describe("SpecializationTab", () => {
       vi.mocked(playersApi.grantAllSpecializationKeystones).mockResolvedValue({ supported: true });
       render(<SpecializationTab {...defaultProps} />);
       await waitFor(() => {
-        expect(screen.getByText("Grant All Keystones")).toBeInTheDocument();
+        expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const keystoneButton = screen.getByText("Grant All Keystones").closest("button");
+      const keystoneButton = action("Grant All Keystones");
       fireEvent.click(keystoneButton!);
 
       await waitFor(() => {
@@ -675,10 +701,10 @@ describe("SpecializationTab", () => {
       vi.mocked(playersApi.grantAllSpecializationKeystones).mockResolvedValue({ supported: true });
       render(<SpecializationTab {...defaultProps} />);
       await waitFor(() => {
-        expect(screen.getByText("Grant All Keystones")).toBeInTheDocument();
+        expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const keystoneButton = screen.getByText("Grant All Keystones").closest("button");
+      const keystoneButton = action("Grant All Keystones");
       fireEvent.click(keystoneButton!);
 
       await waitFor(() => {
@@ -697,10 +723,10 @@ describe("SpecializationTab", () => {
       vi.mocked(playersApi.resetAllSpecializationKeystones).mockResolvedValue({ supported: true });
       render(<SpecializationTab {...defaultProps} />);
       await waitFor(() => {
-        expect(screen.getByText("Reset All Keystones")).toBeInTheDocument();
+        expect(screen.getByText("Trooper")).toBeInTheDocument();
       });
 
-      const resetButton = screen.getByText("Reset All Keystones").closest("button");
+      const resetButton = action("Reset All Keystones");
       fireEvent.click(resetButton!);
 
       await waitFor(() => {
@@ -726,7 +752,7 @@ describe("SpecializationTab", () => {
         capabilities: {}
       });
 
-      const reloadButton = screen.getByText("Reload").closest("button");
+      const reloadButton = action("Reload");
       fireEvent.click(reloadButton!);
 
       await waitFor(() => {

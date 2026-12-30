@@ -34,3 +34,9 @@ test('source context preserves exact locations and static nearby labels without 
   assert.deepEqual(contexts['Admin Password'],[{file:'console/web/src/Settings.tsx',line:3,nearby:['Security','Save']}]);
   assert.ok(!JSON.stringify(contexts).includes('privateName'));
 });
+
+test("reads page intros, button states, menu text, fact labels and toasts", () => {
+  const source = `const x = <><PageHead title="Logs" intro="Watch every service." /><RunButton busyLabel="Saving…" doneLabel="Saved" ask="Restart Now?" /><MenuButton text="Sort By" /><Facts items={[["Last Used", when], ["State", "Ready to Go"]]} /></>; toast("Key Revoked", { text: "Apps using it stop working.", undo });`;
+  const phrases = extractUiPhrases(source);
+  for (const text of ["Watch every service.", "Saving…", "Saved", "Restart Now?", "Sort By", "Last Used", "Ready to Go", "Key Revoked", "Apps using it stop working."]) assert.ok(phrases.includes(text), text);
+});

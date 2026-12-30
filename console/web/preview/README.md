@@ -13,6 +13,9 @@ Management controls and uploads are disabled. Navigation, searches, map layers,
 and language selection remain interactive. The ordinary `npm run build` excludes
 the preview code and continues using the normal authentication and API flow.
 
+Add `?setup` to the address to walk through the first-run setup with sample checks,
+a simulated deployment and a simulated restore.
+
 When updating the interface or API contracts, update the fictional fixtures and
 test every preview page, language switching, and blocked mutations before publishing.
 Run `npm run check:preview-seo` to test the generated search and share metadata

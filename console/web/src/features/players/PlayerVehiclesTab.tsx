@@ -1,12 +1,9 @@
+import { errorText } from "../../lib/display";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { vehiclesApi, type VehicleRow } from "../../api/vehicles";
 import { PlayerAccessSelect } from "../../components/common/PlayerAccessSelect";
 import { PLAYER_ACCESS_DEFAULT, accessCountLabel, accessEmptyAdjective, describePlayerAccess, filterRowsByAccess, type PlayerAccessFilter } from "../../lib/playerAccess";
 import { VehicleTable } from "../vehicles/VehicleTable";
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 type PlayerVehiclesTabProps = {
   playerId: string;

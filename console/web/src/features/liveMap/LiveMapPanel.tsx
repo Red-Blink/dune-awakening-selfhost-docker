@@ -1,5 +1,11 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, Settings } from "lucide-react";
+import { useMedia } from "../../spatial/behaviors";
+import { Box, Building2, Car, ChevronDown, Clock, Layers, List, Maximize2, Minus, Plus, RefreshCw, Settings, Sparkles, Users, Wind, type LucideIcon } from "lucide-react";
+import { Actions, Dialog, MenuButton, PageHead, SearchExpand, Segments } from "../../spatial";
+import { SettingSwitch } from "../../components/common/SettingSwitch";
+import { LoadingStatus } from "../../spatial/LoadingStatus";
+import { useFloatingFrame } from "../../skins/frame";
+import "./spatial.css";
 import { liveMapApi, type LiveMapConfig, type LiveMapMarker, type LiveMapPartition, type LiveMapPoiYield } from "../../api/liveMap";
 import { useActiveShipwrecks } from "./useActiveShipwrecks";
 import { mapsApi } from "../../api/maps";
@@ -25,7 +31,7 @@ import {
   type LiveMapPoint
 } from "./liveMapGeometry";
 import { MAX_TILT, projectToScreen, screenToWorldAtZ, type TerrainCamera } from "./terrain/terrainCamera";
-import type { TerrainApi } from "./terrain/DeepDesertTerrain";
+import type { DeepDesertTerrainProps, TerrainApi } from "./terrain/DeepDesertTerrain";
 import { regionShapesFor } from "./liveMapRegions";
 import { labelAnchorInView, projectSectorLabels, sectorForWorldPoint, sectorGridFor } from "./liveMapSectorGrid";
 import { LiveMapCompass } from "./LiveMapCompass";
@@ -60,7 +66,16 @@ function titleTerrainReason(reason: string): string {
 
 // Lazily loaded so a Hagga Basin user never downloads the WebGL renderer or the
 // asset-URL table that comes with it.
-const DeepDesertTerrain = lazy(() => import("./terrain/DeepDesertTerrain"));
+/** One group of map controls. In the floating frame each has its own panel. */
+function LivePicker({ floating, children }: { floating: boolean; children: React.ReactNode }) {
+  return floating ? <div className="sp-live-float">{children}</div> : <>{children}</>;
+}
+
+function TerrainLoadFailure({ onUnavailable }: DeepDesertTerrainProps) {
+  useEffect(() => onUnavailable("terrain renderer unavailable"), [onUnavailable]);
+  return <></>;
+}
+const DeepDesertTerrain = lazy(() => import("./terrain/DeepDesertTerrain").catch(() => ({ default: TerrainLoadFailure })));
 import { EXPANDABLE_KEYS, LEGEND_LAYOUT, IndeterminateCheckbox, friendlyMarkerType, spaceWords, subtypeGroups, WRECK_MAPS } from "./liveMapLayers";
 import { GLOBAL_SCOPE, layerCatalog, loadPresets, toggleLayers, toggleTypes, visibleSubtypes, type LayerCatalog, type LayerPreset, type LayerPresets, type PresetEdits } from "./liveMapLayerDefaults";
 import { LayerPresetDialog } from "./LayerPresetDialog";
@@ -133,6 +148,10 @@ function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
 
 export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnicalDetails, onOpenBase, onOpenVehicle }: LiveMapPanelProps) {
   const [mapKey, setMapKey] = useState("HaggaBasin");
+  // On smaller screens the map centre can start below the fold. Move the
+  // same status into the introduction so the first paint is informative.
+  const floating = useFloatingFrame();
+  const progressInHeader = useMedia("(max-width: 1100px), (max-height: 740px)");
   const [mapConfig, setMapConfig] = useState<LiveMapConfig | null>(null);
   const [maps, setMaps] = useState<Record<string, LiveMapConfig>>({});
   const [partitions, setPartitions] = useState<LiveMapPartition[]>([]);
@@ -179,6 +198,16 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   }, [presetSaved]);
   const [markerSearch, setMarkerSearch] = useState("");
   const [layerSettingsOpen, setLayerSettingsOpen] = useState(false);
+  const [moreLayers, setMoreLayers] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  // On a phone the map comes first and its layers are one tap away.
+  const [layersOpen, setLayersOpen] = useState(() => window.innerWidth > 760);
+  useEffect(() => {
+    const narrow = window.matchMedia?.("(max-width: 760px)");
+    const collapse = (event: MediaQueryListEvent) => { if (event.matches) setLayersOpen(false); };
+    narrow?.addEventListener?.("change", collapse);
+    return () => narrow?.removeEventListener?.("change", collapse);
+  }, []);
   const [coriolisSeed, setCoriolisSeed] = useState("");
   const [coriolisNextCycleAt, setCoriolisNextCycleAt] = useState("");
   const [coriolisSeedStaleSince, setCoriolisSeedStaleSince] = useState("");
@@ -228,11 +257,15 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // The height a location was picked at in 3D. Display only, never sent.
   const [targetHeight, setTargetHeight] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   // Distinct from `loading` -- that flips on every 5s auto-refresh poll too,
   // which would flicker the overlay constantly. This only tracks the load
   // triggered by switching map/partition, so the overlay appears just for
   // the switch itself.
-  const [switching, setSwitching] = useState(false);
+  const [switching, setSwitching] = useState(true);
+  const [imageResult, setImageResult] = useState<{ url: string; failed: boolean } | null>(null);
+  const [imageAttempt, setImageAttempt] = useState(0);
+  const [tilesPending, setTilesPending] = useState(false);
   // `grab`: for a pan begun in 3D, the camera then and what was grabbed.
   const [drag, setDrag] = useState<{ x: number; y: number; left: number; top: number; grab?: { camera: TerrainCamera; sx: number; sy: number; z: number } } | null>(null);
   const [playerDrag, setPlayerDrag] = useState<{ marker: LiveMapMarker; point: LiveMapPoint; startX: number; startY: number } | null>(null);
@@ -243,7 +276,30 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // marker objects are replaced wholesale on every auto-refresh poll.
   const [teleportPickerFor, setTeleportPickerFor] = useState<LiveMapMarker | null>(null);
   const [teleportPickerPlayerId, setTeleportPickerPlayerId] = useState("");
+  const mapCard = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  // The tabs and actions can wrap independently. Measure their actual footprint
+  // without including scrolling or the page's entry animation.
+  useLayoutEffect(() => {
+    const card = mapCard.current;
+    if (!card) return;
+    const fit = () => {
+      let top = 0;
+      for (let element: HTMLElement | null = card; element; element = element.offsetParent as HTMLElement | null) {
+        top += element.offsetTop;
+      }
+      card.style.setProperty("--sp-live-offset", `${top}px`);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    if (card.previousElementSibling) observer.observe(card.previousElementSibling);
+    card.closest(".sp-main")?.querySelectorAll(":scope > .sp-topbar, :scope > .sp-page-tabs").forEach((node) => observer.observe(node));
+    window.addEventListener("resize", fit);
+    return () => {
+      window.removeEventListener("resize", fit);
+      observer.disconnect();
+    };
+  }, []);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const sectorLabelsRef = useRef<SVGGElement | null>(null);
   const zoomAnchorRef = useRef<{ mapX: number; mapY: number; viewportX: number; viewportY: number } | null>(null);
@@ -299,6 +355,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   useEffect(() => {
     const generation = loadGeneration.current;
     setSwitching(true);
+    setRefreshing(false);
     load(true).finally(() => {
       if (generation === loadGeneration.current) setSwitching(false);
     });
@@ -523,6 +580,27 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const terrainKey = `${activeMap?.key || ""}:${coriolisLayout ?? ""}`;
   terrainKeyRef.current = terrainKey;
   const terrainReady = readyTerrainKey === terrainKey;
+  const image = activeMap?.image && !(terrainEligible && terrainReady) ? activeMap.image : "";
+  const imagePending = image && imageResult?.url !== image;
+  const imageFailed = image && imageResult?.url === image && imageResult.failed;
+  // One announcement at a time. A periodic marker poll leaves the map usable.
+  const progress = switching || (!activeMap && loading) ? "Loading Map"
+    : terrainEligible && !terrainReady ? "Preparing 3D Terrain"
+    : imagePending ? "Loading Map Image"
+    : tilesPending ? "Loading Map Details" : "";
+  const mapWarning = !activeMap ? "Map unavailable. Select Refresh to try again."
+    : imageFailed ? "Map image unavailable. Select Refresh to retry." : "";
+  function refreshMap() {
+    if (imageFailed) {
+      setImageResult(null);
+      setImageAttempt((attempt) => attempt + 1);
+    }
+    const generation = loadGeneration.current;
+    setRefreshing(true);
+    void load(true).finally(() => {
+      if (generation === loadGeneration.current) setRefreshing(false);
+    });
+  }
   const can3D = terrainEligible && terrainReady && terrainApi !== null;
   const is3D = can3D && (tilt !== 0 || yaw !== 0);
   // The same helper the terrain canvas builds its camera from. A function,
@@ -678,6 +756,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     if (nextKey !== mapKey) {
       setMarkers([]);
       setMapConfig(null);
+      setReadyTerrainKey(null);
+      setImageResult(null);
       setCapabilities({});
       knownSubtypesRef.current = {};
       subtypeLabelsRef.current = {};
@@ -719,7 +799,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
         handles.push(window.requestAnimationFrame(() => run(attempt + 1)));
         return;
       }
-      const next = liveMapMinimumZoom(activeMap, frame);
+      const next = clampLiveMapZoom(Math.max(frame.clientWidth / activeMap.width, frame.clientHeight / activeMap.height), liveMapMinimumZoom(activeMap, frame), liveMapMaximumZoom(activeMap.key));
       zoomAnchorRef.current = null;
       setZoom(next);
       handles.push(window.requestAnimationFrame(() => centerLiveMapView(next)));
@@ -995,254 +1075,33 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     const id = window.setTimeout(() => setTeleportResult(null), 10400);
     return () => window.clearTimeout(id);
   }, [teleportResult?.status, teleportResult?.title]);
-  return <section className="panel">
-    <div className="panel-title">
-      <div><h2>Live Map</h2><p className="muted">Live world markers, player teleport, partition filtering, zoom, pan, and coordinate selection.</p></div>
-      <div className="action-row"><button className={`switch-toggle live-map-auto-toggle ${autoRefresh ? "enabled" : "disabled"}`} onClick={() => setAutoRefresh(!autoRefresh)}><span className="switch-label">Auto-Refresh</span><strong className="switch-state">{autoRefresh ? "ON" : "OFF"}</strong></button></div>
-    </div>
-    <section className="action-section live-map-view-section">
-      <h4>Map View</h4>
-      <div className="live-map-view-body">
-        <div className="live-map-view-controls">
-          <div className="live-map-view-field live-map-view-map-field">
-            <span className="live-map-view-label">Map</span>
-            <div className="live-map-map-buttons">{mapOptions.map((option) => <button key={option.key} className={option.key === mapKey ? "active" : ""} onClick={() => chooseMap(option.key)}>{option.label}</button>)}</div>
-          </div>
-          <label className="live-map-view-field live-map-partition-field">
-            <span className="live-map-view-label">Partition</span>
-            <select value={partitionId} onChange={(event) => setPartitionId(event.target.value)}>{partitionOptions.length === 0 && <option value="">No partitions available</option>}{partitionOptions.map((row) => <option key={`${row.map}-${row.partition_id}`} value={String(row.partition_id)}>{partitionDisplayNames[String(row.partition_id)] || row.name || "Partition"} [{row.partition_id}] ({row.marker_count})</option>)}</select>
-          </label>
-        </div>
-        <div className="live-map-view-summary">
-          <span className="live-map-view-label">Overview</span>
-          <div className="key-value-grid live-map-stats">
-            <div className="key-value-item"><span>Visible</span><strong>{visible.length - (hazardAreas ? markerCounts.hazard || 0 : 0)}</strong></div>
-            <div className="key-value-item"><span>In Bounds</span><strong>{inBounds.length}</strong></div>
-            <div className="key-value-item"><span>Zoom</span><strong>{zoomDisplayPercent}%</strong></div>
-            {activePartition && <div className="key-value-item"><span>Partition Status</span><strong>{partitionRuntimeStatus}</strong></div>}
-            {coriolisSeed && <div className="key-value-item"><span>Coriolis Seed</span><strong>{coriolisSeedNumber(coriolisSeed)}</strong></div>}
-            {activeMap?.key === "DeepDesert" && <div className="key-value-item"><span>Terrain</span><strong title={terrainFallback ? `Showing the flat map: ${terrainFallback}` : undefined}>{
-              terrainFallback ? `Flat Map (${titleTerrainReason(terrainFallback)})` : `Layout ${coriolisLayout}`
-            }</strong></div>}
-            {coriolisNextCycleAt && <div className="key-value-item"><span>Coriolis Countdown</span><strong>{formatCoriolisCountdown(coriolisNextCycleAt, now)}</strong></div>}
-            {/* The seed is only printed at container startup, so between a
-                Coriolis boundary and the next restart the server can't know
-                which seed is live. Possible Spice Locations is suppressed in that
-                window rather than showing the previous cycle's pool -- say so,
-                otherwise the empty layer reads as a bug. */}
-            {coriolisSeedStaleSince && <div className="key-value-item"><span>Coriolis Seed</span><strong title={`Cycle rolled over at ${coriolisSeedStaleSince}; the new seed is only logged when the map server restarts.`}>Awaiting Restart</strong></div>}
-          </div>
-          {partitionIsOffline && <div className="live-map-partition-offline-note" role="status">
-            <strong>Saved Map Data</strong>
-            <span>This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.</span>
-          </div>}
-        </div>
-      </div>
-    </section>
-    <div className="live-map-layout">
-      <aside className="live-map-sidebar">
-        <section className="action-section live-map-search-section">
-          <label htmlFor="live-map-marker-search">
-            <span className="live-map-view-label">Search Map</span>
-            <span className="live-map-search-control">
-              <input id="live-map-marker-search" type="search" value={markerSearch} onChange={(event) => setMarkerSearch(event.target.value)} placeholder="Player, owner, base, vehicle..." />
-              {markerSearch && <button type="button" onClick={() => setMarkerSearch("")}>Clear</button>}
-            </span>
-          </label>
-          <span className="muted">Searches player names and marker names, plus base and vehicle owners.</span>
-        </section>
-        <section className="action-section">
-          <div className="live-map-layers-header">
-            <h4>Layers</h4>
-            {presetSaved && <span role="status" className="muted">Presets saved</span>}
-            <button type="button" className="live-map-layers-settings-btn" aria-label="Default layer settings" aria-haspopup="dialog" onClick={() => { setPresetSaved(false); setLayerSettingsOpen(true); }}>
-              <Settings size={17} aria-hidden="true" />
-            </button>
-            {layerSettingsOpen && <LayerPresetDialog activeKey={mapKey} maps={maps} catalogs={catalogs}
-              view={view} presets={presets} onSave={applyPresets} onClose={() => setLayerSettingsOpen(false)} />}
-          </div>
-          <div className="live-map-layer-list">{(() => {
-            let currentSection = "";
-            // "Fully on"/"fully off" for one category key, matching the same
-            // aggregate rule each category's own checkbox already uses --
-            // all subtypes checked (or the plain filters[key] flag for a
-            // non-expandable key) counts as on, none checked counts as off.
-            const keyFullyOn = (key: string) => {
-              const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}) : null;
-              if (subtypes) return subtypes.length === 0 || subtypes.every((subtype) => subtypeFilters[key][subtype] !== false);
-              return Boolean(filters[key]);
-            };
-            const keyFullyOff = (key: string) => {
-              const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}) : null;
-              if (subtypes) return subtypes.length > 0 && subtypes.every((subtype) => subtypeFilters[key][subtype] === false);
-              return !filters[key];
-            };
-            return <>
-            {/* Terrain overlays, grouped above the marker legend. The divider is
-                on the group, not on a row, so both sit above it. */}
-            {(activeMap?.key === "DeepDesert" || terrainEligible || activeMap?.iceShelfImage || regionShapes.length > 0) && <div className="live-map-overlay-group">
-              {activeMap?.key === "DeepDesert" && <label className="checkbox-row live-map-layer">
-                <span className="live-map-layer-label">Sector Grid</span>
-                <span className="muted">Overlay</span>
-                <span className="live-map-sector-grid-swatch" aria-hidden="true" />
-                <input type="checkbox" aria-label="Sector Grid" checked={showSectorGrid} onChange={() => setShowSectorGrid((on) => !on)} />
-              </label>}
-              {/* Only offered when the 3D terrain is actually drawing -- it is a
-                  shader effect, so on the flat fallback image it would do nothing. */}
-              {terrainEligible && <label className="checkbox-row live-map-layer">
-                <span className="live-map-layer-label">Elevation Lines</span>
-                <span className="muted">Terrain</span>
-                <span className="live-map-elevation-swatch" aria-hidden="true" />
-                <input type="checkbox" aria-label="Elevation Lines" checked={showElevationLines} onChange={() => setShowElevationLines((on) => !on)} />
-              </label>}
-              {regionShapes.length > 0 && <label className="checkbox-row live-map-layer">
-                <span className="live-map-layer-label">Regions</span>
-                <span className="muted">Overlay</span>
-                <span className="live-map-regions-swatch" aria-hidden="true" />
-                <input type="checkbox" aria-label="Regions" checked={showRegions} onChange={() => setShowRegions((on) => !on)} />
-              </label>}
-              {activeMap?.iceShelfImage && <label className="checkbox-row live-map-layer">
-                <span className="live-map-layer-label">Ice Shelf</span>
-                <span className="muted">Terrain</span>
-                <span className="live-map-ice-shelf-swatch" aria-hidden="true" />
-                <input type="checkbox" aria-label="Ice Shelf" checked={showIceShelf} onChange={() => setShowIceShelf((on) => !on)} />
-              </label>}
-            </div>}
-            {LEGEND_LAYOUT.map((item, index) => {
-            if ("header" in item) {
-              const sectionName = item.header;
-              currentSection = sectionName;
-              const sectionExpanded = expandedSections[sectionName] !== false;
-              const memberKeys = (SECTION_MEMBERS[sectionName] || []).filter(layerAvailable);
-              if (memberKeys.length === 0) return null;
-              const sectionAllOn = memberKeys.length > 0 && memberKeys.every(keyFullyOn);
-              const sectionAllOff = memberKeys.length > 0 && memberKeys.every(keyFullyOff);
-              const toggleSection = () => changeView(toggleLayers(view, memberKeys, !sectionAllOn));
-              return <div key={`header-${index}`} className="checkbox-row live-map-layer live-map-layer-group-header">
-                <button type="button" className="live-map-layer-group-header-toggle" aria-expanded={sectionExpanded} onClick={() => setExpandedSections((prev) => ({ ...prev, [sectionName]: prev[sectionName] === false }))}>
-                  <span className="live-map-layer-expand" aria-hidden="true">{sectionExpanded ? <Minus size={12} /> : <Plus size={12} />}</span>
-                  {sectionName}
-                </button>
-                {memberKeys.length > 0 && <IndeterminateCheckbox label={sectionName} checked={sectionAllOn} indeterminate={!sectionAllOn && !sectionAllOff} onChange={toggleSection} />}
-              </div>;
-            }
-            if (expandedSections[currentSection] === false) return null;
-            const indent = (node: React.ReactNode, keyValue: React.Key) =>
-              currentSection ? <div key={keyValue} className="live-map-layer-section-item">{node}</div> : <React.Fragment key={keyValue}>{node}</React.Fragment>;
-            // Rows with no chevron (Flour Sand) still need to reserve the
-            // same width a sibling's expand button occupies -- otherwise
-            // their label starts to the left of every expandable sibling's
-            // label under the same section header.
-            const chevronSpacer = currentSection ? <span className="live-map-layer-expand-spacer" aria-hidden="true" /> : null;
-            const key = item.key;
-            if (!layerAvailable(key)) return null;
-            if (key === "player") {
-              const statusKeys = ["online", "offline"];
-              const checkedCount = statusKeys.filter((status) => filters[`player_${status}`] !== false).length;
-              const allChecked = checkedCount === statusKeys.length;
-              const noneChecked = checkedCount === 0;
-              const expanded = Boolean(expandedGroups.player);
-              return indent(<div className="live-map-layer-group">
-                <label className="checkbox-row live-map-layer">
-                  <button type="button" className="live-map-layer-expand" aria-label={expanded ? "Collapse Player" : "Expand Player"} onClick={() => setExpandedGroups((prev) => ({ ...prev, player: !prev.player }))}>{expanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
-                  <span className="live-map-layer-label">Player</span>
-                  <span className="muted">{markerCounts.player || 0}</span>
-                  <span className="live-map-legend-dot-spacer" aria-hidden="true" />
-                  <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={() => changeView(toggleLayers(view, [key], !allChecked))} />
-                </label>
-                {expanded && <div className="live-map-layer-sublist">{statusKeys.map((status) => {
-                  const checked = filters[`player_${status}`] !== false;
-                  return <label key={status} className="checkbox-row live-map-layer live-map-layer-sub">
-                    <span className="live-map-layer-label">{titleCase(status)}</span>
-                    <span className="muted">{rawPlayerStatusCounts[status] || 0}</span>
-                    <span className={`live-map-legend-dot marker-player ${status}`} />
-                    <input type="checkbox" checked={checked} onChange={() => changeView(toggleTypes(view, key,
-                      { online: filters.player_online, offline: filters.player_offline }, [status], !checked))} />
-                  </label>;
-                })}</div>}
-              </div>, key);
-            }
-            const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}).sort() : [];
-            if (subtypes.length === 0) {
-              const note = key === "shipwreck_active" ? wreckNote : "";
-              return indent(<label className="checkbox-row live-map-layer">
-                {chevronSpacer}
-                <span className="live-map-layer-label">{friendlyMarkerType(key)}
-                  {note && <small className="live-map-layer-note">{note}</small>}
-                </span>
-                <span className="muted">{note || (key === "shipwreck_active" && !wrecksEnabled) ? "—" : markerCounts[key] || 0}</span>
-                <span className={`live-map-legend-dot marker-${key}`} />
-                <input type="checkbox" checked={filters[key]} onChange={() => changeView(toggleLayers(view, [key], !filters[key]))} />
-              </label>, key);
-            }
-            const checkedCount = subtypes.filter((subtype) => subtypeFilters[key][subtype] !== false).length;
-            const allChecked = checkedCount === subtypes.length;
-            const noneChecked = checkedCount === 0;
-            const expanded = Boolean(expandedGroups[key]);
-            const toggleParent = () => changeView(toggleLayers(view, [key], !allChecked));
-            return indent(<div className="live-map-layer-group">
-              <label className="checkbox-row live-map-layer">
-                <button type="button" className="live-map-layer-expand" aria-label={expanded ? "Collapse" : "Expand"} onClick={() => setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))}>{expanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
-                <span className="live-map-layer-label">{friendlyMarkerType(key)}</span>
-                <span className="muted">{key === "hazard" && hazardAreas ? Object.values(hazardAreaCount).reduce((sum, n) => sum + n, 0) : markerCounts[key] || 0}</span>
-                <span className="live-map-legend-dot-spacer" aria-hidden="true" />
-                <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={toggleParent} />
-              </label>
-              {expanded && <div className="live-map-layer-sublist">{(() => {
-                const renderSubtypeRow = (subtype: string, label: string = subtype) => {
-                  const checked = subtypeFilters[key][subtype] !== false;
-                  const displayLabel = subtypeLabels[key]?.[subtype] || label;
-                  return <label key={subtype} className="checkbox-row live-map-layer live-map-layer-sub">
-                    <span className="live-map-layer-label">{spaceWords(displayLabel)}</span>
-                    <span className="muted">{key === "hazard" && hazardAreas ? hazardAreaCount[subtype] || 0 : subtypeCounts[key]?.[subtype] || 0}</span>
-                    <span className={`live-map-legend-dot marker-${key} subtype-${subtype.toLowerCase()}${key === "hazard" && hazardAreas && hazardSwatchKind(subtype) ? ` hazard-area hazard-area-${hazardSwatchKind(subtype)}` : ""}`} />
-                    <input type="checkbox" checked={checked} onChange={() => changeView(toggleTypes(view, key, subtypeFilters[key], [subtype], !checked))} />
-                  </label>;
-                };
-                const { ungrouped, subtypesByGroup, groupNames } = subtypeGroups(key, subtypes);
-                const groupBlocks = groupNames.map((group) => {
-                  const groupItems = subtypesByGroup.get(group)!;
-                  const groupSubtypes = groupItems.map((item) => item.subtype);
-                  const groupCheckedCount = groupSubtypes.filter((subtype) => subtypeFilters[key][subtype] !== false).length;
-                  const groupAllChecked = groupCheckedCount === groupSubtypes.length;
-                  const groupNoneChecked = groupCheckedCount === 0;
-                  const groupCount = groupSubtypes.reduce((sum, subtype) => sum + (subtypeCounts[key]?.[subtype] || 0), 0);
-                  const groupExpanded = Boolean(expandedSubgroups[key]?.[group]);
-                  return <div key={group} className="live-map-layer-subgroup-block">
-                    <label className="checkbox-row live-map-layer live-map-layer-subgroup">
-                      <button type="button" className="live-map-layer-expand" aria-label={groupExpanded ? "Collapse" : "Expand"} onClick={() => setExpandedSubgroups((prev) => ({ ...prev, [key]: { ...prev[key], [group]: !prev[key]?.[group] } }))}>{groupExpanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
-                      <span className="live-map-layer-label">{group}</span>
-                      <span className="muted">{groupCount}</span>
-                      <span className="live-map-legend-dot-spacer" aria-hidden="true" />
-                      <IndeterminateCheckbox checked={groupAllChecked} indeterminate={!groupAllChecked && !groupNoneChecked}
-                        onChange={() => changeView(toggleTypes(view, key, subtypeFilters[key], groupSubtypes, !groupAllChecked))} />
-                    </label>
-                    {groupExpanded && groupItems.map(({ subtype, label }) => renderSubtypeRow(subtype, label))}
-                  </div>;
-                });
-                return [...ungrouped.map(({ subtype, label }) => renderSubtypeRow(subtype, label)), ...groupBlocks];
-              })()}</div>}
-            </div>, key);
-            })}
-            </>;
-          })()}</div>
-        </section>
-      </aside>
-      <div className="live-map-main">
-        <div className="live-map-toolbar">
-          <button onClick={() => setZoomAround(zoom * 1.18)}>Zoom In</button>
-          <button onClick={() => setZoomAround(zoom * 0.84)}>Zoom Out</button>
-          <button onClick={fitLiveMapView}>Fit Map</button>
-          <label>Zoom<input className="live-map-zoom-range" type="range" min={0} max={100} step={0.25} value={zoomProgressPercent} aria-valuetext={`${Math.round(zoom * 100)}%`} style={{ "--zoom-progress": `${zoomProgressPercent}%` } as React.CSSProperties} onChange={(event) => setZoomAround(sliderToZoom(Number(event.target.value), minimumZoom, maximumZoom))} /></label>
-          {can3D && <label>Tilt<input className="live-map-zoom-range live-map-tilt-range" type="range" min={0} max={Math.round((MAX_TILT * 180) / Math.PI)} step={1} value={Math.round((tilt * 180) / Math.PI)} style={{ "--zoom-progress": `${(tilt / MAX_TILT) * 100}%` } as React.CSSProperties} onChange={(event) => setTilt((Number(event.target.value) * Math.PI) / 180)} /></label>}
-          {can3D && <button onClick={() => { setTilt(0); setYaw(0); }} disabled={!is3D}>Top-Down</button>}
-          <span className="muted">Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.{can3D ? " Right-drag to tilt and rotate." : ""}</span>
-        </div>
-        {teleportResult && <HomeTaskResultCard result={teleportResult} />}
+  // The panel's five switches; everything finer is in the full list below them.
+  function setLayers(keys: string[], on: boolean) {
+    changeView(toggleLayers(view, keys, on));
+  }
+  const layerSwitch = (id: string, label: string, Icon: LucideIcon, keys: string[]) => {
+    const count = keys.reduce((sum, key) => sum + (key === "hazard" && hazardAreas ? Object.values(hazardAreaCount).reduce((total, n) => total + n, 0) : rawCategoryCounts[key] || 0), 0);
+    return <div className="sp-live-layer" key={id}><Icon size={16} aria-hidden="true" /><span id={`live-layer-${id}`}>{label}</span><small className="sp-num">{count}</small><SettingSwitch labelledBy={`live-layer-${id}`} checked={keys.some((key) => filters[key])} onChange={(on) => setLayers(keys, on)} /></div>;
+  };
+  const partitionLabel = (row: LiveMapPartition) => String(partitionDisplayNames[String(row.partition_id)] || row.name || "Partition");
+  const currentPartition = partitionOptions.find((row) => String(row.partition_id) === partitionId);
+  const mapStatus = progress ? <LoadingStatus label={progress} />
+    : mapWarning ? <span role="status">{mapWarning}</span> : null;
+  return <>
+    <PageHead title="Live Map" intro={progressInHeader && mapStatus ? mapStatus : "Drag to move, scroll to zoom. Right-click any place for more."}>
+      <Actions more={[
+        { label: refreshing && activeMap && !progress ? "Refreshing…" : "Refresh", icon: RefreshCw, disabled: loading || refreshing, run: refreshMap },
+        floating && { label: "Fit Map", icon: Maximize2, run: fitLiveMapView },
+        can3D && { label: is3D ? "Back to Top-Down" : "Tilt the Map", icon: Box, run: () => { if (is3D) { setTilt(0); setYaw(0); } else setTilt(MAX_TILT / 2); } },
+        { label: "Markers in View", icon: List, disabled: !displayRows.length, run: () => setListOpen(true) },
+        { label: "Default Layers", icon: Settings, title: "Which layers start switched on", run: () => { setPresetSaved(false); setLayerSettingsOpen(true); } }
+      ]} />
+    </PageHead>
+    <section className="sp-card flush sp-live" aria-label="Live Map" ref={mapCard}>
         <div className="live-map-stage">
         <div className={`live-map-frame ${drag ? "dragging" : ""} ${playerDrag ? "dragging-player" : ""}`} ref={frameRef}
           onDoubleClick={handleMapDoubleClick}
-          onContextMenu={(event) => { if (can3D) event.preventDefault(); }}
+          onContextMenu={(event) => { if ((event.target as HTMLElement).closest(".live-map-marker, .live-map-target")) return; event.preventDefault(); if (!can3D) handleMapDoubleClick(event); }}
           onMouseDown={(event) => {
             if ((event.target as HTMLElement).closest(".live-map-marker, .live-map-target")) return;
             // Right-drag turns the view: across rotates, up leans it back.
@@ -1275,19 +1134,15 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             frameRef.current.scrollLeft = drag.left + delta.left;
             frameRef.current.scrollTop = drag.top + delta.top;
           }}
-          onMouseUp={() => { setDrag(null); setRotateDrag(null); }}
+          onMouseUp={(event) => { if (rotateDrag && Math.hypot(event.clientX - rotateDrag.x, event.clientY - rotateDrag.y) < 4) handleMapDoubleClick(event); setDrag(null); setRotateDrag(null); }}
           onMouseLeave={() => { setDrag(null); setRotateDrag(null); }}>
-          {switching && <div className="live-map-loading-overlay"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Map</strong></div>}
           {activeMap ? <div className={`live-map-canvas${is3D ? " is-3d" : ""}`} ref={canvasRef} style={{ width: Math.floor(activeMap.width * zoom), height: Math.floor(activeMap.height * zoom) }}>
-            {terrainEligible
-              ? <>
-                  {!terrainReady && activeMap.image && <img className="live-map-image" src={activeMap.image} alt={activeMap.label} draggable={false} />}
-                  <Suspense fallback={null}>
-                    <DeepDesertTerrain config={activeMap} layout={coriolisLayout as number} zoom={zoom} frameRef={frameRef} onUnavailable={handleTerrainUnavailable} onReady={handleTerrainReady} elevationLines={showElevationLines} sectorGrid={showSectorGrid} tilt={tilt} yaw={yaw} onTerrainApi={handleTerrainApi} onOcclusion={handleTerrainOcclusion} />
-                  </Suspense>
-                </>
-              : activeMap.image ? <img className="live-map-image" src={activeMap.image} alt={activeMap.label} draggable={false} /> : <div className="live-map-placeholder">{activeMap.label}</div>}
-            {hasLiveMapTiles(activeMap.key) && <LiveMapTiles key={activeMap.key} mapKey={activeMap.key} mapWidth={Math.floor(activeMap.width * zoom)} mapHeight={Math.floor(activeMap.height * zoom)} frameRef={frameRef} />}
+            {image && <img key={`${image}:${imageAttempt}`} className="live-map-image" src={image} alt={activeMap.label} draggable={false}
+              hidden={Boolean(imageFailed)} onLoad={() => setImageResult({ url: image, failed: false })} onError={() => setImageResult({ url: image, failed: true })} />}
+            {terrainEligible ? <Suspense fallback={null}>
+              <DeepDesertTerrain config={activeMap} layout={coriolisLayout as number} zoom={zoom} frameRef={frameRef} onUnavailable={handleTerrainUnavailable} onReady={handleTerrainReady} elevationLines={showElevationLines} sectorGrid={showSectorGrid} tilt={tilt} yaw={yaw} onTerrainApi={handleTerrainApi} onOcclusion={handleTerrainOcclusion} />
+            </Suspense> : !image && <div className="live-map-placeholder">{activeMap.label}</div>}
+            {hasLiveMapTiles(activeMap.key) && <LiveMapTiles key={activeMap.key} mapKey={activeMap.key} mapWidth={Math.floor(activeMap.width * zoom)} mapHeight={Math.floor(activeMap.height * zoom)} frameRef={frameRef} onPendingChange={setTilesPending} />}
             {hazardAreas && !is3D && <LiveMapHazards config={activeMap} zoom={zoom} kinds={hazardKinds} />}
             {showIceShelf && activeMap.iceShelfImage && <img className="live-map-image live-map-ice-shelf" src={activeMap.iceShelfImage} alt="" draggable={false} />}
             {showRegions && regionShapes.length > 0 && !is3D && <svg className="live-map-regions" viewBox={`0 0 ${activeMap.width} ${activeMap.height}`} width={Math.floor(activeMap.width * zoom)} height={Math.floor(activeMap.height * zoom)} aria-hidden="true">
@@ -1372,6 +1227,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                 // it.
                 return <div key={`${marker.type}-${marker.id}-${index}`} role="button" tabIndex={0}
                   className={`live-map-marker marker-${marker.type} ${spiceSizeClass} ${subtypeClass} ${playerStatus} ${isDraggingThisPlayer ? "dragging" : ""} ${isPreviewingThisPlayer ? "teleport-preview" : ""} ${overlayOpen ? "overlay-open" : ""}`}
+                  data-pin={isPlayer ? friendlyMarkerName(marker).split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase() : undefined}
+                  data-name={isPlayer ? friendlyMarkerName(marker) : undefined}
                   aria-label={`${friendlyMarkerType(String(marker.type))}: ${friendlyMarkerName(marker)}`}
                   onMouseEnter={() => setHoveredMarker(marker)}
                   onMouseLeave={() => setHoveredMarker(null)}
@@ -1425,15 +1282,245 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                 </div>;
               })}
             </div>
-          </div> : <div className="empty">Loading map configuration...</div>}
+          </div> : null}
         </div>
+        {!progressInHeader && mapStatus && <div className="sp-live-progress"><div className="sp-live-float">{mapStatus}</div></div>}
         {is3D && <LiveMapCompass yaw={yaw} onFaceNorth={() => setYaw(0)} />}
         </div>
+
+      <div className="sp-live-controls">
+        <div className="sp-live-top">
+          <div className={floating ? "sp-live-row" : "sp-live-float sp-live-pickers"}>
+            {mapOptions.length > 0 && <LivePicker floating={floating}><Segments label="Map" value={mapKey} onChange={chooseMap} items={mapOptions.map((option) => ({ id: option.key, label: option.label }))} /></LivePicker>}
+            {partitionOptions.length > 0 && <LivePicker floating={floating}><MenuButton text={currentPartition ? partitionLabel(currentPartition) : "No Partition"} label="Partition" items={partitionOptions.map((row) => ({ label: partitionLabel(row), note: `Partition ${row.partition_id}, ${row.marker_count} markers`, checked: String(row.partition_id) === partitionId, run: () => setPartitionId(String(row.partition_id)) }))} /></LivePicker>}
+            <LivePicker floating={floating}><SearchExpand label="Find on Map" width={250} value={markerSearch} onChange={setMarkerSearch} /></LivePicker>
+          </div>
+          {partitionIsOffline && <div className="sp-live-float sp-live-offline live-map-partition-offline-note" role="status">
+            <strong>Saved Map Data</strong>
+            <span>This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.</span>
+          </div>}
+        </div>
+        <aside className={`sp-live-float sp-live-panel ${layersOpen ? "open" : ""}`} id="live-map-layers">
+          <button type="button" className="sp-live-panel-head" aria-expanded={layersOpen} aria-controls="live-map-layer-body" onClick={() => setLayersOpen((open) => !open)}><Layers size={17} aria-hidden="true" /><strong>Layers</strong><ChevronDown size={17} aria-hidden="true" /></button>
+          <div id="live-map-layer-body" hidden={!layersOpen}>
+            {layerSwitch("players", "Players", Users, ["player"])}
+            {layerSwitch("bases", "Bases", Building2, ["base"])}
+            {layerSwitch("vehicles", "Vehicles", Car, ["vehicle"])}
+            {layerSwitch("spice", "Spice Fields", Sparkles, ["spice", "spice_active"])}
+            {layerSwitch("hazards", "Storms and Worms", Wind, ["hazard"])}
+            <details className="sp-more" open={moreLayers} onToggle={(event) => setMoreLayers(event.currentTarget.open)}><summary>More Layers</summary><section className="live-map-sidebar">
+            <div className="live-map-layers-header">
+              <h4>Layers</h4>
+              {presetSaved && <span role="status" className="muted">Presets saved</span>}
+              <button type="button" className="live-map-layers-settings-btn" aria-label="Default layer settings" aria-haspopup="dialog" onClick={() => { setPresetSaved(false); setLayerSettingsOpen(true); }}>
+                <Settings size={17} aria-hidden="true" />
+              </button>
+              {layerSettingsOpen && <LayerPresetDialog activeKey={mapKey} maps={maps} catalogs={catalogs}
+                view={view} presets={presets} onSave={applyPresets} onClose={() => setLayerSettingsOpen(false)} />}
+            </div>
+            <div className="live-map-layer-list">{(() => {
+              let currentSection = "";
+              // "Fully on"/"fully off" for one category key, matching the same
+              // aggregate rule each category's own checkbox already uses --
+              // all subtypes checked (or the plain filters[key] flag for a
+              // non-expandable key) counts as on, none checked counts as off.
+              const keyFullyOn = (key: string) => {
+                const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}) : null;
+                if (subtypes) return subtypes.length === 0 || subtypes.every((subtype) => subtypeFilters[key][subtype] !== false);
+                return Boolean(filters[key]);
+              };
+              const keyFullyOff = (key: string) => {
+                const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}) : null;
+                if (subtypes) return subtypes.length > 0 && subtypes.every((subtype) => subtypeFilters[key][subtype] === false);
+                return !filters[key];
+              };
+              return <>
+              {/* Terrain overlays, grouped above the marker legend. The divider is
+                  on the group, not on a row, so both sit above it. */}
+              {(activeMap?.key === "DeepDesert" || terrainEligible || activeMap?.iceShelfImage || regionShapes.length > 0) && <div className="live-map-overlay-group">
+                {activeMap?.key === "DeepDesert" && <label className="checkbox-row live-map-layer">
+                  <span className="live-map-layer-label">Sector Grid</span>
+                  <span className="muted">Overlay</span>
+                  <span className="live-map-sector-grid-swatch" aria-hidden="true" />
+                  <input type="checkbox" aria-label="Sector Grid" checked={showSectorGrid} onChange={() => setShowSectorGrid((on) => !on)} />
+                </label>}
+                {/* Only offered when the 3D terrain is actually drawing -- it is a
+                    shader effect, so on the flat fallback image it would do nothing. */}
+                {terrainEligible && <label className="checkbox-row live-map-layer">
+                  <span className="live-map-layer-label">Elevation Lines</span>
+                  <span className="muted">Terrain</span>
+                  <span className="live-map-elevation-swatch" aria-hidden="true" />
+                  <input type="checkbox" aria-label="Elevation Lines" checked={showElevationLines} onChange={() => setShowElevationLines((on) => !on)} />
+                </label>}
+                {regionShapes.length > 0 && <label className="checkbox-row live-map-layer">
+                  <span className="live-map-layer-label">Regions</span>
+                  <span className="muted">Overlay</span>
+                  <span className="live-map-regions-swatch" aria-hidden="true" />
+                  <input type="checkbox" aria-label="Regions" checked={showRegions} onChange={() => setShowRegions((on) => !on)} />
+                </label>}
+                {activeMap?.iceShelfImage && <label className="checkbox-row live-map-layer">
+                  <span className="live-map-layer-label">Ice Shelf</span>
+                  <span className="muted">Terrain</span>
+                  <span className="live-map-ice-shelf-swatch" aria-hidden="true" />
+                  <input type="checkbox" aria-label="Ice Shelf" checked={showIceShelf} onChange={() => setShowIceShelf((on) => !on)} />
+                </label>}
+              </div>}
+              {LEGEND_LAYOUT.map((item, index) => {
+              if ("header" in item) {
+                const sectionName = item.header;
+                currentSection = sectionName;
+                const sectionExpanded = expandedSections[sectionName] !== false;
+                const memberKeys = (SECTION_MEMBERS[sectionName] || []).filter(layerAvailable);
+                if (memberKeys.length === 0) return null;
+                const sectionAllOn = memberKeys.length > 0 && memberKeys.every(keyFullyOn);
+                const sectionAllOff = memberKeys.length > 0 && memberKeys.every(keyFullyOff);
+                const toggleSection = () => changeView(toggleLayers(view, memberKeys, !sectionAllOn));
+                return <div key={`header-${index}`} className="checkbox-row live-map-layer live-map-layer-group-header">
+                  <button type="button" className="live-map-layer-group-header-toggle" aria-expanded={sectionExpanded} onClick={() => setExpandedSections((prev) => ({ ...prev, [sectionName]: prev[sectionName] === false }))}>
+                    <span className="live-map-layer-expand" aria-hidden="true">{sectionExpanded ? <Minus size={12} /> : <Plus size={12} />}</span>
+                    {sectionName}
+                  </button>
+                  {memberKeys.length > 0 && <IndeterminateCheckbox label={sectionName} checked={sectionAllOn} indeterminate={!sectionAllOn && !sectionAllOff} onChange={toggleSection} />}
+                </div>;
+              }
+              if (expandedSections[currentSection] === false) return null;
+              const indent = (node: React.ReactNode, keyValue: React.Key) =>
+                currentSection ? <div key={keyValue} className="live-map-layer-section-item">{node}</div> : <React.Fragment key={keyValue}>{node}</React.Fragment>;
+              // Rows with no chevron (Flour Sand) still need to reserve the
+              // same width a sibling's expand button occupies -- otherwise
+              // their label starts to the left of every expandable sibling's
+              // label under the same section header.
+              const chevronSpacer = currentSection ? <span className="live-map-layer-expand-spacer" aria-hidden="true" /> : null;
+              const key = item.key;
+              if (!layerAvailable(key)) return null;
+              if (key === "player") {
+                const statusKeys = ["online", "offline"];
+                const checkedCount = statusKeys.filter((status) => filters[`player_${status}`] !== false).length;
+                const allChecked = checkedCount === statusKeys.length;
+                const noneChecked = checkedCount === 0;
+                const expanded = Boolean(expandedGroups.player);
+                return indent(<div className="live-map-layer-group">
+                  <label className="checkbox-row live-map-layer">
+                    <button type="button" className="live-map-layer-expand" aria-label={expanded ? "Collapse Player" : "Expand Player"} onClick={() => setExpandedGroups((prev) => ({ ...prev, player: !prev.player }))}>{expanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
+                    <span className="live-map-layer-label">Player</span>
+                    <span className="muted">{markerCounts.player || 0}</span>
+                    <span className="live-map-legend-dot-spacer" aria-hidden="true" />
+                    <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={() => changeView(toggleLayers(view, [key], !allChecked))} />
+                  </label>
+                  {expanded && <div className="live-map-layer-sublist">{statusKeys.map((status) => {
+                    const checked = filters[`player_${status}`] !== false;
+                    return <label key={status} className="checkbox-row live-map-layer live-map-layer-sub">
+                      <span className="live-map-layer-label">{titleCase(status)}</span>
+                      <span className="muted">{rawPlayerStatusCounts[status] || 0}</span>
+                      <span className={`live-map-legend-dot marker-player ${status}`} />
+                      <input type="checkbox" checked={checked} onChange={() => changeView(toggleTypes(view, key,
+                        { online: filters.player_online, offline: filters.player_offline }, [status], !checked))} />
+                    </label>;
+                  })}</div>}
+                </div>, key);
+              }
+              const subtypes = EXPANDABLE_KEYS.has(key) ? Object.keys(subtypeFilters[key] || {}).sort() : [];
+              if (subtypes.length === 0) {
+                const note = key === "shipwreck_active" ? wreckNote : "";
+                return indent(<label className="checkbox-row live-map-layer">
+                  {chevronSpacer}
+                  <span className="live-map-layer-label">{friendlyMarkerType(key)}
+                    {note && <small className="live-map-layer-note">{note}</small>}
+                  </span>
+                  <span className="muted">{note || (key === "shipwreck_active" && !wrecksEnabled) ? "—" : markerCounts[key] || 0}</span>
+                  <span className={`live-map-legend-dot marker-${key}`} />
+                  <input type="checkbox" checked={filters[key]} onChange={() => changeView(toggleLayers(view, [key], !filters[key]))} />
+                </label>, key);
+              }
+              const checkedCount = subtypes.filter((subtype) => subtypeFilters[key][subtype] !== false).length;
+              const allChecked = checkedCount === subtypes.length;
+              const noneChecked = checkedCount === 0;
+              const expanded = Boolean(expandedGroups[key]);
+              const toggleParent = () => changeView(toggleLayers(view, [key], !allChecked));
+              return indent(<div className="live-map-layer-group">
+                <label className="checkbox-row live-map-layer">
+                  <button type="button" className="live-map-layer-expand" aria-label={expanded ? "Collapse" : "Expand"} onClick={() => setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))}>{expanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
+                  <span className="live-map-layer-label">{friendlyMarkerType(key)}</span>
+                  <span className="muted">{key === "hazard" && hazardAreas ? Object.values(hazardAreaCount).reduce((sum, n) => sum + n, 0) : markerCounts[key] || 0}</span>
+                  <span className="live-map-legend-dot-spacer" aria-hidden="true" />
+                  <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={toggleParent} />
+                </label>
+                {expanded && <div className="live-map-layer-sublist">{(() => {
+                  const renderSubtypeRow = (subtype: string, label: string = subtype) => {
+                    const checked = subtypeFilters[key][subtype] !== false;
+                    const displayLabel = subtypeLabels[key]?.[subtype] || label;
+                    return <label key={subtype} className="checkbox-row live-map-layer live-map-layer-sub">
+                      <span className="live-map-layer-label">{spaceWords(displayLabel)}</span>
+                      <span className="muted">{key === "hazard" && hazardAreas ? hazardAreaCount[subtype] || 0 : subtypeCounts[key]?.[subtype] || 0}</span>
+                      <span className={`live-map-legend-dot marker-${key} subtype-${subtype.toLowerCase()}${key === "hazard" && hazardAreas && hazardSwatchKind(subtype) ? ` hazard-area hazard-area-${hazardSwatchKind(subtype)}` : ""}`} />
+                      <input type="checkbox" checked={checked} onChange={() => changeView(toggleTypes(view, key, subtypeFilters[key], [subtype], !checked))} />
+                    </label>;
+                  };
+                  const { ungrouped, subtypesByGroup, groupNames } = subtypeGroups(key, subtypes);
+                  const groupBlocks = groupNames.map((group) => {
+                    const groupItems = subtypesByGroup.get(group)!;
+                    const groupSubtypes = groupItems.map((item) => item.subtype);
+                    const groupCheckedCount = groupSubtypes.filter((subtype) => subtypeFilters[key][subtype] !== false).length;
+                    const groupAllChecked = groupCheckedCount === groupSubtypes.length;
+                    const groupNoneChecked = groupCheckedCount === 0;
+                    const groupCount = groupSubtypes.reduce((sum, subtype) => sum + (subtypeCounts[key]?.[subtype] || 0), 0);
+                    const groupExpanded = Boolean(expandedSubgroups[key]?.[group]);
+                    return <div key={group} className="live-map-layer-subgroup-block">
+                      <label className="checkbox-row live-map-layer live-map-layer-subgroup">
+                        <button type="button" className="live-map-layer-expand" aria-label={groupExpanded ? "Collapse" : "Expand"} onClick={() => setExpandedSubgroups((prev) => ({ ...prev, [key]: { ...prev[key], [group]: !prev[key]?.[group] } }))}>{groupExpanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
+                        <span className="live-map-layer-label">{group}</span>
+                        <span className="muted">{groupCount}</span>
+                        <span className="live-map-legend-dot-spacer" aria-hidden="true" />
+                        <IndeterminateCheckbox checked={groupAllChecked} indeterminate={!groupAllChecked && !groupNoneChecked}
+                          onChange={() => changeView(toggleTypes(view, key, subtypeFilters[key], groupSubtypes, !groupAllChecked))} />
+                      </label>
+                      {groupExpanded && groupItems.map(({ subtype, label }) => renderSubtypeRow(subtype, label))}
+                    </div>;
+                  });
+                  return [...ungrouped.map(({ subtype, label }) => renderSubtypeRow(subtype, label)), ...groupBlocks];
+                })()}</div>}
+              </div>, key);
+              })}
+              </>;
+            })()}</div>
+            </section></details>
+            <details className="sp-more"><summary>View and Status</summary><div className="sp-live-view">
+            <div className="key-value-grid live-map-stats">
+              <div className="key-value-item"><span>Visible</span><strong>{visible.length - (hazardAreas ? markerCounts.hazard || 0 : 0)}</strong></div>
+              <div className="key-value-item"><span>In Bounds</span><strong>{inBounds.length}</strong></div>
+              <div className="key-value-item"><span>Zoom</span><strong>{zoomDisplayPercent}%</strong></div>
+              {activePartition && <div className="key-value-item"><span>Partition Status</span><strong>{partitionRuntimeStatus}</strong></div>}
+              {coriolisSeed && <div className="key-value-item"><span>Coriolis Seed</span><strong>{coriolisSeedNumber(coriolisSeed)}</strong></div>}
+              {activeMap?.key === "DeepDesert" && <div className="key-value-item"><span>Terrain</span><strong title={terrainFallback ? `Showing the flat map: ${terrainFallback}` : undefined}>{
+                terrainFallback ? `Flat Map (${titleTerrainReason(terrainFallback)})` : `Layout ${coriolisLayout}`
+              }</strong></div>}
+              {coriolisNextCycleAt && <div className="key-value-item"><span>Coriolis Countdown</span><strong>{formatCoriolisCountdown(coriolisNextCycleAt, now)}</strong></div>}
+              {/* The seed is only printed at container startup, so between a
+                  Coriolis boundary and the next restart the server can't know
+                  which seed is live. Possible Spice Locations is suppressed in that
+                  window rather than showing the previous cycle's pool -- say so,
+                  otherwise the empty layer reads as a bug. */}
+              {coriolisSeedStaleSince && <div className="key-value-item"><span>Coriolis Seed</span><strong title={`Cycle rolled over at ${coriolisSeedStaleSince}; the new seed is only logged when the map server restarts.`}>Awaiting Restart</strong></div>}
+            </div>
+              <div className="live-map-toolbar">
+            <label>Zoom<input className="live-map-zoom-range" type="range" min={0} max={100} step={0.25} value={zoomProgressPercent} aria-valuetext={`${Math.round(zoom * 100)}%`} style={{ "--zoom-progress": `${zoomProgressPercent}%` } as React.CSSProperties} onChange={(event) => setZoomAround(sliderToZoom(Number(event.target.value), minimumZoom, maximumZoom))} /></label>
+            {can3D && <label>Tilt<input className="live-map-zoom-range live-map-tilt-range" type="range" min={0} max={Math.round((MAX_TILT * 180) / Math.PI)} step={1} value={Math.round((tilt * 180) / Math.PI)} style={{ "--zoom-progress": `${(tilt / MAX_TILT) * 100}%` } as React.CSSProperties} onChange={(event) => setTilt((Number(event.target.value) * Math.PI) / 180)} /></label>}
+            {can3D && <button onClick={() => { setTilt(0); setYaw(0); }} disabled={!is3D}>Top-Down</button>}
+            <span className="muted">Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.{can3D ? " Right-drag to tilt and rotate." : ""}</span>
+              </div></div></details>
+            <div className="sp-live-layer auto"><RefreshCw size={16} aria-hidden="true" /><span id="live-auto-refresh">Auto Refresh</span><small /><SettingSwitch labelledBy="live-auto-refresh" checked={autoRefresh} onChange={setAutoRefresh} /></div>
+          </div>
+        </aside>
       </div>
-    </div>
+      <div className={floating ? "sp-live-row" : "sp-live-float sp-live-footer"}>
+        <div className={`sp-live-note sp-num ${floating ? "sp-live-float" : ""}`}><Clock size={15} aria-hidden="true" /><span>{coriolisNextCycleAt ? `Coriolis storm in ${stormCountdown(coriolisNextCycleAt, now)}` : activePartition ? `Partition ${partitionRuntimeStatus}` : "No Partition Selected"}</span></div>
+        <div className={floating ? "sp-live-float sp-live-zoom" : "sp-live-zoom"}><button type="button" className="sp-btn ghost square sm" aria-label="Zoom In" onClick={() => setZoomAround(zoom * 1.18)}><Plus size={16} aria-hidden="true" /></button><button type="button" className="sp-btn ghost square sm" aria-label="Zoom Out" onClick={() => setZoomAround(zoom * 0.84)}><Minus size={16} aria-hidden="true" /></button><button type="button" className={floating ? "sp-btn ghost square sm" : "sp-btn ghost sm"} aria-label="Fit Map" onClick={fitLiveMapView}><Maximize2 size={16} aria-hidden="true" />{!floating && "Fit Map"}</button></div>
+      </div>
+      {teleportResult && <div className="sp-live-task"><HomeTaskResultCard result={teleportResult} /></div>}
+    </section>
     {Object.entries(overlays).filter(([, reason]) => reason).map(([key, reason]) => <p className="danger-note" key={key}>{key}: {reason}</p>)}
-    {displayRows.length > 0 && <DataTable rows={displayRows.map((row) => ({ ...row, type: friendlyMarkerType(String(row.type)) })) as Record<string, unknown>[]} columns={["type", "display_name", "map", "partition_id", "x", "y", "z"]} />}
-  </section>;
+    {listOpen && <Dialog title="Markers in View" width={860} onClose={() => setListOpen(false)}><DataTable rows={displayRows.map((row) => ({ ...row, type: friendlyMarkerType(String(row.type)) })) as Record<string, unknown>[]} columns={["type", "display_name", "map", "partition_id", "x", "y", "z"]} /></Dialog>}
+  </>;
 }
 
 
@@ -1589,6 +1676,13 @@ function coriolisSeedNumber(coriolisSeed: string) {
   return match ? match[1] : coriolisSeed;
 }
 
+function stormCountdown(nextCycleAt: string, now: number) {
+  const minutes = Math.floor((new Date(nextCycleAt).getTime() - now) / 60_000);
+  if (!Number.isFinite(minutes) || minutes <= 0) return "0 min";
+  const days = Math.floor(minutes / 1440), hours = Math.floor(minutes / 60) % 24;
+  return days > 0 ? `${days} d ${hours} h` : hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+}
+
 function formatCoriolisCountdown(nextCycleAt: string, now: number) {
   const remainingMs = new Date(nextCycleAt).getTime() - now;
   if (!Number.isFinite(remainingMs) || remainingMs <= 0) return "0:00:00";
@@ -1625,7 +1719,18 @@ function fitMarkerPopup(popup: HTMLDivElement | null) {
     const dy = Math.max(top + 8 - rect.top, Math.min(0, top + frame.clientHeight - 8 - rect.bottom));
     popup.style.translate = dx + "px " + dy + "px";
   };
-  const observer = new ResizeObserver(align);
+  // The map can scroll to its new place some frames after the frame has resized, without another size change.
+  // Follow only those scrolls: while the user pans, the popup stays with its marker.
+  let following = 0;
+  const unfollow = () => { if (!following) return; window.clearTimeout(following); following = 0; frame.removeEventListener("scroll", align); };
+  const observer = new ResizeObserver((entries) => {
+    if (entries.some((entry) => entry.target === frame)) {
+      unfollow();
+      frame.addEventListener("scroll", align, { passive: true });
+      following = window.setTimeout(unfollow, 500);
+    }
+    align();
+  });
   observer.observe(frame);
   observer.observe(popup);
   // Fitting or zooming the map moves the anchor after the frame has resized.
@@ -1639,6 +1744,7 @@ function fitMarkerPopup(popup: HTMLDivElement | null) {
     position.observe(popup.parentElement, { attributeFilter: ["style", "class"] });
   }
   return () => {
+    unfollow();
     position.disconnect();
     observer.disconnect();
   };

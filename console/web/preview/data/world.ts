@@ -4,18 +4,34 @@ const cargo=itemRows.slice(0,4).map(row=>({itemId:row.id,templateId:row.template
 const pending=(kind:string)=>({supported:true,total:0,pending:[],byTarget:[],kind});
 export function worldData(url:URL):unknown|undefined {
  const path=url.pathname;
+ // Fictional reserves; the first four need a refill and every fourth base has no automatic one.
+ const supplies=baseRows.map((row,index)=>({baseId:Number(row.base_id),name:row.name,ownerName:row.owner_name,power:Math.min(100,15+index*7),hours:15+index*3,water:Math.min(100,25+index*5)}));
+ const manual=(baseId:number)=>supplies.findIndex(row=>row.baseId===baseId)%4===3;
+ if(path==='/api/bases/supplies')return {supported:true,bases:supplies};
+ if(path==='/api/bases'){
+  const need=url.searchParams.get('need'),keep=(row:{base_id:unknown})=>{const supply=supplies.find(entry=>entry.baseId===Number(row.base_id))!;return need==='low'?Number(supply.power)<40||Number(supply.water)<40:need==='manual'?manual(supply.baseId):true;};
+  const rows=baseRows.map((row,index)=>({...row,supply:index})).filter(keep);
+  return collection(rows,url,{totalPieces:baseRows.reduce((n,row)=>n+row.piece_count,0),totalPlaceables:baseRows.reduce((n,row)=>n+row.placeable_count,0)});
+ }
  if(path==='/api/bases'||/^\/api\/players\/[^/]+\/bases$/.test(path)){
   const owner=path.match(/players\/([^/]+)/)?.[1];const rows=owner?baseRows.filter(row=>row.owner_id===owner):baseRows;
   const related=owner?[...rows.map(row=>({...row,relationship:'Owner'})),...baseRows.filter(row=>row.owner_id!==owner).slice(0,1).map(row=>({...row,relationship:'Co-Owner'}))]:rows;
   return collection(related.filter(row=>!owner||!url.searchParams.get('access')||url.searchParams.get('access')==='all'||('relationship' in row&&row.relationship===(url.searchParams.get('access')==='coowner'?'Co-Owner':'Owner'))),url,{totalOwned:rows.length,totalShared:1,totalPieces:rows.reduce((n,row)=>n+row.piece_count,0),totalPlaceables:rows.reduce((n,row)=>n+row.placeable_count,0)});
  }
- if(path==='/api/vehicles'||/^\/api\/players\/[^/]+\/vehicles$/.test(path)){
+ if(/^\/api\/players\/[^/]+\/vehicles$/.test(path)){
   const owner=path.includes('/players/')?path.split('/')[3]:'';
   const rows=owner?vehicleRows.map(row=>({...row,relationship:row.owner_id===owner?'Owner':'Co-Owner'})).filter(row=>row.owner_id===owner||row.id===vehicleRows.find(v=>v.owner_id!==owner)?.id):vehicleRows;
   return collection(rows.filter(row=>!owner||!url.searchParams.get('access')||url.searchParams.get('access')==='all'||('relationship' in row&&row.relationship===(url.searchParams.get('access')==='coowner'?'Co-Owner':'Owner'))),url);
  }
+ if(path==='/api/vehicles'){
+  // Same service filters, counts and sort as listVehicles.
+  const stored=(row:{lifecycle_state:string})=>row.lifecycle_state==='VehicleRecovery',status=url.searchParams.get('status')||'all';
+  const tests:Record<string,(row:typeof vehicleRows[number])=>boolean>={all:()=>true,low_fuel:row=>row.fuel_percent<40&&!stored(row),worn:row=>row.condition_percent<70&&!stored(row),stored,recovery:stored,owned:row=>!stored(row),unowned:()=>false,backup:()=>false};
+  const all=vehicleRows.map((row,index)=>index===5||index===9?{...row,lifecycle_state:'VehicleRecovery'}:row).map(row=>({...row,service:Math.min(row.fuel_percent,row.condition_percent)}));
+  return collection(all.filter(tests[status]||tests.all),url,{serviceCounts:Object.fromEntries(['all','low_fuel','worn','stored'].map(key=>[key,all.filter(tests[key]).length]))});
+ }
  if(path.startsWith('/api/bases/pending-')||path==='/api/vehicles/pending-deletes')return pending(path.split('/').pop()||'');
- if(path==='/api/bases/auto-refill'||path==='/api/bases/auto-refill-water')return {supported:true,thresholdPercent:25,windtrapThresholdPercent:30,intervalHours:6,nextRunAt:later(4),lastRunAt:ago(2),lastRunStatus:'Succeeded',lastRunDetail:'All registered bases were checked successfully.',total:baseRows.length,bases:baseRows.map(row=>({baseId:Number(row.base_id),enabledAt:ago(48),lastCheckedAt:ago(2),lastQueuedAt:ago(8),lastLowestPercent:72,consecutiveQueues:0,stalledAt:''}))};
+ if(path==='/api/bases/auto-refill'||path==='/api/bases/auto-refill-water')return {supported:true,thresholdPercent:25,windtrapThresholdPercent:30,intervalHours:6,nextRunAt:later(4),lastRunAt:ago(2),lastRunStatus:'Succeeded',lastRunDetail:'All registered bases were checked successfully.',total:baseRows.length,bases:baseRows.filter(row=>!manual(Number(row.base_id))).map(row=>({baseId:Number(row.base_id),enabledAt:ago(48),lastCheckedAt:ago(2),lastQueuedAt:ago(8),lastLowestPercent:72,consecutiveQueues:0,stalledAt:''}))};
  if(path==='/api/bases/auto-refill/settings'){
   const values={thresholdPercent:25,windtrapThresholdPercent:30,intervalHours:6,waterThresholdPercent:20,waterIntervalHours:4};
   return {settings:values,defaults:values,sources:Object.fromEntries(Object.keys(values).map(key=>[key,'console'])),limits:Object.fromEntries(Object.keys(values).map(key=>[key,{min:1,max:key.includes('Hours')?168:100}])),envNames:Object.fromEntries(Object.keys(values).map(key=>[key,key.toUpperCase()]))};

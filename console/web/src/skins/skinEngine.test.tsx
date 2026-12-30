@@ -52,6 +52,16 @@ describe("Skin & Layout Engine", () => {
     expect(loadActiveSkin().design).toEqual(createDefaultSkinProfile().design);
   });
 
+  it("marks an own background picture so that it can fill the window", () => {
+    const skin = createDefaultSkinProfile();
+    skin.id = "own";
+    skin.design.customBgImageUrl = "https://example.com/dunes.jpg";
+    applySkinProfile(skin);
+    expect(document.documentElement.dataset.skinBackground).toBe("custom");
+    applySkinProfile(createDefaultSkinProfile());
+    expect(document.documentElement.dataset.skinBackground).toBeUndefined();
+  });
+
   it("keeps the default palette after resetting a pending custom palette", async () => {
     saveAndApplySkin(BUILTIN_SKIN_PRESETS.find((skin) => skin.customColors.enabled)!);
     saveAndApplySkin(createDefaultSkinProfile());

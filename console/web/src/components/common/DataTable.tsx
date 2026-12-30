@@ -104,7 +104,7 @@ type DataTableProps = {
   // max-height cap without changing it for every table.
   wrapClassName?: string;
   renderCell?: (row: Record<string, unknown>, column: string) => ReactNode;
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
   sortColumn?: string;
   sortDirection?: SortDirection;
   onSort?: (column: string) => void;

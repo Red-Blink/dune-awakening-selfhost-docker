@@ -8,6 +8,7 @@ vi.mock("../../api/admin", () => ({ adminApi: {
   characterTransferSettings: vi.fn(), saveCharacterTransferSettings: vi.fn(), restoreCharacterTransferSettings: vi.fn(),
   history: vi.fn(async () => ({ stdout: "" })),
   messageOfTheDay: vi.fn(async () => ({ settings: { enabled: false, title: "", message: "", deliveryMode: "login" }, status: {} })),
+  mapChatSchedules: vi.fn(async () => ({ version: 1, schedules: [] })), playerLoginMessages: vi.fn(async () => ({ messages: [] })),
   playerAnnouncements: vi.fn(async () => ({ settings: { joinEnabled: false, joinMessage: "", leaveEnabled: false, leaveMessage: "" } }))
 } }));
 vi.mock("../../api/setup", () => ({ setupApi: { task: vi.fn() } }));
@@ -36,10 +37,9 @@ beforeEach(() => {
 async function openSettings() {
   const confirmAction = vi.fn(async (_message: string) => true);
   render(<AdminToolsPanel onError={vi.fn()} confirmAction={confirmAction} />);
-  // Admin Tools is split into page tabs.
-  fireEvent.click(screen.getByRole("tab", { name: "Character Transfer" }));
-  await screen.findByLabelText("Export timeout, seconds");
-  const panel = screen.getByLabelText("Export timeout, seconds").closest(".admin-tools-section") as HTMLElement;
+  fireEvent.click(screen.getByRole("button", { name: "Character Transfer Settings" }));
+  await waitFor(() => expect(screen.getByLabelText("Export in Seconds")).not.toHaveValue(null));
+  const panel = screen.getByRole("dialog", { name: "Character Transfer" });
   return { panel: within(panel), confirmAction };
 }
 
@@ -48,7 +48,7 @@ describe("Character transfer live settings", () => {
     const next = { ...settings, ExportCharacterTimeout: 1800 };
     vi.mocked(adminApi.saveCharacterTransferSettings).mockResolvedValue({ ok: true, settings: next, applied: true });
     const { panel } = await openSettings();
-    fireEvent.change(panel.getByLabelText("Export timeout, seconds"), { target: { value: "1800" } });
+    fireEvent.change(panel.getByLabelText("Export in Seconds"), { target: { value: "1800" } });
     fireEvent.click(panel.getByRole("button", { name: "Save" }));
     await panel.findByText("Character Transfer Settings Applied.");
     expect(adminApi.saveCharacterTransferSettings).toHaveBeenCalledWith(next);

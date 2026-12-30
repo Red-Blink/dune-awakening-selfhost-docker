@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Navigation } from "lucide-react";
 import { playersApi } from "../../api/players";
 import { setupApi } from "../../api/setup";
 import { InlineActionResult } from "../../components/common/InlineActionResult";
+import { Segments } from "../../spatial";
 import { friendlyMapName } from "../maps/mapNames";
 
 type DestinationPlayer = { id: string; name: string; online_status: string; map: string; partition_id: number };
@@ -73,7 +75,7 @@ export function PlayerTeleportControls({ playerId, playerName, isOnline, confirm
   }, [mode, players, bases]);
 
   async function useCurrentPosition() {
-    showResult(`Loading ${playerName}'s position…`, "neutral", true);
+    showResult(`Loading ${playerName}'s Position`, "neutral", true);
     try {
       const response = await playersApi.position(playerId);
       const position = response.position as Record<string, unknown> | undefined;
@@ -102,7 +104,7 @@ export function PlayerTeleportControls({ playerId, playerName, isOnline, confirm
         { label: "Destination", value: destinationLabel, tone: "success" }
       ]
     }))) return;
-    showResult(`Teleporting ${playerName}…`, "neutral", true);
+    showResult(`Teleporting ${playerName}`, "neutral", true);
     try {
       const payload = mode === "coordinates"
         ? { mode, partitionId: Number(partitionId), x: Number(coords.x), y: Number(coords.y), z: Number(coords.z) }
@@ -137,43 +139,32 @@ export function PlayerTeleportControls({ playerId, playerName, isOnline, confirm
     ? validCoords && coordinatePartitionAllowed
     : effectiveOnline && Boolean(destinationId));
 
-  return <div className="playerAdmin_teleportPanel">
-    <div className="playerAdmin_actionRow playerAdmin_teleportModeRow">
-      <span>Teleport To</span>
-      <select aria-label="Teleport destination type" value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
-        <option value="coordinates">Coordinates</option>
-        <option value="player">Another Player</option>
-        <option value="base">Player Base</option>
-      </select>
-      {mode === "player" && <select className="playerAdmin_destinationPlayerSelect" aria-label="Destination player" value={destinationId} onChange={(event) => setDestinationId(event.target.value)} disabled={loading || players.length === 0}>
-        {players.length === 0 && <option value="">No Players Available</option>}
-        {players.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.map || "Unknown Map"} · {player.online_status}</option>)}
-      </select>}
-      {mode === "base" && <select className="playerAdmin_destinationBaseSelect" aria-label="Destination base" value={destinationId} onChange={(event) => setDestinationId(event.target.value)} disabled={loading || bases.length === 0}>
-        {bases.length === 0 && <option value="">No Bases Available</option>}
-        {ownBases.length > 0 && <optgroup label={`${playerName}'s Bases`}>{ownBases.map((base) => <option key={base.id} value={base.id}>{base.name} · {base.map || "Unknown Map"}</option>)}</optgroup>}
-        {otherBases.length > 0 && <optgroup label="Other Players' Bases">{otherBases.map((base) => <option key={base.id} value={base.id}>{base.name} · {base.owner_name || "Unknown Owner"} · {base.map || "Unknown Map"}</option>)}</optgroup>}
-      </select>}
-      {mode === "coordinates" && <div className="playerAdmin_coordinateInputs">
-        <select className="playerAdmin_coordinatePartitionSelect" aria-label="Teleport destination map and partition" value={partitionId} onChange={(event) => setPartitionId(event.target.value)} disabled={loading || partitions.length === 0}>
-          {partitions.length === 0 && <option value="">No Partitions Available</option>}
-          {partitions.map((partition) => <option key={partition.partition_id} value={partition.partition_id} disabled={partition.selectable === false}>
-            {friendlyMapName(partition.map)} · {partition.name || `Partition ${partition.partition_id}`} · Partition {partition.partition_id}{partition.current ? " · Current" : partition.ready ? " · Ready" : " · Offline"}
-          </option>)}
-        </select>
-        <input value={coords.x} onChange={(event) => setCoords({ ...coords, x: event.target.value })} placeholder="X" aria-label="Teleport X coordinate" />
-        <input value={coords.y} onChange={(event) => setCoords({ ...coords, y: event.target.value })} placeholder="Y" aria-label="Teleport Y coordinate" />
-        <input value={coords.z} onChange={(event) => setCoords({ ...coords, z: event.target.value })} placeholder="Z" aria-label="Teleport Z coordinate" />
-        <button disabled={!playerId || loading} onClick={() => void useCurrentPosition()}>Use Current Position</button>
-      </div>}
-      <button disabled={!canTeleport || Boolean(result?.pending)} onClick={() => void teleport()}>Teleport</button>
-      <button className="secondary" disabled={loading || !playerId} onClick={() => void loadDestinations()}>{loading ? "Loading…" : "Reload"}</button>
-    </div>
-    <p className={!effectiveOnline ? "action-help-note warning" : "action-help-note"}>{effectiveOnline
-      ? "Coordinates can use the player's current map and partition. Log the player out fully before moving them to another partition. Player and base destinations use a safe offset."
+  const coordinate = (axis: "x" | "y" | "z") => <label className="sp-field"><span>{axis.toUpperCase()}</span><input className="sp-num" inputMode="decimal" value={coords[axis]} aria-label={`Teleport ${axis.toUpperCase()} coordinate`} onChange={(event) => setCoords({ ...coords, [axis]: event.target.value })} /></label>;
+
+  return <div className="sp-stack sp-pl-tight">
+    <Segments items={[{ id: "coordinates", label: "Position" }, { id: "player", label: "Player" }, { id: "base", label: "Base" }]} value={mode} onChange={setMode} label="Destination Type" />
+    {mode === "player" && <label className="sp-field"><span>Player</span><select aria-label="Destination player" value={destinationId} onChange={(event) => setDestinationId(event.target.value)} disabled={loading || players.length === 0}>
+      {players.length === 0 && <option value="">No Players Available</option>}
+      {players.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.map || "Unknown Map"} · {player.online_status}</option>)}
+    </select></label>}
+    {mode === "base" && <label className="sp-field"><span>Base</span><select aria-label="Destination base" value={destinationId} onChange={(event) => setDestinationId(event.target.value)} disabled={loading || bases.length === 0}>
+      {bases.length === 0 && <option value="">No Bases Available</option>}
+      {ownBases.length > 0 && <optgroup label={`${playerName}'s Bases`}>{ownBases.map((base) => <option key={base.id} value={base.id}>{base.name} · {base.map || "Unknown Map"}</option>)}</optgroup>}
+      {otherBases.length > 0 && <optgroup label="Other Players' Bases">{otherBases.map((base) => <option key={base.id} value={base.id}>{base.name} · {base.owner_name || "Unknown Owner"} · {base.map || "Unknown Map"}</option>)}</optgroup>}
+    </select></label>}
+    {mode === "coordinates" && <><label className="sp-field"><span>Map</span><select aria-label="Teleport destination map and partition" value={partitionId} onChange={(event) => setPartitionId(event.target.value)} disabled={loading || partitions.length === 0}>
+      {partitions.length === 0 && <option value="">No Partitions Available</option>}
+      {partitions.map((partition) => <option key={partition.partition_id} value={partition.partition_id} disabled={partition.selectable === false}>
+        {friendlyMapName(partition.map)} · {partition.name || `Partition ${partition.partition_id}`} · Partition {partition.partition_id}{partition.current ? " · Current" : partition.ready ? " · Ready" : " · Offline"}
+      </option>)}
+    </select></label><div className="sp-pl-three">{coordinate("x")}{coordinate("y")}{coordinate("z")}</div></>}
+    <div className="sp-flex"><button type="button" className="sp-btn" disabled={!canTeleport || Boolean(result?.pending)} onClick={() => void teleport()}><Navigation size={16} aria-hidden="true" />Teleport</button>
+      {mode === "coordinates" && <button type="button" className="sp-btn ghost" disabled={!playerId || loading} onClick={() => void useCurrentPosition()}>Use Current Position</button>}</div>
+    <small className="sp-pl-faint">{effectiveOnline
+      ? "While online, a player can only move inside the current partition."
       : mode === "coordinates"
-        ? "Offline coordinate teleport can move the player between Hagga Basin and Deep Desert partitions. The saved location is applied on their next login."
-        : "The player must be online to teleport to another player or base."}</p>
+        ? "The saved location is applied on the next login."
+        : "The player must be online to teleport to another player or base."}</small>
     <InlineActionResult result={result} resultKey="teleport" />
   </div>;
 }

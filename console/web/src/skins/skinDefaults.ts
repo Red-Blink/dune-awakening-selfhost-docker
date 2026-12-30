@@ -28,6 +28,7 @@ export const DEFAULT_DESIGN_TOKENS: SkinDesignTokens = {
   headingUppercase: false,
   shadowStyle: "default",
   sandAnimation: true,
+  motion: "calm",
   customBgImageUrl: "",
   customBrandTitle: "",
   customBrandSubtitle: "",
@@ -35,6 +36,7 @@ export const DEFAULT_DESIGN_TOKENS: SkinDesignTokens = {
 
 export const DEFAULT_SHELL_LAYOUT: ShellLayoutConfig = {
   position: "sidebar-left",
+  frame: "workspace",
   density: "default",
   contentWidth: "fluid",
   stickyTopbar: false,
@@ -58,6 +60,7 @@ export const DEFAULT_NAVIGATION_GROUPS: NavGroupConfig[] = [
       { tab: "Logs" },
       { tab: "Chat" },
       { tab: "Settings" },
+      { tab: "Experimental Features" },
     ],
   },
   {
@@ -119,7 +122,7 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
       { id: "settings.publicProfile", title: String("Public Listing Profile"), span: 6, hidden: false },
       { id: "settings.serverStartup", title: String("Server Startup"), span: 6, hidden: false },
       { id: "settings.runtime", title: String("Runtime Configuration & Files"), span: 12, hidden: false },
-      { id: "settings.access", title: String("Console Access & Experimental Features"), span: 12, hidden: false },
+      { id: "settings.access", title: String("Console Access"), span: 12, hidden: false },
       { id: "settings.webPort", title: String("Web Console Port"), span: 6, hidden: false },
       { id: "settings.password", title: String("Login Password"), span: 6, hidden: false },
       { id: "settings.encryptedApi", title: String("Encrypted API Access"), span: 6, hidden: false },
@@ -231,6 +234,14 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
       { id: "panel.carePackage", title: String("Care Package Delivery"), span: 12, hidden: false, sourcePage: "Care Package" },
     ],
   },
+  "Experimental Features": {
+    page: "Experimental Features",
+    columns: 12,
+    gap: 16,
+    widgets: [
+      { id: "panel.experimental", title: String("Experimental Features"), span: 12, hidden: false, sourcePage: "Experimental Features" },
+    ],
+  },
   Addons: {
     page: "Addons",
     columns: 12,
@@ -307,8 +318,43 @@ export function createDefaultSkinProfile(): DuneSkinProfile {
   };
 }
 
+/** The original design of the six-section interface, with its own page composition (see skins/horizon). */
+const HORIZON: Omit<DuneSkinProfile, "version" | "id" | "name" | "author" | "description"> = {
+  baseThemeId: "default",
+  customColors: createDefaultSkinProfile().customColors,
+  design: {
+    ...DEFAULT_DESIGN_TOKENS,
+    radiusSm: 11,
+    radiusMd: 16,
+    radiusLg: 20,
+    panelBlur: 22,
+    panelOpacity: 0.82,
+    headingTracking: -0.01,
+  },
+  shell: { ...DEFAULT_SHELL_LAYOUT, frame: "floating", showCommunityButtons: false },
+  navigation: structuredClone(DEFAULT_NAVIGATION_GROUPS),
+  pages: structuredClone(DEFAULT_PAGE_WIDGET_LAYOUTS),
+};
+
 export const BUILTIN_SKIN_PRESETS: DuneSkinProfile[] = [
   createDefaultSkinProfile(),
+  {
+    version: 1,
+    id: "dune-horizon",
+    name: "Dune Horizon",
+    author: "Prophet",
+    description: String("The original design of this interface: glass panels over a desert sky, quiet menus, and details that grow out of their row. Reduced motion in your system settings keeps it still."),
+    ...HORIZON,
+    design: { ...HORIZON.design, motion: "lively" },
+  },
+  {
+    version: 1,
+    id: "dune-horizon-calm",
+    name: "Dune Horizon Calm",
+    author: "Prophet",
+    description: String("Dune Horizon without movement: the sky and the cards stay in place and details fade in."),
+    ...HORIZON,
+  },
   {
     version: 1,
     id: "arrakis-command-top",
@@ -452,6 +498,7 @@ export const BUILTIN_SKIN_PRESETS: DuneSkinProfile[] = [
           { tab: "Updates" },
           { tab: "Chat" },
           { tab: "Settings" },
+          { tab: "Experimental Features" },
         ],
       },
       {

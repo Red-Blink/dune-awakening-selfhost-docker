@@ -29,6 +29,12 @@ export async function performanceSnapshot(repoRoot) {
   };
 }
 
+// CPU over the time since this sampler's own last call, so other readers do not shorten the window.
+export function createUsageSampler(readFile = readFileSync) {
+  const state = {};
+  return () => ({ cpuPercent: cpuUsageSnapshot(readFile("/proc/stat", "utf8"), state), memoryUsedBytes: readMemoryUsage().usedBytes });
+}
+
 // Stable, permissioned addon contract for read-only host telemetry. Collection
 // is implemented in Console core: addon packages never provide or execute a
 // host-side script. Fixed proc/sys roots, strict numeric parsing, byte bounds,

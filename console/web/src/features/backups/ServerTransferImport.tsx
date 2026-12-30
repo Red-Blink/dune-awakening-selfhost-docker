@@ -1,9 +1,11 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_SOURCE, SYNC_CATEGORIES, SYNC_CATEGORY_LABELS, baseOwnerAvailable, defaultBasePlan, defaultPlan, metres, serverTransferApi } from "../../api/serverTransfer";
 import type { BasePlan, PlayerPlan, SyncCategory, SyncCount, TransferAnalysis, TransferBase, TransferDatabases, TransferDatabaseState, TransferPlan, TransferPlayer, TransferReport, TransferSource, TransferSsh } from "../../api/serverTransfer";
 import { ApiError, friendlyApiError } from "../../api/client";
-import { KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
+import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
+import { SettingSwitch } from "../../components/common/SettingSwitch";
+import { Avatar, CheckDraw, Facts, MenuButton } from "../../spatial";
 import type { ConfirmAction } from "./BackupsPanel";
 
 type ServerTransferImportProps = {
@@ -15,7 +17,7 @@ const STATUS_KEY = "server-transfer";
 const SOURCE_UNREACHABLE = "The source database cannot be reached. AMP's database only listens on 127.0.0.1 of the AMP host: enter 127.0.0.1 as Source Host (not the public IP) and the DUNE_PG_PORT value from duneawakening/server/state/ports.env as Port. The port changes when AMP restarts the instance.";
 const EMPTY_SSH: TransferSsh = { host: "", port: 22, user: "root", privateKey: "", password: "", instance: "" };
 const TARGET_UNAVAILABLE = "This server's own game database is not running, so there is nothing to import into. Start the server under Server Control, then analyze again.";
-type SshAuth = "password" | "key";
+const STEPS = ["Connect", "Choose", "Dry Run", "Import"];
 type ConnectionMode = "direct" | "ssh";
 
 function errorDatabases(error: unknown): TransferDatabases | null {
@@ -55,16 +57,16 @@ export function ServerTransferImport({ confirmAction, disabled = false }: Server
   const [source, setSource] = useState<TransferSource>(DEFAULT_SOURCE);
   const [mode, setMode] = useState<ConnectionMode>("direct");
   const [ssh, setSsh] = useState<TransferSsh>(EMPTY_SSH);
-  const [sshAuth, setSshAuth] = useState<SshAuth>("password");
+  const [step, setStep] = useState(0);
   // Over SSH an empty port means "read DUNE_PG_PORT from the AMP instance".
   const [sshPort, setSshPort] = useState("");
   const viaSsh = mode === "ssh";
   const requestSource = (): TransferSource => viaSsh ? { ...source, host: "127.0.0.1", port: Number(sshPort) || 0 } : source;
-  // Only the chosen credential is sent.
+  // Only one credential is sent: a private key goes before the password.
   const requestSsh = (): TransferSsh | null => viaSsh
-    ? { host: ssh.host, port: ssh.port, user: ssh.user, instance: ssh.instance, ...(sshAuth === "password" ? { password: ssh.password } : { privateKey: ssh.privateKey }) }
+    ? { host: ssh.host, port: ssh.port, user: ssh.user, instance: ssh.instance, ...(ssh.privateKey?.trim() ? { privateKey: ssh.privateKey } : { password: ssh.password }) }
     : null;
-  const sshSecret = sshAuth === "password" ? ssh.password : ssh.privateKey;
+  const sshSecret = ssh.password || ssh.privateKey?.trim();
   const canAnalyze = viaSsh ? Boolean(ssh.host && ssh.user && sshSecret) : Boolean(source.host);
   const [analysis, setAnalysis] = useState<TransferAnalysis | null>(null);
   const [plan, setPlan] = useState<TransferPlan | null>(null);
@@ -93,7 +95,7 @@ export function ServerTransferImport({ confirmAction, disabled = false }: Server
       setDatabases(result.databases || null);
       setAnalysis(result);
       setPlan(defaultPlan(result));
-      if (!quiet) setResult(status("success", `Found ${result.summary.players} player(s) and ${result.summary.bases} base(s) on the source server.`));
+      if (!quiet) { setStep(1); setResult(status("success", `Found ${result.summary.players} player(s) and ${result.summary.bases} base(s) on the source server.`)); }
     } catch (error) {
       setAnalysis(null);
       setPlan(null);
@@ -125,6 +127,7 @@ export function ServerTransferImport({ confirmAction, disabled = false }: Server
     try {
       const result = await serverTransferApi.apply(requestSource(), { ...plan, dryRun }, requestSsh(), false);
       setReport(result);
+      setStep(dryRun ? 2 : 3);
       setResult(status("success", dryRun ? "Dry run finished. Nothing was saved." : "Server transfer import finished."));
       if (!dryRun) await analyze(true);
     } catch (error) {
@@ -155,70 +158,51 @@ export function ServerTransferImport({ confirmAction, disabled = false }: Server
     });
   }
 
-  return (
-    <section className="action-section server-transfer" data-preview-interactive>
-      <div className="panel-title"><h4>Server Transfer Import</h4></div>
-      <p className="backup-group-note">Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.</p>
+  const field = (label: string, input: ReactNode) => <label className="sp-field"><span>{label}</span>{input}</label>;
+  const chosenPlayers = plan?.players.filter((player) => player.mode !== "skip").length || 0;
+  const sourceName = viaSsh ? ssh.host : source.host;
+  const back = (to: number) => <button type="button" className="sp-btn ghost" disabled={busy} onClick={() => { setStep(to); setResult(null); }}>Back</button>;
+  const importButton = <button type="button" className="sp-btn danger" disabled={busy || !analysis?.compatibility.compatible} onClick={() => execute(false)}>Run Import</button>;
 
-      <fieldset className="server-transfer-question server-transfer-mode" disabled={busy}>
-        <legend>Where does the AMP server run?</legend>
-        <label><input type="radio" name="server-transfer-mode" checked={!viaSsh} onChange={() => setMode("direct")} /> On this server (direct connection)</label>
-        <label><input type="radio" name="server-transfer-mode" checked={viaSsh} onChange={() => setMode("ssh")} /> On another server (SSH tunnel)</label>
-      </fieldset>
-
-      {viaSsh && <>
-        <p className="backup-group-note">The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.</p>
-        <div className="server-transfer-source">
-          <label>SSH Host<input value={ssh.host} placeholder="AMP server IP or hostname" disabled={busy} onChange={(e) => setSsh({ ...ssh, host: e.target.value.trim() })} /></label>
-          <label>SSH Port<input type="number" value={ssh.port} disabled={busy} onChange={(e) => setSsh({ ...ssh, port: Number(e.target.value) })} /></label>
-          <label>SSH User<input value={ssh.user} disabled={busy} onChange={(e) => setSsh({ ...ssh, user: e.target.value.trim() })} /></label>
-          <label>AMP Instance<input value={ssh.instance || ""} placeholder="Only if there are several" disabled={busy} onChange={(e) => setSsh({ ...ssh, instance: e.target.value.trim() })} /></label>
+  return <section className="sp-card sp-transfer server-transfer" data-preview-interactive aria-label="Server Transfer">
+    <ol className="sp-transfer-steps">{STEPS.map((title, index) => { const past = index < step || step === 3; return <li key={title} className={past ? "past" : index === step ? "now" : ""} aria-current={index === step ? "step" : undefined}><span>{past ? <CheckDraw /> : index + 1}</span>{title}</li>; })}</ol>
+    <div className="sp-stack sp-transfer-body" key={step}>
+      {step === 0 && <form className="sp-stack" onSubmit={(event) => { event.preventDefault(); if (canAnalyze && !busy) void analyze(); }}>
+        <p className="muted">Copies players and bases from another Dune server, for example CubeCoders AMP. The other server is only read, never changed.</p>
+        <div className="sp-form">
+          {field("Location", <select value={mode} disabled={busy} onChange={(event) => setMode(event.target.value as ConnectionMode)}><option value="ssh">On Another Server (SSH)</option><option value="direct">On This Host</option></select>)}
+          {viaSsh ? <>
+            {field("SSH Host", <input value={ssh.host} placeholder="AMP server IP or hostname" disabled={busy} onChange={(e) => setSsh({ ...ssh, host: e.target.value.trim() })} />)}
+            {field("SSH User", <input value={ssh.user} disabled={busy} onChange={(e) => setSsh({ ...ssh, user: e.target.value.trim() })} />)}
+            {field("SSH Password", <input type="password" autoComplete="off" placeholder="Or use a key below" value={ssh.password || ""} disabled={busy} onChange={(e) => setSsh({ ...ssh, password: e.target.value })} />)}
+          </> : <>
+            {field("Source Host", <input value={source.host} disabled={busy} onChange={(e) => setSource({ ...source, host: e.target.value })} />)}
+            {field("Port", <input type="number" value={source.port} disabled={busy} onChange={(e) => setSource({ ...source, port: Number(e.target.value) })} />)}
+          </>}
         </div>
-        <fieldset className="server-transfer-question server-transfer-auth" disabled={busy}>
-          <legend>SSH login</legend>
-          <label><input type="radio" name="server-transfer-ssh-auth" checked={sshAuth === "password"} onChange={() => setSshAuth("password")} /> Password</label>
-          <label><input type="radio" name="server-transfer-ssh-auth" checked={sshAuth === "key"} onChange={() => setSshAuth("key")} /> Private key</label>
-        </fieldset>
-        {sshAuth === "password"
-          ? <div className="server-transfer-source">
-              <label>SSH Password<input type="password" autoComplete="off" value={ssh.password || ""} disabled={busy} onChange={(e) => setSsh({ ...ssh, password: e.target.value })} /></label>
-            </div>
-          : <label className="server-transfer-key">SSH Private Key
-              <textarea rows={5} spellCheck={false} autoComplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" value={ssh.privateKey || ""} disabled={busy} onChange={(e) => setSsh({ ...ssh, privateKey: e.target.value })} />
-            </label>}
-      </>}
+        <details className="sp-more"><summary>{viaSsh ? "Private Key, Port and Database" : "Database Login"}</summary><div className="sp-stack sp-transfer-more"><div className="sp-form">
+          {viaSsh && <>
+            {field("SSH Port", <input type="number" value={ssh.port} disabled={busy} onChange={(e) => setSsh({ ...ssh, port: Number(e.target.value) })} />)}
+            {field("Database Port", <input type="number" value={sshPort} placeholder="Automatic" disabled={busy} onChange={(e) => setSshPort(e.target.value)} />)}
+          </>}
+          {field("Database", <input value={source.database} disabled={busy} onChange={(e) => setSource({ ...source, database: e.target.value })} />)}
+          {field("Database User", <input value={source.user} disabled={busy} onChange={(e) => setSource({ ...source, user: e.target.value })} />)}
+          {field("Database Password", <input type="password" autoComplete="off" placeholder="Empty for trust authentication" value={source.password || ""} disabled={busy} onChange={(e) => setSource({ ...source, password: e.target.value })} />)}
+          {viaSsh && field("AMP Instance", <input value={ssh.instance || ""} placeholder="Only if there are several" disabled={busy} onChange={(e) => setSsh({ ...ssh, instance: e.target.value.trim() })} />)}
+        </div>
+          {viaSsh && field("SSH Private Key", <textarea className="sp-mono" rows={5} spellCheck={false} autoComplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" value={ssh.privateKey || ""} disabled={busy} onChange={(e) => setSsh({ ...ssh, privateKey: e.target.value })} />)}
+          {viaSsh && <p className="muted">The Console opens an SSH tunnel for the analysis and the import and closes it afterwards. The password or key is only used for this request and is never stored. A key is used instead of the password when both are filled in.</p>}
+        </div></details>
+        <div className="sp-flex sp-transfer-end"><button type="submit" className="sp-btn primary" disabled={busy || !canAnalyze}>{working ? <><span className="sp-spinner" aria-hidden="true" />Reading Server…</> : "Analyze Server"}</button></div>
+      </form>}
+      <p role="status" className="sp-transfer-status"><InlineActionResult result={result} resultKey={STATUS_KEY} format={false} /></p>
+      {step < 2 && databases && <DatabaseStatus databases={databases} viaSsh={viaSsh} />}
 
-      <div className="server-transfer-source">
-        {!viaSsh && <label>Source Host<input value={source.host} disabled={busy} onChange={(e) => setSource({ ...source, host: e.target.value })} /></label>}
-        {viaSsh
-          ? <label>Database Port<input type="number" value={sshPort} placeholder="Automatic" disabled={busy} onChange={(e) => setSshPort(e.target.value)} /></label>
-          : <label>Port<input type="number" value={source.port} disabled={busy} onChange={(e) => setSource({ ...source, port: Number(e.target.value) })} /></label>}
-        <label>Database<input value={source.database} disabled={busy} onChange={(e) => setSource({ ...source, database: e.target.value })} /></label>
-        <label>Database User<input value={source.user} disabled={busy} onChange={(e) => setSource({ ...source, user: e.target.value })} /></label>
-        <label>Password<input type="password" autoComplete="off" placeholder="Empty for trust authentication" value={source.password || ""} disabled={busy} onChange={(e) => setSource({ ...source, password: e.target.value })} /></label>
-      </div>
-      <div className="action-row backup-group-actions">
-        <button disabled={busy || !canAnalyze} onClick={() => analyze()}>Analyze Source Server</button>
-      </div>
-      <p role="status"><InlineActionResult result={result} resultKey={STATUS_KEY} format={false} /></p>
-      {databases && <DatabaseStatus databases={databases} viaSsh={viaSsh} />}
-
-      {analysis && plan && <>
-        {analysis.connection?.mode === "ssh" && <p className="backup-group-note">Connected over SSH to {analysis.connection.sshUser}@{analysis.connection.sshHost}{analysis.connection.ampInstance ? <>, AMP instance <code>{analysis.connection.ampInstance}</code></> : null}, database port <code>{analysis.connection.databasePort}</code>.</p>}
-        <CompatibilityNote analysis={analysis} />
-        <KeyValueGrid items={[
-          ["Players on source", analysis.summary.players],
-          ["Already on this server", analysis.summary.existingPlayers],
-          ["New players", analysis.summary.newPlayers],
-          ["Players transferred before", analysis.summary.previouslyTransferredPlayers ?? 0],
-          ["Bases on source", analysis.summary.bases],
-          ["Bases with overlap", analysis.summary.overlappingBases],
-          ["Bases transferred before", analysis.summary.previouslyTransferredBases ?? 0]
-        ]} />
-
-        <div className="panel-title"><h4>Players</h4></div>
-        {!analysis.players.length && <p className="empty">The source server has no active characters.</p>}
-        {/* Conflicts need decisions, so they stay expanded; new players are one table row each. */}
+      {step === 1 && analysis && plan && <>
+        <CompatibilityNote analysis={analysis} source={sourceName} />
+        {analysis.connection?.mode === "ssh" && <p className="muted">Connected over SSH to {analysis.connection.sshUser}@{analysis.connection.sshHost}{analysis.connection.ampInstance ? <>, AMP instance <code>{analysis.connection.ampInstance}</code></> : null}, database port <code>{analysis.connection.databasePort}</code>.</p>}
+        {!analysis.players.length && <p className="muted">The source server has no active characters.</p>}
+        {/* Conflicts need decisions, so they stay expanded; new players are one row each. */}
         {analysis.players.filter((player) => player.existing).map((player) => {
           const playerPlan = plan.players.find((p) => p.fls === player.fls)!;
           const ownedBases = analysis.bases.filter((b) => b.owner?.fls === player.fls);
@@ -228,19 +212,31 @@ export function ServerTransferImport({ confirmAction, disabled = false }: Server
         <NewPlayersTable players={analysis.players.filter((player) => !player.existing)} bases={analysis.bases} plan={plan} busy={busy}
           onModes={(flsIds, mode) => setPlan((current) => current && { ...current, players: current.players.map((p) => flsIds.includes(p.fls) ? { ...p, mode } : p) })} />
 
-        {!analysis.bases.length && <p className="empty">The source server has no placed bases.</p>}
+        {!analysis.bases.length && <p className="muted">The source server has no placed bases.</p>}
         {analysis.bases.length > 0 && <BasesTable bases={analysis.bases} plan={plan} players={analysis.players} busy={busy}
           onToggle={toggleBase} onChange={updateBase} />}
-
-        <div className="action-row backup-group-actions">
-          <button disabled={busy} onClick={() => execute(true)}>Start Dry Run</button>
-          <button className="danger" disabled={busy || (!analysis.compatibility.compatible)} onClick={() => execute(false)}>Run Import</button>
-        </div>
+        <details className="sp-more"><summary>What the Analysis Found</summary><Facts items={[
+          ["Players on source", analysis.summary.players],
+          ["Already on this server", analysis.summary.existingPlayers],
+          ["New players", analysis.summary.newPlayers],
+          ["Players transferred before", analysis.summary.previouslyTransferredPlayers ?? 0],
+          ["Bases on source", analysis.summary.bases],
+          ["Bases with overlap", analysis.summary.overlappingBases],
+          ["Bases transferred before", analysis.summary.previouslyTransferredBases ?? 0]
+        ]} /></details>
+        <div className="sp-flex between">{back(0)}<div className="sp-flex">
+          <MenuButton text="More Import Actions" label="More Import Actions" items={[{ label: "Import Without a Dry Run", danger: true, disabled: busy || !analysis.compatibility.compatible, run: () => { void execute(false); } }]} />
+          <button type="button" className="sp-btn primary" disabled={busy} onClick={() => execute(true)}>{working ? <><span className="sp-spinner" aria-hidden="true" />Testing the Import…</> : "Start Dry Run"}</button></div></div>
       </>}
 
-      {report && <TransferReportCard report={report} />}
-    </section>
-  );
+      {step >= 2 && report && <>
+        <div className="sp-transfer-finish">{!report.warnings.length || step === 3 ? <CheckDraw big /> : null}<h2>{step === 3 ? "The Import Is Finished" : "The Dry Run Worked"}</h2>
+          <p className="muted">{step === 3 ? "Restart the maps with new bases so the bases appear there." : <>Nothing was saved. The import would transfer {chosenPlayers} {chosenPlayers === 1 ? "player" : "players"} and {plan?.bases.length || 0} {plan?.bases.length === 1 ? "base" : "bases"}.</>}</p></div>
+        <TransferReportCard report={report} />
+        {step === 2 ? <div className="sp-flex between">{back(1)}{importButton}</div> : <div className="sp-flex sp-transfer-end"><button type="button" className="sp-btn" disabled={busy} onClick={() => { setStep(0); setReport(null); setResult(null); }}>Start Another Transfer</button></div>}
+      </>}
+    </div>
+  </section>;
 }
 
 function targetStatusText(state: TransferDatabaseState) {
@@ -276,12 +272,12 @@ function DatabaseStatus({ databases, viaSsh }: { databases: TransferDatabases; v
   </div>;
 }
 
-function CompatibilityNote({ analysis }: { analysis: TransferAnalysis }) {
+function CompatibilityNote({ analysis, source }: { analysis: TransferAnalysis; source: string }) {
   const { compatibility } = analysis;
   if (compatibility.compatible) {
-    return <p className="backup-group-note">Both servers run the same game database patch level ({compatibility.target.appliedPatches} patches).</p>;
+    return <p className="sp-note ok"><span>Connected to <span data-no-translate>{source}</span>. Both servers run the same game database patch level ({compatibility.target.appliedPatches} patches), so an import is possible.</span></p>;
   }
-  return <p className="backup-group-note backup-note-warning">The servers run different game database patch levels (source {compatibility.source.appliedPatches}, this server {compatibility.target.appliedPatches}). Update both to the same game build before importing.</p>;
+  return <p className="sp-note bad">The servers run different game database patch levels (source {compatibility.source.appliedPatches}, this server {compatibility.target.appliedPatches}). Update both to the same game build before importing.</p>;
 }
 
 type PlayerCardProps = {
@@ -325,10 +321,10 @@ function PlayerCard({ player, playerPlan, ownedBases, plan, busy, onChange, onOw
         <option value="skip">Skip this player</option>
       </select>
     </label>
-    {player.previousTransfer && <p className="backup-group-note">Already transferred from this source server on {when(player.previousTransfer.at)} ({player.previousTransfer.mode || "transfer"}{player.transferredItems ? `, ${player.transferredItems} item(s) recorded` : ""}).</p>}
+    {player.previousTransfer && <p className="muted">Already transferred from this source server on {when(player.previousTransfer.at)} ({player.previousTransfer.mode || "transfer"}{player.transferredItems ? `, ${player.transferredItems} item(s) recorded` : ""}).</p>}
 
     {existing && <>
-      <p className="backup-group-note backup-note-warning">A player with the same FLS ID already exists on this server: <strong>{existing.characterName || existing.pawnId}</strong>{existing.online ? " (online — must log out before the import)" : ""}. The source character is not created again; choose below what is given to the existing character.</p>
+      <p className="sp-note sp-transfer-note">A player with the same FLS ID already exists on this server: <strong>{existing.characterName || existing.pawnId}</strong>{existing.online ? " (online — must log out before the import)" : ""}. The source character is not created again; choose below what is given to the existing character.</p>
 
       {ownedBases.length > 0 && <fieldset className="server-transfer-question" disabled={busy}>
         <legend>This player owns {ownedBases.length} base(s) on the source server. Who should own them here?</legend>
@@ -437,24 +433,19 @@ function NewPlayersTable({ players, bases, plan, busy, onModes }: NewPlayersTabl
       </div>
     </div>
     <p className="muted server-transfer-hint">Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.</p>
-    <div className="table-wrap server-transfer-table">
-      <table>
-        <thead><tr><th className="col-check" /><th>Character</th><th>FLS ID</th><th>Bases</th><th>Status</th></tr></thead>
-        <tbody>{visible.map((player) => {
-          const mode = modeOf(player.fls);
-          return <tr key={player.fls} className={mode === "skip" ? "is-skipped" : ""}>
-            <td className="col-check"><input type="checkbox" aria-label={`Import ${player.characterName || player.fls}`} disabled={busy || player.online}
-              checked={mode === "create"} onChange={(e) => onModes([player.fls], e.target.checked ? "create" : "skip")} /></td>
-            <td data-no-translate>{player.characterName || "—"}</td>
-            <td><code>{player.fls}</code></td>
-            <td>{basesOf(player.fls) || "—"}</td>
-            <td>{player.online ? <StatusPill value="Online on source" /> : mode === "create" ? <span className="muted">Will be created</span> : <span className="muted">Skipped</span>}
-              {player.previousTransfer && <span className="muted"> · transferred before on {when(player.previousTransfer.at)}</span>}</td>
-          </tr>;
-        })}</tbody>
-      </table>
+    <div className="sp-rows sp-transfer-players">
+      <div className="sp-rows-head"><span>Player</span><span>FLS ID</span><span>Bases</span><span>Status</span><span /></div>
+      {visible.map((player) => {
+        const mode = modeOf(player.fls), name = player.characterName || player.fls;
+        return <div className="sp-row" key={player.fls}>
+          <div className="sp-cell"><Avatar name={name} /><div><strong data-no-translate>{name}</strong>{player.previousTransfer && <small>transferred before on {when(player.previousTransfer.at)}</small>}</div></div>
+          <span className="sp-mono muted hide-s sp-backups-file" data-no-translate>{player.fls}</span><span className="sp-num hide-s">{basesOf(player.fls)}</span>
+          <span className="hide-s"><span className={`sp-badge ${player.online ? "warn" : ""}`}>{player.online ? "Online on Source" : mode === "create" ? "New Here" : "Skipped"}</span></span>
+          <span className="right"><span className="sr-only" id={`transfer-${player.fls}`}>Import {name}</span><SettingSwitch labelledBy={`transfer-${player.fls}`} disabled={busy || player.online} checked={mode === "create"} onChange={(checked) => onModes([player.fls], checked ? "create" : "skip")} /></span>
+        </div>;
+      })}
     </div>
-    {!visible.length && <p className="empty">No player matches the search.</p>}
+    {!visible.length && <p className="muted">No player matches the search.</p>}
   </div>;
 }
 
@@ -498,7 +489,7 @@ function BasesTable({ bases, plan, players, busy, onToggle, onChange }: BasesTab
         <tbody>{visible.map((base) => {
           const basePlan = planOf(base.totemId);
           const ownerAvailable = baseOwnerAvailable(base, plan, players);
-          const notes: React.ReactNode[] = [];
+          const notes: ReactNode[] = [];
           if (base.overlaps.length) {
             notes.push(base.suggested
               ? <>Overlaps {base.overlaps.map((o) => o.name).join(", ")}: will be moved {metres(base.suggested.moved)} m to {position(base.suggested)}. The height is kept.</>
@@ -533,7 +524,7 @@ function BasesTable({ bases, plan, players, busy, onToggle, onChange }: BasesTab
         })}</tbody>
       </table>
     </div>
-    {!visible.length && <p className="empty">No base matches the filter.</p>}
+    {!visible.length && <p className="muted">No base matches the filter.</p>}
   </div>;
 }
 
@@ -550,15 +541,9 @@ function SyncReportText({ entry, prefix = "synced:" }: { entry: TransferReport["
 }
 
 function TransferReportCard({ report }: { report: TransferReport }) {
-  return <section className={`result-panel backup-result result-persistent ${report.dryRun ? "warning-panel result-attention" : "result-ok"}`}>
-    <div className="panel-title backup-result-title">
-      <div className="backup-result-copy">
-        <h4>{report.dryRun ? "Dry Run Result" : "Import Result"}</h4>
-        {report.dryRun && <p>Nothing was saved. This is what the import would do.</p>}
-        {report.backupCreated && <p>A database safety backup was created before the import.</p>}
-      </div>
-      <StatusPill value={report.dryRun ? "Dry Run" : "Succeeded"} />
-    </div>
+  return <section className="sp-inset sp-transfer-report">
+    <h3>{report.dryRun ? "Dry Run Result" : "Import Result"}</h3>
+    {report.backupCreated && <p className="muted">A database safety backup was created before the import.</p>}
     <ul className="server-transfer-report">
       {report.players.map((p) => <li key={p.fls}>
         <strong>{p.characterName || p.fls}</strong>: {p.action === "created" ? <>character created{p.supplement ? <SyncReportText entry={{ ...p, sync: { changes: 0, ...p.supplement } }} prefix=", then added" /> : null}</> : p.action === "synced" ? <SyncReportText entry={p} /> : <>

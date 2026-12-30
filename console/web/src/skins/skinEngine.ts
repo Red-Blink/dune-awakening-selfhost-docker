@@ -100,6 +100,7 @@ export function sanitizeSkinProfile(raw: unknown): DuneSkinProfile {
   design.borderWidth = clampNumber(design.borderWidth, 0, 4, DEFAULT_DESIGN_TOKENS.borderWidth);
   design.panelBlur = clampNumber(design.panelBlur, 0, 40, DEFAULT_DESIGN_TOKENS.panelBlur);
   design.panelOpacity = clampNumber(design.panelOpacity, 0.35, 1, DEFAULT_DESIGN_TOKENS.panelOpacity);
+  design.motion = design.motion === "lively" ? "lively" : "calm";
   design.fontScale = clampNumber(design.fontScale, 0.85, 1.25, DEFAULT_DESIGN_TOKENS.fontScale);
   design.headingTracking = clampNumber(design.headingTracking, -0.05, 0.25, DEFAULT_DESIGN_TOKENS.headingTracking);
   if (typeof design.fontPreset !== "string" || !Object.hasOwn(DEFAULT_FONT_STACKS, design.fontPreset)) {
@@ -116,6 +117,7 @@ export function sanitizeSkinProfile(raw: unknown): DuneSkinProfile {
   if (!["sidebar-left", "sidebar-right", "top-nav", "compact-rail"].includes(shell.position)) {
     shell.position = "sidebar-left";
   }
+  shell.frame = shell.frame === "floating" ? "floating" : "workspace";
   if (!["compact", "default", "spacious"].includes(shell.density)) {
     shell.density = "default";
   }
@@ -390,6 +392,24 @@ export function loadActiveSkin(): DuneSkinProfile {
   }
 }
 
+const navigationShape = (groups: NavGroupConfig[]) => JSON.stringify(groups.map((group) =>
+  [group.id, group.title, Boolean(group.hidden), group.items.map((item) => [item.tab, item.customLabel || "", Boolean(item.hidden)])]));
+const DEFAULT_NAVIGATION_SHAPE = navigationShape(DEFAULT_NAVIGATION_GROUPS);
+
+/** True while a skin leaves the menu as delivered, so the six standard sections apply. */
+export function hasDefaultNavigation(skin: DuneSkinProfile): boolean {
+  return !skin.customPages?.length && (skin.id === "default" || navigationShape(skin.navigation) === DEFAULT_NAVIGATION_SHAPE);
+}
+
+const pageShape = (page?: PageWidgetLayoutConfig) => page && JSON.stringify([page.gap, Object.keys(page.groups || {}).length,
+  page.widgets.map((widget) => [widget.id, widget.span, Boolean(widget.hidden), Boolean(widget.collapsed), widget.customTitle || "", widget.groupId || ""])]);
+const DEFAULT_PAGE_SHAPES = Object.fromEntries(Object.entries(DEFAULT_PAGE_WIDGET_LAYOUTS).map(([name, page]) => [name, pageShape(page)]));
+
+/** True while a skin keeps the standard shell and leaves this page's widgets as delivered: a new font or color must not swap the page. */
+export function hasDefaultPage(skin: DuneSkinProfile, page: string): boolean {
+  return skin.id === "default" || (skin.shell.position === "sidebar-left" && pageShape(skin.pages[page]) === DEFAULT_PAGE_SHAPES[page]);
+}
+
 export function isDefaultSkin(skin: DuneSkinProfile): boolean {
   return (
     skin.id === "default" &&
@@ -397,6 +417,7 @@ export function isDefaultSkin(skin: DuneSkinProfile): boolean {
     skin.baseThemeId === "default" &&
     (!skin.customPages || skin.customPages.length === 0) &&
     skin.shell.position === DEFAULT_SHELL_LAYOUT.position &&
+    skin.shell.frame === DEFAULT_SHELL_LAYOUT.frame &&
     skin.shell.density === DEFAULT_SHELL_LAYOUT.density &&
     skin.shell.contentWidth === DEFAULT_SHELL_LAYOUT.contentWidth &&
     skin.shell.stickyTopbar === DEFAULT_SHELL_LAYOUT.stickyTopbar &&
@@ -416,6 +437,7 @@ export function isDefaultSkin(skin: DuneSkinProfile): boolean {
     skin.design.headingUppercase === DEFAULT_DESIGN_TOKENS.headingUppercase &&
     skin.design.shadowStyle === DEFAULT_DESIGN_TOKENS.shadowStyle &&
     skin.design.sandAnimation === DEFAULT_DESIGN_TOKENS.sandAnimation &&
+    skin.design.motion === DEFAULT_DESIGN_TOKENS.motion &&
     !skin.design.customBgImageUrl.trim() &&
     !skin.design.customBrandTitle.trim() &&
     !skin.design.customBrandSubtitle.trim()
@@ -425,6 +447,8 @@ export function isDefaultSkin(skin: DuneSkinProfile): boolean {
 export function clearSkinDomOverrides(root: HTMLElement = document.documentElement): void {
   SKIN_DESIGN_CSS_VARS.forEach((name) => root.style.removeProperty(name));
   delete root.dataset.shellPosition;
+  delete root.dataset.shellFrame;
+  delete root.dataset.motion;
   delete root.dataset.shellDensity;
   delete root.dataset.shellWidth;
   delete root.dataset.stickyTopbar;
@@ -434,6 +458,7 @@ export function clearSkinDomOverrides(root: HTMLElement = document.documentEleme
   delete root.dataset.shadowStyle;
   delete root.dataset.hideSand;
   delete root.dataset.skinId;
+  delete root.dataset.skinBackground;
 }
 
 const pendingPalette = new WeakMap<HTMLElement, symbol>();
@@ -514,6 +539,11 @@ export function applySkinProfile(skin: DuneSkinProfile, root: HTMLElement = docu
   root.dataset.skinId = skin.id;
   root.dataset.shellPosition = skin.shell.position;
   root.dataset.shellDensity = skin.shell.density;
+  // The floating frame belongs to the standard navigation. Skins that move the navigation keep the classic frame.
+  if (skin.shell.frame === "floating" && skin.shell.position === "sidebar-left") root.dataset.shellFrame = "floating";
+  else delete root.dataset.shellFrame;
+  if (skin.design.motion === "lively") root.dataset.motion = "lively";
+  else delete root.dataset.motion;
   root.dataset.shellWidth = skin.shell.contentWidth;
   root.dataset.shadowStyle = skin.design.shadowStyle;
 
@@ -547,8 +577,10 @@ export function applySkinProfile(skin: DuneSkinProfile, root: HTMLElement = docu
   if (skin.design.customBgImageUrl.trim()) {
     const safeUrl = skin.design.customBgImageUrl.trim().replace(/["()\\]/g, "");
     root.style.setProperty("--skin-bg-image", `url("${safeUrl}")`);
+    root.dataset.skinBackground = "custom";
   } else {
     root.style.removeProperty("--skin-bg-image");
+    delete root.dataset.skinBackground;
   }
 }
 

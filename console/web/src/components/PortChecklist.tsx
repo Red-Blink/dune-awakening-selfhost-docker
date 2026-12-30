@@ -20,7 +20,7 @@ export function PortChecklist({ text, statusText = "" }: { text: string; statusT
   </section>;
 }
 
-function parseStatusPorts(text: string): PortRow[] {
+export function parseStatusPorts(text: string): PortRow[] {
   const seen = new Set<string>();
   return sectionLines(text, "Listeners").filter((line) => !/^CHECK\s+PORT\s+STATUS/i.test(line)).map((line) => {
     const match = line.match(/^(.+?)\s+(\d{2,5})\/(tcp|udp)\s+(\S+)/i);
@@ -34,7 +34,7 @@ function parseStatusPorts(text: string): PortRow[] {
   }).filter(Boolean) as PortRow[];
 }
 
-function parseDiagnosticPorts(text: string): PortRow[] {
+export function parseDiagnosticPorts(text: string): PortRow[] {
   const seen = new Set<string>();
   return sectionLines(text, "Local listeners").map((line) => line.trim()).filter((line) => /^(OK|WARN|FAIL|WAIT)\s+/i.test(line) && /\b(udp|tcp)\b/i.test(line) && /\b\d{2,5}\b/.test(line)).map((line) => {
     const portToken = line.match(/\b(UDP|TCP)\s+(\d{2,5})\b/i) || line.match(/\b(\d{2,5})\/(udp|tcp)\b/i);
@@ -50,7 +50,7 @@ function parseDiagnosticPorts(text: string): PortRow[] {
   }).filter(Boolean) as PortRow[];
 }
 
-function parseNetworkWarnings(text: string) {
+export function parseNetworkWarnings(text: string) {
   return stripAnsi(text).split(/\r?\n/).map((line) => line.trim()).filter((line) => /^WARN\s+/i.test(line) && /public mode advertises/i.test(line)).map(() => {
     return "Public server mode detected. Confirm UDP game ports are forwarded if players cannot connect.";
   }).slice(0, 1);

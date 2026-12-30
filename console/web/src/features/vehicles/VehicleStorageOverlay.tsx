@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LayoutGrid, List, Trash2, X } from "lucide-react";
+import { Info, LayoutGrid, List, Trash2, X } from "lucide-react";
+import { MenuButton, SearchExpand } from "../../spatial";
+import { SlotBoard } from "../inventory/SlotBoard";
 import { CatalogItemThumb } from "../../components/common/ItemCatalog";
 import { GRID_CELL_CAP, layoutSlots } from "../inventory/slotLayout";
 import { vehiclesApi, type VehicleStorage, type VehicleStorageSlot } from "../../api/vehicles";
@@ -24,6 +26,8 @@ type VehicleStorageOverlayProps = {
   // once this modal is dismissed. PlayerVehiclesTab has none, and the inline
   // deleteError below is the primary surface either way.
   onError?: (text: string) => void;
+  // Inside the open vehicle: the same contents and controls without the modal.
+  embedded?: boolean;
 };
 
 type ContentsView = "list" | "grid";
@@ -37,10 +41,11 @@ function errorText(error: unknown) {
 // delete family: a per-stack trash button and a partial-stack Remove are one
 // deliberate click on an already-visible item, while the bulk controls sit
 // behind a confirm-gated toggle.
-export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirmAction, onError }: VehicleStorageOverlayProps) {
+export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirmAction, onError, embedded = false }: VehicleStorageOverlayProps) {
   const [storage, setStorage] = useState<VehicleStorage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
   const [contentsView, setContentsView] = useState<ContentsView>("grid");
   const [selectedItemId, setSelectedItemId] = useState("");
   const [amount, setAmount] = useState("");
@@ -93,6 +98,7 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
   }, []);
 
   useEffect(() => {
+    if (embedded) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       // Yields to a stacked dialog -- a delete confirm can be open over this
@@ -103,7 +109,7 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [embedded, onClose]);
 
   const found = Boolean(storage?.supported && storage?.found);
   const slots: VehicleStorageSlot[] = found && storage ? storage.slots : [];
@@ -297,54 +303,8 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
 
   const rowClass = bulkDeleteAllowed ? " with-checkbox" : "";
 
-  return (
-    <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={onClose}>
-      <section
-        className="confirm-modal bases-inventory-contents-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="vehicles-storage-contents-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="confirm-modal-title">
-          <div>
-            <h3 id="vehicles-storage-contents-title">{vehicleName}</h3>
-            <p className="bases-inventory-card-subtitle">Cargo Hold · #{vehicleId}</p>
-          </div>
-          <div className="bases-inventory-contents-head-actions">
-            <div className="bases-inventory-views" role="group" aria-label="Contents view">
-              <button
-                className={`bases-inventory-view${contentsView === "list" ? " active" : ""}`}
-                aria-pressed={contentsView === "list"}
-                onClick={() => setContentsView("list")}
-              ><List size={14} aria-hidden="true" /> List</button>
-              <button
-                className={`bases-inventory-view${contentsView === "grid" ? " active" : ""}`}
-                aria-pressed={contentsView === "grid"}
-                onClick={() => setContentsView("grid")}
-              ><LayoutGrid size={14} aria-hidden="true" /> Grid</button>
-            </div>
-            <button ref={closeRef} className="icon-action" aria-label="Close contents" onClick={onClose}>
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        {found && <dl className="bases-inventory-contents-summary">
-          <div><dt>Slots Used</dt><dd>{usedSlots.toLocaleString()} / {maxSlots.toLocaleString()}</dd></div>
-          {/* Withheld on a schema without volume tracking, same as the bases
-              modal's own Volume Used row. */}
-          {maxVolume > 0 && <div>
-            <dt>{storage?.volumeComplete === false ? "Known Volume" : "Volume Used"}</dt>
-            <dd>{storage?.volumeComplete === false ? "≥" : ""}{currentVolume.toFixed(1)} / {maxVolume.toFixed(1)}</dd>
-          </div>}
-          <div><dt>Items</dt><dd>{itemCount.toLocaleString()}</dd></div>
-          {/* Distinct templates, not stacks -- the two differ whenever one
-              template occupies more than one slot. */}
-          <div><dt>Distinct</dt><dd>{distinct.toLocaleString()}</dd></div>
-        </dl>}
-
-        {loading && <p className="muted" role="status">Loading Contents…</p>}
+  const messages = <>
+        {loading && <p className="muted loading-dots" role="status">Loading Contents</p>}
         {error && <p className="bases-permissions-error" role="alert">
           {error} <button onClick={() => void load()}>Retry</button>
         </p>}
@@ -363,46 +323,15 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
         {!loading && !error && found && slots.length === 0 && !showGrid && <p className="muted" role="status">
           This cargo hold is empty.
         </p>}
-
-        {!loading && !error && found && <div className="bases-inventory-contents-scroll">
-          <div className="bases-inventory-slots">
-            {showGrid && <div
-              className="bases-inventory-slot-grid"
-              role="group"
-              aria-label={`${usedSlots} of ${maxSlots} slots used`}
-            >
-              {cells.map((slot, index) => slot
-                ? <button
-                    key={slot.itemId}
-                    className={`bases-inventory-slot-cell${selectedItemId === slot.itemId ? " selected" : ""}`}
-                    type="button"
-                    aria-pressed={selectedItemId === slot.itemId}
-                    // Without the explicit label the quantity badge becomes
-                    // the accessible name, so a filled cell announces as a
-                    // bare number.
-                    aria-label={`${slot.name} ×${slot.quantity.toLocaleString()}, slot ${index}`}
-                    title={`${slot.name} ×${slot.quantity.toLocaleString()} (slot ${index})`}
-                    onClick={() => selectSlot(slot)}
-                  >
-                    <CatalogItemThumb item={{ id: slot.templateId, itemId: slot.templateId, name: slot.name, image: slot.image }} small />
-                    {slot.quantity > 1 && <span className="bases-inventory-slot-qty">{slot.quantity.toLocaleString()}</span>}
-                  </button>
-                // Inert rather than a button: the bases version opens its add
-                // form from an empty cell, and this view has nothing to add.
-                // A 20-slot hold holding three items would otherwise wedge 17
-                // dead tab stops between the grid and the controls below it.
-                : <div className="bases-inventory-slot-cell empty" key={`empty-${index}`} aria-hidden="true" />)}
-            </div>}
-
-            {showGrid && overflow.length > 0 && <p className="muted bases-inventory-slot-overflow-note">
+  </>;
+  const overflowNote = showGrid && overflow.length > 0 && <p className="muted bases-inventory-slot-overflow-note">
               {/* position_index has no unique constraint and is not bounded by
                   max_item_count, so a slot can duplicate another or sit past
                   the end of the grid. Listed rather than dropped -- an item
                   the delete button cannot reach is the worst outcome here. */}
               {overflow.length.toLocaleString()} {overflow.length === 1 ? "item has" : "items have"} no place in the grid — a duplicate or out-of-range slot number.
-            </p>}
-
-            {rows.length > 0 && <div className="bases-inventory-contents-list">
+            </p>;
+  const itemList = rows.length > 0 && <div className="bases-inventory-contents-list">
               {!showGrid && <div className={`bases-inventory-contents-row head${rowClass}`}>
                 <span />
                 {bulkDeleteAllowed && <span />}
@@ -444,10 +373,8 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
                   ><Trash2 size={15} /></button>
                 </div>
               ))}
-            </div>}
-          </div>
-        </div>}
-
+            </div>;
+  const controls = <>
         {found && slots.length > 0 && <label
           className={`switch-checkbox bases-inventory-givefill-toggle ${destructiveControlsVisible ? "enabled" : "disabled"}`}
         >
@@ -522,6 +449,110 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
           stopped, but the change is not reflected in-game until the affected map
           server restarts.
         </p>}
+  </>;
+
+  if (embedded) return <div className="sp-store">
+    <div className="sp-flex between"><h3>Vehicle Storage</h3>
+      {found && <div className="sp-flex"><SearchExpand label="Filter Items" width={200} value={filter} onChange={setFilter} />
+        <MenuButton text="Storage Options" label="Storage Options" items={[
+          { label: "Grid", icon: LayoutGrid, checked: showGrid, disabled: !gridUsable, run: () => setContentsView("grid") },
+          { label: "List", icon: List, checked: !showGrid, run: () => setContentsView("list") }
+        ]} /></div>}</div>
+    {messages}
+    {!loading && !error && found && showGrid && <SlotBoard cells={cells} label={`${usedSlots} of ${maxSlots} slots used`} filter={filter} menu={(slot) => [
+      { label: "Show Details", icon: Info, note: "Grade, durability and partial removal", run: () => selectSlot(slot) }, "-",
+      { label: "Delete Stack", icon: Trash2, danger: true, disabled: !deleteAllowed || deletingItemId === slot.itemId, title: deleteUnavailableReason || undefined, run: () => void deleteSlot(slot, slot.quantity) }
+    ]} />}
+    {!loading && !error && found && <>{overflowNote}{itemList}
+      <p className="muted sp-small"><strong className="sp-num">{usedSlots.toLocaleString()}</strong> of {maxSlots.toLocaleString()} slots used{maxVolume > 0 && <span className="sp-num"> · {storage?.volumeComplete === false ? "≥" : ""}{currentVolume.toFixed(1)} / {maxVolume.toFixed(1)} volume</span>}</p></>}
+    {controls}
+  </div>;
+
+  return (
+    <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={onClose}>
+      <section
+        className="confirm-modal bases-inventory-contents-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vehicles-storage-contents-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="confirm-modal-title">
+          <div>
+            <h3 id="vehicles-storage-contents-title">{vehicleName}</h3>
+            <p className="bases-inventory-card-subtitle">Cargo Hold · #{vehicleId}</p>
+          </div>
+          <div className="bases-inventory-contents-head-actions">
+            <div className="bases-inventory-views" role="group" aria-label="Contents view">
+              <button
+                className={`bases-inventory-view${contentsView === "list" ? " active" : ""}`}
+                aria-pressed={contentsView === "list"}
+                onClick={() => setContentsView("list")}
+              ><List size={14} aria-hidden="true" /> List</button>
+              <button
+                className={`bases-inventory-view${contentsView === "grid" ? " active" : ""}`}
+                aria-pressed={contentsView === "grid"}
+                onClick={() => setContentsView("grid")}
+              ><LayoutGrid size={14} aria-hidden="true" /> Grid</button>
+            </div>
+            <button ref={closeRef} className="icon-action" aria-label="Close contents" onClick={onClose}>
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        {found && <dl className="bases-inventory-contents-summary">
+          <div><dt>Slots Used</dt><dd>{usedSlots.toLocaleString()} / {maxSlots.toLocaleString()}</dd></div>
+          {/* Withheld on a schema without volume tracking, same as the bases
+              modal's own Volume Used row. */}
+          {maxVolume > 0 && <div>
+            <dt>{storage?.volumeComplete === false ? "Known Volume" : "Volume Used"}</dt>
+            <dd>{storage?.volumeComplete === false ? "≥" : ""}{currentVolume.toFixed(1)} / {maxVolume.toFixed(1)}</dd>
+          </div>}
+          <div><dt>Items</dt><dd>{itemCount.toLocaleString()}</dd></div>
+          {/* Distinct templates, not stacks -- the two differ whenever one
+              template occupies more than one slot. */}
+          <div><dt>Distinct</dt><dd>{distinct.toLocaleString()}</dd></div>
+        </dl>}
+
+        {messages}
+
+        {!loading && !error && found && <div className="bases-inventory-contents-scroll">
+          <div className="bases-inventory-slots">
+            {showGrid && <div
+              className="bases-inventory-slot-grid"
+              role="group"
+              aria-label={`${usedSlots} of ${maxSlots} slots used`}
+            >
+              {cells.map((slot, index) => slot
+                ? <button
+                    key={slot.itemId}
+                    className={`bases-inventory-slot-cell${selectedItemId === slot.itemId ? " selected" : ""}`}
+                    type="button"
+                    aria-pressed={selectedItemId === slot.itemId}
+                    // Without the explicit label the quantity badge becomes
+                    // the accessible name, so a filled cell announces as a
+                    // bare number.
+                    aria-label={`${slot.name} ×${slot.quantity.toLocaleString()}, slot ${index}`}
+                    title={`${slot.name} ×${slot.quantity.toLocaleString()} (slot ${index})`}
+                    onClick={() => selectSlot(slot)}
+                  >
+                    <CatalogItemThumb item={{ id: slot.templateId, itemId: slot.templateId, name: slot.name, image: slot.image }} small />
+                    {slot.quantity > 1 && <span className="bases-inventory-slot-qty">{slot.quantity.toLocaleString()}</span>}
+                  </button>
+                // Inert rather than a button: the bases version opens its add
+                // form from an empty cell, and this view has nothing to add.
+                // A 20-slot hold holding three items would otherwise wedge 17
+                // dead tab stops between the grid and the controls below it.
+                : <div className="bases-inventory-slot-cell empty" key={`empty-${index}`} aria-hidden="true" />)}
+            </div>}
+
+            {overflowNote}
+            {itemList}
+          </div>
+        </div>}
+
+        {controls}
 
         <div className="confirm-modal-actions">
           <button onClick={onClose}>Close</button>

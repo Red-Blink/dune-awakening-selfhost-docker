@@ -1,6 +1,7 @@
 // Data tables also appear inside expanded rows, dialogs and custom dashboards.
 // Measure the space the panel gives the table, independent of window width.
 function minimumTableWidth(table: HTMLTableElement, count: number) {
+  if (table.parentElement?.matches(".playerAdmin_itemsTable")) return 65;
   if (table.matches(".backup-table")) return 51;
   if (table.querySelector(":scope > thead .backup-table-actions")) return 57;
   if (table.matches(".bases-table")) return 55;

@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi, type ScheduledMapMessage } from "../../api/admin";
-import { ScheduledMapMessages } from "./ScheduledMapMessages";
+import { useState } from "react";
+import { ToastStack, clearToasts } from "../../spatial/toasts";
+import { PlannedMessages, ScheduleFlow, useMapSchedules } from "./ScheduledMapMessages";
 
 vi.mock("../../api/admin", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/admin")>();
@@ -44,69 +46,107 @@ function savedSchedule(): ScheduledMapMessage {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearToasts();
   vi.mocked(adminApi.mapChatSchedules).mockResolvedValue({ version: 1, schedules: [] });
 });
 
-describe("ScheduledMapMessages", () => {
-  it("creates a schedule from the clean empty state", async () => {
+function Harness() {
+  const schedules = useMapSchedules();
+  const [flow, setFlow] = useState<{ schedule?: ScheduledMapMessage } | null>(null);
+  return <><button onClick={() => setFlow({})}>New</button>
+    <PlannedMessages schedules={schedules.schedules} scheduleError={schedules.error} busy={schedules.busy} login={[]} loginError="" mapOptions={mapOptions} showFinished={false} onSave={schedules.save} onRemove={schedules.remove} onSend={schedules.send} onEdit={(schedule) => setFlow({ schedule })} onCancelLogin={vi.fn()} />
+    {flow && <ScheduleFlow schedule={flow.schedule} mapOptions={mapOptions} origin={null} onSave={schedules.save} onClose={() => setFlow(null)} />}<ToastStack /></>;
+}
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+function write(name: string, message: string) {
+  fireEvent.change(screen.getByRole("textbox", { name: "Schedule Name" }), { target: { value: name } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: message } });
+}
+
+describe("scheduled map messages", () => {
+  it("creates a daily schedule from the clean empty state", async () => {
     const schedule = savedSchedule();
     vi.mocked(adminApi.saveMapChatSchedule).mockResolvedValue({ ok: true, schedule, schedules: [schedule] });
-    render(<ScheduledMapMessages mapOptions={mapOptions} confirmAction={vi.fn().mockResolvedValue(true)} onDelivery={vi.fn()} />);
-
-    expect(await screen.findByText("No scheduled messages yet")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
-    fireEvent.change(screen.getByLabelText("Schedule Name"), { target: { value: "Morning Report" } });
-    fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: "Dawn over Hagga Basin." } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Schedule" }));
-
-    await waitFor(() => expect(adminApi.saveMapChatSchedule).toHaveBeenCalledWith(expect.objectContaining({ name: "Morning Report", message: "Dawn over Hagga Basin.", mapName: "HaggaBasin", dimension: 0 })));
-    expect(await screen.findByText(/Daily at 09:00 · UTC/)).toBeInTheDocument();
+    render(<Harness />);
+    expect(await screen.findByText("Nothing Planned")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    write("Morning Report", "Dawn over Hagga Basin.");
+    next();
+    fireEvent.change(screen.getByRole("combobox", { name: "Map" }), { target: { value: "HaggaBasin|0" } });
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "09:00" } });
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Start Schedule" }));
+    expect(await screen.findByText("Schedule Running")).toBeInTheDocument();
+    expect(adminApi.saveMapChatSchedule).toHaveBeenCalledWith(expect.objectContaining({ name: "Morning Report", message: "Dawn over Hagga Basin.", mapName: "HaggaBasin", dimension: 0, frequency: "daily", time: "09:00", enabled: true }));
+    expect(screen.getByRole("switch", { name: "Morning Report" })).toBeChecked();
   });
 
-  it("shows weekday controls only for weekly schedules", async () => {
-    render(<ScheduledMapMessages mapOptions={mapOptions} confirmAction={vi.fn().mockResolvedValue(true)} onDelivery={vi.fn()} />);
-    await screen.findByText("No scheduled messages yet");
-    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
-    expect(screen.queryByText("Send On")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Frequency"), { target: { value: "weekly" } });
-    expect(screen.getByText("Send On")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
+  it("becomes weekly as soon as a day is left out, and needs at least one day", async () => {
+    vi.mocked(adminApi.saveMapChatSchedule).mockResolvedValue({ ok: true, schedule: savedSchedule(), schedules: [] });
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    write("Weekdays", "Hello");
+    next();
+    for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) fireEvent.click(screen.getByRole("button", { name: day }));
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Mon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sun" }));
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Start Schedule" }));
+    await waitFor(() => expect(adminApi.saveMapChatSchedule).toHaveBeenCalledWith(expect.objectContaining({ frequency: "weekly", daysOfWeek: [0, 1] })));
   });
 
-  it("locks a schedule while saving and keeps the draft after a failed save", async () => {
+  it("locks the steps while saving and keeps the draft after a failed save", async () => {
     let failSave!: (error: Error) => void;
-    vi.mocked(adminApi.saveMapChatSchedule).mockImplementationOnce(() =>
-      new Promise((_resolve, reject) => { failSave = reject; }));
-    render(<ScheduledMapMessages mapOptions={mapOptions} confirmAction={vi.fn().mockResolvedValue(true)} onDelivery={vi.fn()} />);
-    await screen.findByText("No scheduled messages yet");
-    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
-    const name = screen.getByLabelText("Schedule Name");
-    const message = screen.getByLabelText(/^Message/);
-    fireEvent.change(name, { target: { value: "Pending schedule" } });
-    fireEvent.change(message, { target: { value: "Pending draft" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Schedule" }));
-    expect(name).toBeDisabled();
-    expect(message).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    failSave(new Error("Write failed"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save Schedule" })).toBeEnabled());
-    expect(name).toHaveValue("Pending schedule");
-    expect(message).toHaveValue("Pending draft");
+    vi.mocked(adminApi.saveMapChatSchedule).mockImplementationOnce(() => new Promise((_resolve, reject) => { failSave = reject; }));
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    write("Pending schedule", "Pending draft");
+    next();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Start Schedule" }));
+    expect(screen.getByRole("button", { name: /What Should It Say/ })).toBeDisabled();
+    await act(async () => failSave(new Error("Write failed")));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Write failed");
+    fireEvent.click(screen.getByRole("button", { name: /What Should It Say/ }));
+    expect(screen.getByRole("textbox", { name: "Schedule Name" })).toHaveValue("Pending schedule");
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Pending draft");
   });
 
-  it("does not replace a saved schedule with an older list response", async () => {
-    let finishList!: (response: { version: 1; schedules: ScheduledMapMessage[] }) => void;
-    vi.mocked(adminApi.mapChatSchedules).mockImplementationOnce(() =>
-      new Promise((resolve) => { finishList = resolve; }));
+  it("does not replace a changed schedule with an older list response", async () => {
     const schedule = savedSchedule();
+    let finishList!: (response: { version: 1; schedules: ScheduledMapMessage[] }) => void;
+    vi.mocked(adminApi.mapChatSchedules).mockImplementationOnce(() => new Promise((resolve) => { finishList = resolve; }));
     vi.mocked(adminApi.saveMapChatSchedule).mockResolvedValue({ ok: true, schedule, schedules: [schedule] });
-    render(<ScheduledMapMessages mapOptions={mapOptions} confirmAction={vi.fn().mockResolvedValue(true)} onDelivery={vi.fn()} />);
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    write(schedule.name, schedule.message);
+    next();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Start Schedule" }));
+    expect(await screen.findByRole("switch", { name: schedule.name })).toBeInTheDocument();
+    await act(async () => finishList({ version: 1, schedules: [] }));
+    expect(screen.getByRole("switch", { name: schedule.name })).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
-    fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: schedule.message } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Schedule" }));
-    expect(await screen.findByText("Scheduled message saved.")).toBeInTheDocument();
-    finishList({ version: 1, schedules: [] });
-    expect(await screen.findByText(schedule.name)).toBeInTheDocument();
+  it("pauses, sends and deletes a schedule, and Undo creates it again", async () => {
+    const schedule = savedSchedule();
+    vi.mocked(adminApi.mapChatSchedules).mockResolvedValue({ version: 1, schedules: [schedule] });
+    vi.mocked(adminApi.saveMapChatSchedule).mockImplementation(async (draft) => ({ ok: true, schedule, schedules: [{ ...schedule, enabled: draft.enabled }] }));
+    vi.mocked(adminApi.runMapChatSchedule).mockResolvedValue({ ok: true, schedules: [schedule], result: {} });
+    vi.mocked(adminApi.deleteMapChatSchedule).mockResolvedValue({ ok: true, removed: schedule.id, schedules: [] });
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole("switch", { name: schedule.name }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: schedule.name })).not.toBeChecked());
+    expect(adminApi.saveMapChatSchedule).toHaveBeenLastCalledWith(expect.objectContaining({ id: schedule.id, enabled: false }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Now" }));
+    await waitFor(() => expect(adminApi.runMapChatSchedule).toHaveBeenCalledWith(schedule.id));
+    clearToasts();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Schedule Deleted")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(vi.mocked(adminApi.saveMapChatSchedule).mock.lastCall![0]).not.toHaveProperty("id"));
+    expect(vi.mocked(adminApi.saveMapChatSchedule).mock.lastCall![0]).toMatchObject({ name: schedule.name, message: schedule.message, time: schedule.time });
   });
 });

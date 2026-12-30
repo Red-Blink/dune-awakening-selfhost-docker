@@ -86,11 +86,6 @@ table[data-layout].playerAdmin_journeyTable .playerAdmin_actionCellInner button 
 }
 table[data-layout].playerAdmin_journeyTable .playerAdmin_shortCode code { display: block; white-space: normal; max-width: 100%; }
 table[data-layout].playerAdmin_journeyTable td.playerAdmin_journeyName { overflow-wrap: anywhere; }
-table[data-layout].playerAdmin_specializationTable .playerAdmin_specAddXpCol { width: 22%; }
-table[data-layout].playerAdmin_specializationTable .playerAdmin_specActionCol { width: 25%; }
-table[data-layout].playerAdmin_specializationTable .specialization-xp-control { gap: .375rem; }
-table[data-layout].playerAdmin_specializationTable .specialization-xp-control input { flex: 1 1 5rem; width: 5rem; min-width: 4.25rem; }
-table[data-layout].playerAdmin_specializationTable .specialization-xp-control button { flex: 0 1 auto; min-width: 0; width: auto; }
 table[data-layout].playerAdmin_specializationTable td.playerAdmin_actionCell { display: table-cell; }
 table[data-layout].playerAdmin_specializationTable .playerAdmin_actionCell button {
   width: auto; min-width: 0; padding-inline: .625rem; margin: .125rem .1875rem;
@@ -100,11 +95,6 @@ table[data-layout].community-blueprint-table .community-blueprint-actions { gap:
 table[data-layout].community-blueprint-table .community-blueprint-actions button { padding-inline: .625rem; }
 
 /* Market Board: the item column carries a picture and needs the most room. */
-table[data-layout="table"].market-table > thead > tr > .market-item-column { width: 32%; }
-table[data-layout="table"].market-table > thead > tr > .market-select { width: 2.5rem; }
-table[data-layout="table"].market-table > thead > tr > .market-time { width: 5rem; }
-table[data-layout="table"].market-table > thead > tr > .market-sell { width: 5rem; }
-table[data-layout="table"].market-table > thead > tr > .market-party { width: 18%; }
 table[data-layout].market-table .market-number { text-align: end; }
 table[data-layout].market-listings > tbody > tr > td:not([colspan]) { padding: .375rem; font-size: .8125rem; }
 table[data-layout].market-listings > thead > tr > th:first-child { width: 42%; }
@@ -114,7 +104,6 @@ table[data-layout]:not([data-layout="table"]).market-table > tbody > tr > td:has
 
 /* Backup operations need three full targets even with long, unbroken IDs. */
 .data-table:has(.backup-table-actions) {
-  & > thead > tr > .backup-select-column { width: 2.75rem; }
   & > thead > tr > .backup-table-actions { width: 10.25rem; }
   & > thead > tr > th:is([data-column="created"],[data-column="createdAt"]) { width: 6.75rem; }
   & > thead > tr > th[data-column="size"] { width: 4.375rem; }
@@ -140,7 +129,6 @@ table[data-layout]:not([data-layout="table"]).market-table > tbody > tr > td:has
     height: 2.75rem;
     padding: .375rem;
   }
-  & .backup-select-checkbox { width: 100%; min-height: 2.75rem; }
   & > tbody > tr > td:is([data-column="backupName"],[data-column="name"],[data-column="battlegroupId"]) { overflow-wrap: anywhere; }
   & > tbody > tr > td:is([data-column="created"],[data-column="createdAt"],[data-column="size"]) { font-variant-numeric: tabular-nums; }
 }
@@ -298,15 +286,8 @@ table[data-layout="table"].choam-terminals-table > thead > tr {
 }
 .data-table[data-layout]:not([data-layout="table"]):has(.backup-table-actions) {
   & > thead > tr { justify-content: flex-start; }
-  & > thead > tr > th.backup-select-column { flex: 0 1 auto; padding: 0 .625rem; }
-  & > thead .backup-select-checkbox { gap: .6rem; }
-  & > thead .backup-select-checkbox .sr-only {
-    position: static; width: auto; height: auto; overflow: visible; clip: auto;
-    white-space: normal; margin: 0;
-  }
   & > tbody > tr > td.backup-table-actions { grid-column: 1/-1; }
   & > tbody > tr > td.backup-table-actions .service-actions { justify-content: start; }
-  & > tbody > tr > td.backup-select-column { justify-self: start; }
   & > tbody > tr { grid-template-columns: 2.75rem repeat(2,minmax(0,1fr)); }
   & > tbody > tr > td:nth-child(2) { grid-column: 2 / -1; }
   & > tbody > tr > td:nth-child(odd):not(.backup-select-column,.backup-table-actions) { grid-column: 1/3; }
@@ -430,7 +411,6 @@ table[data-layout]:not([data-layout="table"]).maps-overview-table > tbody > tr >
   grid-column: 1 / -1;
   text-align: start;
 }
-table[data-layout]:not([data-layout="table"]).playerAdmin_specializationTable .specialization-xp-control { justify-content: start; }
 table[data-layout]:not([data-layout="table"]).maps-overview-table .map-name-cell { padding-inline-start: 0; }
 table[data-layout]:not([data-layout="table"]) .community-blueprint-thumbnail { max-width: 12rem; }
 table[data-layout]:not([data-layout="table"]) > tbody > tr > .bases-actions-column .icon-toggle-group { justify-content: start; }
@@ -471,3 +451,16 @@ table[data-layout]:not([data-layout="table"]) > thead > tr > th:is(.sortable,[ta
 table[data-layout="table"].bases-table > tbody > tr > td[data-column="owner"] { font-size: .8125rem; }
 table[data-layout]:not([data-layout="table"]) > tbody > tr > td:not([colspan]) { text-align: start; }
 table[data-layout]:not([data-layout="table"]).maps-overview-table > tbody > tr > td { background: transparent; }
+.package-items-table > table[data-layout] { min-width: 0; }
+.package-items-table > table[data-layout] .package-actions-cell .service-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25rem), 1fr));
+  gap: .375rem;
+}
+.package-items-table > table[data-layout] .package-actions-cell .service-actions > button {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

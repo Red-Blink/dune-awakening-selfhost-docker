@@ -25,14 +25,22 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES } from "./actions.js";
+import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES, REMOVED_ACTION_DENY_EXTRAS } from "./actions.js";
 import { writeJsonAtomic } from "./jsonStore.js";
 
 // ---- Policy evaluation ----
 
 export const WILDCARD = "*";
 
-export function matchAction(pattern, action) {
+// What a removed action name means today. A legacy Deny can cover more than the
+// matching Allow, see REMOVED_ACTION_DENY_EXTRAS.
+function aliasSuccessors(pattern, effect) {
+  if (!Object.hasOwn(REMOVED_ACTION_ALIASES, pattern)) return null;
+  const actions = REMOVED_ACTION_ALIASES[pattern];
+  return effect === "Deny" ? [...actions, ...(REMOVED_ACTION_DENY_EXTRAS[pattern] || [])] : actions;
+}
+
+export function matchAction(pattern, action, effect) {
   if (pattern === WILDCARD) return true;
   if (pattern.endsWith(":*")) {
     const ns = pattern.slice(0, -2);
@@ -51,7 +59,7 @@ export function matchAction(pattern, action) {
   // A name this catalog used to have. Checked LAST so it can never shadow a
   // live action. See REMOVED_ACTION_ALIASES in actions.js for why a split
   // cannot simply delete the old name.
-  const successors = Object.hasOwn(REMOVED_ACTION_ALIASES, pattern) ? REMOVED_ACTION_ALIASES[pattern] : null;
+  const successors = aliasSuccessors(pattern, effect);
   if (successors) return successors.includes(action);
   return false;
 }
@@ -65,7 +73,8 @@ export function deprecatedActions(docs) {
       const patterns = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
       for (const pattern of patterns) {
         if (typeof pattern !== "string") continue;
-        if (Object.hasOwn(REMOVED_ACTION_ALIASES, pattern)) found.push({ tier, pattern, successors: [...REMOVED_ACTION_ALIASES[pattern]] });
+        const successors = aliasSuccessors(pattern, statement.Effect);
+        if (successors) found.push({ tier, pattern, successors: [...successors] });
       }
     }
   }
@@ -101,7 +110,7 @@ export function evaluate(session, action, policies = null) {
     const effect = stmt.Effect;
 
     for (const pattern of actions) {
-      if (matchAction(pattern, action)) {
+      if (matchAction(pattern, action, effect)) {
         if (effect === "Deny") return false;
         if (effect === "Allow" && (!requireExactGrant || pattern === action)) allowed = true;
       }

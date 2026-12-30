@@ -63,6 +63,15 @@ function listResponse(overrides: Partial<VehiclesListResponse> = {}): VehiclesLi
   };
 }
 
+// Opens a vehicle's card and, when named, one of its tabs.
+async function openVehicle(name: string, tab?: string) {
+  const card = await screen.findByRole("button", { name: `Open ${name}` });
+  fireEvent.click(card);
+  const dialog = screen.getByRole("dialog", { name });
+  if (tab) fireEvent.click(within(dialog).getByRole("tab", { name: new RegExp(`^${tab}`) }));
+  return dialog;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   // The panel keeps its last view in a module-level cache; without this a
@@ -78,8 +87,8 @@ describe("VehiclesPanel", () => {
     renderPanel();
 
     expect(await screen.findByText("Sihaya")).toBeInTheDocument();
-    expect(screen.getByText("Sandbike")).toBeInTheDocument();
-    expect(screen.getByText("Duncan_Idaho")).toBeInTheDocument();
+    expect(screen.getByText("Duncan_Idaho, Sandbike")).toBeInTheDocument();
+    await openVehicle("Sihaya");
     // Shared-with renders "Name (RankLabel)" like the Bases page.
     expect(screen.getByText(/Gurney_H/)).toBeInTheDocument();
     expect(screen.getByText(/Co-Owner/)).toBeInTheDocument();
@@ -99,6 +108,7 @@ describe("VehiclesPanel", () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
     renderPanel();
 
+    await openVehicle("Sihaya");
     const location = await screen.findByText("Hagga Basin · Sietch Abbir");
     expect(location).toHaveAttribute("title", "HaggaBasin · Partition 1");
   });
@@ -115,26 +125,29 @@ describe("VehiclesPanel", () => {
     }));
     renderPanel();
 
+    await openVehicle("Sihaya");
     expect(await screen.findByText("Hagga Basin · Stored for Recovery")).toBeInTheDocument();
     expect(screen.queryByText(/Partition 0/)).toBeNull();
   });
 
-  it("shows the server-provided sub-region on the Location column", async () => {
+  it("shows the server-provided sub-region as the vehicle's region", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
       rows: [{ ...listResponse().rows[0], map: "HaggaBasin", region: "Hagga Rift" }]
     }));
     renderPanel();
 
+    await openVehicle("Sihaya");
     expect(await screen.findByText("Hagga Rift")).toBeInTheDocument();
   });
 
-  it("shows the Deep Desert sector grid as a second location row", async () => {
+  it("shows the Deep Desert sector grid as the vehicle's region", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
       rows: [{ ...listResponse().rows[0], map: "DeepDesert", partition_id: 8, x: 0, y: 0 }]
     }));
     renderPanel();
 
     // (0, 0) on the 9x9 grid (letter = Y descending, number = X ascending) is E-5.
+    await openVehicle("Sihaya");
     expect(await screen.findByText("Sector E-5")).toBeInTheDocument();
   });
 
@@ -144,13 +157,17 @@ describe("VehiclesPanel", () => {
       rows: [
         // Both read D-5 in game. A 250,000 uu grid cannot put them in one row:
         // centred on the origin it gives E-5 and D-5, on the map centre D-5 and C-5.
-        { ...base, id: "5101", x: -30000, y: 100000 },
-        { ...base, id: "5102", x: -30000, y: 350000 }
+        { ...base, id: "5101", name: "North", x: -30000, y: 100000 },
+        { ...base, id: "5102", name: "South", x: -30000, y: 350000 }
       ]
     }));
     renderPanel();
 
-    expect(await screen.findAllByText("Sector D-5")).toHaveLength(2);
+    for (const name of ["North", "South"]) {
+      await openVehicle(name);
+      expect(await screen.findByText("Sector D-5")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
+    }
   });
 
   it("shows no sector for a Deep Desert point outside the grid", async () => {
@@ -159,6 +176,7 @@ describe("VehiclesPanel", () => {
     }));
     renderPanel();
 
+    await openVehicle("Sihaya");
     expect(await screen.findByText("(2000000, 0)")).toBeInTheDocument();
     expect(screen.queryByText(/^Sector/)).toBeNull();
   });
@@ -172,8 +190,7 @@ describe("VehiclesPanel", () => {
     async function expandWith(overrides: Partial<VehiclesListResponse>) {
       vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse(overrides));
       renderPanel();
-      fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
-      await screen.findByText(/component/);
+      await openVehicle("Sihaya");
     }
 
     function withStorageModule(response: VehiclesListResponse): Partial<VehiclesListResponse> {
@@ -182,7 +199,8 @@ describe("VehiclesPanel", () => {
 
     it("offers the button when a storage module is fitted and the server can read holds", async () => {
       await expandWith({ capabilities: { vehicles: true, vehicleStorage: true }, ...withStorageModule(listResponse()) });
-      expect(screen.getByRole("button", { name: /View Contents/ })).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /View Contents/ })).toHaveLength(2);
+      expect(screen.getByRole("tab", { name: "Storage" })).toBeInTheDocument();
     });
 
     it("hides the button when no storage module is fitted", async () => {
@@ -201,12 +219,12 @@ describe("VehiclesPanel", () => {
         maxSlots: 15, usedSlots: 0, maxVolume: 250, currentVolume: 0, volumeComplete: true, slots: []
       } as never);
       await expandWith({ capabilities: { vehicles: true, vehicleStorage: true }, ...withStorageModule(listResponse()) });
-      fireEvent.click(screen.getByRole("button", { name: /View Contents/ }));
-      await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
-      expect(vehiclesApi.storage).toHaveBeenCalledWith("5001");
-      // The button lives inside a clickable table row; without the click guard
-      // the row would toggle shut underneath the modal.
-      expect(screen.getByText(/component/)).toBeInTheDocument();
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /View Contents/ }));
+      await waitFor(() => expect(vehiclesApi.storage).toHaveBeenCalledWith("5001"));
+      // The contents are a tab of the open vehicle, not a second dialog.
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(screen.getByRole("tab", { name: "Storage" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByText(/of 15 slots used/)).toBeInTheDocument();
     });
   });
 
@@ -214,12 +232,11 @@ describe("VehiclesPanel", () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
     renderPanel();
 
-    const expandButton = await screen.findByLabelText("Show components for Sihaya");
-    fireEvent.click(expandButton);
-
-    expect(await screen.findByText("1 component")).toBeInTheDocument();
+    const dialog = await openVehicle("Sihaya", "Modules");
+    expect(within(dialog).getByRole("tab", { name: /^Modules/ })).toHaveTextContent("1");
     expect(screen.getByText("Generator")).toBeInTheDocument();
-    expect(screen.getByText(/440 \/ 500 · 88%/)).toBeInTheDocument();
+    expect(screen.getByText("440 / 500")).toBeInTheDocument();
+    expect(screen.getByText("88%")).toBeInTheDocument();
   });
 
   it("shows 'Durability not reported' for a component with no durability data", async () => {
@@ -231,7 +248,7 @@ describe("VehiclesPanel", () => {
     }));
     renderPanel();
 
-    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
+    await openVehicle("Sihaya", "Modules");
     expect(await screen.findByText("Durability not reported")).toBeInTheDocument();
   });
 
@@ -241,7 +258,7 @@ describe("VehiclesPanel", () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(response);
     renderPanel();
 
-    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
+    await openVehicle("Sihaya", "Modules");
     expect(await screen.findByText("Vehicle Armor Augment")).toBeInTheDocument();
   });
 
@@ -273,10 +290,9 @@ describe("VehiclesPanel", () => {
 
     // The panel can render a cached authoritative row first. Wait for the
     // refreshed response that carries the estimation markers.
-    await waitFor(() => expect(screen.getByText(/92%/)).toHaveTextContent("Estimated"));
-    await waitFor(() => expect(screen.getByText(/61%/)).toHaveTextContent("Estimated"));
-    fireEvent.click(screen.getByLabelText("Show components for Sihaya"));
-    expect(screen.getByText(/440 \/ 500 · 88% Estimated/)).toBeInTheDocument();
+    for (const value of ["92%", "61%"]) expect((await screen.findByText(value)).closest("[title]")).toHaveAttribute("title", expect.stringContaining("Estimated"));
+    await openVehicle("Sihaya", "Modules");
+    expect(screen.getByText("440 / 500 Estimated")).toBeInTheDocument();
   });
 
   it("submits the search term and clears it", async () => {
@@ -284,7 +300,7 @@ describe("VehiclesPanel", () => {
     renderPanel();
 
     await screen.findByText("Sihaya");
-    const input = screen.getByPlaceholderText("Search name, type, owner, or map") as HTMLInputElement;
+    const input = screen.getByPlaceholderText("Search Vehicles or Owners") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "worm" } });
     fireEvent.click(screen.getByText("Search"));
 
@@ -292,7 +308,7 @@ describe("VehiclesPanel", () => {
       expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ q: "worm" }));
     });
 
-    fireEvent.click(screen.getByText("Clear"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Search" }));
     expect(input.value).toBe("");
   });
 
@@ -320,41 +336,39 @@ describe("VehiclesPanel", () => {
     renderPanel();
 
     expect(await screen.findByText(/Missing required table/)).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search name, type, owner, or map")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search Vehicles or Owners")).not.toBeInTheDocument();
   });
 
-  it("renders rounded world coordinates on the Location column", async () => {
+  it("renders rounded world coordinates as the vehicle's region", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
       rows: [{ ...listResponse().rows[0], x: 100.4, y: -217653.8, map: "HaggaBasin", region: null }]
     }));
     renderPanel();
 
     // Rounded to plain integers, no thousands separators.
+    await openVehicle("Sihaya");
     expect(await screen.findByText("(100, -217654)")).toBeInTheDocument();
   });
 
-  it("colors each meter by its condition threshold", async () => {
+  it("marks only a nearly broken value", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
       rows: [{
         ...listResponse().rows[0],
-        condition_percent: 80, // green (>=66)
-        fuel_percent: 50, // amber (>=33)
-        modules: [{ templateId: "Engine", name: "Engine", condition: 5, maxCondition: 100, conditionPercent: 10 }] // red (<33)
+        condition_percent: 80,
+        fuel_percent: 50,
+        modules: [{ templateId: "Engine", name: "Engine", condition: 5, maxCondition: 100, conditionPercent: 10 }]
       }]
     }));
-    const { container } = render(
+    render(
       <VehiclesPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} formatMutationResult={vi.fn().mockReturnValue("")} />
     );
 
     await screen.findByText("Sihaya");
-    fireEvent.click(screen.getByLabelText("Show components for Sihaya"));
+    await openVehicle("Sihaya", "Modules");
     await screen.findByText("Engine");
 
-    const backgrounds = Array.from(container.querySelectorAll<HTMLElement>(".vehicles-meter i"))
-      .map((fill) => fill.getAttribute("style") || "");
-    expect(backgrounds.some((style) => style.includes("--success"))).toBe(true);
-    expect(backgrounds.some((style) => style.includes("--warning"))).toBe(true);
-    expect(backgrounds.some((style) => style.includes("--danger"))).toBe(true);
+    const tones = Object.fromEntries([...document.querySelectorAll('[role="dialog"] [role="meter"]')].map((meter) => [meter.getAttribute("aria-label"), meter.classList.contains("bad")]));
+    expect(tones).toEqual({ Condition: false, Fuel: false, Engine: true });
   });
 
   it("splits a locomotion component's mount position onto its own line", async () => {
@@ -369,25 +383,32 @@ describe("VehiclesPanel", () => {
     }));
     renderPanel();
 
-    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
+    await openVehicle("Sihaya", "Modules");
 
     // The mount position is broken out into its own element, leaving the tier name.
     const position = await screen.findByText("Front Left");
-    expect(position).toHaveClass("vehicles-component-position");
+    expect(position.closest(".sp-vehicles-module")).toHaveTextContent("Heavy Locomotion");
     expect(screen.getByText("Heavy Locomotion")).toBeInTheDocument();
     // A name without a position marker stays whole -- no stray position element.
     expect(screen.getByText("Generator")).toBeInTheDocument();
   });
 
-  it("sorts by a column when its header is clicked", async () => {
+  it("sorts by the column and direction chosen in the sort menu", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
     renderPanel();
 
     await screen.findByText("Sihaya");
-    fireEvent.click(screen.getByRole("columnheader", { name: /Type/ }));
+    expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ sortColumn: "service", sortDirection: "asc" }));
+    fireEvent.click(screen.getByRole("button", { name: "Needs Service First" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Type" }));
 
     await waitFor(() => {
       expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ sortColumn: "type", sortDirection: "asc" }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Reverse Order" }));
+    await waitFor(() => {
+      expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ sortColumn: "type", sortDirection: "desc" }));
     });
   });
 
@@ -396,7 +417,8 @@ describe("VehiclesPanel", () => {
     renderPanel();
 
     await screen.findByText("Sihaya");
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show Only" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "100" }));
 
     await waitFor(() => {
       expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 100 }));
@@ -407,8 +429,7 @@ describe("VehiclesPanel", () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ capabilities: { vehicles: true } }));
     renderPanel();
 
-    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
-    await screen.findByText("1 component");
+    await openVehicle("Sihaya", "Modules");
     expect(screen.queryByRole("tab", { name: "Permissions" })).not.toBeInTheDocument();
   });
 
@@ -424,10 +445,10 @@ describe("VehiclesPanel", () => {
     } as never);
     renderPanel();
 
-    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
+    await openVehicle("Sihaya");
     fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
 
-    await screen.findByText("Duncan_Idaho", { selector: ".vehicles-permissions-owner-name" });
+    await screen.findByText("Duncan_Idaho", { selector: ".sp-access-name" });
     expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledTimes(1);
 
     vi.mocked(vehiclesApi.setPermissions).mockResolvedValue({
@@ -439,43 +460,52 @@ describe("VehiclesPanel", () => {
     vi.mocked(vehiclesApi.permissionCandidates).mockResolvedValue({ rows: [{ playerId: "9", name: "Leto_A" }] } as never);
     // Scoped to the permissions add row: the page's own vehicle search bar
     // has its own "Search"/"Clear" buttons with the same accessible names.
-    const addRow = within(document.querySelector(".vehicles-permissions-add") as HTMLElement);
+    const addRow = within(document.querySelector(".sp-access") as HTMLElement);
     fireEvent.click(addRow.getByRole("button", { name: "Search" }));
     fireEvent.click(await addRow.findByRole("button", { name: "Add Leto_A" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save Changes" }));
 
     // A saved roster invalidates the list cache -- owner/shared_with are
     // rendered from the list response, not the permissions tab's own state.
     await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledTimes(2));
   });
 
-  it("defaults to owned vehicles and refetches from page 0 when the status filter changes", async () => {
-    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ totalCount: 120, totalVehicles: 120 }));
+  it("defaults to all vehicles, counts the pills and refetches from page 0 when the filter changes", async () => {
+    const serviceCounts = { all: 120, low_fuel: 7, worn: 3, stored: 2 };
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ totalCount: 120, totalVehicles: 120, serviceCounts }));
     renderPanel();
 
     await screen.findByText("Sihaya");
-    const group = within(screen.getByRole("radiogroup", { name: "Vehicles shown" }));
-    expect(group.getAllByRole("radio")).toHaveLength(5);
-    expect(group.getByRole("radio", { name: /^Owned/ })).toBeChecked();
-    expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status: "owned" }));
-    // A narrowed list reports its share of the whole; All reports the bare total.
-    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ totalCount: 120, totalVehicles: 300 }));
-    fireEvent.click(screen.getByText("Refresh"));
-    expect(await screen.findByText("Total Vehicles: 120 of 300")).toBeInTheDocument();
+    const pills = within(screen.getByRole("tablist", { name: "Filter Vehicles" }));
+    expect(pills.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["All120", "Low Fuel7", "Worn3", "Stored2"]);
+    expect(pills.getByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
+    expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status: "all" }));
 
     await waitFor(() => expect(screen.getByText("Next")).not.toBeDisabled());
     fireEvent.click(screen.getByText("Next"));
-    await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status: "owned", page: 1 })));
+    await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status: "all", page: 1 })));
 
-    fireEvent.click(group.getByRole("radio", { name: "Vehicle Backup" }));
-    await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status: "backup", page: 0 })));
-    expect(group.getByRole("radio", { name: "Vehicle Backup" })).toBeChecked();
-
-    for (const [name, status] of [["Stored for Recovery", "recovery"], [/^Unowned/, "unowned"], ["All vehicles", "all"]] as const) {
-      fireEvent.click(group.getByRole("radio", { name }));
-      await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status })));
+    for (const [name, status] of [[/^Low Fuel/, "low_fuel"], [/^Worn/, "worn"], [/^Stored/, "stored"]] as const) {
+      fireEvent.click(pills.getByRole("tab", { name }));
+      await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ status, page: 0 })));
+      expect(pills.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     }
-    expect(await screen.findByText("Total Vehicles: 300")).toBeInTheDocument();
+  });
+
+  it("keeps the ownership and storage filters under More and shows the active one as a pill", async () => {
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ serviceCounts: { all: 9, low_fuel: 1, worn: 1, stored: 2 } }));
+    renderPanel();
+    await screen.findByText("Sihaya");
+    // A lifecycle filter narrows the set, so its response carries no counts.
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ totalCount: 4, serviceCounts: null }));
+    for (const [name, status] of [[/^Owned/, "owned"], [/^Unowned/, "unowned"], [/^Stored for Recovery/, "recovery"], [/^Vehicle Backup/, "backup"]] as const) {
+      fireEvent.click(screen.getByRole("button", { name: "Show Only" }));
+      fireEvent.click(screen.getByRole("menuitemradio", { name }));
+      await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenLastCalledWith(expect.objectContaining({ status, page: 0 })));
+      await waitFor(() => expect(screen.getByRole("tab", { name })).toHaveTextContent("4"));
+      expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tab", { name: /^All/ })).toHaveTextContent("9");
+    }
   });
 
   // App.tsx never clears its focusRequest, and the panel unmounts whenever
@@ -487,15 +517,16 @@ describe("VehiclesPanel", () => {
     await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ q: "5001", status: "all" })));
 
     // The admin moves on: clears the search and picks a filter.
-    fireEvent.click(await screen.findByText("Clear"));
-    fireEvent.click(screen.getByRole("radio", { name: "Vehicle Backup" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Only" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Vehicle Backup/ }));
     await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenLastCalledWith(expect.objectContaining({ q: "", status: "backup" })));
     first.unmount();
 
     vi.mocked(vehiclesApi.list).mockClear();
     render(<VehiclesPanel onError={vi.fn()} confirmAction={vi.fn()} formatMutationResult={vi.fn()} focusRequest={focusRequest} />);
     await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalled());
-    expect(await screen.findByRole("radio", { name: "Vehicle Backup" })).toBeChecked();
+    expect(await screen.findByRole("tab", { name: /^Vehicle Backup/ })).toHaveAttribute("aria-selected", "true");
     for (const [params] of vi.mocked(vehiclesApi.list).mock.calls) {
       expect(params).toMatchObject({ q: "", status: "backup" });
     }
@@ -526,7 +557,7 @@ describe("VehiclesPanel", () => {
     renderPanel({ focusRequest: { vehicleId: "5001", nonce: 1 } });
 
     await waitFor(() => expect(vi.mocked(vehiclesApi.list)).toHaveBeenCalledWith(expect.objectContaining({ q: "5001", status: "all", page: 0 })));
-    expect(await screen.findByRole("radio", { name: "All vehicles" })).toBeChecked();
+    expect(await screen.findByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -547,7 +578,7 @@ describe("VehiclesPanel vehicle deletion", () => {
   });
 
   async function awaitFreshRows(vehicleName: string) {
-    await screen.findByText(vehicleName);
+    await openVehicle(vehicleName);
     return screen.getByRole("button", { name: `Delete ${vehicleName}` });
   }
 
@@ -555,7 +586,7 @@ describe("VehiclesPanel vehicle deletion", () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(deleteListResponse({ vehicles: true }, { id: "5100", name: "Sandcrawler NoDelete" }));
 
     renderPanel();
-    await screen.findByText("Sandcrawler NoDelete");
+    await openVehicle("Sandcrawler NoDelete");
 
     expect(screen.queryByRole("button", { name: /^Delete /i })).not.toBeInTheDocument();
   });
@@ -601,7 +632,8 @@ describe("VehiclesPanel vehicle deletion", () => {
         { id: "5110", name, lifecycle_state: state }
       ));
       const { unmount } = render(<VehiclesPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} formatMutationResult={vi.fn().mockReturnValue("")} />);
-      const button = await screen.findByRole("button", { name: `Cannot delete ${name}: ${reason}` });
+      await openVehicle(name);
+      const button = screen.getByRole("button", { name: `Cannot delete ${name}: ${reason}` });
       // Blocked, but still focusable so the reason is reachable by keyboard.
       expect(button).toHaveAttribute("aria-disabled", "true");
       expect(button).not.toBeDisabled();
@@ -625,7 +657,7 @@ describe("VehiclesPanel vehicle deletion", () => {
     });
 
     const props = renderPanel();
-    await screen.findByText("Stored Buggy");
+    await openVehicle("Stored Buggy");
     const button = screen.getByRole("button", { name: "Delete stored vehicle Stored Buggy" });
     expect(button).toBeEnabled();
     expect(button).toHaveAttribute("title", "Delete Stored Vehicle");
@@ -654,9 +686,10 @@ describe("VehiclesPanel vehicle deletion", () => {
     vi.mocked(vehiclesApi.deleteStoredVehicle).mockRejectedValue(new Error("Chani_K is online. A stored vehicle can only be deleted while its owner is offline."));
 
     const props = renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete stored vehicle Stored Bike" }));
+    await openVehicle("Stored Bike");
+    fireEvent.click(screen.getByRole("button", { name: "Delete stored vehicle Stored Bike" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Chani_K is online.");
+    expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("Chani_K is online.");
     // A Normal recovery needs no Reason line.
     expect(vi.mocked(props.confirmAction).mock.calls[0][1]?.details).toHaveLength(2);
   });
@@ -672,7 +705,8 @@ describe("VehiclesPanel vehicle deletion", () => {
       ));
       const confirmAction = vi.fn().mockResolvedValue(false);
       const { unmount } = render(<VehiclesPanel onError={vi.fn()} confirmAction={confirmAction} formatMutationResult={vi.fn().mockReturnValue("")} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Delete stored vehicle Fresh Bike" }));
+      await openVehicle("Fresh Bike");
+      fireEvent.click(screen.getByRole("button", { name: "Delete stored vehicle Fresh Bike" }));
       await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
       expect(confirmAction.mock.calls[0][1]?.details?.[1].value).toMatch(new RegExp(`\\(${wording}\\)$`));
       expect(vehiclesApi.deleteStoredVehicle).not.toHaveBeenCalled();
@@ -689,7 +723,8 @@ describe("VehiclesPanel vehicle deletion", () => {
         { id: "5122", name: `Still Blocked ${state}`, lifecycle_state: state }
       ));
       const { unmount } = render(<VehiclesPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} formatMutationResult={vi.fn().mockReturnValue("")} />);
-      expect(await screen.findByRole("button", { name: new RegExp(`^Cannot delete Still Blocked ${state}`) })).toHaveAttribute("aria-disabled", "true");
+      await openVehicle(`Still Blocked ${state}`);
+      expect(screen.getByRole("button", { name: new RegExp(`^Cannot delete Still Blocked ${state}`) })).toHaveAttribute("aria-disabled", "true");
       unmount();
     }
   });
@@ -725,7 +760,7 @@ describe("VehiclesPanel vehicle deletion", () => {
       expect.objectContaining({ warning: expect.stringContaining("queued and applied") })
     ));
     await waitFor(() => expect(vehiclesApi.deleteVehicle).toHaveBeenCalledWith("5103"));
-    expect(await screen.findByText(/is queued and applies when this map next restarts or stops/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(/is queued and applies when this map next restarts or stops/).length).toBeGreaterThan(0));
     expect(vehiclesApi.pendingDeletes).toHaveBeenCalled();
   });
 
@@ -750,7 +785,8 @@ describe("VehiclesPanel vehicle deletion", () => {
     } as never);
 
     renderPanel();
-    await screen.findByText("Sandcrawler Pending Delete");
+    await openVehicle("Sandcrawler Pending Delete");
+    expect((await screen.findAllByText("Delete Queued")).length).toBeGreaterThan(0);
 
     expect(await screen.findByRole("button", { name: "Cancel queued delete for Sandcrawler Pending Delete" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete Sandcrawler Pending Delete" })).not.toBeInTheDocument();
@@ -758,11 +794,10 @@ describe("VehiclesPanel vehicle deletion", () => {
     // Server-side, this vehicle rejects every other mutation while its
     // delete is pending -- the Permissions tab must not offer a control that
     // would just 409.
-    fireEvent.click(await screen.findByLabelText("Show components for Sandcrawler Pending Delete"));
     fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
-    const saveButton = await screen.findByRole("button", { name: "Save changes" });
-    expect(saveButton).toBeDisabled();
-    expect(saveButton).toHaveAttribute("title", "This vehicle has a pending delete queued and cannot be modified. Cancel the delete first.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This vehicle has a pending delete queued and cannot be modified. Cancel the delete first.");
+    expect(within(screen.getByRole("group", { name: "Rank for Duncan_Idaho" })).getByRole("button")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
   });
 
   it("cancelling the queued delete calls the API and refreshes the pending list", async () => {
@@ -778,53 +813,90 @@ describe("VehiclesPanel vehicle deletion", () => {
     });
     vi.mocked(vehiclesApi.cancelQueuedDelete).mockResolvedValue({ supported: true, result: { ok: true, vehicleId: 5105, pending: 0 } });
 
-    const props = renderPanel();
-    await screen.findByText("Sandcrawler Cancel Delete");
+    renderPanel();
+    await openVehicle("Sandcrawler Cancel Delete");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued delete for Sandcrawler Cancel Delete" }));
-
-    await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
-      'Cancel the queued delete for "Sandcrawler Cancel Delete"?',
-      { title: "Cancel Queued Delete", confirmLabel: "Cancel Delete" }
-    ));
+    // The button asks once more in place; one click alone changes nothing.
+    const cancel = await screen.findByRole("button", { name: "Cancel queued delete for Sandcrawler Cancel Delete" });
+    fireEvent.click(cancel);
+    expect(cancel).toHaveTextContent("Keep Vehicle?");
+    expect(vehiclesApi.cancelQueuedDelete).not.toHaveBeenCalled();
+    fireEvent.click(cancel);
     await waitFor(() => expect(vehiclesApi.cancelQueuedDelete).toHaveBeenCalledWith("5105"));
-    expect(await screen.findByText('Queued delete for "Sandcrawler Cancel Delete" was canceled.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('Queued delete for "Sandcrawler Cancel Delete" was canceled.').length).toBeGreaterThan(0));
+  });
+});
+
+describe("VehiclesPanel details", () => {
+  it("closes the open vehicle when a refresh no longer lists it", async () => {
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
+    renderPanel();
+    await openVehicle("Sihaya", "Modules");
+    expect(screen.getByRole("dialog", { name: "Sihaya" })).toBeInTheDocument();
+
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ rows: [], totalCount: 0 }));
+    fireEvent.click(screen.getByText("Refresh Vehicles"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("opens the vehicle from the keyboard, and its contents straight from the card's button", async () => {
+    const response = listResponse({ capabilities: { vehicles: true, vehicleStorage: true } });
+    response.rows[0].modules.push({ templateId: "SandbikeInventory_2", name: "Sandbike Inventory Mk2", condition: null, maxCondition: null, conditionPercent: null, isStorage: true });
+    vi.mocked(vehiclesApi.list).mockResolvedValue(response);
+    vi.mocked(vehiclesApi.storage).mockResolvedValue({ supported: true, found: true, vehicleId: "5001", maxSlots: 15, usedSlots: 0, slots: [] } as never);
+    renderPanel();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Open Sihaya" }), { key: "Enter" });
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "View Contents" }));
+    expect(screen.getByRole("tab", { name: "Storage" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(vehiclesApi.storage).toHaveBeenCalledWith("5001"));
+  });
+
+  it("badges what needs attention and nothing else", async () => {
+    const base = listResponse().rows[0];
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ rows: [
+      { ...base, id: "1", name: "Dry", fuel_percent: 39 }, { ...base, id: "2", name: "Tired", condition_percent: 69 },
+      { ...base, id: "3", name: "Away", fuel_percent: 5, lifecycle_state: "VehicleRecovery" }, { ...base, id: "4", name: "Fine", fuel_percent: 40, condition_percent: 70 }
+    ] }));
+    renderPanel();
+    await screen.findByText("Dry");
+    const badge = (name: string) => screen.getByRole("button", { name: `Open ${name}` }).querySelector(".sp-badge")?.textContent;
+    expect(["Dry", "Tired", "Away", "Fine"].map(badge)).toEqual(["Low Fuel", "Worn", "Stored for Recovery", undefined]);
   });
 });
 
 describe("VehiclesPanel pictures", () => {
-  it("shows the game picture of the vehicle's type beside its name", async () => {
+  const pictureOf = (name: string) => screen.getByRole("button", { name: `Open ${name}` }).querySelector("img");
+
+  it("shows the game picture of the vehicle's type", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
     renderPanel();
-
-    const name = await screen.findByText("Sihaya");
-    const row = name.closest("tr") as HTMLElement;
-    const picture = row.querySelector(".game-picture img") as HTMLImageElement;
-    expect(picture).not.toBeNull();
-    expect(picture.getAttribute("src")).toBe("/images/vehicles/T_UI_IconVehCHSandBikeR_D.png");
-    // Decorative: the name is printed next to it.
-    expect(picture.getAttribute("alt")).toBe("");
-    expect(picture.getAttribute("loading")).toBe("lazy");
+    await screen.findByText("Sihaya");
+    expect(pictureOf("Sihaya")?.getAttribute("src")).toBe("/images/vehicles/T_UI_IconVehCHSandBikeR_D.png");
+    // Decorative: the name is printed below it.
+    expect(pictureOf("Sihaya")?.getAttribute("alt")).toBe("");
+    expect(pictureOf("Sihaya")?.getAttribute("loading")).toBe("lazy");
   });
 
-  it("shows the shared placeholder for a vehicle type the game has no texture for", async () => {
-    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
-      rows: [{ ...listResponse().rows[0], id: "5002", name: "Mystery", type: "BP_SomethingNew" }]
-    }));
+  it("recognises a type by its words, and draws a plain vehicle for one it cannot place", async () => {
+    const base = listResponse().rows[0];
+    vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({ rows: [
+      { ...base, id: "1", name: "Tank", type: "Regis Tank" }, { ...base, id: "2", name: "Wing", type: "Light Ornithopter" }, { ...base, id: "3", name: "Mystery", type: "BP_SomethingNew" }
+    ] }));
     renderPanel();
-
-    const row = (await screen.findByText("Mystery")).closest("tr") as HTMLElement;
-    const picture = row.querySelector(".game-picture img") as HTMLImageElement;
-    expect(picture.getAttribute("src")).toBe("/images/items/image-unavailable.png");
+    await screen.findByText("Mystery");
+    expect(pictureOf("Tank")?.getAttribute("src")).toBe("/images/vehicles/T_UI_IconVehCHTankR_D.png");
+    expect(pictureOf("Wing")?.getAttribute("src")).toBe("/images/vehicles/T_UI_IconVehCHOrniLightR_D.png");
+    expect(pictureOf("Mystery")).toBeNull();
   });
 
-  it("falls back to the placeholder when the picture file fails to load", async () => {
+  it("falls back to the plain vehicle when the picture file fails to load", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse());
     renderPanel();
-
-    const row = (await screen.findByText("Sihaya")).closest("tr") as HTMLElement;
-    const picture = row.querySelector(".game-picture img") as HTMLImageElement;
-    fireEvent.error(picture);
-    await waitFor(() => expect(row.querySelector(".game-picture img")?.getAttribute("src")).toBe("/images/items/image-unavailable.png"));
+    await screen.findByText("Sihaya");
+    fireEvent.error(pictureOf("Sihaya") as HTMLImageElement);
+    await waitFor(() => expect(pictureOf("Sihaya")).toBeNull());
   });
 });

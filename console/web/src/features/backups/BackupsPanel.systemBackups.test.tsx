@@ -75,7 +75,9 @@ function renderPanel(overrides: Partial<Parameters<typeof BackupsPanel>[0]> = {}
 async function openCreate() {
   // The button now opens the panel rather than creating straight away, so the
   // passphrase fields do not exist until it is clicked.
-  fireEvent.click(await screen.findByText("Create System Backup"));
+  const create = await screen.findByRole("button", { name: "Create Backup" });
+  await waitFor(() => expect(create).toBeEnabled());
+  fireEvent.click(create);
 }
 
 async function fillPassphrases(first: string, second: string) {
@@ -88,11 +90,17 @@ async function fillPassphrases(first: string, second: string) {
 }
 
 
-async function systemSection() {
-  const heading = await screen.findByText("System Backups (Encrypted)");
-  const section = heading.closest("section");
-  if (!section) throw new Error("system backups section not found");
-  return within(section);
+const system = () => within(document.querySelectorAll<HTMLElement>(".backups-tab-group")[1]);
+async function openRow() {
+  fireEvent.click(await system().findByRole("button", { name: `System backup ${ARCHIVE}` }, { timeout: 5000 }));
+}
+async function rowAction(name: RegExp) {
+  const row = within(await system().findByRole("group", { name: `Actions for ${ARCHIVE}` }, { timeout: 5000 }));
+  return row.queryByRole("link", { name }) || row.getByRole("button", { name });
+}
+async function more(name: RegExp) {
+  fireEvent.click(await screen.findByRole("button", { name: "Danger Zone" }));
+  return screen.getByRole("menuitem", { name });
 }
 
 describe("system backups", () => {
@@ -105,30 +113,27 @@ describe("system backups", () => {
     vi.mocked(backupsApi.systemAutoStatus).mockResolvedValue({ status: { ok: true, enabled: false, passphraseSaved: false, automaticCount: 0, automaticBytes: 0 } });
   });
 
-  it("uses the same column names as the database table, in the same order", async () => {
+  it("lists archives like database backups and opens one into all of its facts", async () => {
     vi.mocked(backupsApi.listSystem).mockResolvedValue({ rows: [{
       name: ARCHIVE, createdAt: "2026-08-30T12:00:00-04:00", origin: "manual",
       encryption: "aes-256-ocb-gpg-aead", serverTitle: "Kovalt", battlegroupId: "sh-abc-def",
       type: "Manual Backup", source: "Local", hasSidecar: true, includesAuditLog: false, sizeBytes: 2048, size: "2 KB"
     }] });
     renderPanel();
-    const section = await systemSection();
-    const headers = [...(await section.findAllByRole("columnheader"))].map((th) => th.textContent?.trim());
-    // Checkbox column first, Actions last; the six between match the database
-    // table's names and order, with Encryption appended.
-    assert_eq(headers.slice(1, -1), ["Backup Name", "Battlegroup ID", "Created", "Size", "Type", "Source", "Encryption"]);
+    await openRow();
+    const view = within(screen.getByRole("dialog", { name: ARCHIVE }));
+    for (const text of [ARCHIVE, "2 KB", "Kovalt", "sh-abc-def", "aes-256-ocb-gpg-aead"]) expect(view.getByText(text)).toBeVisible();
+    expect(view.getAllByText("Manual").length).toBeGreaterThan(0);
   });
 
-  it("labels the backup groups so the two kinds are distinguishable", async () => {
+  it("says what each kind of backup holds so the two are distinguishable", async () => {
     renderPanel();
-    // The database backups carry no config or credentials; the system archive
-    // carries both. The headers are what tells them apart.
-    expect(await screen.findByText("Funcom Backups", { selector: "h4" })).toBeTruthy();
-    expect(await screen.findByText("System Backups (Encrypted)")).toBeTruthy();
-    expect(await screen.findByText(/no console configuration and no credentials/i)).toBeTruthy();
+    expect(await screen.findByText(/no settings and no credentials/i)).toBeTruthy();
+    expect(screen.getByText(/holds the database, all settings and credentials/i)).toBeTruthy();
+    expect(screen.getByText(/no way to recover it without the passphrase/i)).toBeTruthy();
   });
 
-  it("starts on Funcom Backups when no tab has been chosen yet", async () => {
+  it("starts on Database when no tab has been chosen yet", async () => {
     localStorage.removeItem("dune-console.backups.view");
     render(<BackupsPanel
       backupRestoreTask={null} setBackupRestoreTask={() => {}} onError={() => {}}
@@ -140,27 +145,24 @@ describe("system backups", () => {
       toHourMinuteTime={(value) => String(value ?? "")} sanitizeTimeInput={(value) => value} isValidHourMinuteTime={() => true}
       commandStatusSummary={() => ({ status: "ok" })} taskTechnicalDetails={() => ""} isTerminalTask={() => true}
     />);
-    expect(await screen.findByRole("tab", { name: "Funcom Backups" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("System Backups (Encrypted)").closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(true);
-    expect(screen.getByText("Funcom Backups", { selector: "h4" }).closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(false);
+    expect(await screen.findByRole("tab", { name: "Database" })).toHaveAttribute("aria-selected", "true");
+    expect([...document.querySelectorAll(".backups-tab-group")].map((group) => group.hasAttribute("hidden"))).toEqual([false, true, true]);
   });
 
   it("switches tabs and remembers the choice", async () => {
     renderPanel({}, "funcom");
-    fireEvent.click(await screen.findByRole("tab", { name: "System Backups" }));
-    await waitFor(() => expect(screen.getByText("System Backups (Encrypted)").closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(false));
-    expect(screen.getByText("Funcom Backups", { selector: "h4" }).closest(".backups-tab-group")?.hasAttribute("hidden")).toBe(true);
+    fireEvent.click(await screen.findByRole("tab", { name: "System" }));
+    expect([...document.querySelectorAll(".backups-tab-group")].map((group) => group.hasAttribute("hidden"))).toEqual([true, false, true]);
     expect(localStorage.getItem("dune-console.backups.view")).toBe("system");
   });
 
-  it("keeps a half-typed passphrase when switching tabs and back", async () => {
+  it("keeps half-typed connection details when switching tabs and back", async () => {
     renderPanel();
-    await openCreate();
-    const field = await screen.findByLabelText(/^Passphrase$/) as HTMLInputElement;
-    fireEvent.change(field, { target: { value: PASSPHRASE } });
-    fireEvent.click(screen.getByRole("tab", { name: "Funcom Backups" }));
-    fireEvent.click(screen.getByRole("tab", { name: "System Backups" }));
-    expect((screen.getByLabelText(/^Passphrase$/) as HTMLInputElement).value).toBe(PASSPHRASE);
+    fireEvent.click(await screen.findByRole("tab", { name: "Server Transfer" }));
+    fireEvent.change(screen.getByLabelText("Source Host"), { target: { value: "10.0.0.24" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Database" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Server Transfer" }));
+    expect(screen.getByLabelText("Source Host")).toHaveValue("10.0.0.24");
   });
 
   it("offers the saved passphrase and never sends a typed one with it", async () => {
@@ -168,20 +170,21 @@ describe("system backups", () => {
     vi.mocked(backupsApi.createSystemWithSavedPassphrase).mockResolvedValue({ task: { id: "t2", status: "queued", logLines: [] } as never });
     renderPanel();
     await openCreate();
-    const useSaved = await screen.findByLabelText("Use Saved Passphrase") as HTMLInputElement;
-    expect(useSaved.checked).toBe(true);
+    const dialog = () => within(screen.getByRole("dialog", { name: "Create Backup" }));
+    expect(await screen.findByRole("switch", { name: "Use Saved Passphrase" })).toBeChecked();
     expect(screen.queryByLabelText(/^Passphrase$/)).toBeNull();
-    const diagnostics = (await systemSection()).getByLabelText("Include Diagnostic Logs");
+    const diagnostics = dialog().getByRole("switch", { name: "Include Diagnostic Logs" });
     expect(diagnostics).not.toBeChecked();
     fireEvent.click(diagnostics);
     fireEvent.click(screen.getByLabelText("Create the system backup"));
     await waitFor(() => expect(backupsApi.createSystemWithSavedPassphrase).toHaveBeenCalledWith(true));
     expect(backupsApi.createSystem).not.toHaveBeenCalled();
 
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // Unticking it brings back the typed fields.
     await openCreate();
-    expect((await systemSection()).getByLabelText("Include Diagnostic Logs")).not.toBeChecked();
-    fireEvent.click(await screen.findByLabelText("Use Saved Passphrase"));
+    expect(dialog().getByRole("switch", { name: "Include Diagnostic Logs" })).not.toBeChecked();
+    fireEvent.click(await screen.findByRole("switch", { name: "Use Saved Passphrase" }));
     expect(await screen.findByLabelText(/^Passphrase$/)).toBeTruthy();
   });
 
@@ -257,7 +260,7 @@ describe("system backups", () => {
       }]
     });
     renderPanel();
-    const link = await screen.findByLabelText(`Download system backup ${ARCHIVE}`);
+    const link = await rowAction(/^Download/);
     expect(link.getAttribute("href")).toBe(`/api/backups/system/${encodeURIComponent(ARCHIVE)}/download`);
   });
 });
@@ -282,21 +285,21 @@ describe("deleting system backups", () => {
 
   it("deletes a single archive after confirmation", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByLabelText(`Delete system backup ${ARCHIVE}`));
+    fireEvent.click(await rowAction(/^Delete Backup/));
     await waitFor(() => expect(backupsApi.deleteSystem).toHaveBeenCalledWith(ARCHIVE));
   });
 
   it("does not delete when the confirmation is declined", async () => {
     renderPanel({ confirmAction: vi.fn(async () => false) });
-    fireEvent.click(await screen.findByLabelText(`Delete system backup ${ARCHIVE}`));
-    await waitFor(() => expect(screen.getByLabelText(`Delete system backup ${ARCHIVE}`)).toBeTruthy());
+    fireEvent.click(await rowAction(/^Delete Backup/));
+    await waitFor(() => expect(screen.getByRole("button", { name: `System backup ${ARCHIVE}` })).toBeTruthy());
     expect(backupsApi.deleteSystem).not.toHaveBeenCalled();
   });
 
   it("enables Delete Selected only once something is selected", async () => {
     renderPanel();
-    const section = await systemSection();
-    const button = await section.findByText(/^Delete Selected/);
+    fireEvent.click(await screen.findByRole("button", { name: "Select Several", pressed: false }));
+    const button = screen.getByRole("button", { name: "Delete Selected" });
     expect(button).toBeDisabled();
     fireEvent.click(await screen.findByLabelText(`Select system backup ${ARCHIVE}`));
     await waitFor(() => expect(button).not.toBeDisabled());
@@ -306,8 +309,8 @@ describe("deleting system backups", () => {
 
   it("deletes them all", async () => {
     renderPanel();
-    const section = await systemSection();
-    fireEvent.click(await section.findByText("Delete All Backups"));
+    await screen.findByRole("button", { name: `System backup ${ARCHIVE}` });
+    fireEvent.click(await more(/^Delete All System Backups/));
     await waitFor(() => expect(backupsApi.deleteSystemAll).toHaveBeenCalled());
   });
 });
@@ -332,12 +335,12 @@ describe("restoring a system backup", () => {
   });
 
   async function openRestore() {
-    fireEvent.click(await screen.findByLabelText(`Restore system backup ${ARCHIVE}`));
+    await openRow();
     return screen.findByLabelText("Restore passphrase");
   }
 
-  async function preview(passphrase = RESTORE_PASSPHRASE) {
-    renderPanel();
+  async function preview(passphrase = RESTORE_PASSPHRASE, overrides: Parameters<typeof renderPanel>[0] = {}) {
+    renderPanel(overrides);
     const field = await openRestore();
     fireEvent.change(field, { target: { value: passphrase } });
     fireEvent.click(await screen.findByText("Preview Restore"));
@@ -563,21 +566,19 @@ describe("restoring a system backup", () => {
 
   it("asks about the audit log only when the sidecar says the archive carries one", async () => {
     const chooseAuditLogAction = vi.fn(async () => "adopt-backup" as const);
-    renderPanel({ chooseAuditLogAction });
-    await preview();
+    await preview(RESTORE_PASSPHRASE, { chooseAuditLogAction });
     await waitFor(() => expect(screen.getByText("Apply Restore")).not.toBeDisabled());
     fireEvent.click(screen.getByText("Apply Restore"));
     // The default fixture row has includesAuditLog: false, so nothing should
     // have been asked -- this is the negative half of the pairing below.
-    await waitFor(() => expect(backupsApi.restoreSystem).toHaveBeenCalled());
+    await waitFor(() => expect(backupsApi.restoreSystem).toHaveBeenCalledWith(ARCHIVE, expect.objectContaining({ apply: true })));
     expect(chooseAuditLogAction).not.toHaveBeenCalled();
   });
 
   it("carries the audit-log choice through when the archive includes one", async () => {
     vi.mocked(backupsApi.listSystem).mockResolvedValue({ rows: [{ ...ROW, includesAuditLog: true }] });
     const chooseAuditLogAction = vi.fn(async () => "adopt-backup" as const);
-    renderPanel({ chooseAuditLogAction });
-    await preview();
+    await preview(RESTORE_PASSPHRASE, { chooseAuditLogAction });
     await waitFor(() => expect(screen.getByText("Apply Restore")).not.toBeDisabled());
     fireEvent.click(screen.getByText("Apply Restore"));
     await waitFor(() => expect(chooseAuditLogAction).toHaveBeenCalledWith({ backup: ARCHIVE }));
@@ -589,8 +590,7 @@ describe("restoring a system backup", () => {
   it("cancels the whole restore if the audit-log choice is cancelled", async () => {
     vi.mocked(backupsApi.listSystem).mockResolvedValue({ rows: [{ ...ROW, includesAuditLog: true }] });
     const chooseAuditLogAction = vi.fn(async () => "cancel" as const);
-    renderPanel({ chooseAuditLogAction });
-    await preview();
+    await preview(RESTORE_PASSPHRASE, { chooseAuditLogAction });
     await waitFor(() => expect(screen.getByText("Apply Restore")).not.toBeDisabled());
     fireEvent.click(screen.getByText("Apply Restore"));
     await waitFor(() => expect(chooseAuditLogAction).toHaveBeenCalled());
@@ -666,73 +666,55 @@ describe("importing a system backup", () => {
     vi.mocked(backupsApi.listSystem).mockResolvedValue({ rows: [ROW] });
   });
 
-  function chooseFile(name = "dune-system-20260830-120000-4711-9931.tar.gz.enc.tar") {
-    const input = screen.getByLabelText(/System Backup File/);
-    const file = new File(["payload"], name, { type: "application/x-tar" });
-    Object.defineProperty(input, "files", { value: [file], configurable: true });
+  async function chooseFile(...names: string[]) {
+    fireEvent.click(await screen.findByRole("button", { name: "Import Backup File" }));
+    add(...(names.length ? names : ["dune-system-20260830-120000-4711-9931.tar.gz.enc.tar"]));
+  }
+  function add(...names: string[]) {
+    const input = screen.getByLabelText("Backup Files");
+    Object.defineProperty(input, "files", { value: names.map((name) => new File(["payload"], name)), configurable: true });
     fireEvent.change(input);
-    return file;
   }
-
-  async function importSection() {
-    const heading = await screen.findByText("Import System Backup");
-    return within(heading.closest("section") as HTMLElement);
-  }
-
-  it("has its own section, always shown, like the Funcom import", async () => {
-    renderPanel();
-    const section = await importSection();
-    expect(section.getByLabelText(/System Backup File/)).toBeTruthy();
-    expect(screen.queryByText("Import Backup")).toBeNull();
-  });
+  const importButton = () => within(screen.getByRole("dialog", { name: "Import Backup" })).getByRole("button", { name: "Import" });
 
   it("will not upload until a file is chosen", async () => {
     renderPanel();
-    const button = await screen.findByLabelText("Import system backup");
-    expect(button).toBeDisabled();
-    chooseFile();
-    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(await screen.findByRole("button", { name: "Import Backup File" }));
+    expect(importButton()).toBeDisabled();
+    add("dune-system.tar");
+    expect(importButton()).toBeEnabled();
   });
 
-  it("stays available while a restore panel is open", async () => {
+  it("imports a database backup only together with its metadata file", async () => {
+    vi.mocked(backupsApi.importExternal).mockResolvedValue({ ok: true, rows: [] } as never);
     renderPanel();
-    fireEvent.click(await screen.findByLabelText(`Restore system backup ${ARCHIVE}`));
-    expect(await screen.findByLabelText("Restore passphrase")).toBeTruthy();
-    expect(screen.getByLabelText(/System Backup File/)).toBeTruthy();
+    await chooseFile("world.backup");
+    expect(importButton()).toBeDisabled();
+    expect(screen.getByText(/matching .backup.yaml/)).toBeVisible();
+    add("world.backup.yaml");
+    fireEvent.click(importButton());
+    await waitFor(() => expect(backupsApi.importExternal).toHaveBeenCalled());
+    const form = vi.mocked(backupsApi.importExternal).mock.calls[0][0] as FormData;
+    expect([(form.get("backup") as File).name, (form.get("metadata") as File).name]).toEqual(["world.backup", "world.backup.yaml"]);
+    expect(sent).toHaveLength(0);
   });
 
-  it("create and restore share one panel slot above the table", async () => {
-    // By heading: the restore field is also wrapped in a "Passphrase" label.
-    const createPanel = () => screen.queryByText("Create System Backup", { selector: "h4" });
-    renderPanel();
-    fireEvent.click(await screen.findByText("Create System Backup", { selector: "button" }));
-    await waitFor(() => expect(createPanel()).toBeTruthy());
-
-    fireEvent.click(await screen.findByLabelText(`Restore system backup ${ARCHIVE}`));
-    await waitFor(() => expect(createPanel()).toBeNull());
-    expect(screen.getByLabelText("Restore passphrase")).toBeTruthy();
-
-    fireEvent.click(await screen.findByText("Create System Backup", { selector: "button" }));
-    await waitFor(() => expect(screen.queryByLabelText("Restore passphrase")).toBeNull());
-    expect(createPanel()).toBeTruthy();
-  });
-
-  it("reports the import in its own section and clears the chosen file", async () => {
+  it("reports the import on the System tab and clears the chosen file", async () => {
     responses = [{ status: 200, body: { ok: true, backup: ARCHIVE, hadSidecar: true } }];
     renderPanel();
-    chooseFile();
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
-    const section = await importSection();
-    await waitFor(() => expect(section.getByText(/Stored as/)).toBeTruthy());
-    await waitFor(() => expect(screen.getByLabelText("Import system backup")).toBeDisabled());
+    await chooseFile();
+    fireEvent.click(importButton());
+    await waitFor(() => expect(system().getByText(/Stored as/)).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Import Backup File" }));
+    expect(importButton()).toBeDisabled();
   });
 
   it("uploads the file and reports where it was stored", async () => {
     responses = [{ status: 200, body: { ok: true, backup: ARCHIVE, hadSidecar: true } }];
     renderPanel();
-    await screen.findByLabelText(/System Backup File/);
-    chooseFile();
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
+    await chooseFile();
+    fireEvent.click(importButton());
     await waitFor(() => expect(sent.length).toBe(1));
     expect(sent[0].url).toContain("filename=");
     await waitFor(() => expect(screen.getByText(/Stored as/)).toBeTruthy());
@@ -741,9 +723,8 @@ describe("importing a system backup", () => {
   it("says so when no sidecar came with the archive", async () => {
     responses = [{ status: 200, body: { ok: true, backup: ARCHIVE, hadSidecar: false } }];
     renderPanel();
-    await screen.findByLabelText(/System Backup File/);
-    chooseFile();
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
+    await chooseFile();
+    fireEvent.click(importButton());
     // Otherwise the Unknown columns look like a bug rather than a consequence.
     await waitFor(() => expect(screen.getByText(/read Unknown/)).toBeTruthy());
   });
@@ -754,9 +735,8 @@ describe("importing a system backup", () => {
       { status: 200, body: { ok: true, backup: "dune-system-20260901-000000-1-2.tar.gz.enc", renamedFrom: ARCHIVE } }
     ];
     renderPanel();
-    await screen.findByLabelText(/System Backup File/);
-    chooseFile();
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
+    await chooseFile();
+    fireEvent.click(importButton());
     await waitFor(() => expect(sent.length).toBe(2));
     // The server refuses to guess; the second request carries the operator's answer.
     expect(sent[0].url).not.toContain("onConflict");
@@ -767,9 +747,8 @@ describe("importing a system backup", () => {
   it("sends nothing more when the conflict prompt is cancelled", async () => {
     responses = [{ status: 409, body: { error: "exists", conflict: ARCHIVE } }];
     renderPanel({ chooseImportConflict: vi.fn(async () => "cancel" as const) });
-    await screen.findByLabelText(/System Backup File/);
-    chooseFile();
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
+    await chooseFile();
+    fireEvent.click(importButton());
     await waitFor(() => expect(sent.length).toBe(1));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sent.length).toBe(1);
@@ -783,9 +762,8 @@ describe("importing a system backup", () => {
     setCsrfToken("token-abc");
     responses = [{ status: 200, body: { ok: true, backup: ARCHIVE, hadSidecar: true } }];
     renderPanel();
-    await screen.findByLabelText(/System Backup File/);
-    chooseFile();
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
+    await chooseFile();
+    fireEvent.click(importButton());
     await waitFor(() => expect(sent.length).toBe(1));
     assert_eq(sent[0].headers["x-csrf-token"], "token-abc");
     assert_eq(sent[0].withCredentials, true);
@@ -794,9 +772,90 @@ describe("importing a system backup", () => {
   it("surfaces a rejection from the server", async () => {
     responses = [{ status: 400, body: { error: "That file is not an OpenPGP message." } }];
     renderPanel();
-    await screen.findByLabelText(/System Backup File/);
-    chooseFile("notes.zip");
-    fireEvent.click(await screen.findByLabelText("Import system backup"));
+    await chooseFile("notes.zip");
+    fireEvent.click(importButton());
     await waitFor(() => expect(screen.getByText(/not an OpenPGP message/)).toBeTruthy());
+  });
+});
+
+it("keeps schedule edits while automatic backups are off and sends them with the switch", async () => {
+  vi.mocked(backupsApi.list).mockResolvedValue({ rows: [] } as never);
+  vi.mocked(backupsApi.autoStatus).mockResolvedValue({ status: { enabled: false, backupTime: "05:00", intervalHours: 24, retentionDays: 0 } } as never);
+  vi.mocked(backupsApi.saveAuto).mockClear().mockResolvedValue({ task: { id: "t", status: "succeeded" } } as never);
+  renderPanel({}, "funcom");
+  const time = () => screen.getAllByLabelText("First Backup")[0] as HTMLInputElement;
+  const toggle = () => screen.getByRole("switch", { name: "Automatic Backups" });
+  await waitFor(() => expect(toggle()).toBeEnabled());
+  fireEvent.change(time(), { target: { value: "03:00" } });
+  fireEvent.blur(time());
+  expect(backupsApi.saveAuto).not.toHaveBeenCalled();
+  expect(time().value).toBe("03:00");
+  fireEvent.click(toggle());
+  await waitFor(() => expect(backupsApi.saveAuto).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, time: "03:00" })));
+});
+
+describe("automatic database backup safeguards", () => {
+  const toggle = () => screen.getByRole("switch", { name: "Automatic Backups" });
+  const status = { enabled: true, backupTime: "05:00", intervalHours: 24, retentionDays: 30 };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(backupsApi.list).mockResolvedValue({ rows: [] } as never);
+    vi.mocked(backupsApi.listSystem).mockResolvedValue({ rows: [] });
+    vi.mocked(backupsApi.autoStatus).mockResolvedValue({ status } as never);
+    vi.mocked(backupsApi.saveAuto).mockResolvedValue({ task: { id: "t", status: "succeeded" } } as never);
+    vi.mocked(backupsApi.systemAutoStatus).mockResolvedValue({ status: { ok: true, enabled: false } });
+  });
+
+  it("rejects blank retention without turning it into no limit and still allows disable", async () => {
+    renderPanel({}, "funcom");
+    await waitFor(() => expect(toggle()).toBeChecked());
+    fireEvent.change(screen.getByLabelText("Keep For"), { target: { value: "custom" } });
+    const keep = screen.getByRole("spinbutton", { name: "Keep For" });
+    fireEvent.change(keep, { target: { value: "" } });
+    fireEvent.blur(keep);
+    expect(await screen.findByText(/whole number from 0 to 3650/)).toBeVisible();
+    expect(backupsApi.saveAuto).not.toHaveBeenCalled();
+    fireEvent.click(toggle());
+    await waitFor(() => expect(backupsApi.saveAuto).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, retentionDays: 30 })));
+  });
+
+  it("asks before shortening retention and restores the previous policy on cancel", async () => {
+    const confirmAction = vi.fn(async () => false);
+    renderPanel({ confirmAction }, "funcom");
+    await waitFor(() => expect(toggle()).toBeChecked());
+    const keep = screen.getByLabelText("Keep For");
+    fireEvent.change(keep, { target: { value: "3" } });
+    expect(confirmAction).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ danger: true }));
+    await waitFor(() => expect(keep).toHaveValue("30"));
+    expect(backupsApi.saveAuto).not.toHaveBeenCalled();
+  });
+
+  it("refreshes untouched fields and preserves pending edits while off", async () => {
+    vi.mocked(backupsApi.autoStatus).mockResolvedValue({ status: { ...status, enabled: false } } as never);
+    renderPanel({}, "funcom");
+    await waitFor(() => expect(toggle()).toBeEnabled());
+    const time = screen.getAllByLabelText("First Backup")[0];
+    fireEvent.change(time, { target: { value: "03:00" } });
+    fireEvent.blur(time);
+    vi.mocked(backupsApi.autoStatus).mockResolvedValue({ status: { ...status, enabled: false, intervalHours: 6 } } as never);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh List" }));
+    await waitFor(() => expect(screen.getAllByLabelText("Repeat")[0]).toHaveValue("6"));
+    expect(time).toHaveValue("03:00");
+    expect(backupsApi.saveAuto).not.toHaveBeenCalled();
+  });
+
+  it("requires confirmation for all-day and bulk removal and honors cancellation", async () => {
+    const confirmAction = vi.fn(async () => false);
+    vi.mocked(backupsApi.list).mockResolvedValue({ rows: [{ name: "weekly.backup", size: "2 MB", created: "Unknown" }] } as never);
+    renderPanel({ confirmAction }, "funcom");
+    await screen.findByText("weekly.backup");
+    fireEvent.click(await more(/Delete All Database Backups/));
+    expect(confirmAction).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ danger: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select Several", pressed: false }));
+    fireEvent.click(screen.getByLabelText("Select backup weekly.backup"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Selected" }));
+    expect(confirmAction).toHaveBeenCalledTimes(2);
+    expect(backupsApi.deleteSelected).not.toHaveBeenCalled();
+    expect(backupsApi.deleteAll).not.toHaveBeenCalled();
   });
 });

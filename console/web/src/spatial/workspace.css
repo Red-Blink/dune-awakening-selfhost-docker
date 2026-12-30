@@ -1,0 +1,279 @@
+/* A short list of sections, with all the pages of the current section in sight. */
+.sp-shell.sp-directory { grid-template-columns: clamp(194px, 15vw, 224px) minmax(0, 1fr); }
+.sp-directory .sp-rail button.sp-brand {
+  display: flex; align-items: center; justify-content: start; text-align: start; gap: 10px; padding: 7px 14px;
+  color: var(--title); font-size: var(--sp-fs-l); font-weight: 700; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
+}
+.sp-directory .sp-brand img { width: 36px; height: 36px; }
+.sp-directory .sp-rail-nav.sp-directory-nav {
+  margin-inline: 7px; flex: 1 1 auto; min-height: 96px; align-content: start; grid-template-columns: minmax(0,1fr);
+  overflow: auto; scrollbar-width: thin; scroll-padding-block: 8px;
+}
+.sp-rail-nav.sp-directory-nav > button {
+  display: flex; gap: 10px; align-items: center; justify-content: flex-start;
+  padding: 10px 11px; border-radius: 10px; min-height: 46px; font-size: var(--sp-fs-l); font-weight: 600; text-align: start;
+}
+.sp-directory-nav > button > svg { flex: none; }
+.sp-directory-nav > button > span:first-of-type { flex: 1; min-width: 0; }
+.sp-directory-nav > button:hover { background: var(--sp-tint); }
+.sp-directory-nav > button[aria-current] { color: var(--text-strong); }
+.sp-directory-nav .sp-section-arrow { opacity: .7; }
+[dir=rtl] .sp-section-arrow { transform: scaleX(-1); }
+.sp-directory-nav > button .sidebar-nav-indicators { position: static; flex: none; }
+.sp-directory-foot { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 6px 0; border-top: 1px solid var(--sp-line); }
+.sp-directory-foot .sp-btn.ghost { flex: auto; font-size: var(--sp-fs-xs); padding: 6px; min-height: 38px; white-space: normal; overflow-wrap: anywhere; }
+.sp-main > .sp-seg.sp-page-tabs {
+  display: flex; width: 100%; padding: 0 var(--sp-gutter); gap: 0;
+  background: var(--sp-bar); border: 0; border-bottom: 1px solid var(--sp-line); border-radius: 0;
+}
+.sp-page-tabs.sp-seg > button { min-height: 45px; padding: 7px 15px; font-size: var(--sp-fs-m); border-radius: 0; }
+.sp-page-tabs > button > svg { flex: none; }
+.sp-page-tabs > button:hover { background: var(--sp-tint); }
+.sp-page-tabs.sp-seg > button[aria-selected=true] { color: var(--title); }
+.sp-page-tabs.sp-seg > .sp-glide { border-radius: 0; background: var(--sp-pick); box-shadow: inset 0 -2px var(--sp-pick-line); }
+@media (max-width: 1100px) {
+  .sp-page-tabs.sp-seg > button { padding-inline: 10px; }
+}
+@media (max-width: 760px) {
+  .sp-main > .sp-seg.sp-page-tabs { padding-inline: 0; }
+  .sp-page-tabs.sp-seg > button { flex: 1 1 auto; min-height: 44px; padding: 6px 8px; font-size: var(--sp-fs-s); }
+}
+@media (max-width: 540px) {
+  .sp-page-tabs.sp-seg > button { flex: 1 1 min-content; min-width: 56px; padding-inline: 4px; }
+  .sp-page-tabs.sp-seg > button > svg { display: none; }
+}
+@media (max-width: 360px) {
+  .sp-page-tabs.sp-seg > button { flex-basis: 28%; }
+}
+@media (forced-colors: active) {
+  .sp-rail-nav > [aria-current], .sp-page-tabs > [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+.sp-directory .sp-topbar-end { flex: 1; margin-inline-start: 0; }
+.sp-directory .sp-topbar-end:has(.sp-search.open) .sp-status { display: inline-flex; margin-inline-end: auto; }
+.sp-directory .sp-status-text { font-size: var(--sp-fs-s); }
+.sp-directory .sp-topbar-end .sp-search.open { flex: 0 1 190px; border-color: var(--sp-line-strong); }
+.sp-directory .sp-topbar-end .sp-search:focus-within { border-color: var(--accent); }
+.sp-search-symbol { flex: none; margin-inline: 12px 9px; color: var(--muted-warm); }
+.sp-directory .sp-topbar-end > .sp-btn:not(.square) { flex: none; }
+.sp-shell .sp-actions { min-width: 0; max-width: 100%; margin-inline: auto 0; justify-content: flex-end; }
+.sp-shell .sp-actions > .sp-btn:not(.square) { min-width: 0; max-width: 100%; padding-inline: 12px; white-space: normal; overflow-wrap: anywhere; }
+.sp-actions > .sp-btn > svg { flex: none; }
+.sp-actions > .sp-btn[aria-pressed=true] { background: var(--sp-fill); border-color: var(--accent-strong); color: var(--text-strong); }
+/* The illustration belongs to the heading. Keep the reading surface solid. */
+.sp-sky { position: relative; height: 0; z-index: -1; pointer-events: none; }
+.sp-sky[data-section="server"] { --sp-scene: url("./arrakis-server.webp"); --sp-horizon: 41%; }
+.sp-sky[data-section="activity"] { --sp-scene: url("./arrakis-activity.webp"); --sp-horizon: 45%; }
+.sp-sky[data-section="world"] { --sp-scene: url("./arrakis-world.webp"); }
+.sp-sky[data-section="people"] { --sp-scene: url("./arrakis-people.webp"); --sp-horizon: 38%; }
+.sp-sky[data-section="community"] { --sp-scene: url("./arrakis-community.webp"); }
+.sp-sky::before {
+  content: ""; position: absolute; inset: 0 0 auto auto; width: min(100%, 1560px); height: 124px;
+  background:
+    linear-gradient(to top, var(--bg) 0%, transparent 66%),
+    linear-gradient(to right, var(--bg) 0%, color-mix(in srgb, var(--bg) 91%, transparent) 32%, transparent 74%),
+    var(--skin-bg-image, var(--sp-scene, url("./arrakis-dusk.webp"))) 78% var(--sp-horizon, 52%) / cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-sky::before { animation: sp-horizon-in .25s var(--sp-out); }
+  @keyframes sp-horizon-in { from { opacity: .45; } }
+}
+[dir=rtl] .sp-sky::before { right: auto; left: 0; transform: scaleX(-1); }
+.sp-page-head > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+/* The title and what you can do on the page share one row. Where they do not fit, the actions follow below. */
+.sp-main :is(.sp-page-head, .sp-home-headline) { align-items: center; row-gap: 8px; }
+.sp-main :is(.sp-page-head, .sp-home-headline) > div:first-child { flex: 1 1 17rem; }
+.sp-main :is(.sp-page-head, .sp-home-headline) > .sp-actions { flex: 0 1 auto; }
+@media (min-width: 761px) { .sp-main .sp-page-head > .sp-actions > .sp-btn { min-height: 38px; padding-block: 6px; } }
+@media (max-width: 1180px) {
+  .sp-sky::before {
+    height: 112px;
+    mask-image: linear-gradient(90deg, transparent 10%, rgba(0,0,0,.28) 72%, rgba(0,0,0,.47));
+  }
+}
+@media (max-width: 760px) {
+  .sp-sky::before {
+    background-position: center, center, 78% var(--sp-horizon, 52%);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,.68), rgba(0,0,0,.30) 34%, transparent 92%);
+  }
+}
+@media (max-width: 700px) {
+  .sp-shell .sp-page-head > .sp-actions { width: 100%; justify-content: flex-start; }
+  .sp-shell .sp-page-head > .sp-actions > .sp-btn:not(.square) { flex: 1 1 132px; min-height: 44px; }
+}
+
+/* Secondary views sit on a divider. Keep small filter sets distinct within a table. */
+.sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) {
+  border: 0; border-bottom: 1px solid var(--sp-line); border-radius: 0;
+  padding: 0; background: transparent;
+}
+.sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > .sp-glide {
+  border-radius: 0; box-shadow: inset 0 -2px var(--sp-pick-line);
+}
+.sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > button { min-height: 42px; }
+@media (max-width: 540px) {
+  .sp-page .sp-pl .sp-seg:has(> button:nth-of-type(4):last-of-type):has(> button > svg) > button {
+    flex: 1 1 min-content; min-width: 60px; padding-inline: 5px; min-height: 44px;
+  }
+  .sp-page .sp-pl > .sp-flex > .sp-seg > button > svg { display: none; }
+}
+
+/* The compact community strip stays out of the working area on smaller screens. */
+.sp-community-links {
+  display: flex; align-items: stretch; justify-content: center; gap: 6px; min-width: 0;
+  font-size: var(--sp-fs-xs); line-height: 1.22; font-weight: 600;
+}
+.sp-topbar-end > .sp-community-links { flex: 0 0 386px; margin-inline: 6px 14px; }
+.sp-main > .sp-community-links {
+  padding: 3px 8px; border-bottom: 1px solid var(--sp-line);
+  background: color-mix(in srgb, var(--sp-bar) 60%, var(--bg));
+}
+.sp-community-links a {
+  min-height: 44px; min-width: 0; padding: 4px 10px; border-radius: 8px;
+  color: var(--text-strong); text-decoration: none; overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.sp-community-links a:hover, .sp-community-links a:focus-visible { background-color: var(--sp-tint); }
+.sp-community-links svg { flex: none; }
+.sp-community-links .sp-discord {
+  background-image: linear-gradient(105deg, #6978ed30, #6978ed14); flex: 0 1 auto;
+}
+.sp-discord svg { color: color-mix(in srgb, #8192ff 76%, var(--text-strong)); }
+.sp-community-links .sp-support {
+  background-image: linear-gradient(105deg, #d97cca33, #d97cca17);
+  flex: 0 1 auto;
+}
+.sp-support svg { color: color-mix(in srgb, #e991d4 75%, var(--text-strong)); }
+.sp-community-links a span { min-width: 0; text-align: center; text-wrap: balance; }
+@media (max-width: 430px) {
+  .sp-community-links { gap: 6px; }
+  .sp-community-links a { padding-inline: 6px; gap: 5px; }
+  .sp-community-links .sp-discord { flex: 1 0 110px; }
+  .sp-community-links .sp-support { flex: 1 1 215px; }
+}
+.sp-directory-foot .stack-version-button, .sp-compact-version .stack-version-button {
+  color: var(--muted-warm); width: auto; min-width: 0; min-height: 38px; padding: 5px 8px;
+  margin: 0; font-size: var(--sp-fs-xs); white-space: normal; overflow-wrap: anywhere; border: none; background: none;
+}
+.sp-directory-foot .stack-version-button:hover, .sp-compact-version .stack-version-button:hover { background: var(--sp-tint); }
+.sp-compact-version { text-align: center; }
+.sp-main > .app-footer {
+  margin: 20px var(--sp-gutter) 0; padding: 14px 0; border-top: 1px solid var(--sp-line);
+  grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; font-size: var(--sp-fs-s); gap: 6px;
+}
+.sp-main .app-footer-directory { justify-content: center; gap: 5px 12px; }
+.sp-main .app-footer-directory a { display: inline-flex; align-items: center; gap: 5px; }
+.sp-main .app-footer-directory svg { flex: none; }
+.sp-main .app-footer-credit { order: 1; }
+.sp-main .app-footer-credit a { white-space: normal; }
+
+/* Reading a record is page navigation. Keep its parent mounted without a second scroll area. */
+.sp-detail-outlet:empty,
+.sp-page:has(> .sp-detail-outlet:not(:empty)) > :not(.sp-detail-outlet) { display: none; }
+.sp-detail-outlet { min-width: 0; }
+.sp-detail-outlet .sp-record.sp-expanded {
+  position: static; width: 100%; max-width: 100%; height: auto; max-height: none; overflow: visible;
+  border-radius: var(--sp-r); background: var(--panel); box-shadow: none;
+}
+/* Back, the name and its state share one line. */
+.sp-record.sp-expanded { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.sp-record > .sp-expanded-body { grid-column: 1 / -1; }
+.sp-record > :is(.sp-record-nav, .sp-expanded-head) { border-bottom: 1px solid var(--border); }
+.sp-record .sp-record-nav { padding: 16px 0 14px 18px; }
+.sp-record.sp-expanded > .sp-expanded-head { align-content: center; min-width: 0; padding: 14px 18px; }
+.sp-record.sp-expanded > .sp-expanded-body { flex: auto; min-width: 0; overflow: visible; }
+[dir=rtl] .sp-record-nav svg { transform: scaleX(-1); }
+@media (max-width: 600px) {
+  .sp-record.sp-expanded { grid-template-columns: minmax(0, 1fr); }
+  .sp-record .sp-record-nav { padding: 12px 12px 0; border-bottom: 0; }
+  .sp-record.sp-expanded > .sp-expanded-head { padding: 12px; }
+}
+
+/* ---------- Commands ---------- */
+.sp-btn-danger:not(:disabled) { color: var(--danger-text); } .sp-actions > .sp-btn-danger { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.sp-row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; min-width: 0; } .sp-row-actions > .sp-btn { padding-inline: 8px; } .sp-row-actions svg { flex: none; }
+.sp-dune-art { position: relative; display: grid; place-items: center; width: min(220px, 70%); } .sp-dune-art > svg:first-child { width: 100%; height: auto; } .sp-dune-art > svg:not(:first-child) { position: absolute; top: 33%; color: var(--bg); }
+.sp-dune-art .sun { fill: color-mix(in srgb, var(--accent) 78%, var(--title)); } .sp-dune-art .far { fill: color-mix(in srgb, var(--accent) 32%, var(--panel)); } .sp-dune-art .near { fill: color-mix(in srgb, var(--accent) 17%, var(--panel)); } .sp-empty { padding-block: 26px; }
+
+/* ---------- Low windows: the title shares its row with the commands ---------- */
+@media (min-width: 761px) and (max-height: 820px) {
+  .sp-shell .sp-topbar { min-height: 50px; padding-block: 3px; } .sp-directory .sp-rail button.sp-brand { min-height: 50px; padding-block: 4px; }
+  .sp-page-tabs.sp-seg > button { min-height: 40px; padding-block: 5px; }
+  main.sp-page { padding-top: 11px; gap: 10px; } .sp-page-head h1 { font-size: var(--sp-fs-2xl); } .sp-page-head p { margin-top: 1px; font-size: var(--sp-fs-s); }
+  .sp-sky::before { height: 104px; }
+}
+@media (min-width: 761px) and (max-width: 1379px) and (pointer: fine) { .sp-main > .sp-community-links { padding-block: 0; } .sp-main > .sp-community-links a { min-height: 32px; padding-block: 2px; border-radius: 0; } }
+
+/* ---------- Phones: one row for the status, refresh as a symbol ---------- */
+@media (max-width: 760px) {
+  .sp-actions > .sp-refresh:not(:only-child) { flex: 0 0 44px !important; padding-inline: 0; } .sp-actions > .sp-refresh:not(:only-child) > .sp-btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sp-shell .sp-page-head > .sp-actions { gap: 6px; } .sp-shell .sp-page-head > .sp-actions > .sp-btn:not(.square, .sp-refresh) { flex: 1 1 auto; padding: 6px 11px; font-size: var(--sp-fs-s); white-space: nowrap; }
+  main.sp-page { gap: 10px; }
+}
+@media (max-width: 380px) {
+  .sp-shell .sp-topbar { flex-wrap: nowrap; padding-inline: 6px; } .sp-shell .sp-topbar .sp-topbar-end { display: flex; flex-wrap: nowrap; gap: 1px; } .sp-shell .sp-topbar .sp-status { flex: 1 1 0; width: auto; min-width: 0; max-width: none; justify-content: flex-start; margin: 0; }
+  .sp-shell .sp-topbar-end > .sp-btn.square, .sp-shell .sp-topbar-end > .sp-search:not(.open) { flex: 0 0 44px; width: 44px; }
+  .sp-shell .sp-status .sp-status-text { font-size: var(--sp-fs-xs); -webkit-line-clamp: 2; max-height: 2.5em; }
+  .sp-community-links a { font-size: var(--sp-fs-xs); padding-block: 2px; }
+}
+@media (max-width: 760px) and (max-height: 700px) { .sp-page-head p { display: none; } }
+
+/* ---------- Windows wider than the Console: a line marks where it ends ---------- */
+body:has(.sp-shell) { background: var(--bg); }
+@media (min-width: 1601px) { .sp-shell:not(.sp-floating) { border-inline: 1px solid var(--sp-line); } }
+/* ---------- Very large windows without display scaling: everything grows together (sizes in frame.css) ---------- */
+.sp-shell:not(.sp-floating), .sp-floating > *, .sp-dialog, .sp-expanded, .sp-menu, .sp-toasts, .login-screen .sp-login-card { zoom: var(--sp-zoom, 1); }
+.sp-shell:not(.sp-floating) { min-height: calc(100dvh / var(--sp-zoom, 1)); } .sp-shell:not(.sp-floating) > .sp-rail { height: calc(100dvh / var(--sp-zoom, 1)); }
+@media (max-width: 760px) { .sp-shell:not(.sp-floating) > .sp-rail { height: auto; } }
+@media (max-width: 760px) { .sp-shell .sp-home-hero .sp-home-actions.sp-home-actions { display: grid; grid-template-columns: 44px repeat(2, minmax(0, auto)); gap: 6px; } .sp-shell .sp-home-hero .sp-home-actions > .sp-refresh { grid-column: auto; } .sp-shell .sp-home-hero .sp-home-actions > .sp-btn { min-width: 0; padding-inline: 6px; } }
+@media (max-width: 380px) { .sp-shell .sp-home-hero .sp-home-actions.sp-home-actions { grid-template-columns: 44px minmax(0, 1fr); } .sp-shell .sp-home-hero .sp-home-actions > .sp-btn:last-child { grid-column: 1 / -1; } }
+.sp-home-actions .sp-btn { white-space: nowrap; }
+
+/* ---------- Touch: every control is large enough for a finger ----------
+   :root is repeated so that the compact heights of single pages do not win. */
+@media (pointer: coarse), (max-width: 760px) {
+  /* Bars like the player selection are placed directly in the body. */
+  :root:root:root:root .sp-btn { min-height: 44px; } :root:root:root:root .sp-btn.square:not(.sp-ex-step > *) { min-width: 44px; }
+  :root:root:root:root .sp-shell .stack-version-button { min-height: 44px; }
+  :root:root:root:root :is(.sp-shell, .modal-overlay, .sp-floating) :is(.sp-seg > button, .page-tabs > button, .sp-search, .sp-set-chip, select, .sp-menu-item) { min-height: 44px; }
+  :root:root:root:root :is(.sp-shell, .modal-overlay, .sp-floating) input:not([type=checkbox], [type=radio], [type=range], [type=search], [type=color]) { min-height: 44px; }
+  :is(.sp-shell, .modal-overlay, .sp-floating) :is(.sp-btn.square:not(.sp-ex-step > *), .sp-search:not(.open), .sp-search > button) { min-width: 44px; height: 44px; }
+  .sp-shell button.sp-status { min-height: 44px; }
+  .sp-shell :is(details.sp-more, .sp-probe, .setup-advanced) > summary { min-height: 44px; align-content: center; }
+  :root:root:root:root :is(.sp-shell, .modal-overlay, .sp-floating) .setting-switch { min-width: 52px; min-height: 44px; }
+}
+
+/* ---------- Phones: the page begins at the top ---------- */
+@media (max-width: 760px) {
+  .sp-main { display: flex; flex-direction: column; }
+  /* The community strip leads on Home. Elsewhere it follows the page. */
+  .sp-main:not(:has(.sp-home)) > .sp-community-links { order: 1; margin-top: 18px; border-block: 1px solid var(--sp-line); }
+  .sp-main:not(:has(.sp-home)) > :is(.app-footer, .sp-compact-version) { order: 2; }
+  .sp-page-head p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  /* Section tabs share as few rows as their words allow. */
+  .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) { display: flex; flex-wrap: wrap; width: 100%; max-width: 100%; gap: 0; }
+  .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > button { flex: 1 1 min-content; min-width: min-content; justify-content: center; padding: 4px 6px; font-size: var(--sp-fs-s); line-height: 1.2; white-space: normal; overflow-wrap: normal; }
+  .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > button > span { overflow-wrap: normal; }
+  .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > button > svg { display: none; }
+}
+
+@media (max-width: 420px) {
+  .sp-page-tabs.sp-seg > button { padding-inline: 2px; font-size: var(--sp-fs-xs); }
+  .sp-page :is(.sp-seg, .page-tabs[role=tablist]):not(.sp-card *, .sp-page-head *, .sp-expanded *, .panel *) > button { padding-inline: 3px; font-size: var(--sp-fs-xs); }
+}
+
+/* ---------- Records: an opened entry is the page, not a box around boxes ---------- */
+.sp-detail-outlet .sp-record.sp-expanded { border: 0; border-radius: 0; background: none; }
+.sp-record .sp-record-nav { padding: 4px 0 12px; }
+.sp-record.sp-expanded > .sp-expanded-head { padding: 4px 0 12px 14px; }
+.sp-record.sp-expanded > .sp-expanded-body { padding: 14px 0 0; }
+
+/* An opened player leaves the list behind, like every other record. */
+.sp-page:has(.sp-player-expanded) .sp-page-head,
+.sp-page:has(.sp-player-expanded) .sp-pl > :is(.sp-seg, .sp-flex:has(> .sp-seg)) { display: none; }
+
+/* The server name keeps one line while there is room. */
+@media (min-width: 1420px) { .sp-directory .sp-topbar-end > .sp-status { flex: 0 0 auto; max-width: 17rem; } .sp-directory .sp-status-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sp-directory .sp-topbar-end > .sp-community-links { flex: 0 0 auto; margin-inline: 4px 8px; } .sp-directory .sp-topbar-end > .sp-search.open { flex: 1 1 150px; min-width: 146px; max-width: 190px; } }
+
+/* A switch never gives way to the text beside it. */
+:is(.sp-shell, .modal-overlay) :is(.setting-switch, .market-switch) { flex: none; }
+.sp-shell .sp-card.sp-player-expanded { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }

@@ -3,8 +3,8 @@
 
 export function ServerTransferGuide() {
   return (
-    <details className="action-section server-transfer-guide" open>
-      <summary><strong>Server Transfer System — Guide</strong></summary>
+    <details className="sp-more server-transfer-guide">
+      <summary>How a Transfer Works</summary>
 
       <h5>How it works</h5>
       <p>The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.</p>

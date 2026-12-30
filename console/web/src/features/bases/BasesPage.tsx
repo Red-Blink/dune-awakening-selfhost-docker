@@ -1,5 +1,6 @@
 import { type ComponentProps, useEffect, useState } from "react";
-import { SegmentedControl } from "../../components/common/SegmentedControl";
+import { baseBackupsApi } from "../../api/baseBackups";
+import { Segments } from "../../spatial";
 import { BasesPanel } from "./BasesPanel";
 import { BaseBackupsView } from "./BaseBackupsView";
 
@@ -8,11 +9,6 @@ import { BaseBackupsView } from "./BaseBackupsView";
 // the Bases list), so they get their own view rather than a per-base tab.
 
 type BasesView = "bases" | "backups";
-
-const VIEWS = [
-  { value: "bases", label: "Bases" },
-  { value: "backups", label: "Base Backups" }
-] as const;
 
 const VIEW_STORAGE_KEY = "bases_view";
 
@@ -26,6 +22,15 @@ function storedView(): BasesView {
 
 export function BasesPage(props: ComponentProps<typeof BasesPanel>) {
   const [view, setView] = useState<BasesView>(storedView);
+  const [bases, setBases] = useState<number>();
+  const [backups, setBackups] = useState<number>();
+
+  // Only the count beside the toggle; the view itself reports its own errors.
+  useEffect(() => {
+    let active = true;
+    baseBackupsApi.list("").then((result) => { if (active) setBackups((current) => current ?? result.rows?.length); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   // Opening a base from elsewhere (Players, Live Map) must land on the list.
   useEffect(() => {
@@ -39,16 +44,9 @@ export function BasesPage(props: ComponentProps<typeof BasesPanel>) {
     } catch {}
   }
 
-  const viewSwitch = <SegmentedControl
-    name="bases-view"
-    ariaLabel="Bases view"
-    value={view}
-    options={VIEWS}
-    onChange={changeView}
-    groupClassName="segmented-control players-view-segments"
-  />;
+  const viewSwitch = <Segments label="Section" value={view} onChange={changeView} items={[{ id: "bases", label: "Bases", count: bases }, { id: "backups", label: "Base Backups", count: backups }]} />;
 
   return view === "backups"
-    ? <BaseBackupsView onError={props.onError} confirmAction={props.confirmAction} viewSwitch={viewSwitch} />
-    : <BasesPanel {...props} viewSwitch={viewSwitch} />;
+    ? <BaseBackupsView onError={props.onError} confirmAction={props.confirmAction} viewSwitch={viewSwitch} onCount={setBackups} />
+    : <BasesPanel {...props} viewSwitch={viewSwitch} onCount={setBases} onOpenBackups={() => changeView("backups")} />;
 }

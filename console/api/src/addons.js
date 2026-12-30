@@ -1,3 +1,4 @@
+import { COVER_DIGEST, coverDigest, fetchApprovedCover, readPackageCover } from "./services/addonCover.js";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -245,6 +246,19 @@ export function normalizeCommunityAddonsIndex(data, sourceUrl = COMMUNITY_ADDONS
   };
 }
 
+export async function addonCover(config, id, digest, fetchImpl = globalThis.fetch) {
+  if (!ADDON_ID_PATTERN.test(id) || !COVER_DIGEST.test(digest)) return null;
+  const installed = listInstalledAddons(config).addons.find(item => item.id === id);
+  if (installed?.provenance?.coverSha256 === digest) {
+    const local = readPackageCover(resolve(addonsInstalledRoot(config), id), "cover.webp");
+    if (coverDigest(local) === digest) return local;
+  }
+  const catalog = await fetchCommunityAddons(fetchImpl);
+  const item = catalog.addons.find(item => item.id === id);
+  if (!item || item.provenance?.coverSha256 !== digest || item.lifecycle === "removed" || item.lifecycle === "blocked") return null;
+  return fetchApprovedCover(digest, fetchImpl);
+}
+
 export function listInstalledAddons(config) {
   const installedRoot = addonsInstalledRoot(config);
   const state = readAddonState(config);
@@ -450,6 +464,10 @@ async function prepareCommunityAddonRelease(config, requestedId, options, fetchI
     if (installedManifest.id !== remoteManifest.id) throw new Error("Installed addon package id does not match the community manifest.");
     if (installedManifest.version !== remoteManifest.version) throw new Error("Installed addon package version does not match the community manifest.");
     if (JSON.stringify(installedManifest.permissions) !== JSON.stringify(remoteManifest.permissions)) throw new Error("Installed addon package permissions do not match the community manifest.");
+    const cover = readPackageCover(stagingRoot, installedManifest.cover);
+    if ((cover ? coverDigest(cover) : undefined) !== remoteManifest.coverSha256) {
+      throw new Error("Packaged cover does not match the reviewed image.");
+    }
     const entryPath = safeAddonRelativePath(installedManifest.entry.path, "entry.path");
     if (!existsSync(resolve(stagingRoot, entryPath))) throw new Error("Installed addon package entry path was not found.");
     return { index, summary, remoteManifest, installedManifest, stagingRoot, actualSha };
@@ -633,6 +651,7 @@ export function normalizeCommunityAddonManifest(manifest) {
     sourceUrl: httpsUrl(manifest.sourceUrl, "sourceUrl"),
     downloadUrl: httpsUrl(manifest.downloadUrl, "downloadUrl"),
     sha256: sha256Field(manifest.sha256),
+    ...(manifest.coverSha256 !== undefined ? { coverSha256: sha256Field(manifest.coverSha256) } : {}),
     permissions
   };
 }
@@ -644,6 +663,7 @@ export function normalizeAddonManifest(manifest) {
   if (!ADDON_ID_PATTERN.test(id)) throw new Error("Addon manifest id is invalid.");
   const type = stringField(manifest.type, "type");
   if (type !== "ui") throw new Error("Only ui addons are supported right now.");
+  if (manifest.cover !== undefined && manifest.cover !== "cover.webp") throw new Error("Addon cover must be cover.webp at the ZIP root.");
   const entry = manifest.entry && typeof manifest.entry === "object" && !Array.isArray(manifest.entry) ? manifest.entry : {};
   const permissions = normalizeAddonPermissions(manifest.permissions || []);
   return {
@@ -654,6 +674,7 @@ export function normalizeAddonManifest(manifest) {
     author: stringField(manifest.author, "author", { optional: true }),
     version: stringField(manifest.version, "version"),
     type,
+    ...(manifest.cover ? { cover: manifest.cover } : {}),
     entry: {
       navigation: stringField(entry.navigation, "entry.navigation", { optional: true }),
       path: safeAddonRelativePath(entry.path, "entry.path")
@@ -702,6 +723,7 @@ function communityAddonProvenance(indexUrl, summary, manifest, { sha256 = manife
       manifestUrl: summary.manifestUrl,
       sourceUrl: manifest.sourceUrl,
       downloadUrl: manifest.downloadUrl,
+      coverSha256: manifest.coverSha256,
       version: manifest.version,
       sha256,
       installedAt
@@ -719,6 +741,7 @@ export function normalizeAddonProvenance(state = {}) {
     sourceUrl: value.sourceUrl ? httpsUrl(value.sourceUrl, "provenance.sourceUrl") : "",
     downloadUrl: value.downloadUrl ? httpsUrl(value.downloadUrl, "provenance.downloadUrl") : "",
     version: value.version ? stringField(value.version, "provenance.version") : "",
+    coverSha256: value.coverSha256 ? sha256Field(value.coverSha256) : "",
     sha256: value.sha256 ? sha256Field(value.sha256) : "",
     installedAt: value.installedAt ? stringField(value.installedAt, "provenance.installedAt") : ""
   };

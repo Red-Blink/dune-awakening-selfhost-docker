@@ -25,6 +25,7 @@ function renderHome(status: string) {
     restartGate={vi.fn()}
     onNavigate={onNavigate}
   />);
+  fireEvent.click(screen.getByRole("button", { name: "Open Readiness" }));
   return onNavigate;
 }
 

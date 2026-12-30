@@ -67,44 +67,58 @@ try {
   async function checkBackdrop(lang, width) {
     await page.setViewportSize({ width, height: 1000 });
     const bounds = await page.evaluate(() => {
-      const background = document.querySelector('.home-backdrop').getBoundingClientRect();
-      const main = document.querySelector('.home-main').getBoundingClientRect();
+      const background = document.querySelector('.sp-sky, .home-backdrop').getBoundingClientRect();
+      const main = document.querySelector('main').getBoundingClientRect();
       return { left: background.left, right: background.right, mainLeft: main.left, mainRight: main.right };
     });
     assert.ok(bounds.left <= bounds.mainLeft + 1 && bounds.right >= bounds.mainRight - 1, `${lang} at ${width}px: background does not cover main content: ${JSON.stringify(bounds)}`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: horizontal overflow at ${width}px`);
     if (!firstRun) {
-      const shortcut = page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible');
-      assert.ok(await shortcut.isVisible(), `${lang}: language icon hidden at ${width}px`);
+      const shortcut = languageButton;
+      // It moves between the rail and the top bar after a resize, so give it a moment.
+      await shortcut.waitFor({ timeout: 5000 }).catch(() => assert.fail(`${lang}: language icon hidden at ${width}px`));
       assert.equal(await shortcut.innerText(), '', 'Language shortcut should be icon-only');
-      const icon = await shortcut.boundingBox();
-      const discord = await page.locator('.topbar-links .discord').boundingBox();
+      // A reading taken while it moves finds nothing, so read again.
+      let icon = await shortcut.boundingBox();
+      for (let tries = 0; !icon && tries < 20; tries++) {
+        await page.waitForTimeout(50);
+        icon = await shortcut.boundingBox();
+      }
+      assert.ok(icon, `${lang}: language icon missing at ${width}px`);
       assert.ok(icon.width >= 44 && icon.height >= 44, 'Language icon needs a usable touch target');
-      assert.ok(icon.x + icon.width <= discord.x + 1 && Math.abs(icon.y + icon.height / 2 - discord.y - discord.height / 2) < 2, `${lang}: language icon must remain immediately left of Discord at ${width}px`);
+      assert.ok(icon.x >= 0 && icon.x + icon.width <= width + 1, 'Language shortcut fits the viewport');
+      await shortcut.click({ trial: true });
+      const links = page.locator('.sp-community-links a');
+      assert.equal(await links.count(), 2, 'Discord and Support are available in all languages');
+      for (const link of await links.all()) {
+        await link.click({ trial: true });
+        assert.ok(await link.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'Community link text fits');
+      }
     }
   }
   await page.goto('http://console.test/');
-  await page.locator('.home-backdrop').waitFor({ state: 'attached' });
-  // Header access replaces sidebar navigation and remains available on the
-  // Language page itself, including with the mobile navigation collapsed.
+  await page.locator('.sp-sky').waitFor({ state: 'attached' });
+  // The shortcut moves from the rail to the top bar at the mobile breakpoint.
+  // Locate it by its decorative globe since its name can be translated.
+  const languageButton = page.locator('.sp-shell button:has(svg.lucide-globe)');
   for (const lang of ['EN', 'HE']) {
     await selectLanguage(lang);
     await page.setViewportSize({ width: 390, height: 1000 });
-    assert.equal(await page.locator('.sidebar-nav button').filter({ hasText: /^Language$/ }).count(), 0);
-    await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').click();
+    assert.equal(await page.locator('.sp-rail-nav button').filter({ hasText: /^Language$/ }).count(), 0);
+    await languageButton.click();
     await page.locator('.language-panel').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang}: Language page overflows on mobile`);
-    assert.equal(await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').getAttribute('aria-expanded'), 'true');
+    assert.equal(await languageButton.getAttribute('aria-expanded'), 'true');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('dune-console:active-tab')), 'Home');
     await page.locator('.language-picker-heading > button').click();
-    await page.locator('.home-backdrop').waitFor({ state: 'attached' });
-    assert.equal(await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').getAttribute('aria-expanded'), 'false');
+    await page.locator('.language-panel').waitFor({ state: 'hidden' });
+    assert.equal(await languageButton.getAttribute('aria-expanded'), 'false');
   }
   for (const lang of ['EN', 'DE', 'ES', 'AR', 'HE', 'FA', 'UR']) {
     await selectLanguage(lang);
     for (const width of [320, 390, 768, 1440, 1920]) await checkBackdrop(lang, width);
     if (lang !== 'EN') {
-      for (const source of ['Battlegroup Services', 'Game Servers', 'Readiness & Health']) {
+      for (const source of ['Players Online', 'CPU Load', 'Version']) {
         const key = Object.keys(seed.translations[lang]).find(key => key.toLowerCase() === source.toLowerCase());
         assert.ok(key, `${lang}: missing ${source}`);
         await page.getByText(seed.translations[lang][key], { exact: true }).first().waitFor();
@@ -113,7 +127,7 @@ try {
   }
   await selectLanguage('EN');
   await page.setViewportSize({width:390,height:1000});
-  await page.locator('.topbar-links .language-shortcut:not(.skin-studio-shortcut):visible').click();
+  await languageButton.click();
   if(process.env.TRANSLATION_SCREENSHOTS)await page.screenshot({path:resolve(process.env.TRANSLATION_SCREENSHOTS,'console-language-picker.png')});
   await page.getByRole('button',{name:'Suggest a Translation Fix'}).click();
   await page.getByLabel('Language',{exact:true}).selectOption('DE');
@@ -136,7 +150,7 @@ try {
   }
   assert.equal(translationUploads, 0);
   assert.deepEqual(errors, []);
-  console.log('PASS: header language icon stays left of Discord and opens the existing picker in LTR/RTL/mobile; translated Home labels and background coverage pass at five widths; setup supports both directions; zero text uploads or browser errors.');
+  console.log('PASS: language picker and community links in LTR/RTL/mobile, translated Home and background at five widths, setup in both directions, zero uploads or browser errors.');
 } finally {
   await browser.close();
 }

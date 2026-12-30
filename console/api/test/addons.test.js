@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assertInstalledAddonPermission, compareAddonVersions, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, normalizeAddonManifest, normalizeAddonPermissions, normalizeAddonProvenance, normalizeCommunityAddonManifest, normalizeCommunityAddonsIndex, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon, validateZipEntries } from "../src/addons.js";
+import { addonCover, assertInstalledAddonPermission, compareAddonVersions, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, normalizeAddonManifest, normalizeAddonPermissions, normalizeAddonProvenance, normalizeCommunityAddonManifest, normalizeCommunityAddonsIndex, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon, validateZipEntries } from "../src/addons.js";
 
 test("blocks install and update of EDA after Market Bot becomes core", async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), "dune-retired-addon-"));
@@ -797,4 +797,46 @@ test("marks locally installed addons missing from community index as removed", (
   } finally {
     rmSync(repoRoot, { recursive: true, force: true });
   }
+});
+
+test("only reviewed cover bytes are served and installed, even if the author changes the file", async t => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "addon-cover-"));
+  t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
+  const config = { repoRoot };
+  const cover = readFileSync(new URL("../../web/src/features/addons/covers/leadership.webp", import.meta.url));
+  const digest = createHash("sha256").update(cover).digest("hex");
+  const other = readFileSync(new URL("../../web/src/features/addons/covers/status.webp", import.meta.url));
+  const id = "demo-addon", version = "1.2.3";
+  const release = addonReleaseFetch(Buffer.from("test release"), id, version, []);
+  let served = other;
+  const fetchImpl = async (url, options) => {
+    if (String(url).endsWith(".webp")) {
+      assert.equal(url, "https://raw.githubusercontent.com/Red-Blink/dune-docker-addons/main/covers/" + digest + ".webp");
+      assert.equal(options.redirect, "error");
+      return new Response(served);
+    }
+    const response = await release(url);
+    if (String(url).endsWith("demo-addon.json")) {
+      return Response.json({ ...await response.json(), coverSha256: digest });
+    }
+    return response;
+  };
+  const runner = addonArchiveRunner(id, version, []);
+  const unpack = async (command, args) => {
+    const result = await runner(command, args);
+    if (args[0] === "-Z1") return { stdout: result.stdout + "cover.webp\n" };
+    writeFileSync(join(args.at(-1), "addon.json"), JSON.stringify({ ...addonManifestFixture(id, version, []), cover: "cover.webp" }));
+    writeFileSync(join(args.at(-1), "cover.webp"), served);
+    return result;
+  };
+  const catalog = await fetchCommunityAddons(fetchImpl);
+  assert.equal(catalog.addons[0].provenance.coverSha256, digest);
+  assert.equal(await addonCover(config, id, "0".repeat(64), fetchImpl), null);
+  await assert.rejects(addonCover(config, id, digest, fetchImpl), /reviewed image/);
+  await assert.rejects(installCommunityAddon(config, id, {}, fetchImpl, unpack), /reviewed image/);
+  assert.deepEqual(listInstalledAddons(config).addons, []);
+  served = cover;
+  assert.deepEqual(await addonCover(config, id, digest, fetchImpl), cover);
+  await installCommunityAddon(config, id, {}, fetchImpl, unpack);
+  assert.deepEqual(await addonCover(config, id, digest, () => { throw new Error("offline"); }), cover);
 });

@@ -35,8 +35,11 @@ export type PlayerListSettings = {
 
 const PLAYERS_ALL_PAGE_SIZE = 200;
 
+// Null means unknown on this server; Solari is text because it can exceed a safe number.
+export type PlayerRosterDetails = { level: number | null; guild: string; solari: string | null };
+
 export const playersApi = {
-  list: (params: { q?: string; page?: number; pageSize?: number; status?: "all" | "online" | "offline" | "banned"; sortColumn?: string; sortDirection?: "asc" | "desc"; recentOnly?: boolean } = {}, options: { signal?: AbortSignal } = {}) => {
+  list: (params: { q?: string; page?: number; pageSize?: number; status?: "all" | "online" | "offline" | "banned"; sortColumn?: string; sortDirection?: "asc" | "desc"; recentOnly?: boolean; /** Only these characters, at most 200. */ actorIds?: string[] } = {}, options: { signal?: AbortSignal } = {}) => {
     const search = new URLSearchParams();
     if (params.q) search.set("q", params.q);
     if (params.page !== undefined) search.set("page", String(params.page));
@@ -45,6 +48,7 @@ export const playersApi = {
     if (params.sortColumn) search.set("sortColumn", params.sortColumn);
     if (params.sortDirection) search.set("sortDirection", params.sortDirection);
     if (params.recentOnly) search.set("recentOnly", "1");
+    if (params.actorIds) search.set("actorIds", params.actorIds.join(","));
     const qs = search.toString();
     return api<PlayersListResult>(`/api/players${qs ? `?${qs}` : ""}`, { cache: "no-store", ...options });
   },
@@ -64,6 +68,8 @@ export const playersApi = {
     }
     return { rows, totalCount };
   },
+  // Level, guild and Solari of the listed players, by actor id (at most 200).
+  rosterDetails: (actorIds: string[]) => api<{ players: Record<string, PlayerRosterDetails> }>(`/api/players/roster-details?ids=${actorIds.map(encodeURIComponent).join(",")}`, { cache: "no-store" }),
   online: () => playersApi.listAll({ status: "online" }),
   onlineCount: async () => {
     const result = await api<PlayersListResult>("/api/players/online?page=0&pageSize=1", { cache: "no-store" });

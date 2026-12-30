@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 vi.mock("../../api/admin", () => ({ adminApi: { itemCatalog: vi.fn() } }));
@@ -66,7 +67,7 @@ describe("row pictures in the Research table and the Crafting list", () => {
       tabEntries: [], capabilities: { researchItems: true }
     });
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Research" }));
+    openSection("Research");
     await screen.findByText("House Karpov 38");
     const withItem = imageOfRow("House Karpov 38");
     expect(withItem.getAttribute("src")).toBe("/images/items/HarkAr5.png");
@@ -89,7 +90,7 @@ describe("row pictures in the Research table and the Crafting list", () => {
       capabilities: {}
     } as unknown as Awaited<ReturnType<typeof playersApi.craftingRecipes>>);
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Crafting" }));
+    openSection("Crafting");
     await screen.findByText("Healkit");
     const withItem = imageOfRow("Healkit");
     expect(withItem.getAttribute("src")).toBe("/images/items/HealthPackSchematic.png");

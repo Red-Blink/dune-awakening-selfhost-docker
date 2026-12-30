@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 import { playersApi } from "../../api/players";
 
@@ -13,6 +14,7 @@ function renderAdmin(onlineStatus: string) {
     dbPlayerId="1" actionPlayerId="synthetic" playerName="Test Player" onError={vi.fn()} onRefresh={vi.fn()}
     onClose={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} waitForTask={vi.fn().mockResolvedValue({ status: "succeeded" })}
     formatMutationResult={() => ""} restartGate={vi.fn()} />);
+  openSection("Quick Rewards");
 }
 
 function giveIceControls() {

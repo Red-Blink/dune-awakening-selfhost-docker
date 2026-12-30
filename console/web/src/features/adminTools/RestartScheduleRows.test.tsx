@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { serverApi, type RestartQueueResponse, type RestartQueueSettings } from "../../api/server";
 import { AdminToolsPanel } from "./AdminToolsPanel";
@@ -27,46 +27,63 @@ beforeEach(() => {
   vi.mocked(serverApi.restartQueue).mockResolvedValue(queue());
 });
 
-const openScheduleTab = () => {
-  render(<AdminToolsPanel onError={vi.fn()} confirmAction={vi.fn(async () => true)} />);
-  fireEvent.click(screen.getByRole("tab", { name: "Restart Schedule" }));
-};
-const row = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}`) }).closest(".live-announcement") as HTMLElement;
+const openScheduleTab = () => render(<AdminToolsPanel onError={vi.fn()} confirmAction={vi.fn(async () => true)} />);
+const row = (title: string) => screen.getByRole("button", { name: `${title} Settings` });
+const says = (title: string, text: string) => waitFor(() => expect(within(row(title)).getAllByText(text).length).toBeGreaterThan(0));
 
-test("restart features are closed rows that open one at a time", async () => {
+test("every restart feature is a row with its switch and opens its settings", async () => {
   openScheduleTab();
-  await screen.findByText("Daily at 05:00 · 15 min notice");
-  for (const title of ["Daily Restart", "Restart Queue", "Restart On Public IP Change", "Host Shutdown Protection"]) {
-    expect(within(row(title)).getByRole("button", { name: "Edit" })).toHaveAttribute("aria-expanded", "false");
-  }
-  expect(screen.queryByLabelText("Daily Restart Time")).toBeNull();
+  await says("Daily Restart", "At 05:00");
+  await says("Restart Countdown", "15 min");
+  expect(screen.getByRole("switch", { name: "Daily Restart" })).toBeChecked();
+  expect(screen.queryByLabelText(/^Restart Time/)).toBeNull();
+  fireEvent.click(row("Daily Restart"));
+  expect(screen.getByLabelText(/^Restart Time/)).toHaveValue("05:00");
+});
 
-  fireEvent.click(within(row("Daily Restart")).getByRole("button", { name: "Edit" }));
-  expect(screen.getByLabelText("Daily Restart Time")).toBeInTheDocument();
-
-  fireEvent.click(within(row("Restart Queue")).getByRole("button", { name: "Edit" }));
-  expect(screen.queryByLabelText("Daily Restart Time")).toBeNull();
-  expect(screen.getByLabelText("Default Countdown (Min)")).toBeInTheDocument();
+test("switching a row does not open it, and saves the schedule with its stored values", async () => {
+  vi.mocked(serverApi.saveRestartSchedule).mockResolvedValue({ task: { id: "t", status: "succeeded", logLines: [] } } as never);
+  openScheduleTab();
+  await says("Daily Restart", "At 05:00");
+  fireEvent.click(screen.getByRole("switch", { name: "Daily Restart" }));
+  await waitFor(() => expect(serverApi.saveRestartSchedule).toHaveBeenCalledWith({ enabled: false, time: "05:00", notifyMinutes: 15 }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("an edited but unsaved schedule is flagged on its row", async () => {
   openScheduleTab();
-  // The default time and notice can render before the enabled state loads.
-  expect(await within(row("Daily Restart")).findByText("Enabled")).toBeInTheDocument();
-
-  fireEvent.click(within(row("Daily Restart")).getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByLabelText("In-Game Notice Before (Min)"), { target: { value: "30" } });
-  expect(within(row("Daily Restart")).getByText("Unsaved")).toBeInTheDocument();
-  expect(within(row("Daily Restart")).getByText("Daily at 05:00 · 15 min notice")).toBeInTheDocument();
+  await says("Daily Restart", "At 05:00");
+  fireEvent.click(row("Daily Restart"));
+  fireEvent.change(screen.getByLabelText("In-Game Notice in Minutes"), { target: { value: "30" } });
+  await says("Daily Restart", "Unsaved");
 });
 
-test("a row whose status check failed starts open", async () => {
+test("a failed status check is shown on the row and explained inside", async () => {
   vi.mocked(serverApi.ipChangeRestart).mockResolvedValue({ ok: false, exitCode: 1, stdout: "", stderr: "timer unit missing" } as never);
   openScheduleTab();
-  expect(await screen.findByText("timer unit missing")).toBeInTheDocument();
-  expect(within(row("Restart On Public IP Change")).getByText("Failed")).toBeInTheDocument();
-  expect(screen.getByLabelText("Check Every (Min)")).toBeInTheDocument();
-  expect(screen.queryByLabelText("Daily Restart Time")).toBeNull();
+  await says("Public IP Monitor", "Check Failed");
+  fireEvent.click(row("Public IP Monitor"));
+  expect(within(screen.getByRole("dialog")).getByRole("alert")).toHaveTextContent("timer unit missing");
+});
+
+test("restart messages are edited in steps and saved without the countdown settings", async () => {
+  const messages = { battlegroup: { title: "Restart", body: "In {minutes}." }, map: { title: "Map", body: "{mapLabel} in {minutes}." } };
+  const settings = { ...queueSettings, messages };
+  vi.mocked(serverApi.restartQueue).mockResolvedValue({ ...queue(), settings, defaults: settings } as never);
+  vi.mocked(serverApi.saveRestartQueue).mockResolvedValue({ settings, defaults: settings, state: { entries: [] } } as never);
+  openScheduleTab();
+  await says("Restart Countdown", "15 min");
+  fireEvent.click(screen.getByRole("button", { name: "Restart Messages" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Map Restart/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: " " } });
+  expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Soon" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByText("Hagga Basin in 15 minutes.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save Messages" }));
+  expect(await screen.findByText("Messages Saved")).toBeInTheDocument();
+  expect(serverApi.saveRestartQueue).toHaveBeenCalledExactlyOnceWith({ messages: { ...messages, map: { title: "Soon", body: "{mapLabel} in {minutes}." } }, broadcastDurationSec: 10 });
 });
 
 test("an active queued restart stays visible with every row closed", async () => {
@@ -74,6 +91,20 @@ test("an active queued restart stays visible with every row closed", async () =>
   openScheduleTab();
   expect(await screen.findByText("Map Restart · Hagga Basin")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cancel Restart" })).toBeInTheDocument();
-  expect(within(row("Restart Queue")).getByText("Queued")).toBeInTheDocument();
-  expect(within(row("Restart Queue")).getByRole("button", { name: "Edit" })).toHaveAttribute("aria-expanded", "false");
+  await says("Restart Countdown", "Counting down");
+});
+
+test("a queued restart is only cancelled or started after a second confirmation", async () => {
+  const entry = { id: "q1", status: "counting", target: "map", mapLabel: "Hagga Basin", requestedBy: "admin", startedAt: "", restartAt: Date.now() + 600000, countdownMinutes: 10, remainingSeconds: 600, sentCheckpoints: [] } as const;
+  vi.mocked(serverApi.restartQueue).mockResolvedValue(queue([{ ...entry, sentCheckpoints: [] }]));
+  openScheduleTab();
+  fireEvent.click(await screen.findByRole("button", { name: "Restart Now" }));
+  expect(serverApi.restartQueueRestartNow).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Click Again to Confirm" }));
+  expect(serverApi.restartQueueRestartNow).toHaveBeenCalledExactlyOnceWith({ id: "q1" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel Restart" }));
+  expect(serverApi.cancelRestartQueue).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Click Again to Confirm" }));
+  expect(serverApi.cancelRestartQueue).toHaveBeenCalledExactlyOnceWith({ id: "q1" });
 });

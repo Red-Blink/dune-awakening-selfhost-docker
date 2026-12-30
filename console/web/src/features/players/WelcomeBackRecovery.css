@@ -3,7 +3,7 @@
   display: grid;
   gap: 8px;
   overflow-wrap: anywhere;
-  font-size: .9rem;
+  font-size: var(--sp-fs-m);
 }
 .welcomeBackRepair .welcomeBackContent label {
   display: flex;
@@ -17,9 +17,4 @@
 .welcomeBackRepair .welcomeBackContent li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 8px; }
 .welcomeBackRepair .welcomeBackContent li span:last-child { flex-shrink: 0; }
 .welcomeBackRepair .welcomeBackContent [role="alert"] { color: var(--danger, #f29483); }
-.welcomeBackRepair .playerAdmin_repairLabel + .welcomeBackContent { grid-column: 2 / -1; }
-@media (max-width: 1200px) {
-  .playerAdmin_repairRow.welcomeBackRepair { grid-template-columns: minmax(0, 1fr); }
-  .welcomeBackRepair .playerAdmin_repairLabel + .welcomeBackContent { grid-column: auto; }
-  .welcomeBackRepair button { justify-self: start; }
-}
+.welcomeBackRepair .welcomeBackContent { padding-bottom: 12px; }

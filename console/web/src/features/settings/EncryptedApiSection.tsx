@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { encryptedApiApi, type EncryptedApiStatus } from "../../api/encryptedApi";
-import { StatusPill } from "../../components/common/DisplayPrimitives";
+import { SettingSwitch } from "../../components/common/SettingSwitch";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { copyText } from "../../lib/clipboard";
 
@@ -95,64 +95,35 @@ export function EncryptedApiSection() {
   }
 
   if (status === null) return statusError
-    ? <p className="attention-text" role="alert">Could not load API status: {statusError} Retrying automatically.</p>
-    : <p className="muted">Loading Encrypted API Access...</p>;
+    ? <p className="sp-note bad" role="alert">Could not load API status: {statusError} Retrying automatically.</p>
+    : <p className="muted loading-dots" role="status">Loading Encrypted API Access</p>;
 
   const address = `https://${window.location.hostname}:${status.port}`;
   const enabled = busy ? changingTo : status.enabled;
   const label = busy ? changingTo ? "Starting" : "Stopping" : statusLabel(status);
   const needsAttention = enabled && !busy && (!status.running || status.health === "unhealthy");
 
-  return <div className="encrypted-api-section">
-    <div className="encrypted-api-intro">
-      <p className="muted encrypted-api-description">
-        Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.
-      </p>
-
-      <div className="encrypted-api-controls">
-        {status.available ? <label className={`switch-checkbox encrypted-api-switch ${enabled ? "enabled" : "disabled"} ${busy || label === "Starting" ? "is-pending" : needsAttention ? "needs-attention" : ""}`}
-          title={busy && changingTo ? "The first start can take a minute." : undefined}>
-          <input type="checkbox" aria-label="Enable Encrypted API Access" disabled={busy} checked={enabled}
-            onChange={(event) => { void toggle(event.target.checked); }} />
-          <span className="switch-label">HTTPS Access</span>
-          <strong className="switch-state" role="status" aria-label="Encrypted API Status">{label}</strong>
-        </label> : <StatusPill value={label} />}
-      </div>
+  const shown = status.available && Boolean(enabled);
+  return <div>
+    <div className="sp-setting sp-set-api">
+      <div><h2 id="encrypted-api-title">Encrypted API Access</h2><small>Lets external tools read the Console API over HTTPS with a key. Your own sign-in address stays the same.</small></div>
+      <span className={`sp-badge ${needsAttention ? "bad" : label === "Running" ? "ok" : busy || label === "Starting" ? "warn" : ""}`} role="status" aria-label="Encrypted API Status" title={busy && changingTo ? "The first start can take a minute." : undefined}>{(busy || label === "Starting") && <span className="sp-spinner" aria-hidden="true" />}<span>{label}</span></span>
+      {status.available && <SettingSwitch labelledBy="encrypted-api-title" disabled={busy} onLabel="" offLabel="" checked={Boolean(enabled)} onChange={(next) => { void toggle(next); }} />}
     </div>
-    {statusError && <p className="attention-text" role="alert">Could not refresh API status: {statusError} Retrying automatically.</p>}
-
-    {!status.available && <p className="attention-text">
-      This installation does not include the encrypted API access. Update Dune Docker to get it.
-    </p>}
-
+    {statusError && <p className="sp-note bad" role="alert">Could not refresh API status: {statusError} Retrying automatically.</p>}
+    {!status.available && <p className="sp-note">This installation does not include the encrypted API access. Update Dune Docker to get it.</p>}
     {result && <div role="alert">
       <InlineActionResult result={result} resultKey="toggle" />
       <InlineActionResult result={result} resultKey="copy" />
     </div>}
-
-    {status.available && <div className="encrypted-api-details">
-      <div className="encrypted-api-field">
-        <div className="encrypted-api-field-heading">
-          <span className="encrypted-api-field-label">HTTPS API Address</span>
-          <button type="button" aria-label="Copy API address" onClick={() => { void copyValue("address", address); }}>
-            <Copy size={16} aria-hidden="true" />{copied === "address" ? "Copied" : "Copy"}
-          </button>
-        </div>
-        <code className="encrypted-api-value">{address}</code>
-        <p className="muted">{status.enabled ? `For connections from another computer, allow TCP ${status.port} in the server firewall.` : "Enable HTTPS API access to use this address."}</p>
+    <div className={`sp-set-fold ${shown ? "open" : ""}`}><div>{shown && <>
+      <div className="sp-cols" style={{ "--sp-a": "1fr" } as React.CSSProperties}>
+        <div className="sp-inset sp-set-copy"><div><span>API Address</span><code>{address}</code></div>
+          <button type="button" className="sp-btn sm" aria-label="Copy API address" onClick={() => { void copyValue("address", address); }}><Copy size={16} aria-hidden="true" />{copied === "address" ? "Copied" : "Copy"}</button></div>
+        <div className="sp-inset sp-set-copy"><div><span>Key Fingerprint</span>{status.fingerprint ? <code title={status.fingerprint}>{status.fingerprint}</code> : <small>Created when access is first enabled.</small>}</div>
+          {status.fingerprint && <button type="button" className="sp-btn sm" aria-label="Copy key fingerprint" onClick={() => { void copyValue("fingerprint", status.fingerprint); }}><Copy size={16} aria-hidden="true" />{copied === "fingerprint" ? "Copied" : "Copy"}</button>}</div>
       </div>
-      <div className="encrypted-api-field">
-        <div className="encrypted-api-field-heading">
-          <span className="encrypted-api-field-label">Key Fingerprint</span>
-          {status.fingerprint && <button type="button" aria-label="Copy key fingerprint" onClick={() => { void copyValue("fingerprint", status.fingerprint); }}>
-              <Copy size={16} aria-hidden="true" />{copied === "fingerprint" ? "Copied" : "Copy"}
-          </button>}
-        </div>
-        {status.fingerprint ? <>
-          <code className="encrypted-api-value">{status.fingerprint}</code>
-          <p className="muted">Compare this fingerprint with the one shown by your tool before trusting the connection.</p>
-        </> : <p className="muted">Created when HTTPS API access is first enabled.</p>}
-      </div>
-    </div>}
+      <p className="sp-set-hint">Allow TCP {status.port} in the firewall for other computers, and compare the fingerprint before you trust the connection.</p>
+    </>}</div></div>
   </div>;
 }

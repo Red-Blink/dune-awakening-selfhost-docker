@@ -157,6 +157,7 @@ Unavailable numeric and boolean values are `null`, and unavailable collections a
 | GET | `/api/updates/qa/build` | Latest QA pre-release build (`sha`, `ready`, `updateAvailable`, `commitsAheadOfRelease`). 403 unless the QA login is authorized | None |
 | POST | `/api/updates/qa/apply` | Install the latest QA build as a task. 409 if the build has not passed all checks or is already installed | None |
 | POST | `/api/updates/qa/reinstall-release` | Reinstall the public release (leave the QA channel) as a task. Needs an authorized QA login | None |
+| GET | `/api/updates/release-notes` | Changes of one public release from GitHub, cached for 15 minutes. Empty if they cannot be read | `version?` (release tag; without it, the latest release) |
 | GET | `/api/updates/stack-progress` | Progress of a running Console self-update; `consoleReplaced` is true once the Console process was replaced. 400 on a bad `runId` | `runId` (query, required UUID; 400 if missing or invalid), `startedAt?` (query, ISO timestamp of the task start) |
 | POST | `/api/updates/check-stack` | Check for stack updates | None |
 | POST | `/api/updates/apply-stack` | Apply stack updates | None |
@@ -240,9 +241,10 @@ them.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/players` | List players (paginated). Set `recentOnly=1` to keep online players and hide offline players beyond the configured inactivity threshold. `statusCounts` (`all`, `online`, `offline`, `banned`) is how many players each `status` lists with the same `q` and `recentOnly`; it is absent when the database cannot filter by status. | `q?`, `page?`, `pageSize?` (1-200, default 50), `status?` (`all`, `online`, `offline`, or `banned`), `sortColumn?`, `sortDirection?`, `recentOnly?` (`1`) |
+| GET | `/api/players` | List players (paginated). Set `recentOnly=1` to keep online players and hide offline players beyond the configured inactivity threshold. `statusCounts` (`all`, `online`, `offline`, `banned`) is how many players each `status` lists with the same `q` and `recentOnly`; it is absent when the database cannot filter by status. | `q?`, `page?`, `pageSize?` (1-200, default 50), `status?` (`all`, `online`, `offline`, or `banned`), `sortColumn?`, `sortDirection?`, `recentOnly?` (`1`), `actorIds?` (comma-separated, at most 200) |
 | GET | `/api/players/list-settings` | Read the Active Players visibility threshold (`null`/Never by default), whether the session may change it, and `pvpVisible`/`reason` | None |
 | POST | `/api/players/list-settings` | Change the inactivity threshold; `null` means Never | `inactiveWeeks` (whole number from 1 to 8, or `null`) |
+| GET | `/api/players/roster-details` | Level, guild and Solari of the listed characters, keyed by actor id; `null` means unknown | `ids` (comma-separated actor ids, at most 200) |
 | GET | `/api/players/online` | List currently online players | `page?`, `pageSize?` |
 | GET | `/api/players/search` | Search players by name/ID | `q?` (query param; omitted lists the first page of all players) |
 | GET | `/api/players/deleted-characters` | List deleted characters holding bases or vehicles, plus unattributed orphaned assets. See [deleted-characters.md](deleted-characters.md) | None |
@@ -608,6 +610,19 @@ Both routes take the same optional filters: `dungeonId` (exact asset id, e.g. `D
 | DELETE | `/api/guilds/{guildId}/members/{playerId}` | Remove a member. Refused for the guild leader | `guildId`, `playerId` |
 | POST | `/api/guilds/{guildId}/members/{playerId}/promote` | Promote one rank: Member to Officer, Officer to Leader (the current Leader is demoted). A Leader answers `alreadyLeader: true`. Online players may need to relog | `guildId`, `playerId` |
 | POST | `/api/guilds/{guildId}/members/{playerId}/demote` | Demote an Officer to Member. Refused for the Leader and for a plain Member | `guildId`, `playerId` |
+| GET | `/api/guilds/directory` | Caller-specific `permissions` (`edit`, `membership`, `rank`, `disband`) and the Guilds page directory including `guilds`, `players` (every character with guild, rank, presence, level, faction and Landsraad contribution this term), open `invites` and `memberLimit` (null when the settings cannot be read). Without `players:read` only guild members with name, faction and rank are listed | - |
+| GET | `/api/guilds/overview` | Per guild: bases, stored item types and members online per day; plus the latest recorded guild changes | - |
+| GET | `/api/guilds/{guildId}/bases` | Bases owned by members, same row shape as `/api/bases`. Requires `bases:read` | `guildId` |
+| GET | `/api/guilds/{guildId}/vehicles` | Vehicles owned by members, at most 200, same row shape as `/api/vehicles`. Requires `vehicles:read` | `guildId` |
+| GET | `/api/guilds/{guildId}/storage` | Items in containers on bases owned by members, at most 5,000 rows (`truncated`). Requires `storage:read` | `guildId` |
+| GET | `/api/guilds/{guildId}/landsraad` | The guild's contributions per house in the current term | `guildId` |
+| GET | `/api/guilds/{guildId}/changes` | Recent successful guild changes made from the console, newest first, read from the end of the audit log | `guildId` |
+| POST | `/api/guilds/{guildId}/edit` | Change name and/or description through the game's own functions. Requires `guilds:edit`. Quotation marks, backslashes and line breaks are refused because the game embeds both values unescaped in its notifications | `name?` (max 64), `description?` (max 500) |
+| POST | `/api/guilds/{guildId}/members/add` | Add several players, all or nothing | `playerIds` (character controller ids), `roleId` (1 or 50) |
+| POST | `/api/guilds/{guildId}/members/remove` | Remove several members, all or nothing. Refused for the leader | `playerIds` |
+| POST | `/api/guilds/{guildId}/members/rank` | Set a rank directly. `100` needs exactly one player and makes the current leader an Officer | `playerIds`, `roleId` (1, 50 or 100) |
+| POST | `/api/guilds/{guildId}/invites/{inviteId}/accept` | Accept an open invite for the player, who joins as Member | `guildId`, `inviteId` |
+| DELETE | `/api/guilds/{guildId}/invites/{inviteId}` | Withdraw an open invite | `guildId`, `inviteId` |
 | DELETE | `/api/guilds/{guildId}` | Disband a guild; its member rows go with it | `guildId`, `confirmation: "DISBAND GUILD"` |
 
 ---
@@ -622,6 +637,7 @@ Both routes take the same optional filters: `dungeonId` (exact asset id, e.g. `D
 | GET | `/api/bases/{baseId}/export` | Export base as blueprint | `baseId` |
 | GET | `/api/bases/{baseId}/export-backup` | Export a live (not picked-up) base as a base backup file, importable with `POST /api/base-backups/import` (`bases:export-backup`; rate limited, audited). Read-only; 409 `no_owner` for an ownerless base, 409 `picked_up` for a picked-up one. See [base-backups.md](base-backups.md#downloading-a-live-base-as-a-base-backup) | `baseId`; 400 bad id, 404 unknown base or no totem, 501 unsupported, 503 timeout |
 | POST | `/api/bases/{baseId}/refill-generators` | Refill all base generators and windtrap filters (queued instead if the map isn't safely writable right now). Windtrap filters keep their current tier, capped at 5. Returns "No generators, wind turbines or windtraps were found at this base" if none exist | `baseId` |
+| GET | `/api/bases/supplies` | Fill level of every base, shortest reserve first: `bases[]` (`baseId`, `name`, `ownerName`, `power` and `water` in percent, `hours` of queued fuel; `null` when unknown). Cached for a minute; `fresh=1` reads again | None |
 | GET | `/api/bases/pending-refills` | List queued generator refills, grouped by restart target | None |
 | DELETE | `/api/bases/{baseId}/queued-refill` | Cancel a base's queued generator refill | `baseId` |
 | GET | `/api/bases/auto-refill` | Get per-base auto-refill enrollment state | None |
@@ -772,7 +788,7 @@ tab can offer a retry only where retrying could actually help.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/vehicles` | List all player vehicles (paginated), each with owner, shared-with roster, lowest-component condition %, fuel %, map/partition, coordinates, and per-component durability. `status` narrows the list: `owned` (has an owner or is in `Travel`, not put away), `recovery` (Stored for Recovery), `backup` (Vehicle Backup), `unowned` (no owner, not put away or in `Travel`), or `all` (default) | `q?`, `page?`, `pageSize?`, `sortColumn?`, `sortDirection?`, `status?` |
+| GET | `/api/vehicles` | List all player vehicles (paginated), each with owner, shared-with roster, lowest-component condition %, fuel %, map/partition, coordinates, and per-component durability. `status` narrows the list: `owned` (has an owner or is in `Travel`, not put away), `recovery` (Stored for Recovery), `backup` (Vehicle Backup), `unowned` (no owner, not put away or in `Travel`), `low_fuel` (below 40 %, not put away), `worn` (below 70 %, not put away), `stored` (`recovery` and `backup` together), or `all` (default). `sortColumn=service` puts the worst of condition and fuel first. `serviceCounts` holds the size of `all`, `low_fuel`, `worn` and `stored` for the search; it is `null` with one of the other filters | `q?`, `page?`, `pageSize?`, `sortColumn?`, `sortDirection?`, `status?` |
 | GET | `/api/players/{playerId}/vehicles` | List the selected player's owned and shared vehicles using the same vehicle details. Accepts the same optional `?access=owner\|coowner` filter and 200-row cap | `playerId`, `access?` (`owner`\|`coowner`) |
 | GET | `/api/vehicles/{vehicleId}/permissions` | Get a vehicle's permission roster (Owner, Co-Owners, Associates) plus the detected system custodian | `vehicleId` |
 | PUT | `/api/vehicles/{vehicleId}/permissions` | Replace a vehicle's permission roster | `vehicleId`, `entries[]` (`playerId`, `rank`) |
@@ -872,6 +888,7 @@ read.
 |--------|-------|-------------|------------|
 | GET | `/api/exchange/items` | List active CHOAM exchange sell orders aggregated by item + grade (paginated): lowest price, total stock, listing count | `q?`, `page?`, `pageSize?`, `sortColumn?`, `sortDirection?`, `owner?`, `category?` |
 | GET | `/api/exchange/board` | Market Board rows: one per item with its grades, player and bot prices, and the choices for the filters (paginated) | `q?`, `templateId?`, `page?`, `pageSize?`, `sortColumn?` (`display_name`\|`lowest_price`\|`delta`\|`total_stock`\|`listing_count`), `sortDirection?`, `view?` (`all`\|`player`\|`bot`\|`below`), `category?`, `tier?` (`0` includes items without a tier), `quality?` |
+| GET | `/api/exchange/price-trends` | Recorded average sale prices per item over time, for the small trend lines of the Market Board | None |
 | GET | `/api/exchange/listings` | List the individual sell orders for one item, each with a resolved seller | `templateId`, `quality?`, `owner?` |
 | GET | `/api/exchange/stats` | Aggregate totals (total, bot, player listings; unique items) | None |
 | GET | `/api/exchange/transactions` | Paginated completed-order activity captured from this Console release forward, plus filtered event/unit/value totals | `q?`, `page?`, `pageSize?`, `hours?` (`0`\|`24`\|`168`\|`720`\|`2160`), `party?` (`all`\|`player`\|`bot`\|`npc`), `exchangeId?`, `templateId?`, `ownerId?`, `quality?`, `since?`, `until?` (ISO times within `hours`), `export?=1` (one bounded snapshot of up to 10,000 filtered rows; normal paging remains capped at 200 rows) |
@@ -1324,6 +1341,7 @@ Character transfer settings are persisted and applied through Director's live se
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/admin/landsraad` | Get Landsraad overview | None |
+| GET | `/api/admin/landsraad/board` | The newest term beside the overview: `startsAt` and `endsAt` as exact UTC times, `factions[]` (`taskId`, `faction`, `amount`), the six strongest `contributors[]` per house and `lastVote` (votes per decree, `null` without recorded votes) | None |
 | GET | `/api/admin/landsraad/terms` | Earlier Landsraad terms, newest first: `number`, `current`, `startTime`, `endTime`, `testTerm`, `reigningFaction`, `activeDecree`, `electedDecree`, `winningFaction`, `houseCount`, `housesCompleted`, `factions[]` (`name`, `progress`, `housesWon`) and `houses[]` (`name`, `completed`, `winningFaction`). Names and numbers only: no row ids, no player data. Read-only (`landsraad:read`) | `limit?` (1-50, default 12) |
 | GET | `/api/admin/landsraad/decrees` | The decree pool: `decrees[]` (`name`, `weight`, `disabled`, `inRotation`, `active`, `elected`), the names in the current `rotation[]` and the newest term's `term` number. Names and flags only. Read-only (`landsraad:read`) | None |
 | GET | `/api/admin/landsraad/milestone-preset` | Get milestone preset | None |

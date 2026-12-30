@@ -88,9 +88,25 @@ function loadResult(overrides: Partial<HomeLoadResult> = {}): HomeLoadResult {
   };
 }
 
+// The performance readings live in the CPU tile. The server details are already visible.
+function openDetails() {
+  const tile = screen.queryByRole("button", { name: "Open CPU Load" });
+  if (tile) fireEvent.click(tile);
+}
+
+const openReadiness = () => fireEvent.click(screen.getByRole("button", { name: "Open Readiness" }));
+function renderReadiness(props: Parameters<typeof renderHome>[0] = {}) {
+  const view = renderHome(props);
+  openReadiness();
+  return view;
+}
+function pressRefresh() {
+  fireEvent.click(screen.getByRole("button", { name: "Refresh Status" }));
+}
+
 function renderHome(props: Partial<Parameters<typeof HomePanel>[0]> = {}) {
   const onLoad = props.onLoad || vi.fn().mockResolvedValue(loadResult());
-  return {
+  const view = {
     onLoad,
     ...render(<HomePanel
       status={STATUS_TEXT}
@@ -108,6 +124,8 @@ function renderHome(props: Partial<Parameters<typeof HomePanel>[0]> = {}) {
       {...props}
     />)
   };
+  openDetails();
+  return view;
 }
 
 // Find the .status-card whose title cell holds this label.
@@ -151,10 +169,11 @@ function renderStateful(props: Partial<Parameters<typeof HomePanel>[0]> = {}) {
   }
 
   const view = render(<Harness />);
+  openDetails();
   return {
     ...view,
     leaveHome: () => setMounted(false),
-    enterHome: () => setMounted(true),
+    enterHome: () => { setMounted(true); openDetails(); },
     rerenderWithLoad: (fn: Parameters<typeof HomePanel>[0]["onLoad"]) => setLoad(fn)
   };
 }
@@ -386,22 +405,17 @@ describe("HomePanel performance block", () => {
 describe("HomePanel server identity", () => {
   it("leads with the overall verdict as the hero heading", async () => {
     const { container } = renderHome();
-    await waitFor(() => expect(container.querySelector(".home-hero-state")).toBeTruthy());
-    // With a space: the dot between label and reading is an empty element, so
-    // without one this reads "Battlegroup Status:Ready" to a screen reader.
-    expect(container.querySelector(".home-hero-state")?.textContent).toBe("Battlegroup Status: Ready");
-    expect(container.querySelector(".home-hero-state-value")?.textContent).toBe("Ready");
-    // The label is an h3 so it matches the "Readiness & Health" and
-    // "Performance" section headings by element rather than by restated CSS.
-    const label = container.querySelector(".home-hero-state-label");
-    expect(label?.tagName).toBe("H3");
-    expect(label?.textContent).toBe("Battlegroup Status:");
+    await waitFor(() => expect(document.querySelector(".sp-home-title")).toBeTruthy());
+    // One sentence made of the server's own name and its state, and the page's only h1.
+    expect(document.querySelector(".sp-home-title")?.textContent).toBe("Kovalt Is Ready");
+    expect(document.querySelector(".sp-home-title > span:last-child")?.textContent).toBe("Is Ready");
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
   });
 
   it("summarises the identity values on one line under the state", async () => {
     const { container } = renderHome();
-    await waitFor(() => expect(container.querySelector(".home-hero-identity")).toBeTruthy());
-    const line = container.querySelector(".home-hero-identity")?.textContent || "";
+    await waitFor(() => expect(document.querySelector(".home-hero-identity")).toBeTruthy());
+    const line = document.querySelector(".home-hero-identity")?.textContent || "";
     expect(line).toContain("Kovalt");
     expect(line).toContain("EU");
     expect(line).toContain("Public");
@@ -414,8 +428,8 @@ describe("HomePanel server identity", () => {
   it("marks an unreadable player count instead of printing it as fact", async () => {
     const status = "Title: Kovalt\nPopulation: 14 / ?";
     const { container } = renderHome({ status, onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: status })) });
-    await waitFor(() => expect(container.querySelector(".home-hero-identity")).toBeTruthy());
-    const warn = container.querySelector(".home-population-warn");
+    await waitFor(() => expect(document.querySelector(".home-hero-identity")).toBeTruthy());
+    const warn = document.querySelector(".home-population-warn");
     expect(warn).not.toBeNull();
     expect(warn?.textContent).toContain("?");
   });
@@ -423,9 +437,9 @@ describe("HomePanel server identity", () => {
   it("shows zero players and capacity with a capitalized Online label", async () => {
     const status = "Title: Kovalt\nPopulation: 0/60";
     const { container } = renderHome({ status, onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: status })) });
-    await waitFor(() => expect(container.querySelector(".home-hero-identity")).toBeTruthy());
-    expect(container.querySelector(".home-population-warn")).toBeNull();
-    expect(container.querySelector(".home-hero-identity")?.textContent).toContain("0/60 Online");
+    await waitFor(() => expect(document.querySelector(".home-hero-identity")).toBeTruthy());
+    expect(document.querySelector(".home-population-warn")).toBeNull();
+    expect(document.querySelector(".home-hero-identity")?.textContent).toContain("0/60 Online");
   });
 
   // The Performance block carries Uptime on its own row; the hero line said it
@@ -435,13 +449,13 @@ describe("HomePanel server identity", () => {
     // The uptime value comes from the performance snapshot, so wait for that --
     // the identity line renders straight from props and is present before it.
     await waitFor(() => expect(card("Uptime").textContent).toContain("6d 12h 00m"));
-    expect(container.querySelector(".home-hero-identity")?.textContent).not.toContain("6d 12h 00m");
+    expect(document.querySelector(".home-hero-identity")?.textContent).not.toContain("6d 12h 00m");
   });
 
   it("carries Server IP and Battlegroup as labelled reference values in the hero", async () => {
     const { container } = renderHome();
-    await waitFor(() => expect(container.querySelector(".home-hero-meta")).toBeTruthy());
-    const pairs = Array.from(container.querySelectorAll(".home-hero-meta-item")).map((node) => [
+    await waitFor(() => expect(document.querySelector(".sp-home-hero .sp-facts")).toHaveTextContent("Not Recorded Yet"));
+    const pairs = Array.from(document.querySelectorAll(".sp-home-hero .sp-facts > div")).map((node) => [
       node.querySelector("dt")?.textContent,
       node.querySelector("dd")?.textContent
     ]);
@@ -453,8 +467,8 @@ describe("HomePanel server identity", () => {
   it("still names Server IP and Battlegroup when the status text omits them", async () => {
     const onLoad = vi.fn().mockResolvedValue(loadResult({ statusText: "Title: Kovalt" }));
     const { container } = renderHome({ status: "Title: Kovalt", onLoad });
-    await waitFor(() => expect(container.querySelector(".home-hero-meta")).toBeTruthy());
-    const pairs = Array.from(container.querySelectorAll(".home-hero-meta-item")).map((node) => [
+    await waitFor(() => expect(container.querySelector(".sp-home-hero .sp-facts")).toHaveTextContent("Not Recorded Yet"));
+    const pairs = Array.from(document.querySelectorAll(".sp-home-hero .sp-facts > div")).map((node) => [
       node.querySelector("dt")?.textContent,
       node.querySelector("dd")?.textContent
     ]);
@@ -465,17 +479,17 @@ describe("HomePanel server identity", () => {
   // hero summary line already carries. Only the performance cards remain.
   it("no longer renders a Server Identity band", async () => {
     const { container } = renderHome();
-    await waitFor(() => expect(container.querySelector(".home-hero-meta")).toBeTruthy());
-    expect(container.querySelector(".home-health")).toBeNull();
+    await waitFor(() => expect(document.querySelector(".sp-home-hero .sp-facts")).toBeTruthy());
+    expect(document.querySelector(".home-health")).toBeNull();
     expect(screen.queryByText("Server Identity")).toBeNull();
-    const cardLabels = Array.from(container.querySelectorAll(".home-perf-label")).map((node) => node.textContent);
+    const cardLabels = Array.from(document.querySelectorAll(".home-perf-label")).map((node) => node.textContent);
     expect(cardLabels).toEqual(["CPU Usage", "Memory", "Disk", "Uptime"]);
   });
 
   it("states each identity value exactly once", async () => {
     const { container } = renderHome();
-    await waitFor(() => expect(container.querySelector(".home-hero-meta")).toBeTruthy());
-    const text = container.textContent || "";
+    await waitFor(() => expect(document.querySelector(".sp-home-hero .sp-facts")).toBeTruthy());
+    const text = document.querySelector(".sp-home-hero")?.textContent || "";
     for (const value of ["Kovalt", "10.0.0.4", "bg-12345"]) {
       expect(text.split(value).length - 1).toBe(1);
     }
@@ -500,8 +514,9 @@ describe("HomePanel subsystem rows", () => {
       return <HomePanel {...props} funcomTokenResult={result} setFuncomTokenResult={setResult} />;
     }
     const view = await act(async () => render(<TokenProbeHome />));
-    const fls = screen.getByText("Funcom/FLS").closest(".home-subsystem-row") as HTMLElement;
-    expect(view.container.querySelector(".home-hero-state-value")).toHaveTextContent("Token Mismatch Detected");
+    openReadiness();
+    const fls = within(document.querySelector<HTMLElement>(".home-subsystems")!).getByText("Funcom/FLS").closest(".home-subsystem-row") as HTMLElement;
+    expect(document.querySelector(".sp-home-title > span:last-child")).toHaveTextContent("Token Mismatch Detected");
     expect(within(fls).getByText("3 of 4")).toBeVisible();
     expect(within(fls).queryByText("4 of 4")).toBeNull();
 
@@ -513,7 +528,7 @@ describe("HomePanel subsystem rows", () => {
 
     checkFuncomTokenMock.mockResolvedValue({ ok: true, mismatch: false, checkedSince: "10m" });
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
-    expect(view.container.querySelector(".home-hero-state-value")).toHaveTextContent("Ready");
+    expect(document.querySelector(".sp-home-title > span:last-child")).toHaveTextContent("Ready");
     expect(within(fls).getByText("4 of 4")).toBeVisible();
     expect(within(fls).queryByText("3 of 4")).toBeNull();
     expect(within(detail).queryByText("Token Mismatch Detected")).toBeNull();
@@ -521,18 +536,18 @@ describe("HomePanel subsystem rows", () => {
   });
 
   it("lists every readiness subsystem", async () => {
-    const { container } = renderHome();
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
-    const labels = Array.from(container.querySelectorAll(".home-subsystems .home-subsystem-label")).map((node) => node.textContent);
+    const { container } = renderReadiness();
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
+    const labels = Array.from(document.querySelectorAll(".home-subsystems .home-subsystem-label")).map((node) => node.textContent);
     expect(labels).toEqual(SUBSYSTEMS);
   });
 
   it("routes an unhealthy subsystem to the tab that can fix it", async () => {
     const onNavigate = vi.fn();
-    const { container } = renderHome({ onNavigate });
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-button").length).toBe(5));
+    const { container } = renderReadiness({ onNavigate });
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-button").length).toBe(5));
     const rowFor = (label: string) => {
-      const node = Array.from(container.querySelectorAll(".home-subsystem-label")).find((item) => item.textContent === label);
+      const node = Array.from(document.querySelectorAll(".home-subsystem-label")).find((item) => item.textContent === label);
       return node?.closest("button") as HTMLButtonElement;
     };
     // Every row lands on Server Control: these report health, and that is where
@@ -546,10 +561,10 @@ describe("HomePanel subsystem rows", () => {
   });
 
   it("renders plain rows, not buttons to nowhere, when no navigation is wired", async () => {
-    const { container } = renderHome();
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
-    expect(container.querySelectorAll(".home-subsystems .home-subsystem-button").length).toBe(0);
-    expect(container.querySelectorAll(".home-subsystems .home-subsystem-static").length).toBe(5);
+    const { container } = renderReadiness();
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
+    expect(document.querySelectorAll(".home-subsystems .home-subsystem-button").length).toBe(0);
+    expect(document.querySelectorAll(".home-subsystems .home-subsystem-static").length).toBe(5);
   });
 });
 
@@ -569,22 +584,23 @@ describe("HomePanel status freshness", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
     expect(onLoad.mock.calls.length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText("Failed to fetch")).toBeNull();
-    expect(container.querySelector(".home-freshness")?.textContent).toMatch(/^Updated /);
+    expect(document.querySelector(".home-freshness")?.textContent).toMatch(/^Updated /);
   });
   it("dates the values from the sample once a load succeeds", async () => {
     const { container } = renderStateful();
-    await waitFor(() => expect(container.querySelector(".home-freshness")).toBeTruthy());
-    expect(container.querySelector(".home-freshness")?.textContent).toMatch(/^Updated \d+s ago$/);
-    expect(container.querySelector(".home-freshness.stale")).toBeNull();
+    await waitFor(() => expect(document.querySelector(".home-freshness")).toBeTruthy());
+    expect(document.querySelector(".home-freshness")?.textContent).toMatch(/^Updated \d+s ago$/);
+    expect(document.querySelector(".home-freshness.stale")).toBeNull();
   });
 
   // The API caches status for ~15s, so a cache hit carries an older sampledAt.
   // Dating the fetch instead would make a 12s-old snapshot claim to be current.
   it("reports the age of the sample, not of the fetch", async () => {
+    // Rendering a busy dashboard can take a second. Hold the sampling clock steady.
+    vi.useFakeTimers({ toFake: ["Date"] });
     const sampledAtMs = Date.now() - 12_000;
     const { container } = renderStateful({ onLoad: vi.fn().mockResolvedValue(loadResult({ sampledAtMs })) });
-    await waitFor(() => expect(container.querySelector(".home-freshness")).toBeTruthy());
-    expect(container.querySelector(".home-freshness")?.textContent).toMatch(/^Updated 1[12] s? ?ago$|^Updated 12s ago$/);
+    await waitFor(() => expect(container.querySelector(".home-freshness")?.textContent).toBe("Updated 12s ago"));
   });
 
   // No failed poll anywhere in this test: age alone is the signal now, which is
@@ -592,12 +608,12 @@ describe("HomePanel status freshness", () => {
   it("warns on a sample older than the threshold with no failed poll", async () => {
     const sampledAtMs = Date.now() - (STALE_SAMPLE_AGE_MS + 5_000);
     const { container } = renderStateful({ onLoad: vi.fn().mockResolvedValue(loadResult({ sampledAtMs })) });
-    await waitFor(() => expect(container.querySelector(".home-freshness.stale")).toBeTruthy());
-    expect(container.querySelector(".home-freshness")?.textContent).toMatch(/^Status may be stale/);
+    await waitFor(() => expect(document.querySelector(".home-freshness.stale")).toBeTruthy());
+    expect(document.querySelector(".home-freshness")?.textContent).toMatch(/^Status may be stale/);
     // The last good values stay on screen -- the point is to date them, not
     // blank the panel.
-    expect(container.querySelector(".home-hero-identity")?.textContent).toContain("Kovalt");
-    expect(container.querySelector(".home-hero-meta")?.textContent).toContain("10.0.0.4");
+    expect(document.querySelector(".home-hero-identity")?.textContent).toContain("Kovalt");
+    expect(document.querySelector(".sp-home-hero .sp-facts")?.textContent).toContain("10.0.0.4");
   });
 
   // The assertion that actually pins the fix: with the old component-state
@@ -607,30 +623,30 @@ describe("HomePanel status freshness", () => {
     const sampledAtMs = Date.now() - (STALE_SAMPLE_AGE_MS + 5_000);
     const onLoad = vi.fn().mockResolvedValue(loadResult({ sampledAtMs }));
     const view = renderStateful({ onLoad });
-    await waitFor(() => expect(view.container.querySelector(".home-freshness.stale")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".home-freshness.stale")).toBeTruthy());
 
     view.leaveHome();
-    expect(view.container.querySelector(".home-freshness")).toBeNull();
+    expect(document.querySelector(".home-freshness")).toBeNull();
 
     view.enterHome();
     // Present immediately on return, before any new load resolves.
-    expect(view.container.querySelector(".home-freshness.stale")).toBeTruthy();
-    expect(view.container.querySelector(".home-freshness")?.textContent).toMatch(/^Status may be stale/);
+    expect(document.querySelector(".home-freshness.stale")).toBeTruthy();
+    expect(document.querySelector(".home-freshness")?.textContent).toMatch(/^Status may be stale/);
   });
 
   it("clears the warning once a fresh sample arrives", async () => {
     const stale = Date.now() - (STALE_SAMPLE_AGE_MS + 5_000);
     const onLoad = vi.fn().mockResolvedValue(loadResult({ sampledAtMs: stale }));
     const { container, rerenderWithLoad } = renderStateful({ onLoad });
-    await waitFor(() => expect(container.querySelector(".home-freshness.stale")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".home-freshness.stale")).toBeTruthy());
 
     // Swapping the prop alone changes nothing -- the mount effect has already
     // run. Clear it the way an operator would, via Refresh Status.
     rerenderWithLoad(vi.fn().mockResolvedValue(loadResult({ sampledAtMs: Date.now() })));
-    fireEvent.click(await screen.findByRole("button", { name: "Refresh Status" }));
+    pressRefresh();
 
-    await waitFor(() => expect(container.querySelector(".home-freshness.stale")).toBeNull());
-    expect(container.querySelector(".home-freshness")?.textContent).toMatch(/^Updated /);
+    await waitFor(() => expect(document.querySelector(".home-freshness.stale")).toBeNull());
+    expect(document.querySelector(".home-freshness")?.textContent).toMatch(/^Updated /);
   });
 });
 
@@ -651,10 +667,11 @@ describe("HomePanel cache bypass", () => {
   it("forces a fresh read when the operator asks for one", async () => {
     const onLoad = vi.fn().mockResolvedValue(loadResult());
     renderHome({ onLoad });
-    const refreshButton = await screen.findByRole("button", { name: "Refresh Status" });
+    await waitFor(() => expect(onLoad).toHaveBeenCalled());
+    await act(async () => {});
     onLoad.mockClear();
 
-    fireEvent.click(refreshButton);
+    pressRefresh();
     await waitFor(() => expect(onLoad).toHaveBeenCalled());
     expect(freshFlags(onLoad).every(Boolean)).toBe(true);
   });
@@ -692,7 +709,7 @@ describe("HomePanel when the battlegroup is stopped", () => {
     "dune-server-overmap missing"
   ].join("\n");
 
-  const renderStopped = () => renderHome({
+  const renderStopped = () => renderReadiness({
     status: STOPPED_STATUS,
     readiness: "",
     onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: STOPPED_STATUS, readinessText: "", readinessLoaded: false }))
@@ -700,16 +717,16 @@ describe("HomePanel when the battlegroup is stopped", () => {
 
   it("says every subsystem is stopped rather than needing review", async () => {
     const { container } = renderStopped();
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
-    const values = Array.from(container.querySelectorAll(".home-subsystem-value")).map((node) => node.textContent);
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
+    const values = Array.from(document.querySelectorAll(".home-subsystem-value")).map((node) => node.textContent);
     expect(values.every((text) => text?.includes("Stopped"))).toBe(true);
     expect(values.some((text) => text?.includes("Needs Review"))).toBe(false);
   });
 
   it("badges them FAILED, not WARN", async () => {
     const { container } = renderStopped();
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-row .badge").length).toBe(5));
-    const badges = Array.from(container.querySelectorAll(".home-subsystems .home-subsystem-row .badge"));
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-row .badge").length).toBe(5));
+    const badges = Array.from(document.querySelectorAll(".home-subsystems .home-subsystem-row .badge"));
     expect(badges.every((b) => b.className.includes("badge-fail"))).toBe(true);
   });
 
@@ -718,20 +735,19 @@ describe("HomePanel when the battlegroup is stopped", () => {
   // were a problem.
   it("says nothing about population, rather than warning it is unavailable", async () => {
     const { container } = renderStopped();
-    await waitFor(() => expect(container.querySelector(".home-hero-identity")).toBeTruthy());
-    const line = container.querySelector(".home-hero-identity")?.textContent || "";
+    await waitFor(() => expect(document.querySelector(".home-hero-identity")).toBeTruthy());
+    const line = document.querySelector(".home-hero-identity")?.textContent || "";
     expect(line).not.toMatch(/population/i);
     expect(line).not.toMatch(/online/i);
-    expect(container.querySelector(".home-population-warn")).toBeNull();
+    expect(document.querySelector(".home-population-warn")).toBeNull();
     // The rest of the identity line survives -- this drops one segment, not the line.
     expect(line).toContain("Kovalt");
   });
 
   it("carries the same severity in the heading dot", async () => {
     const { container } = renderStopped();
-    await waitFor(() => expect(container.querySelector(".home-state-dot")).toBeTruthy());
-    expect(container.querySelector(".home-state-dot")?.className).toContain("home-state-dot-failed");
-    expect(container.querySelector(".home-hero-state h3")?.textContent).toBe("Battlegroup Status:");
+    await waitFor(() => expect(document.querySelector(".sp-home-title")).toBeTruthy());
+    expect(document.querySelector(".sp-home-title")).toHaveAttribute("data-tone", "failed");
   });
 
   // Reported live: the Stop banner appeared while all six rows stayed "Ready".
@@ -740,41 +756,37 @@ describe("HomePanel when the battlegroup is stopped", () => {
   // winning. Every fixture above passes an empty readiness, which is why none of
   // them caught it.
   it("believes an observed stop over a readiness reading left over from before it", async () => {
-    const { container } = renderHome({
+    const { container } = renderReadiness({
       status: STOPPED_STATUS,
       readiness: "READY: all checks passed",
       taskResult: { status: "stopped", title: "Battlegroup Stopped" },
       onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: STOPPED_STATUS, readinessText: "READY: all checks passed" }))
     });
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
-    const values = Array.from(container.querySelectorAll(".home-subsystem-value")).map((node) => node.textContent);
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
+    const values = Array.from(document.querySelectorAll(".home-subsystem-value")).map((node) => node.textContent);
     expect(values.every((text) => text?.includes("Stopped"))).toBe(true);
-    expect(container.querySelector(".home-hero-state-value")?.textContent).toBe("Stopped");
-    expect(container.querySelector(".home-state-dot")?.className).toContain("home-state-dot-failed");
+    expect(document.querySelector(".sp-home-title > span:last-child")?.textContent).toBe("Is Stopped");
+    expect(document.querySelector(".sp-home-title")).toHaveAttribute("data-tone", "failed");
   });
 
-  // The reading is coloured from the same tone as the dot. Asserting they match
-  // rather than naming the class twice: the point is that they cannot disagree.
-  it("colours the reading to match its dot", async () => {
-    const { container } = renderStopped();
-    await waitFor(() => expect(container.querySelector(".home-state-dot")).toBeTruthy());
-    const dot = container.querySelector(".home-state-dot")?.className || "";
-    const value = container.querySelector(".home-hero-state-value")?.className || "";
-    expect(dot).toContain("home-state-dot-failed");
-    expect(value).toContain("home-hero-state-value-failed");
+  it("says that nobody can join and offers the start as the main action", async () => {
+    renderStopped();
+    await waitFor(() => expect(document.querySelector(".sp-home-sentence")).toHaveTextContent("Nobody can join until you start the Battlegroup."));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start Battlegroup" })).toBeEnabled());
+    expect(screen.queryByRole("button", { name: "Restart Battlegroup" })).toBeNull();
   });
 
   // The same override fires for a failed start/restart. Claiming "Stopped"
   // there would be a false statement about what happened.
   it("does not claim stopped when an action merely failed", async () => {
-    const { container } = renderHome({
+    const { container } = renderReadiness({
       status: "Title: Kovalt",
       readiness: "",
       taskResult: { status: "failed", title: "Battlegroup Start Failed" },
       onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: "Title: Kovalt", readinessText: "", readinessLoaded: false }))
     });
-    await waitFor(() => expect(container.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
-    const values = Array.from(container.querySelectorAll(".home-subsystem-value")).map((node) => node.textContent);
+    await waitFor(() => expect(document.querySelectorAll(".home-subsystems .home-subsystem-row").length).toBe(5));
+    const values = Array.from(document.querySelectorAll(".home-subsystem-value")).map((node) => node.textContent);
     expect(values.every((text) => text?.includes("Needs Review"))).toBe(true);
     expect(values.some((text) => text?.includes("Stopped"))).toBe(false);
   });
@@ -864,13 +876,13 @@ const SECTIONED_STATUS = [
 
 describe("HomePanel readiness counts", () => {
   it("renders how much of each subsystem is ready beside the pill", async () => {
-    const { container } = renderHome({
+    const { container } = renderReadiness({
       status: SECTIONED_STATUS,
       onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: SECTIONED_STATUS }))
     });
-    await waitFor(() => expect(container.querySelector(".home-subsystem-count")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".home-subsystem-count")).toBeTruthy());
 
-    const rows = Array.from(container.querySelectorAll(".home-subsystems .home-subsystem-row"));
+    const rows = Array.from(document.querySelectorAll(".home-subsystems .home-subsystem-row"));
     const rowFor = (label: string) =>
       rows.find((row) => row.querySelector(".home-subsystem-label")?.textContent === label);
 
@@ -881,20 +893,20 @@ describe("HomePanel readiness counts", () => {
   // A row with nothing countable must not render an empty element, which would
   // otherwise show up as a stray gap in the flex row.
   it("renders no count element for a subsystem with no figures", async () => {
-    const { container } = renderHome();
-    await waitFor(() => expect(container.querySelector(".home-subsystems .home-subsystem-row")).toBeTruthy());
-    expect(container.querySelector(".home-subsystem-count")).toBeNull();
+    const { container } = renderReadiness();
+    await waitFor(() => expect(document.querySelector(".home-subsystems .home-subsystem-row")).toBeTruthy());
+    expect(document.querySelector(".home-subsystem-count")).toBeNull();
   });
 
   // The count is part of the accessible name, so it is not sighted-only.
   it("includes the count in the row's accessible name", async () => {
-    const { container } = renderHome({
+    const { container } = renderReadiness({
       status: SECTIONED_STATUS,
       onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: SECTIONED_STATUS })),
       onNavigate: vi.fn()
     });
-    await waitFor(() => expect(container.querySelector(".home-subsystems .home-subsystem-button")).toBeTruthy());
-    const labels = Array.from(container.querySelectorAll(".home-subsystems .home-subsystem-button")).map((node) =>
+    await waitFor(() => expect(document.querySelector(".home-subsystems .home-subsystem-button")).toBeTruthy());
+    const labels = Array.from(document.querySelectorAll(".home-subsystems .home-subsystem-button")).map((node) =>
       node.getAttribute("aria-label") || ""
     );
     expect(labels.some((label) => label.includes("1 of 2"))).toBe(true);
@@ -907,13 +919,13 @@ describe("HomePanel readiness counts", () => {
 describe("Home action progress and outcome", () => {
   it("shows an in-flight action as a line under the status, not a result card", async () => {
     const { container } = renderHome({ taskResult: { status: "running", title: "Starting", message: "Starting battlegroup services." } });
-    await waitFor(() => expect(container.querySelector(".home-hero-step")).toHaveTextContent("Starting battlegroup services"));
-    expect(container.querySelector(".home-task-result")).toBeNull();
+    await waitFor(() => expect(document.querySelector(".sp-home-sentence")).toHaveTextContent("Starting battlegroup services"));
+    expect(document.querySelector(".home-task-result")).toBeNull();
   });
 
   it("shows the outcome as a result card and clears the progress line", async () => {
     const { container } = renderHome({ taskResult: { status: "failed", title: "Battlegroup Start Failed", message: "Start command exited with an error.", details: "exit 1" } });
-    await waitFor(() => expect(container.querySelector(".home-task-result")).toHaveTextContent(/start failed/i));
-    expect(container.querySelector(".home-hero-step")?.textContent).toBe("");
+    await waitFor(() => expect(document.querySelector(".home-task-result")).toHaveTextContent(/start failed/i));
+    expect(document.querySelector(".sp-home-sentence")).not.toHaveTextContent("Start command exited with an error.");
   });
 });

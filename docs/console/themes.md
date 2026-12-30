@@ -47,6 +47,29 @@ The picker, browser persistence, cross-tab updates and keyboard controls work
 for every palette. A saved selection that is no longer in the catalogue falls
 back to Default, including selections from a previous preview.
 
+## Dune Horizon skin presets
+
+**Skin Presets** also offers the original design of the six-section interface:
+
+- **Dune Horizon:** glass panels over a desert sky, a slim icon rail and the page
+  tabs in one floating bar. Rare commands wait in one menu, Home has tiles of
+  different sizes, and details grow out of their row or card. The sky follows
+  the pointer and cards lean. It stays still when the system asks for reduced
+  motion.
+- **Dune Horizon Calm:** the same design without movement.
+
+Two settings in the Studio control this and can be combined with any palette:
+**Frame Style** (attached to the window edges or floating) and **Movement** (calm
+or lively). The floating frame needs the navigation on the left and brings its
+own page composition. Both frames offer the same commands and permissions. The
+default skin keeps the attached frame and the calm movement. The presets hide
+the community buttons at the top; the links stay in the Help menu.
+
+For developers: the stylesheets of the floating frame are in
+`console/web/src/skins/horizon`. `scripts/frame-styles.mjs` limits them and their
+standard counterparts to one frame each when the Console is built. Components
+that differ ask `useFloatingFrame()`.
+
 ## Readability and loading
 
 Follow the [Console interface guidelines](interface-design.md) for keyboard focus, touch targets, text enlargement, responsive layouts and browser checks. Check new colors against their actual surfaces, including selected, disabled and focused controls. Use the shared theme variables in new components so operator-selected palettes continue to apply.

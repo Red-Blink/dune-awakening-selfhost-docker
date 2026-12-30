@@ -22,6 +22,38 @@ function renderDialog(overrides: Partial<ConfirmDialogRequest> = {}) {
 }
 
 describe("ConfirmDialog", () => {
+  it.each(["Overwrite", "Restart Immediately"])("guards %s independently of the safe primary option", (tertiaryLabel) => {
+    const { onClose } = renderDialog({ tertiaryLabel, tertiaryDanger: true, confirmLabel: "Keep Both" });
+    const destructive = screen.getByRole("button", { name: tertiaryLabel });
+    fireEvent.click(destructive);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(destructive);
+    expect(onClose).toHaveBeenCalledWith("tertiary");
+    fireEvent.click(screen.getByRole("button", { name: "Keep Both" }));
+    expect(onClose).toHaveBeenCalledWith("confirm");
+  });
+
+  it("keeps focus across background refreshes and Escape dismisses only the current confirmation", () => {
+    const request = baseRequest({ danger: true, tertiaryLabel: "Keep Current ID" });
+    const beneath = vi.fn();
+    const latest = vi.fn();
+    const { rerender } = render(<ConfirmDialog request={request} onClose={vi.fn()} />);
+    const action = screen.getByRole("button", { name: "Keep Current ID" });
+    action.focus();
+    rerender(<ConfirmDialog request={request} onClose={latest} />);
+    expect(action).toHaveFocus();
+    fireEvent.click(action);
+    expect(latest).not.toHaveBeenCalled();
+    window.addEventListener("keydown", beneath);
+    try {
+      fireEvent.keyDown(action, { key: "Escape" });
+      expect(latest).toHaveBeenCalledWith("cancel");
+      expect(beneath).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", beneath);
+    }
+  });
+
   it("renders only Cancel and Confirm when no tertiary/quaternary label is set", () => {
     renderDialog();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();

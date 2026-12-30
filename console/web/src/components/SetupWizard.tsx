@@ -3,6 +3,8 @@ import { ArchiveRestore, Check as CheckIcon, Clock, Copy, Download, ExternalLink
 import { setupApi, type Check, type CommunityStats, type Task } from "../api/setup";
 import { SecretInput } from "./SecretInput";
 import { TaskProgress } from "./TaskProgress";
+import { Facts } from "../spatial";
+import "./setup.css";
 import { RestoreChecklist, buildRestoreRows, installProgressDetail, installedAssetsSummary, type RestoreStepId } from "./RestoreChecklist";
 import { getServerPorts, getAdminPort } from "../api/serverPorts";
 import { backupsApi } from "../api/backups";
@@ -88,6 +90,8 @@ function DiscordLogo({ size = 18 }: { size?: number }) {
   </svg>;
 }
 
+// What needs attention comes first.
+const CHECK_ORDER: Record<Check["status"], number> = { fail: 0, warn: 1, info: 2, pass: 3 };
 const regions = ["Europe", "North America", "South America", "Asia", "Oceania", "Africa"];
 type SetupConfig = { SERVER_TITLE: string; SERVER_REGION: string; SERVER_IP: string; SERVER_IP_MODE: string; HOST_DATACENTER_ID: string; STEAM_APP_ID: string };
 const terminalStatuses = new Set(["succeeded", "failed", "cancelled"]);
@@ -98,6 +102,16 @@ const defaultSetupConfig: SetupConfig = { SERVER_TITLE: "My Dune Server", SERVER
 const datacenterIdPattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 export const DATACENTER_ID_GUIDANCE = "Recommended for server-browser ping: enter a hostname whose IPv4 A record points directly to the Server IP. Enter only the hostname—without https://, a port, or a path. Short IDs remain supported, but may not give Funcom a resolvable ping target. A Battlegroup restart applies this change; Funcom may still display ping intermittently.";
 export const DIRECT_LISTING_PING_GUIDANCE = "To let DuneDocker.app measure your server directly, allow or forward UDP 32000–32015 to this Docker host through the host firewall and any internet-to-DMZ firewall or router. This is optional: if the range is closed, the public listing automatically uses the ping relay instead.";
+
+function CheckGrid({ checks }: { checks: Check[] }) {
+  return <div className="setup-check-grid">{[...checks].sort((a, b) => CHECK_ORDER[a.status] - CHECK_ORDER[b.status]).map((check) => <article key={check.name} className={`setup-check ${check.status}`}>
+    <span className="setup-check-icon" aria-hidden="true">{check.status === "pass" ? <CheckIcon size={14} strokeWidth={3} /> : check.status === "fail" ? <X size={14} strokeWidth={3} /> : check.status === "warn" ? "!" : <Info size={14} />}</span>
+    <div>
+      <strong>{check.name}</strong>
+      <p>{check.message}</p>
+    </div>
+  </article>)}</div>;
+}
 
 export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy", onSetupComplete }: { initialStep?: number; jumpNonce?: number; mode?: "first-run" | "redeploy"; onSetupComplete?: () => void }) {
   const [path, setPath] = useState<SetupPath>("deploy");
@@ -523,6 +537,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
     setStep(next);
   }
 
+  const checkProblems = checks.filter((check) => check.status === "fail" || check.status === "warn");
   const checkCounts = {
     pass: checks.filter((check) => check.status === "pass").length,
     warn: checks.filter((check) => check.status === "warn").length,
@@ -571,8 +586,8 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
 
   return (
     <>
-    {mode === "first-run" && <div className="setup-banner" aria-hidden="true"><img src="/images/features/five_survivors.png" alt="" /></div>}
-    <section className="wizard setup-flow">
+    {mode === "first-run" && <header className="setup-banner"><img src="/images/features/five_survivors.png" alt="" /><p><img src="/dune-docker-logo.png" alt="" /><span><strong>Dune Docker Console</strong><small>Guided Setup</small></span></p></header>}
+    <section className={`setup-flow ${mode}`}>
       <nav className="setup-stepper" aria-label="Setup steps">
         <ol>
           {steps.map((item, index) => {
@@ -589,7 +604,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
           })}
         </ol>
       </nav>
-      <div className="panel setup-stage">
+      <div className="setup-stage">
         {mode === "first-run" && <p className="setup-kicker">Step {step + 1} of {steps.length}</p>}
         {activeStep === "welcome" && <>
           <div className="setup-welcome">
@@ -604,7 +619,38 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               </div>
             </div>
           </div>
-          <p className="setup-welcome-note">Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.</p>
+          {mode === "first-run" && <div className="setup-card setup-path-choice">
+            <h3>What Should This Host Do?</h3>
+            <p className="setup-card-sub">Switching later sends you back to this step.</p>
+            <div className="setup-tiles">
+              <button type="button" className={`setup-tile${path === "deploy" ? " selected" : ""}`} aria-pressed={path === "deploy"} onClick={() => choosePath("deploy")}>
+                <span className="setup-tile-tag">Recommended</span>
+                <span className="setup-tile-radio" aria-hidden="true" />
+                <span className="setup-tile-icon"><Server size={18} aria-hidden="true" /></span>
+                <strong>Deploy a New Server</strong>
+                <span>Creates a fresh world and a new Battlegroup identity.</span>
+              </button>
+              <button type="button" className={`setup-tile${path === "restore" ? " selected" : ""}`} aria-pressed={path === "restore"} onClick={() => choosePath("restore")}>
+                <span className="setup-tile-radio" aria-hidden="true" />
+                <span className="setup-tile-icon"><ArchiveRestore size={18} aria-hidden="true" /></span>
+                <strong>Restore a Dune Docker System Backup</strong>
+                <span>Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.</span>
+              </button>
+            </div>
+          </div>}
+          <details className="setup-advanced setup-requirements-details" open>
+            <summary>Before You Start</summary>
+            <ul className="requirements setup-requirements">
+              <li>Best experience: run it directly on a Linux server.</li>
+              <li>Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.</li>
+              <li>You will need your <a href="https://account.duneawakening.com/" target="_blank" rel="noreferrer noopener">Funcom self-host token</a> and a server with enough CPU, memory, disk, and open game ports.</li>
+            </ul>
+          </details>
+          <div className="setup-welcome-features">
+            <div><ListChecks size={18} aria-hidden="true" /><strong>Guided Setup</strong><span>Checks this host and walks you through every value.</span></div>
+            <div><Network size={18} aria-hidden="true" /><strong>Maps and Players</strong><span>Start maps, manage players and admin work in one place.</span></div>
+            <div><ArchiveRestore size={18} aria-hidden="true" /><strong>Backups and Updates</strong><span>Encrypted system backups and one-click updates.</span></div>
+          </div>
           {communityStats && <section className="setup-community-stats" aria-label="Servers running Dune Docker">
             <header>
               <span className="setup-live-dot" aria-hidden="true" />
@@ -627,37 +673,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
             {communityStats.counted !== undefined && communityStats.total !== undefined && communityStats.counted < communityStats.total && <p className="setup-community-hint">Online, player and region numbers cover the first {formatCount(communityStats.counted)} servers.</p>}
             <p className="setup-community-hint">Your server can appear here too once it is deployed and listed on DuneDocker.app.</p>
           </section>}
-          <div className="setup-welcome-features">
-            <div><ListChecks size={18} aria-hidden="true" /><strong>Guided Setup</strong><span>Checks this host and walks you through every value.</span></div>
-            <div><Network size={18} aria-hidden="true" /><strong>Maps and Players</strong><span>Start maps, manage players and admin work in one place.</span></div>
-            <div><ArchiveRestore size={18} aria-hidden="true" /><strong>Backups and Updates</strong><span>Encrypted system backups and one-click updates.</span></div>
-          </div>
-          <details className="setup-advanced setup-requirements-details" open>
-            <summary>Before You Start</summary>
-            <ul className="requirements setup-requirements">
-              <li>Best experience: run it directly on a Linux server.</li>
-              <li>Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.</li>
-              <li>You will need your <a href="https://account.duneawakening.com/" target="_blank" rel="noreferrer noopener">Funcom self-host token</a> and a server with enough CPU, memory, disk, and open game ports.</li>
-            </ul>
-          </details>
-          {mode === "first-run" && <div className="setup-card setup-path-choice">
-            <h3>What Should This Host Do?</h3>
-            <p className="setup-card-sub">Switching later sends you back to this step.</p>
-            <div className="setup-tiles">
-              <button type="button" className={`setup-tile${path === "deploy" ? " selected" : ""}`} aria-pressed={path === "deploy"} onClick={() => choosePath("deploy")}>
-                <span className="setup-tile-tag">Recommended</span>
-                <span className="setup-tile-icon"><Server size={18} aria-hidden="true" /></span>
-                <strong>Deploy a New Server</strong>
-                <span>Creates a fresh world and a new Battlegroup identity.</span>
-              </button>
-              <button type="button" className={`setup-tile${path === "restore" ? " selected" : ""}`} aria-pressed={path === "restore"} onClick={() => choosePath("restore")}>
-                <span className="setup-tile-radio" aria-hidden="true" />
-                <span className="setup-tile-icon"><ArchiveRestore size={18} aria-hidden="true" /></span>
-                <strong>Restore a Dune Docker System Backup</strong>
-                <span>Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.</span>
-              </button>
-            </div>
-          </div>}
+          <p className="setup-welcome-note">Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.</p>
         </>}
         {activeStep === "archive" && <>
           <h2>Backup Archive</h2>
@@ -692,7 +708,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               disabled on restoreDone, and the wizard is a dead end that only a
               page reload escapes -- which restarts at the passphrase and
               re-runs the whole asset install. */}
-          {(!restoreStep || restoreError) && !restoreDone && <button className="update-action" disabled={!archiveName || !passphraseReady} onClick={() => void runRestoreSequence()}>{restoreError ? "Retry Restore" : "Start Restore"}</button>}
+          {(!restoreStep || restoreError) && !restoreDone && <button type="button" className="sp-btn primary setup-go" disabled={!archiveName || !passphraseReady} onClick={() => void runRestoreSequence()}>{restoreError ? "Retry Restore" : "Start Restore"}</button>}
           {/* Rendered before the run too, so the four tasks and their order are
               known going in rather than revealed one line at a time. */}
           <RestoreChecklist
@@ -719,16 +735,11 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               <strong>{checkCounts.fail ? "Fix the Failed Checks Before Continuing" : checkCounts.warn ? "Ready, with Warnings" : "Everything Is Ready"}</strong>
               <span>{checkCounts.pass} passed · {checkCounts.warn} warnings · {checkCounts.fail} failed{checkCounts.info ? ` · ${checkCounts.info} set up later` : ""}</span>
             </div>
-            <button type="button" className="setup-ghost-button" disabled={checksRunning} onClick={() => void runPreflight()}><RefreshCw size={14} aria-hidden="true" /> Run Checks</button>
+            <button type="button" className="sp-btn sm" disabled={checksRunning} onClick={() => void runPreflight()}><RefreshCw size={14} aria-hidden="true" /> Run Checks</button>
           </div>}
-          {checks.length === 0 && !checksRunning && <button onClick={() => void runPreflight()}>Run Checks</button>}
-          <div className="setup-check-grid">{checks.map((check) => <article key={check.name} className={`setup-check ${check.status}`}>
-            <span className="setup-check-icon" aria-hidden="true">{check.status === "pass" ? <CheckIcon size={14} strokeWidth={3} /> : check.status === "fail" ? <X size={14} strokeWidth={3} /> : check.status === "warn" ? "!" : <Info size={14} />}</span>
-            <div>
-              <strong>{check.name}</strong>
-              <p>{check.message}</p>
-            </div>
-          </article>)}</div>
+          {checks.length === 0 && !checksRunning && <button type="button" className="sp-btn setup-go" onClick={() => void runPreflight()}><RefreshCw size={16} aria-hidden="true" />Run Checks</button>}
+          {checkProblems.length > 0 && <CheckGrid checks={checkProblems} />}
+          {checks.length > checkProblems.length && <details className="setup-advanced"><summary>Checks Without Problems</summary><CheckGrid checks={checks.filter((check) => !checkProblems.includes(check))} /></details>}
         </>}
         {activeStep === "identity" && <>
           <h2>Server Identity</h2>
@@ -820,7 +831,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               {forwardRules.map((rule) => <div className="setup-port-row" key={rule.port}>
                 <span className="setup-port"><strong>{rule.protocol} {rule.port}</strong></span>
                 <span className="setup-port-purpose">{rule.purpose}</span>
-                <button type="button" className="setup-ghost-button" onClick={() => void copyText(rule.port, `${rule.port}/${rule.protocol.toLowerCase()}`)}><Copy size={13} aria-hidden="true" /> {copyLabel(rule.port)}</button>
+                <button type="button" className="sp-btn sm" onClick={() => void copyText(rule.port, `${rule.port}/${rule.protocol.toLowerCase()}`)}><Copy size={13} aria-hidden="true" /> {copyLabel(rule.port)}</button>
               </div>)}
             </div>
           </div>
@@ -830,7 +841,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               {([["router", "Home Router"], ["ufw", "ufw (Linux)"], ["cloud", "Cloud Firewall"]] as const).map(([key, label]) => <button type="button" role="tab" key={key} aria-selected={portsTab === key} className={portsTab === key ? "selected" : ""} onClick={() => setPortsTab(key)}>{label}</button>)}
             </div>
             {portsTab === "router" && <p className="muted">Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.</p>}
-            {portsTab === "ufw" && <div className="setup-snippet"><pre>{ufwCommands}</pre><button type="button" className="setup-ghost-button" onClick={() => void copyText("ufw", ufwCommands)}><Copy size={13} aria-hidden="true" /> {copyLabel("ufw")}</button></div>}
+            {portsTab === "ufw" && <div className="setup-snippet"><pre>{ufwCommands}</pre><button type="button" className="sp-btn sm" onClick={() => void copyText("ufw", ufwCommands)}><Copy size={13} aria-hidden="true" /> {copyLabel("ufw")}</button></div>}
             {portsTab === "cloud" && <p className="muted">Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.</p>}
           </div>
           <div className="setup-private-warning">
@@ -860,8 +871,8 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
           <p className="setup-intro">One last look, then the deployment starts.</p>
           <div className="setup-review-grid">
             <section className="setup-card">
-              <header><h3>Server Identity</h3><button type="button" className="setup-link-button" onClick={() => goToStep("identity")}><Pencil size={12} aria-hidden="true" /> Edit</button></header>
-              <ReviewGrid items={[
+              <header><h3>Server Identity</h3><button type="button" className="sp-btn ghost sm" onClick={() => goToStep("identity")}><Pencil size={12} aria-hidden="true" /> Edit</button></header>
+              <ReviewFacts items={[
                 ["Title", config.SERVER_TITLE],
                 ["Region", config.SERVER_REGION],
                 ["Mode", titleCase(config.SERVER_IP_MODE)],
@@ -871,8 +882,8 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               ]} />
             </section>
             <section className="setup-card">
-              <header><h3>Network / Ports</h3><button type="button" className="setup-link-button" onClick={() => goToStep("ports")}><Pencil size={12} aria-hidden="true" /> Edit</button></header>
-              <ReviewGrid items={[
+              <header><h3>Network / Ports</h3><button type="button" className="sp-btn ghost sm" onClick={() => goToStep("ports")}><Pencil size={12} aria-hidden="true" /> Edit</button></header>
+              <ReviewFacts items={[
                 ["Public Game UDP", `${gamePortRange}/UDP`],
                 ["Public RabbitMQ Game", `${wizardPorts.rmqGame}/TCP`],
                 ["Public RabbitMQ Game HTTP", `${wizardPorts.rmqGameHttp}/TCP`],
@@ -882,8 +893,8 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
               ]} />
             </section>
             <section className="setup-card">
-              <header><h3>Auth / Token</h3><button type="button" className="setup-link-button" onClick={() => goToStep("token")}><Pencil size={12} aria-hidden="true" /> Edit</button></header>
-              <ReviewGrid items={[
+              <header><h3>Auth / Token</h3><button type="button" className="sp-btn ghost sm" onClick={() => goToStep("token")}><Pencil size={12} aria-hidden="true" /> Edit</button></header>
+              <ReviewFacts items={[
                 ["Funcom Token", token ? "Ready to Save" : "Not entered in this session"],
                 ["Admin Auth", "Enabled Unless ADMIN_AUTH_DISABLED is Set"],
                 ["Secret Storage", "Saved Privately on Server"]
@@ -913,7 +924,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
           <p className="setup-intro">{mode === "first-run"
             ? "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page."
             : "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates."}</p>
-          <button className="setup-primary-inline" disabled={deploymentRunning || deploymentSucceeded} onClick={init}>
+          <button type="button" className="sp-btn primary setup-go" disabled={deploymentRunning || deploymentSucceeded} onClick={init}>
             {deploymentSucceeded
               ? mode === "first-run" ? "Deployment Complete" : "Redeploy Complete"
               : deploymentRunning
@@ -931,7 +942,7 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
           {consoleUrl && <div className="setup-console-link">
             <span>Dune Docker Console</span>
             <a href={consoleUrl}>{consoleUrl} <ExternalLink size={13} aria-hidden="true" /></a>
-            <button type="button" className="setup-ghost-button" onClick={() => void copyText("console", consoleUrl)}><Copy size={13} aria-hidden="true" /> {copyLabel("console")}</button>
+            <button type="button" className="sp-btn sm" onClick={() => void copyText("console", consoleUrl)}><Copy size={13} aria-hidden="true" /> {copyLabel("console")}</button>
           </div>}
           {consoleUrl && <p className="muted setup-console-hint">Bookmark it. From outside your network, open it through a VPN or SSH tunnel.</p>}
           {mode === "first-run" && <>
@@ -942,9 +953,9 @@ export function SetupWizard({ initialStep = 0, jumpNonce = 0, mode = "redeploy",
           {startWarning && <p className="danger-note">The Battlegroup did not start: {startWarning} Start it from Home once the console is back.</p>}
           <p className="muted">Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.</p>
         </div>}
-        <div className="wizard-controls setup-controls">
-          <button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-          <button className="setup-next" disabled={step === steps.length - 1 || !activeStepReady} onClick={nextStep}>Next</button>
+        <div className="setup-controls">
+          <button type="button" className="sp-btn" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+          <button type="button" className="sp-btn primary" disabled={step === steps.length - 1 || !activeStepReady} onClick={nextStep}>Next</button>
         </div>
       </div>
     </section>
@@ -968,12 +979,9 @@ export function validDatacenterId(value: string) {
   return value.length <= 253 && datacenterIdPattern.test(value);
 }
 
-function ReviewGrid({ items }: { items: [string, string][] }) {
-  return <div className="key-value-grid">{items.map(([label, value]) => <div className="key-value-item" key={label}>
-    <span>{label}</span>
-    {/* Long constants like ADMIN_AUTH_DISABLED may only wrap at their underscores. */}
-    <strong>{(value || "Not set").split("_").map((part, index) => index === 0 ? part : <Fragment key={index}>_<wbr />{part}</Fragment>)}</strong>
-  </div>)}</div>;
+function ReviewFacts({ items }: { items: [string, string][] }) {
+  // Long constants like ADMIN_AUTH_DISABLED may only wrap at their underscores.
+  return <Facts items={items.map(([label, value]) => [label, (value || "Not set").split("_").map((part, index) => index === 0 ? part : <Fragment key={index}>_<wbr />{part}</Fragment>)])} />;
 }
 
 function titleCase(value: string) {

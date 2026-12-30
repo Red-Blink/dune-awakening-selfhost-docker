@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Eye, FileUp, Trash2, Undo2, X } from "lucide-react";
+import { MenuButton } from "../../spatial";
 import { addonTestingApi, type AddonTestingState } from "../../api/addons";
 import { ApiError } from "../../api/client";
 import { formatAddonError, formatPermissionLabel, normalizeAddonBridgeRequest } from "./addonUi";
@@ -6,11 +8,11 @@ import { formatAddonError, formatPermissionLabel, normalizeAddonBridgeRequest } 
 type Props = {
   state: AddonTestingState;
   onState: (state: AddonTestingState) => void;
-  confirmAction: (message: string, options?: { danger?: boolean; confirmLabel?: string }) => Promise<boolean>;
 };
 
-export function AddonTestingPanel({ state, onState, confirmAction }: Props) {
+export function AddonTestingPanel({ state, onState }: Props) {
   const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
   const [error, setError] = useState("");
   const [previewFrame, setPreviewFrame] = useState<{ buildId: string; src: string } | null>(null);
   const [diagnostics, setDiagnostics] = useState<string[]>([]);
@@ -98,12 +100,6 @@ export function AddonTestingPanel({ state, onState, confirmAction }: Props) {
     void update(() => addonTestingApi.upload(file, build));
   }
 
-  async function removeBuild() {
-    if (build && await confirmAction("Remove the current and previous test builds and their test data?", { danger: true, confirmLabel: "Remove Test Builds" })) {
-      await update(() => addonTestingApi.remove(build.buildId));
-    }
-  }
-
   function openPreview() {
     if (!build) return;
     void run(async () => {
@@ -114,42 +110,49 @@ export function AddonTestingPanel({ state, onState, confirmAction }: Props) {
     });
   }
 
-  return <section className="action-section addon-testing-panel" aria-label="Addon Testing" aria-busy={busy}>
-    <div className="panel-title">
-      <h3>Addon Testing</h3>
-      <button type="button" disabled={busy} onClick={() => void update(() => addonTestingApi.setEnabled(false))}>Disable Testing</button>
-    </div>
-    <p>Preview a local ZIP with approved Console reads and isolated test storage. Game changes and scheduled jobs are blocked.</p>
-    <div className="addon-testing-toolbar">
-      <input ref={input} hidden type="file" accept=".zip,application/zip" aria-label="Addon ZIP" onChange={(event) => {
-        chooseFile(event.target.files?.[0]);
-        event.target.value = "";
-      }} />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()}>{build ? "Replace Build" : "Upload ZIP"}</button>
-      {build && !preview && <button type="button" disabled={busy} onClick={openPreview}>{build.approved ? "Open Preview" : "Approve & Open Preview"}</button>}
-      {preview && <button type="button" disabled={busy} onClick={() => setPreviewFrame(null)}>Close Preview</button>}
-      {build && state.previous && <button type="button" disabled={busy} onClick={() => void update(() => addonTestingApi.rollback(build.buildId))}>Restore Previous Build</button>}
-      {build && <button type="button" disabled={busy} onClick={() => void removeBuild()}>Remove Test Builds</button>}
-    </div>
+  return <div className="sp-stack addon-testing-panel" aria-busy={busy}>
+    <input ref={input} hidden type="file" accept=".zip,application/zip" aria-label="Addon ZIP" onChange={(event) => {
+      chooseFile(event.target.files?.[0]);
+      event.target.value = "";
+    }} />
+    {!build && <button type="button" className={`sp-addon-drop ${over ? "over" : ""}`} disabled={busy} onClick={() => input.current?.click()}
+      onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={(event) => { event.preventDefault(); setOver(false); chooseFile(event.dataTransfer.files[0]); }}><FileUp size={26} aria-hidden="true" /><strong>Drop a ZIP or Click to Upload</strong><span>Up to {Math.round(state.maxUploadBytes / 2 ** 20)} MB</span></button>}
     {busy && <p role="status">Working on your test build…</p>}
-    {error && <p className="danger-note" role="alert">{error}</p>}
-    {build && <div className="addon-testing-build">
-      <div className="panel-title">
+    {error && <p className="sp-note bad" role="alert">{error}</p>}
+    {build && <div className="sp-inset sp-stack-s">
+      <div className="sp-flex between">
         <strong>{build.name} <span className="muted">v{build.version}</span></strong>
-        <span className="muted">{new Date(build.uploadedAt).toLocaleString()}</span>
+        <span className="muted sp-small" data-no-translate>{new Date(build.uploadedAt).toLocaleString()}</span>
+        <div className="sp-flex">
+          {!preview && <button type="button" className="sp-btn primary" disabled={busy} onClick={openPreview}><Eye size={16} aria-hidden="true" />{build.approved ? "Open Preview" : "Approve & Open Preview"}</button>}
+          {preview && <button type="button" className="sp-btn" disabled={busy} onClick={() => setPreviewFrame(null)}><X size={16} aria-hidden="true" />Close Preview</button>}
+          <MenuButton text="Build Actions" label="Build Actions" disabled={busy} items={[
+            { label: "Replace Build", icon: FileUp, run: () => input.current?.click() },
+            state.previous && { label: "Restore Previous Build", note: `${state.previous.name} v${state.previous.version}`, icon: Undo2, run: () => { void update(() => addonTestingApi.rollback(build.buildId)); } },
+            "-",
+            { label: "Remove Test Builds", note: "Removes the current and previous builds and their test data.", icon: Trash2, danger: true, hold: true, run: () => { void update(() => addonTestingApi.remove(build.buildId)); } }
+          ]} />
+        </div>
       </div>
+      {build.cover ? <figure className="sp-test-cover">
+        <img key={build.buildId} src={`data:image/webp;base64,${build.cover}`} alt="Addon Cover" />
+        <figcaption>Review the Cover Before Approval</figcaption>
+      </figure> : <p className="muted">No Cover Included. New Catalog Submissions Require cover.webp.</p>}
       <p><strong>Preview Permissions</strong> · {build.previewPermissions.length ? build.previewPermissions.map(formatPermissionLabel).join(", ") : "None"}</p>
       {build.permissions.some((permission) => !build.previewPermissions.includes(permission)) && <p>
         <strong>Unavailable in Preview</strong> · {build.permissions.filter((permission) => !build.previewPermissions.includes(permission)).map(formatPermissionLabel).join(", ")}
       </p>}
-      <details className="addon-testing-details"><summary>Build Details</summary><p>SHA-256 <code>{build.sha256}</code></p>
+      <details className="sp-more"><summary>Build Details</summary>
+        {build.coverSha256 && <p>Cover SHA-256 <code data-no-translate>{build.coverSha256}</code></p>}
+        <p>SHA-256 <code>{build.sha256}</code></p>
         {state.previous && <p><strong>Previous Build</strong> · {state.previous.name} v{state.previous.version} · {new Date(state.previous.uploadedAt).toLocaleString()}</p>}
       </details>
     </div>}
     {preview && previewFrame && <iframe key={previewFrame.src} ref={frame} className="addon-frame" title={preview.name} src={previewFrame.src} sandbox="allow-scripts" referrerPolicy="no-referrer" />}
-    {(preview || diagnostics.length > 0) && <details className="addon-testing-details" open={diagnostics.length > 0}>
+    {(preview || diagnostics.length > 0) && <details className="sp-more" open={diagnostics.length > 0}>
       <summary>Preview Diagnostics</summary>
       {diagnostics.length ? <ul className="addon-testing-diagnostics" role="log">{diagnostics.map((message, index) => <li key={index}>{message}</li>)}</ul> : <p>No preview errors reported.</p>}
     </details>}
-  </section>;
+  </div>;
 }

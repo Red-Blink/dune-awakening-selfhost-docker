@@ -160,14 +160,14 @@ export function BuildingUnlocksTab({ dbPlayerId, playerName, confirmAction, onAc
             {groups.map((option) => <option key={option}>{option}</option>)}
           </select>
           <label className="playerAdmin_buildingExperimentalToggle"><input type="checkbox" checked={showExperimental} onChange={(event) => { setShowExperimental(event.target.checked); setGroup(""); }} /> Show Experimental</label>
-          <button disabled={!dbPlayerId || loading} onClick={() => void load()}>{loading ? "Loading..." : "Reload"}</button>
+          <button disabled={!dbPlayerId || loading} onClick={() => void load()}>{loading ? <span className="loading-dots">Loading</span> : "Reload"}</button>
         </div>
       </div>
       {error ? <p className="playerAdmin_note danger">{error}</p> : <DataTable
         rows={sorted.sortedRows}
         columns={["image", "unlockName", "itemId", "group", "requirement", "status"]}
         columnLabels={{ image: "Preview", unlockName: "Building Set", itemId: "Item ID", requirement: "Requires" }}
-        emptyMessage={loading ? "Loading building sets..." : "No building sets match this filter."}
+        emptyMessage={loading ? <span className="loading-dots">Loading Building Sets</span> : "No building sets match this filter."}
         sortColumn={sorted.sortColumn}
         sortDirection={sorted.sortDirection}
         onSort={sorted.onSort}

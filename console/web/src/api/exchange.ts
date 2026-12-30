@@ -176,6 +176,8 @@ export const exchangeApi = {
     const qs = search.toString();
     return api<ExchangeBoardResponse>(`/api/exchange/board${qs ? `?${qs}` : ""}`);
   },
+  // Average price per day of the last 30 days: item id to [day 0–29, price] pairs.
+  priceTrends: () => api<{ capabilities: { exchangeHistory?: boolean }; reason?: string; days: number; trends: Record<string, [number, number][]> }>("/api/exchange/price-trends"),
   items: (params: { q?: string; page?: number; pageSize?: number; sortColumn?: string; sortDirection?: "asc" | "desc"; owner?: ExchangeOwner; category?: string } = {}) => {
     const search = new URLSearchParams();
     if (params.q) search.set("q", params.q);

@@ -5,9 +5,10 @@ import { marketBotApi, type MarketBotStatus } from "../../api/marketBot";
 import { marketBotItemsApi } from "../../api/marketBotItems";
 import { _resetBoardCacheForTests } from "./ExchangeBoardTab";
 import { ExchangePanel } from "./ExchangePanel";
+import { ToastStack, clearToasts } from "../../spatial/toasts";
 
 vi.mock("../../api/exchange", () => ({
-  exchangeApi: { board: vi.fn(), listings: vi.fn(), transactions: vi.fn(), transactionOverview: vi.fn(), getConfig: vi.fn(), saveConfig: vi.fn() }
+  exchangeApi: { board: vi.fn(), priceTrends: vi.fn(), listings: vi.fn(), transactions: vi.fn(), transactionOverview: vi.fn(), getConfig: vi.fn(), saveConfig: vi.fn() }
 }));
 vi.mock("../../api/marketBot", () => ({
   marketBotApi: { status: vi.fn(), exchanges: vi.fn(), buybackLog: vi.fn(), runBuyback: vi.fn(), runSeed: vi.fn() }
@@ -50,13 +51,23 @@ function botStatus(): MarketBotStatus {
 
 function renderPanel(overrides: Partial<Parameters<typeof ExchangePanel>[0]> = {}) {
   const props = { onError: vi.fn(), confirmAction: vi.fn().mockResolvedValue(true), formatMutationResult: vi.fn().mockReturnValue(""), ...overrides };
-  render(<ExchangePanel {...props} />);
+  render(<><ExchangePanel {...props} /><ToastStack /></>);
   return props;
 }
-const lastBoardCall = () => vi.mocked(exchangeApi.board).mock.lastCall?.[0];
+// Sorting and filters of a tab share a menu.
+function choose(item: string | RegExp, menu = "Sort and Filter") {
+  fireEvent.click(screen.getByRole("button", { name: menu }));
+  const name = typeof item === "string" ? new RegExp(`^${item}`) : item;
+  fireEvent.click(screen.queryByRole("menuitem", { name }) || screen.getByRole("menuitemradio", { name }));
+}
+// The offers strip asks for its own four rows; everything else is the list.
+const isOffers = (params?: { view?: string; pageSize?: number }) => params?.view === "below" && params.pageSize === 4;
+const lastBoardCall = () => vi.mocked(exchangeApi.board).mock.calls.map(([params]) => params).filter((params) => !isOffers(params)).at(-1);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearToasts();
+  vi.mocked(exchangeApi.priceTrends).mockResolvedValue({ capabilities: { exchangeHistory: true }, days: 30, trends: { Belt: [[0, 800], [29, 950]] } });
   window.localStorage.clear();
   _resetBoardCacheForTests();
   vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse());
@@ -78,43 +89,63 @@ beforeEach(() => {
 describe("ExchangePanel board", () => {
   it("shows one row per item and names the grade a comparison belongs to", async () => {
     renderPanel();
-    const row = (await screen.findByText("Stabilization Belt")).closest("tr")!;
-    expect(within(row).getByText("Ranked Weapons · Tier 6")).toBeInTheDocument();
-    expect(within(row).getByText("50% below bot").parentElement).toHaveTextContent("Grade 3");
-    expect(within(screen.getByText("Axle").closest("tr")!).getByText("Bot only")).toBeInTheDocument();
+    const row = await screen.findByRole("button", { name: "Show Details for Stabilization Belt" });
+    expect(within(row).getByText("Ranked Weapons · Tier 6 · Grade 3")).toBeInTheDocument();
+    // Prices belong to the compared grade, not to the cheapest one.
+    expect(within(row).getByText("50% below")).toBeInTheDocument();
+    expect(within(row).getByText("2,000")).toBeInTheDocument();
+    expect(within(row).getByText("4,000")).toBeInTheDocument();
+    expect(await within(row).findByRole("img", { name: "Sold for 800 to 950 Solari" })).toBeInTheDocument();
+    const other = within(screen.getByRole("button", { name: "Show Details for Axle" }));
+    expect(other.getByText("No player listing")).toBeInTheDocument();
+    expect(other.getByTitle("Not enough recorded sales")).toHaveTextContent("–");
     expect(lastBoardCall()).toMatchObject({ view: "all", sortColumn: "display_name", sortDirection: "asc", page: 0 });
   });
 
   it("filters by tile, category, tier and grade and clears them together", async () => {
     renderPanel();
     await screen.findByText("Axle");
-    fireEvent.click(screen.getByRole("button", { name: /Players Below Bot Price/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Below Bot Price" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Category" }), { target: { value: "utility" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Tier" }), { target: { value: "0" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "3" } });
+    choose("No Tier");
+    choose("Grade 3");
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ view: "below", category: "utility", tier: "0", quality: "3" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Filter: No Tier, Grade 3" }));
+    await waitFor(() => expect(lastBoardCall()).toMatchObject({ view: "below", category: "utility", tier: "", quality: "" }));
+    vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse({ rows: [], totalCount: 0 }));
+    choose("Refresh Prices");
+    fireEvent.click(await screen.findByRole("button", { name: "Clear Filters" }));
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ view: "all", category: "", tier: "", quality: "" }));
+  });
+
+  it("shows the best offers of the whole board and opens one", async () => {
+    renderPanel();
+    const offers = await screen.findByRole("region", { name: "Best Offers Below Bot Price" });
+    expect(vi.mocked(exchangeApi.board).mock.calls.filter(([params]) => isOffers(params))[0][0]).toMatchObject({ sortColumn: "delta", sortDirection: "asc", page: 0 });
+    // Axle has no player price, so it is no offer.
+    expect(within(offers).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(within(offers).getByRole("button", { name: /Stabilization Belt/ }));
+    expect(screen.getByRole("dialog", { name: "Item Details" })).toBeInTheDocument();
   });
 
   it("searches while typing, sorts by column and pages", async () => {
     vi.mocked(exchangeApi.board).mockResolvedValue(boardResponse({ totalCount: 120 }));
     renderPanel();
     await screen.findByText("Axle");
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next Page" }));
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ page: 1 }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: " belt " } });
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ q: "belt", page: 0 }));
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Best Price" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Player Price" }));
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ sortColumn: "lowest_price", sortDirection: "desc" }));
-    expect(screen.getByRole("columnheader", { name: "Best Price" })).toHaveAttribute("aria-sort", "descending");
+    expect(await screen.findByRole("button", { name: "Sort by Player Price, currently descending" })).toBeInTheDocument();
   });
 
   it("returns to the last page when later pages disappear", async () => {
     vi.mocked(exchangeApi.board).mockResolvedValueOnce(boardResponse({ totalCount: 120 })).mockResolvedValue(boardResponse({ totalCount: 2 }));
     renderPanel();
     await screen.findByText("Axle");
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next Page" }));
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ page: 0 }));
     expect(vi.mocked(exchangeApi.board).mock.calls.some(([params]) => params?.page === 1)).toBe(true);
   });
@@ -122,19 +153,22 @@ describe("ExchangePanel board", () => {
   it("opens item details on the cheapest grade, switches grades and closes with Escape", async () => {
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
-    const details = screen.getByRole("complementary", { name: "Item Details" });
+    const details = screen.getByRole("dialog", { name: "Item Details" });
     expect(await within(details).findByText("Halfmoondee")).toBeInTheDocument();
     expect(exchangeApi.listings).toHaveBeenLastCalledWith("Belt", 0, "all");
     expect(exchangeApi.transactions).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: "Belt", quality: 0, hours: 720 }));
-    fireEvent.click(within(details).getByRole("button", { name: /Grade 3/ }));
+    fireEvent.click(within(details).getByRole("tab", { name: /Grade 3/ }));
     await waitFor(() => expect(exchangeApi.listings).toHaveBeenLastCalledWith("Belt", 3, "all"));
+    fireEvent.click(within(details).getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Axle" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Item Details" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Item Details" })).not.toBeInTheDocument();
+    // Closing returns to the item that was shown last.
+    expect(screen.getByRole("button", { name: "Show Details for Axle" })).toHaveFocus();
     const opener = screen.getByRole("button", { name: "Show Details for Stabilization Belt" });
     opener.focus();
     fireEvent.keyDown(opener, { key: "ArrowDown" });
     expect(screen.getByRole("button", { name: "Show Details for Axle" })).toHaveFocus();
-    expect(screen.getByRole("heading", { name: "Axle" })).toBeInTheDocument();
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(screen.queryByRole("complementary", { name: "Item Details" })).not.toBeInTheDocument();
   });
 
   it("hides a seller after confirmation and keeps the other filter settings", async () => {
@@ -188,7 +222,7 @@ describe("ExchangePanel Market Bot", () => {
   it("shows bot controls only when the market status endpoint is reachable", async () => {
     renderPanel();
     await screen.findByText("Axle");
-    expect(screen.queryByRole("button", { name: "Market Bot Settings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bot Settings" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Market Bot Status")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Seller Filters" })).toBeInTheDocument();
   });
@@ -199,7 +233,7 @@ describe("ExchangePanel Market Bot", () => {
     const strip = await screen.findByLabelText("Market Bot Status");
     expect(within(strip).getByText("In 1 h 30 min")).toBeInTheDocument();
     expect(within(strip).getByText("Failed 5 min ago")).toBeInTheDocument();
-    expect(within(strip).getByText("No restore point")).toBeInTheDocument();
+    expect(within(strip).getByTitle("No restore point is created")).toHaveTextContent("Off");
   });
 
   it("runs a reseed only after confirmation and reloads the board", async () => {
@@ -207,13 +241,26 @@ describe("ExchangePanel Market Bot", () => {
     vi.mocked(marketBotApi.runSeed).mockResolvedValue({ status: "seeded", listingCount: "7362", exchangeId: "1", backupSkipped: true });
     const confirmAction = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
     renderPanel({ confirmAction });
-    fireEvent.click(await screen.findByRole("button", { name: "Reseed Now" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reseed Market" }));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining("safety backups are off"), expect.objectContaining({ danger: true })));
     expect(marketBotApi.runSeed).not.toHaveBeenCalled();
     const loads = vi.mocked(exchangeApi.board).mock.calls.length;
-    fireEvent.click(screen.getByRole("button", { name: "Reseed Now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reseed Market" }));
     expect(await screen.findByText(/Reseed finished: 7362 listings on exchange 1\. No safety backup was taken\./)).toBeInTheDocument();
     await waitFor(() => expect(vi.mocked(exchangeApi.board).mock.calls.length).toBeGreaterThan(loads));
+  });
+});
+
+describe("ExchangePanel quick reseed", () => {
+  it("needs only a second click when a safety backup covers the run", async () => {
+    vi.mocked(marketBotApi.status).mockResolvedValue({ ...botStatus(), settings: { safetyBackups: true } });
+    vi.mocked(marketBotApi.runSeed).mockResolvedValue({ status: "seeded", listingCount: "12", exchangeId: "1" });
+    const { confirmAction } = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Reseed Market" }));
+    expect(marketBotApi.runSeed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reseed Now?" }));
+    expect(await screen.findByText(/Reseed finished: 12 listings/)).toBeInTheDocument();
+    expect(confirmAction).not.toHaveBeenCalled();
   });
 });
 
@@ -225,11 +272,13 @@ describe("ExchangePanel read-only permissions", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show Details for Stabilization Belt" }));
     await screen.findByText("Halfmoondee");
     expect(screen.getByRole("region", { name: "Market Bot Status" })).toBeInTheDocument();
-    for (const name of ["Hide Seller Halfmoondee", "Edit Bot Price", "Run Buyback", "Reseed Now"]) {
+    for (const name of ["Hide Seller Halfmoondee", "Edit Bot Price", "Reseed Now"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: "View Transactions" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Market Bot Settings" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Bot Settings" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
+    expect(screen.queryByRole("button", { name: /Run Buyback/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Seller Filters" }));
     const settings = await screen.findByRole("dialog", { name: "Exchange Filter Settings" });
     expect(within(settings).getByRole("button", { name: "Save" })).toBeDisabled();
@@ -247,14 +296,16 @@ describe("ExchangePanel failed runs", () => {
     vi.mocked(marketBotApi.status).mockResolvedValue(botStatus());
     vi.mocked(marketBotApi.runBuyback).mockRejectedValue(new Error("backup failed"));
     const { onError } = renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Run Buyback" }));
+    await screen.findByRole("button", { name: "Bot Settings" });
+    fireEvent.click(screen.getByRole("button", { name: "Run Buyback Now" }));
     await waitFor(() => expect(marketBotApi.status).toHaveBeenCalledTimes(2));
     expect(onError).toHaveBeenLastCalledWith("backup failed");
     // One failed status request must not take the controls away.
     vi.mocked(marketBotApi.status).mockRejectedValue(new Error("offline"));
-    fireEvent.click(screen.getByRole("button", { name: "Run Buyback" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reseed Market" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Run Buyback Now" }));
     await waitFor(() => expect(marketBotApi.status).toHaveBeenCalledTimes(3));
-    expect(screen.getByRole("button", { name: "Market Bot Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bot Settings" })).toBeInTheDocument();
   });
 });
 
@@ -267,11 +318,11 @@ describe("ExchangePanel tabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Transactions" }));
     const pane = screen.getByRole("tabpanel", { name: "Transactions" });
     fireEvent.click(await within(pane).findByRole("button", { name: "Show Details for Stabilization Belt" }));
-    fireEvent.click(within(pane).getByRole("button", { name: "Open in Exchange" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Market Board" }));
     await waitFor(() => expect(lastBoardCall()).toMatchObject({ templateId: "Belt" }));
     fireEvent.click(await screen.findByRole("button", { name: "Close Details" }));
     const calls = vi.mocked(exchangeApi.board).mock.calls.length;
-    fireEvent.click(within(screen.getByRole("tabpanel", { name: "Exchange" })).getByRole("button", { name: "Refresh" }));
+    choose("Refresh Prices");
     await waitFor(() => expect(vi.mocked(exchangeApi.board).mock.calls.length).toBe(calls + 1));
     expect(screen.queryByRole("button", { name: "Close Details" })).not.toBeInTheDocument();
   });
@@ -282,7 +333,7 @@ describe("ExchangePanel tabs", () => {
     await screen.findByText("Axle");
     fireEvent.click(screen.getByRole("tab", { name: "Bot Items" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Sell Stabilization Belt" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Exchange" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Market Board" }));
     expect(screen.getByRole("tab", { name: /Bot Items.*1 Unsaved/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /Bot Items/ }));
     expect(screen.getByRole("checkbox", { name: "Sell Stabilization Belt" })).not.toBeChecked();
@@ -296,7 +347,8 @@ describe("ExchangePanel tabs", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit Bot Price" }));
     expect(await screen.findByRole("checkbox", { name: "Sell Stabilization Belt" })).toBeInTheDocument();
     expect(screen.queryByText("Stabilization Belt Clip")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Exchange" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Market Board" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Details for Stabilization Belt" }));
     fireEvent.click(screen.getByRole("button", { name: "View Transactions" }));
     await waitFor(() => expect(exchangeApi.transactionOverview).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: "Belt", hours: 720, q: "" })));
   });

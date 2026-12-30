@@ -146,10 +146,10 @@ export function PrivateNetwork({ apply, confirm, result, disabled, serverTitle }
     catch { setInstructions(true); }
   }
 
-  return <section className="action-section private-network">
+  return <section className="sp-card private-network">
     <div className="pn-heading">
-      <div><h4><ShieldCheck size={21} aria-hidden="true" />Tailscale</h4>
-        <p>Let friends join your server over a private network without opening router ports.</p>
+      <div><h2><ShieldCheck size={18} aria-hidden="true" />Private Network</h2>
+        <p>Let friends join through Tailscale, without opening ports on your router.</p>
       </div>
       <span className={online ? "pn-status connected" : "pn-status"} role="status">
         {pending === "install" ? "Installing" : pending === "connect" ? "Connecting" : state ? labels[state] : error ? "Unavailable" : "Checking"}
@@ -225,17 +225,18 @@ export function PrivateNetwork({ apply, confirm, result, disabled, serverTitle }
           </div>
           {result}
         </div>
-        <dl className="pn-facts">
+      </div>
+    </>}
+    {checked && !error && online && <p role="status">Server check complete. A player joining from another network is the final connection test.</p>}
+    {removedBoth && <div className="pn-removal-result" role="status">Tailscale removed from this server and your account.</div>}
+    <details className="sp-more"><summary>Connection Details</summary><div className="pn-more">
+    {data && removedIp === undefined && <dl className="pn-facts">
           <div><dt>Tailscale IP</dt><dd dir="ltr">{data.ip || "—"}</dd></div>
           <div><dt>Saved Local IP</dt><dd dir="ltr">{data.selected === "auto" ? "Automatic" : data.selected}</dd></div>
           <div><dt>Game Servers</dt><dd>{!online ? "Not Connected" : data.binding === "matched" ? "Using Tailscale" : data.binding === "different" ? "Different Address" : data.binding === "stopped" ? "Stopped" : "Unverified"}</dd></div>
           <div><dt>Game Ports</dt><dd dir="ltr">TCP {data.ports.tcp.join(", ")}<br/>UDP {data.ports.udp.join("–")}</dd></div>
           {data.managed && <div><dt>Start With Docker</dt><dd>Enabled</dd></div>}
-        </dl>
-      </div>
-    </>}
-    {checked && !error && online && <p role="status">Server check complete. A player joining from another network is the final connection test.</p>}
-    {removedBoth && <div className="pn-removal-result" role="status">Tailscale removed from this server and your account.</div>}
+        </dl>}
     {canRemoveDevice && data && <div className="pn-removal">
       <label className="pn-choice">
         <input type="checkbox" checked={removeDevice} disabled={locked}
@@ -264,6 +265,7 @@ export function PrivateNetwork({ apply, confirm, result, disabled, serverTitle }
         </button>
       </>}
     </div>
+    </div></details>
     {usingTunnel && data?.managed && <p>Switch the game to another address before disconnecting or removing Tailscale.</p>}
     {!usingTunnel && stillBound && data?.managed && <p>Game servers are still using Tailscale. Wait for the restart to finish, then check the connection.</p>}
   </section>;

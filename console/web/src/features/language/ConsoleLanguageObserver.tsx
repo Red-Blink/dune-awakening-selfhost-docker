@@ -152,7 +152,13 @@ export function ConsoleLanguageObserver() {
       const currentVal = node.nodeValue || "";
       const previous = textTranslations.get(node);
       const sourceVal = previous && currentVal === previous.applied ? previous.source : currentVal;
-      const replacement = translatePreservingWhitespace(sourceVal);
+      // Older dictionaries include punctuation that is now animated in CSS.
+      const progress = parent.classList.contains("loading-dots");
+      let replacement = translatePreservingWhitespace(sourceVal);
+      if (progress) {
+        replacement ??= translatePreservingWhitespace(sourceVal + "...") ?? translatePreservingWhitespace(sourceVal + "…");
+        if (replacement) replacement = replacement.replace(/(?:\.{3}|…)\s*$/, "");
+      }
       const nextValue = replacement ?? sourceVal;
       // Untranslated live data is never captured for later restoration.
       if (nextValue !== sourceVal) textTranslations.set(node, { source: sourceVal, applied: nextValue });

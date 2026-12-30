@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 const pictureSwitch = vi.hoisted(() => ({ hide: "" }));
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 async function openSkills() {
   render(<CharacterAdminUI {...baseProps} detail={{ player: { actual_online_status: "Online" }, capabilities: {} }} />);
-  fireEvent.click(screen.getByRole("button", { name: "Skills" }));
+  openSection("Skills");
   return screen.findByRole("heading", { name: "Trooper" });
 }
 

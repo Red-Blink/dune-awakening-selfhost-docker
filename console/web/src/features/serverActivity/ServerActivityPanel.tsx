@@ -1,450 +1,241 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ScanSearch, ShieldAlert, Wallet, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Activity, ArrowLeftRight, Bell, Clock3, History, ListFilter, RefreshCw, ScanSearch, ShieldAlert, SlidersHorizontal, Wallet, X, type LucideIcon } from "lucide-react";
 import { api } from "../../api/client";
-import { ExchangeTransactionsTab } from "../exchange/ExchangeTransactionsTab";
 import { friendlyMapName } from "../maps/mapNames";
-import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+import { Actions, Dialog, Empty, Expand, Facts, Meter, MenuButton, PageHead, RunButton, SearchExpand, Segments, Skeleton, toast, type MenuItem } from "../../spatial";
 import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
-import "./serverActivity.css";
 import { ArrivalInspection, type ArrivalSummary } from "./ArrivalInspection";
-import { cycleDialogFocus } from "../../components/common/accessibility";
-const ACTIVITY_TABS: PageTab[] = [
-  { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
-  { id: "economy", label: "Economy", icon: Wallet, widgets: [] },
-  { id: "sessions", label: "Sessions", icon: Clock3, widgets: [] },
-  { id: "cheat-flags", label: "Cheat Flags", icon: ShieldAlert, widgets: [] }
-];
+import { ActivityChart, type ChartMetric } from "./ActivityChart";
+import { lastHours, onlinePerHour, solariPerHour, HOUR } from "./hourlyValues";
+import {
+  ActivityTable, ActivityTime, atLeast, CheatFlagDetails, displayAmount, duration, FLAG_LABELS, flagName, MIN_SEVERITY_OPTIONS, SessionDetails, SEVERITY_LABEL, SEVERITY_TONE, signedAmount, TransferReceipt, WalletAlertDetails, walletAlertId,
+  type CheatFlagsView, type EconomyView, type OpenPlayerCombat, type SessionsView, type TransferView
+} from "./ActivityDetails";
+import { ActivityTimeline, TimelineHead, type TimelineEntry } from "./ActivityTimeline";
+import { useFloatingFrame } from "../../skins/frame";
+import "./spatial.css";
 
-type Player = { id: string; name: string };
-type Grade = { name: string; grade: number | null; rolls: (number | null)[]; review: boolean };
-type Gear = { template: string; augments: Grade[] };
-type Profile = {
-  wallet: { currency: string; balance: string }[];
-  coins: string;
-  augmentedItems: number;
-  gear: Gear[];
-};
-type Receipt = {
-  id: string;
-  recorded_at: string;
-  game_build: string;
-  player_count: number;
-  base_count: number;
-};
-type ReceiptDetail = {
-  players: { character: string; action: string; source: Profile | null; before: Profile | null; after: Profile | null; insertedItems: number | null }[];
-  bases: { name: string; placement: string; coins: string | null }[];
-  next: number | null;
-};
-type TransferView = {
-  entries: Receipt[];
-  next: string | null;
-  ledger: { kind: string; name: string; mode: string | null; target_ref: string | null; transferred_at: string }[];
-  gameCounts: (ArrivalSummary & { name: string; count: number; detected_at?: string | null; deleted?: boolean; current_name?: string | null })[];
-  hasMoreGameCounts: boolean;
-};
-type Sample = { sampled_at: string; credits: string };
-type WalletAlert = {
-  account_id: string;
-  name?: string | null;
-  sampled_at: string;
-  previous_at: string;
-  delta: string;
-  credits: string;
-  previous: string;
-  recordedTransfer: boolean;
-  admin_adjustment: string | null;
-  soleAccountId?: string | null;
-  exchange?: { events: number; value: string } | null;
-};
-type EconomyView = {
-  samples: Sample[];
-  alerts: WalletAlert[];
-  players: Player[];
-  threshold: string;
-  canConfigure: boolean;
-};
-type SessionsView = {
-  days: { day: string; logins: number; average_seconds: number | null; peak_online: number | null }[];
-  sessions: { account_id: string; name?: string | null; started_at: string; last_seen_at: string; ended_at: string | null; active_seconds: number; active: boolean }[];
-  players: Player[];
-  progression: (Sample & { xp: string | null; level: number | null; xp_change: string | null; credits_change: string | null })[];
-};
-type FlagSeverity = "info" | "review" | "high";
-type FlagDeathContext = {
-  source: "game" | "combat";
-  time: string;
-  map: string | null;
-  partitionId: string | null;
-  coordinates: { x: number; y: number; z: number } | null;
-  cause: string | null;
-  damage: string | null;
-  killer: string | null;
-  victim: string | null;
-  playerId?: string;
-  npcDeaths?: { count: number; partial: boolean };
-};
-type OpenPlayerCombat = (playerId: string, playerName: string) => void;
-type FlagRow = {
-  id: string;
-  event_time: string;
-  fls_id: string;
-  type: string;
-  severity: FlagSeverity;
-  account_id: string | null;
-  name: string | null;
-  death?: FlagDeathContext | null;
-};
-type CheatFlagsView = {
-  supported: boolean;
-  flags: FlagRow[];
-  types: { type: string; count: number; severity: FlagSeverity }[];
-  total: number;
-  next: string | null;
-  players: Player[];
-};
-type ActivityData = TransferView | EconomyView | SessionsView | CheatFlagsView;
+type Kind = "sessions" | "economy" | "cheat-flags" | "transfers";
+type Views = { sessions?: SessionsView; economy?: EconomyView; "cheat-flags"?: CheatFlagsView; transfers?: TransferView };
+type Entry = TimelineEntry & { kind: Kind; words: string; detail?: { label: string; width: number; height: number; body: (close: () => void) => React.ReactNode }; character?: ActivityCharacter };
+const KINDS: { id: Kind; label: string }[] = [{ id: "sessions", label: "Sessions" }, { id: "economy", label: "Economy" }, { id: "cheat-flags", label: "Cheat Flags" }, { id: "transfers", label: "Transfers" }];
+const ICONS: Record<Kind, LucideIcon> = { sessions: Clock3, economy: Wallet, "cheat-flags": ShieldAlert, transfers: ArrowLeftRight };
+const hourFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
-const numberFormat = new Intl.NumberFormat();
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const eventTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
-const coordinateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, useGrouping: false });
-const displayAmount = (value: string | number | bigint) => numberFormat.format(typeof value === "string" ? BigInt(value) : value);
-const signedAmount = (value: string | bigint) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
-const duration = (seconds: number) => `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
-
-function ActivityTime({ value }: { value: string }) {
-  const time = new Date(value);
-  return <time className="activity-time" dateTime={value}>
-    <span>{dateFormat.format(time)},</span>{" "}<span>{clockFormat.format(time)}</span>
-  </time>;
-}
-
-type ActivityColumn = { label: string; numeric?: boolean };
-type ActivityRow = { id: string | number; cells: ReactNode[] };
-
-function ActivityTable({ label, columns, rows }: { label: string; columns: ActivityColumn[]; rows: ActivityRow[] }) {
-  return <div className="table-wrap activity-table-wrap">
-    <table className="activity-table" role="table" aria-label={label}>
-      <thead role="rowgroup"><tr role="row">{columns.map((column) =>
-        <th key={column.label} role="columnheader" scope="col" className={column.numeric ? "activity-number" : undefined}>{column.label}</th>
-      )}</tr></thead>
-      <tbody role="rowgroup">{rows.map((row) => <tr key={row.id} role="row">{columns.map((column, index) =>
-        <td key={column.label} role="cell" className={column.numeric ? "activity-number" : undefined}>
-          <span className="activity-cell-label" aria-hidden="true">{column.label}</span>
-          <div className="activity-cell-value">{row.cells[index]}</div>
-        </td>
-      )}</tr>)}</tbody>
-    </table>
-  </div>;
-}
-
-function currencyName(currency: string) {
-  if (currency === "Solaris") return "Solari Credit";
-  if (currency === "HouseCredit") return "House Credit";
-  if (currency === "1") return "Scrip";
-  return currency;
+function read<T>(view: Kind, account: string, extra: Record<string, string> = {}, signal?: AbortSignal) {
+  return api<T>(`/api/server-activity?${new URLSearchParams({ view, account, q: "", ...extra })}`, { signal });
 }
 
 export function ServerActivityPanel({ onOpenPlayerCombat }: { onOpenPlayerCombat?: OpenPlayerCombat }) {
-  const tabs = usePageTabs("dune-console:server-activity", ACTIVITY_TABS);
+  const floating = useFloatingFrame();
+  const [views, setViews] = useState<Views>({});
+  const [errors, setErrors] = useState<Partial<Record<Kind, string>>>({});
+  const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
-  return <section className="panel server-activity">
-    <header className="activity-header">
-      <h2><span>Server Activity</span><span className="addons-title-status">Experimental</span></h2>
-      <button type="button" className="activity-refresh" aria-label="Refresh Activity" title="Refresh Activity" onClick={() => setRefresh((n) => n + 1)}>
-        <RefreshCw size={16} aria-hidden="true" /><span>Refresh Activity</span>
-      </button>
-    </header>
-    <PageTabBar tabs={ACTIVITY_TABS} active={tabs.active} onSelect={tabs.select} label="Server Activity" idPrefix="activity-tab" panelId="activity-panel" />
-    <div id="activity-panel" className="activity-content" role="tabpanel" aria-labelledby={`activity-tab-${tabs.active}`}>
-      <ActivityView key={tabs.active} view={tabs.active} refresh={refresh} onOpenPlayerCombat={onOpenPlayerCombat} />
-    </div>
+  const [now, setNow] = useState(() => Date.now());
+  const [metric, setMetric] = useState<ChartMetric>("online");
+  const [kind, setKind] = useState<"all" | Kind>("all");
+  const [query, setQuery] = useState("");
+  const [hour, setHour] = useState<number | null>(null);
+  const [character, setCharacter] = useState<ActivityCharacter | null>(null);
+  const [minSeverity, setMinSeverity] = useState("");
+  const [flagType, setFlagType] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [thresholdOpen, setThresholdOpen] = useState(false);
+  const [opened, setOpened] = useState<{ id: string; origin: HTMLElement } | null>(null);
+  const generation = useRef(0);
+  const account = character?.id ?? "0";
+
+  // Four records, read together. One that cannot be read leaves the others in place.
+  useEffect(() => {
+    const controller = new AbortController();
+    const id = ++generation.current;
+    setLoading(true);
+    const flagFilter = { ...(flagType ? { type: flagType } : {}), ...(minSeverity ? { severity: minSeverity } : {}) };
+    void Promise.allSettled([
+      read<SessionsView>("sessions", account, {}, controller.signal), read<EconomyView>("economy", account, {}, controller.signal),
+      read<CheatFlagsView>("cheat-flags", account, flagFilter, controller.signal), read<TransferView>("transfers", account, {}, controller.signal)
+    ]).then(([sessions, economy, flags, transfers]) => {
+      if (controller.signal.aborted || generation.current !== id) return;
+      const value = <T,>(result: PromiseSettledResult<T>) => result.status === "fulfilled" ? result.value : undefined;
+      const reason = (result: PromiseSettledResult<unknown>) => result.status === "rejected" ? result.reason instanceof Error ? result.reason.message : String(result.reason) : undefined;
+      setViews({ sessions: value(sessions), economy: value(economy), "cheat-flags": value(flags), transfers: value(transfers) });
+      setErrors({ sessions: reason(sessions), economy: reason(economy), "cheat-flags": reason(flags), transfers: reason(transfers) });
+      setNow(Date.now());
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [account, flagType, minSeverity, refresh]);
+
+  async function loadOlder() {
+    const id = generation.current;
+    const flags = views["cheat-flags"], transfers = views.transfers;
+    const [moreFlags, moreTransfers] = await Promise.all([
+      flags?.next ? read<CheatFlagsView>("cheat-flags", account, { before: flags.next, ...(flagType ? { type: flagType } : {}), ...(minSeverity ? { severity: minSeverity } : {}) }) : null,
+      transfers?.next ? read<TransferView>("transfers", account, { before: transfers.next }) : null
+    ]);
+    if (generation.current !== id) return false;
+    setViews((current) => ({
+      ...current,
+      ...(moreFlags && current["cheat-flags"] ? { "cheat-flags": { ...current["cheat-flags"], flags: [...current["cheat-flags"].flags, ...moreFlags.flags], next: moreFlags.next } } : {}),
+      ...(moreTransfers && current.transfers ? { transfers: { ...current.transfers, entries: [...current.transfers.entries, ...moreTransfers.entries], next: moreTransfers.next } } : {})
+    }));
+    return true;
+  }
+
+  const entries = useMemo(() => buildEntries(views, account !== "0", onOpenPlayerCombat), [views, account, onOpenPlayerCombat]);
+  const slots = useMemo(() => lastHours(now), [now]);
+  const values = useMemo(() => ({ online: onlinePerHour(slots, views.sessions?.sessions || []), solari: solariPerHour(slots, views.economy?.samples || []) }), [slots, views]);
+  const words = query.trim().toLowerCase();
+  const matches = (entry: Entry) => (hour === null || (Date.parse(entry.at) >= slots[hour].from && Date.parse(entry.at) < slots[hour].from + HOUR)) && (!words || entry.words.includes(words));
+  const inReach = entries.filter(matches);
+  const shown = inReach.filter((entry) => kind === "all" || entry.kind === kind);
+  const transfersOnly = kind === "transfers";
+  const hasArrivals = Boolean(views.transfers?.gameCounts.length);
+  const older = Boolean((!transfersOnly && views["cheat-flags"]?.next) || views.transfers?.next);
+  const openEntry = entries.find((entry) => entry.id === opened?.id);
+  const loaded = Object.keys(views).length > 0;
+  const failures = KINDS.filter(({ id }) => errors[id]);
+  const filtered = hour !== null || Boolean(character) || Boolean(minSeverity) || Boolean(flagType);
+  const nearby = [...new Map(entries.flatMap((entry) => entry.character ? [[entry.character.id, entry.character] as const] : [])).values()].slice(0, 12);
+
+  function changeSeverity(value: string) {
+    // Keep the chosen type only while it still meets the new minimum.
+    const current = views["cheat-flags"]?.types.find((row) => row.type === flagType);
+    if (current && value && !atLeast(current.severity, value)) setFlagType("");
+    setMinSeverity(value);
+  }
+  function changeCharacter(next: ActivityCharacter | null) { setCharacter(next); setFlagType(""); }
+  function reset() { setHour(null); setQuery(""); setKind("all"); changeCharacter(null); setMinSeverity(""); }
+  const filterMenu: MenuItem[] = [
+    { heading: "Flag Severity" },
+    ...[{ value: "", label: "All Severities" }, ...MIN_SEVERITY_OPTIONS].map(({ value, label }) => ({ label, checked: minSeverity === value, run: () => changeSeverity(value) })),
+    "-", { heading: "Character" },
+    { label: "All Characters", checked: !character, run: () => changeCharacter(null) },
+    ...nearby.map((person) => ({ label: person.name, checked: character?.id === person.id, run: () => changeCharacter(person) })),
+    "-", { label: "More Filters", note: "Find a character or a flag type", icon: SlidersHorizontal, run: () => setFilterOpen(true) }
+  ];
+
+  return <section className="sp-stack sp-activity server-activity">
+    <PageHead title="Server Activity" intro="Who played, where the Solari went and what the game flagged for review.">
+      <Actions primary={!floating && views.economy?.canConfigure && <button type="button" className="sp-btn" onClick={() => setThresholdOpen(true)}><Bell size={16} aria-hidden="true" />Wallet Alert Threshold</button>}
+        secondary={<button type="button" className="sp-btn" disabled={loading} onClick={() => setRefresh((count) => count + 1)}><RefreshCw size={16} aria-hidden="true" />Refresh</button>}
+        more={floating ? [views.economy?.canConfigure && { label: "Wallet Alert Threshold", note: "Choose what counts as a large change", icon: Bell, run: () => setThresholdOpen(true) }] : undefined}
+      />
+    </PageHead>
+    {!loaded ? <Skeleton kinds={["chart", "rows"]} label="Loading Server Activity" /> : <>
+      <ActivityChart metric={metric} onMetric={setMetric} slots={slots} values={values[metric]} selected={hour} onSelect={(next) => setHour(next === hour ? null : next)} single={character?.name}
+        headline={metric === "online" ? views.sessions ? views.sessions.sessions.filter((row) => row.active).length : null : views.economy?.samples.at(-1) ? BigInt(views.economy.samples.at(-1)!.credits) : null}
+        events={entries.map(({ at, tone }) => ({ at: Date.parse(at), tone }))} />
+      {failures.map(({ id, label }) => <div className="sp-note bad" role="alert" key={id}><span><strong>{label}</strong>: {errors[id]}</span></div>)}
+      <div className={transfersOnly ? "sp-stack sp-activity-transfers" : "sp-cols"} style={{ "--sp-a": "2.3fr" } as React.CSSProperties}>
+        <section className="sp-card flush" aria-label="Activity" aria-busy={loading}>
+          <div className="sp-activity-tools">
+            <Segments label="Activity Type" value={kind} onChange={setKind} items={[{ id: "all" as const, label: "All", count: hasArrivals ? undefined : inReach.length }, ...KINDS.map(({ id, label }) => ({ id, label, count: id === "transfers" && hasArrivals ? undefined : inReach.filter((entry) => entry.kind === id).length }))]} />
+            <div><SearchExpand label="Search Activity" width={220} value={query} onChange={setQuery} /><MenuButton label="Filter by Severity or Character" icon={ListFilter} items={filterMenu} /></div>
+          </div>
+          {transfersOnly && views.transfers && <Arrivals first={views.transfers} full />}
+          {filtered && <div className="sp-activity-chosen">
+            {hour !== null && <button type="button" className="sp-btn sm" onClick={() => setHour(null)}><span data-no-translate>{hourFormat.format(slots[hour].from)} – {hourFormat.format(slots[hour].from + HOUR)}</span><X size={14} aria-label="Remove Filter" /></button>}
+            {character && <button type="button" className="sp-btn sm" onClick={() => changeCharacter(null)}><span data-no-translate>{character.name}</span><X size={14} aria-label="Remove Filter" /></button>}
+            {minSeverity && <button type="button" className="sp-btn sm" onClick={() => changeSeverity("")}>{minSeverity === "high" ? "High Flags Only" : "Flags to Review"}<X size={14} aria-label="Remove Filter" /></button>}
+            {flagType && <button type="button" className="sp-btn sm" onClick={() => setFlagType("")}>{flagName(flagType)}<X size={14} aria-label="Remove Filter" /></button>}
+          </div>}
+          {shown.length ? <ActivityTimeline label="Activity" now={now} entries={shown.map((entry) => ({ ...entry, open: entry.detail ? (origin: HTMLElement) => setOpened({ id: entry.id, origin }) : undefined }))} />
+            : (transfersOnly || kind === "all" && hasArrivals && !entries.length) && !filtered && !words ? null
+            : kind === "cheat-flags" && views["cheat-flags"]?.supported === false ? <Empty icon={ShieldAlert} title="This game database has no cheat log." />
+              : entries.length || filtered ? <Empty icon={Activity} title="Nothing Matches">Try another filter, or reset them all.</Empty>
+                : <Empty icon={Activity} title="No Activity Yet">Session history starts with the first successful sample.</Empty>}
+          <div className="sp-activity-foot">
+            {!shown.length && (filtered || words || (kind !== "all" && !transfersOnly)) ? <button type="button" className="sp-btn" onClick={reset}>Reset Filters</button>
+              : older && hour === null ? <RunButton className="sp-btn ghost" busyLabel="Loading" doneLabel="Loaded" run={loadOlder} onError={(text) => toast("Loading Failed", { text, tone: "danger" })}><History size={16} aria-hidden="true" />Load Older Activity</RunButton>
+                : shown.length > 0 && hour === null && <span>That is everything on record.</span>}
+          </div>
+        </section>
+        {transfersOnly ? views.transfers && views.transfers.ledger.length > 0 && <section className="sp-card sp-activity-records"><TransferLedger transfers={views.transfers} /></section>
+          : <Side views={views} single={Boolean(character)} />}
+      </div>
+    </>}
+    {opened && openEntry?.detail && <Expand inline key={openEntry.id} origin={opened.origin} label={openEntry.detail.label} width={openEntry.detail.width} height={openEntry.detail.height} className="server-activity" onClose={() => setOpened(null)} header={<div className="sp-activity-row"><TimelineHead entry={openEntry} /></div>}>
+      {(close) => <>{openEntry.detail!.body(close)}
+        {openEntry.character && !character && <div><button type="button" className="sp-btn ghost" onClick={() => { close(); changeCharacter(openEntry.character!); }}><ListFilter size={16} aria-hidden="true" />Only This Character</button></div>}</>}
+    </Expand>}
+    {filterOpen && <Dialog title="Filter Activity" width={460} onClose={() => setFilterOpen(false)} footer={<button type="button" className="sp-btn primary" onClick={() => setFilterOpen(false)}>Done</button>}>
+      <ActivityCharacterFilter players={views["cheat-flags"]?.players || views.sessions?.players || []} selected={character} onSelect={changeCharacter} />
+      <label className="sp-field"><span>Severity</span><select value={minSeverity} onChange={(event) => changeSeverity(event.target.value)}>
+        <option value="">All Severities</option>{MIN_SEVERITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      <label className="sp-field"><span>Flag Type</span><select value={flagType} onChange={(event) => setFlagType(event.target.value)}>
+        <option value="">All Flag Types</option>{(views["cheat-flags"]?.types || []).filter((row) => !minSeverity || atLeast(row.severity, minSeverity)).map((row) => <option key={row.type} value={row.type}>{flagName(row.type)} ({displayAmount(row.count)})</option>)}</select></label>
+    </Dialog>}
+    {thresholdOpen && views.economy && <ThresholdDialog value={views.economy.threshold} onClose={() => setThresholdOpen(false)} onSaved={() => { setThresholdOpen(false); setRefresh((count) => count + 1); }} />}
   </section>;
 }
 
-function ActivityView({ view, refresh, onOpenPlayerCombat }: { view: string; refresh: number; onOpenPlayerCombat?: OpenPlayerCombat }) {
-  const [account, setAccount] = useState("0");
-  const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState("");
-  const [cursor, setCursor] = useState("");
-  const [gamePage, setGamePage] = useState(0);
-  const [data, setData] = useState<ActivityData | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [reload, setReload] = useState(0);
-  const [flagType, setFlagType] = useState("");
-  const [minSeverity, setMinSeverity] = useState("");
-  const [flagCharacter, setFlagCharacter] = useState<ActivityCharacter | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    const params = new URLSearchParams({ view, account, q: search });
-    if (cursor) params.set("before", cursor);
-    if (view === "transfers" && !cursor && gamePage) params.set("gamePage", String(gamePage));
-    if (view === "cheat-flags") {
-      if (flagType) params.set("type", flagType);
-      if (minSeverity) params.set("severity", minSeverity);
-    }
-    setLoading(true);
-    setError("");
-    api<ActivityData>(`/api/server-activity?${params}`, { signal: controller.signal })
-      .then((result) => { if (!controller.signal.aborted) setData(result); })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [view, account, search, cursor, gamePage, refresh, reload, flagType, minSeverity]);
-
-  const players = data && "players" in data ? data.players : [];
-  function filterPlayers(event: FormEvent) {
-    event.preventDefault();
-    setSearch(draft.trim());
-    chooseAccount("0");
+function buildEntries(views: Views, single: boolean, onOpenPlayerCombat?: OpenPlayerCombat): Entry[] {
+  const list: Entry[] = [];
+  const add = (entry: Omit<Entry, "icon" | "words">, ...words: (string | null | undefined)[]) => list.push({ ...entry, icon: ICONS[entry.kind], words: words.filter(Boolean).join(" ").toLowerCase() });
+  for (const row of views.sessions?.sessions || []) {
+    const name = row.name || row.account_id, what = row.active ? "Joined the server" : "Left the server";
+    add({ id: `session-${row.account_id}-${row.started_at}`, kind: "sessions", at: row.active ? row.started_at : row.ended_at || row.last_seen_at, tone: row.active ? "ok" : "", who: <span data-no-translate>{name}</span>, what,
+      meta: row.active ? <span>Playing now</span> : <><span>First Seen</span> <ActivityTime value={row.started_at} /></>,
+      side: row.active ? <span className="sp-badge ok">Online</span> : row.ended_at ? <span className="sp-num">{duration(row.active_seconds)}</span> : <span className="sp-badge">Awaiting Reconnect</span>,
+      character: { id: row.account_id, name }, detail: { label: "Session", width: 780, height: 500, body: () => <SessionDetails session={row} /> } }, name, what);
   }
-  function chooseAccount(value: string) {
-    setAccount(value);
-    setFlagType("");
-    setCursor("");
+  const alerts = views.economy?.alerts || [], byId = new Map(alerts.map((row) => [walletAlertId(row), row]));
+  // A server change that one player caused alone is shown once, with that player.
+  const alone = new Set(alerts.filter((row) => row.account_id === "0" && row.soleAccountId && byId.get(walletAlertId(row, row.soleAccountId))?.delta === row.delta).map((row) => walletAlertId(row, row.soleAccountId!)));
+  for (const row of alerts) {
+    if (row.account_id === "0" && row.soleAccountId && alone.has(walletAlertId(row, row.soleAccountId))) continue;
+    const total = row.account_id === "0", name = total ? "Server Total" : row.name || row.account_id;
+    const context = [alone.has(walletAlertId(row)) && "Also Server Total", row.recordedTransfer && "Console Transfer in Interval", row.admin_adjustment !== null && "Admin Adjustments in Interval", row.exchange && "Exchange Activity in Interval", !row.recordedTransfer && row.admin_adjustment === null && "Source Unverified"].filter((text): text is string => Boolean(text));
+    add({ id: `wallet-${walletAlertId(row)}`, kind: "economy", at: row.sampled_at, who: total ? name : <span data-no-translate>{name}</span>, what: "Large wallet change",
+      meta: context.map((text, index) => <span key={text}>{index > 0 && ", "}<span>{text}</span></span>), side: <strong className={`sp-num ${BigInt(row.delta) > 0n ? "sp-ok" : "sp-bad"}`}>{signedAmount(row.delta)}</strong>,
+      character: total ? undefined : { id: row.account_id, name }, detail: { label: "Wallet Alert", width: row.exchange ? 960 : 780, height: row.exchange ? 720 : 460, body: () => <WalletAlertDetails alert={row} /> } }, name, "large wallet change", ...context);
   }
-  function chooseSeverity(value: string) {
-    // Keep the chosen type only while it still meets the new minimum.
-    const current = data && "flags" in data ? data.types.find((row) => row.type === flagType) : undefined;
-    if (current && value && !atLeast(current.severity, value)) setFlagType("");
-    setMinSeverity(value);
-    setCursor("");
+  for (const row of views["cheat-flags"]?.flags || []) {
+    const name = (row.type === "player_undermeshed" ? null : row.death?.victim) || row.name, known = Object.hasOwn(FLAG_LABELS, row.type);
+    const place = row.death ? row.death.map ? friendlyMapName(row.death.map) : "Unknown Map" : ["player_undermeshed", "player_died", "died_in_no_dying_map"].includes(row.type) ? "No Matching Death Record" : "No Details Recorded";
+    add({ id: `flag-${row.id}`, kind: "cheat-flags", at: row.event_time, tone: SEVERITY_TONE[row.severity], who: name ? <span data-no-translate>{name}</span> : "Unknown Character", what: known ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
+      meta: <>{!name && <><span data-no-translate>{row.fls_id}</span>, </>}<span>{place}</span></>, side: <span className={`sp-badge ${SEVERITY_TONE[row.severity]}`}>{SEVERITY_LABEL[row.severity]}</span>,
+      character: row.account_id && row.name ? { id: row.account_id, name: row.name } : undefined,
+      detail: { label: "Flag Details", width: 780, height: row.death ? 640 : 380, body: (close) => <>
+        <div className={`sp-note ${row.severity === "high" ? "bad" : ""}`}><ShieldAlert size={17} aria-hidden="true" /><span>The game records these flags itself. A flag marks an event for review and is not proof of cheating.</span></div>
+        {row.death ? <CheatFlagDetails row={row} death={row.death} onClose={close} onOpenPlayerCombat={onOpenPlayerCombat} /> : <Facts items={[["Recorded", <ActivityTime value={row.event_time} />], ["Severity", SEVERITY_LABEL[row.severity]], ["FLS ID", <code data-no-translate>{row.fls_id}</code>]]} />}
+      </> } }, name, row.fls_id, flagName(row.type), place);
   }
-  return <>
-    {view !== "transfers" && view !== "cheat-flags" && <div className="activity-filters">
-      <form onSubmit={filterPlayers} className="activity-inline-form">
-        <label>Character Search <input value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} /></label>
-        <button type="submit" disabled={loading}>Search</button>
-      </form>
-      <label>Character <select disabled={loading} value={account} onChange={(event) => chooseAccount(event.target.value)}>
-        <option value="0">All Characters</option>
-        {players.map((player) => <option key={`${player.id}-${player.name}`} value={player.id}>{player.name}</option>)}
-      </select></label>
-    </div>}
-    {view === "cheat-flags" && data && "flags" in data && data.supported && <div className="activity-cheat-filters">
-        <ActivityCharacterFilter players={players} selected={flagCharacter} onSelect={(player) => {
-          setFlagCharacter(player);
-          chooseAccount(player?.id ?? "0");
-        }} />
-        <label>Severity <select disabled={loading} value={minSeverity} onChange={(event) => chooseSeverity(event.target.value)}>
-          <option value="">All Severities</option>
-          {MIN_SEVERITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select></label>
-        <label>Flag Type <select disabled={loading} value={flagType} onChange={(event) => { setFlagType(event.target.value); setCursor(""); }}>
-          <option value="">All Flag Types</option>
-          {data.types.filter((row) => !minSeverity || atLeast(row.severity, minSeverity)).map((row) =>
-            <option key={row.type} value={row.type}>{flagName(row.type)} ({displayAmount(row.count)})</option>)}
-        </select></label>
-    </div>}
-    {loading && <p className="muted" role="status">Loading Server Activity…</p>}
-    {!loading && error && <div role="alert" className="result-panel result-fail">{error}</div>}
-    {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor}
-      gamePage={gamePage} onGamePage={setGamePage} />}
-    {!loading && !error && data && "samples" in data && <Economy data={data} onSaved={() => setReload((n) => n + 1)} />}
-    {!loading && !error && data && "sessions" in data && <Sessions data={data} selectedCharacter={account !== "0"} />}
-    {!loading && !error && data && "flags" in data && <CheatFlags data={data} cursor={cursor} onPage={setCursor} onOpenPlayerCombat={onOpenPlayerCombat} />}
-  </>;
+  // Transfer receipts name no account, so they cannot follow a chosen character.
+  for (const row of single ? [] : views.transfers?.entries || []) add({ id: `transfer-${row.id}`, kind: "transfers", at: row.recorded_at, who: "Transfer Receipt", what: "Character import completed",
+    meta: <><span>{row.player_count} {row.player_count === 1 ? "Character" : "Characters"}</span>, <span>{row.base_count} {row.base_count === 1 ? "Base" : "Bases"}</span></>, side: row.game_build ? <span className="sp-badge" data-no-translate>{row.game_build}</span> : undefined,
+    detail: { label: "Transfer Receipt", width: 780, height: 640, body: () => <TransferReceipt receipt={row} /> } }, "transfer receipt character import completed", row.game_build);
+  return list.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-const SEVERITY_RANK: Record<string, number> = { info: 0, review: 1, high: 2 };
-const MIN_SEVERITY_OPTIONS = [{ value: "review", label: "Review and Higher" }, { value: "high", label: "High Only" }];
-const SEVERITY_LABEL: Record<FlagSeverity, string> = { info: "Info", review: "Review", high: "High" };
-const atLeast = (severity: string, minimum: string) => (SEVERITY_RANK[severity] ?? 1) >= (SEVERITY_RANK[minimum] ?? 0);
-const FLAG_LABELS: Record<string, string> = {
-  item_dup_on_store_vbt: "Item Duplicated on Vehicle Store",
-  item_dup_on_restore_vbt: "Item Duplicated on Vehicle Restore",
-  item_dup_on_suicide_after_travel: "Item Duplicated by Suicide After Travel",
-  exchange_order_dupe: "Duplicated Exchange Order",
-  exchange_negative_solaris: "Negative Solari on the Exchange",
-  negative_solaris: "Negative Solari Balance",
-  item_action_while_persistence_off: "Item Action While Saving Was Off",
-  player_undermeshed: "Fell Under the Map",
-  forced_respawn: "Forced Respawn",
-  died_in_no_dying_map: "Died Where Death Is Disabled",
-  player_died: "Player Died"
-};
-// A type from a newer game build has no label yet; show its raw name untranslated.
-const flagName = (type: string) => Object.hasOwn(FLAG_LABELS, type) ? FLAG_LABELS[type] : type;
-
-const DEATH_CAUSES: Record<string, string> = {
-  Player: "Player",
-  NPC: "NPC",
-  Environment: "Environment",
-  ShaiHulud: "Sandworm",
-  Sandstorm: "Sandstorm",
-  Quicksand: "Quicksand"
-};
-
-function CheatFlagDetails({ row, death, onClose, onOpenPlayerCombat }: {
-  row: FlagRow; death: FlagDeathContext; onClose: () => void; onOpenPlayerCombat?: OpenPlayerCombat;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const nearby = row.type === "player_undermeshed";
-  const combatPlayerId = death.playerId;
-  const map = death.map ? friendlyMapName(death.map) : null;
-  const cause = death.cause && Object.hasOwn(DEATH_CAUSES, death.cause) ? DEATH_CAUSES[death.cause] : death.cause;
-  useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-
-  function dismiss() {
-    dialog.current?.close();
-    onClose();
-  }
-
-  return <dialog ref={dialog} onKeyDown={cycleDialogFocus} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
-    onCancel={(event) => { event.preventDefault(); dismiss(); }}>
-    <div className="confirm-modal-title">
-      <h3>Flag Details</h3>
-      <button type="button" className="icon-action" aria-label="Close dialog" onClick={dismiss}><X size={18} /></button>
-    </div>
-    <div className="activity-flag-dialog-header">
-      <strong>{flagName(row.type)}</strong>
-      <span className={`activity-severity activity-severity-${row.severity}`}>{SEVERITY_LABEL[row.severity]}</span>
-    </div>
-    <dl>
-      <dt>Character</dt><dd data-no-translate>{(!nearby && death.victim) || row.name || row.fls_id}</dd>
-      <dt>Recorded</dt><dd><time dateTime={row.event_time}>{eventTimeFormat.format(new Date(row.event_time))}</time></dd>
-    </dl>
-    <h4>{nearby ? "Nearby Death" : "Matched Death Record"}</h4>
-    <dl>
-      <dt>Death Recorded</dt><dd><time dateTime={death.time}>{eventTimeFormat.format(new Date(death.time))}</time></dd>
-      {nearby && death.victim && <><dt>Victim</dt><dd data-no-translate>{death.victim}</dd></>}
-      <dt>Map</dt><dd><span title={death.map ?? undefined}>{map || "Unknown Map"}</span>{death.partitionId && <small className="muted"> · <span>Partition</span> {death.partitionId}</small>}</dd>
-      <dt>Death Coordinates</dt><dd>{death.coordinates
-        ? <code dir="ltr">X {coordinateFormat.format(death.coordinates.x)} · Y {coordinateFormat.format(death.coordinates.y)} · Z {coordinateFormat.format(death.coordinates.z)}</code>
-        : <span className="muted">Unavailable</span>}</dd>
-      <dt>Cause</dt><dd>{cause || "Unknown"}{death.killer && <strong data-no-translate> · {death.killer}</strong>}</dd>
-      {death.damage && <><dt>Damage Type</dt><dd data-no-translate>{death.damage}</dd></>}
-      <dt>Source</dt><dd>{death.source === "game" ? "Game Death Events" : "Retained Combat History"}</dd>
-      {death.npcDeaths && <>
-        <dt>NPC Deaths (Prior 24h)</dt>
-        <dd>{numberFormat.format(death.npcDeaths.count)} <span>recorded</span>{death.npcDeaths.partial && <small className="muted"> · <span>Partial History</span></small>}</dd>
-      </>}
-    </dl>
-    {nearby && <small className="muted">This location is from the nearby death record. The game flag has no location.</small>}
-    {combatPlayerId && onOpenPlayerCombat && <div className="activity-flag-combat-link">
-      <button type="button" className="secondary" onClick={() => {
-        dismiss();
-        onOpenPlayerCombat(combatPlayerId, death.victim ?? row.name ?? "");
-      }}>View Combat History</button>
-    </div>}
-  </dialog>;
+function Side({ views, single }: { views: Views; single: boolean }) {
+  const [all, setAll] = useState(false);
+  const days = [...(views.sessions?.days || [])].sort((a, b) => b.day.localeCompare(a.day)), shown = all ? days : days.slice(0, 7);
+  const most = Math.max(1, ...shown.map((row) => row.logins)), samples = views.economy?.samples || [], transfers = views.transfers;
+  const today = new Date().toISOString().slice(0, 10);
+  return <div className="sp-stack sp-activity-aside">
+    <section className="sp-card"><h2>{all ? "Last 30 Days" : "Last 7 Days"}</h2><p>Logins per day (UTC), {single ? "and average session." : "peak and average session."}</p>
+      {shown.length ? <ul className="sp-activity-days" aria-label="Daily Sessions">{shown.map((row) => <li key={row.day} className={single ? "single" : ""}>
+        <span>{row.day === today ? "Today" : <span data-no-translate>{`${new Date(`${row.day}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })} ${Number(row.day.slice(8))}`}</span>}</span>
+        <Meter value={row.logins / most * 100} label={`${row.day}: ${row.logins}`} /><strong title="Observed Logins">{row.logins}</strong>
+        {!single && <span title="Peak Online">{row.peak_online ?? "—"} <span>peak</span></span>}
+        <span title="Average Completed Session">{row.average_seconds === null ? "—" : duration(row.average_seconds)}</span></li>)}</ul> : <p>Session history starts with the first successful sample.</p>}
+      {days.length > 7 && <button type="button" className="sp-btn sm ghost" onClick={() => setAll(!all)}>{all ? "Show 7 Days" : "Show 30 Days"}</button>}
+    </section>
+    {(transfers?.gameCounts.length || transfers?.ledger.length || samples.length) ? <section className="sp-card sp-activity-records">
+      {transfers && transfers.gameCounts.length > 0 && <Arrivals first={transfers} />}
+      {transfers && transfers.ledger.length > 0 && <TransferLedger transfers={transfers} />}
+      {samples.length > 0 && <details className="sp-more"><summary>Wallet Samples</summary><div className="sp-activity-samples"><ActivityTable label="Wallet Samples" columns={[{ label: "Sampled" }, { label: "Solari Credit", numeric: true }]} rows={[...samples].reverse().map((row) => ({ id: row.sampled_at, cells: [<ActivityTime value={row.sampled_at} />, displayAmount(row.credits)] }))} /></div></details>}
+    </section> : null}
+  </div>;
 }
 
-function CheatFlags({ data, cursor, onPage, onOpenPlayerCombat }: {
-  data: CheatFlagsView; cursor: string; onPage: (id: string) => void; onOpenPlayerCombat?: OpenPlayerCombat;
-}) {
-  const [selectedFlag, setSelectedFlag] = useState<FlagRow | null>(null);
-  if (!data.supported) return <p className="activity-empty">This game database has no cheat log.</p>;
-  return <>
-    <p className="muted">The game records these flags itself. A flag marks an event for review and is not proof of cheating.</p>
-    <p className="muted"><span>Matching Flags</span> <strong>{displayAmount(data.total)}</strong></p>
-    {!data.flags.length ? <p className="activity-empty">No cheat flags match these filters.</p>
-      : <ActivityTable label="Cheat Flags" columns={[{ label: "Recorded" }, { label: "Character" }, { label: "Flag Type" }, { label: "Severity" }, { label: "Context" }]}
-        rows={data.flags.map((row) => {
-          const name = (row.type === "player_undermeshed" ? null : row.death?.victim) || row.name;
-          return {
-            id: row.id,
-            cells: [
-              <ActivityTime value={row.event_time} />,
-              <div className="activity-table-lines">
-                {name ? <span data-no-translate>{name}</span> : <>
-                  <span>Unknown Character</span>
-                  <small className="muted" data-no-translate>{row.fls_id}</small>
-                </>}
-              </div>,
-              Object.hasOwn(FLAG_LABELS, row.type) ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
-              <span className={"activity-severity activity-severity-" + row.severity}>{SEVERITY_LABEL[row.severity]}</span>,
-              row.death
-                ? <button type="button" className="secondary activity-flag-context-button" aria-haspopup="dialog" onClick={() => setSelectedFlag(row)}>View Details</button>
-                : <small className="muted">
-                  {row.type === "player_undermeshed" || row.type === "player_died" || row.type === "died_in_no_dying_map"
-                    ? "No Matching Death Record" : "No Details Recorded"}
-                </small>
-            ]
-          };
-        })} />}
-    {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Flags</button>}
-      {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Flags</button>}</div>}
-    {selectedFlag?.death && <CheatFlagDetails row={selectedFlag} death={selectedFlag.death} onClose={() => setSelectedFlag(null)} onOpenPlayerCombat={onOpenPlayerCombat} />}
-  </>;
-}
-
-function ProfileSummary({ profile }: { profile: Profile | null }) {
-  if (!profile) return <p className="muted">No Snapshot</p>;
-  const values = [
-    ...profile.wallet.map((row) => ({ label: currencyName(row.currency), value: displayAmount(row.balance) })),
-    { label: "Carried Solari Coins", value: displayAmount(profile.coins) },
-    { label: "Augmented Items", value: displayAmount(profile.augmentedItems) }
-  ];
-  return <>
-    <dl className="activity-metrics">{values.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {profile.gear.length > 0 && <details className="activity-augments">
-      <summary>Augment Rolls</summary>
-      <ul>{profile.gear.map((item, i) => <li key={i}>{item.template}
-        <ul>{item.augments.map((augment, j) => <li key={j}>
-          {augment.name} · {augment.grade ?? "—"} · {augment.rolls.map((roll) => roll ?? "—").join(", ")}
-          {augment.review && <strong className="activity-review">Check Roll Data</strong>}
-        </li>)}</ul>
-      </li>)}</ul>
-    </details>}
-    {profile.augmentedItems > profile.gear.length && <p className="muted">Showing the first 50 augmented items.</p>}
-  </>;
-}
-
-function TransferReceipt({ receipt }: { receipt: Receipt }) {
-  const [open, setOpen] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [retry, setRetry] = useState(0);
-  const [data, setData] = useState<ReceiptDetail | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setData(null);
-    setError("");
-    api<ReceiptDetail>(`/api/server-activity?view=receipt&id=${encodeURIComponent(receipt.id)}&offset=${offset}`, { signal: controller.signal })
-      .then((result) => { if (!controller.signal.aborted) setData(result); })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
-    return () => controller.abort();
-  }, [open, receipt.id, offset, retry]);
-  return <details className="activity-disclosure" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>
-      <strong><ActivityTime value={receipt.recorded_at} /></strong>
-      <span className="activity-receipt-meta">
-        <span>{receipt.player_count} {receipt.player_count === 1 ? "Character" : "Characters"}</span>
-        <span>{receipt.base_count} {receipt.base_count === 1 ? "Base" : "Bases"}</span>
-        {receipt.game_build && <span>{receipt.game_build}</span>}
-      </span>
-      <ChevronDown className="activity-chevron" size={16} aria-hidden="true" />
-    </summary>
-    {open && <div className="activity-disclosure-body">
-      {error && <div role="alert" className="result-panel result-fail">{error} <button type="button" onClick={() => setRetry((n) => n + 1)}>Retry</button></div>}
-      {!data && !error && <p className="muted" role="status">Loading Transfer Receipt…</p>}
-      {data?.players.map((player, i) => <div className="activity-receipt-player" key={i}>
-        <div className="activity-player-heading">
-          <h4>{player.character}</h4>
-          <span className="muted">{player.action === "created" ? "Created" : player.action === "synced" ? "Synced" : "Merged"}</span>
-          {player.insertedItems !== null && <span className="muted">{player.insertedItems} <span>Items Copied</span></span>}
-        </div>
-        <div className="activity-profiles">
-          <div><h5>Source</h5><ProfileSummary profile={player.source} /></div>
-          <div><h5>Before Import</h5><ProfileSummary profile={player.before} /></div>
-          <div><h5>After Import</h5><ProfileSummary profile={player.after} /></div>
-        </div>
-      </div>)}
-      {data && data.bases.length > 0 && <ActivityTable label="Imported Bases" columns={[
-        { label: "Imported Base" }, { label: "Placement" }, { label: "Solari Coins in Export", numeric: true }
-      ]} rows={data.bases.map((base, id) => ({ id, cells: [base.name, base.placement, base.coins === null ? "—" : displayAmount(base.coins)] }))} />}
-      {data && (offset > 0 || data.next !== null) && <div className="activity-pagination">
-        {offset > 0 && <button type="button" onClick={() => setOffset(Math.max(0, offset - 10))}>Previous</button>}
-        {data.next !== null && <button type="button" onClick={() => setOffset(data.next!)}>Next</button>}
-      </div>}
-    </div>}
+function TransferLedger({ transfers }: { transfers: TransferView }) {
+  return <details className="sp-more"><summary>Transfer Ledger</summary>
+    <ActivityTable label="Transfer Ledger" columns={[{ label: "Recorded" }, { label: "Entry" }, { label: "Character or Base Reference" }]}
+      rows={transfers.ledger.map((row, id) => ({ id, cells: [<ActivityTime value={row.transferred_at} />, row.mode || row.kind, row.name || row.target_ref || "—"] }))} />
   </details>;
 }
 
@@ -456,140 +247,82 @@ function ArrivalAction({ row, open }: { row: ArrivalSummary; open: (id: string) 
   return <div className="activity-table-lines">
     {!captured && <small className="muted">{status === "pending" ? "Capturing…" : status === "expired" ? "Expired"
       : status === "unavailable" ? "Unavailable" : "No Snapshot"}</small>}
-    {id && <button type="button" className="secondary arrival-action" aria-haspopup="dialog" onClick={() => open(id)}>
+    {id && <button type="button" className="sp-btn sm arrival-action" aria-haspopup="dialog" onClick={() => open(id)}>
       <ScanSearch size={16} aria-hidden="true" /> <span>{captured ? "Inspect Arrival" : "Previous Arrival"}</span>
     </button>}
   </div>;
 }
 
-function Transfers({ data, cursor, onPage, gamePage, onGamePage }: {
-  data: TransferView; cursor: string; onPage: (id: string) => void; gamePage: number; onGamePage: (page: number) => void;
-}) {
+/** The game's counts have their own pagination, separate from Console import receipts. */
+function Arrivals({ first, full = false }: { first: TransferView; full?: boolean }) {
   const [arrivalId, setArrivalId] = useState<string | null>(null);
-  if (!cursor && !gamePage && !data.gameCounts.length && !data.entries.length && !data.ledger.length) {
-    return <p className="activity-empty">No incoming transfers recorded yet.</p>;
-  }
-  return <>
-    {!cursor && (data.gameCounts.length > 0 || gamePage > 0) && <section className="activity-section activity-arrivals">
-      <h3>Incoming Characters</h3>
-      <p className="muted">Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.</p>
-      <ActivityTable label="Game Transfer Counts" columns={[
-        { label: "Character" }, { label: "Status" }, { label: "Last Detected" }, { label: "Recorded Transfers", numeric: true }, { label: "Snapshot" }
-      ]} rows={data.gameCounts.map((row, id) => ({ id, cells: [
-        <div className="activity-table-lines"><strong>{row.name || "—"}</strong>
-          {row.deleted && row.current_name && <span className="muted"><span>Current Character</span> · {row.current_name}</span>}
-        </div>,
-        row.deleted ? "Deleted" : "Active",
-        row.detected_at ? <ActivityTime value={row.detected_at} /> : "Unknown",
-        displayAmount(row.count),
-        <ArrivalAction row={row} open={setArrivalId} />
-      ] }))} />
-      {(gamePage > 0 || data.hasMoreGameCounts) && <div className="activity-pagination">
-        {gamePage > 0 && <button type="button" onClick={() => onGamePage(gamePage - 1)}>Previous Characters</button>}
-        {data.hasMoreGameCounts && <button type="button" onClick={() => onGamePage(gamePage + 1)}>Next Characters</button>}
-      </div>}
-    </section>}
-    {arrivalId && <ArrivalInspection arrivalId={arrivalId} onClose={() => setArrivalId(null)} />}
-    {(data.entries.length > 0 || cursor) && <section className="activity-section">
-      <h3>Console Imports</h3>
-      <p className="muted">Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.</p>
-      {data.entries.map((receipt) => <TransferReceipt key={receipt.id} receipt={receipt} />)}
-      {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Transfers</button>}
-        {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Transfers</button>}</div>}
-    </section>}
-    {!cursor && data.ledger.length > 0 && <details className="activity-disclosure">
-      <summary><strong>Transfer Ledger</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
-      <div className="activity-disclosure-body">
-        <ActivityTable label="Transfer Ledger" columns={[
-          { label: "Recorded" }, { label: "Entry" }, { label: "Character or Base Reference" }
-        ]} rows={data.ledger.map((row, id) => ({ id, cells: [<ActivityTime value={row.transferred_at} />, row.mode || row.kind, row.name || row.target_ref || "—"] }))} />
-      </div>
-    </details>}
-  </>;
-}
-
-function WalletHistory({ samples }: { samples: Sample[] }) {
-  if (!samples.length) return <p className="activity-empty">Wallet history starts with the first successful sample.</p>;
-  const first = Date.parse(samples[0].sampled_at);
-  const span = Date.parse(samples.at(-1)!.sampled_at) - first || 1;
-  const values = samples.map((point) => BigInt(point.credits));
-  const min = values.reduce((a, b) => a < b ? a : b);
-  const max = values.reduce((a, b) => a > b ? a : b);
-  const range = max - min || 1n;
-  const graph = samples.reduce((segments, point, index) => {
-    if (!index || Date.parse(point.sampled_at) - Date.parse(samples[index - 1].sampled_at) > 7200000) segments.push([]);
-    segments.at(-1)!.push([14 + 572 * (Date.parse(point.sampled_at) - first) / span, max === min ? 75 : 138 - Number((values[index] - min) * 126n / range)]);
-    return segments;
-  }, [] as number[][][]);
-  return <>
-    <div className="activity-chart-panel">
-      <div className="activity-chart-header">
-        <div><span>Latest Balance</span><strong className="activity-balance">{displayAmount(samples.at(-1)!.credits)}</strong></div>
-        <div><span>Sampled</span><strong><ActivityTime value={samples.at(-1)!.sampled_at} /></strong></div>
-      </div>
-      <svg className="activity-chart" role="img" aria-label="Solari Credit history" viewBox="0 0 600 150" preserveAspectRatio="none">
-        <path className="activity-chart-guide" d="M 0 12 H 600 M 0 75 H 600 M 0 138 H 600" />
-        {graph.map((points, i) => points.length > 1 ? <polyline key={i} points={points.map((p) => p.join(",")).join(" ")} />
-          : <circle key={i} cx={points[0][0]} cy={points[0][1]} r={4} />)}
-      </svg>
-      <div className="activity-chart-caption">
-        <ActivityTime value={samples[0].sampled_at} />
-        <span>{min === max ? displayAmount(min) : `${displayAmount(min)} – ${displayAmount(max)}`} <span className="activity-chart-unit">Solari Credit</span></span>
-      </div>
-    </div>
-    <details className="activity-disclosure">
-      <summary><strong>Wallet Samples</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
-      <div className="activity-disclosure-body">
-        <ActivityTable label="Wallet Samples" columns={[{ label: "Sampled" }, { label: "Solari Credit", numeric: true }]}
-          rows={[...samples].reverse().map((row) => ({ id: row.sampled_at, cells: [<ActivityTime value={row.sampled_at} />, displayAmount(row.credits)] }))} />
-      </div>
-    </details>
-  </>;
-}
-
-function walletAlertId(row: WalletAlert, account = row.account_id) {
-  return `${account}|${row.previous_at}|${row.sampled_at}`;
-}
-
-function WalletExchangeDetails({ alert, onClose }: { alert: WalletAlert; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [error, setError] = useState("");
-  const interval = useMemo(() => ({ account: alert.account_id, from: alert.previous_at, to: alert.sampled_at }), [alert]);
+  const [page, setPage] = useState(0);
+  const [later, setLater] = useState<TransferView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const data = later || first;
   useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-  return <dialog ref={dialog} onKeyDown={cycleDialogFocus} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
-    onCancel={(event) => { event.preventDefault(); event.currentTarget.close(); onClose(); }}>
-      <div className="confirm-modal-title">
-        <h3>Exchange Activity in Interval</h3>
-        <button type="button" className="icon-action" aria-label="Close dialog" onClick={() => { dialog.current?.close(); onClose(); }}><X size={18} /></button>
-      </div>
-      <p className="muted"><strong>{alert.account_id === "0" ? "Server Total" : alert.name || alert.account_id}</strong> · <ActivityTime value={alert.previous_at} /> – <ActivityTime value={alert.sampled_at} /></p>
-      {error && <div role="alert" className="result-panel result-fail">{error}</div>}
-      <ExchangeTransactionsTab interval={interval} onError={setError} />
-  </dialog>;
+    setPage(0);
+    setLater(null);
+    setBusy(false);
+    return () => { pending.current?.abort(); pending.current = null; };
+  }, [first.gameCounts]);
+  async function show(next: number) {
+    if (pending.current) return false;
+    const request = new AbortController();
+    pending.current = request;
+    setBusy(true);
+    try {
+      const result = next ? await read<TransferView>("transfers", "0", { gamePage: String(next) }, request.signal) : null;
+      if (request.signal.aborted) return false;
+      setLater(result);
+      setPage(next);
+      return true;
+    } catch (cause) {
+      if (request.signal.aborted) return false;
+      throw cause;
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  const failed = (text: string) => toast("Loading Failed", { text, tone: "danger" });
+  const roster = <>
+    {data.gameCounts.length > 0 ? <>
+      <p className="muted">Game counts can include transfers on other servers. Last Detected shows when the Console noticed a new or higher count. New arrival snapshots are kept for 90 days. Earlier records may have no snapshot.</p>
+      <ActivityTable label="Game Transfer Counts" columns={[{ label: "Character" }, { label: "Status" }, { label: "Last Detected" }, { label: "Recorded Transfers", numeric: true }, { label: "Snapshot" }]}
+        rows={data.gameCounts.map((row, id) => ({ id, cells: [
+          <div className="activity-table-lines"><strong data-no-translate>{row.name || "—"}</strong>{row.deleted && row.current_name && <span className="muted"><span>Current Character</span> · <span data-no-translate>{row.current_name}</span></span>}</div>,
+          row.deleted ? "Deleted" : "Active", row.detected_at ? <ActivityTime value={row.detected_at} /> : "Unknown", displayAmount(row.count),
+          <ArrivalAction row={row} open={setArrivalId} />
+        ] }))} />
+    </> : <p className="muted">No incoming transfers recorded yet.</p>}
+    {(page > 0 || data.hasMoreGameCounts) && <div className="sp-flex sp-activity-pages">
+      {page > 0 && <RunButton disabled={busy} className="sp-btn sm" busyLabel="Loading" doneLabel="Loaded" run={() => show(page - 1)} onError={failed}>Previous Characters</RunButton>}
+      {data.hasMoreGameCounts && <RunButton disabled={busy} className="sp-btn sm" busyLabel="Loading" doneLabel="Loaded" run={() => show(page + 1)} onError={failed}>Next Characters</RunButton>}
+    </div>}
+  </>;
+  return <>
+    {full
+      ? <section className="activity-arrivals" aria-label="Incoming Characters"><h2>Incoming Characters</h2>{roster}</section>
+      : <details className="sp-more activity-arrivals"><summary>Incoming Characters</summary>{roster}</details>}
+    {arrivalId && <ArrivalInspection arrivalId={arrivalId} onClose={() => setArrivalId(null)} />}
+  </>;
 }
 
-function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) {
-  const [threshold, setThreshold] = useState(data.threshold);
+function ThresholdDialog({ value, onClose, onSaved }: { value: string; onClose: () => void; onSaved: () => void }) {
+  const [threshold, setThreshold] = useState(value);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [exchangeAlert, setExchangeAlert] = useState<WalletAlert | null>(null);
-  const alertsById = new Map(data.alerts.map((row) => [walletAlertId(row), row]));
-  const groupedPlayers = new Set<string>();
-  const alerts = data.alerts.filter((row) => {
-    if (row.account_id !== "0" || !row.soleAccountId) return true;
-    const playerId = walletAlertId(row, row.soleAccountId);
-    if (alertsById.get(playerId)?.delta !== row.delta) return true;
-    groupedPlayers.add(playerId);
-    return false;
-  });
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     setError("");
     try {
       await api("/api/server-activity/alerts", { method: "POST", body: JSON.stringify({ threshold }) });
+      toast("Threshold Saved");
       onSaved();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -597,80 +330,12 @@ function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) 
       setPending(false);
     }
   }
-  return <>
-    <p className="muted">Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.</p>
-    <WalletHistory samples={data.samples} />
-    <section className="activity-section">
-      <h3>Wallet Alerts</h3>
-      {data.canConfigure && <form className="activity-inline-form activity-alert-settings" onSubmit={save}>
-        <label>Alert Threshold <input aria-describedby="activity-threshold-hint" type="number" min="0" max="1000000000000" step="1" required disabled={pending} value={threshold}
-          onChange={(event) => setThreshold(event.target.value)} /></label>
-        <button type="submit" disabled={pending || threshold === data.threshold}>Save Threshold</button>
-        <small id="activity-threshold-hint" className="muted">Set to 0 to disable wallet alerts.</small>
-      </form>}
-      {error && <div role="alert" className="result-panel result-fail">{error}</div>}
-      {!alerts.length ? <p className="activity-empty">No wallet changes meet the alert threshold.</p>
-        : <ActivityTable label="Wallet Alerts" columns={[
-          { label: "Wallet" }, { label: "Compared Samples" }, { label: "Before", numeric: true }, { label: "After", numeric: true },
-          { label: "Change", numeric: true }, { label: "Context" }
-        ]} rows={alerts.map((row) => ({ id: walletAlertId(row), cells: [
-          <div className="activity-table-lines">
-            <span>{row.account_id === "0" ? "Server Total" : row.name || row.account_id}</span>
-            {groupedPlayers.has(walletAlertId(row)) && <small className="muted">Also Server Total</small>}
-          </div>,
-          <div className="activity-table-lines"><ActivityTime value={row.previous_at} /><ActivityTime value={row.sampled_at} /></div>,
-          displayAmount(row.previous), displayAmount(row.credits), <span className="activity-review">{signedAmount(row.delta)}</span>,
-          <div className="activity-table-lines">
-            {row.recordedTransfer && <span>Console Transfer in Interval</span>}
-            {row.admin_adjustment !== null && <>
-              <span><span>Admin Adjustments in Interval</span> <strong>{signedAmount(row.admin_adjustment)}</strong></span>
-              <span><span>Change After Admin Adjustments</span> <strong>{signedAmount(BigInt(row.delta) - BigInt(row.admin_adjustment))}</strong></span>
-            </>}
-            {row.exchange && <div className="activity-wallet-exchange">
-              <span>Exchange Activity in Interval</span>
-              <small className="muted"><span>Recorded Order Value</span> <strong>{displayAmount(row.exchange.value)} Solari</strong></small>
-              <button type="button" className="secondary" onClick={() => setExchangeAlert(row)}>View Transactions <span>({displayAmount(row.exchange.events)})</span></button>
-            </div>}
-            {!row.recordedTransfer && row.admin_adjustment === null && <span>Source Unverified</span>}
-          </div>
-        ] }))} />}
-    </section>
-    {exchangeAlert && <WalletExchangeDetails key={walletAlertId(exchangeAlert)} alert={exchangeAlert} onClose={() => setExchangeAlert(null)} />}
-  </>;
-}
-
-function Sessions({ data, selectedCharacter }: { data: SessionsView; selectedCharacter: boolean }) {
-  const dailyColumns: ActivityColumn[] = [{ label: "Day (UTC)" }, { label: "Observed Logins", numeric: true }];
-  if (!selectedCharacter) dailyColumns.push({ label: "Peak Online", numeric: true });
-  dailyColumns.push({ label: "Average Completed Session", numeric: true });
-  return <>
-    <p className="muted">Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.</p>
-    {data.days.length ? <ActivityTable label="Daily Sessions" columns={dailyColumns}
-      rows={data.days.map((row) => ({ id: row.day, cells: [
-        row.day, row.logins, ...(selectedCharacter ? [] : [row.peak_online ?? "—"]),
-        row.average_seconds === null ? "—" : duration(row.average_seconds)
-      ] }))} /> : <p className="activity-empty">Session history starts with the first successful sample.</p>}
-    {data.sessions.length > 0 && <section className="activity-section">
-      <h3>Recent Sessions</h3>
-      <ActivityTable label="Recent Sessions" columns={[
-        { label: "Character" }, { label: "First Seen" }, { label: "Last Seen" }, { label: "Observed Time", numeric: true }, { label: "Status" }
-      ]} rows={data.sessions.map((row) => ({ id: `${row.account_id}-${row.started_at}`, cells: [
-        row.name || row.account_id, <ActivityTime value={row.started_at} />, <ActivityTime value={row.last_seen_at} />,
-        duration(row.active_seconds), row.active ? <span className="activity-online">Online</span> : row.ended_at ? "Ended" : "Awaiting Reconnect"
-      ] }))} />
-    </section>}
-    {selectedCharacter && <section className="activity-section">
-      <h3>Character Progress</h3>
-      <p className="muted">XP, level, and net Solari Credit changes come from hourly samples over the last seven days.</p>
-      {!data.progression.length ? <p className="activity-empty">No progress samples for this character yet.</p>
-        : <ActivityTable label="Character Progress" columns={[
-          { label: "Sampled" }, { label: "Level", numeric: true }, { label: "XP", numeric: true }, { label: "XP Change", numeric: true },
-          { label: "Solari Credit", numeric: true }, { label: "Wallet Change", numeric: true }
-        ]} rows={data.progression.map((row) => ({ id: row.sampled_at, cells: [
-          <ActivityTime value={row.sampled_at} />, row.level ?? "—", row.xp === null ? "—" : displayAmount(row.xp),
-          row.xp_change === null ? "—" : signedAmount(row.xp_change), displayAmount(row.credits),
-          row.credits_change === null ? "—" : signedAmount(row.credits_change)
-        ] }))} />}
-    </section>}
-  </>;
+  return <Dialog title="Wallet Alert Threshold" width={440} onClose={onClose}>
+    <form className="sp-stack" onSubmit={save}>
+      <label className="sp-field"><span>Alert Threshold</span><input aria-describedby="activity-threshold-hint" type="number" min="0" max="1000000000000" step="1" required disabled={pending} value={threshold} onChange={(event) => setThreshold(event.target.value)} />
+        <small id="activity-threshold-hint">A wallet that changes by at least this much between two hourly samples appears in the timeline. Set to 0 to disable wallet alerts.</small></label>
+      {error && <div role="alert" className="sp-note bad">{error}</div>}
+      <div className="sp-flex sp-activity-end"><button type="button" className="sp-btn ghost" onClick={onClose}>Cancel</button><button type="submit" className="sp-btn primary" disabled={pending || threshold === value}>Save Threshold</button></div>
+    </form>
+  </Dialog>;
 }

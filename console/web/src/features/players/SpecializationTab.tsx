@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { KeyRound, RotateCcw, Trophy, Zap } from "lucide-react";
+import { Award, KeyRound, Plus, RefreshCw, RotateCcw, Star, Trophy } from "lucide-react";
 import { playersApi } from "../../api/players";
-import { GamePicture } from "../../components/common/GamePicture";
 import { InlineActionResult } from "../../components/common/InlineActionResult";
 import { specializationPicture } from "../../lib/gamePictures";
+import { Box } from "./PlayerBoxes";
+import { MenuButton, Meter } from "../../spatial";
 import { resetSubmittedDraft } from "../../lib/formSubmission";
 
 type SpecializationTrackRow = {
@@ -46,17 +47,8 @@ type SpecializationTabProps = {
   onActionLog?: (actionType: string, target: string, amount: string, notes: string) => void;
 };
 
-function KeystoneCell({ row }: { row: SpecializationTrackRow }) {
-  if (row.keystone) return <span className="spec-keystone-yes"><KeyRound size={14} /> Granted</span>;
-  if (row.keystoneOwned > 0) {
-    return (
-      <span className="spec-keystone-partial" title={`${row.keystoneOwned} of ${row.keystoneTotal} keystones purchased`}>
-        <KeyRound size={14} /> {row.keystoneOwned}/{row.keystoneTotal}
-      </span>
-    );
-  }
-  return <span className="spec-keystone-no">—</span>;
-}
+// The last level of the game's own XP table.
+const MAX_LEVEL = 100;
 
 function friendlyInlineError(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -75,6 +67,7 @@ export function SpecializationTab({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [xpAmounts, setXpAmounts] = useState<Record<string, string>>({});
+  const [openTracks, setOpenTracks] = useState<string[]>([]);
   const addingXp = useRef(new Set<string>());
   const [actionResults, setActionResults] = useState<Record<string, ActionResult>>({});
   const resultTimers = useRef<Record<string, number>>({});
@@ -321,141 +314,22 @@ export function SpecializationTab({
   const anyBusy = Object.values(actionResults).some((result) => result.pending);
   const canAct = Boolean(dbPlayerId) && !isOnline;
 
-  return (
-    <section className="playerAdmin_box specialization-tab">
-      <div className="specialization-header">
-        <h4>Specialization Tracks</h4>
-        <div className="specialization-header-actions">
-          <button
-            disabled={!dbPlayerId || loading}
-            onClick={() => void load()}
-            aria-label="Reload specializations"
-          >
-            {loading ? "Loading..." : "Reload"}
-          </button>
-          <button
-            disabled={!canAct || anyBusy}
-            onClick={() => void grantAllKeystones()}
-            aria-label="Grant All Keystones"
-          >
-            <KeyRound size={14} /> Grant All Keystones
-          </button>
-          <button
-            className="danger"
-            disabled={!canAct || anyBusy}
-            onClick={() => void resetAllKeystones()}
-            aria-label="Reset All Keystones"
-          >
-            <RotateCcw size={14} /> Reset All Keystones
-          </button>
-          <InlineActionResult result={actionResults[KEYSTONE_RESULT_KEY] ?? null} resultKey={KEYSTONE_RESULT_KEY} />
-        </div>
-        <p className="specialization-offline-notice">
-          The player must be offline for all specialization changes. A relog is required to see changes in-game.
-        </p>
-      </div>
-
-      {error && <p className="playerAdmin_note danger">{error}</p>}
-
-      <div className="playerAdmin_tableWrap playerAdmin_specializationTableWrap">
-        <table className="playerAdmin_table playerAdmin_specializationTable">
-          <colgroup>
-            <col className="playerAdmin_specTrackCol" />
-            <col className="playerAdmin_specXpCol" />
-            <col className="playerAdmin_specLevelCol" />
-            <col className="playerAdmin_specKeystoneCol" />
-            <col className="playerAdmin_specAddXpCol" />
-            <col className="playerAdmin_specActionCol" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Track</th>
-              <th>XP</th>
-              <th>Level</th>
-              <th>Keystone</th>
-              <th>Add XP</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const resultKey = trackResultKey(row.trackType);
-              const rowBusy = keystoneBusy || Boolean(actionResults[resultKey]?.pending);
-              return (
-              <tr key={row.trackType}>
-                <td>
-                  <div className="spec-track-name">
-                    {/* The game's track icon; a track the game has no icon for keeps the trophy. */}
-                    {specializationPicture(row.trackType)
-                      ? <GamePicture glyph src={specializationPicture(row.trackType)} />
-                      : <Trophy size={14} className="spec-track-icon" />}
-                    {row.trackType}
-                  </div>
-                  <InlineActionResult result={actionResults[resultKey] ?? null} resultKey={resultKey} />
-                </td>
-                <td>{row.xp.toLocaleString()}</td>
-                <td>
-                  <span className={`spec-level-badge ${row.level >= 10 ? "spec-level-max" : ""}`}>
-                    <Zap size={12} />
-                    {row.level}
-                  </span>
-                </td>
-                <td>
-                  <KeystoneCell row={row} />
-                </td>
-                <td>
-                  <div className="specialization-xp-control">
-                    <input
-                      className="playerAdmin_specXpInput"
-                      type="number"
-                      min="0"
-                      value={xpAmounts[row.trackType] ?? DEFAULT_XP_AMOUNT}
-                      onChange={(event) => setXpAmounts((current) => ({ ...current, [row.trackType]: event.target.value }))}
-                      disabled={!canAct || rowBusy}
-                      aria-label={`XP amount for ${row.trackType}`}
-                    />
-                    <button
-                      disabled={!canAct || rowBusy}
-                      onClick={() => void addXp(row.trackType)}
-                      aria-label={`Add XP to ${row.trackType}`}
-                    >
-                      Add
-                    </button>
-                  </div>
-                </td>
-                <td className="playerAdmin_actionCell">
-                  <button
-                    disabled={!canAct || rowBusy}
-                    onClick={() => void grantMax(row.trackType)}
-                    aria-label={`Grant Max for ${row.trackType}`}
-                  >
-                    Grant Max
-                  </button>
-                  <button
-                    className="danger"
-                    disabled={!canAct || rowBusy}
-                    onClick={() => void resetTrack(row.trackType)}
-                    aria-label={`Reset ${row.trackType}`}
-                  >
-                    Reset
-                  </button>
-                </td>
-              </tr>
-              );
-            })}
-            {!rows.length && (
-              <tr>
-                <td colSpan={6}>
-                  {loading
-                    ? "Loading specializations..."
-                    : "No specialization tracks were found."}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-    </section>
-  );
+  return <Box title="Specializations" icon={Trophy}>
+    {isOnline && <p className="sp-note">The player must be offline for all specialization changes. A relog is required to see changes in-game.</p>}
+    {error && <p className="sp-note bad" role="alert">{error}</p>}
+    <InlineActionResult result={actionResults[KEYSTONE_RESULT_KEY] ?? null} resultKey={KEYSTONE_RESULT_KEY} />
+    {!rows.length ? !error && <p className="muted">{loading ? <span className="loading-dots">Loading Specializations</span> : "No specialization tracks were found."}</p> : <div className="sp-pl-tracks">{rows.map((row) => {
+      const resultKey = trackResultKey(row.trackType), rowBusy = keystoneBusy || Boolean(actionResults[resultKey]?.pending), picture = specializationPicture(row.trackType), locked = !canAct || rowBusy;
+      return <div className="sp-pl-track" key={row.trackType} role="group" aria-label={row.trackType}>{picture ? <img src={picture} alt="" /> : <span className="sp-pl-asset-ic"><Trophy size={22} aria-hidden="true" /></span>}
+        <div><div className="sp-flex between"><strong>{row.trackType}</strong><span className="sp-num muted"><span>{row.level}</span> / {MAX_LEVEL}</span></div><Meter value={row.level / MAX_LEVEL * 100} label={`${row.trackType} level`} />
+          <small className="sp-pl-faint">{row.keystoneTotal > 0 ? `${row.keystoneOwned} of ${row.keystoneTotal} keystones` : row.keystone ? "All keystones" : "No keystones"} · <span>{row.xp.toLocaleString()}</span> XP</small></div>
+        <MenuButton className="sm" text="Actions" label={`Actions for ${row.trackType}`} items={[
+          { label: "Add XP…", icon: Plus, run: () => setOpenTracks((current) => current.includes(row.trackType) ? current.filter((track) => track !== row.trackType) : [...current, row.trackType]) }, { label: "Set to Maximum", icon: Star, disabled: locked, run: () => void grantMax(row.trackType) },
+          { label: "Grant All Keystones", icon: Award, note: "Every track", disabled: !canAct || anyBusy, run: () => void grantAllKeystones() }, { label: "Reload", icon: RefreshCw, disabled: loading, run: () => void load() }, "-",
+          { label: "Reset Track", icon: RotateCcw, danger: true, disabled: locked, run: () => void resetTrack(row.trackType) }, { label: "Reset All Keystones", icon: KeyRound, note: "Every track", danger: true, disabled: !canAct || anyBusy, run: () => void resetAllKeystones() }]} />
+        {openTracks.includes(row.trackType) && <div className="sp-flex sp-pl-track-xp"><input className="sp-num" type="number" min="0" value={xpAmounts[row.trackType] ?? DEFAULT_XP_AMOUNT} onChange={(event) => setXpAmounts((current) => ({ ...current, [row.trackType]: event.target.value }))} disabled={locked} aria-label={`XP amount for ${row.trackType}`} />
+          <button type="button" className="sp-btn sm" disabled={locked} aria-label={`Add XP to ${row.trackType}`} onClick={() => void addXp(row.trackType)}>Add XP</button></div>}
+        <InlineActionResult result={actionResults[resultKey] ?? null} resultKey={resultKey} /></div>;
+    })}</div>}
+  </Box>;
 }

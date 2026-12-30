@@ -3,7 +3,7 @@ import { Download, FileJson, FolderOpen, Library, Trash2, Upload } from "lucide-
 import { api, apiDownload } from "../../api/client";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
 import { TechnicalDetails } from "../../components/common/DisplayPrimitives";
-import { formatUiSentence } from "../../lib/display";
+import { formatUiSentence, errorText } from "../../lib/display";
 import { CommunityBlueprintBrowser } from "./CommunityBlueprintBrowser";
 
 type BlueprintRow = Record<string, unknown> & {
@@ -30,10 +30,6 @@ type BlueprintsPanelProps = {
   dbPlayerId?: string;
   playerName?: string;
 };
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function blueprintDisplayName(value: unknown, fallback: string) {
   const name = String(value ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/g, "").trim();
@@ -348,7 +344,7 @@ export function BlueprintsPanel({ onError, confirmAction, dbPlayerId = "", playe
 
     <DataTable
       rows={blueprintSort.sortedRows}
-      emptyMessage={loading ? "Loading blueprints..." : "No blueprints found. Import a blueprint above."}
+      emptyMessage={loading ? <span className="loading-dots">Loading Blueprints</span> : "No blueprints found. Import a blueprint above."}
       columns={["name", "pieces", "placeables", "item_id"]}
       tableClassName="blueprints-table"
       actionClassName="actions-column blueprint-actions-column"

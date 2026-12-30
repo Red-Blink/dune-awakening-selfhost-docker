@@ -460,3 +460,21 @@ describe("VehicleStorageOverlay bulk deletion", () => {
     expect(screen.queryByRole("button", { name: /Delete All/ })).toBeNull();
   });
 });
+
+describe("VehicleStorageOverlay embedded in the open vehicle", () => {
+  it("shows the slots without a dialog and deletes a stack from its own menu", async () => {
+    mockStorage();
+    confirmAction.mockResolvedValue(true);
+    vi.mocked(vehiclesApi.deleteStorageItem).mockResolvedValue(deleteResult() as never);
+    render(<VehicleStorageOverlay embedded vehicleId="2008" vehicleName="Sandcrawler" onClose={onClose} confirmAction={confirmAction} onError={onError} />);
+    const slot = await screen.findByRole("button", { name: /^Jasmium Crystal ×162/ });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/of 20 slots used/)).toBeTruthy();
+    fireEvent.click(slot);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete Stack" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalled());
+    await waitFor(() => expect(vehiclesApi.deleteStorageItem).toHaveBeenCalledWith("2008", "501", "DELETE ITEM", undefined));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

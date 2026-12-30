@@ -22,7 +22,7 @@ it.each([true, false])("HTTP removal stays local, including with server token av
   read.mockResolvedValueOnce({ ...removal, serverToken }).mockResolvedValue(base);
   write.mockResolvedValueOnce({ ...base, removedIp: ip });
   show();
-  await screen.findByText("Connected");
+  await statusShown();
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(document.querySelector("input[type=password]")).toBeNull();
   expect(screen.queryByText(/secure page|certificate|token/i)).toBeNull();
@@ -42,11 +42,14 @@ it.each([true, false])("HTTP removal stays local, including with server token av
   expect(screen.queryByText(ip)).toBeNull();
 });
 
+// The removal form resets once the first status is in. Wait for that before using it.
+const statusShown = async () => { await screen.findByText("Connected"); await act(async () => undefined); };
+
 it("keeps local removal the default even when a server token is configured", async () => {
   read.mockResolvedValue({ ...removal, serverToken: true });
   write.mockResolvedValueOnce(base);
   show();
-  await screen.findByText("Connected");
+  await statusShown();
   expect(choice()).not.toBeChecked();
   fireEvent.click(button("Remove Tailscale"));
   await screen.findByText("Tailscale removed from this server.");
@@ -60,7 +63,7 @@ it("requires a separate confirmation, clears the password and never sends a devi
   read.mockResolvedValue(removal);
   write.mockResolvedValueOnce(base);
   show();
-  await screen.findByText("Connected");
+  await statusShown();
   fireEvent.click(choice());
   const field = screen.getByLabelText("Tailscale API Access Token");
   expect(field).toHaveAttribute("type", "password");
@@ -84,7 +87,7 @@ it("keeps a failed account removal separate from the local-only action", async (
   read.mockResolvedValue({ ...removal, serverToken: true });
   write.mockRejectedValueOnce(new Error("Tailscale denied access."));
   show();
-  await screen.findByText("Connected");
+  await statusShown();
   fireEvent.click(choice());
   expect(screen.queryByLabelText("Tailscale API Access Token")).toBeNull();
   fireEvent.click(both());
@@ -99,7 +102,7 @@ it("keeps a failed account removal separate from the local-only action", async (
 it("clears the opt-in when a refresh detects a different device", async () => {
   read.mockResolvedValueOnce(removal).mockResolvedValue({ ...removal, removalProof: "new-device" });
   show();
-  await screen.findByText("Connected");
+  await statusShown();
   fireEvent.click(choice());
   fireEvent.click(button("Check Connection"));
   await waitFor(() => expect(choice()).not.toBeChecked());
@@ -134,7 +137,9 @@ it("presents a private QR and watches approval without applying a game restart",
 it("shows the saved address, verifies the game and protects an active tunnel", async () => {
   read.mockResolvedValue({ ...connected, selected: ip, binding: "matched" });
   show();
-  expect(await screen.findByText("Using Tailscale")).toBeVisible();
+  const facts = await screen.findByText("Using Tailscale");
+  fireEvent.click(screen.getByText("Connection Details"));
+  expect(facts).toBeVisible();
   expect(button("Disconnect")).toBeDisabled();
   expect(button("Remove Tailscale")).toBeDisabled();
   expect(button("Copy Instructions")).toBeVisible();

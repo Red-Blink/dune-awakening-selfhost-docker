@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, CircleAlert, CircleCheck, Minus, Plus, Save, TriangleAlert, X } from "lucide-react";
-import { formatSecondsDuration } from "../maps/settingDuration";
+import { CircleAlert, CircleCheck, Plus, RefreshCw, Save, TriangleAlert, X } from "lucide-react";
 import { SettingSwitch } from "../../components/common/SettingSwitch";
+import { FloatingBar } from "../../spatial";
+import { PresetNumber } from "../../components/common/PresetNumber";
 import { updatesApi } from "../../api/updates";
 import type { Task } from "../../api/setup";
 import {
@@ -146,92 +147,51 @@ export function AutoGameUpdates({ waitForTask, parseKeyValueText, formatTimerSta
   }
 
   const running = draft.enabled && !timerMissing && !timerStalled;
-  const steps: { title: string; detail: ReactNode; on: boolean }[] = [
-    { title: "Check Steam", on: true, detail: !draft.enabled ? "Skipped" : intervalMinutes ? `Every ${formatSecondsDuration(String(intervalMinutes * 60))}` : "Interval missing" },
-    { title: "Warn Players", on: editable.times, detail: !editable.times ? "Skipped" : next.times.length ? <>{next.times.join(", ")} min before</> : "No times set" },
-    { title: "Wait for Empty Server", on: editable.maxWait, detail: !editable.maxWait ? "Skipped" : maxWaitMinutes === null ? "Limit missing" : maxWaitMinutes ? `Up to ${formatSecondsDuration(String(maxWaitMinutes * 60))}` : "No time limit" },
-    { title: "Install and Restart", on: draft.apply, detail: draft.enabled && draft.apply ? "Game servers restart" : "You install it yourself" },
-    { title: "Update Console", on: editable.updateConsole && draft.updateConsole, detail: editable.updateConsole && draft.updateConsole ? "If a newer release exists" : "Skipped" }
-  ];
-  const summary = loadError ? "Could not load this section."
-    : !status ? "Checking the current settings."
-    : !draft.enabled ? "Off. Your server is not checked or updated on its own."
-    : timerMissing || timerStalled ? "On, but not running."
-    : draft.apply ? "On. New game builds are installed automatically."
-    : "On. New builds are detected, and you install them yourself.";
+  // One step on the line: its switch, and below it the one setting that belongs to it.
+  const step = (key: string, title: string, note: ReactNode, on: boolean, options: { field?: "apply" | "notify" | "waitEmpty" | "updateConsole"; control?: ReactNode; error?: string } = {}) => {
+    const { field } = options;
+    return <li key={key} className={`sp-updates-step ${running && on ? "" : "skipped"}`}><span className="sp-updates-dot" /><div>
+      <div className="sp-updates-steptop"><div><strong id={`${id}-${key}`}>{title}</strong><small>{note}</small></div>{key !== "tanks" && <span className="sr-only">{running && on ? "Active" : "Off"}</span>}
+        {field && <SettingSwitch labelledBy={`${id}-${key}`} checked={draft[field]} disabled={locked || !editable[field]} onChange={(checked) => update({ [field]: checked })} />}</div>
+      {options.control}
+      {options.error && <p className="sp-updates-error" id={`${id}-${key}-error`} role="alert">{options.error}</p>}
+    </div></li>;
+  };
 
-  const row = (key: string, title: string, help: string, control: ReactNode, options: { enabled?: boolean; sub?: boolean; labelFor?: string; error?: string } = {}) =>
-    <div className={`updates-setting ${options.sub ? "sub" : ""} ${options.enabled === false ? "is-disabled" : ""}`}>
-      <div>
-        {options.labelFor ? <label htmlFor={options.labelFor}>{title}</label> : <strong id={`${id}-${key}`}>{title}</strong>}
-        <p>{help}</p>
-      </div>
-      {control}
-      {options.error && <p className="updates-setting-error" id={`${id}-${key}-error`} role="alert">{options.error}</p>}
-    </div>;
-  const toggle = (key: "apply" | "notify" | "waitEmpty" | "updateConsole", title: string, help: string) =>
-    row(key, title, help, <SettingSwitch labelledBy={`${id}-${key}`} checked={draft[key]} disabled={locked || !editable[key]} onChange={(checked) => update({ [key]: checked })} />, { enabled: editable[key] });
-  const minutesRow = (key: "interval" | "maxWait", title: string, help: string, min: number, max: number, error: string, sub = false) =>
-    row(key, title, help, <span className="updates-minutes">
-      <input id={`${id}-${key}-input`} type="number" min={min} max={max} step="1" disabled={locked || !editable[key]} value={draft[key]} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-${key}-error` : undefined} onChange={(event) => update({ [key]: event.target.value })} />
-      <em>min</em>
-    </span>, { enabled: editable[key], sub, labelFor: `${id}-${key}-input`, error });
-
-  return <section className="updates-auto" aria-labelledby={`${id}-title`}>
-    <div className="updates-auto-heading">
-      <div><h3 id={`${id}-title`}>Automatic Game Updates</h3><p>{summary}</p></div>
-      <SettingSwitch labelledBy={`${id}-title`} checked={draft.enabled} disabled={locked} onChange={(enabled) => update({ enabled })} />
-    </div>
-    {loadError && <div className="updates-notice" role="alert">
-      {loadError !== summary && <p>{loadError}</p>}
-      <button onClick={() => { setLoadError(""); setCheckAttempt((attempt) => attempt + 1); }}>Retry Status Check</button>
-    </div>}
-    {(timerMissing || timerUnhealthy) && <div className="updates-notice" role="status">
+  return <section className="sp-card sp-updates-auto" aria-labelledby={`${id}-title`}>
+    <div className="sp-card-head"><RefreshCw size={18} aria-hidden="true" /><h2 id={`${id}-title`}>Automatic Game Updates</h2><span className="sp-push"><SettingSwitch labelledBy={`${id}-title`} checked={draft.enabled} disabled={locked} onChange={(enabled) => update({ enabled })} /></span></div>
+    {loadError && <div className="sp-note bad sp-updates-notice" role="alert"><p>{loadError}</p><button type="button" className="sp-btn sm" onClick={() => { setLoadError(""); setCheckAttempt((attempt) => attempt + 1); }}>Retry Status Check</button></div>}
+    {(timerMissing || timerUnhealthy) && <div className="sp-note sp-updates-notice" role="status">
       <TriangleAlert size={18} aria-hidden="true" />
       {timerMissing
         ? <p><strong>The update timer is not running, so no checks happen.</strong> <span>Timer status: {values.systemd_timer ? formatTimerStatus(values.systemd_timer) : "Not Installed"}</span></p>
         : <p><strong>The update timer needs a repair.</strong> {timer.warnings.map((warning) => <span key={warning}>{warning} </span>)}</p>}
-      {changes === 0 && <button disabled={locked || invalid} onClick={() => void save()}>{timerMissing ? "Install Timer" : "Repair Timer"}</button>}
+      {changes === 0 && <button type="button" className="sp-btn sm" disabled={locked || invalid} onClick={() => void save()}>{timerMissing ? "Install Timer" : "Repair Timer"}</button>}
     </div>}
-    <ol className="updates-flow" aria-label="What Happens When an Update Is Found">
-      {steps.map((step) => {
-        const active = running && step.on;
-        return <li key={step.title} className={active ? "active" : ""}>
-          <div className="updates-flow-marker"><i>{active ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}</i><em>{active ? "Active" : "Off"}</em></div>
-          <strong>{step.title}</strong><span>{step.detail}</span>
-        </li>;
-      })}
+    <ol className={`sp-updates-line ${draft.enabled ? "" : "all-off"}`} aria-label="What Happens When an Update Is Found">
+      {step("check", "Check Steam", "Looks for a new build.", true, { error: intervalError, control: <PresetNumber unit="Min" label="Check for Updates Every" value={draft.interval} presets={[15, 30, 60, 360]} min={5} max={1440} disabled={locked || !editable.interval} errorId={intervalError ? `${id}-check-error` : undefined} format={(minutes) => minutes === 60 ? "Every Hour" : `Every ${span(minutes)}`} onChange={(interval) => update({ interval })} /> })}
+      {step("notify", "Warn Players", "Sends a chat message, in minutes before the restart.", editable.times, { field: "notify", error: editable.times ? timesError : "", control: draft.notify && <div className="sp-updates-chips" role="group" aria-label="Warning Times">
+        {draft.times.map((minutes) => <button type="button" className="sp-updates-chip sp-num" key={minutes} aria-label={`Remove ${minutes} min`} disabled={locked || !editable.times} onClick={() => { update({ times: draft.times.filter((entry) => entry !== minutes) }); newTimeRef.current?.focus(); }}>{minutes} Min<X size={14} aria-hidden="true" /></button>)}
+        {draft.times.length < MAX_WARNING_TIMES && <form onSubmit={addTime} noValidate>
+          <input ref={newTimeRef} type="number" min="1" max="1440" step="1" placeholder="Min" aria-label="New Warning Time in Minutes" disabled={locked || !editable.times} value={newTime} aria-invalid={Boolean(timeError)} aria-describedby={timesError ? `${id}-notify-error` : undefined} onChange={(event) => { setNewTime(event.target.value); setTimeError(""); }} />
+          <button type="submit" className="sp-btn square" aria-label="Add Warning Time" disabled={locked || !editable.times}><Plus size={16} aria-hidden="true" /></button>
+        </form>}
+      </div> })}
+      {step("waitEmpty", "Wait for an Empty Server", "Holds the update back while players are online.", editable.maxWait, { field: "waitEmpty", error: maxWaitError, control: draft.waitEmpty && <PresetNumber unit="Min" label="Maximum Wait" value={draft.maxWait} presets={[30, 60, 240, 0]} min={0} max={10080} disabled={locked || !editable.maxWait} errorId={maxWaitError ? `${id}-waitEmpty-error` : undefined} format={(minutes) => minutes ? `Up to ${span(minutes)}` : "No Limit"} onChange={(maxWait) => update({ maxWait })} /> })}
+      {step("apply", "Install and Restart", draft.apply ? "Takes a backup first, then installs." : "New builds are only detected. You install them yourself.", draft.apply, { field: "apply" })}
+      {step("updateConsole", "Update the Console Too", "Installs a newer Console release once the game files are updated.", editable.updateConsole && draft.updateConsole, { field: "updateConsole" })}
+      {step("tanks", "Keep Regis Tanks", "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.", draft.apply, { control: values.regis_tanks_restore && <p className="sp-note">Regis Tanks restore: {values.regis_tanks_restore}</p> })}
     </ol>
-    <div className="updates-settings">
-      {minutesRow("interval", "Check for Updates Every", "From 5 to 1440 minutes.", 5, 1440, intervalError)}
-      {toggle("apply", "Apply Update When Found", "When off, updates are only detected. You install them yourself above.")}
-      {toggle("notify", "Warn Players Before Restart", "Sends an in-game message at each warning time. Skipped when nobody is online.")}
-      {row("times", "Warning Times", "Minutes before the restart, up to 12.",
-        <div className="updates-times" role="group" aria-labelledby={`${id}-times`}>
-          {draft.times.map((minutes) => <span className="updates-time" key={minutes}>{minutes} min<button type="button" aria-label={`Remove ${minutes} min`} disabled={locked || !editable.times} onClick={() => { update({ times: draft.times.filter((entry) => entry !== minutes) }); newTimeRef.current?.focus(); }}><X size={15} aria-hidden="true" /></button></span>)}
-          {draft.times.length < MAX_WARNING_TIMES && <form onSubmit={addTime} noValidate>
-            <input ref={newTimeRef} type="number" min="1" max="1440" step="1" placeholder="Min" aria-label="New Warning Time in Minutes" disabled={locked || !editable.times} value={newTime} aria-invalid={Boolean(timeError)} aria-describedby={timesError ? `${id}-times-error` : undefined} onChange={(event) => { setNewTime(event.target.value); setTimeError(""); }} />
-            <button type="submit" disabled={locked || !editable.times}><Plus size={15} aria-hidden="true" />Add</button>
-          </form>}
-        </div>,
-        { enabled: editable.times, sub: true, error: timesError })}
-      {toggle("waitEmpty", "Wait Until Server Is Empty", "Holds the update back while players are online.")}
-      {minutesRow("maxWait", "Maximum Wait", "The update is applied after this time even if players are online. Use 0 to wait without a limit.", 0, 10080, maxWaitError, true)}
-      {toggle("updateConsole", "Update the Console After a Game Update", "Installs a newer Dune Docker release once the game files are updated. When off, the Console is never updated automatically.")}
-      <div className="updates-setting"><div>
-        <strong>Regis Tanks</strong>
-        <p>When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.</p>
-        {values.regis_tanks_restore && <p className="danger-note">Regis Tanks restore: {values.regis_tanks_restore}</p>}
-      </div></div>
-    </div>
-    {(changes > 0 || saving || saveFailed) && <div className="modifier-save-bar updates-save-bar" role="region" aria-label="Unsaved Auto Update Changes">
-      <strong className={saving ? "loading-dots" : ""}>{saving ? formatResultTitle("Saving Auto Updates", true) : changes === 0 ? "The Last Save Failed" : `${changes} Unsaved Change${changes === 1 ? "" : "s"}`}</strong>
-      <button className="secondary" disabled={saving} onClick={() => { setDraft(saved); setNewTime(""); setTimeError(""); setResult(null); }}>Discard Changes</button>
-      <button className="updates-primary" disabled={locked || invalid} onClick={() => void save()}><Save size={16} aria-hidden="true" />Save Auto Updates</button>
-    </div>}
-    {result && !saving && <div className={`updates-save-result ${result.status === "failed" ? "failed" : ""}`} role={result.status === "failed" ? "alert" : "status"}>
+    {result && !saving && <div className={`sp-note sp-updates-notice ${result.status === "failed" ? "bad" : "ok"}`} role={result.status === "failed" ? "alert" : "status"}>
       {result.status === "failed" ? <CircleAlert size={17} aria-hidden="true" /> : <CircleCheck size={17} aria-hidden="true" />}
       <div><strong>{formatResultTitle(result.title)}</strong>{result.details && <p>{result.details}</p>}</div>
     </div>}
+    {(changes > 0 || saving || saveFailed) && <FloatingBar><div className="sp-updates-bar"><div role="region" aria-label="Unsaved Auto Update Changes">
+      <strong className={saving ? "loading-dots" : ""}>{saving ? formatResultTitle("Saving Auto Updates", true) : changes === 0 ? "The Last Save Failed" : `${changes} Unsaved Change${changes === 1 ? "" : "s"}`}</strong>
+      <button type="button" className="sp-btn ghost" disabled={saving} onClick={() => { setDraft(saved); setNewTime(""); setTimeError(""); setResult(null); }}>Discard</button>
+      <button type="button" className="sp-btn primary" disabled={locked || invalid} onClick={() => void save()}><Save size={16} aria-hidden="true" />Save</button>
+    </div></div></FloatingBar>}
   </section>;
 }
+
+const span = (minutes: number) => minutes % 60 ? `${minutes} Minutes` : minutes === 60 ? "1 Hour" : `${minutes / 60} Hours`;

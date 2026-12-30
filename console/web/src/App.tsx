@@ -1,5 +1,10 @@
+import { isTerminalTask } from "./lib/tasks";
+import { LoginScreen } from "./spatial/Login";
+import { SpatialShell, type ShellPage, type ShellSpace } from "./spatial/Shell";
+import { PageHead, type MenuItem } from "./spatial";
+import { toast, ToastStack } from "./spatial/toasts";
 import { Fragment, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Archive, Bug, Building2, Car, CircleHelp, Database, Download, ExternalLink, FileText, Gift, Globe, Heart, Home, Landmark, LayoutDashboard, Map as MapIcon, Menu, MessageCircle, PackagePlus, RefreshCw, Server, Settings, Shield, Sparkles, Store, Users, X } from "lucide-react";
+import { Activity, Archive, Bug, Building2, Car, CircleHelp, Database, Download, ExternalLink, FileText, FlaskConical, Gift, Globe, Heart, Home, Landmark, LayoutDashboard, Map as MapIcon, Menu, MessageCircle, PackagePlus, RefreshCw, Server, Settings, Shield, Sparkles, Store, Users, X, Megaphone, Play, RotateCw, Square, Crosshair, Puzzle } from "lucide-react";
 import { api, AUTH_SESSION_EXPIRED_EVENT, AUTH_SESSION_EXPIRED_MESSAGE, post, setCsrfToken } from "./api/client";
 import { setServerPorts, setAdminPort, type ServerPorts } from "./api/serverPorts";
 import { serverApi, type RestartQueueTarget } from "./api/server";
@@ -15,6 +20,7 @@ import { ThemeLauncher } from "./themes/ThemeLauncher";
 import { SkinStudioLauncher } from "./skins/SkinStudioLauncher";
 import { CustomDashboardView } from "./skins/CustomDashboardView";
 import { CrossPageWidgetRendererContext } from "./skins/LayoutZone";
+import { hasDefaultNavigation } from "./skins/skinEngine";
 import { useSkinConfig } from "./skins/useSkinConfig";
 import type { RestartGateChoice } from "./features/server/restartQueueGuard";
 import { loadPinnedAddons, savePinnedAddons, type PinnedAddon } from "./features/addons/pinnedAddons";
@@ -26,6 +32,9 @@ import {
   loadPersistedFuncomTokenResult,
   persistFuncomTokenResult,
   taskTechnicalDetails,
+  summarizeHomeStatus,
+  homeOverallHeading,
+  homeStateDotTone,
   isSettingsRestartHandoffTask,
   isHomeActionComplete,
   isHomeStopComplete,
@@ -39,14 +48,13 @@ import {
   type RestartLifecycleState
 } from "./features/server/ServerPanels";
 import { parseUpdateTask, stackVersionButtonLabel, preferKnownVersions, stackVersionButtonTitle, withInstalledVersion } from "./features/updates/updateUtils";
-import { formatUiSentence, stripAnsi, summarizeCommandText, titleCase } from "./lib/display";
+import { formatUiSentence, stripAnsi, summarizeCommandText, titleCase, parseKeyValueText } from "./lib/display";
 import { useStaleBuildWatcher } from "./lib/staleBuildWatcher";
 import { ConsoleLanguageObserver } from "./features/language/ConsoleLanguageObserver";
-import { NamedInput } from "./components/common/accessibility";
 // The array is the source of truth (not just a type-level union) so restoring
 // a persisted tab (see loadPersistedTab below) can validate against the real,
 // current list at runtime instead of a hand-duplicated copy that could drift.
-export const ALL_TABS = ["Home", "Server Control", "Services", "Players", "Guilds", "Bases", "Vehicles", "Exchange", "Landsraad", "Admin Tools", "Server Activity", "Live Map", "Maps", "Care Package", "Addons", "Language", "Database", "Storage", "Backups", "Logs", "Chat", "Updates", "Settings"] as const;
+export const ALL_TABS = ["Home", "Server Control", "Services", "Players", "Guilds", "Bases", "Vehicles", "Exchange", "Landsraad", "Admin Tools", "Server Activity", "Live Map", "Maps", "Care Package", "Addons", "Language", "Database", "Storage", "Backups", "Logs", "Chat", "Updates", "Settings", "Experimental Features"] as const;
 // Exported so a panel routing to another tab types its destination against the
 // real list rather than `string`. Type-only, so a panel importing it back does
 // not create a runtime cycle.
@@ -109,6 +117,7 @@ const ServerActivityPanel = lazy(() => import("./features/serverActivity/ServerA
 const BasesPage = lazy(() => import("./features/bases/BasesPage").then((module) => ({ default: module.BasesPage })));
 const BackupsPanel = lazy(() => import("./features/backups/BackupsPanel").then((module) => ({ default: module.BackupsPanel })));
 const CarePackagePanel = lazy(() => import("./features/carePackage/CarePackagePanel").then((module) => ({ default: module.CarePackagePanel })));
+const ExperimentalFeaturesPanel = lazy(() => import("./features/experimental/ExperimentalFeaturesPanel").then((module) => ({ default: module.ExperimentalFeaturesPanel })));
 const DatabasePanel = lazy(() => import("./features/database/DatabasePanel").then((module) => ({ default: module.DatabasePanel })));
 const GuildsPanel = lazy(() => import("./features/guilds/GuildsPanel").then((module) => ({ default: module.GuildsPanel })));
 const LogsPanel = lazy(() => import("./features/logs/LogsPanel").then((module) => ({ default: module.LogsPanel })));
@@ -218,7 +227,8 @@ function chooseImportConflict(existing: string): Promise<SystemImportConflictCho
       confirmLabel: "Keep Both",
       tertiaryLabel: "Overwrite",
       cancelLabel: "Cancel Import",
-      danger: true,
+      danger: false,
+      tertiaryDanger: true,
       warning: "Overwriting destroys the only copy of the credentials inside the stored archive. There is no undo and no other copy on this host.",
       details: [{ label: "Already stored", value: existing, tone: "accent" }],
       resolve: (outcome) => resolve(outcome === "confirm" ? "rename" : outcome === "tertiary" ? "overwrite" : "cancel")
@@ -280,6 +290,7 @@ function restartGateChoice(meta: { label: string; enabled: boolean; playersOnlin
       confirmLabel: `Queue Restart (${minutes} min)`,
       cancelLabel: "Cancel",
       tertiaryLabel: "Restart Immediately",
+      tertiaryDanger: true,
       quaternaryLabel: meta.manualLabel,
       danger: false,
       warning: meta.note,
@@ -346,7 +357,8 @@ const navGroups: { title: string; items: { tab: Tab; icon: React.ReactNode }[] }
       { tab: "Updates", icon: <RefreshCw size={18} /> },
       { tab: "Logs", icon: <FileText size={18} /> },
       { tab: "Chat", icon: <MessageCircle size={18} /> },
-      { tab: "Settings", icon: <Settings size={18} /> }
+      { tab: "Settings", icon: <Settings size={18} /> },
+      { tab: "Experimental Features", icon: <FlaskConical size={18} /> }
     ]
   },
   {
@@ -370,6 +382,20 @@ const navGroups: { title: string; items: { tab: Tab; icon: React.ReactNode }[] }
       { tab: "Addons", icon: <Sparkles size={18} /> }
     ]
   }
+];
+
+// Two pages share an icon with their neighbour in the classic sidebar; side by side they need their own.
+const PAGE_ICONS: Partial<Record<Tab, React.ReactNode>> = { "Live Map": <Crosshair size={18} />, Addons: <Puzzle size={18} /> };
+
+// The default frame groups the same tabs into six spaces with at most five pages
+// each (Hick's Law). Skins with a changed navigation use their groups instead.
+const SPACES: { id: string; label: string; icon: React.ReactNode; tabs: Tab[] }[] = [
+  { id: "home", label: "Home", icon: <Home size={20} />, tabs: ["Home"] },
+  { id: "server", label: "Server", icon: <Server size={20} />, tabs: ["Server Control", "Updates", "Backups", "Database", "Settings"] },
+  { id: "activity", label: "Activity", icon: <Activity size={20} />, tabs: ["Server Activity", "Logs", "Chat"] },
+  { id: "world", label: "World", icon: <MapIcon size={20} />, tabs: ["Maps", "Live Map", "Bases", "Vehicles", "Landsraad"] },
+  { id: "people", label: "People", icon: <Users size={20} />, tabs: ["Players", "Guilds", "Exchange", "Admin Tools", "Care Package"] },
+  { id: "community", label: "Community", icon: <Sparkles size={20} />, tabs: ["Addons", "Experimental Features"] }
 ];
 
 // The tabs the sidebar actually lists. Language is opened from the header;
@@ -475,9 +501,19 @@ function KofiLogo({ size = 18 }: { size?: number }) {
   </svg>;
 }
 
-function AppFooter() {
+function CommunityLinks() {
+  return <>
+    <a className="community-button discord" href={REDBLINK_DISCORD_URL} target="_blank" rel="noreferrer" title="Join Discord"><span>Join Discord</span><DiscordLogo size={19} /></a>
+    <a className="community-button support" href={REDBLINK_KOFI_URL} target="_blank" rel="noreferrer" title="Help Keep Dune Docker Running"><span>Help Keep Dune Docker Running</span><KofiLogo size={19} /></a>
+  </>;
+}
+
+function AppFooter({ community = false, version }: { community?: boolean; version?: React.ReactNode }) {
   return (
     <footer className="app-footer">
+      {community && <div className="app-footer-directory">
+        {[["Requests", REDBLINK_DISCORD_URL], ["Report Issues", REDBLINK_DISCORD_URL], ["Get Help", REDBLINK_DISCORD_URL]].map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer"><span>{label}</span><ExternalLink className="sidebar-external-link" size={12} aria-hidden="true" /></a>)}
+      </div>}
       <div className="app-footer-credit">
         <Heart size={16} fill="currentColor" />
         <span>
@@ -492,6 +528,7 @@ function AppFooter() {
         <span aria-hidden="true">·</span>
         <a href={DUNE_DOCKER_DOCS_URL} target="_blank" rel="noreferrer">Documentation</a>
       </div>
+      {version}
     </footer>
   );
 }
@@ -499,8 +536,10 @@ function AppFooter() {
 export function App() {
   const [skin] = useSkinConfig();
   const [auth, setAuth] = useState(false);
+  // Unknown until the server answered once: no password field flashes on a reload.
+  const [authChecked, setAuthChecked] = useState(false);
+  const signedInHere = useRef(false);
   const [serverActivityEnabled, setServerActivityEnabled] = useState(false);
-  const [password, setPassword] = useState("");
   const [tab, setTab] = useActiveTab();
   const [activeCustomPageId, setActiveCustomPageId] = useState("");
   // Bumped when a failure elsewhere (a restore that needs the game images)
@@ -518,9 +557,14 @@ export function App() {
   const [ports, setPorts] = useState("");
   const [doctor, setDoctor] = useState("");
   const [services, setServices] = useState("");
-  const [selectedLogService, setSelectedLogService] = useState("gateway");
+  const [selectedLogService, setSelectedLogService] = useState("survival-1");
   const [baseFocusRequest, setBaseFocusRequest] = useState({ baseId: "", nonce: 0 });
   const [vehicleFocusRequest, setVehicleFocusRequest] = useState({ vehicleId: "", nonce: 0 });
+  const guildLinks = {
+    onOpenTab: (next: "Chat" | "Settings") => { setActiveCustomPageId(""); setTab(next); },
+    onOpenBase: (baseId: string) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setActiveCustomPageId(""); setTab("Bases"); },
+    onOpenVehicle: (vehicleId: string) => { setVehicleFocusRequest((current) => ({ vehicleId, nonce: current.nonce + 1 })); setActiveCustomPageId(""); setTab("Vehicles"); }
+  };
   const [playerCombatFocus, setPlayerCombatFocus] = useState<{ playerId: string; playerName: string } | null>(null);
   const clearPlayerCombatFocus = useCallback(() => setPlayerCombatFocus(null), []);
   const [logs, setLogs] = useState("");
@@ -533,6 +577,9 @@ export function App() {
   const [funcomTokenResult, setFuncomTokenResult] = useState<HomeTaskResult | null>(() => loadPersistedFuncomTokenResult());
   const [homeRunningAction, setHomeRunningAction] = useState<"start" | "stop" | "restart" | "">("");
   const [homeRestartStarted, setHomeRestartStarted] = useState(false);
+  // Set by the power menu in the top bar; Home owns the start, stop and restart flow.
+  const [homeActionRequest, setHomeActionRequest] = useState<{ action: "start" | "stop" | "restart" | ""; nonce: number }>({ action: "", nonce: 0 });
+  const clearHomeActionRequest = useCallback(() => setHomeActionRequest((current) => current.action ? { ...current, action: "" } : current), []);
   // Lives here, not in HomePanel: status/readiness already survive a tab
   // switch, and component state would reset the age to zero on every remount --
   // which is what made every visit to Home flash "Updated 0s ago".
@@ -554,6 +601,11 @@ export function App() {
   const [redeploySetupOpen, setRedeploySetupOpen] = useState(false);
   const [error, setError] = useState("");
   const [confirmRequest, setConfirmRequest] = useState<ConfirmDialogRequest | null>(null);
+  // The banner sits in the page. While a dialog or detail view covers it, the
+  // same error is also shown above the overlay.
+  useEffect(() => {
+    if (error && document.querySelector(".sp-overlay")) toast(error, { tone: "danger" });
+  }, [error]);
   const setupComplete = Boolean(setupState?.files?.complete ?? (setupState?.files?.env && setupState?.files?.token && setupState?.files?.battlegroup));
   const firstRunSetup = auth && setupStateLoaded && !setupComplete;
 
@@ -579,7 +631,6 @@ export function App() {
     const handleSessionExpired = () => {
       setCsrfToken(null);
       setAuth(false);
-      setPassword("");
       setActiveCustomPageId("");
       setTab("Home");
       setMobileNavOpen(false);
@@ -603,7 +654,7 @@ export function App() {
       setServerPorts(state.config?.ports);
       setAdminPort(state.config?.port);
       setInstalledBuild({ version: String(state.config?.version || ""), qaPreviewSha: state.config?.qaPreviewSha || "" });
-    }).catch(() => undefined);
+    }).catch(() => undefined).finally(() => setAuthChecked(true));
   }, []);
 
   useEffect(() => {
@@ -689,7 +740,7 @@ export function App() {
     request?.resolve(outcome);
   }
 
-  async function login() {
+  async function login(password: string) {
     const result = await post<{ authenticated: boolean; csrfToken: string; serverActivity?: boolean; config?: { ports?: Partial<ServerPorts>; port?: number } }>("/api/auth/login", { password });
     if (result.config) {
       setServerPorts(result.config.ports);
@@ -697,6 +748,7 @@ export function App() {
     }
     setCsrfToken(result.csrfToken);
     setServerActivityEnabled(result.serverActivity === true);
+    signedInHere.current = result.authenticated;
     setAuth(result.authenticated);
   }
 
@@ -708,7 +760,6 @@ export function App() {
     }
     setCsrfToken(null);
     setAuth(false);
-    setPassword("");
     setTab("Home");
   }
 
@@ -806,6 +857,23 @@ export function App() {
     };
   }, [homeRunningAction, loadStackStatus]);
 
+  // The status in the top bar stays current on every page. Home and a running
+  // action poll on their own; a failed read keeps the last known state.
+  useEffect(() => {
+    if (!auth || !setupComplete || homeRunningAction || tab === "Home") return;
+    let active = true;
+    const refresh = async () => {
+      const [nextStatus, nextReadiness] = await Promise.allSettled([serverApi.status(), serverApi.readiness()]);
+      if (!active) return;
+      if (nextStatus.status === "fulfilled") { setStatus(nextStatus.value.stdout); setHomeSampledAtMs(Date.parse(nextStatus.value.sampledAt || "") || Date.now()); }
+      if (nextReadiness.status === "fulfilled") setReadiness(nextReadiness.value.stdout || nextReadiness.value.stderr || "");
+    };
+    const tick = skipWhileInFlight(refresh);
+    void tick();
+    const id = window.setInterval(() => { if (!document.hidden) void tick(); }, 60_000);
+    return () => { active = false; window.clearInterval(id); };
+  }, [auth, setupComplete, homeRunningAction, tab === "Home"]);
+
   useEffect(() => {
     if (homeRunningAction !== "restart") setHomeRestartStarted(false);
   }, [homeRunningAction]);
@@ -836,33 +904,13 @@ export function App() {
     return () => { cancelled = true; };
   }, [auth, setupComplete]);
 
-  if (!auth) {
-    return (
-      <main className="login-screen">
-        <ConsoleLanguageObserver />
-        <form className="login-panel" onSubmit={(event) => { event.preventDefault(); void safe(login); }}>
-          <h1>Dune Docker Console</h1>
-          <img className="login-logo" src="/dune-docker-logo.png" alt="Dune Docker Console logo" />
-          <p>Beyond the Dunes, Every Choice Shapes the Future</p>
-          <NamedInput type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin Password" />
-          <button type="submit">Sign In</button>
-          {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE
-            ? <>Your browser login session expired.<br />Sign in again to continue.</>
-            : error}</p>}
-        </form>
-      </main>
-    );
-  }
-
-  if (!setupStateLoaded) {
-    return (
-      <main className="login-screen">
-        <section className="login-panel">
-          <h1>Dune Docker Console</h1>
-          <p role="status" className="loading-dots">Loading Console</p>
-        </section>
-      </main>
-    );
+  // One screen for both steps, so the card stays in place while the Console loads.
+  if (!auth || !setupStateLoaded) {
+    const expired = error === AUTH_SESSION_EXPIRED_MESSAGE;
+    return <>
+      <ConsoleLanguageObserver />
+      <LoginScreen onSignIn={(value) => safe(() => login(value))} checking={!auth && !authChecked} opening={auth} welcome={signedInHere.current} expired={expired} error={auth || expired ? "" : error} version={qaPreviewSha ? "QA Preview" : installedVersion ? stackVersionButtonLabel({ status: "", current: installedVersion, latest: "" }) : ""} docsUrl={DUNE_DOCKER_DOCS_URL} helpUrl={REDBLINK_DISCORD_URL} />
+    </>;
   }
 
   if (firstRunSetup) {
@@ -1015,6 +1063,15 @@ export function App() {
         </div>
       );
     }
+    if (prefix === "experimental") {
+      return (
+        <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
+          <LazyTabBoundary label="Loading Experimental Features">
+            <ExperimentalFeaturesPanel confirmAction={confirmDialog} />
+          </LazyTabBoundary>
+        </div>
+      );
+    }
     if (prefix === "admin") {
       return (
         <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
@@ -1094,7 +1151,7 @@ export function App() {
       );
     }
     if (widgetId === "panel.guilds") {
-      return <LazyTabBoundary label="Loading Guilds"><GuildsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>;
+      return <LazyTabBoundary label="Loading Guilds"><GuildsPanel onError={setError} {...guildLinks} /></LazyTabBoundary>;
     }
     if (widgetId === "panel.bases") {
       return <LazyTabBoundary label="Loading Bases"><BasesPage onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} formatMutationResult={formatMutationResult} focusRequest={baseFocusRequest} /></LazyTabBoundary>;
@@ -1137,7 +1194,7 @@ export function App() {
       return <LazyTabBoundary label="Loading Care Package"><CarePackagePanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>;
     }
     if (widgetId === "panel.addons") {
-      return <LazyTabBoundary label="Loading Addons"><AddonsPanel pinnedAddons={pinnedAddons} setPinnedAddons={setPinnedAddons} selectedAddonId={selectedPinnedAddonId} clearSelectedAddon={() => setSelectedPinnedAddonId("")} setAddonUpdateAvailable={setAddonUpdatesAvailable} confirmAction={confirmDialog} /></LazyTabBoundary>;
+      return <LazyTabBoundary label="Loading Community Addons"><AddonsPanel pinnedAddons={pinnedAddons} setPinnedAddons={setPinnedAddons} selectedAddonId={selectedPinnedAddonId} clearSelectedAddon={() => setSelectedPinnedAddonId("")} setAddonUpdateAvailable={setAddonUpdatesAvailable} confirmAction={confirmDialog} /></LazyTabBoundary>;
     }
     if (widgetId === "panel.logs") {
       return <LazyTabBoundary label="Loading Logs"><LogsPanel selectedService={selectedLogService} setSelectedService={setSelectedLogService} text={logs} setText={setLogs} onError={setError} /></LazyTabBoundary>;
@@ -1167,6 +1224,169 @@ export function App() {
     }
     return null;
   };
+
+  const pageContent = <>
+        {error && <div className="error-banner" role="alert">{error}</div>}
+        <CrossPageWidgetRendererContext.Provider
+          value={(w) => (
+            <CrossPageWidgetRendererContext.Provider value={null}>
+              {renderDashboardWidgetById(w.id)}
+            </CrossPageWidgetRendererContext.Provider>
+          )}
+        >
+        {redeploySetupOpen && <SetupWizard initialStep={setupJump.step} jumpNonce={setupJump.nonce} mode="redeploy" onSetupComplete={async () => setSetupState(await setupApi.state())} />}
+        {!redeploySetupOpen && activeCustomDashboard && (
+          <CustomDashboardView
+            dashboard={activeCustomDashboard}
+            renderSourceWidget={(w) => (
+              <CrossPageWidgetRendererContext.Provider value={null}>
+                {renderDashboardWidgetById(w.id)}
+              </CrossPageWidgetRendererContext.Provider>
+            )}
+          />
+        )}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Home" && <HomePanel actionRequest={homeActionRequest} onActionRequestHandled={clearHomeActionRequest} status={status} readiness={readiness} taskResult={homeTaskResult} setTaskResult={setHomeTaskResult} funcomTokenResult={funcomTokenResult} setFuncomTokenResult={setFuncomTokenResult} runningAction={homeRunningAction} restartStartObserved={homeRestartStarted} setRunningAction={setHomeRunningAction} onLoad={loadStackStatus} confirmAction={confirmDialog} restartGate={restartGateChoice} sampledAtMs={homeSampledAtMs} setSampledAtMs={setHomeSampledAtMs} onNavigate={(nextTab) => { setRedeploySetupOpen(false); setSelectedPinnedAddonId(""); setTab(nextTab); }} />}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Server Control" && <ServerPanel setTask={setTask} setStatus={setStatus} status={status} setReadiness={setReadiness} setPorts={setPorts} setDoctor={setDoctor} ports={ports} readiness={readiness} doctor={doctor} serverConfigResult={serverConfigResult} setServerConfigResult={setServerConfigResult} storageCleanupResult={storageCleanupResult} setStorageCleanupResult={setStorageCleanupResult} storageCleanupOperation={storageCleanupOperation} setStorageCleanupOperation={setStorageCleanupOperation} taskResult={homeTaskResult} setTaskResult={setHomeTaskResult} funcomTokenResult={funcomTokenResult} setFuncomTokenResult={setFuncomTokenResult} runningAction={homeRunningAction} restartStartObserved={homeRestartStarted} setRunningAction={setHomeRunningAction} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} onRedeploy={() => {
+          setSetupJump((current) => ({ step: 0, nonce: current.nonce + 1 }));
+          setSelectedPinnedAddonId("");
+          setRedeploySetupOpen(true);
+        }} />}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Services" && <LazyTabBoundary label="Loading Services" skeleton={["rows"]}><ServicesPanel services={services} setServices={setServices} setTask={setTask} openLogs={(service) => { setRedeploySetupOpen(false); setSelectedLogService(service); setTab("Logs"); }} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Players" && <LazyTabBoundary label="Loading Players" skeleton={["rows"]}><PlayersPanel onError={setError} onOnlineCount={reportOnlinePlayerCount} onlineCount={onlinePlayerCount} confirmAction={confirmDialog} combatFocus={playerCombatFocus} onCombatFocusHandled={clearPlayerCombatFocus} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Guilds" && <LazyTabBoundary label="Loading Guilds" skeleton={["cards"]}><GuildsPanel onError={setError} {...guildLinks} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Bases" && <LazyTabBoundary label="Loading Bases" skeleton={["split", "rows"]}><BasesPage onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} formatMutationResult={formatMutationResult} focusRequest={baseFocusRequest} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Vehicles" && <LazyTabBoundary label="Loading Vehicles" skeleton={["cards"]}><VehiclesPanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} focusRequest={vehicleFocusRequest} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Exchange" && <LazyTabBoundary label="Loading Market Board" skeleton={["cards", "rows"]}><ExchangePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Landsraad" && <LazyTabBoundary label="Loading Landsraad" skeleton={["split"]}><LandsraadPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Admin Tools" && <LazyTabBoundary label="Loading Admin Tools" skeleton={["cards", "rows"]}><AdminToolsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && serverActivityEnabled && tab === "Server Activity" && <LazyTabBoundary label="Loading Server Activity" skeleton={["chart", "rows"]}><ServerActivityPanel onOpenPlayerCombat={(playerId, playerName) => {
+          setPlayerCombatFocus({ playerId, playerName });
+          setTab("Players");
+        }} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Live Map" && <LazyTabBoundary label="Loading Live Map" skeleton={["chart"]}><LiveMapPanel onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} taskTechnicalDetails={taskTechnicalDetails} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} onOpenVehicle={(vehicleId) => { setVehicleFocusRequest((current) => ({ vehicleId, nonce: current.nonce + 1 })); setTab("Vehicles"); }} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Maps" && <LazyTabBoundary label="Loading Maps" skeleton={["chart", "cards"]}><MapsPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} confirmSettingsRestart={confirmSettingsRestart} waitForTaskWithUpdates={waitForTaskWithUpdates} taskTechnicalDetails={taskTechnicalDetails} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Care Package" && <LazyTabBoundary label="Loading Care Package" skeleton={["split", "rows"]}><CarePackagePanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Addons" && <LazyTabBoundary label="Loading Community Addons" skeleton={["cards"]}><AddonsPanel pinnedAddons={pinnedAddons} setPinnedAddons={setPinnedAddons} selectedAddonId={selectedPinnedAddonId} clearSelectedAddon={() => setSelectedPinnedAddonId("")} setAddonUpdateAvailable={setAddonUpdatesAvailable} confirmAction={confirmDialog} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Database" && <LazyTabBoundary label="Loading Database" skeleton={["split"]}><DatabasePanel /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Storage" && <LazyTabBoundary label="Loading Storage" skeleton={["rows"]}><StoragePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Backups" && <LazyTabBoundary label="Loading Backups" skeleton={["stats", "rows"]}><BackupsPanel
+            backupRestoreTask={backupRestoreTask}
+            setBackupRestoreTask={setBackupRestoreTask}
+            onError={setError}
+            confirmAction={confirmDialog}
+            chooseBackupIdentity={chooseBackupIdentity}
+            chooseAuditLogAction={chooseAuditLogAction}
+            onInstallGameFiles={() => { setInstallGameFilesRequest((current) => current + 1); setTab("Updates"); }}
+            chooseImportConflict={chooseImportConflict}
+            waitForTask={waitForTaskSilently}
+            waitForTaskWithUpdates={waitForTaskWithUpdates}
+            withTimeout={withTimeout}
+            toHourMinuteTime={toHourMinuteTime}
+            sanitizeTimeInput={sanitizeTimeInput}
+            isValidHourMinuteTime={isValidHourMinuteTime}
+            commandStatusSummary={commandStatusSummary}
+            taskTechnicalDetails={taskTechnicalDetails}
+            isTerminalTask={isTerminalTask}
+          /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Logs" && <LazyTabBoundary label="Loading Logs" skeleton={["split"]}><LogsPanel selectedService={selectedLogService} setSelectedService={setSelectedLogService} text={logs} setText={setLogs} onError={setError} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Chat" && <LazyTabBoundary label="Loading Chat" skeleton={["split"]}><ChatPanel onError={setError} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Updates" && <LazyTabBoundary label="Loading Updates" skeleton={["chart", "split"]}><UpdatesPanel
+            installGameFilesRequest={installGameFilesRequest}
+            onInstallGameFilesHandled={() => setInstallGameFilesRequest(0)}
+            onStackStatus={setStackVersionStatus}
+            installedConsoleVersion={installedVersion}
+            confirmAction={confirmDialog}
+            waitForTask={waitForTaskSilently}
+            parseKeyValueText={parseKeyValueText}
+            formatTimerStatus={formatTimerStatus}
+            commandStatusSummary={commandStatusSummary}
+            taskTechnicalDetails={taskTechnicalDetails}
+            formatResultTitle={formatResultTitle}
+            formatResultMessage={formatResultMessage}
+          /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Settings" && <LazyTabBoundary label="Loading Settings" skeleton={["split"]}><SettingsPanel
+          onPasswordChanged={logoutAfterPasswordChange}
+          publicListingUrl={publicDirectoryStatus?.serverId ? publicServerListingUrl(publicDirectoryStatus.serverId) : undefined}
+          confirmAction={confirmDialog}
+        /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Experimental Features" && <LazyTabBoundary label="Loading Experimental Features" skeleton={["split"]}><ExperimentalFeaturesPanel confirmAction={confirmDialog} /></LazyTabBoundary>}
+        </CrossPageWidgetRendererContext.Provider>
+        {!redeploySetupOpen && tab !== "Maps" && <TaskProgress task={task} onDismiss={() => setTask(null)} />}
+  </>;
+
+  // Skins that move or rearrange the navigation keep the classic frame.
+  const spatialShell = skin.shell.position === "sidebar-left" && !document.documentElement.dataset.skinEditMode;
+  if (spatialShell) {
+    const openTab = (next: Tab) => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setSelectedPinnedAddonId(""); setTab(next); };
+    const page = (next: Tab, label: string = next): ShellPage => ({ id: next, label, icon: PAGE_ICONS[next] || NAV_ICON_BY_TAB.get(next) || <LayoutDashboard size={18} />, onOpen: () => openTab(next) });
+    const pinnedPages: ShellPage[] = pinnedAddons.map((addon) => ({ id: `addon:${addon.id}`, label: addon.name, icon: <Sparkles size={18} />, onOpen: () => { openTab("Addons"); setSelectedPinnedAddonId(addon.id); } }));
+    const defaultNavigation = hasDefaultNavigation(skin);
+    const spaces: ShellSpace[] = defaultNavigation
+      ? SPACES.map((space) => ({
+          ...space,
+          indicator: space.id === "people" ? <SidebarNavIndicators item="Players" onlinePlayerCount={onlinePlayerCount} addonUpdatesAvailable={false} />
+            : space.id === "community" ? <SidebarNavIndicators item="Addons" onlinePlayerCount={0} addonUpdatesAvailable={addonUpdatesAvailable} /> : undefined,
+          pages: [...space.tabs.filter((item) => item !== "Server Activity" || serverActivityEnabled).map((item) => page(item)), ...(space.id === "community" ? pinnedPages : [])]
+        }))
+      : renderedNavGroups.map((group) => ({
+          id: group.id,
+          label: group.title,
+          icon: group.items[0]?.icon || <LayoutDashboard size={18} />,
+          pages: [
+            ...group.items.filter((item) => item.tab !== "Server Activity" || serverActivityEnabled).map((item): ShellPage => item.isCustom
+              ? { id: item.tab, label: item.label, icon: item.icon, onOpen: () => { setRedeploySetupOpen(false); setSelectedPinnedAddonId(""); setActiveCustomPageId(item.tab); } }
+              : page(item.tab as Tab, item.label)),
+            ...(group.items.some((item) => item.tab === "Addons") ? pinnedPages : [])
+          ]
+        })).filter((space) => space.pages.length);
+    const summary = summarizeHomeStatus(status, readiness, "", false, homeRunningAction, homeTaskResult, homeRestartStarted);
+    const overall = status || readiness ? summary.identity[0].value : "Checking";
+    const knownTitle = summary.identity.find((item) => item.label === "Title")?.value || "";
+    const serverTitle = /^(unknown|unavailable)$/i.test(knownTitle) ? "" : knownTitle;
+    const requestAction = (action: "start" | "stop" | "restart") => () => { openTab("Home"); setHomeActionRequest((current) => ({ action, nonce: current.nonce + 1 })); };
+    const serverDown = /^stopped$/i.test(overall);
+    const power: MenuItem[] = [
+      serverDown ? { label: "Start Battlegroup", icon: Play, disabled: Boolean(homeRunningAction), run: requestAction("start") }
+        : { label: "Restart Battlegroup", note: "Choose now or a countdown", icon: RotateCw, disabled: Boolean(homeRunningAction), run: requestAction("restart") },
+      { label: "Send Announcement", icon: Megaphone, run: () => openTab("Admin Tools") }, "-",
+      { label: "Stop Battlegroup", note: "Hold to Confirm", icon: Square, danger: true, hold: true, disabled: serverDown || Boolean(homeRunningAction), run: requestAction("stop") }
+    ];
+    const activePage = redeploySetupOpen ? "" : activeCustomPageId || (tab === "Addons" && selectedPinnedAddonId ? `addon:${selectedPinnedAddonId}` : tab);
+    const versionBadge = <button type="button" className={`stack-version-button${qaPreviewSha ? " stack-version-button-qa" : ""}`} title={stackVersionTitle} aria-label={qaPreviewSha ? `Open Updates · ${stackVersionTitle}` : stackVersionTitle} onClick={() => openTab("Updates")}>{qaPreviewSha ? "QA Preview" : stackVersionButtonLabel(stackBadgeStatus)}</button>;
+    return <SpatialShell
+      spaces={spaces}
+      activePage={activePage}
+      brandTitle={brandTitle}
+      status={{ label: `${serverTitle} ${homeOverallHeading(overall)}`.trim(), tone: homeStateDotTone(overall, summary.health) }}
+      onOpenStatus={() => openTab("Server Control")}
+      floating={skin.shell.frame === "floating"}
+      onHome={() => openTab("Home")}
+      version={qaPreviewSha ? stackVersionTitle : stackVersionButtonLabel(stackBadgeStatus)}
+      updateAvailable={/>/.test(stackVersionButtonLabel(stackBadgeStatus))}
+      onOpenUpdates={() => openTab("Updates")}
+      languageOpen={languagePickerOpen}
+      onLanguage={() => setLanguagePickerOpen(true)}
+      onSignOut={() => void logoutAfterPasswordChange()}
+      power={power}
+      launchers={<><ThemeLauncher /><SkinStudioLauncher /></>}
+      links={{ discord: REDBLINK_DISCORD_URL, support: REDBLINK_KOFI_URL, docs: DUNE_DOCKER_DOCS_URL, builder: DUNE_DOCKER_BASE_BUILDER_URL, listing: publicDirectoryStatus?.mode === "public" && publicDirectoryStatus.serverId ? publicServerListingUrl(publicDirectoryStatus.serverId) : undefined }}
+      community={skin.shell.showCommunityButtons && <div className="sp-community-links">
+        <a className="sp-discord" href={REDBLINK_DISCORD_URL} target="_blank" rel="noreferrer"><DiscordLogo size={18} /><span>Join Discord</span></a>
+        <a className="sp-support" href={REDBLINK_KOFI_URL} target="_blank" rel="noreferrer"><KofiLogo size={19} /><span>Help Keep Dune Docker Running</span></a>
+      </div>}
+      footer={<AppFooter community version={skin.shell.frame === "floating" && versionBadge} />}
+      versionBadge={versionBadge}
+      overlays={<>
+        <ConsoleLanguageObserver />
+        {(languagePickerOpen || (!activeCustomDashboard && tab === "Language")) && <LazyDialogBoundary label="Loading Language" onDismiss={closeLanguagePicker}><LanguagePanel onClose={closeLanguagePicker} /></LazyDialogBoundary>}
+        <ConfirmDialog request={confirmRequest} onClose={closeConfirmDialog} />
+        <ToastStack />
+      </>}
+    >
+      {(redeploySetupOpen || activeCustomDashboard) && <PageHead title={visibleTitle} intro={visibleSubtitle} />}
+      <div className="sp-page sp-arrive" style={{ marginTop: 0 }} key={activePage || "redeploy"}>{pageContent}</div>
+    </SpatialShell>;
+  }
 
   return (
     <div className="app-shell">
@@ -1273,98 +1493,14 @@ export function App() {
             )}
             <ThemeLauncher onOpen={closeMobileNav} />
             <SkinStudioLauncher onOpen={closeMobileNav} />
-            <a className="community-button discord" href={REDBLINK_DISCORD_URL} target="_blank" rel="noreferrer" title="Join Discord"><span>Join Discord</span><DiscordLogo size={19} /></a>
-            <a className="community-button support" href={REDBLINK_KOFI_URL} target="_blank" rel="noreferrer" title="Support Project"><span>Support Project</span><KofiLogo size={19} /></a>
+            <CommunityLinks />
           </div>
         </header>
-        {error && <div className="error-banner" role="alert">{error}</div>}
-        <CrossPageWidgetRendererContext.Provider
-          value={(w) => (
-            <CrossPageWidgetRendererContext.Provider value={null}>
-              {renderDashboardWidgetById(w.id)}
-            </CrossPageWidgetRendererContext.Provider>
-          )}
-        >
-        {redeploySetupOpen && <SetupWizard initialStep={setupJump.step} jumpNonce={setupJump.nonce} mode="redeploy" onSetupComplete={async () => setSetupState(await setupApi.state())} />}
-        {!redeploySetupOpen && activeCustomDashboard && (
-          <CustomDashboardView
-            dashboard={activeCustomDashboard}
-            renderSourceWidget={(w) => (
-              <CrossPageWidgetRendererContext.Provider value={null}>
-                {renderDashboardWidgetById(w.id)}
-              </CrossPageWidgetRendererContext.Provider>
-            )}
-          />
-        )}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Home" && <HomePanel status={status} readiness={readiness} taskResult={homeTaskResult} setTaskResult={setHomeTaskResult} funcomTokenResult={funcomTokenResult} setFuncomTokenResult={setFuncomTokenResult} runningAction={homeRunningAction} restartStartObserved={homeRestartStarted} setRunningAction={setHomeRunningAction} onLoad={loadStackStatus} confirmAction={confirmDialog} restartGate={restartGateChoice} sampledAtMs={homeSampledAtMs} setSampledAtMs={setHomeSampledAtMs} onNavigate={(nextTab) => { setRedeploySetupOpen(false); setSelectedPinnedAddonId(""); setTab(nextTab); }} />}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Server Control" && <ServerPanel setTask={setTask} setStatus={setStatus} status={status} setReadiness={setReadiness} setPorts={setPorts} setDoctor={setDoctor} ports={ports} readiness={readiness} doctor={doctor} serverConfigResult={serverConfigResult} setServerConfigResult={setServerConfigResult} storageCleanupResult={storageCleanupResult} setStorageCleanupResult={setStorageCleanupResult} storageCleanupOperation={storageCleanupOperation} setStorageCleanupOperation={setStorageCleanupOperation} taskResult={homeTaskResult} setTaskResult={setHomeTaskResult} funcomTokenResult={funcomTokenResult} setFuncomTokenResult={setFuncomTokenResult} runningAction={homeRunningAction} restartStartObserved={homeRestartStarted} setRunningAction={setHomeRunningAction} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} onRedeploy={() => {
-          setSetupJump((current) => ({ step: 0, nonce: current.nonce + 1 }));
-          setSelectedPinnedAddonId("");
-          setRedeploySetupOpen(true);
-        }} />}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Services" && <LazyTabBoundary label="Loading Services"><ServicesPanel services={services} setServices={setServices} setTask={setTask} openLogs={(service) => { setRedeploySetupOpen(false); setSelectedLogService(service); setTab("Logs"); }} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Players" && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} onOnlineCount={reportOnlinePlayerCount} onlineCount={onlinePlayerCount} confirmAction={confirmDialog} combatFocus={playerCombatFocus} onCombatFocusHandled={clearPlayerCombatFocus} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Guilds" && <LazyTabBoundary label="Loading Guilds"><GuildsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Bases" && <LazyTabBoundary label="Loading Bases"><BasesPage onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} formatMutationResult={formatMutationResult} focusRequest={baseFocusRequest} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Vehicles" && <LazyTabBoundary label="Loading Vehicles"><VehiclesPanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} focusRequest={vehicleFocusRequest} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Exchange" && <LazyTabBoundary label="Loading Market Board"><ExchangePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Landsraad" && <LazyTabBoundary label="Loading Landsraad"><LandsraadPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Admin Tools" && <LazyTabBoundary label="Loading Admin Tools"><AdminToolsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && serverActivityEnabled && tab === "Server Activity" && <LazyTabBoundary label="Loading Server Activity"><ServerActivityPanel onOpenPlayerCombat={(playerId, playerName) => {
-          setPlayerCombatFocus({ playerId, playerName });
-          setTab("Players");
-        }} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Live Map" && <LazyTabBoundary label="Loading Live Map"><LiveMapPanel onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} taskTechnicalDetails={taskTechnicalDetails} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} onOpenVehicle={(vehicleId) => { setVehicleFocusRequest((current) => ({ vehicleId, nonce: current.nonce + 1 })); setTab("Vehicles"); }} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Maps" && <LazyTabBoundary label="Loading Maps"><MapsPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} confirmSettingsRestart={confirmSettingsRestart} waitForTaskWithUpdates={waitForTaskWithUpdates} taskTechnicalDetails={taskTechnicalDetails} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Care Package" && <LazyTabBoundary label="Loading Care Package"><CarePackagePanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Addons" && <LazyTabBoundary label="Loading Addons"><AddonsPanel pinnedAddons={pinnedAddons} setPinnedAddons={setPinnedAddons} selectedAddonId={selectedPinnedAddonId} clearSelectedAddon={() => setSelectedPinnedAddonId("")} setAddonUpdateAvailable={setAddonUpdatesAvailable} confirmAction={confirmDialog} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Database" && <LazyTabBoundary label="Loading Database"><DatabasePanel /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Storage" && <LazyTabBoundary label="Loading Storage"><StoragePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Backups" && <LazyTabBoundary label="Loading Backups"><BackupsPanel
-            backupRestoreTask={backupRestoreTask}
-            setBackupRestoreTask={setBackupRestoreTask}
-            onError={setError}
-            confirmAction={confirmDialog}
-            chooseBackupIdentity={chooseBackupIdentity}
-            chooseAuditLogAction={chooseAuditLogAction}
-            onInstallGameFiles={() => { setInstallGameFilesRequest((current) => current + 1); setTab("Updates"); }}
-            chooseImportConflict={chooseImportConflict}
-            waitForTask={waitForTaskSilently}
-            waitForTaskWithUpdates={waitForTaskWithUpdates}
-            withTimeout={withTimeout}
-            toHourMinuteTime={toHourMinuteTime}
-            sanitizeTimeInput={sanitizeTimeInput}
-            isValidHourMinuteTime={isValidHourMinuteTime}
-            commandStatusSummary={commandStatusSummary}
-            taskTechnicalDetails={taskTechnicalDetails}
-            isTerminalTask={isTerminalTask}
-          /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Logs" && <LazyTabBoundary label="Loading Logs"><LogsPanel selectedService={selectedLogService} setSelectedService={setSelectedLogService} text={logs} setText={setLogs} onError={setError} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Chat" && <LazyTabBoundary label="Loading Chat"><ChatPanel onError={setError} /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Updates" && <LazyTabBoundary label="Loading Updates"><UpdatesPanel
-            installGameFilesRequest={installGameFilesRequest}
-            onInstallGameFilesHandled={() => setInstallGameFilesRequest(0)}
-            onStackStatus={setStackVersionStatus}
-            installedConsoleVersion={installedVersion}
-            confirmAction={confirmDialog}
-            waitForTask={waitForTaskSilently}
-            parseKeyValueText={parseKeyValueText}
-            formatTimerStatus={formatTimerStatus}
-            commandStatusSummary={commandStatusSummary}
-            taskTechnicalDetails={taskTechnicalDetails}
-            formatResultTitle={formatResultTitle}
-            formatResultMessage={formatResultMessage}
-          /></LazyTabBoundary>}
-        {!redeploySetupOpen && !activeCustomDashboard && tab === "Settings" && <LazyTabBoundary label="Loading Settings"><SettingsPanel
-          onPasswordChanged={logoutAfterPasswordChange}
-          publicListingUrl={publicDirectoryStatus?.serverId ? publicServerListingUrl(publicDirectoryStatus.serverId) : undefined}
-          confirmAction={confirmDialog}
-        /></LazyTabBoundary>}
-        </CrossPageWidgetRendererContext.Provider>
-        {!redeploySetupOpen && tab !== "Maps" && <TaskProgress task={task} onDismiss={() => setTask(null)} />}
+        {pageContent}
         <AppFooter />
       </main>
       <ConfirmDialog request={confirmRequest} onClose={closeConfirmDialog} />
+      <ToastStack />
     </div>
   );
 }
@@ -1453,17 +1589,6 @@ function isValidHourMinuteTime(value: string) {
 
 
 
-function parseKeyValueText(text: string) {
-  const out: Record<string, string> = {};
-  for (const rawLine of stripAnsi(text).split(/\r?\n/)) {
-    const line = rawLine.trim();
-    const match = line.match(/^([^:=]{2,80}):\s*(.*)$/);
-    if (!match) continue;
-    out[match[1].trim().toLowerCase().replace(/\s+/g, "_")] = match[2].trim();
-  }
-  return out;
-}
-
 function commandStatusSummary(result: { stdout?: string; stderr?: string; exitCode?: number } | null) {
   if (!result) return { status: "Loading", reason: "" };
   if (Number(result.exitCode || 0) === 0) return { status: "Checked", reason: "" };
@@ -1496,8 +1621,4 @@ function dismissNavigation(event: React.KeyboardEvent<HTMLElement>, open: boolea
     close();
     event.currentTarget.querySelector<HTMLButtonElement>(".sidebar-menu-toggle")?.focus();
   }
-}
-
-function isTerminalTask(status: string) {
-  return ["succeeded", "failed", "cancelled"].includes(status);
 }

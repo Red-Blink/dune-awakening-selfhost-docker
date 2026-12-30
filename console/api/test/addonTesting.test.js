@@ -67,6 +67,30 @@ test("testing stays separate from an installed addon with the same ID and rolls 
   assert.deepEqual(readdirSync(join(config.repoRoot, "runtime/addons/testing/builds")), []);
 });
 
+test("preview shows packaged cover before approval, rejects replacements and restores prior art", async t => {
+  const testing = createAddonTesting(fixture(t));
+  testing.setEnabled(true);
+  const file = readFileSync(new URL("../../web/src/features/addons/covers/leadership.webp", import.meta.url));
+  const upload = (cover, content, id) => testing.upload(() => createZipArchive([
+    { name: "addon.json", content: JSON.stringify({ ...manifest, cover }) },
+    { name: "web/index.html", content: "Example" },
+    ...(content ? [{name:"cover.webp", content}] : [])
+  ]), id);
+  const first = (await upload("cover.webp", file, null)).current;
+  assert.equal(first.approved, false);
+  assert.equal(first.cover, file.toString("base64"));
+  assert.match(first.coverSha256, /^[a-f0-9]{64}$/);
+  for (const [path, bytes] of [["https://example.test/image",file], ["cover.webp",null],
+    ["cover.webp", Buffer.from("<svg/>")], ["cover.webp",Buffer.alloc(262145)], [undefined,file]]) {
+    await assert.rejects(upload(path, bytes, first.buildId), {statusCode:400});
+    assert.equal(testing.publicState().current.coverSha256, first.coverSha256);
+  }
+  const next = (await testing.upload(() => archive("Legacy"), first.buildId)).current;
+  assert.equal(next.cover, undefined);
+  assert.equal(testing.rollback(next.buildId).current.cover, first.cover);
+  assert.equal(actionForRoute("/api/addons/cover","GET"), "addons:read");
+});
+
 test("failed packages and concurrent updates preserve the current test build", async (t) => {
   const config = fixture(t);
   const testing = createAddonTesting(config);

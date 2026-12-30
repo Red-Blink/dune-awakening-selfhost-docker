@@ -150,6 +150,8 @@ export type VehiclesListResponse = {
   rows: VehicleRow[];
   totalCount: number;
   totalVehicles: number;
+  // Of everything matching the search; null while a lifecycle status narrows the list.
+  serviceCounts?: VehicleServiceCounts | null;
   capabilities: { vehicles?: boolean; vehiclePermissions?: boolean; vehicleDelete?: boolean; vehicleDeleteQueue?: boolean; vehicleStorage?: boolean; vehicleStoredDelete?: boolean } & Record<string, unknown>;
   reason?: string;
 };
@@ -229,7 +231,9 @@ export type SetVehiclePermissionsResult = {
 };
 
 // "owned" and "unowned" both exclude stored vehicles. Omitted means "all".
-export type VehicleStatusFilter = "owned" | "recovery" | "backup" | "unowned" | "all";
+// "low_fuel" and "worn" leave stored vehicles out; "stored" is recovery and backup together.
+export type VehicleStatusFilter = "owned" | "recovery" | "backup" | "unowned" | "all" | "low_fuel" | "worn" | "stored";
+export type VehicleServiceCounts = { all: number; low_fuel: number; worn: number; stored: number };
 
 export const vehiclesApi = {
   updatePsuAugments: (vehicleId: string, moduleId: string, augments: string[], expectedAugments: string[], augmentQuality: number) =>

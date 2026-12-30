@@ -93,33 +93,11 @@ export function PlayerFactionAssignment({
     }
   }
 
-  return (
-    <div className="playerAdmin_section playerAdmin_factionSection">
-      <h5>Faction Assignment</h5>
-      <p>Changes the character's personal allegiance. Faction reputation is managed separately in Quick Rewards.</p>
-      <div className="playerAdmin_repairRow">
-        <span className="playerAdmin_repairLabel">
-          <span>Current: {currentFaction || "Neutral"}</span>
-          <em>{guildName === "None" ? "No guild membership required." : `Guild: ${guildName}. Normal guild compatibility rules apply.`}</em>
-        </span>
-        <div className="playerAdmin_factionControls">
-          <label className="playerAdmin_factionField">
-            <span>New Faction</span>
-            <select
-              aria-label="New player faction"
-              value={selectedId}
-              disabled={!supported || !playerId || pending}
-              onChange={(event) => setSelectedId(Number(event.target.value) as FactionId)}
-            >
-              {!selectedId && <option value="">Select faction</option>}
-              {FACTIONS.map((faction) => <option key={faction.id} value={faction.id}>{faction.name}</option>)}
-            </select>
-          </label>
-          <button className="danger" disabled={!supported || !playerId || !selected || unchanged || pending} onClick={() => void assignFaction()}>Change Faction</button>
-        </div>
-        <InlineActionResult result={result} resultKey="assignFaction" />
-      </div>
-      {!supported && <p className="playerAdmin_note">Faction assignment is unavailable in the detected database schema.</p>}
-    </div>
-  );
+  return <>
+    <label className="sp-field"><span>Allegiance</span><select aria-label="New player faction" value={selectedId} disabled={!supported || !playerId || pending} onChange={(event) => setSelectedId(Number(event.target.value) as FactionId)}>
+      {!selectedId && <option value="">Select Faction</option>}{FACTIONS.map((faction) => <option key={faction.id} value={faction.id}>{faction.name}</option>)}</select>
+      <small>{supported ? "Reputation is kept when the faction changes." : "Faction assignment is unavailable in the detected database schema."}</small></label>
+    {selected && !unchanged && <button type="button" className="sp-btn" disabled={!supported || !playerId || pending} onClick={() => void assignFaction()}>Change Faction</button>}
+    <InlineActionResult result={result} resultKey="assignFaction" />
+  </>;
 }

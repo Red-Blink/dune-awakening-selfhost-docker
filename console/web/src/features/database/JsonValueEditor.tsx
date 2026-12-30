@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { modalFocus } from "../../components/common/accessibility";
@@ -65,7 +66,8 @@ export function JsonValueEditor({ column, value, onApply, onClose }: JsonValueEd
     editor.setSelectionRange(index, index + needle.length);
   }
 
-  return <div ref={modalFocus} className="modal-overlay database-json-overlay" role="presentation" onMouseDown={onClose}>
+  // On the body, so it opens above the expanded row it edits.
+  return createPortal(<div ref={modalFocus} className="modal-overlay database-json-overlay" role="presentation" onMouseDown={onClose}>
     <section className="database-json-modal" role="dialog" aria-modal="true" aria-labelledby="database-json-title" onMouseDown={(event) => event.stopPropagation()}>
       <div className="confirm-modal-title">
         <div><h3 id="database-json-title">Edit JSON</h3><code>{column}</code></div>
@@ -84,6 +86,6 @@ export function JsonValueEditor({ column, value, onApply, onClose }: JsonValueEd
         <button className="success" onClick={apply}>Apply to Row</button>
       </div>
     </section>
-  </div>;
+  </div>, document.body);
 }
 

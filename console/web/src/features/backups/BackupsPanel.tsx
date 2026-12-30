@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useScheduleDraft, wholeNumber } from "./useScheduleDraft";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { backupIdentityDiffers, backupsApi, defaultBackupIdentityMode, formatSavedAt } from "../../api/backups";
 import type { SystemImportConflict } from "../../api/backups";
 import { apiUpload } from "../../api/client";
 import { serverApi } from "../../api/server";
 import type { SystemAutoStatus, SystemBackupRow } from "../../api/backups";
 import type { Task } from "../../api/setup";
-import { DataTable } from "../../components/common/DataTable";
-import { KeyValueGrid, StatusPill, TechnicalDetails } from "../../components/common/DisplayPrimitives";
+import { StatusPill, TechnicalDetails } from "../../components/common/DisplayPrimitives";
 import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { gameAssetsMissingInText } from "../updates/updateUtils";
 import { SystemBackupScheduleCard } from "./SystemBackupScheduleCard";
-import { ArrowRightLeft, Database, ShieldCheck } from "lucide-react";
+import { Archive, ArrowRight, Clock, Database, Download, FileUp, History, Info, ListChecks, Lock, Plus, RefreshCw, Trash2, Truck } from "lucide-react";
+import { SettingSwitch } from "../../components/common/SettingSwitch";
+import { Actions, Dialog, Facts, FloatingBar, PageHead, Setting, toast } from "../../spatial";
+import { PresetNumber } from "../../components/common/PresetNumber";
+import { BackupList } from "./BackupList";
+import { ImportButton, ImportDrop, NO_FILES, type ImportFiles } from "./BackupImport";
+import { backupSource, momentLabel, type BackupEntry } from "./backupDays";
+import { hasDefaultPage } from "../../skins/skinEngine";
+import { useSkinConfig } from "../../skins/useSkinConfig";
+import "./spatial.css";
 import { ServerTransferImport } from "./ServerTransferImport";
 import { ServerTransferGuide } from "./ServerTransferGuide";
 import { PageTabBar, type PageTab } from "../../components/common/PageTabs";
@@ -49,9 +58,9 @@ const BACKUPS_VIEW_KEY = "dune-console.backups.view";
 // The page tab design (components/common/PageTabs.tsx). The two groups are
 // hidden, not unmounted, so they are switched here rather than by widget ids.
 const BACKUPS_VIEW_TABS: PageTab[] = [
-  { id: "funcom", label: "Funcom Backups", icon: Database, widgets: [] },
-  { id: "system", label: "System Backups", icon: ShieldCheck, widgets: [] },
-  { id: "transfer", label: "Server Transfer Import", icon: ArrowRightLeft, widgets: [] }
+  { id: "funcom", label: "Database", icon: Database, widgets: [] },
+  { id: "system", label: "System", icon: Lock, widgets: [] },
+  { id: "transfer", label: "Server Transfer", icon: Truck, widgets: [] }
 ];
 
 function asBackupsView(value: unknown): BackupsView {
@@ -59,7 +68,7 @@ function asBackupsView(value: unknown): BackupsView {
 }
 
 // A per-browser convenience only, so a blocked or empty storage just means
-// starting on Funcom Backups.
+// starting on Database.
 function readBackupsView(): BackupsView {
   try {
     return asBackupsView(localStorage.getItem(BACKUPS_VIEW_KEY));
@@ -94,13 +103,16 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   const [selectedBackups, setSelectedBackups] = useState<Set<string>>(new Set());
   const [currentBattlegroupId, setCurrentBattlegroupId] = useState("Unknown");
   const [backupsLoading, setBackupsLoading] = useState(true);
-  const [autoBackup, setAutoBackup] = useState<{ stdout?: string; stderr?: string; exitCode?: number } | null>(null);
-  const [autoEnabled, setAutoEnabled] = useState(false);
-  const [autoTime, setAutoTime] = useState("05:00");
-  const [autoIntervalHours, setAutoIntervalHours] = useState("24");
-  const [autoRetentionDays, setAutoRetentionDays] = useState("0");
+  const [autoBackup, setAutoBackup] = useState<{ stdout?: string; stderr?: string; exitCode?: number; status?: Record<string, unknown> } | null>(null);
   const [backupResult, setBackupResult] = useState<BackupResult | null>(null);
   const [autoResult, setAutoResult] = useState<BackupResult | null>(null);
+  const [skin, layoutEditMode] = useSkinConfig();
+  const [embedded, setEmbedded] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [createKind, setCreateKind] = useState<"database" | "system">("database");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFiles, setImportFiles] = useState<ImportFiles>(NO_FILES);
   const [importResult, setImportResult] = useState<BackupResult | null>(null);
   const [systemRows, setSystemRows] = useState<SystemBackupRow[]>([]);
   const [systemResult, setSystemResult] = useState<BackupResult | null>(null);
@@ -121,31 +133,28 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   // state between the two calls -- cleared as soon as either finishes, and
   // invalidated the moment it is edited so an apply can never run under a
   // passphrase the preview did not prove.
-  // Create and restore share one panel slot above the table, so opening either
-  // closes the other. Import has its own section, like the Funcom import.
   const [createOpen, setCreateOpen] = useState(false);
-  const [importFile, setImportFile] = useState<File | null>(null);
   const [systemImportResult, setSystemImportResult] = useState<BackupResult | null>(null);
-  const systemImportInputRef = useRef<HTMLInputElement | null>(null);
   const [importProgress, setImportProgress] = useState(-1);
   const [restoreTarget, setRestoreTarget] = useState<SystemBackupRow | null>(null);
   const [restorePassphrase, setRestorePassphrase] = useState("");
   const [restorePreviewed, setRestorePreviewed] = useState(false);
-  const [importBackupFile, setImportBackupFile] = useState<File | null>(null);
-  const [importMetadataFile, setImportMetadataFile] = useState<File | null>(null);
-  const importBackupInputRef = useRef<HTMLInputElement | null>(null);
-  const importMetadataInputRef = useRef<HTMLInputElement | null>(null);
   const backupsRefreshRef = useRef<Promise<void> | null>(null);
   const completedRestoreTaskIdsRef = useRef(new Set<string>());
   const [busyAction, setBusyAction] = useState("");
-  const autoStatus = (autoBackup as { status?: Record<string, unknown> } | null)?.status || {};
+  const autoStatus = autoBackup?.status || {};
+  const autoEnabled = autoStatus.enabled === true;
+  const stored = {
+    time: toHourMinuteTime(autoStatus.backupTime || "05:00"),
+    intervalHours: String(autoStatus.intervalHours || 24),
+    retentionDays: String(autoStatus.retentionDays ?? 0)
+  };
+  const schedule = useScheduleDraft(stored);
+  const { time: autoTime, intervalHours: autoIntervalHours, retentionDays: autoRetentionDays } = schedule.fields;
   const autoTimerValue = String(autoStatus.timer || "");
   const autoTimerActive = autoEnabled && /^(active|enabled)$/i.test(autoTimerValue);
-  const autoTimerLabel = commandStatusSummary(autoBackup).reason
-    ? "Unavailable"
-    : busyAction === "auto" && autoResult?.status === "running"
-      ? autoEnabled ? "Activating" : "Deactivating"
-      : autoTimerActive ? "Active" : "Inactive";
+  const autoProblem = commandStatusSummary(autoBackup).reason;
+  const autoTimerLabel = autoProblem ? "Unavailable" : autoTimerActive ? "Active" : "Inactive";
   async function run(action: () => Promise<unknown>) {
     onError("");
     try { await action(); } catch (error) { onError(error instanceof Error ? error.message : String(error)); }
@@ -153,11 +162,6 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   async function refreshAutoBackup() {
     const result = await backupsApi.autoStatus();
     setAutoBackup(result);
-    const status = result.status || {};
-    setAutoEnabled(Boolean(status.enabled));
-    if (status.backupTime) setAutoTime(toHourMinuteTime(status.backupTime));
-    if (status.intervalHours) setAutoIntervalHours(String(status.intervalHours));
-    if (status.retentionDays !== undefined) setAutoRetentionDays(String(status.retentionDays || "0"));
   }
   async function refresh() {
     if (backupsRefreshRef.current) return backupsRefreshRef.current;
@@ -247,7 +251,8 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     });
   }
 
-  function openSystemCreate() {
+  function openCreate(kind: "database" | "system" = backupsView === "system" ? "system" : "database") {
+    setCreateKind(kind);
     setCreateOpen(true);
     setIncludeDiagnosticLogs(false);
     setSystemPassphrase("");
@@ -262,11 +267,6 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     setSystemPassphraseConfirm("");
   }
 
-  function clearSystemImportFile() {
-    setImportFile(null);
-    if (systemImportInputRef.current) systemImportInputRef.current.value = "";
-  }
-
   // Upload goes through the shared client so it carries the CSRF header and
   // cookies every other mutating request does. Building an XHR here instead is
   // what made the first version fail with "login session expired".
@@ -274,8 +274,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     return apiUpload(backupsApi.importSystemUrl(file.name, onConflict), file, { onProgress: setImportProgress });
   }
 
-  async function importSystemBackup() {
-    if (!importFile) return;
+  async function importSystemBackup(importFile: File) {
     setBusyAction("importSystem");
     setImportProgress(0);
     setSystemImportResult({ status: "running", title: "Uploading System Backup" });
@@ -288,14 +287,14 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
         const choice = await chooseImportConflict(existing);
         if (choice === "cancel") {
           setSystemImportResult(null);
-          return;
+          return false;
         }
         setImportProgress(0);
         result = await uploadSystemBackup(importFile, choice);
       }
       if (result.status !== 200) {
         setSystemImportResult({ status: "failed", title: "Import Failed", message: String(result.body.error || `Upload failed (${result.status}).`) });
-        return;
+        return false;
       }
       const stored = String(result.body.backup || "");
       const renamedFrom = String(result.body.renamedFrom || "");
@@ -306,11 +305,15 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
         "Nothing has been applied. Restore it when you are ready."
       ].filter(Boolean);
       setSystemImportResult({ status: "succeeded", title: "System Backup Imported", message: notes.join(" ") });
-      clearSystemImportFile();
+      setImportFiles(NO_FILES);
+      setImportOpen(false);
+      chooseBackupsView("system");
       await refreshSystemBackups();
+      return true;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       setSystemImportResult({ status: "failed", title: "Import Failed", message: reason });
+      return false;
     } finally {
       setImportProgress(-1);
       setBusyAction("");
@@ -385,7 +388,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   }
 
   async function applySystemRestore() {
-    if (!restoreTarget || !restorePreviewed) return;
+    if (!restoreTarget || !restorePreviewed) return false;
     const backup = restoreTarget.name;
     const backupBattlegroupId = String(restoreTarget.battlegroupId || "Unknown");
     // Unlike the database restore, this always confirms before asking about
@@ -400,11 +403,11 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
         { label: "Replaces", value: ".env, runtime/generated, runtime/secrets and the entire database", tone: "danger" },
         { label: "After", value: "A stack restart is required; the admin password may change", tone: "danger" }
       ]
-    }))) return;
+    }))) return false;
     let identityMode: BackupIdentityChoice = defaultBackupIdentityMode(currentBattlegroupId, backupBattlegroupId);
     if (backupIdentityDiffers(currentBattlegroupId, backupBattlegroupId)) {
       identityMode = await chooseBackupIdentity({ backup, currentBattlegroupId, backupBattlegroupId });
-      if (identityMode === "cancel") return;
+      if (identityMode === "cancel") return false;
     }
     // Only ever asked when the sidecar says the archive carries one: restore_system()
     // auto-adopts if only the archive has one, and does nothing if neither does, so
@@ -412,7 +415,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     let auditLogMode: AuditLogChoice = "keep-current";
     if (restoreTarget.includesAuditLog) {
       auditLogMode = await chooseAuditLogAction({ backup });
-      if (auditLogMode === "cancel") return;
+      if (auditLogMode === "cancel") return false;
     }
     const final = await runSystemRestoreTask(
       "restoreSystemApply",
@@ -432,8 +435,8 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     // Only after a restore that actually applied: the Console is still running
     // the pre-restore .env until its container is recreated.
     if (final?.status === "succeeded") setConsoleReloadIn(5);
-    closeSystemRestore();
     if (final?.status === "succeeded") await refreshSystemBackups();
+    return true;
   }
 
   // The system section keeps its own result card and busy labels so a delete
@@ -498,62 +501,65 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
       setBusyAction("");
     }
   }
-  async function saveAutomaticBackups(nextEnabled = autoEnabled) {
-    const sanitizedTime = toHourMinuteTime(autoTime);
-    if (nextEnabled && !isValidHourMinuteTime(sanitizedTime)) {
-      setAutoResult({ status: "failed", title: "Automatic Backup Settings Failed", message: "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30." });
-      return;
+  async function saveAutomaticBackups(change: Partial<typeof stored & { enabled: boolean }> = {}) {
+    if (scheduleLocked) return;
+    const next = { enabled: autoEnabled, ...schedule.fields, ...change };
+    const switching = next.enabled !== autoEnabled;
+    if (!switching && (!autoEnabled || !schedule.differs(next))) return;
+    // Disable never applies a partially edited schedule. The host ignores the
+    // other fields on disable and the staged edits remain available locally.
+    const values = next.enabled ? next : stored;
+    const problem = (message: string) => setAutoResult({ status: "failed", title: "Automatic Backup Settings Failed", message });
+    const time = toHourMinuteTime(values.time);
+    const intervalHours = wholeNumber(values.intervalHours, 1, 168);
+    const retentionDays = wholeNumber(values.retentionDays, 0, 3650);
+    if (next.enabled && !isValidHourMinuteTime(time)) return problem("Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.");
+    if (next.enabled && intervalHours === null) return problem("Backup interval must be a whole number from 1 to 168 hours.");
+    if (next.enabled && retentionDays === null) return problem("Keep must be a whole number from 0 to 3650 days.");
+    const previousDays = Number(stored.retentionDays);
+    if (next.enabled && retentionDays && (!previousDays || retentionDays < previousDays)) {
+      const accepted = await confirmAction("A shorter retention period can remove older database backups on the next scheduled run.", {
+        title: "Change Backup Retention", confirmLabel: "Save Schedule", cancelLabel: "Cancel", danger: true,
+        details: [{ label: "Keep For", value: `${retentionDays} Days`, tone: "danger" }]
+      });
+      if (!accepted) {
+        schedule.edit("retentionDays", stored.retentionDays);
+        return;
+      }
     }
-    const intervalHours = Number(autoIntervalHours);
-    if (nextEnabled && (!Number.isInteger(intervalHours) || intervalHours < 1 || intervalHours > 168)) {
-      setAutoResult({ status: "failed", title: "Automatic Backup Settings Failed", message: "Backup interval must be a whole number from 1 to 168 hours." });
-      return;
-    }
-    setAutoTime(sanitizedTime);
-    setAutoIntervalHours(String(intervalHours || 24));
-    setAutoEnabled(nextEnabled);
-    const final = await runBackupTask("auto", () => backupsApi.saveAuto({ enabled: nextEnabled, time: sanitizedTime, retentionDays: Number(autoRetentionDays), intervalHours: intervalHours || 24 }), "Automatic Backup Settings Saved", "Automatic Backup Settings Failed");
-    if (final?.status !== "succeeded") {
-      setAutoEnabled(!nextEnabled);
+    const final = await runBackupTask("auto", () => backupsApi.saveAuto({
+      enabled: next.enabled, time, retentionDays: retentionDays ?? 0, intervalHours: intervalHours ?? 24
+    }), "Automatic Backup Settings Saved", "Automatic Backup Settings Failed");
+    if (final?.status === "succeeded") {
+      if (next.enabled) schedule.clear();
+      // Once retention has run, an old toast cannot reverse a deletion.
+      toast(!switching ? "Backup Schedule Saved" : next.enabled ? "Automatic Backups Turned On" : "Automatic Backups Turned Off");
     }
   }
-  async function importExternalBackup() {
-    if (!importBackupFile) {
-      setImportResult({ status: "failed", title: "Import Failed", message: "Select a .backup file." });
-      return;
-    }
-    if (!importMetadataFile) {
-      setImportResult({ status: "failed", title: "Import Failed", message: "Select the matching .backup.yaml file." });
-      return;
-    }
-    if (!/\.backup$/i.test(importBackupFile.name)) {
-      setImportResult({ status: "failed", title: "Import Failed", message: "The backup file must end with .backup." });
-      return;
-    }
-    if (!/\.ya?ml$/i.test(importMetadataFile.name)) {
-      setImportResult({ status: "failed", title: "Import Failed", message: "The metadata file must end with .yaml or .yml." });
-      return;
-    }
+  async function importExternalBackup(backup: File, metadata: File) {
     setBusyAction("import");
     setImportResult({ status: "running", title: "Importing Backup" });
     try {
       const form = new FormData();
-      form.append("backup", importBackupFile);
-      form.append("metadata", importMetadataFile);
+      form.append("backup", backup);
+      form.append("metadata", metadata);
       const result = await backupsApi.importExternal(form);
       if (result.rows) setRows(result.rows);
       else await refresh();
       setImportResult({ status: "succeeded", title: "Backup Imported Successfully" });
-      setImportBackupFile(null);
-      setImportMetadataFile(null);
-      if (importBackupInputRef.current) importBackupInputRef.current.value = "";
-      if (importMetadataInputRef.current) importMetadataInputRef.current.value = "";
+      setImportFiles(NO_FILES);
+      setImportOpen(false);
+      chooseBackupsView("funcom");
+      return true;
     } catch (error) {
       setImportResult({ status: "failed", title: "Import Failed", message: error instanceof Error ? error.message : String(error) });
+      return false;
     } finally {
       setBusyAction("");
     }
   }
+  const importChosen = async () => importFiles.system ? importSystemBackup(importFiles.system) : importFiles.backup && importFiles.metadata ? importExternalBackup(importFiles.backup, importFiles.metadata) : false;
+  useEffect(() => { setEmbedded(Boolean(rootRef.current?.closest(".skin-embedded-source"))); }, []);
   useEffect(() => {
     refreshSystemBackups().catch(() => setSystemRows([]));
   }, []);
@@ -648,8 +654,6 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     })();
   }, [consoleReloadIn, consoleReloading]);
 
-  const backupNames = rows.map((row) => String(row.name || row.backupName || "")).filter(Boolean);
-  const allSelected = backupNames.length > 0 && backupNames.every((name) => selectedBackups.has(name));
   function toggleBackup(name: string, checked: boolean) {
     setSelectedBackups((current) => {
       const next = new Set(current);
@@ -657,223 +661,218 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
       return next;
     });
   }
-  return (
-    <section className="panel backups-panel">
-      <div className="panel-title"><h2>Backups</h2></div>
+  async function restoreDatabase(entry: BackupEntry, close: () => void) {
+    const { row } = entry;
+    const backup = String(row.backupName || row.name || "Selected backup");
+    const backupBattlegroupId = String(row.battlegroupId || "Unknown");
+    const identityMismatch = backupIdentityDiffers(currentBattlegroupId, backupBattlegroupId);
+    let identityMode: BackupIdentityChoice = defaultBackupIdentityMode(currentBattlegroupId, backupBattlegroupId);
+    if (identityMismatch) {
+      identityMode = await chooseBackupIdentity({ backup, currentBattlegroupId, backupBattlegroupId });
+      if (identityMode === "cancel") return;
+    }
+    if (!(await confirmAction("Restoring replaces the current Battlegroup database. If it contains tables, a safety backup must succeed first.", {
+      title: "Restore Backup",
+      confirmLabel: "Restore",
+      danger: true,
+      details: [
+        { label: "Backup", value: backup, tone: "accent" },
+        { label: "Battlegroup", value: backupBattlegroupId === "Unknown" ? "Identity unavailable; current ID will be kept" : backupBattlegroupId, tone: backupBattlegroupId === "Unknown" ? "danger" : "success" }
+      ]
+    }))) return;
+    close();
+    await runBackupTask("restore", () => backupsApi.restore(entry.name, identityMode), "Restore Completed", "Backup Restore Failed");
+  }
+  async function deleteSystem(name: string) {
+    if (!(await confirmAction(`Delete system backup ${name}? It is the only copy of the credentials it contains, and this cannot be undone.`, { title: "Delete System Backup", confirmLabel: "Delete", danger: true }))) return;
+    await runSystemBackupTask("deleteSystem", () => backupsApi.deleteSystem(name), "Deleting System Backup...", "System Backup Deleted", "System Backup Delete Failed");
+  }
+  async function deleteSelected() {
+    if (backupsView === "system") {
+      const names = [...selectedSystemBackups];
+      if (!(await confirmAction(`Delete ${names.length} selected system backup${names.length === 1 ? "" : "s"}? Each one is the only copy of the credentials it contains, and this cannot be undone.`, { title: "Delete System Backups", confirmLabel: "Delete", danger: true }))) return;
+      const final = await runSystemBackupTask("deleteSystemSelected", () => backupsApi.deleteSystemSelected(names), "Deleting System Backups...", "System Backups Deleted", "System Backup Delete Failed");
+      if (final?.status === "succeeded") setSelecting(false);
+      return;
+    }
+    const names = [...selectedBackups];
+    if (!names.length || !(await confirmAction("Delete the selected database backups? This cannot be undone.", {
+      title: "Delete Selected", confirmLabel: "Delete", cancelLabel: "Cancel", danger: true,
+      details: [{ label: "Selected Backups", value: names.join(", "), tone: "danger" }]
+    }))) return;
+    const final = await runBackupTask("deleteSelected", () => backupsApi.deleteSelected(names), "Selected Backups Deleted", "Backup Delete Failed");
+    if (final?.status === "succeeded") { setSelectedBackups(new Set()); setSelecting(false); }
+  }
+  async function deleteAll() {
+    if (backupsView !== "system") {
+      if (!(await confirmAction("This removes all database backups, including backups outside the selected day. This cannot be undone.", {
+        title: "Delete All Database Backups", confirmLabel: "Delete All", cancelLabel: "Cancel", danger: true
+      }))) return;
+      await runBackupTask("deleteAll", backupsApi.deleteAll, "Backup Deleted", "Backup Delete Failed");
+      return;
+    }
+    if (!(await confirmAction("Delete every system backup? These archives are the only copy of the credentials they contain, and this cannot be undone.", { title: "Delete All System Backups", confirmLabel: "Delete All", danger: true }))) return;
+    await runSystemBackupTask("deleteSystemAll", backupsApi.deleteSystemAll, "Deleting System Backups...", "System Backups Deleted", "System Backup Delete Failed");
+  }
+
+  const busy = Boolean(busyAction), system = backupsView === "system", transfer = backupsView === "transfer";
+  const databaseEntries = rows.map((row): BackupEntry => ({ name: String(row.name || row.backupName || ""), created: String(row.created || ""), source: backupSource(row.type), size: String(row.size || ""), row })).filter((entry) => entry.name);
+  const systemEntries = systemRows.map((row): BackupEntry => ({ name: row.name, created: row.createdAt || "", source: backupSource(row.type), size: row.size || "", row: row as unknown as Record<string, unknown> }));
+  const picked = system ? selectedSystemBackups : selectedBackups;
+  const savedPassphrase = Boolean(systemSchedule.passphraseSaved && useSavedPassphrase);
+  const lastSize = (entries: BackupEntry[]) => entries[0]?.size && <small>Last one: <span className="sp-num">{entries[0].size}</span></small>;
+  const createBackup = async () => {
+    if (createKind === "system") { await run(createSystemBackup); return; }
+    const final = await runBackupTask("create", backupsApi.create, "Backup Created Successfully", "Backup failed");
+    if (final?.status !== "succeeded") return;
+    setCreateOpen(false);
+    chooseBackupsView("funcom");
+    toast("Backup Created");
+  };
+  const createButton = <button type="button" className="sp-btn primary" disabled={busy} onClick={() => openCreate()}><Plus size={16} aria-hidden="true" />Create Backup</button>;
+  const actions = <Actions primary={createButton} more={[
+    { icon: FileUp, label: "Import Backup File", disabled: busy, run: () => setImportOpen(true) },
+    { icon: RefreshCw, label: "Refresh List", disabled: busy, run: () => { void run(system ? refreshSystemBackups : refresh); } },
+    ...(transfer ? [] : [
+      { icon: ListChecks, label: "Select Several", checked: selecting, run: () => setSelecting(!selecting) },
+      "-" as const,
+      { icon: Trash2, label: system ? "Delete All System Backups" : "Delete All Database Backups", note: `${(system ? systemRows : rows).length} files, this cannot be undone.`, danger: true, disabled: busy || !(system ? systemRows : rows).length, run: () => { void run(deleteAll); } }
+    ])
+  ]} />;
+  const importBody = <><ImportDrop files={importFiles} disabled={busy} progress={importProgress} onFiles={setImportFiles} />
+    {importResult?.status === "failed" && <p className="sp-note bad" role="alert"><strong>{formatResultTitle(importResult.title)}</strong> <span>{importResult.message}</span></p>}
+    {systemImportResult?.status === "failed" && <p className="sp-note bad" role="alert"><strong>{formatResultTitle(systemImportResult.title)}</strong> <span>{systemImportResult.message}</span></p>}</>;
+  const importButton = <ImportButton files={importFiles} disabled={busy} onImport={importChosen} />;
+  // Skins and other dashboards place every widget themselves; the default page puts them in the designed columns.
+  const plain = hasDefaultPage(skin, "Backups") && !layoutEditMode && !embedded;
+  const scheduleLocked = busy || backupsLoading || !autoBackup?.status || autoStatus.ok === false || Boolean(autoProblem);
+  const autoInputs = <div className="sp-stack" onBlurCapture={(event) => {
+    // Clicking Off should send a single disable, even from a custom input.
+    if (event.relatedTarget?.id === "database-backup-switch") event.stopPropagation();
+  }}>
+    <label className="sp-field"><span>First Backup</span><input type="time" step="60" pattern="[0-2][0-9]:[0-5][0-9]" value={autoTime} disabled={scheduleLocked} onChange={(event) => schedule.edit("time", sanitizeTimeInput(event.target.value))} onBlur={() => { void run(() => saveAutomaticBackups()); }} placeholder="05:00" /></label>
+    <div className="sp-field"><span>Repeat</span><PresetNumber label="Repeat" unit="Hours" value={autoIntervalHours} presets={[6, 12, 24]} min={1} max={168} disabled={scheduleLocked} format={(hours) => hours === 24 ? "Every Day" : `Every ${hours} Hours`} onChange={(value) => schedule.edit("intervalHours", value)} onCommit={(intervalHours) => { void run(() => saveAutomaticBackups({ intervalHours })); }} /></div>
+    <div className="sp-field"><span>Keep For</span><PresetNumber label="Keep For" unit="Days" value={autoRetentionDays} presets={[3, 7, 30, 0]} min={0} max={3650} disabled={scheduleLocked} format={(days) => days ? `${days} Days` : "No Limit"} onChange={(value) => schedule.edit("retentionDays", value)} onCommit={(retentionDays) => { void run(() => saveAutomaticBackups({ retentionDays })); }} /></div>
+  </div>;
+  const nextRun = String(autoStatus.nextRun || "").replace(/^(-|unknown)$/i, "");
+
+  const databaseSchedule = <LayoutWidget id="backups.schedule" widgetTitle="Automatic Backup Schedule"><section className="sp-card sp-stack sp-backups-schedule" aria-labelledby="backups-auto-title">
+    <div className="sp-card-head"><Clock size={18} aria-hidden="true" /><h2 id="backups-auto-title">Automatic Backups</h2><span className="sp-push"><SettingSwitch labelledBy="backups-auto-title" inputId="database-backup-switch" disabled={scheduleLocked} checked={autoEnabled} onChange={(enabled) => { void run(() => saveAutomaticBackups({ enabled })); }} /></span></div>
+    {autoProblem && <p className="sp-note bad" role="alert">{autoProblem}</p>}
+    {autoResult?.status === "failed" && <p className="sp-note bad" role="alert"><strong>{formatResultTitle(autoResult.title)}</strong> <span>{autoResult.message}</span></p>}
+    {autoResult?.status === "running" ? <p className="muted"><span className="loading-dots">Saving Automatic Backup Settings</span></p>
+      : autoEnabled ? <p className="muted">{autoTimerActive || !autoBackup ? nextRun ? <>Next backup: <span className="sp-num">{momentLabel(nextRun)}</span></> : "The first backup runs at the time below." : "Turned on, but the host timer is not running. Turn it off and on again."}</p>
+      : <p className="muted">Turned off. New backups are only made when you create them.</p>}
+    {!autoEnabled && schedule.dirty && <p className="sp-note" role="status">Changes apply when you turn on automatic backups.</p>}
+    {autoEnabled && autoInputs}
+    <details className="sp-more"><summary>{autoEnabled ? "Last Run and Timer" : "Schedule"}</summary>{!autoEnabled && autoInputs}<Facts items={[
+      ["First Backup", stored.time],
+      ["Interval", `Every ${stored.intervalHours} hours`],
+      ["Retention", String(autoStatus.retentionLabel || "No Retention Limit")],
+      ["Timer", autoTimerLabel],
+      ["Last Run", String(autoStatus.lastRun || "")]
+    ]} /></details>
+  </section></LayoutWidget>;
+  const databaseList = <LayoutWidget id="backups.main" widgetTitle="Backup Archives & Restore"><div className="sp-stack sp-backups-main">
+    {embedded && actions}
+    <BackupList kind="database" week aside={plain && databaseSchedule} entries={databaseEntries} loading={backupsLoading} busy={busy} selecting={selecting} selected={selectedBackups} onSelect={toggleBackup} onSelectAll={(names) => setSelectedBackups(new Set(names))}
+      downloadUrl={backupsApi.downloadUrl} holdDelete onDelete={(entry) => { void run(() => runBackupTask("delete", () => backupsApi.delete(entry.name), "Backup Deleted", "Backup Delete Failed")); }}>{(entry, close) => <>
+      <Facts items={[["File", <span data-no-translate>{entry.name}</span>], ["Size", entry.size], ["Source", entry.source], ["Battlegroup", <span data-no-translate>{String(entry.row.battlegroupId || "Unknown")}</span>], ["Contains", "Game Database"]]} />
+      <div className="sp-backups-swap"><div className="sp-inset"><small>Now</small><strong>Current World</strong><span data-no-translate>{currentBattlegroupId}</span></div><ArrowRight size={18} aria-hidden="true" /><div className="sp-inset to"><small>After the Restore</small><strong>World of {momentLabel(entry.created) || "This Backup"}</strong><span data-no-translate>{String(entry.row.battlegroupId || "Unknown")}</span></div></div>
+      <div className="sp-note"><Info size={18} aria-hidden="true" /><span>Restoring replaces the current Battlegroup database. Progress made since then is lost. If the database contains tables, a safety backup must succeed first.</span></div>
+      <div className="sp-flex between"><a className="sp-btn" href={backupsApi.downloadUrl(entry.name)}><Download size={16} aria-hidden="true" />Download</a>
+        <button type="button" className="sp-btn danger" disabled={busy} onClick={() => { void run(() => restoreDatabase(entry, close)); }}><History size={16} aria-hidden="true" />Restore</button></div>
+    </>}</BackupList></div></LayoutWidget>;
+  const columns = (left: ReactNode, right: ReactNode) => <div className="sp-cols" style={{ "--sp-a": "2.1fr", "--sp-b": "1fr" } as CSSProperties}>{left}{right}</div>;
+
+  const systemMessages = <>
+    {consoleReloadIn !== null && <div className="result-panel backup-result result-persistent result-attention">
+      <div className="panel-title backup-result-title">
+        <div className="backup-result-copy">
+          <h4>{consoleReloading ? "Restarting The Console" : `Restarting The Console In ${consoleReloadIn}s`}</h4>
+          <p>
+            The Console is still running the configuration from before the restore. Restarting it loads the
+            restored one. If the archive carried a different admin password you will be asked to sign in again.
+          </p>
+        </div>
+        {!consoleReloading && <button aria-label="Cancel the console restart" onClick={() => setConsoleReloadIn(null)}>Cancel</button>}
+      </div>
+    </div>}
+    {systemResult && <BackupResultCard result={systemResult} cardRef={systemResultRef} />}
+  </>;
+
+  return <>
+    <PageHead title="Backups" intro="Go back to an earlier world, or bring players over from another server.">{actions}</PageHead>
+    <section className="sp-backups" ref={rootRef}>
       <PageTabBar tabs={BACKUPS_VIEW_TABS} active={backupsView} onSelect={(view) => chooseBackupsView(asBackupsView(view))}
         label="Backup type" idPrefix="backups-tab" />
       {backupRestoreTask ? <BackupResultCard result={backupRestoreTaskResult(backupRestoreTask)} /> : backupResult && <BackupResultCard result={backupResult} />}
+      {importResult?.status === "succeeded" && <p className="sp-note ok" role="status">{formatResultTitle(importResult.title)}</p>}
       {/* Hidden, not unmounted, so half-typed edits on the other tab survive a switch. */}
       <div className="backups-tab-group" hidden={backupsView !== "funcom"}>
-      <LayoutZone page="Backups" className="backups-widget-zone">
-      <LayoutWidget id="backups.main" widgetTitle="Backup Archives & Restore">
-      <section className="action-section backup-funcom-backups">
-        <div className="panel-title backup-group-title"><h4>Funcom Backups</h4></div>
-        <p className="backup-group-note">A snapshot of the game database only &mdash; characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.</p>
-        <div className="action-row backup-group-actions"><button disabled={Boolean(busyAction)} onClick={() => run(refresh)}>Refresh Backups</button><button disabled={Boolean(busyAction)} onClick={() => run(() => runBackupTask("create", backupsApi.create, "Backup Created Successfully", "Backup failed"))}>Create Backup</button><button className="danger" disabled={Boolean(busyAction) || !selectedBackups.size} onClick={() => run(async () => {
-          const names = [...selectedBackups];
-          if (!(await confirmAction(`Delete ${names.length} selected backup${names.length === 1 ? "" : "s"}? This cannot be undone.`))) return;
-          const final = await runBackupTask("deleteSelected", () => backupsApi.deleteSelected(names), "Selected Backups Deleted", "Backup Delete Failed");
-          if (final?.status === "succeeded") setSelectedBackups(new Set());
-        })}>Delete Selected ({selectedBackups.size})</button><button className="danger" disabled={Boolean(busyAction) || !rows.length} onClick={() => run(async () => {
-          if (!(await confirmAction("Delete all backup files? This cannot be undone."))) return;
-          await runBackupTask("deleteAll", backupsApi.deleteAll, "Backup Deleted", "Backup Delete Failed");
-        })}>Delete All Backups</button></div>
-        {rows.length ? <DataTable rows={rows} columns={["backupName", "battlegroupId", "created", "size", "type", "source"]} secondaryActionPosition="start" secondaryActionClassName="backup-select-column" secondaryActionLabel={<label className="backup-select-checkbox" title="Select all backups"><input type="checkbox" aria-label="Select all backups" disabled={Boolean(busyAction)} checked={allSelected} onChange={(event) => setSelectedBackups(event.target.checked ? new Set(backupNames) : new Set())} /><span className="sr-only">Select All</span></label>} secondaryAction={(row) => {
-          const name = String(row.name || row.backupName || "");
-          return <label className="backup-select-checkbox"><input type="checkbox" aria-label={`Select backup ${name}`} disabled={Boolean(busyAction)} checked={selectedBackups.has(name)} onChange={(event) => toggleBackup(name, event.target.checked)} onClick={(event) => event.stopPropagation()} /><span className="sr-only">Select</span></label>;
-        }} action={(row) => <div className="service-actions">
-          <button className="icon-action restore-action" title="Restore" aria-label="Restore backup" disabled={Boolean(busyAction)} onClick={(event) => { event.stopPropagation(); run(async () => {
-            const backup = String(row.backupName || row.name || "Selected backup");
-            const backupBattlegroupId = String(row.battlegroupId || "Unknown");
-            const identityMismatch = backupIdentityDiffers(currentBattlegroupId, backupBattlegroupId);
-            let identityMode: BackupIdentityChoice = defaultBackupIdentityMode(currentBattlegroupId, backupBattlegroupId);
-            if (identityMismatch) {
-              identityMode = await chooseBackupIdentity({ backup, currentBattlegroupId, backupBattlegroupId });
-              if (identityMode === "cancel") return;
-            } else if (!(await confirmAction("Restoring replaces the current Battlegroup database. If it contains tables, a safety backup must succeed first.", {
-              title: "Restore Backup",
-              confirmLabel: "Restore",
-              danger: true,
-              details: [
-                { label: "Backup", value: backup, tone: "accent" },
-                { label: "Battlegroup", value: backupBattlegroupId === "Unknown" ? "Identity unavailable; current ID will be kept" : backupBattlegroupId, tone: backupBattlegroupId === "Unknown" ? "danger" : "success" }
-              ]
-            }))) return;
-            await runBackupTask("restore", () => backupsApi.restore(String(row.name), identityMode), "Restore Completed", "Backup Restore Failed");
-          }); }}><img src="/images/icons/backup-restore.png" alt="" /></button>
-          <a className="button-link icon-action download-action" title="Download" aria-label="Download backup" href={backupsApi.downloadUrl(String(row.name))} onClick={(event) => event.stopPropagation()}><img src="/images/icons/backup-download.png" alt="" /></a>
-          <button className="icon-action danger" title="Delete" aria-label="Delete backup" disabled={Boolean(busyAction)} onClick={(event) => { event.stopPropagation(); run(async () => {
-            if (!(await confirmAction(`Delete backup ${String(row.name)}? This cannot be undone.`))) return;
-            await runBackupTask("delete", () => backupsApi.delete(String(row.name)), "Backup Deleted", "Backup Delete Failed");
-          }); }}><img src="/images/icons/backup-delete.png" alt="" /></button>
-        </div>} actionClassName="backup-table-actions" tableClassName="backup-table" /> : backupsLoading ? <div className="empty backups-loading">Loading Backups...</div> : <div className="empty backups-empty">No database backups have been created yet.</div>}
-      </section>
-      </LayoutWidget>
-      <LayoutWidget id="backups.import" widgetTitle="Import External Backup">
-      <section className="action-section backup-external-import">
-        <div className="panel-title"><h4>Import Funcom External Backup</h4></div>
-        <div className="action-line backup-import-controls">
-          <label className="wide-field">Backup File (.backup)<input ref={importBackupInputRef} type="file" accept=".backup" onChange={(event) => setImportBackupFile(event.target.files?.[0] || null)} /></label>
-          <label className="wide-field">Metadata File (.yaml)<input ref={importMetadataInputRef} type="file" accept=".yaml,.yml" onChange={(event) => setImportMetadataFile(event.target.files?.[0] || null)} /></label>
-          <div className="backup-import-actions">
-            <button disabled={Boolean(busyAction)} onClick={() => run(importExternalBackup)}>Import</button>
-            {importResult && <span className={`inline-task-result result-${importResult.status === "succeeded" ? "ok" : importResult.status === "failed" ? "fail" : "running"}`}>
-              <strong className={importResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(importResult.title, importResult.status === "running")}</strong>
-            </span>}
-          </div>
-        </div>
-      </section>
-      </LayoutWidget>
-      <LayoutWidget id="backups.schedule" widgetTitle="Automatic Backup Schedule">
-      <section className="action-section">
-        <div className="panel-title"><h4>Automatic Backups</h4><label className={`switch-checkbox ${autoEnabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={Boolean(busyAction)} checked={autoEnabled} onChange={(event) => run(() => saveAutomaticBackups(event.target.checked))} /><span className="switch-label">Automatic Backups</span><strong className="switch-state">{autoEnabled ? "ON" : "OFF"}</strong></label></div>
-        <KeyValueGrid items={[
-          ["Current Status", commandStatusSummary(autoBackup).reason ? "Unavailable" : autoEnabled ? "Enabled" : "Disabled"],
-          ["First Backup Time (Local Server Time)", toHourMinuteTime(autoStatus.backupTime || autoTime)],
-          ["Interval", `Every ${autoStatus.intervalHours || autoIntervalHours || 24} hours`],
-          ["Retention", autoStatus.retentionLabel || "No Retention Limit"],
-          ["Timer", autoTimerLabel],
-          ["Last Run", autoStatus.lastRun],
-          ["Next Run", autoStatus.nextRun]
-        ]} />
-        {commandStatusSummary(autoBackup).reason && <p className="danger-note">{commandStatusSummary(autoBackup).reason}</p>}
-        <div className="action-line backup-auto-controls">
-          <label className="compact-select">First Backup Time<input type="time" step="60" pattern="[0-2][0-9]:[0-5][0-9]" value={autoTime} onChange={(event) => setAutoTime(sanitizeTimeInput(event.target.value))} placeholder="05:00" /></label>
-          <label className="memory-number-field">Repeat Every<span className="backup-number-unit"><input type="number" min="1" max="168" step="1" value={autoIntervalHours} onChange={(event) => setAutoIntervalHours(event.target.value)} /><span>Hours</span></span></label>
-          <label className="memory-number-field">Keep<span className="backup-number-unit"><input type="number" min="0" max="3650" step="1" value={autoRetentionDays} onChange={(event) => setAutoRetentionDays(event.target.value)} /><span>Days</span></span></label>
-          <button disabled={Boolean(busyAction)} onClick={() => run(() => saveAutomaticBackups())}>Save Settings</button>
-          {autoResult && <span className={`inline-task-result result-${autoResult.status === "succeeded" ? "ok" : autoResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={autoResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(autoResult.title, autoResult.status === "running")}</strong>
-          </span>}
-        </div>
-      </section>
-      </LayoutWidget>
-      </LayoutZone>
+        <LayoutZone page="Backups" className="backups-widget-zone">
+          {plain ? databaseList : <>{databaseList}{databaseSchedule}
+            <LayoutWidget id="backups.import" widgetTitle="Import External Backup"><section className="sp-card sp-stack"><div className="sp-card-head"><h2>Import Backup</h2></div>{importBody}<div className="sp-flex">{importButton}</div></section></LayoutWidget></>}
+        </LayoutZone>
+        <p className="muted sp-backups-foot">A database backup holds characters, bases, vehicles, inventories and world state. It has no settings and no credentials.</p>
       </div>
-      <div className="backups-tab-group" hidden={backupsView !== "system"}>
-      <section className="action-section backup-system-backups">
-        <div className="panel-title"><h4>System Backups (Encrypted)</h4></div>
-        <p className="backup-group-note backup-note-warning">A system backup bundles the database together with <code>.env</code>, <code>runtime/generated</code> and every file in <code>runtime/secrets</code> &mdash; the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and <strong>there is no way to recover it without that passphrase</strong>. Store the passphrase somewhere durable and separate from the archive.</p>
-        {/* Same action row as Funcom Backups above; import and the schedule are
-            their own sections below, mirroring that group. */}
-        <div className="action-row backup-group-actions">
-          <button disabled={Boolean(busyAction)} onClick={() => run(refreshSystemBackups)}>Refresh Backups</button>
-          <button disabled={Boolean(busyAction)} onClick={openSystemCreate}>Create System Backup</button>
-          <button className="danger" disabled={Boolean(busyAction) || !selectedSystemBackups.size} onClick={() => run(async () => {
-            const names = [...selectedSystemBackups];
-            if (!(await confirmAction(`Delete ${names.length} selected system backup${names.length === 1 ? "" : "s"}? Each one is the only copy of the credentials it contains, and this cannot be undone.`, { title: "Delete System Backups", confirmLabel: "Delete", danger: true }))) return;
-            await runSystemBackupTask("deleteSystemSelected", () => backupsApi.deleteSystemSelected(names), "Deleting System Backups...", "System Backups Deleted", "System Backup Delete Failed");
-          })}>Delete Selected ({selectedSystemBackups.size})</button>
-          <button className="danger" disabled={Boolean(busyAction) || !systemRows.length} onClick={() => run(async () => {
-            if (!(await confirmAction("Delete every system backup? These archives are the only copy of the credentials they contain, and this cannot be undone.", { title: "Delete All System Backups", confirmLabel: "Delete All", danger: true }))) return;
-            await runSystemBackupTask("deleteSystemAll", backupsApi.deleteSystemAll, "Deleting System Backups...", "System Backups Deleted", "System Backup Delete Failed");
-          })}>Delete All Backups</button>
-        </div>
-        {createOpen && <div className="action-section backup-system-restore">
-          <div className="panel-title"><h4>Create System Backup</h4></div>
-          {systemSchedule.passphraseSaved && <label className="backup-select-checkbox backup-use-saved">
-            <input type="checkbox" checked={useSavedPassphrase} disabled={Boolean(busyAction)} onChange={(event) => setUseSavedPassphrase(event.target.checked)} />
-            <span>Use Saved Passphrase</span>
-          </label>}
-          {systemSchedule.passphraseSaved && useSavedPassphrase ? <p className="backup-group-note">
-            The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.
-          </p> : <>
-            <p className="backup-group-note backup-note-warning">
-              Set a passphrase for the new archive. It is entered twice because a typo produces an archive <strong>nobody can ever decrypt</strong>, and this is the only copy of what is inside it.
-            </p>
-            <label className="wide-field">Passphrase<input type="password" autoComplete="new-password" value={systemPassphrase} onChange={(event) => setSystemPassphrase(event.target.value)} /></label>
-            <label className="wide-field">Confirm Passphrase<input type="password" autoComplete="new-password" value={systemPassphraseConfirm} onChange={(event) => setSystemPassphraseConfirm(event.target.value)} /></label>
-          </>}
-          <label className="checkbox-row" title="Archived game and container logs can make backups much larger.">
-            <input type="checkbox" checked={includeDiagnosticLogs} disabled={Boolean(busyAction)} onChange={(event) => setIncludeDiagnosticLogs(event.target.checked)} />
-            <span>Include Diagnostic Logs</span>
-          </label>
-          <div className="action-row backup-group-actions">
-            <button disabled={Boolean(busyAction)} onClick={closeSystemCreate}>Cancel</button>
-            <button aria-label="Create the system backup" disabled={Boolean(busyAction) || (!(systemSchedule.passphraseSaved && useSavedPassphrase) && (!systemPassphrase || !systemPassphraseConfirm))} onClick={() => run(createSystemBackup)}>Create</button>
-          </div>
-        </div>}
-        {restoreTarget && <div className="action-section backup-system-restore">
-          <div className="panel-title"><h4>Restore System Backup</h4></div>
-          <p className="backup-group-note backup-note-warning">
-            Restoring <code>{restoreTarget.name}</code> replaces this server's <code>.env</code>, <code>runtime/generated</code>, <code>runtime/secrets</code> and <strong>the entire database</strong>. What is replaced is copied to <code>runtime/backups/</code> first. <strong>Nothing changes until you apply.</strong>
-          </p>
-          {restoreTarget.passphraseSource === "saved" && <p className="backup-group-note">This archive was encrypted with the saved scheduled-backup passphrase.</p>}
-          {restoreTarget.passphraseSource === "saved" && restoreTarget.passphraseSavedAt && <p className="muted">Saved <span data-no-translate>{formatSavedAt(restoreTarget.passphraseSavedAt)}</span></p>}
-          <label className="wide-field">Passphrase<input type="password" autoComplete="off" aria-label="Restore passphrase" value={restorePassphrase} onChange={(event) => { setRestorePassphrase(event.target.value); setRestorePreviewed(false); }} /></label>
-          <div className="action-row backup-group-actions">
-            <button disabled={Boolean(busyAction)} onClick={closeSystemRestore}>Cancel</button>
-            <button disabled={Boolean(busyAction) || restorePassphrase.length < 12} onClick={() => run(previewSystemRestore)}>Preview Restore</button>
-            <button className="danger" disabled={Boolean(busyAction) || !restorePreviewed} onClick={() => run(applySystemRestore)}>Apply Restore</button>
-          </div>
-        </div>}
-        {consoleReloadIn !== null && <div className="result-panel backup-result result-persistent result-attention">
-          <div className="panel-title backup-result-title">
-            <div className="backup-result-copy">
-              <h4>{consoleReloading ? "Restarting The Console" : `Restarting The Console In ${consoleReloadIn}s`}</h4>
-              <p>
-                The Console is still running the configuration from before the restore. Restarting it loads the
-                restored one. If the archive carried a different admin password you will be asked to sign in again.
-              </p>
-            </div>
-            {!consoleReloading && <button aria-label="Cancel the console restart" onClick={() => setConsoleReloadIn(null)}>Cancel</button>}
-          </div>
-        </div>}
-        {systemResult && <BackupResultCard result={systemResult} cardRef={systemResultRef} />}
-        {systemRows.length === 0 ? <p className="muted">No system backups have been created yet.</p> : <DataTable
-          columns={["name", "battlegroupId", "createdAt", "size", "type", "source", "encryption"]}
-          columnLabels={{ name: "Backup Name", battlegroupId: "Battlegroup ID", createdAt: "Created", size: "Size", type: "Type", source: "Source", encryption: "Encryption" }}
-          rows={systemRows as unknown as Record<string, unknown>[]}
-          rowKey={(row) => String(row.name)}
-          secondaryActionPosition="start"
-          secondaryActionClassName="backup-select-column"
-          secondaryActionLabel={<label className="backup-select-checkbox" title="Select all system backups"><input type="checkbox" aria-label="Select all system backups" disabled={Boolean(busyAction)} checked={systemRows.length > 0 && selectedSystemBackups.size === systemRows.length} onChange={(event) => setSelectedSystemBackups(event.target.checked ? new Set(systemRows.map((row) => row.name)) : new Set())} /><span className="sr-only">Select All</span></label>}
-          secondaryAction={(row) => <label className="backup-select-checkbox"><input type="checkbox" aria-label={`Select system backup ${String(row.name)}`} disabled={Boolean(busyAction)} checked={selectedSystemBackups.has(String(row.name))} onChange={(event) => toggleSystemBackup(String(row.name), event.target.checked)} onClick={(event) => event.stopPropagation()} /><span className="sr-only">Select</span></label>}
-          action={(row) => <div className="service-actions">
-            <button className="icon-action restore-action" title="Restore" aria-label={`Restore system backup ${String(row.name)}`} disabled={Boolean(busyAction)} onClick={(event) => { event.stopPropagation(); openSystemRestore(row as unknown as SystemBackupRow); }}><img src="/images/icons/backup-restore.png" alt="" /></button>
-            <a className="button-link icon-action download-action" title="Download archive and metadata (.tar)" aria-label={`Download system backup ${String(row.name)}`} href={backupsApi.systemDownloadUrl(String(row.name))} onClick={(event) => event.stopPropagation()}><img src="/images/icons/backup-download.png" alt="" /></a>
-            <button className="icon-action danger" title="Delete" aria-label={`Delete system backup ${String(row.name)}`} disabled={Boolean(busyAction)} onClick={(event) => { event.stopPropagation(); run(async () => {
-              const name = String(row.name);
-              if (!(await confirmAction(`Delete system backup ${name}? It is the only copy of the credentials it contains, and this cannot be undone.`, { title: "Delete System Backup", confirmLabel: "Delete", danger: true }))) return;
-              await runSystemBackupTask("deleteSystem", () => backupsApi.deleteSystem(name), "Deleting System Backup...", "System Backup Deleted", "System Backup Delete Failed");
-            }); }}><img src="/images/icons/backup-delete.png" alt="" /></button>
-          </div>}
-          actionClassName="backup-table-actions"
-        />}
-      </section>
-      <section className="action-section backup-system-import">
-        <div className="panel-title"><h4>Import System Backup</h4></div>
-        <p className="backup-group-note">Upload the <code>.tar</code> a download produced, or a bare <code>.tar.gz.enc</code>. It is <strong>stored, not applied</strong> — restore it afterwards, with its passphrase.</p>
-        <div className="action-line backup-import-controls">
-          <label className="wide-field">System Backup File (.tar or .tar.gz.enc)<input ref={systemImportInputRef} type="file" accept=".tar,.enc,application/x-tar,application/octet-stream" disabled={Boolean(busyAction)} onChange={(event) => setImportFile(event.target.files?.[0] || null)} /></label>
-          <div className="backup-import-actions">
-            <button aria-label="Import system backup" disabled={Boolean(busyAction) || !importFile} onClick={() => run(importSystemBackup)}>Import</button>
-          </div>
-        </div>
-        {importProgress >= 0 && <div className="backup-import-progress" role="status" aria-label={`Upload ${importProgress}% complete`}>
-          <div className="backup-import-progress-bar" style={{ width: `${importProgress}%` }} />
-          <span>{importProgress}%</span>
-        </div>}
-        {systemImportResult && <BackupResultCard result={systemImportResult} />}
-      </section>
-      <SystemBackupScheduleCard
-        disabled={Boolean(busyAction) && busyAction !== "systemSchedule"}
-        setBusy={(busy) => setBusyAction(busy ? "systemSchedule" : "")}
-        waitForTask={waitForTask}
-        toHourMinuteTime={toHourMinuteTime}
-        sanitizeTimeInput={sanitizeTimeInput}
-        isValidHourMinuteTime={isValidHourMinuteTime}
-        refreshToken={systemRows}
-        onStatus={setSystemSchedule}
-      />
+      <div className="backups-tab-group" hidden={!system}>
+        {!restoreTarget && !createOpen && systemMessages}
+        {systemImportResult?.status === "succeeded" && <BackupResultCard result={systemImportResult} />}
+        {columns(<div className="sp-stack sp-backups-main">
+          <BackupList kind="system" entries={systemEntries} loading={false} busy={busy} selecting={selecting} selected={selectedSystemBackups} onSelect={toggleSystemBackup} onSelectAll={(names) => setSelectedSystemBackups(new Set(names))}
+            downloadUrl={backupsApi.systemDownloadUrl} onDelete={(entry) => { void run(() => deleteSystem(entry.name)); }} onOpen={(entry) => openSystemRestore(entry.row as unknown as SystemBackupRow)} onClose={closeSystemRestore}>{(entry, close) => {
+            const row = entry.row as unknown as SystemBackupRow;
+            return <>
+              <Facts items={[["File", <span data-no-translate>{row.name}</span>], ["Size", row.size], ["Source", entry.source], ["Server Title", <span data-no-translate>{row.serverTitle}</span>], ["Battlegroup", <span data-no-translate>{row.battlegroupId}</span>], ["Encryption", row.encryption], ["Contains", "Database, Settings and Credentials"]]} />
+              <p className="sp-note"><Info size={18} aria-hidden="true" /><span>Restoring replaces this server's <code>.env</code>, <code>runtime/generated</code>, <code>runtime/secrets</code> and <strong>the entire database</strong>. What is replaced is copied to <code>runtime/backups/</code> first. <strong>Nothing changes until you apply.</strong></span></p>
+              <label className="sp-field"><span>Passphrase</span><input type="password" autoComplete="off" aria-label="Restore passphrase" value={restorePassphrase} onChange={(event) => { setRestorePassphrase(event.target.value); setRestorePreviewed(false); }} />
+                {row.passphraseSource === "saved" && <small>This archive was encrypted with the saved scheduled-backup passphrase.{row.passphraseSavedAt && <> <span>Saved</span> <span data-no-translate>{formatSavedAt(row.passphraseSavedAt)}</span></>}</small>}</label>
+              {systemMessages}
+              <div className="sp-flex between"><a className="sp-btn" title="Download archive and metadata (.tar)" aria-label={`Download system backup ${row.name}`} href={backupsApi.systemDownloadUrl(row.name)}><Download size={16} aria-hidden="true" />Download</a>
+                <div className="sp-flex"><button type="button" className={`sp-btn ${restorePreviewed ? "" : "primary"}`} disabled={busy || restorePassphrase.length < 12} onClick={() => run(previewSystemRestore)}>Preview Restore</button>
+                  <button type="button" className="sp-btn danger" disabled={busy || !restorePreviewed} onClick={() => run(async () => { if (await applySystemRestore()) close(); })}>Apply Restore</button></div></div>
+            </>;
+          }}</BackupList></div>, <SystemBackupScheduleCard
+          disabled={busy && busyAction !== "systemSchedule"}
+          setBusy={(next) => setBusyAction(next ? "systemSchedule" : "")}
+          waitForTask={waitForTask}
+          toHourMinuteTime={toHourMinuteTime}
+          sanitizeTimeInput={sanitizeTimeInput}
+          isValidHourMinuteTime={isValidHourMinuteTime}
+          refreshToken={systemRows}
+          onStatus={setSystemSchedule}
+          confirmAction={confirmAction}
+        />)}
+        <p className="muted sp-backups-foot">A system backup holds the database, all settings and credentials. It is encrypted, and there is no way to recover it without the passphrase. Keep the passphrase somewhere durable and separate from the archive.</p>
       </div>
-      <div className="backups-tab-group" hidden={backupsView !== "transfer"}>
+      <div className="backups-tab-group" hidden={!transfer}>
+        <ServerTransferImport confirmAction={confirmAction} disabled={busy} />
         <ServerTransferGuide />
-        <ServerTransferImport confirmAction={confirmAction} disabled={Boolean(busyAction)} />
       </div>
+      {selecting && !transfer && <FloatingBar><div className="sp-backups-bar"><div role="region" aria-label="Selected Backups"><strong><span className="sp-num">{picked.size}</span> Selected</strong>
+        <button type="button" className="sp-btn ghost" disabled={busy} onClick={() => { setSelecting(false); setSelectedBackups(new Set()); setSelectedSystemBackups(new Set()); }}>Cancel</button>
+        <button type="button" className="sp-btn danger" disabled={busy || !picked.size} onClick={() => { void run(deleteSelected); }}><Trash2 size={16} aria-hidden="true" />Delete Selected</button>
+      </div></div></FloatingBar>}
     </section>
-  );
+    {createOpen && <Dialog title="Create Backup" onClose={closeSystemCreate} dismissable={!busy} footer={<><button type="button" className="sp-btn ghost" disabled={busy} onClick={closeSystemCreate}>Cancel</button>
+      <button type="button" className="sp-btn primary" aria-label={createKind === "system" ? "Create the system backup" : undefined} aria-busy={busy || undefined} disabled={busy || (createKind === "system" && !savedPassphrase && (!systemPassphrase || !systemPassphraseConfirm))} onClick={() => { void createBackup(); }}>{busy ? <><span className="sp-spinner" aria-hidden="true" />Creating…</> : <><Archive size={16} aria-hidden="true" />Create Backup</>}</button></>}>
+      <div className="sp-backups-kinds" role="group" aria-label="Backup Type">
+        <button type="button" aria-pressed={createKind === "database"} disabled={busy} onClick={() => setCreateKind("database")}><Database size={24} aria-hidden="true" /><strong>Database</strong><span>Characters, bases and world state</span>{lastSize(databaseEntries)}</button>
+        <button type="button" aria-pressed={createKind === "system"} disabled={busy} onClick={() => setCreateKind("system")}><Lock size={24} aria-hidden="true" /><strong>Whole System</strong><span>Also settings and credentials, encrypted</span>{lastSize(systemEntries)}</button>
+      </div>
+      {createKind === "database" ? <><p className="muted">Players can keep playing while the backup is made.</p>{backupResult?.status === "failed" && <p className="sp-note bad" role="alert"><strong>{formatResultTitle(backupResult.title)}</strong> <span>{backupResult.message}</span></p>}</> : <>
+        {systemSchedule.passphraseSaved && <Setting id="backup-use-saved" title="Use Saved Passphrase" note="The archive is encrypted with the passphrase saved under Automatic Backups. You need that passphrase to restore it." checked={useSavedPassphrase} disabled={busy} onChange={setUseSavedPassphrase} />}
+        {!savedPassphrase && <>
+          <p className="sp-note"><Info size={18} aria-hidden="true" /><span>Set a passphrase for the new archive. It is entered twice because a typo produces an archive <strong>nobody can ever decrypt</strong>, and this is the only copy of what is inside it.</span></p>
+          <label className="sp-field"><span>Passphrase</span><input type="password" autoComplete="new-password" value={systemPassphrase} onChange={(event) => setSystemPassphrase(event.target.value)} /></label>
+          <label className="sp-field"><span>Confirm Passphrase</span><input type="password" autoComplete="new-password" value={systemPassphraseConfirm} onChange={(event) => setSystemPassphraseConfirm(event.target.value)} /></label></>}
+        <Setting id="backup-include-logs" title="Include Diagnostic Logs" note="Makes backups much larger." checked={includeDiagnosticLogs} disabled={busy} onChange={setIncludeDiagnosticLogs} />
+        {systemMessages}
+      </>}
+    </Dialog>}
+    {importOpen && <Dialog title="Import Backup" onClose={() => setImportOpen(false)} dismissable={!busy} footer={<><button type="button" className="sp-btn ghost" disabled={busy} onClick={() => setImportOpen(false)}>Cancel</button>{importButton}</>}>{importBody}</Dialog>}
+  </>;
 }
 
 function BackupResultCard({ result, cardRef }: { result: BackupResult; cardRef?: React.Ref<HTMLElement> }) {

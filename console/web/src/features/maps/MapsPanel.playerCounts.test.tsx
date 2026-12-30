@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { playersApi } from "../../api/players";
 import { MapsPanel } from "./MapsPanel";
+import { openWorld, rowOf } from "./mapsTestHelpers";
 
 // Online player counts per map and per Sietch partition (feedback: show
 // how many players are on each Sietch and on the other maps).
@@ -83,8 +84,6 @@ const TABLE = [
 ].join("\n");
 
 it("shows online players per map, per Sietch and in total", async () => {
-  localStorage.removeItem("arrakis.mapsTab");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
   const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
   api.memory.mockResolvedValue({ stdout: "" });
   api.liveMemory.mockResolvedValue({ rows: [] });
@@ -100,56 +99,17 @@ it("shows online players per map, per Sietch and in total", async () => {
   api.sietchDimensions.mockImplementation((_map?: string, ids?: boolean) => Promise.resolve({ stdout: ids ? "1\n31\n" : TABLE, exitCode: 0 }));
   render(<MapsPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} confirmSettingsRestart={vi.fn().mockResolvedValue("immediate")}
     waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} restartGate={vi.fn().mockResolvedValue("immediate")} />);
-  expect(await screen.findByLabelText("2 players online")).toBeVisible();
-  expect(screen.getByText("Players Online").parentElement).toHaveTextContent("4");
+  await waitFor(() => expect(screen.getByTitle(/4 players online/)).toBeVisible());
+  const card = (name: string) => within(screen.getByRole("button", { name: `Open ${name}` }));
+  expect(card("Arrakeen").getByLabelText("1 player online")).toBeVisible();
+  expect(card("Harko Village").getByLabelText("0 players online")).toBeVisible();
   // Hagga Basin's primary Sietch (partition 1) and Sietch Abbir (partition 31) count apart.
-  const hagga = [...document.querySelectorAll("tr")].find((row) => !row.classList.contains("sietch-child-row") && !row.classList.contains("maps-group-row") && row.textContent?.includes("Survival_1")) as HTMLElement;
-  expect(within(hagga).getByLabelText("1 player online")).toBeVisible();
-  const arrakeen = screen.getByText("Arrakeen").closest("tr") as HTMLElement;
-  expect(within(arrakeen).getByLabelText("1 player online")).toBeVisible();
-  const harko = screen.getByText("Harko Village").closest("tr") as HTMLElement;
-  await waitFor(() => expect(within(harko).getByLabelText("0 players online")).toBeVisible());
-});
-
-it("opens running groups by default and remembers only the groups the viewer toggles", async () => {
-  const key = "arrakis.mapsOpenGroups";
-  localStorage.removeItem(key);
-  const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-  let hubsRunning = false;
-  api.status.mockImplementation(async () => ({
-    maps: { stdout: JSON.stringify({ maps: [
-      { map: "Overmap", mode: "Core Map", status: "Ready" },
-      { map: "SH_Arrakeen", mode: "Dynamic", status: hubsRunning ? "Ready" : "Not Running" },
-      { map: "CB_Overland_S_08", mode: "Dynamic", status: "Ready" }
-    ] }) }, services: { stdout: "" }, readiness: { stdout: "" }
-  }));
-  const panel = <MapsPanel onError={vi.fn()} confirmAction={vi.fn()} confirmSettingsRestart={vi.fn()}
-    waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn()} restartGate={vi.fn()} />;
-  const group = (name: RegExp) => screen.getByRole("button", { name });
-  const view = render(panel);
-  expect(await screen.findByRole("button", { name: /Core World/ })).toHaveAttribute("aria-expanded", "true");
-  expect(group(/Overland Sites/)).toHaveAttribute("aria-expanded", "true");
-  expect(group(/Social Hubs/)).toHaveAttribute("aria-expanded", "false");
-  expect(localStorage.getItem(key)).toBeNull();
-  fireEvent.click(group(/Overland Sites/));
-  hubsRunning = true;
-  fireEvent(window, new Event("focus"));
-  await waitFor(() => expect(group(/Social Hubs/)).toHaveAttribute("aria-expanded", "true"));
-  expect(group(/Overland Sites/)).toHaveAttribute("aria-expanded", "false");
-  view.unmount();
-  render(panel);
-  expect(await screen.findByRole("button", { name: /Overland Sites/ })).toHaveAttribute("aria-expanded", "false");
-  expect(group(/Social Hubs/)).toHaveAttribute("aria-expanded", "true");
-  fireEvent.click(screen.getByRole("button", { name: "Expand All" }));
-  expect(group(/Overland Sites/)).toHaveAttribute("aria-expanded", "true");
-  fireEvent.click(screen.getByRole("button", { name: "Collapse All" }));
-  expect(group(/Core World/)).toHaveAttribute("aria-expanded", "false");
-  localStorage.removeItem(key);
+  expect(card("Hagga Basin").getByLabelText("1 player online")).toBeVisible();
+  await openWorld("Hagga Basin", "Sietches");
+  expect(within(rowOf(document.querySelector(".sietch-child-meta") as Element)).getByLabelText("2 players online")).toBeVisible();
 });
 
 it("refreshes the player counts with the map status when the window regains focus", async () => {
-  localStorage.removeItem("arrakis.mapsTab");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["hubs"]));
   const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
   const online = playersApi.online as unknown as ReturnType<typeof vi.fn>;
   online.mockResolvedValue({ rows: [{ partitionMap: "SH_Arrakeen", partition_id: 40 }] });
@@ -163,7 +123,7 @@ it("refreshes the player counts with the map status when the window regains focu
   api.sietchDimensions.mockImplementation((_map?: string, ids?: boolean) => Promise.resolve({ stdout: ids ? "1\n" : TABLE, exitCode: 0 }));
   render(<MapsPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} confirmSettingsRestart={vi.fn().mockResolvedValue("immediate")}
     waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} restartGate={vi.fn().mockResolvedValue("immediate")} />);
-  const arrakeen = (await screen.findByText("Arrakeen")).closest("tr") as HTMLElement;
+  const arrakeen = await screen.findByRole("button", { name: "Open Arrakeen" });
   await waitFor(() => expect(within(arrakeen).getByLabelText("1 player online")).toBeVisible());
   // Two more players join; the focus refresh (like the 15 s runtime poll)
   // reloads the player list along with the map status.
@@ -176,9 +136,35 @@ it("refreshes the player counts with the map status when the window regains focu
   await waitFor(() => expect(within(arrakeen).getByLabelText("3 players online")).toBeVisible());
 });
 
+it("keeps the six world thumbnails, controls and memory readings together when filtering", async () => {
+  const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  const worlds = ["Survival_1", "DeepDesert_1", "Overmap", "SH_Arrakeen", "SH_HarkoVillage", "PolarCap_1"];
+  api.memory.mockResolvedValue({ stdout: "" });
+  api.liveMemory.mockResolvedValue({ rows: [] });
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: worlds.map((map) => ({ map, status: "Ready", mode: "Always On", memory: "5 GB" })) }) },
+    services: { stdout: "" }, readiness: { stdout: "" }
+  });
+  api.sietchDimensions.mockResolvedValue({ stdout: "", exitCode: 0 });
+  const { container } = render(<MapsPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} confirmSettingsRestart={vi.fn().mockResolvedValue("immediate")}
+    waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} restartGate={vi.fn().mockResolvedValue("immediate")} />);
+  const search = await screen.findByRole("searchbox", { name: "Search Maps and Sietches" });
+  const cards = () => Array.from(container.querySelectorAll<HTMLElement>(".sp-maps-grid > .sp-maps-card"));
+  expect(cards()).toHaveLength(6);
+  expect(new Set(cards().map((card) => card.querySelector<HTMLImageElement>(".sp-maps-thumb img")?.src)).size).toBe(6);
+  for (const card of cards()) {
+    expect(card.querySelector(".sp-maps-thumb .sp-maps-art img")).toHaveAttribute("loading", "lazy");
+    expect(within(card).getByText("Memory")).toBeVisible();
+    expect(within(card).getAllByRole("button").length).toBeGreaterThan(0);
+  }
+  fireEvent.change(search, { target: { value: "Arrakeen" } });
+  expect(cards()).toHaveLength(1);
+  expect(cards()[0]).toHaveAccessibleName("Open Arrakeen");
+  fireEvent.click(screen.getByRole("button", { name: "Clear Search" }));
+  expect(cards()).toHaveLength(6);
+});
+
 it("totals live memory per map, once per sample, without the gateway", async () => {
-  localStorage.removeItem("arrakis.mapsTab");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify([]));
   const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
   const gib = 1024 ** 3;
   api.memory.mockResolvedValue({ stdout: "" });
@@ -196,11 +182,10 @@ it("totals live memory per map, once per sample, without the gateway", async () 
   render(<MapsPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} confirmSettingsRestart={vi.fn().mockResolvedValue("immediate")}
     waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} restartGate={vi.fn().mockResolvedValue("immediate")} />);
   // Two Hagga Basin containers count; the gateway matches no map and is left out.
-  const instances = await screen.findByText("Server Instances Running");
-  await waitFor(() => expect(instances.parentElement).toHaveTextContent("2across 1 map"));
-  expect(screen.getByText("Memory In Use").parentElement).toHaveTextContent("3.0 GB");
-  expect(screen.getByText("Memory Limits Set").parentElement).toHaveTextContent("20.0 GB");
-  const coreGroup = screen.getByRole("button", { name: /Core World/ }).closest("tr") as HTMLElement;
-  expect(within(coreGroup).getByText("2 Running")).toBeVisible();
-  expect(within(coreGroup).getByText("3.0 GB / 20.0 GB")).toBeVisible();
+  const total = await screen.findByTitle(/^2 server instances, limits of 20\.0 GB/);
+  expect(total).toHaveTextContent("3.0 GB for 1 running map");
+  expect(screen.getByTitle("Other Services")).toHaveTextContent("5.0 GB");
+  // A map in the bar opens that map.
+  fireEvent.click(screen.getByRole("button", { name: "Hagga Basin, 3.0 GB" }));
+  expect(screen.getByRole("dialog", { name: "Hagga Basin" })).toBeVisible();
 });

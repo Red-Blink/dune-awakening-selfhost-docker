@@ -1,6 +1,10 @@
 import type { Tab } from "../App";
 
 export type ShellPosition = "sidebar-left" | "sidebar-right" | "top-nav" | "compact-rail";
+/** The standard frame: "workspace" is attached to the window edges, "floating" sets glass panels over the desert sky. */
+export type ShellFrame = "workspace" | "floating";
+/** "lively" adds pointer-driven movement. It stays off when the system asks for reduced motion. */
+export type MotionMode = "calm" | "lively";
 export type ContentWidthMode = "fluid" | "boxed-1600" | "boxed-1360";
 export type DensityMode = "compact" | "default" | "spacious";
 export type FontPreset = "inter" | "rajdhani" | "jetbrains-mono" | "cinzel" | "system";
@@ -31,6 +35,7 @@ export interface SkinDesignTokens {
   headingUppercase: boolean;
   shadowStyle: ShadowStyle;
   sandAnimation: boolean;
+  motion: MotionMode;
   customBgImageUrl: string;
   customBrandTitle: string;
   customBrandSubtitle: string;
@@ -38,6 +43,7 @@ export interface SkinDesignTokens {
 
 export interface ShellLayoutConfig {
   position: ShellPosition;
+  frame: ShellFrame;
   density: DensityMode;
   contentWidth: ContentWidthMode;
   stickyTopbar: boolean;

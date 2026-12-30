@@ -18,6 +18,9 @@ const status = "Overall: READY\n=== Containers ===\nSERVICE STATUS\ndune-server-
 const fresh = { id: "manual", startedAt: "2026-10-30T08:00:00Z", finishedAt: "2026-10-30T08:05:00Z", durationSeconds: 300,
   scope: "battlegroup" as const, target: "Battlegroup", map: "", partitionId: "", source: "Console", reason: "Battlegroup restart", result: "Succeeded" as const };
 
+const lastRestart = () => screen.getByText("Last Battlegroup Restart").closest("div");
+const recorded = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(fresh.finishedAt)).replace(/\s+/g, " ");
+
 function mountHome() {
   return render(<HomePanel status={status} readiness="READY: Battlegroup" taskResult={null}
     setTaskResult={vi.fn()} funcomTokenResult={null} setFuncomTokenResult={vi.fn()}
@@ -30,29 +33,44 @@ function mountHome() {
 beforeEach(() => { vi.clearAllMocks(); history.mockResolvedValue({ rows: [], lastBattlegroupRestart: null }); });
 afterEach(() => { vi.useRealTimers(); });
 
+test("a slow restart log cannot delay Home or claim there have been no restarts", async () => {
+  let fail!: (error: Error) => void;
+  history.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  await act(async () => { mountHome(); });
+  expect(screen.getByRole("button", { name: "Refresh Status" })).toBeEnabled();
+  expect(lastRestart()).not.toHaveTextContent("Not Recorded Yet");
+  await act(async () => { fail(new Error("History unavailable")); });
+  expect(lastRestart()).toHaveTextContent("Unavailable");
+  expect(screen.queryByText("Loading Restart History")).toBeNull();
+});
+
 test("Refresh Status reloads restart history after a manual restart finishes", async () => {
-  const { container } = mountHome();
-  await waitFor(() => expect(history).toHaveBeenCalled());
-  expect(container.querySelector(".home-last-restart")).toHaveTextContent("Not Recorded Yet");
+  mountHome();
+  await waitFor(() => expect(lastRestart()).toHaveTextContent("Not Recorded Yet"));
+  expect(history).toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Restart Battlegroup" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Hold to Stop" })).toHaveAttribute("data-hold-state", "idle");
   history.mockResolvedValue({ rows: [fresh], lastBattlegroupRestart: fresh });
-  fireEvent.click(await screen.findByRole("button", { name: "Refresh Status" }));
-  await waitFor(() => expect(container.querySelector(".home-last-restart")).not.toHaveTextContent("Not Recorded Yet"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Refresh Status" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Refresh Status" }));
+  await waitFor(() => expect(lastRestart()).toHaveTextContent(recorded));
 });
 
 test("Home notices a late history write without a task-result transition or page reload", async () => {
   vi.useFakeTimers();
-  let view!: ReturnType<typeof mountHome>;
-  await act(async () => { view = mountHome(); });
+  await act(async () => { mountHome(); });
   expect(history).toHaveBeenCalled();
   history.mockResolvedValue({ rows: [fresh], lastBattlegroupRestart: fresh });
   await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
-  expect(view.container.querySelector(".home-last-restart")).not.toHaveTextContent("Not Recorded Yet");
+  expect(lastRestart()).toHaveTextContent(recorded);
 });
 
 test("returning to Home's window refreshes a restart completed while away", async () => {
-  const { container } = mountHome();
-  await waitFor(() => expect(history).toHaveBeenCalled());
+  mountHome();
+  await waitFor(() => expect(lastRestart()).toHaveTextContent("Not Recorded Yet"));
+  expect(history).toHaveBeenCalled();
   history.mockResolvedValue({ rows: [fresh], lastBattlegroupRestart: fresh });
   fireEvent(window, new Event("focus"));
-  await waitFor(() => expect(container.querySelector(".home-last-restart")).not.toHaveTextContent("Not Recorded Yet"));
+  await waitFor(() => expect(lastRestart()).toHaveTextContent(recorded));
 });

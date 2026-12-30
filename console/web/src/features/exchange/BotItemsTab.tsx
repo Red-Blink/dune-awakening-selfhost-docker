@@ -1,31 +1,37 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { errorText } from "../../lib/display";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowLeftRight, ChevronDown, Clock, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { ApiError } from "../../api/client";
 import type { MarketContentPack } from "../../api/marketBot";
 import { marketBotItemsApi, type MarketBotItemRow, type MarketCatalogPickItem } from "../../api/marketBotItems";
+import { useFloatingFrame } from "../../skins/frame";
 import type { SortDirection } from "../../components/common/DataTable";
-import { InfoTooltip } from "../../components/common/DisplayPrimitives";
-import { NamedInput } from "../../components/common/accessibility";
+import { FloatingBar, MenuButton, SearchExpand, Segments, Skeleton, type MenuItem } from "../../spatial";
 import { AdjustPricesDialog, ItemPickerDialog, ReviewChangesDialog } from "./BotItemDialogs";
 import { LISTINGS_MAX, NO_EDITS, PRICE_MAX, applyDraft, buildSavePayload, differsFromPlan, draftsMatchRows, dropEdits, editCount, inGamePrice, isEdited, isRemoved, planValues, rowKey, valuesOf, type BotItemEdits, type ItemDraft } from "./botItemDrafts";
 import { exchangeDisplayLabel } from "./display";
-import { deltaInfo, errorText, formatCompact, formatCount, gradeLabel, runFailed, timeUntil } from "./format";
-import { MARKET_DEFAULT_PAGE_SIZE, MarketEmpty, MarketItem, MarketPager, PinChip, SortHeader, type MarketJump, type MarketPin } from "./MarketTableParts";
+import { formatCompact, formatCount, gradeLabel, runFailed, timeUntil } from "./format";
+import { MARKET_DEFAULT_PAGE_SIZE, MarketEmpty, MarketItem, MarketPager, PinChip, PriceGap, PriceStepper, SortHeader, useTabMenu, type MarketJump, type MarketPin, type TabMenu } from "./MarketTableParts";
 
 type SortColumn = "name" | "price" | "listings" | "enabled";
 type Status = "all" | "on" | "off" | "custom" | "vendor";
-const STATUSES: { value: Status; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "on", label: "On" },
-  { value: "off", label: "Off" },
-  { value: "custom", label: "Custom" },
-  { value: "vendor", label: "Vendor-Only" }
+const STATUSES: { id: Status; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "on", label: "On Sale" },
+  { id: "off", label: "Off" },
+  { id: "custom", label: "Custom Price" },
+  { id: "vendor", label: "Vendor-Only" }
 ];
 
 type Filters = { q: string; category: string; quality: string; content: string; pin: MarketPin | null };
+const FLOATING_COLUMNS = { "--sp-cols": "minmax(180px, 1.5fr) 156px 120px minmax(150px, 1fr) 60px 40px" } as CSSProperties;
+const COLUMNS = { "--sp-cols": "minmax(180px, 1.5fr) 164px 120px minmax(150px, 1fr) 60px 100px" } as CSSProperties;
+const HELP = "Switched-on items are listed by future reseeds, and buyback uses their prices. Switching an item off does not remove its current bot listings; they go on the next reseed or when bot listings are cleared. Changes take effect only after you save them.";
 const NO_FILTERS: Filters = { q: "", category: "", quality: "", content: "", pin: null };
 
 type Props = {
+  // False while another tab of the page is shown; this one stays mounted.
+  active?: boolean;
   onError: (text: string) => void;
   canWrite?: boolean;
   onDirtyChange?: (count: number) => void;
@@ -35,6 +41,7 @@ type Props = {
   // Saved edits reach the market with the next reseed.
   reseed?: { enabled: boolean; nextRunAt: string; lastRunAt: string; lastRunStatus: string } | null;
   onReseed?: () => void;
+  menu?: TabMenu;
 };
 
 // Keeps what is being typed, reports every valid value, and settles on a valid
@@ -72,7 +79,7 @@ function range(values: number[]) {
   return low === high ? formatCount(low) : `${formatCompact(low)} – ${formatCompact(high)}`;
 }
 
-export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKey = 0, jump = null, reseed = null, onReseed }: Props) {
+export function BotItemsTab({ active = true, onError, canWrite = true, onDirtyChange, refreshKey = 0, jump = null, reseed = null, onReseed, menu }: Props) {
   const [rows, setRows] = useState<MarketBotItemRow[]>([]);
   const [contentPacks, setContentPacks] = useState<MarketContentPack[]>([]);
   const [unsupported, setUnsupported] = useState("");
@@ -81,10 +88,14 @@ export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKe
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [status, setStatus] = useState<Status>("all");
   const [grouped, setGrouped] = useState(true);
+  const floating = useFloatingFrame();
+  const columns = floating ? FLOATING_COLUMNS : COLUMNS;
   const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection }>({ column: "name", direction: "asc" });
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<number>(MARKET_DEFAULT_PAGE_SIZE);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  // Checkboxes appear only while several items are being picked.
+  const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [edits, setEdits] = useState<BotItemEdits>(NO_EDITS);
   const [dialog, setDialog] = useState<"" | "add" | "prices" | "review">("");
@@ -209,8 +220,6 @@ export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKe
   // earlier selection included others.
   const selectableRows = visible.filter(selectable);
   const selectedRows = selectableRows.filter((row) => selection.has(rowKey(row)));
-  const pageRows = pageGroups.flat().filter(selectable);
-  const selectedOnPage = pageRows.filter((row) => selection.has(rowKey(row))).length;
   const filtered = Boolean(filters.q || filters.category || filters.quality || filters.content || filters.pin || status !== "all");
   const applied = Boolean(reseed) && !runFailed(reseed!.lastRunStatus) && Date.parse(reseed!.lastRunAt) >= Date.parse(savedAt);
   const waiting = Boolean(savedAt) && !applied;
@@ -286,8 +295,18 @@ export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKe
     }
   }
 
+  function stopSelecting() { setSelecting(false); setSelection(new Set()); }
+  const choice = (label: string, checked: boolean, patch: Partial<Filters>): MenuItem => ({ label, checked, run: () => filterBy(patch) });
+  const menuButton = useTabMenu([
+    { label: selecting ? "Stop Selecting" : "Select Several", disabled: !editable, run: () => selecting ? stopSelecting() : setSelecting(true) },
+    { label: "Group Grades", checked: grouped, run: () => { setGrouped(!grouped); setPage(0); } },
+    "-", { heading: "Sort by" }, ...([["name", "Item"], ["price", "Plan Price"], ["listings", "Listings"], ["enabled", "Sell"]] as [SortColumn, string][]).map(([column, label]): MenuItem => ({ label: `${label}${sort.column === column ? sort.direction === "asc" ? " ↑" : " ↓" : ""}`, checked: sort.column === column, run: () => sortBy(column) })),
+    ...(qualities.length > 1 ? ["-" as const, { heading: "Grade" }, choice("All Grades", !filters.quality, { quality: "" }), ...qualities.map((level) => choice(gradeLabel(level), filters.quality === String(level), { quality: String(level) }))] : []),
+    ...(contentPacks.length ? ["-" as const, { heading: "Content" }, choice("All Content", !filters.content, { content: "" }), choice("Base Game", filters.content === "base", { content: "base" }), ...contentPacks.map((pack) => choice(pack.label, filters.content === pack.id, { content: pack.id }))] : [])
+  ], menu);
+
   if (loading && !rows.length) {
-    return <div className="loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Bot Items</strong></div>;
+    return <Skeleton kinds={["rows"]} label="Loading Bot Items" />;
   }
   if (unsupported) return <p className="action-help-note">{unsupported}</p>;
   if (loadFailed && !rows.length) {
@@ -306,16 +325,17 @@ export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKe
   }
   const notSold = (row: MarketBotItemRow) => row.unsafe || contentPacks.some((pack) => pack.id === row.content && !pack.enabled);
 
-  function changeNote(row: MarketBotItemRow, field: "price" | "listings") {
-    const value = valuesOf(row, edits)[field];
-    const plan = field === "price" ? row.planPrice : row.planListings;
-    if (value !== row[field]) {
-      return <span className="market-note">{`Was ${formatCount(row[field])}`} <button type="button" disabled={!editable} onClick={() => edit([row], () => ({ [field]: row[field] }))} aria-label={`Undo ${field === "price" ? "Price" : "Listings"} Change for ${row.displayName}`}>Undo</button></span>;
-    }
-    if (plan !== undefined && plan !== value) {
-      return <span className="market-note">{`Plan ${formatCount(plan)}`} <button type="button" disabled={!editable} onClick={() => edit([row], () => ({ [field]: plan }))} aria-label={`Reset ${field === "price" ? "Price" : "Listings"} of ${row.displayName} to Plan`}>Reset</button></span>;
-    }
-    return field === "listings" && (row.stackSize || 1) > 1 ? <span className="market-note">{`× ${formatCount(row.stackSize || 1)} units`}</span> : null;
+  // Price and count follow the edit, so a mistake can be taken back right where it was made.
+  function undoNote(row: MarketBotItemRow, field: "price" | "listings") {
+    if (valuesOf(row, edits)[field] === row[field]) return null;
+    return <small className="sp-ex-was">{`Was ${formatCount(row[field])}`} <button type="button" disabled={!editable} onClick={() => edit([row], () => ({ [field]: row[field] }))} aria-label={`Undo ${field === "price" ? "Price" : "Listings"} Change for ${row.displayName}`}>Undo</button></small>;
+  }
+
+  function planNote(row: MarketBotItemRow, price: number) {
+    if (row.planPrice === undefined) return "Your own item";
+    if (row.planPrice === price) return `Plan price ${formatCount(row.planPrice)}`;
+    const percent = Math.round((price / row.planPrice - 1) * 100);
+    return <><span className="sp-warn">{percent ? `${percent > 0 ? "+" : "−"}${Math.abs(percent).toLocaleString()}%` : "Changed"}</span>{` of plan price ${formatCount(row.planPrice)}`}</>;
   }
 
   function renderRow(row: MarketBotItemRow, child: boolean) {
@@ -324,22 +344,25 @@ export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKe
     const removed = isRemoved(row, edits);
     const locked = !editable || row.unsafe || removed;
     const name = row.qualityLevel > 0 || child ? `${row.displayName} ${gradeLabel(row.qualityLevel)}` : row.displayName;
-    const price = notSold(row) ? null : inGamePrice(row, values.price);
-    const comparison = row.playerPrice && price ? deltaInfo(row.playerPrice / price - 1) : null;
-    return <tr key={key} className={[child ? "market-child" : "", isEdited(row, edits) ? "bot-item-row-dirty" : "", values.enabled && !removed ? "" : "market-off"].filter(Boolean).join(" ") || undefined}>
-      <td className="market-select"><SelectBox label={`Select ${name}`} checked={selection.has(key) && !locked} disabled={locked} onChange={(checked) => select([row], checked)} /></td>
-      <td>{child ? <span className="market-child-name">{gradeLabel(row.qualityLevel)}</span> : <MarketItem icon={row.icon} name={row.displayName} meta={`${exchangeDisplayLabel(row.category, true)} · ${gradeLabel(row.qualityLevel)}`}>
-        {badges(row)}
-        {row.isNew && canWrite && (removed
-          ? <span className="market-note">Removed when you save <button type="button" onClick={() => setEdits((current) => dropEdits(current, row))}>Undo</button></span>
-          : <button type="button" className="bot-item-remove-button" disabled={!editable} onClick={() => remove(row)}>Remove</button>)}
-      </MarketItem>}</td>
-      <td className="market-number"><NumberField label={`${name} Price`} value={values.price} max={PRICE_MAX} changed={values.price !== row.price} disabled={locked} onCommit={(next) => edit([row], () => ({ price: next }))} />{changeNote(row, "price")}</td>
-      <td className="market-number market-price">{notSold(row) ? <span className="muted">Not Sold</span> : price === null ? <span className="muted">After Saving</span> : formatCount(price)}</td>
-      <td className="market-number market-optional">{row.playerPrice ? <>{formatCount(row.playerPrice)}{comparison && <span className={`market-delta ${comparison.tone}`}>{comparison.text}</span>}</> : <span className="muted">—</span>}</td>
-      <td className="market-number market-listing-count"><NumberField label={`${name} Listings`} value={values.listings} max={LISTINGS_MAX} changed={values.listings !== row.listings} disabled={locked} onCommit={(next) => edit([row], () => ({ listings: next }))} />{changeNote(row, "listings")}</td>
-      <td className="market-sell"><Switch label={`Sell ${name}`} state={values.enabled} disabled={locked} onToggle={() => edit([row], () => ({ enabled: !values.enabled }))} /></td>
-    </tr>;
+    const sold = !notSold(row), price = sold ? inGamePrice(row, values.price) : null;
+    const meta = <>{child || row.qualityLevel > 0 ? `${gradeLabel(row.qualityLevel)} · ` : ""}{planNote(row, values.price)}{!sold ? <> · <span>Not Sold</span></> : price === null ? <> · <span>In-game price after saving</span></> : price !== values.price && <> · <span title="Price in the game, after the multipliers in Bot Settings">sells for <span className="sp-num">{formatCount(price)}</span></span></>}</>;
+    // The player's price, converted back to the plan's scale.
+    const match = row.playerPrice && row.priceFactor ? Math.min(PRICE_MAX, Math.max(1, Math.round(row.playerPrice / row.priceFactor))) : null;
+    return <div key={key} style={columns} className={["sp-row sp-ex-bot", child ? "child" : "", isEdited(row, edits) ? "changed" : "", values.enabled && !removed ? "" : "is-off"].filter(Boolean).join(" ")}>
+      <div className="sp-cell">{selecting && <SelectBox label={`Select ${name}`} checked={selection.has(key) && !locked} disabled={locked} onChange={(checked) => select([row], checked)} />}
+        <MarketItem icon={row.icon} templateId={row.templateId} name={child ? name : row.displayName} title={exchangeDisplayLabel(row.category, true)} meta={meta}>
+          {!child && badges(row)}
+          {row.isNew && removed && <small className="sp-ex-was">Removed when you save <button type="button" onClick={() => setEdits((current) => dropEdits(current, row))}>Undo</button></small>}
+        </MarketItem></div>
+      <div><PriceStepper name={name} value={values.price} max={PRICE_MAX} disabled={locked} onStep={(next) => edit([row], () => ({ price: next }))}><NumberField label={`${name} Price`} value={values.price} max={PRICE_MAX} changed={values.price !== row.price} disabled={locked} onCommit={(next) => edit([row], () => ({ price: next }))} /></PriceStepper>{undoNote(row, "price")}</div>
+      <div className="hide-s"><span className="sp-ex-count"><NumberField label={`${name} Listings`} value={values.listings} max={LISTINGS_MAX} changed={values.listings !== row.listings} disabled={locked} onCommit={(next) => edit([row], () => ({ listings: next }))} /><small title={(row.stackSize || 1) > 1 ? `${formatCount(row.stackSize || 1)} units each` : undefined}>{(row.stackSize || 1) > 1 ? `× ${formatCount(row.stackSize || 1)}` : values.listings === 1 ? "listing" : "listings"}</small></span>{undoNote(row, "listings")}</div>
+      <div className="hide-s"><PriceGap delta={row.playerPrice && price ? row.playerPrice / price - 1 : null} missing={row.playerPrice ? "Bot does not sell this" : "No player listing"} /></div>
+      <Switch label={`Sell ${name}`} state={values.enabled} disabled={locked} onToggle={() => edit([row], () => ({ enabled: !values.enabled }))} />
+      <span className={floating ? "hide-s" : "sp-ex-row-actions"}>{canWrite && <MenuButton className="ghost sm" text="Actions" label={`Actions for ${name}`} items={[
+        { label: "Reset to Plan", icon: RotateCcw, note: row.planPrice === undefined ? "Not part of the plan" : `${formatCount(row.planPrice)} Solari`, disabled: locked || !differsFromPlan(row, values), run: () => edit([row], planValues) },
+        match !== null && { label: "Match Best Player Price", icon: ArrowLeftRight, note: `${formatCount(row.playerPrice!)} Solari in the game`, disabled: locked, run: () => edit([row], () => ({ price: match })) },
+        row.isNew && { label: "Remove Item", icon: Trash2, danger: true, disabled: !editable || removed, run: () => remove(row) }]} />}</span>
+    </div>;
   }
 
   function renderGroup(group: MarketBotItemRow[]) {
@@ -353,105 +376,73 @@ export function BotItemsTab({ onError, canWrite = true, onDirtyChange, refreshKe
     const on = switchable.filter((grade) => valuesOf(grade, edits).enabled).length;
     const usable = group.filter(selectable);
     const chosen = usable.filter((grade) => selection.has(rowKey(grade))).length;
-    const prices = group.map((grade) => inGamePrice(grade, valuesOf(grade, edits).price)).filter((price) => price !== null);
     const changed = group.filter((grade) => isEdited(grade, edits)).length;
     const count = group.length < everyGrade.length ? `${group.length} of ${everyGrade.length} grades` : `${everyGrade.length} grades`;
     return [
-      <tr key={row.templateId} className={`market-group${changed ? " bot-item-row-dirty" : ""}${on ? "" : " market-off"}`} onClick={() => toggleExpanded(row.templateId)}>
-        <td className="market-select"><SelectBox label={`Select All Grades of ${row.displayName}`} checked={chosen > 0 && chosen === usable.length} partial={chosen > 0 && chosen < usable.length} disabled={!usable.length} onChange={(checked) => select(usable, checked)} /></td>
-        <td><div className="market-group-name"><ChevronRight size={16} aria-hidden="true" className={open ? "open" : ""} />
-          <MarketItem icon={row.icon} name={row.displayName} meta={`${exchangeDisplayLabel(row.category, true)} · ${count}${changed ? ` · ${changed} changed` : ""}`} onOpen={() => toggleExpanded(row.templateId)} openLabel={`Show Grades of ${row.displayName}`} expanded={open}>{badges(row)}</MarketItem></div></td>
-        <td className="market-number">{range(group.map((grade) => valuesOf(grade, edits).price))}</td>
-        <td className="market-number market-price">{notSold(row) ? <span className="muted">Not Sold</span> : prices.length ? range(prices) : "—"}</td>
-        <td className="market-number market-optional muted">—</td>
-        <td className="market-number">{formatCount(group.reduce((sum, grade) => sum + valuesOf(grade, edits).listings, 0))}</td>
-        <td className="market-sell"><Switch label={`Sell All Grades of ${row.displayName}`} state={on === 0 ? false : on === switchable.length ? true : "mixed"} disabled={!editable || !switchable.length} onToggle={() => edit(switchable, () => ({ enabled: on < switchable.length }))} /></td>
-      </tr>,
+      <div key={row.templateId} style={columns} className={`sp-row sp-ex-bot group${changed ? " changed" : ""}${on ? "" : " is-off"}`} onClick={(event) => { if (!(event.target as Element).closest("button, input")) toggleExpanded(row.templateId); }}>
+        <div className="sp-cell">{selecting && <SelectBox label={`Select All Grades of ${row.displayName}`} checked={chosen > 0 && chosen === usable.length} partial={chosen > 0 && chosen < usable.length} disabled={!usable.length} onChange={(checked) => select(usable, checked)} />}
+          <MarketItem icon={row.icon} templateId={row.templateId} name={row.displayName} title={exchangeDisplayLabel(row.category, true)} meta={<>{count}{changed ? ` · ${changed} changed` : ""}</>}>{badges(row)}</MarketItem></div>
+        <button type="button" className="sp-btn ghost sm sp-ex-grades" aria-expanded={open} aria-label={`Show Grades of ${row.displayName}`} onClick={() => toggleExpanded(row.templateId)}><span>{range(group.map((grade) => valuesOf(grade, edits).price))}</span><ChevronDown size={16} aria-hidden="true" className={open ? "open" : ""} /></button>
+        <span className="muted hide-s">{formatCount(group.reduce((sum, grade) => sum + valuesOf(grade, edits).listings, 0))} listings</span>
+        <span className="hide-s sp-ex-none sp-small">Compared per grade</span>
+        <Switch label={`Sell All Grades of ${row.displayName}`} state={on === 0 ? false : on === switchable.length ? true : "mixed"} disabled={!editable || !switchable.length} onToggle={() => edit(switchable, () => ({ enabled: on < switchable.length }))} />
+        <span className="hide-s" />
+      </div>,
       ...(open ? group.map((grade) => renderRow(grade, true)) : [])
     ];
   }
 
+  const adjustRows = selecting && selectedRows.length ? selectedRows : selectableRows;
+  const hidden = [filters.quality && gradeLabel(Number(filters.quality)), filters.content && (filters.content === "base" ? "Base Game" : contentPacks.find((pack) => pack.id === filters.content)?.label)].filter(Boolean).join(", ");
+
   // Saving replaces every draft, so nothing may change while it runs.
-  return <fieldset className="market-fieldset" disabled={saving}>
+  return <fieldset className="market-fieldset sp-ex" disabled={saving}>
     {!canWrite && <p className="action-help-note">You have read-only access to Bot Items.</p>}
-    {stale && <div className="market-draft-warning" role="alert">
+    {stale && <div className="sp-note bad sp-ex-waiting" role="alert">
       <p>The market plan or saved items changed. Your unsaved changes are still available to review. Discard them and reload the current plan before editing or saving again.</p>
-      {!dirty && <button type="button" onClick={discardChanges}>Reload Current Plan</button>}
+      {!dirty && <button type="button" className="sp-btn sm" onClick={discardChanges}>Reload Current Plan</button>}
     </div>}
     {loadFailed && rows.length > 0 && <p className="action-help-note">The items could not be refreshed. <button type="button" onClick={() => void load()}>Retry</button></p>}
-    {waiting && <div className="market-waiting" role="status">
+    {waiting && <div className="sp-note sp-ex-waiting" role="status"><Clock size={18} aria-hidden="true" />
       <span>{reseed?.enabled ? `Saved changes are waiting for the next reseed. ${timeUntil(reseed.nextRunAt, Date.now())}.` : "Saved changes are waiting. Automatic reseeds are off, so run one to apply them."}</span>
-      {onReseed && <button type="button" onClick={onReseed}>Reseed Now</button>}
+      {onReseed && <button type="button" className="sp-btn sm" onClick={onReseed}><RefreshCw size={16} aria-hidden="true" />Reseed Now</button>}
     </div>}
-    <div className="market-toolbar">
-      <NamedInput type="search" value={filters.q} onChange={(event) => filterBy({ q: event.target.value })} placeholder="Search Bot Items" />
-      <select aria-label="Category" value={filters.category} onChange={(event) => filterBy({ category: event.target.value })}>
-        <option value="">All Categories</option>
-        {categories.map((name) => <option key={name} value={name}>{exchangeDisplayLabel(name, true)}</option>)}
-      </select>
-      <select aria-label="Grade" value={filters.quality} onChange={(event) => filterBy({ quality: event.target.value })}>
-        <option value="">All Grades</option>
-        {qualities.map((level) => <option key={level} value={level}>{gradeLabel(level)}</option>)}
-      </select>
-      {contentPacks.length > 0 && <select aria-label="Content" value={filters.content} onChange={(event) => filterBy({ content: event.target.value })}>
-        <option value="">All Content</option>
-        <option value="base">Base Game</option>
-        {contentPacks.map((pack) => <option key={pack.id} value={pack.id}>{pack.label}</option>)}
-      </select>}
-      {filters.pin && <PinChip pin={filters.pin} onRemove={() => filterBy({ pin: null })} />}
-      {filtered && <button type="button" onClick={clearFilters}>Clear Filters</button>}
-      {canWrite && <button type="button" className="market-toolbar-end" disabled={!editable} onClick={() => setDialog("add")}><Plus size={16} aria-hidden="true" />Add Item</button>}
-    </div>
-    <div className="market-chips">
-      <div role="group" aria-label="Status">{STATUSES.map(({ value, label }) => <button type="button" key={value} className={`market-chip${status === value ? " active" : ""}`} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(0); }}>
-        <span>{label}</span><small>{formatCount(byStatus[value].length)}</small>
-      </button>)}</div>
-      <label className="market-check"><input type="checkbox" checked={grouped} onChange={(event) => { setGrouped(event.target.checked); setPage(0); }} />Group Grades</label>
-      <InfoTooltip id="bot-items-help" label="How Bot Items Work">Switched-on items are listed by future reseeds, and buyback uses their prices. Switching an item off does not remove its current bot listings; they go on the next reseed or when bot listings are cleared. Changes take effect only after you save them. In-game prices follow the reseed settings of the Market Bot.</InfoTooltip>
-    </div>
-    {selectedRows.length > 0 && <div className="market-selection" role="group" aria-label="Selected Items">
-      <strong>{`${formatCount(selectedRows.length)} Selected`}</strong>
-      {selectedRows.length < selectableRows.length && <button type="button" className="market-link" onClick={() => select(selectableRows, true)}>{`Select All ${formatCount(selectableRows.length)} Matching`}</button>}
-      <button type="button" className="market-link" onClick={() => setSelection(new Set())}>Clear Selection</button>
-      <span className="market-selection-actions">
-        <button type="button" onClick={() => edit(selectedRows, () => ({ enabled: true }))}>Turn On</button>
-        <button type="button" onClick={() => edit(selectedRows, () => ({ enabled: false }))}>Turn Off</button>
-        <button type="button" onClick={() => setDialog("prices")}>Adjust Prices</button>
-        <button type="button" onClick={() => edit(selectedRows, planValues)}>Reset to Plan</button>
-      </span>
-    </div>}
-    {groups.length === 0
-      ? <MarketEmpty title="No Bot Items" text={filtered ? "No bot items match these filters." : "The active seed plan has no items. Add one, or choose another plan in the Market Bot settings."} action={filtered ? <button type="button" onClick={clearFilters}>Clear Filters</button> : undefined} />
-      : <>
-        <div className="table-wrap market-table-wrap">
-          <table className="data-table market-table market-bot-items">
-            <thead><tr>
-              <th scope="col" className="market-select"><SelectBox label="Select All on This Page" checked={selectedOnPage > 0 && selectedOnPage === pageRows.length} partial={selectedOnPage > 0 && selectedOnPage < pageRows.length} disabled={!pageRows.length} onChange={(checked) => select(pageRows, checked)} /></th>
-              <SortHeader column="name" label="Item" sort={sort.column} direction={sort.direction} onSort={sortBy} className="market-item-column" />
-              <SortHeader column="price" label="Plan Price" sort={sort.column} direction={sort.direction} onSort={sortBy} className="market-number" />
-              <th scope="col" className="market-number">In-Game Price</th>
-              <th scope="col" className="market-number market-optional">Best Player Price</th>
-              <SortHeader column="listings" label="Listings" sort={sort.column} direction={sort.direction} onSort={sortBy} className="market-number" />
-              <SortHeader column="enabled" label="Sell" sort={sort.column} direction={sort.direction} onSort={sortBy} className="market-sell" />
-            </tr></thead>
-            <tbody>{pageGroups.map(renderGroup)}</tbody>
-          </table>
-        </div>
-        <MarketPager page={safePage} pageSize={pageSize} total={groups.length} unit={grouped ? ["item", "items"] : ["row", "rows"]} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} />
-      </>}
-    {dirty > 0 && <div className="bot-items-unsaved-bar" role="status" aria-live="polite">
+    <section className="sp-card flush">
+      <div className="sp-ex-tools"><Segments items={STATUSES.filter((entry) => entry.id !== "vendor" || status === "vendor" || byStatus.vendor.length)} value={status} onChange={(next) => { setStatus(next); setPage(0); }} label="Status" />
+        {filters.pin && <PinChip pin={filters.pin} onRemove={() => filterBy({ pin: null })} />}
+        {hidden && <PinChip pin={{ id: "hidden", label: hidden }} onRemove={() => filterBy({ quality: "", content: "" })} />}
+        <div className="sp-flex sp-push"><select aria-label="Category" value={filters.category} onChange={(event) => filterBy({ category: event.target.value })}>
+          <option value="">All Categories</option>
+          {categories.map((name) => <option key={name} value={name}>{exchangeDisplayLabel(name, true)}</option>)}
+        </select><SearchExpand value={filters.q} onChange={(q) => filterBy({ q })} label="Search Bot Items" />{menuButton}</div></div>
+      {canWrite && <div className="sp-ex-sub">{selecting ? <div className="sp-flex" role="group" aria-label="Selected Items"><strong>{`${formatCount(selectedRows.length)} Selected`}</strong>
+          <button type="button" className="sp-btn sm" disabled={selectedRows.length === selectableRows.length} onClick={() => select(selectableRows, true)}>{`Select All ${formatCount(selectableRows.length)} Matching`}</button>
+          <button type="button" className="sp-btn sm" disabled={!selectedRows.length} onClick={() => edit(selectedRows, () => ({ enabled: true }))}>Turn On</button>
+          <button type="button" className="sp-btn sm" disabled={!selectedRows.length} onClick={() => edit(selectedRows, () => ({ enabled: false }))}>Turn Off</button>
+          <button type="button" className="sp-btn sm" disabled={!selectedRows.length} onClick={() => setDialog("prices")}>Adjust Prices</button>
+          <button type="button" className="sp-btn sm" disabled={!selectedRows.length} onClick={() => edit(selectedRows, planValues)}>Reset to Plan</button>
+          <button type="button" className="sp-btn ghost sm" onClick={stopSelecting}>Done</button></div>
+        : <><button type="button" className="sp-btn sm" disabled={!editable || !selectableRows.length} title="Changes every item that matches the filters above" onClick={() => setDialog("prices")}><SlidersHorizontal size={16} aria-hidden="true" />Adjust Prices</button>
+          <button type="button" className="sp-btn sm" disabled={!editable} onClick={() => setDialog("add")}><Plus size={16} aria-hidden="true" />Add Item</button></>}</div>}
+      {groups.length === 0
+        ? <MarketEmpty title="No Items Here" text={filtered ? status === "custom" ? "All prices follow the seed plan." : "Change the filter or search for something else." : "The active seed plan has no items. Add one, or choose another plan in Bot Settings."} action={filtered ? <button type="button" className="sp-btn sm" onClick={clearFilters}>Clear Filters</button> : undefined} />
+        : <div className={floating ? "sp-rows" : "sp-rows sp-ex-bot-rows"}><div className="sp-rows-head" style={columns}><SortHeader column="name" label="Item" sort={sort.column} direction={sort.direction} onSort={sortBy} /><SortHeader column="price" label="Price in Solari" sort={sort.column} direction={sort.direction} onSort={sortBy} /><SortHeader column="listings" label="Listings" sort={sort.column} direction={sort.direction} onSort={sortBy} /><span>Player vs. Bot</span><span title={HELP}><SortHeader column="enabled" label="Sell" sort={sort.column} direction={sort.direction} onSort={sortBy} /></span><span /></div>
+          {pageGroups.map(renderGroup)}
+          <MarketPager page={safePage} pageSize={pageSize} total={groups.length} unit={grouped ? ["item", "items"] : ["row", "rows"]} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(0); }} /></div>}
+    </section>
+    {dirty > 0 && active && <FloatingBar className="market-board sp-ex"><div className="bot-items-unsaved-bar" role="status" aria-live="polite">
       <div className="bot-items-unsaved-copy">
         <strong>{`${formatCount(dirty)} Unsaved Change${dirty === 1 ? "" : "s"}`}</strong>
         <span>Saved changes reach the market with the next reseed.</span>
       </div>
       <div className="database-pagination-controls">
-        <button type="button" onClick={discardChanges} disabled={saving}>{stale ? "Discard Changes and Reload" : "Discard Changes"}</button>
-        <button type="button" onClick={() => setDialog("review")} disabled={saving}>Review Changes</button>
-        <button type="button" className="primary" onClick={() => void save()} disabled={saveDisabled}>{saving ? "Saving…" : "Save Changes"}</button>
+        <button type="button" className="sp-btn ghost" onClick={discardChanges} disabled={saving}>{stale ? "Discard Changes and Reload" : "Discard Changes"}</button>
+        <button type="button" className="sp-btn" onClick={() => setDialog("review")} disabled={saving}>Review Changes</button>
+        <button type="button" className="sp-btn primary" onClick={() => void save()} disabled={saveDisabled}>{saving ? "Saving…" : "Save Changes"}</button>
       </div>
-    </div>}
+    </div></FloatingBar>}
     {dialog === "add" && <ItemPickerDialog onClose={() => setDialog("")} onPick={pick} taken={new Set(allRows.map((row) => row.templateId))} />}
-    {dialog === "prices" && <AdjustPricesDialog rows={selectedRows} edits={edits} onClose={() => setDialog("")} onApply={(priceOf) => { edit(selectedRows, (row) => ({ price: priceOf(row) })); setDialog(""); }} />}
+    {dialog === "prices" && <AdjustPricesDialog rows={adjustRows} edits={edits} onClose={() => setDialog("")} onApply={(priceOf) => { edit(adjustRows, (row) => ({ price: priceOf(row) })); setDialog(""); }} />}
     {dialog === "review" && <ReviewChangesDialog rows={allRows.filter((row) => isEdited(row, edits))} edits={edits} saving={saving} saveDisabled={saveDisabled} onClose={() => setDialog("")} onSave={() => void save()}
       onUndo={(row) => { const next = dropEdits(edits, row); setEdits(next); if (!editCount(next)) setDialog(""); }} />}
   </fieldset>;

@@ -1,0 +1,147 @@
+/* Ported from the design: roster, give dialog, bulk bar and dossier. */
+.sp-pl .sp-truncate { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sp-pl .sp-pl-faint { color: var(--text-faint); } .sp-pl .sp-pl-only-m.sp-pl-only-m { display: none; }
+.sp-pl-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px 5px; } .sp-pl-tools select { width: auto; max-width: 220px; min-height: 40px; }
+.sp-pl-group { display: flex; gap: 8px; padding: 16px 18px 6px; border-bottom: 1px solid var(--sp-rule); } .sp-pl-group strong { color: var(--title); } .sp-pl p.sp-pl-note { margin: 8px 18px; } .sp-pl p.sp-pl-loading { margin: 0; padding: 24px 18px; } .sp-pl-empty { display: grid; justify-items: center; gap: 12px; padding: 24px 18px 32px; }
+button.sp-pl-sort { display: inline-flex; align-items: center; justify-self: start; gap: 4px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; } button.sp-pl-sort.right { justify-self: end; } button.sp-pl-sort:hover { color: var(--title); }
+button.sp-pl-tick { position: relative; display: grid; place-items: center; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--sp-field); color: transparent; transition: background .2s, border-color .2s; } button.sp-pl-tick::after { content: ""; position: absolute; inset: -9px; }
+button.sp-pl-tick:hover { border-color: var(--sp-pick-line); } button.sp-pl-tick[aria-pressed=true] { border-color: var(--sp-pick-line); background: var(--sp-pick-line); color: var(--text-strong); } .sp-pl-tick svg { stroke-dasharray: 30; stroke-dashoffset: 30; transition: stroke-dashoffset .3s var(--sp-out); } .sp-pl-tick[aria-pressed=true] svg { stroke-dashoffset: 0; }
+.sp-row.sp-pl-row.is-picked { background: var(--sp-pick); } .sp-pl-acts { display: flex; justify-content: flex-end; gap: 4px; } .sp-pl-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--sp-rule); } .sp-pl-foot select { width: auto; }
+
+/* Bulk bar */
+.sp-pl-bulk { position: fixed; z-index: 40; left: 50%; bottom: 24px; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 18px; border: 1px solid var(--sp-pick-line); border-radius: 18px; background: var(--sp-z4); box-shadow: var(--sp-sh2); transform: translate(-50%, 160%); opacity: 0; transition: transform .45s var(--sp-spring), opacity .2s; white-space: nowrap; } .sp-pl-bulk.show { transform: translate(-50%, 0); opacity: 1; } .sp-pl-bulk > strong { margin-inline-end: 6px; color: var(--text-strong); }
+
+/* Give */
+.sp-pl-step { display: flex; align-items: center; flex: 1; min-width: 0; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--sp-field); } .sp-pl-step:focus-within { border-color: var(--accent); } .sp-pl .sp-pl-step input[type=number]:not(.x) { flex: 1; width: 0; min-width: 0; border: 0; background: none; text-align: center; outline: 0; appearance: textfield; } .sp-pl-step input::-webkit-inner-spin-button { display: none; }
+button.sp-pl-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--sp-pick-line); border-radius: 10px; background: var(--sp-pick); color: var(--text-strong); font-size: var(--sp-fs-s); font-weight: 600; } .sp-pl-chip svg { opacity: .7; } .sp-pl-to { max-height: 120px; overflow: auto; } .sp-pl-add { gap: 10px; } .sp-pl-add .sp-targets { max-height: 210px; } .sp-dialog.sp-pl .sp-item-tiles { max-height: 232px; } .sp-dialog.sp-pl .sp-seg { justify-self: start; max-width: 100%; }
+
+/* Dossier */
+.sp-pl-open { display: grid; gap: 20px; align-items: center; grid-template-columns: auto minmax(0, 1fr); } .sp-pl-open .sp-cell strong { font-size: var(--sp-fs-xl); overflow-wrap: anywhere; } .sp-pl-state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; justify-self: start; }
+.sp-pl-body { gap: 26px; } .sp-pl-overview { gap: 26px; } .sp-player-expanded .playerAdmin_container { gap: 16px; container: player-dossier / inline-size; } .sp-pl p { margin: 0; }
+
+.sp-pl-vital { display: grid; gap: 6px; } .sp-pl-vital small { font-size: var(--sp-fs-xs); } .sp-pl-line { display: grid; grid-template-columns: 78px minmax(40px, 1fr) 62px; gap: 12px; align-items: center; font-size: var(--sp-fs-s); } .sp-pl-line .right { text-align: end; } .sp-pl-standings { gap: 10px; } .sp-pl-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .sp-pl-tight { gap: 10px; } .sp-pl-tight .sp-seg { justify-self: start; }
+button.sp-pl-copy { display: inline-flex; align-items: center; gap: 8px; min-height: 0; padding: 0; border: 0; background: none; color: var(--text-strong); font: inherit; overflow-wrap: anywhere; } .sp-pl-copy svg { flex: none; color: var(--muted); }
+.sp-pl-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; } button.sp-pl-item { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; min-height: 124px; padding: 14px 8px 12px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, transparent); font-weight: 400; } button.sp-pl-item:hover, button.sp-pl-item[aria-expanded=true] { border-color: var(--accent); background: var(--sp-tint); }
+.sp-pl-item img { width: 56px; height: 56px; object-fit: contain; } .sp-pl-item strong { color: var(--text-strong); font-size: var(--sp-fs-xs); font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: anywhere; } .sp-pl-item small { font-size: var(--sp-fs-xs); } .sp-pl-item-n { position: absolute; top: 7px; inset-inline-end: 9px; color: var(--title); font-size: var(--sp-fs-xs); font-weight: 650; } .sp-pl-item .sp-meter { width: 80%; height: 4px; }
+.sp-pl-tracks { display: grid; gap: 4px 36px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } .sp-pl-track { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 0; } .sp-pl-track > img { width: 56px; height: 56px; object-fit: contain; } .sp-pl-track > div:nth-child(2) { display: grid; gap: 5px; } .sp-pl-track strong { color: var(--text-strong); } .sp-pl-track-xp, .sp-pl-track > .inline-action-result-wrap { grid-column: 2 / -1; } .sp-pl-track-xp input { width: 120px; }
+.sp-pl-asset > span:empty { display: none; } .sp-pl-asset { display: grid; gap: 14px; align-items: center; padding: 6px 0; grid-template-columns: 64px minmax(0, 20rem) minmax(0, 24rem) auto; justify-content: start; } .sp-pl-asset > img { width: 64px; height: 48px; object-fit: contain; } .sp-pl-asset-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--sp-tint); color: var(--accent-strong); } .sp-pl-asset strong { display: block; color: var(--text-strong); overflow-wrap: anywhere; } .sp-pl-asset small { color: var(--text-faint); }
+.sp-pl-threshold input { width: 56px; min-height: 34px; text-align: center; } .sp-pl-recover { flex: 0 1 auto; } .sp-pl-recover select { max-width: 260px; } .sp-pl .inline-action-result-wrap { display: block; margin-top: 4px; } .sp-pl .inline-action-result-wrap:empty { display: none; }
+
+/* The older tools inside the folded rows */
+.sp-player-expanded .playerAdmin_content { display: grid; gap: 14px; } .sp-player-expanded .playerAdmin_box { padding: 0; border: 0; background: none; box-shadow: none; }
+.sp-player-expanded .playerAdmin_toggle { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; } .sp-player-expanded button.playerAdmin_toggleHeader { width: 100%; min-height: 0; padding: 12px 0; border: 0; border-radius: 0; background: none; color: var(--muted-warm); font-size: var(--sp-fs-s); font-weight: 600; justify-content: flex-start; } .sp-player-expanded .playerAdmin_toggleBody { padding: 4px 0 16px; }
+.sp-player-expanded .playerAdmin_section { padding: 0; border: 0; background: none; } .sp-pl-tight .playerAdmin_actionRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0; border: 0; background: none; } .sp-pl-tight .playerAdmin_actionRow > :is(span:first-child, .inline-action-result-wrap) { grid-column: 1 / -1; color: var(--muted-warm); font-size: var(--sp-fs-s); font-weight: 600; } .sp-pl-tight .playerAdmin_actionRow input { width: 100%; }
+
+.sp-player-expanded .playerAdmin_toggleHeader > svg { display: none; } .sp-player-expanded .playerAdmin_toggleHeader::before { content: "▶"; margin-inline-end: 6px; font-size: var(--sp-fs-xs); } .sp-player-expanded .playerAdmin_toggle.open > .playerAdmin_toggleHeader::before { content: "▼"; } .sp-pl-rep { flex-wrap: nowrap; }
+
+/* Records */
+.sp-pl-board, .sp-pl-kills { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .sp-pl-board li { display: grid; grid-template-columns: 22px auto minmax(0, 1fr); gap: 12px; align-items: center; } .sp-pl-board strong { color: var(--text-strong); } .sp-pl-board .sp-meter { margin-top: 6px; } .sp-pl-rank { color: var(--title); font-weight: 700; } .sp-pl-rank svg { color: var(--muted); }
+.sp-pl-kills li { padding-bottom: 14px; border-bottom: 1px solid var(--sp-rule); overflow-wrap: anywhere; } .sp-pl-kills li:last-child { padding: 0; border: 0; } .sp-pl-kills strong { color: var(--text-strong); } select.sp-pl-limit.sp-pl-limit { width: auto; min-height: 32px; padding-block: 4px; font-size: var(--sp-fs-s); } .sp-pl-history { align-items: flex-start; } .sp-pl-about { flex: 1 1 280px; color: var(--text-faint); font-size: var(--sp-fs-s); } .sp-pl-about summary { cursor: pointer; } .sp-pl-about p { margin-top: 6px; }
+button.sp-pl-link { display: inline; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; } button.sp-pl-link:hover { color: var(--title); text-decoration: underline; text-underline-offset: 3px; }
+.sp-pl-left { padding: 6px 18px 20px; border-bottom: 1px solid var(--sp-rule); } button.sp-pl-orphans { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 0; padding: 0; border: 0; background: none; color: var(--title); font-weight: 600; } .sp-pl-orphans[aria-expanded=true] { margin-bottom: 14px; }
+.sp-player-expanded .combat-title { display: none; } .sp-player-expanded .combat-heading { justify-content: flex-end; } .sp-player-expanded .combat-surface { border-color: var(--sp-line); border-radius: 16px; background: var(--sp-well); }
+
+@media (max-width: 960px) {
+  .sp-pl .sp-pl-row > .hide-s { display: none; } .sp-pl-asset > span:empty { display: none; }
+  .sp-pl .sp-pl-only-m.sp-pl-only-m { display: inline; } .sp-row.sp-pl-row { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; padding-inline: 14px; } .sp-pl-tools { padding-inline: 14px; } .sp-pl-tools .sp-push { margin-inline-start: 0; }
+  .sp-pl-bulk { bottom: var(--sp-float-bottom); padding: 8px 8px 8px 14px; } .sp-pl-open { grid-template-columns: minmax(0, 1fr); gap: 12px; } .sp-pl-state { justify-self: start; }
+  .sp-pl-asset { grid-template-columns: 52px minmax(0, 1fr) auto; } .sp-pl-asset > img { width: 52px; } .sp-pl-asset .sp-pl-line { grid-column: 1 / -1; grid-row: 2; } .sp-pl-items { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+}
+
+/* Without the column heads the order is chosen in a menu. */
+.sp-pl .sp-pl-sortmenu { display: none; }
+@media (max-width: 960px) { .sp-pl .sp-pl-sortmenu { display: inline-flex; } }
+@media (min-width: 761px) and (max-width: 960px) { .sp-pl .sp-rows-head { display: none; } }
+
+.sp-pl-row .sp-cell .sp-truncate { white-space: normal; overflow-wrap: anywhere; }
+
+/* Keep roster actions visible without taking space from player names. */
+.sp-pl-roster { container: roster / inline-size; }
+.sp-pl .sp-pl-row { cursor: pointer; }
+.sp-pl .sp-pl-row:hover { background-color: var(--sp-tint); }
+.sp-pl .sp-pl-row :is(.sp-num, .sp-small) { overflow-wrap: anywhere; white-space: normal; }
+.sp-pl button.sp-pl-name {
+  display: block;
+  min-inline-size: 0;
+  min-block-size: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 650;
+  text-align: start;
+  color: var(--text-strong);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sp-pl button.sp-pl-name:hover { color: var(--accent-strong); text-decoration: underline; }
+.sp-pl .sp-pl-acts, .sp-pl-asset-actions { flex-wrap: wrap; gap: .35rem; }
+.sp-pl .sp-pl-acts > button { padding-inline: .55rem; }
+.sp-pl-asset-actions { grid-column: 2 / -1; }
+.sp-player-expanded .players-detail-anchor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  scroll-margin-block-start: 5rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--sp-rule);
+}
+.sp-player-expanded .players-detail-anchor .sp-pl-open { flex: 1 1 30rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.sp-pl-back:dir(rtl) svg { transform: rotate(180deg); }
+.sp-player-expanded { min-inline-size: 0; }
+/* Closed disclosures must not contribute a stale desktop table width on mobile. */
+.sp-pl-overview .summary-dungeons-table { table-layout: fixed; }
+.sp-pl-overview .summary-dungeons-table :is(th, td)[data-column] {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sp-pl-overview .summary-dungeons-table:not([data-layout="table"]) td:is([data-column="dungeon"], [data-column="party"]) {
+  grid-column: 1 / -1;
+}
+.sp-pl-bulk { max-inline-size: calc(100vw - 1.5rem); inline-size: max-content; flex-wrap: wrap; justify-content: center; white-space: normal; }
+.sp-pl-tools > .sp-flex { min-width: 0; max-width: 100%; gap: 6px; }
+.sp-pl-tools .sp-search.open { max-width: 100%; border-color: var(--border-strong); }
+.sp-pl-tools .sp-search > input[type=search] { font-size: var(--sp-fs-m); padding-inline-end: 8px; text-overflow: ellipsis; }
+.sp-pl-tools .sp-search:focus-within { border-color: var(--accent); }
+@container roster (max-width: 62rem) {
+  .sp-pl .sp-pl-sortmenu { display: inline-flex; }
+  .sp-pl-roster .sp-rows-head, .sp-pl-roster .sp-pl-row > .hide-s { display: none; }
+  .sp-pl-roster .sp-pl-row .sp-pl-only-m { display: inline; }
+  .sp-pl-roster .sp-pl-row { grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: .75rem; }
+}
+@container roster (max-width: 38rem) {
+  .sp-pl-roster .sp-pl-row { grid-template-columns: 1.75rem minmax(0, 1fr); }
+  .sp-pl-roster .sp-pl-acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-pl .sp-pl-acts > button { padding-inline: .25rem; min-block-size: var(--ui-target, 44px); gap: .25rem; }
+  .sp-pl-roster .sp-pl-tools > .sp-flex { inline-size: 100%; margin-inline-start: 0; }
+  .sp-pl .sp-pl-tools :is(select, .sp-btn) { flex: 1 1 8rem; min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; }
+  .sp-pl-tools .sp-search.open { flex: 1 1 100%; height: 44px; }
+  .sp-pl .sp-pl-tools { padding-inline: 8px; }
+  .sp-pl .sp-pl-tools .sp-seg > button { padding-inline: 6px; }
+}
+@container roster (max-width: 24rem) {
+  .sp-pl .sp-pl-acts > button > svg { display: none; }
+}
+@media (max-width: 640px) {
+  .sp-pl-bulk > button { min-block-size: var(--ui-target, 44px); }
+  .sp-player-expanded .players-detail-anchor .sp-pl-back, .sp-pl-asset-actions > button { flex: 1 1 100%; }
+  .sp-pl .sp-pl-asset { grid-template-columns: 3rem minmax(0, 1fr); }
+  .sp-pl .sp-pl-asset-actions, .sp-pl .sp-pl-asset > .sp-btn { grid-column: 1 / -1; }
+}
+.sp-pl-track { container: track-action / inline-size; }
+.sp-pl-track strong, .sp-pl-track small { overflow-wrap: anywhere; }
+@container track-action (max-width: 22rem) {
+  .sp-pl-track > .sp-btn { grid-column: 2 / -1; justify-self: start; }
+  .sp-pl-track > div:nth-child(2) { grid-column: 2 / -1; }
+}
+/* Give, Message, Kick and Ban of a row. Kick needs an online player, so Ban keeps its place at the end. */
+.sp-pl .sp-pl-acts { flex-wrap: nowrap; justify-content: flex-end; } .sp-pl .sp-pl-acts .sp-row-actions { flex: none; flex-wrap: nowrap; gap: .35rem; } .sp-pl .sp-pl-acts .sp-btn { padding-inline: .55rem; }
+@container roster (max-width: 50rem) { .sp-pl-roster .sp-pl-row { grid-template-columns: 1.75rem minmax(0, 1fr); } .sp-pl-roster .sp-pl-acts { grid-column: 2 / -1; justify-content: flex-start; } }
+@container roster (max-width: 38rem) { .sp-pl-roster .sp-pl-acts { grid-column: 1 / -1; display: flex; } .sp-pl-roster .sp-pl-acts > .sp-btn, .sp-pl-roster .sp-pl-acts .sp-row-actions, .sp-pl-roster .sp-pl-acts .sp-row-actions > .sp-btn { flex: 1 1 0; min-width: 0; min-block-size: 44px; } .sp-pl .sp-pl-acts .sp-row-actions { flex-grow: 2; } .sp-pl .sp-pl-acts .sp-btn { padding-inline: .2rem; gap: .25rem; font-size: var(--sp-fs-xs); } }
+@container roster (max-width: 24rem) { .sp-pl-roster .sp-pl-acts .sp-btn > svg { display: none; } }
+/* Wide enough for two complete lists: who plays now beside everybody else. */
+@container roster (min-width: 136rem) {
+  .sp-pl-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(60rem, 1fr)); align-items: start; } .sp-pl-groups > div + div { border-inline-start: 1px solid var(--sp-line); }
+  .sp-pl-roster .sp-rows-head { display: none; } .sp-pl-roster .sp-pl-row { --sp-cols: 1.75rem minmax(12rem, 1.4fr) 3rem minmax(8rem, 1fr) 6.5rem 6rem 24rem; }
+}
+@container roster (max-width: 29rem) { .sp-pl-roster .sp-pl-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr)); gap: 4px; } .sp-pl .sp-pl-roster .sp-pl-acts .sp-btn { padding-inline: 4px; font-size: var(--sp-fs-xs); } .sp-pl-roster .sp-pl-acts .sp-row-actions { display: contents; } .sp-pl-roster .sp-pl-acts .sp-btn, .sp-pl-roster .sp-pl-acts .sp-row-actions > .sp-btn { min-block-size: 40px; font-size: var(--sp-fs-s); background: var(--sp-well); } }

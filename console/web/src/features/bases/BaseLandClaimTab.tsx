@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowUp, DatabaseBackup, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowUp, DatabaseBackup, Minus, Plus, RefreshCw } from "lucide-react";
+import { Facts } from "../../spatial";
 import { basesApi, type BaseLandClaim } from "../../api/bases";
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
     details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[];
   }) => Promise<boolean>;
   onError: (message: string) => void;
+  // The Bases page: the grid beside its few controls.
+  page?: boolean;
 };
 
 type Coordinate = { x: number; y: number };
@@ -54,7 +57,7 @@ function rotateToWorld({ x, y }: Coordinate, yaw: number): Coordinate {
   };
 }
 
-export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: Props) {
+export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError, page = false }: Props) {
   const [claim, setClaim] = useState<BaseLandClaim | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [verticalLevel, setVerticalLevel] = useState(0);
@@ -180,7 +183,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
     }
   }
 
-  if (loading && !claim) return <div className="bases-tab-body land-claim-editor"><p className="muted loading-dots">Loading land claim</p></div>;
+  if (loading && !claim) return <div className="bases-tab-body land-claim-editor"><p className="muted loading-dots">Loading Land Claim</p></div>;
   if (!claim) return <div className="bases-tab-body land-claim-editor"><p role="alert" className="error-text">{status || "Land Claim Editor is unavailable."}</p><button className="secondary-action" onClick={() => void load()}><RefreshCw size={15} />Retry</button></div>;
 
   const maxVertical = Math.max(claim.verticalLevel, claim.maxVerticalLevel);
@@ -188,27 +191,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
   const horizontalSegments = claim.maxSegments ? `${claim.segmentCount} / ${claim.maxSegments}` : claim.segmentCount;
   const aboveMapLimit = claim.verticalLevel > claim.maxVerticalLevel
     || (claim.maxSegments != null && claim.segmentCount > claim.maxSegments);
-  return (
-    <div className="bases-tab-body land-claim-editor" aria-busy={loading}>
-      <div className="land-claim-summary">
-        <div><span>Totem ID</span><strong>{claim.totemId}</strong></div>
-        <div><span>Original Yaw</span><strong>{formatYaw(claim.yaw)}</strong></div>
-        <div><span>Horizontal Segments</span><strong>{horizontalSegments}</strong></div>
-        <div><span>Vertical Level</span><strong>{claim.verticalLevel} / {claim.maxVerticalLevel}</strong></div>
-      </div>
-
-      {claim.duplicateCoordinates > 0 && <p className="land-claim-warning" role="alert"><AlertTriangle size={17} />This claim contains {claim.duplicateCoordinates} duplicated coordinate{claim.duplicateCoordinates === 1 ? "" : "s"}. Repair the duplicate rows before editing.</p>}
-      {aboveMapLimit && <p className="land-claim-warning" role="note"><AlertTriangle size={17} />This claim already exceeds a limit for this map.</p>}
-
-      <div className="land-claim-workspace">
-        <section className="land-claim-grid-card" aria-label="Horizontal land claim grid">
-          <div className="land-claim-section-heading"><div><h3>Horizontal Claim</h3><p>{horizontalExpansionUnavailable ? "Horizontal expansion is unavailable on this map." : "Click a dotted cell to add it. New cells must remain connected edge-to-edge."}</p></div><button className="secondary-action" onClick={() => void load()} disabled={saving || loading} aria-label={loading ? "Reloading land claim" : "Reload"}><RefreshCw size={15} className={loading ? "land-claim-reload-icon" : undefined} />Reload</button></div>
-          <div className="land-claim-grid-wrap">
-            <div className="land-claim-north-indicator" role="img" aria-label="World North, fixed at the top">
-              <span className="land-claim-north-arrow" aria-hidden="true"><ArrowUp size={22} strokeWidth={2.5} /></span>
-              <span>North</span>
-            </div>
-            <svg className="land-claim-grid" viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`} role="img" aria-label={`Land claim grid with ${claim.segmentCount} existing and ${selected.size} selected segments`}>
+  const grid = <svg className="land-claim-grid" viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`} role="img" aria-label={`Land claim grid with ${claim.segmentCount} existing and ${selected.size} selected segments`}>
               <g className="land-claim-world-grid" transform={`rotate(${claim.yaw} 0 0)`} data-testid="land-claim-world-grid">
                 {plotted.map(({ x, y }) => {
                   const key = keyOf(x, y);
@@ -234,7 +217,65 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
                   </g>;
                 })}
               </g>
-            </svg>
+            </svg>;
+  const notice = status && <p
+        className={`inline-task-result${statusKind ? ` result-${statusKind}` : ""}`}
+        role={statusKind === "fail" ? "alert" : "status"}
+        onAnimationEnd={() => {
+          if (statusKind !== "ok") return;
+          setStatus("");
+          setStatusKind("");
+        }}
+      ><strong>{status}</strong></p>;
+  const warnings = <>
+    {claim.duplicateCoordinates > 0 && <p className="land-claim-warning" role="alert"><AlertTriangle size={17} />This claim contains {claim.duplicateCoordinates} duplicated coordinate{claim.duplicateCoordinates === 1 ? "" : "s"}. Repair the duplicate rows before editing.</p>}
+    {aboveMapLimit && <p className="land-claim-warning" role="note"><AlertTriangle size={17} />This claim already exceeds a limit for this map.</p>}
+  </>;
+
+  if (page) return <div className="sp-bases-land" aria-busy={loading}>
+    {warnings}
+    <div className="sp-cols sp-bases-claim">
+      <div><p className="muted sp-small">North</p>{grid}</div>
+      <section className="sp-stack">
+        <p className="muted">{horizontalExpansionUnavailable ? "Horizontal expansion is unavailable on this map." : "Click a free segment next to the base to add it."} New land arrives with the next restart of {claim.map || "its map"}.</p>
+        <Facts items={[["Claimed Segments", horizontalSegments], ["New Segments", selected.size]]} />
+        <div className="sp-flex between"><span>Vertical Level</span><div className="sp-flex">
+          <button type="button" className="sp-btn square sm" aria-label="Lower Level" disabled={verticalLevel <= claim.verticalLevel || saving || loading} onClick={() => setVerticalLevel(verticalLevel - 1)}><Minus size={16} aria-hidden="true" /></button>
+          <strong className="sp-num sp-bases-level" aria-live="polite">{verticalLevel}</strong>
+          <button type="button" className="sp-btn square sm" aria-label="Raise Level" disabled={verticalLevel >= maxVertical || saving || loading} onClick={() => setVerticalLevel(verticalLevel + 1)}><Plus size={16} aria-hidden="true" /></button></div></div>
+        <div className="sp-flex"><button type="button" className="sp-btn primary" disabled={!canSave} onClick={() => void save()}>{saving ? "Applying…" : "Apply Land Claim"}</button>
+          <button type="button" className="sp-btn ghost" disabled={!selected.size || saving || loading} onClick={() => setSelected(new Set())}>Clear Selection</button></div>
+        {notice}
+        <details className="sp-more"><summary>Good to Know</summary><div className="sp-stack-s sp-small muted">
+          <Facts items={[["Totem ID", claim.totemId], ["Original Yaw", formatYaw(claim.yaw)], ["Maximum Vertical Level", claim.maxVerticalLevel]]} />
+          <p>A full database backup is created before every save. Vertical expansion grows equally upward and downward.</p>
+          <p>This advanced editor bypasses normal in-game staking validation. Claiming a protected area does not guarantee that the game will permit building there, particularly around enemy camps and other restricted locations.</p>
+          <button type="button" className="sp-btn sm" onClick={() => void load()} disabled={saving || loading}><RefreshCw size={15} aria-hidden="true" />Reload</button>
+        </div></details>
+      </section>
+    </div>
+  </div>;
+
+  return (
+    <div className="bases-tab-body land-claim-editor" aria-busy={loading}>
+      <div className="land-claim-summary">
+        <div><span>Totem ID</span><strong>{claim.totemId}</strong></div>
+        <div><span>Original Yaw</span><strong>{formatYaw(claim.yaw)}</strong></div>
+        <div><span>Horizontal Segments</span><strong>{horizontalSegments}</strong></div>
+        <div><span>Vertical Level</span><strong>{claim.verticalLevel} / {claim.maxVerticalLevel}</strong></div>
+      </div>
+
+      {warnings}
+
+      <div className="land-claim-workspace">
+        <section className="land-claim-grid-card" aria-label="Horizontal land claim grid">
+          <div className="land-claim-section-heading"><div><h3>Horizontal Claim</h3><p>{horizontalExpansionUnavailable ? "Horizontal expansion is unavailable on this map." : "Click a dotted cell to add it. New cells must remain connected edge-to-edge."}</p></div><button className="secondary-action" onClick={() => void load()} disabled={saving || loading} aria-label={loading ? "Reloading land claim" : "Reload"}><RefreshCw size={15} className={loading ? "land-claim-reload-icon" : undefined} />Reload</button></div>
+          <div className="land-claim-grid-wrap">
+            <div className="land-claim-north-indicator" role="img" aria-label="World North, fixed at the top">
+              <span className="land-claim-north-arrow" aria-hidden="true"><ArrowUp size={22} strokeWidth={2.5} /></span>
+              <span>North</span>
+            </div>
+            {grid}
           </div>
           <div className="land-claim-legend"><span><i className="origin" />Sub-Fief</span><span><i className="existing" />Existing</span><span><i className="selected" />New</span><span><i className="available" />Available</span></div>
           <p className="land-claim-axis-note">World-oriented view: North stays at the top. The claim grid is rotated using the Sub-Fief&apos;s original yaw, while saved coordinates remain unchanged.</p>
@@ -256,15 +297,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
       </div>
 
       <p className="land-claim-disclaimer" role="note"><AlertTriangle size={16} />This advanced editor bypasses normal in-game staking validation. Claiming a protected area does not guarantee that the game will permit building there, particularly around enemy camps and other restricted locations.</p>
-      {status && <p
-        className={`inline-task-result${statusKind ? ` result-${statusKind}` : ""}`}
-        role={statusKind === "fail" ? "alert" : "status"}
-        onAnimationEnd={() => {
-          if (statusKind !== "ok") return;
-          setStatus("");
-          setStatusKind("");
-        }}
-      ><strong>{status}</strong></p>}
+      {notice}
     </div>
   );
 }

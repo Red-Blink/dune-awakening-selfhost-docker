@@ -174,7 +174,7 @@ function SnapshotDetails({ data, select }: { data: Snapshot; select: (id: string
   return <>
     <div className="arrival-heading">
       <h4 data-no-translate>{arrival.name}</h4>
-      <span className="muted"><span>Recorded Transfers</span> · {data.count}</span>
+      <span className="muted"><span>Recorded Transfers</span> · {numbers.format(data.count)}</span>
     </div>
     <dl className="arrival-times">
       <div><dt>Detected</dt><dd><time dateTime={detected_at}>{clock.format(new Date(detected_at))}</time></dd></div>
@@ -237,7 +237,7 @@ export function ArrivalInspection({ arrivalId, onClose }: { arrivalId: string; o
     </div>
     <div className="arrival-body" key={id}>
       {error && <div role="alert" className="result-panel result-fail">{error} <button type="button" onClick={() => select(id)}>Retry</button></div>}
-      {!data && !error && <p role="status">Loading arrival snapshot…</p>}
+      {!data && !error && <p role="status" className="loading-dots">Loading Arrival Snapshot</p>}
       {data && <SnapshotDetails data={data} select={select} />}
     </div>
   </dialog>;

@@ -1,5 +1,6 @@
 import { Component, Suspense, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Skeleton, type SkeletonKind } from "../../spatial/controls";
 
 const CHUNK_RELOAD_KEY = "dune-console:lazy-chunk-reload-at";
 const CHUNK_RELOAD_COOLDOWN_MS = 60_000;
@@ -15,6 +16,8 @@ type LazyTabBoundaryProps = {
   reload?: () => void;
   storage?: ReloadStorage | null;
   now?: () => number;
+  // Pages show a skeleton of their layout while loading; dialogs keep the small spinner.
+  skeleton?: readonly SkeletonKind[];
 };
 type LazyTabErrorBoundaryState = { failed: boolean; chunkFailure: boolean };
 
@@ -91,9 +94,9 @@ class LazyTabErrorBoundary extends Component<LazyTabBoundaryProps, LazyTabErrorB
   }
 }
 
-export function LazyTabBoundary({ children, label = "Loading Section", onDismiss, reload, storage, now }: LazyTabBoundaryProps) {
+export function LazyTabBoundary({ children, label = "Loading Section", onDismiss, reload, storage, now, skeleton }: LazyTabBoundaryProps) {
   return <LazyTabErrorBoundary label={label} onDismiss={onDismiss} reload={reload} storage={storage} now={now}>
-    <Suspense fallback={<section className="panel loading-panel tab-loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">{label}</strong></section>}>
+    <Suspense fallback={skeleton ? <Skeleton kinds={skeleton} label={label} /> : <section className="loading-panel tab-loading-panel" role="status"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">{label}</strong></section>}>
       {children}
     </Suspense>
   </LazyTabErrorBoundary>;
