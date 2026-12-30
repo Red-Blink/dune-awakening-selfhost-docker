@@ -1,7 +1,7 @@
 import { readSpiceArchive, fieldsForSeed } from "./spiceLocations.js";
 import { readLearnedPool, fieldsForLearnedSeed, recordObservedFields } from "./learnedSpiceLocations.js";
 import { resolveCoriolisCycle } from "./coriolisSeed.js";
-import { decodeFieldPosition } from "./spiceFieldDecode.js";
+import { correctDeepDesertPosition, decodeFieldPosition } from "./spiceFieldDecode.js";
 import { liveMapSpiceFieldRows, liveMapFlourSandFieldRows } from "../duneDb.js";
 import { withLiveMapSector } from "../liveMapSector.js";
 
@@ -19,24 +19,18 @@ import { withLiveMapSector } from "../liveMapSector.js";
 //   ground truth).
 // - "spice_active" -- fields that are actually up right now, read live from
 //   dune.resourcefield_state and positioned by decoding field_id directly
-//   (see spiceFieldDecode.js -- ~84% exact on Deep Desert, no way to detect
-//   the wrap case from field_id alone). Where a live field_id also exists in
-//   the archive, the archive's ground-truth position wins over the decode.
+//   (see spiceFieldDecode.js, which also corrects the Deep Desert's outer
+//   edge, where the packed coordinate wraps). Where a live field_id also
+//   exists in the archive, the archive's ground-truth position wins.
 //   Covers both Deep Desert and Hagga Basin (confirmed live: Hagga Basin has
-//   real Small-tier spice) -- Hagga Basin's decode is unverified against
-//   ground truth (no archive for it), but its coordinate bounds sit fully
-//   inside the 21-bit range the decode assumes, unlike Deep Desert's. Every
-//   active field observed here also feeds the learned pool above, so a
-//   decoded (not archive-confirmed) position can persist into "spice" even
-//   though it carries the same accuracy risk this layer already has --
-//   each learned entry keeps its own confidence: "decoded" tag rather than
-//   claiming more certainty than it has.
+//   real Small-tier spice). Hagga Basin has no archive, but its bounds sit
+//   fully inside the 21-bit range, and its decoded heights match the game's
+//   terrain. Every active field observed here also feeds the learned pool
+//   above, where it keeps its confidence: "decoded" tag.
 // - "flour_sand" -- always decode-only, no archive: there's no historical
-//   pool data for flour sand at all, on either map. Unverified assumption:
-//   the bit-packing decode has only been validated against spice ground
-//   truth; it should apply identically since it's a property of the
-//   engine's spawn system, not spice-specific, but this is genuinely
-//   untested for flour sand.
+//   pool data for flour sand at all, on either map. The decode holds for it
+//   too: Hagga Basin heights match the terrain, and Deep Desert fields follow
+//   the multiple-of-25 rule the wrap correction relies on.
 //
 // The archive/learned pool are an accuracy/completeness enhancement for
 // spice, not a hard requirement: spice_active and flour_sand both work
@@ -76,7 +70,11 @@ export async function liveMapSpice(db, config, map = "", {
   // wins on a field_id collision -- it's the higher-confidence source.
   const poolFieldsById = new Map();
   if (includeStaticPool) {
-    for (const field of learnedFields) poolFieldsById.set(String(field.field_id), { map: field.map, size: field.size || "Large", x: field.x, y: field.y, confidence: field.confidence || "decoded" });
+    for (const field of learnedFields) {
+      // Files written before the wrap correction still hold wrapped positions.
+      const { x, y } = placeField(field.map, { x: Number(field.x), y: Number(field.y) });
+      poolFieldsById.set(String(field.field_id), { map: field.map, size: field.size || "Large", x, y, confidence: field.confidence || "decoded" });
+    }
     for (const field of (archiveFields || [])) poolFieldsById.set(String(field.field_id), { map: "DeepDesert", size: "Large", x: Number(field.x), y: Number(field.y), confidence: field.confidence || "" });
   }
   const poolRows = [...poolFieldsById.entries()]
@@ -92,12 +90,12 @@ export async function liveMapSpice(db, config, map = "", {
     const archived = archiveByFieldId.get(fieldId);
     const position = archived
       ? { x: Number(archived.x), y: Number(archived.y), confidence: archived.confidence || "" }
-      : { ...decodePosition(fieldId), confidence: "decoded" };
+      : { ...placeField(row.map, decodePosition(fieldId)), confidence: "decoded" };
     return { ...spiceRow(fieldId, "spice_active", `Active ${row.size} Spice`, row.map, position.x, position.y, position.confidence, row.size), partition_id: row.partition_id };
   });
   const flourSandRows = (flourSand.rows || []).map((row) => {
     const fieldId = String(row.field_id);
-    const position = decodePosition(fieldId);
+    const position = placeField(row.map, decodePosition(fieldId));
     return { ...spiceRow(fieldId, "flour_sand", "Flour Sand", row.map, position.x, position.y, "decoded"), partition_id: row.partition_id };
   });
 
@@ -115,6 +113,10 @@ export async function liveMapSpice(db, config, map = "", {
     generatedAt: archive?.generatedAt || "",
     rows: [...poolRows, ...activeRows, ...flourSandRows]
   };
+}
+
+function placeField(map, position) {
+  return map === "DeepDesert" ? correctDeepDesertPosition(position) : position;
 }
 
 function spiceRow(fieldId, type, name, map, x, y, confidence, subtype) {

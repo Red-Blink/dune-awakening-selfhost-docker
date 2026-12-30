@@ -298,3 +298,28 @@ test("a live seed still reports no staleSince", async () => {
   assert.equal(result.seedStaleSince, "");
   assert.equal(result.rows.filter((r) => r.type === "spice").length, 2);
 });
+
+test("Deep Desert edge fields are placed in their real sector on every layer, old learned files included", async () => {
+  const learnedFile = join(mkdtempSync(join(tmpdir(), "dune-learned-spice-locations-test-")), "learned-spice-locations.json");
+  const wrapped = { field_id: "9205150785406635040", size: "Large", x: -914400, y: -69024, confidence: "decoded" };
+  writeFileSync(learnedFile, JSON.stringify({ seeds: { "cor-5": { fields: [
+    { ...wrapped, map: "DeepDesert" },
+    { ...wrapped, field_id: "77", map: "HaggaBasin" }
+  ] } } }));
+  const live = async () => ({ rows: [{ field_id: wrapped.field_id, map: "DeepDesert", partition_id: 8, size: "Large" }] });
+  const persisted = [];
+  const result = await liveMapSpice(null, { ...configWithArchive(undefined), learnedSpiceLocationsFile: learnedFile }, "", {
+    resolveCycle: async () => ({ seed: "cor-5", nextCycleAt: null }),
+    fetchLiveRows: live,
+    fetchFlourSandRows: live,
+    persistObservedFields: (file, seed, fields) => persisted.push(...fields)
+  });
+  const deepDesert = result.rows.filter((r) => r.map === "DeepDesert");
+  assert.deepEqual(deepDesert.map((r) => [r.type, r.x, r.y, r.sector]), [
+    ["spice", -914400, -1117600, "I2"],
+    ["spice_active", -914400, -1117600, "I2"],
+    ["flour_sand", -914400, -1117600, "I2"]
+  ]);
+  assert.equal(persisted[0].y, -1117600);
+  assert.equal(result.rows.find((r) => r.map === "HaggaBasin").y, -69024);
+});
