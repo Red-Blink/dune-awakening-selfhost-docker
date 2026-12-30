@@ -3,7 +3,7 @@
 .sp-activity-item { position: relative; }
 .sp-activity-item::before { content: ""; position: absolute; inset-inline-start: 107px; top: 0; bottom: 0; border-inline-start: 2px solid var(--border); }
 .sp-activity-day > h3 + .sp-activity-item::before { top: 50%; } .sp-activity-item:last-child::before { bottom: 50%; } .sp-activity-day > h3 + .sp-activity-item:last-child::before { display: none; }
-.sp-activity-row { position: relative; display: grid; grid-template-columns: 58px 36px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 62px; padding: 10px 18px; text-align: start; }
+.sp-activity-row { position: relative; display: grid; align-items: center; gap: 14px; min-height: 62px; padding: 10px 18px; text-align: start; grid-template-columns: 58px 36px minmax(0, 32rem) auto; justify-content: start; }
 .sp-expanded-head .sp-activity-row { min-height: 0; padding: 0; }
 .sp-activity-row[data-expand] { cursor: pointer; transition: background .15s; } .sp-activity-row[data-expand]:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); } .sp-activity-row:focus-visible { outline-offset: -2px; }
 .sp-activity-row > time { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }

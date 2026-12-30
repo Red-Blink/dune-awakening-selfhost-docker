@@ -328,6 +328,8 @@ try {
     }
     for (const [width,height] of sizes) {
       await page.setViewportSize({width,height});
+      // The columns follow the new width one frame later.
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
       if(tab==='Addons'){
         const addon=main.getByRole('listitem',{name:'Community Addon'});
         await addon.getByRole('button',{name:/Details for/}).press('Enter');
@@ -668,7 +670,7 @@ try {
   }
   firstRun=true;
   await page.reload();
-  await page.locator('.wizard h2').waitFor();
+  await page.locator('.setup-stage h2').waitFor();
   for(const [width,height]of sizes){
     await page.setViewportSize({width,height});
     if(width<=900){
@@ -676,7 +678,7 @@ try {
       const stepper=page.locator('.setup-stepper');
       assert.equal(await stepper.locator('.setup-step').count(),await stepper.locator('.setup-step-dot').count(),'every setup step keeps its dot');
       assert.ok((await stepper.boundingBox()).height<=120,'step bar leaves room for the active form');
-      const actions=await page.locator('.wizard-controls button').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().y));
+      const actions=await page.locator('.setup-controls button').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().y));
       assert.ok(Math.max(...actions)-Math.min(...actions)<1,'Back and Next share a row');
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'setup fits the viewport');

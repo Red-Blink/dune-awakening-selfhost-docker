@@ -1,5 +1,5 @@
 import { LoadingStatus } from "./LoadingStatus";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { isValidElement, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { GripVertical, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { moveOptionFocus } from "../components/common/accessibility";
@@ -119,9 +119,11 @@ export function Meter({ value, tone = "", label }: { value: number; tone?: "" | 
   const shown = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   return <div className={`sp-meter ${tone}`} role="meter" aria-label={label} aria-valuenow={Math.round(shown)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${shown}%` }} /></div>;
 }
+const textOf = (value: ReactNode) => typeof value === "string" ? value : isValidElement<{ children?: ReactNode }>(value) && typeof value.props.children === "string" ? value.props.children : "";
+/** Pairs of a label and its value. A long value takes a line of its own. */
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   const shown = items.filter(([, value]) => value !== undefined && value !== null && value !== "");
-  return <dl className="sp-facts">{shown.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>;
+  return <dl className="sp-facts">{shown.map(([key, value]) => <div key={key} className={textOf(value).length > 32 ? "long" : undefined}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>;
 }
 /** Small drawn dunes for places without content yet. The icon stands in the sun. */
 export function DuneArt({ children }: { children?: ReactNode }) {

@@ -14,6 +14,7 @@ The Console serves operators during setup, routine monitoring and recovery. Keep
 - Reserve space for the last column and its full set of actions. Test the first and last populated rows after vertical scrolling. Verify each target is inside its cell and visible at its center, including when a sticky header is present.
 - Keep related actions together in one row when space permits. On narrow panels, center stacked labels and icons and give the buttons equal widths. Check enabled, disabled, locked and unlocked states.
 - Size switches and standalone actions to their labels on wide panels. Give spare space to the gap between action groups. A full-width control makes sense for an entire row, such as a sortable heading, a navigation item or a disclosure.
+- Keep a value beside its label at every width. Use `Facts` for pairs, put a switch in front of its text and let spare width add columns. A control that opens something stays in place while it is open.
 
 ## Accessibility and overlays
 

@@ -67,10 +67,14 @@ describe("Battlegroup parts and stop", () => {
     const view = within(screen.getByRole("article", { name: "Messaging" }));
     expect(view.queryByRole("button", { name: "Restart Director" })).toBeNull();
     expect(view.getByRole("button", { name: "Restart RabbitMQ Admin" })).toBeVisible();
-    const details = view.getByText("Details");
+    // The same control opens and closes, and it stays in its place.
+    const details = view.getByRole("button", { name: "Messaging details" });
+    expect(view.queryByText("dune-rmq-game")).toBeNull();
     fireEvent.click(details);
-    expect(details.closest("details")).toHaveAttribute("open");
+    expect(details).toHaveAttribute("aria-expanded", "true");
     expect(view.getByText("dune-rmq-game")).toBeVisible();
+    fireEvent.click(details);
+    expect(view.queryByText("dune-rmq-game")).toBeNull();
     expect(serverApi.restartService).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Restart Battlegroup" })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();

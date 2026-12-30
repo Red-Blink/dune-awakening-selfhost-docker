@@ -121,7 +121,7 @@ export function describeChange(change: GuildChange, players: Map<string, GuildPl
   return change.action;
 }
 
-const MEMBER_COLUMNS = { "--sp-cols": "minmax(0, 1.6fr) 5rem minmax(0, 1fr) 20rem" } as CSSProperties;
+const MEMBER_COLUMNS = { "--sp-cols": "minmax(0, 18rem) 5rem minmax(0, 10rem) minmax(20rem, 1fr)" } as CSSProperties;
 const RANKS = [
   { role: LEADER_ROLE, icon: Crown, note: "Full control of the guild" },
   { role: OFFICER_ROLE, icon: Shield, note: "Can invite and remove members" },
@@ -247,7 +247,7 @@ function Storage({ guildId, revision }: SectionProps) {
   const picked = items.find(([id]) => id === openItem)?.[1];
   return <>
     {picked ? <section className="sp-stack" aria-label={picked.name}>
-      <div className="sp-flex between">
+      <div className="sp-flex">
         <button type="button" autoFocus className="sp-btn" onClick={() => { returnItem.current = openItem; setOpenItem(""); }}><ChevronLeft size={16} aria-hidden="true" />Back to Storage</button>
         <strong>{picked.name}</strong>
         <span className="muted">{picked.total.toLocaleString()} in total</span>

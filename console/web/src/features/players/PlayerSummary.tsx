@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Copy, Shield } from "lucide-react";
+import { Brain, Coins, Copy, Crosshair, Droplets, Gem, HeartPulse, Landmark, type LucideIcon, Shield, Skull, Snowflake, Sparkles, Star, Sun, Swords, TrendingUp, Wallet, Wind, Zap } from "lucide-react";
 import { combatApi, type CombatStats } from "../../api/combat";
-import { Facts, Meter, Stat, toast } from "../../spatial";
-import { Sub } from "./PlayerAssets";
+import { Facts, Meter, toast } from "../../spatial";
+import "./overview.css";
 import { firstDefined } from "../../lib/display";
 import { playersApi } from "../../api/players";
 import type { DungeonRun } from "../../api/players";
@@ -21,9 +21,24 @@ const DUNGEON_RUNS_PREVIEW_LIMIT = 5;
 
 const RANKS = 20;
 
-function Vital({ label, value, max, tone = "", note = "" }: { label: string; value: number | null; max: number; tone?: "" | "ok" | "bad" | "info"; note?: string }) {
+const WALLET_ICONS: Record<string, LucideIcon> = { "Solari Credit": Wallet, "Solari Coin": Coins, "Processed Ice": Gem, "House Credit": Landmark };
+
+/** A titled box of the overview. */
+function Box({ title, icon: Icon, side, className = "", children }: { title: string; icon: LucideIcon; side?: ReactNode; className?: string; children: ReactNode }) {
+  return <section className={`sp-ov-box ${className}`} aria-label={title}>
+    <header><Icon size={17} aria-hidden="true" /><h3>{title}</h3>{side}</header>
+    {children}
+  </section>;
+}
+
+/** Icon, value and its name as one unit. */
+function Figure({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
+  return <div className="sp-ov-figure"><Icon size={18} aria-hidden="true" /><span>{label}</span><strong className="sp-num" data-no-translate>{value}</strong></div>;
+}
+
+function Vital({ label, icon: Icon, value, max, tone = "", note = "" }: { label: string; icon: LucideIcon; value: number | null; max: number; tone?: "" | "ok" | "bad" | "info"; note?: string }) {
   const percent = value === null || max <= 0 ? 0 : Math.max(0, Math.min(100, value / max * 100));
-  return <div className="sp-pl-vital"><div className="sp-flex between"><span className="muted">{label} <small className="sp-pl-faint">{value === null ? "" : `${Math.round(value).toLocaleString()} / ${max.toLocaleString()}`}{note}</small></span><strong className="sp-num">{value === null ? "—" : `${Math.round(percent)} %`}</strong></div><Meter value={percent} tone={tone} label={label} /></div>;
+  return <div className={`sp-ov-vital ${tone}`}><Icon size={20} aria-hidden="true" /><span>{label} <small>{value === null ? "" : `${Math.round(value).toLocaleString()} / ${max.toLocaleString()}`}{note}</small></span><strong className="sp-num">{value === null ? "—" : `${Math.round(percent)} %`}</strong><Meter value={percent} tone={tone} label={label} /></div>;
 }
 
 export function PlayerSummary({
@@ -233,29 +248,34 @@ export function PlayerSummary({
   const id = (row: { label: string; value: string }): [string, ReactNode] => [row.label, <span key={row.label} className="sp-mono" data-no-translate>{row.label === "FLS ID" && row.value !== "—" ? <button type="button" className="sp-pl-copy" aria-label="Copy FLS ID" onClick={() => void copy(row.value, "FLS ID")}>{row.value}<Copy size={14} aria-hidden="true" /></button> : row.value}</span>];
 
   return <div className="sp-stack sp-pl-overview">
-    <div className="sp-pl-over">
-      <Sub title="Vitals">{vitals ? <div className="sp-stack">
-        <Vital label="Health" value={vitals.currentHealth} max={vitals.maxHealth} tone="ok" note={vitals.currentHealth !== null && vitals.maxHealthEstimated ? " (Estimated Max)" : ""} />
-        <Vital label="Hydration" value={vitals.hydration} max={vitals.maxHydration} tone="info" />
-        <Vital label="Spice Addiction" value={vitals.spiceAddictionLevel} max={vitals.maxSpiceAddictionLevel} />
-        {(vitals.heatExhaustion !== null || vitals.sunstroke !== null) && <Vital label="Sunstroke" value={vitals.heatExhaustion} max={vitals.maxHeatExhaustion} tone={vitals.sunstroke || (vitals.heatExhaustion ?? 0) > vitals.maxHeatExhaustion * .3 ? "bad" : ""} note={vitals.sunstroke ? " (Active)" : ""} />}
-        {vitals.coldLevel !== null && <Vital label="Frostbite" value={vitals.coldLevel} max={vitals.maxColdLevel} note={`${vitals.maxColdLevelEstimated ? " (Estimated Max)" : ""}${vitals.frostbiteStageName && vitals.frostbiteStage ? ` (${vitals.frostbiteStageName})` : ""}`} />}
-      </div> : <p className="muted">No saved vitals.</p>}</Sub>
-      <Sub title="Wallet">{showCurrency ? <Facts items={currencyItems.map(({ label, value }) => [label, <span key={label} className="sp-num" data-no-translate>{value}</span>])} /> : <p className="muted">No balance is stored.</p>}</Sub>
-      <Sub title="Growth">{progression || intel !== null ? <Facts items={[...(progression ? [["Level", String(progression.level ?? 0)], ["XP", (progression.xp ?? 0).toLocaleString()], ["Free Skill Points", `${progression.unspentSkillPoints ?? 0} / ${progression.totalSkillPoints ?? 0}`]] as [string, ReactNode][] : []), ["Intel", intel === null ? null : intel.toLocaleString()]]} /> : <p className="muted">No progress is stored.</p>}</Sub>
-    </div>
-    <div className="sp-pl-over two">
-      <Sub title="Allegiance" side={<div className="sp-flex"><span className="sp-badge">{faction}</span>{showGuild && <span className="sp-badge sp-pl-guild"><Shield size={13} aria-hidden="true" /><span data-no-translate>{guild}</span></span>}</div>}>
-        {factionRows === null ? <p className="muted">Faction standings are not available.</p> : factionRows.length ? <div className="sp-stack sp-pl-standings">{factionRows.map((row) => {
+    <div className="sp-ov">
+      <Box title="Vitals" icon={HeartPulse} className="wide">{vitals ? <div className="sp-ov-vitals">
+        <Vital label="Health" icon={HeartPulse} value={vitals.currentHealth} max={vitals.maxHealth} tone="ok" note={vitals.currentHealth !== null && vitals.maxHealthEstimated ? " (Estimated Max)" : ""} />
+        <Vital label="Hydration" icon={Droplets} value={vitals.hydration} max={vitals.maxHydration} tone="info" />
+        <Vital label="Spice Addiction" icon={Wind} value={vitals.spiceAddictionLevel} max={vitals.maxSpiceAddictionLevel} />
+        {(vitals.heatExhaustion !== null || vitals.sunstroke !== null) && <Vital label="Sunstroke" icon={Sun} value={vitals.heatExhaustion} max={vitals.maxHeatExhaustion} tone={vitals.sunstroke || (vitals.heatExhaustion ?? 0) > vitals.maxHeatExhaustion * .3 ? "bad" : ""} note={vitals.sunstroke ? " (Active)" : ""} />}
+        {vitals.coldLevel !== null && <Vital label="Frostbite" icon={Snowflake} value={vitals.coldLevel} max={vitals.maxColdLevel} note={`${vitals.maxColdLevelEstimated ? " (Estimated Max)" : ""}${vitals.frostbiteStageName && vitals.frostbiteStage ? ` (${vitals.frostbiteStageName})` : ""}`} />}
+      </div> : <p className="muted">No saved vitals.</p>}</Box>
+      <Box title="Wallet" icon={Wallet}>{showCurrency ? <div className="sp-ov-figures">{currencyItems.map(({ label, value }) => <Figure key={label} icon={WALLET_ICONS[label] || Coins} label={label} value={value} />)}</div> : <p className="muted">No balance is stored.</p>}</Box>
+      <Box title="Growth" icon={TrendingUp}>{progression || intel !== null ? <div className="sp-ov-figures">
+        {progression && <><Figure icon={Star} label="Level" value={String(progression.level ?? 0)} />
+          <Figure icon={Sparkles} label="XP" value={(progression.xp ?? 0).toLocaleString()} />
+          <Figure icon={Zap} label="Free Skill Points" value={`${progression.unspentSkillPoints ?? 0} / ${progression.totalSkillPoints ?? 0}`} /></>}
+        {intel !== null && <Figure icon={Brain} label="Intel" value={intel.toLocaleString()} />}
+      </div> : <p className="muted">No progress is stored.</p>}</Box>
+      <Box title="Allegiance" icon={Shield} side={<><span className="sp-badge">{faction}</span>{showGuild && <span className="sp-badge sp-pl-guild"><Shield size={13} aria-hidden="true" /><span data-no-translate>{guild}</span></span>}</>}>
+        {factionRows === null ? <p className="muted">Faction standings are not available.</p> : factionRows.length ? <div className="sp-ov-standings">{factionRows.map((row) => {
           const name = row.faction_name || `Faction ${row.faction_id}`;
-          return <div key={row.faction_id} role="group" aria-label={`${name} reputation`}><div className="sp-pl-line"><span>{name}</span><Meter value={(row.estimated_rank ?? 0) / RANKS * 100} label={`${name} rank`} /><span className="sp-num right">{row.estimated_rank === undefined ? "" : `Rank ${row.estimated_rank}`}</span></div>
-            <small className="sp-pl-faint"><span>{Number(row.reputation_amount).toLocaleString()}</span> reputation{row.rank_limited_by_progression && row.current_rank_limit != null && `, the story limits the rank to ${row.current_rank_limit}`}</small>
+          return <div key={row.faction_id} role="group" aria-label={`${name} reputation`}>
+            <div className="sp-flex"><span>{name}</span>{row.estimated_rank !== undefined && <strong className="sp-num">{`Rank ${row.estimated_rank}`}</strong>}</div>
+            <Meter value={(row.estimated_rank ?? 0) / RANKS * 100} label={`${name} rank`} />
+            <small><span>{Number(row.reputation_amount).toLocaleString()}</span> reputation{row.rank_limited_by_progression && row.current_rank_limit != null && `, the story limits the rank to ${row.current_rank_limit}`}</small>
             {(row.reputation_in_sync === false || row.progression_repair_available) && onRepairFactionReputation && <button type="button" className="sp-btn sm" disabled={factionRepairDisabled || factionRepairResult?.pending}
               title={factionRepairDisabled ? "The player must be fully offline before their faction state can be repaired." : "Restore earned faction progression and synchronize reputation."} onClick={() => void onRepairFactionReputation()}>{factionRepairResult?.pending ? "Repairing..." : factionRepairDisabled ? "Player Must Be Offline" : "Repair Faction"}</button>}</div>;
         })}</div> : <p className="muted">No standing with a House yet.</p>}
         {factionRepairResult && <p className={`sp-note ${factionRepairResult.tone === "danger" ? "bad" : factionRepairResult.tone === "success" ? "ok" : ""}`} role="status" aria-live="polite">{factionRepairResult.text}</p>}
-      </Sub>
-      <Sub title="Combat"><div className="sp-pl-three"><Stat label="Kills" value={combat ? combat.kills : "–"} /><Stat label="Deaths" value={combat ? combat.deaths : "–"} /><Stat label="K/D" value={kd == null ? "–" : kd.toFixed(2)} /></div>{combat === null && <p className="muted sp-small">No fight has been recorded for this character.</p>}</Sub>
+      </Box>
+      <Box title="Combat" icon={Swords}><div className="sp-ov-figures"><Figure icon={Crosshair} label="Kills" value={combat ? combat.kills : "–"} /><Figure icon={Skull} label="Deaths" value={combat ? combat.deaths : "–"} /><Figure icon={Swords} label="K/D" value={kd == null ? "–" : kd.toFixed(2)} /></div>{combat === null && <p className="muted sp-small">No fight has been recorded for this character.</p>}</Box>
     </div>
     <div>
       <details className="sp-more" onToggle={(event) => setShowIdentity(event.currentTarget.open)}><summary>Identity</summary>{showIdentity && <Facts items={[...identityRows.map(id), ...databaseIdRows.map(id), ["Map", map]]} />}</details>

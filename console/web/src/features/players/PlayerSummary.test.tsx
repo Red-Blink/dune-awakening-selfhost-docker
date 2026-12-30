@@ -26,7 +26,7 @@ function openIdentity() {
   fireEvent(block, new Event("toggle"));
   return block;
 }
-const fact = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling;
+const fact = (label: string) => screen.getByText(label, { selector: "dt, .sp-ov-figure > span" }).nextElementSibling;
 
 const baseProps = {
   dbPlayerId: "91"

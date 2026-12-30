@@ -1,0 +1,44 @@
+/* A label and what belongs to it stay together, however wide the page is. */
+
+/* Label and value. Spare width adds columns instead of distance. */
+.sp-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .5rem 2rem;
+  margin: 0;
+}
+.sp-facts > div {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 9.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: .9rem;
+}
+.sp-facts dt { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.sp-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sp-facts > .long { grid-column: 1 / -1; }
+.sp-facts dd > * { text-align: start; justify-items: start; }
+
+/* A switch stands in front of the text it controls. Other controls follow at the end of a line of readable length. */
+.sp-setting {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  max-width: 44rem;
+  padding: .75rem 0;
+  border-bottom: 1px solid var(--sp-rule);
+}
+.sp-setting:last-child { border-bottom: 0; }
+.sp-setting > div:first-child { flex: 1; min-width: 0; }
+.sp-setting strong { display: block; color: var(--text-strong); font-weight: 600; }
+.sp-setting small { display: block; color: var(--text-faint); font-size: .78rem; }
+.sp-setting > .setting-switch { order: -1; flex: none; }
+
+/* The switch of a whole card stands beside its title. */
+.sp-card-head > .setting-switch.sp-push, .sp-card-head > .sp-push:has(> .setting-switch:only-child) { margin-inline-start: .25rem; }

@@ -844,7 +844,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
 }
 
 const DELIVERY: Record<MessageOfTheDaySettings["deliveryMode"], string> = { login: "Once Per Login", daily: "Once Per Day", map: "Every Map Transfer" };
-const AUTO_COLUMNS = { "--sp-cols": "minmax(0, 1fr) auto 54px" } as CSSProperties;
+const AUTO_COLUMNS = { "--sp-cols": "minmax(0, 18rem) minmax(0, 9rem) 54px" } as CSSProperties;
 
 function HistoryIcon({ action }: { action: string }) {
   const Icon = /broadcast/i.test(action) ? Megaphone : /chat|message|motd/i.test(action) ? MessageSquare : /kick/i.test(action) ? LogOut : /hydrate|water/i.test(action) ? Droplets : /give|grant|package/i.test(action) ? Gift : /fail/i.test(action) ? TriangleAlert : History;

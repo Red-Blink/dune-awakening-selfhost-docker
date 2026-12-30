@@ -100,7 +100,7 @@
 
 /* ---------- Instanced maps ---------- */
 .sp-maps-group { --sp-cols: minmax(0, 1.3fr) minmax(0, 2fr) 130px 20px; } .sp-maps-group > .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sp-maps-group > svg { color: var(--muted-warm); } .sp-maps-group-ic { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--sp-tint); color: var(--accent-strong); }
-.sp-maps-lines .sp-maps-line { --sp-cols: minmax(0, 1fr) 190px auto; padding-inline: 0; } .sp-maps-line .map-status-cell { margin-top: 5px; } .sp-maps-line-edit { display: grid; gap: 14px; justify-items: start; padding: 4px 0 18px; border-bottom: 1px solid var(--sp-rule); } .sp-maps-line .map-mode-button { width: 100%; }
+.sp-maps-lines .sp-maps-line { padding-inline: 0; --sp-cols: minmax(0, 24rem) 190px auto; justify-content: start; } .sp-maps-line .map-status-cell { margin-top: 5px; } .sp-maps-line-edit { display: grid; gap: 14px; justify-items: start; padding: 4px 0 18px; border-bottom: 1px solid var(--sp-rule); } .sp-maps-line .map-mode-button { width: 100%; }
 
 /* ---------- Open map ---------- */
 .sp-maps-open .sp-expanded-body { grid-auto-rows: max-content; } .sp-maps-open .sp-expanded-head h2 { font-size: 20px; }

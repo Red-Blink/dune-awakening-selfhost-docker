@@ -2055,6 +2055,7 @@
     "Found here",
     "Free",
     "Free Disk Space",
+    "Free Skill Points",
     "Free Slot",
     "French",
     "Frequency",
@@ -7055,7 +7056,7 @@
     "; stopping leaves": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "it",
           "them"
@@ -7136,7 +7137,7 @@
     ". Nothing is applied until you confirm.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 675,
+        "line": 680,
         "nearby": [
           "Uploading...",
           "Stored as",
@@ -7184,7 +7185,7 @@
     ". The": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 845,
+        "line": 850,
         "nearby": [
           "and increase as maps are started. Overmap commonly uses",
           "and Survival_1 commonly uses",
@@ -7291,7 +7292,7 @@
     "· Dune Docker ·": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 750,
+        "line": 755,
         "nearby": [
           "Server Browser Preview",
           "Unnamed Server",
@@ -7409,7 +7410,7 @@
     "(Active)": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 241,
+        "line": 256,
         "nearby": [
           "Spice Addiction",
           "Sunstroke",
@@ -7445,7 +7446,7 @@
     "(Estimated Max)": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 238,
+        "line": 253,
         "nearby": [
           "Vitals",
           "Health",
@@ -7744,7 +7745,7 @@
     "{count0} of {count1}": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2914,
+        "line": 2924,
         "nearby": [
           "Needs Review",
           "Unknown",
@@ -7753,7 +7754,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2946,
+        "line": 2956,
         "nearby": [
           "Needs Review",
           "Unknown"
@@ -7952,7 +7953,7 @@
     "{count0} warnings": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 77,
+        "line": 79,
         "nearby": [
           "Technical details",
           "1 warning",
@@ -8019,7 +8020,7 @@
     "{count0}m": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1770,
+        "line": 1780,
         "nearby": [
           "Next",
           "Unknown",
@@ -8050,7 +8051,7 @@
     "{count0}m ago": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 240,
+        "line": 241,
         "nearby": [
           "Funcom/FLS",
           "{count0}s ago",
@@ -8071,7 +8072,7 @@
     "{count0}s ago": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 238,
+        "line": 239,
         "nearby": [
           "Game Servers",
           "Funcom/FLS",
@@ -8198,7 +8199,7 @@
     "0 B": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 940,
+        "line": 941,
         "nearby": [
           "Host Uptime",
           "Performance",
@@ -8348,7 +8349,7 @@
     "1 warning": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 77,
+        "line": 79,
         "nearby": [
           "Deployment Log",
           "Technical details",
@@ -8708,7 +8709,7 @@
     "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 666,
+        "line": 671,
         "nearby": [
           "Backup Archive",
           "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
@@ -9281,7 +9282,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 182,
+        "line": 197,
         "nearby": [
           "FLS ID",
           "DB Player",
@@ -9374,7 +9375,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1236,
+        "line": 1237,
         "nearby": [
           "Clean Images",
           "Unused Docker build cache was cleaned.",
@@ -9806,7 +9807,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 157,
+        "line": 159,
         "nearby": [
           "Database restore completed successfully. Restarting Dune services.",
           "Relinking restored characters to current Docker player identities.",
@@ -10531,7 +10532,7 @@
     "Address": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1566,
+        "line": 1567,
         "nearby": [
           "Running maps restart when you save.",
           "Save Settings",
@@ -10877,7 +10878,7 @@
     "Advanced Review Data": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 907,
+        "line": 912,
         "nearby": [
           "First Deployment Can Take a While",
           "Keep Enough Free Disk Space",
@@ -10889,7 +10890,7 @@
     "Advanced Settings": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 774,
+        "line": 779,
         "nearby": [
           "Only My Network",
           "For LAN parties and testing. No port forwarding needed.",
@@ -10901,7 +10902,7 @@
     "Advertised IP Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2037,
+        "line": 2047,
         "nearby": [
           "Gateway DB monitoring not recently observed",
           "Check Gateway logs if readiness is unhealthy.",
@@ -11013,9 +11014,9 @@
     "All": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1734,
+        "line": 1744,
         "nearby": [
-          "Details",
+          "Copy Address",
           "Restart History",
           "Battlegroup",
           "Maps"
@@ -11673,7 +11674,7 @@
     "Allegiance": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 248,
+        "line": 266,
         "nearby": [
           "Intel",
           "No progress is stored.",
@@ -11871,7 +11872,7 @@
     "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 639,
+        "line": 634,
         "nearby": [
           "Before You Start",
           "Best experience: run it directly on a Linux server.",
@@ -12134,12 +12135,12 @@
     "and a server with enough CPU, memory, disk, and open game ports.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 640,
+        "line": 635,
         "nearby": [
           "You will need your",
           "Funcom self-host token",
-          "What Should This Host Do?",
-          "Switching later sends you back to this step."
+          "Guided Setup",
+          "Checks this host and walks you through every value."
         ]
       }
     ],
@@ -12158,7 +12159,7 @@
     "and increase as maps are started. Overmap commonly uses": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 845,
+        "line": 850,
         "nearby": [
           "Game Map Ports",
           "Game UDP ports start at",
@@ -12206,7 +12207,7 @@
     "and sign in.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 794,
+        "line": 799,
         "nearby": [
           "How to Get One",
           "Open",
@@ -12218,7 +12219,7 @@
     "and Survival_1 commonly uses": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 845,
+        "line": 850,
         "nearby": [
           "Game UDP ports start at",
           "and increase as maps are started. Overmap commonly uses",
@@ -12991,7 +12992,7 @@
     "Archive passphrase": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 683,
+        "line": 688,
         "nearby": [
           "Passphrase",
           "The passphrase set when this archive was created. There is no way to open it without that passphrase.",
@@ -13164,7 +13165,7 @@
     "assets": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 65,
+        "line": 67,
         "nearby": [
           "Starting the Battlegroup",
           "Restarting the console",
@@ -13242,7 +13243,7 @@
     "At least 12 characters and 5 different characters.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 684,
+        "line": 689,
         "nearby": [
           "Archive passphrase",
           "Restore",
@@ -13367,7 +13368,7 @@
     "Attention Needed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3159,
+        "line": 3169,
         "nearby": [
           "Unknown",
           "Failed",
@@ -13634,7 +13635,7 @@
     "Auth / Token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 885,
+        "line": 890,
         "nearby": [
           "Network / Ports",
           "Edit",
@@ -13657,7 +13658,7 @@
     "Authorization Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1882,
+        "line": 1892,
         "nearby": [
           "Funcom Token Change Needs Review",
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
@@ -13666,7 +13667,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1891,
+        "line": 1901,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Doctor Diagnostics"
@@ -14381,7 +14382,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 946,
+        "line": 951,
         "nearby": [
           "Start it from Home once the console is back.",
           "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
@@ -14611,7 +14612,7 @@
     "Backup Archive": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 42,
+        "line": 44,
         "nearby": [
           "Welcome",
           "Host Check",
@@ -14621,10 +14622,10 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 663,
+        "line": 668,
         "nearby": [
-          "Restore a Dune Docker System Backup",
-          "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
+          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
           "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
           "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes."
         ]
@@ -14815,7 +14816,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 120,
+        "line": 122,
         "nearby": [
           "Deploying Dune Server",
           "Restore Completed",
@@ -14925,12 +14926,12 @@
     "Backups and Updates": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 633,
+        "line": 641,
         "nearby": [
           "Maps and Players",
           "Start maps, manage players and admin work in one place.",
           "Encrypted system backups and one-click updates.",
-          "Before You Start"
+          "Servers running Dune Docker"
         ]
       }
     ],
@@ -15793,7 +15794,7 @@
     "battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 391,
+        "line": 392,
         "nearby": [
           "Battlegroup stop failed.",
           "Battlegroup Restart Failed",
@@ -15803,7 +15804,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1293,
+        "line": 1294,
         "nearby": [
           "Battlegroup stop failed.",
           "Battlegroup Restart Failed",
@@ -15835,7 +15836,7 @@
     "Battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 792,
+        "line": 793,
         "nearby": [
           "Ready",
           "Server IP",
@@ -15845,7 +15846,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1734,
+        "line": 1744,
         "nearby": [
           "Restart History",
           "All",
@@ -15855,7 +15856,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2199,
+        "line": 2209,
         "nearby": [
           "Mode",
           "Server IP",
@@ -15905,7 +15906,7 @@
     "Battlegroup ID": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "Public IP",
           "Region",
@@ -15927,7 +15928,7 @@
     "Battlegroup ID Copied": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1599,
+        "line": 1600,
         "nearby": [
           "Host network setting for public servers",
           "Copy Battlegroup ID",
@@ -15961,7 +15962,7 @@
     "Battlegroup Restart Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 370,
+        "line": 371,
         "nearby": [
           "Battlegroup Start Failed",
           "Battlegroup stop failed.",
@@ -15971,7 +15972,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1284,
+        "line": 1285,
         "nearby": [
           "Battlegroup Start Failed",
           "Battlegroup stop failed.",
@@ -16007,7 +16008,7 @@
     "Battlegroup Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 211,
+        "line": 212,
         "nearby": [
           "Database",
           "Messaging",
@@ -16019,7 +16020,7 @@
     "Battlegroup Start Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 368,
+        "line": 369,
         "nearby": [
           "Clean Images",
           "Battlegroup stop failed.",
@@ -16028,7 +16029,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1282,
+        "line": 1283,
         "nearby": [
           "Enable Automatic Docker Cleanup?",
           "Enable Cleanup",
@@ -16052,7 +16053,7 @@
     "Battlegroup stop failed.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 369,
+        "line": 370,
         "nearby": [
           "Clean Images",
           "Battlegroup Start Failed",
@@ -16062,7 +16063,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1283,
+        "line": 1284,
         "nearby": [
           "Enable Cleanup",
           "Battlegroup Start Failed",
@@ -16240,10 +16241,10 @@
     "Before You Start": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 636,
+        "line": 631,
         "nearby": [
-          "Backups and Updates",
-          "Encrypted system backups and one-click updates.",
+          "Restore a Dune Docker System Backup",
+          "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
           "Best experience: run it directly on a Linux server.",
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine."
         ]
@@ -16323,9 +16324,9 @@
     "Best experience: run it directly on a Linux server.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 638,
+        "line": 633,
         "nearby": [
-          "Encrypted system backups and one-click updates.",
+          "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
           "Before You Start",
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
           "You will need your"
@@ -16358,7 +16359,7 @@
     "Best Time by Difficulty": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 270,
+        "line": 290,
         "nearby": [
           "Fastest Clear",
           "Showing the latest {count0} runs.",
@@ -16404,7 +16405,7 @@
     "Binding Fixed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1199,
+        "line": 1200,
         "nearby": [
           "Fix Binding",
           "Fixing Binding",
@@ -16748,7 +16749,7 @@
     "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 936,
+        "line": 941,
         "nearby": [
           "Setup completed successfully. The server has been redeployed and the full console is still available.",
           "Dune Docker Console",
@@ -17064,7 +17065,7 @@
     "Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1972,
+        "line": 1982,
         "nearby": [
           "Docker only holds what the server needs.",
           "Unused Images",
@@ -17076,7 +17077,7 @@
     "Build Cache Cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1235,
+        "line": 1236,
         "nearby": [
           "Removing unused Docker build cache.",
           "Cleaning...",
@@ -17088,7 +17089,7 @@
     "Build Cache Cleanup Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1241,
+        "line": 1242,
         "nearby": [
           "Unused Docker build cache was cleaned.",
           "Action completed.",
@@ -17098,7 +17099,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1249,
+        "line": 1250,
         "nearby": [
           "Image Cleanup Failed",
           "Review the task details before trying again.",
@@ -17579,7 +17580,7 @@
     "Can Be Freed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1981,
         "nearby": [
           "Nothing to Clean Up",
           "Up to",
@@ -18410,7 +18411,7 @@
     "Change Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1624,
+        "line": 1625,
         "nearby": [
           "Start Battlegroup",
           "Hold to Stop",
@@ -18676,7 +18677,7 @@
     "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1797,
+        "line": 1807,
         "nearby": [
           "Unknown",
           "{count0}m",
@@ -18699,7 +18700,7 @@
     "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1798,
+        "line": 1808,
         "nearby": [
           "{count0}m",
           "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
@@ -19333,7 +19334,7 @@
     "Check Director logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2026,
+        "line": 2036,
         "nearby": [
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
           "Director heartbeat not recently observed",
@@ -19458,7 +19459,7 @@
     "Check Gateway logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2032,
+        "line": 2042,
         "nearby": [
           "Check Director logs if readiness is unhealthy.",
           "Gateway DB monitoring not recently observed",
@@ -19539,7 +19540,7 @@
     "Checked": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1994,
+        "line": 2004,
         "nearby": [
           "Readiness Checks",
           "Checking…",
@@ -19684,7 +19685,7 @@
     "Checking Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1826,
+        "line": 1836,
         "nearby": [
           "Funcom Token Change Failed",
           "The token was saved, but the server restart failed. Check the task details and try again.",
@@ -19693,7 +19694,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1849,
+        "line": 1859,
         "nearby": [
           "Restarting Server",
           "Funcom Token Changed Successfully",
@@ -19704,7 +19705,7 @@
     "Checking Game Updates and Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 633,
+        "line": 634,
         "nearby": [
           "Loading Home Overview",
           "Loading Restart History",
@@ -19750,7 +19751,7 @@
     "Checking the archive": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 54,
+        "line": 56,
         "nearby": [
           "Finish",
           "Installing game files",
@@ -19762,7 +19763,7 @@
     "Checking the battlegroup and its services. Server controls will appear when the check finishes.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 599,
+        "line": 600,
         "nearby": [
           "Home",
           "Loading Server Status and Readiness",
@@ -19786,7 +19787,7 @@
     "Checking This Host": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 715,
+        "line": 720,
         "nearby": [
           "Host Check",
           "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.",
@@ -19830,7 +19831,7 @@
     "Checking…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1994,
+        "line": 2004,
         "nearby": [
           "Clean Up Storage",
           "Readiness Checks",
@@ -19894,9 +19895,9 @@
     "Checks this host and walks you through every value.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 631,
+        "line": 639,
         "nearby": [
-          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "and a server with enough CPU, memory, disk, and open game ports.",
           "Guided Setup",
           "Maps and Players",
           "Start maps, manage players and admin work in one place."
@@ -20444,7 +20445,7 @@
     "Clean Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1213,
+        "line": 1214,
         "nearby": [
           "Clean Docker Build Cache?",
           "Clean Images",
@@ -20453,7 +20454,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1974,
+        "line": 1984,
         "nearby": [
           "Clean Images",
           "Cleaning...",
@@ -20465,7 +20466,7 @@
     "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2051,
+        "line": 2061,
         "nearby": [
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
           "Unused Docker build cache can be cleaned",
@@ -20477,7 +20478,7 @@
     "Clean Docker Build Cache?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1212,
+        "line": 1213,
         "nearby": [
           "Run the command shown in Doctor manually, then restart the battlegroup.",
           "Fix Failed",
@@ -20489,7 +20490,7 @@
     "Clean Images": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 350,
+        "line": 351,
         "nearby": [
           "{count0}s ago",
           "{count0}m ago",
@@ -20498,7 +20499,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1212,
+        "line": 1213,
         "nearby": [
           "Fix Failed",
           "Clean Docker Build Cache?",
@@ -20507,7 +20508,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1213,
+        "line": 1214,
         "nearby": [
           "Clean Build Cache",
           "Cleaning Docker Build Cache"
@@ -20515,7 +20516,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1223,
+        "line": 1224,
         "nearby": [
           "Cleaning Docker Build Cache",
           "Removing unused Docker build cache.",
@@ -20524,7 +20525,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1235,
+        "line": 1236,
         "nearby": [
           "Cleaning...",
           "Build Cache Cleaned",
@@ -20534,7 +20535,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1973,
+        "line": 1983,
         "nearby": [
           "Free Disk Space",
           "Cleaning...",
@@ -20545,7 +20546,7 @@
     "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2045,
+        "line": 2055,
         "nearby": [
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
           "Unused Docker images can be cleaned",
@@ -20569,7 +20570,7 @@
     "Clean Up": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 651,
+        "line": 652,
         "nearby": [
           "Game Update Available",
           "Review Update",
@@ -20581,7 +20582,7 @@
     "Clean Up Every Week": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1580,
+        "line": 1581,
         "nearby": [
           "Save",
           "Docker Storage",
@@ -20593,7 +20594,7 @@
     "Clean Up Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1975,
+        "line": 1985,
         "nearby": [
           "Cleaning...",
           "Clean Build Cache",
@@ -20605,7 +20606,7 @@
     "Cleaning Docker Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1223,
+        "line": 1224,
         "nearby": [
           "Clean Build Cache",
           "Clean Images",
@@ -20616,7 +20617,7 @@
     "Cleaning Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1582,
+        "line": 1583,
         "nearby": [
           "Clean Up Every Week",
           "Removes unused images and build cache.",
@@ -20628,7 +20629,7 @@
     "Cleaning...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1224,
+        "line": 1225,
         "nearby": [
           "Clean Images",
           "Removing unused Docker build cache.",
@@ -20637,7 +20638,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1973,
+        "line": 1983,
         "nearby": [
           "Build Cache",
           "Free Disk Space",
@@ -20646,7 +20647,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1974,
+        "line": 1984,
         "nearby": [
           "Clean Images",
           "Clean Build Cache",
@@ -21541,7 +21542,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 258,
+        "line": 278,
         "nearby": [
           "Repair Faction",
           "No standing with a House yet.",
@@ -21881,7 +21882,7 @@
     "Community Project · Led by RedBlink": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 598,
+        "line": 602,
         "nearby": [
           "of",
           "Dune Docker Console logo",
@@ -21984,7 +21985,7 @@
     "Completed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1753,
+        "line": 1763,
         "nearby": [
           "Unknown",
           "Duration",
@@ -22292,7 +22293,7 @@
     "Congratulations": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 927,
+        "line": 932,
         "nearby": [
           "Start Deployment",
           "Start Redeploy",
@@ -22441,7 +22442,7 @@
     "Connection": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 968,
+        "line": 969,
         "nearby": [
           "Technical details",
           "Control",
@@ -22965,7 +22966,7 @@
     "Containers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3003,
+        "line": 3013,
         "nearby": [
           "Unknown",
           "Needs Review",
@@ -23297,7 +23298,7 @@
     "Control": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 967,
+        "line": 968,
         "nearby": [
           "0 B",
           "Technical details",
@@ -23403,7 +23404,7 @@
     "Copied": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1629,
+        "line": 1630,
         "nearby": [
           "Server Mode",
           "Save Settings",
@@ -23433,7 +23434,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 562,
+        "line": 566,
         "nearby": [
           "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).",
           "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
@@ -23507,12 +23508,12 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 564,
+        "line": 568,
         "nearby": [
           "Copied",
           "Copy Failed",
-          "Setup steps",
-          "Step"
+          "Dune Docker Console",
+          "Guided Setup"
         ]
       },
       {
@@ -23549,12 +23550,12 @@
     "Copy Address": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1629,
+        "line": 1630,
         "nearby": [
           "Copying…",
           "Copy Failed",
-          "Restart",
-          "Details"
+          "Restart History",
+          "All"
         ]
       }
     ],
@@ -23595,7 +23596,7 @@
     "Copy Battlegroup ID": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1599,
+        "line": 1600,
         "nearby": [
           "Fix Binding",
           "Host network setting for public servers",
@@ -23630,7 +23631,7 @@
     "Copy Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1599,
+        "line": 1600,
         "nearby": [
           "Copy Battlegroup ID",
           "Battlegroup ID Copied",
@@ -23640,12 +23641,12 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1629,
+        "line": 1630,
         "nearby": [
           "Copied",
           "Copying…",
           "Copy Address",
-          "Restart"
+          "Restart History"
         ]
       },
       {
@@ -23660,12 +23661,12 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 563,
+        "line": 567,
         "nearby": [
           "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
           "Copied",
           "Copy",
-          "Setup steps"
+          "Dune Docker Console"
         ]
       },
       {
@@ -23773,7 +23774,7 @@
     "Copy the token and paste it here.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 796,
+        "line": 801,
         "nearby": [
           "and sign in.",
           "Go to self-hosting and create a token.",
@@ -23809,7 +23810,7 @@
     "Copying…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1629,
+        "line": 1630,
         "nearby": [
           "Save Settings",
           "Copied",
@@ -24161,7 +24162,7 @@
     "CPU Usage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 886,
+        "line": 887,
         "nearby": [
           "Battlegroup",
           "Readiness and health",
@@ -24475,7 +24476,7 @@
     "Creates a fresh world and a new Battlegroup identity.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 651,
+        "line": 620,
         "nearby": [
           "Recommended",
           "Deploy a New Server",
@@ -24507,7 +24508,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 161,
+        "line": 163,
         "nearby": [
           "Recreating the Dune database before import.",
           "Stopping Dune services before the database restore.",
@@ -25264,7 +25265,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 209,
+        "line": 210,
         "nearby": [
           "Restarting Battlegroup",
           "Stopping services, then starting them again.",
@@ -25458,7 +25459,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 154,
+        "line": 156,
         "nearby": [
           "Database restore finished and the Dune console restart completed.",
           "Database restore failed.",
@@ -25480,7 +25481,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 155,
+        "line": 157,
         "nearby": [
           "Database restore failed.",
           "Database restore completed successfully. Dune services are restarting.",
@@ -25492,7 +25493,7 @@
     "Database restore failed.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 151,
+        "line": 153,
         "nearby": [
           "Restoring System Backup",
           "Database restore finished and the Dune console restart completed.",
@@ -25514,7 +25515,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 150,
+        "line": 152,
         "nearby": [
           "System Backup Restore Failed",
           "Restoring System Backup",
@@ -25681,7 +25682,7 @@
     "DB Player": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 181,
+        "line": 196,
         "nearby": [
           "Funcom ID",
           "FLS ID",
@@ -25748,7 +25749,7 @@
     "Deaths": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 258,
+        "line": 278,
         "nearby": [
           "Combat",
           "Kills",
@@ -27022,7 +27023,7 @@
     "Deploy a New Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 650,
+        "line": 619,
         "nearby": [
           "Switching later sends you back to this step.",
           "Recommended",
@@ -27034,7 +27035,7 @@
     "Deploy Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 912,
+        "line": 917,
         "nearby": [
           "Keep Enough Free Disk Space",
           "Advanced Review Data",
@@ -27046,7 +27047,7 @@
     "Deploying Dune Server": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 116,
+        "line": 118,
         "nearby": [
           "Steam Download Failed",
           "Deployment Failed",
@@ -27058,7 +27059,7 @@
     "Deploying...": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 920,
+        "line": 925,
         "nearby": [
           "Deployment Complete",
           "Redeploy Complete",
@@ -27070,7 +27071,7 @@
     "Deployment Complete": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 918,
+        "line": 923,
         "nearby": [
           "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
           "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.",
@@ -27082,7 +27083,7 @@
     "Deployment Complete!": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 112,
+        "line": 114,
         "nearby": [
           "1 warning",
           "{count0} warnings",
@@ -27094,7 +27095,7 @@
     "Deployment complete.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 188,
+        "line": 190,
         "nearby": [
           "Preparing Dune database and world data.",
           "Preparing deployment.",
@@ -27106,7 +27107,7 @@
     "Deployment Failed": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 115,
+        "line": 117,
         "nearby": [
           "Not Enough Disk Space",
           "Steam Download Failed",
@@ -27118,7 +27119,7 @@
     "Deployment failed. Open the deployment log to see the last server output.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 172,
+        "line": 174,
         "nearby": [
           "Preparing database restore.",
           "Deployment finished. The game services are starting and may need several minutes before they are ready.",
@@ -27130,7 +27131,7 @@
     "Deployment finished. The game services are starting and may need several minutes before they are ready.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 171,
+        "line": 173,
         "nearby": [
           "Creating a pre-restore safety backup.",
           "Preparing database restore.",
@@ -27142,7 +27143,7 @@
     "Deployment Log": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 66,
+        "line": 68,
         "nearby": [
           "Dismiss",
           "This can take a while on a fresh server. Elapsed time:",
@@ -27154,7 +27155,7 @@
     "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 897,
+        "line": 902,
         "nearby": [
           "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.",
           "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.",
@@ -27166,7 +27167,7 @@
     "Deployment stopped.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 189,
+        "line": 191,
         "nearby": [
           "Preparing deployment.",
           "Deployment complete.",
@@ -27315,16 +27316,6 @@
     ],
     "Details": [
       {
-        "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1680,
-        "nearby": [
-          "Copy Address",
-          "Restart",
-          "Restart History",
-          "All"
-        ]
-      },
-      {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
         "line": 387,
         "nearby": [
@@ -27459,7 +27450,7 @@
     "Diagnostic Note": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1957,
+        "line": 1967,
         "nearby": [
           "Fixing...",
           "Fix Binding",
@@ -27471,7 +27462,7 @@
     "Diagnostic Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2055,
+        "line": 2065,
         "nearby": [
           "Unused Docker build cache can be cleaned",
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
@@ -27586,7 +27577,7 @@
     "Director": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 93,
+        "line": 94,
         "nearby": [
           "queued.",
           "Gateway",
@@ -27598,7 +27589,7 @@
     "Director heartbeat not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2025,
+        "line": 2035,
         "nearby": [
           "Public IP bind detected",
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
@@ -28150,12 +28141,12 @@
     "Discord": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 603,
+        "line": 607,
         "nearby": [
           "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
           "GitHub",
-          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
-          "Servers running Dune Docker"
+          "What Should This Host Do?",
+          "Switching later sends you back to this step."
         ]
       },
       {
@@ -28196,7 +28187,7 @@
     "Disk": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 900,
+        "line": 901,
         "nearby": [
           "Memory",
           "Waiting for Sample",
@@ -28277,7 +28268,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 51,
+        "line": 53,
         "nearby": [
           "This can take a while on a fresh server. Elapsed time:",
           "Deployment Log"
@@ -28361,7 +28352,7 @@
     "Do Not Publicly Expose": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 838,
+        "line": 843,
         "nearby": [
           "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.",
           "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
@@ -28373,7 +28364,7 @@
     "Docker": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 817,
+        "line": 822,
         "nearby": [
           "Forward Here",
           "This Host",
@@ -28385,7 +28376,7 @@
     "Docker only holds what the server needs.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1981,
         "nearby": [
           "Can Be Freed",
           "Left over from older versions. Running services do not use it.",
@@ -28397,7 +28388,7 @@
     "Docker status is unavailable. Check that Docker is running and the web admin has access.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2753,
+        "line": 2763,
         "nearby": [
           "Warming",
           "Stopped",
@@ -28409,7 +28400,7 @@
     "Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1577,
+        "line": 1578,
         "nearby": [
           "Battlegroup ID",
           "Save",
@@ -28421,7 +28412,7 @@
     "Doctor Diagnostics": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1950,
+        "line": 1960,
         "nearby": [
           "Authorization Failed",
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
@@ -28433,7 +28424,7 @@
     "Doctor diagnostics have not loaded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1951,
+        "line": 1961,
         "nearby": [
           "Doctor Diagnostics",
           "Running Doctor Diagnostics",
@@ -28571,7 +28562,7 @@
     "Double-check the token and try again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1187,
+        "line": 1188,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Funcom Token Change Failed",
@@ -28842,7 +28833,7 @@
     "Downloading assets and preparing game data.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 193,
+        "line": 195,
         "nearby": [
           "Starting game services.",
           "Refreshing generated map catalogs.",
@@ -28876,7 +28867,7 @@
     "Downloading or updating Dune server files.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 182,
+        "line": 184,
         "nearby": [
           "Preparing the database volume.",
           "Downloading required Docker images.",
@@ -28888,7 +28879,7 @@
     "Downloading required Docker images.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 181,
+        "line": 183,
         "nearby": [
           "Preparing local runtime files.",
           "Preparing the database volume.",
@@ -28900,7 +28891,7 @@
     "Downloading server assets, loading Funcom images, and preparing the database.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 175,
+        "line": 177,
         "nearby": [
           "Deployment failed. Open the deployment log to see the last server output.",
           "Starting the deployment container.",
@@ -29001,7 +28992,7 @@
     "Downloads the Game Server Files": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 902,
+        "line": 907,
         "nearby": [
           "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.",
           "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
@@ -29151,7 +29142,17 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 932,
+        "line": 578,
+        "nearby": [
+          "Copy Failed",
+          "Copy",
+          "Guided Setup",
+          "Setup steps"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 937,
         "nearby": [
           "The server was installed successfully. The full console is ready to open.",
           "Setup completed successfully. The server has been redeployed and the full console is still available.",
@@ -29173,7 +29174,7 @@
     "Dune Docker Console logo": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 596,
+        "line": 600,
         "nearby": [
           "Step",
           "of",
@@ -29194,12 +29195,12 @@
     "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 607,
+        "line": 665,
         "nearby": [
-          "GitHub",
-          "Discord",
-          "Servers running Dune Docker",
-          "Live from the Dune Docker Community"
+          "servers.",
+          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "Backup Archive",
+          "The encrypted archive this console produced on the old server, downloaded from its Backups page."
         ]
       }
     ],
@@ -29269,7 +29270,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 262,
+        "line": 282,
         "nearby": [
           "Identity",
           "Map",
@@ -29337,7 +29338,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 264,
+        "line": 284,
         "nearby": [
           "Map",
           "Dungeon Runs",
@@ -29440,7 +29441,7 @@
     "Duration": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1747,
+        "line": 1757,
         "nearby": [
           "Reason",
           "When",
@@ -29450,7 +29451,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1752,
+        "line": 1762,
         "nearby": [
           "When",
           "Unknown",
@@ -29697,7 +29698,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 863,
+        "line": 868,
         "nearby": [
           "One last look, then the deployment starts.",
           "Server Identity",
@@ -29706,7 +29707,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 874,
+        "line": 879,
         "nearby": [
           "Network / Ports",
           "Auth / Token"
@@ -29714,7 +29715,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 885,
+        "line": 890,
         "nearby": [
           "Auth / Token",
           "Warnings / Missing Values",
@@ -30031,7 +30032,7 @@
     "Enable Automatic Docker Cleanup?": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1259,
+        "line": 1260,
         "nearby": [
           "Build Cache Cleanup Failed",
           "Image Cleanup Failed",
@@ -30043,7 +30044,7 @@
     "Enable Cleanup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1259,
+        "line": 1260,
         "nearby": [
           "Image Cleanup Failed",
           "Enable Automatic Docker Cleanup?",
@@ -30212,12 +30213,12 @@
     "Encrypted system backups and one-click updates.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 633,
+        "line": 641,
         "nearby": [
           "Start maps, manage players and admin work in one place.",
           "Backups and Updates",
-          "Before You Start",
-          "Best experience: run it directly on a Linux server."
+          "Servers running Dune Docker",
+          "Live from the Dune Docker Community"
         ]
       }
     ],
@@ -30360,7 +30361,7 @@
     "Enter a server title.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 782,
+        "line": 787,
         "nearby": [
           "Server Hostname (Datacenter ID)",
           "Steam App ID",
@@ -30396,7 +30397,7 @@
     "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 784,
+        "line": 789,
         "nearby": [
           "Enter a server title.",
           "Enter the Server IP, or auto to detect it.",
@@ -30442,7 +30443,7 @@
     "Enter the Server IP, or auto to detect it.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 783,
+        "line": 788,
         "nearby": [
           "Steam App ID",
           "Enter a server title.",
@@ -30454,7 +30455,7 @@
     "Enter the Steam App ID.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 785,
+        "line": 790,
         "nearby": [
           "Enter the Server IP, or auto to detect it.",
           "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
@@ -30929,7 +30930,7 @@
     "Everyone on the Internet": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 762,
+        "line": 767,
         "nearby": [
           "Sets the address your server announces.",
           "Install Mode: Public",
@@ -30962,7 +30963,7 @@
     "Everything Is Ready": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 719,
+        "line": 724,
         "nearby": [
           "Fix the Failed Checks Before Continuing",
           "Ready, with Warnings",
@@ -31213,7 +31214,7 @@
     "Existing Token Already Saved": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 801,
+        "line": 806,
         "nearby": [
           "Token",
           "Paste token",
@@ -31321,7 +31322,7 @@
     "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 307,
+        "line": 311,
         "nearby": [
           "Restore Steps",
           "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).",
@@ -31783,7 +31784,7 @@
     "Faction standings are not available.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 249,
+        "line": 267,
         "nearby": [
           "No progress is stored.",
           "Allegiance",
@@ -31807,7 +31808,7 @@
     "failed": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 720,
+        "line": 725,
         "nearby": [
           "passed ·",
           "warnings ·",
@@ -31826,7 +31827,7 @@
     "Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2712,
+        "line": 2722,
         "nearby": [
           "Getting Ready",
           "Info",
@@ -31836,7 +31837,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3158,
+        "line": 3168,
         "nearby": [
           "Unavailable",
           "Unknown",
@@ -31942,7 +31943,7 @@
     "Fastest Clear": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 266,
+        "line": 286,
         "nearby": [
           "Dungeons",
           "Highest Difficulty",
@@ -32650,7 +32651,7 @@
     "Finalizing Battlegroup Restart": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 119,
+        "line": 120,
         "nearby": [
           "Starting",
           "Starting battlegroup services.",
@@ -32662,7 +32663,7 @@
     "Finalizing Startup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 115,
+        "line": 116,
         "nearby": [
           "Stopping",
           "Stopping battlegroup services.",
@@ -32742,7 +32743,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 27,
+        "line": 29,
         "nearby": [
           "Review",
           "Install",
@@ -32752,7 +32753,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 34,
+        "line": 36,
         "nearby": [
           "Review",
           "Install",
@@ -32762,7 +32763,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 45,
+        "line": 47,
         "nearby": [
           "Passphrase",
           "Restore",
@@ -32881,7 +32882,7 @@
     "First Deployment Can Take a While": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 903,
+        "line": 908,
         "nearby": [
           "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
           "Downloads the Game Server Files",
@@ -32986,7 +32987,7 @@
     "Fix Binding": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1191,
+        "line": 1192,
         "nearby": [
           "Funcom Token Change Failed",
           "Double-check the token and try again.",
@@ -32996,7 +32997,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1598,
+        "line": 1599,
         "nearby": [
           "Opens the setup to change values and redeploy",
           "Redeploy Services",
@@ -33006,7 +33007,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1955,
+        "line": 1965,
         "nearby": [
           "Doctor diagnostics have not loaded yet.",
           "Fixing...",
@@ -33018,7 +33019,7 @@
     "Fix Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1200,
+        "line": 1201,
         "nearby": [
           "Binding Fixed",
           "Restart the battlegroup so game sockets bind to the local IP.",
@@ -33027,7 +33028,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1202,
+        "line": 1203,
         "nearby": [
           "Run the command shown in Doctor manually, then restart the battlegroup.",
           "Clean Docker Build Cache?",
@@ -33050,7 +33051,7 @@
     "Fix the Failed Checks Before Continuing": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 719,
+        "line": 724,
         "nearby": [
           "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.",
           "Checking This Host",
@@ -33062,7 +33063,7 @@
     "Fixing Binding": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1192,
+        "line": 1193,
         "nearby": [
           "Double-check the token and try again.",
           "Fix Binding",
@@ -33086,7 +33087,7 @@
     "Fixing...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1955,
+        "line": 1965,
         "nearby": [
           "Running Doctor Diagnostics",
           "Doctor diagnostics have not loaded yet.",
@@ -33184,7 +33185,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 178,
+        "line": 193,
         "nearby": [
           "Platform ID",
           "Funcom ID",
@@ -33358,7 +33359,7 @@
     "For LAN parties and testing. No port forwarding needed.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 769,
+        "line": 774,
         "nearby": [
           "Install Mode: Local",
           "Only My Network",
@@ -33370,7 +33371,7 @@
     "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 853,
+        "line": 858,
         "nearby": [
           "Internal Map Traffic",
           "IGW/S2S UDP ports start at",
@@ -33382,7 +33383,7 @@
     "For players to reach you, these three rules have to point at this Docker host.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 810,
+        "line": 815,
         "nearby": [
           "Paste your Funcom self-host token to continue to deployment.",
           "Ports and Firewall",
@@ -33606,7 +33607,7 @@
     "Forward Here": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 815,
+        "line": 820,
         "nearby": [
           "Internet",
           "Router / Firewall",
@@ -33654,12 +33655,24 @@
     "Free Disk Space": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1972,
+        "line": 1982,
         "nearby": [
           "Unused Images",
           "Build Cache",
           "Cleaning...",
           "Clean Images"
+        ]
+      }
+    ],
+    "Free Skill Points": [
+      {
+        "file": "console/web/src/features/players/PlayerSummary.tsx",
+        "line": 263,
+        "nearby": [
+          "Level",
+          "XP",
+          "Intel",
+          "No progress is stored."
         ]
       }
     ],
@@ -33714,7 +33727,7 @@
     "Frostbite": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 242,
+        "line": 257,
         "nearby": [
           "Sunstroke",
           "(Active)",
@@ -33839,7 +33852,7 @@
     "Funcom ID": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 177,
+        "line": 192,
         "nearby": [
           "Platform ID",
           "FLS ID",
@@ -33850,7 +33863,7 @@
     "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 789,
+        "line": 794,
         "nearby": [
           "Enter the Steam App ID.",
           "Funcom Token",
@@ -33862,19 +33875,19 @@
     "Funcom self-host token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 640,
+        "line": 635,
         "nearby": [
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
           "You will need your",
           "and a server with enough CPU, memory, disk, and open game ports.",
-          "What Should This Host Do?"
+          "Guided Setup"
         ]
       }
     ],
     "Funcom token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1525,
+        "line": 1526,
         "nearby": [
           "Service Restarted Successfully",
           "New Funcom Token",
@@ -33886,7 +33899,7 @@
     "Funcom Token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 23,
+        "line": 25,
         "nearby": [
           "Host Check",
           "Server Identity",
@@ -33896,7 +33909,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 31,
+        "line": 33,
         "nearby": [
           "Finish",
           "Server Identity",
@@ -33906,7 +33919,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 788,
+        "line": 793,
         "nearby": [
           "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
           "Enter the Steam App ID.",
@@ -33918,7 +33931,7 @@
     "Funcom token cannot be empty.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1167,
+        "line": 1168,
         "nearby": [
           "Settings Save Failed",
           "Token Save Failed",
@@ -33930,7 +33943,7 @@
     "Funcom Token Change Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1181,
+        "line": 1182,
         "nearby": [
           "Saving Funcom Token...",
           "Restarting Server",
@@ -33939,7 +33952,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1187,
+        "line": 1188,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Double-check the token and try again.",
@@ -33948,7 +33961,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1818,
+        "line": 1828,
         "nearby": [
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
           "Saving Settings",
@@ -33960,7 +33973,7 @@
     "Funcom Token Change Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1873,
+        "line": 1883,
         "nearby": [
           "The Funcom token was changed successfully and the server is up and running.",
           "Restarting Server",
@@ -33972,7 +33985,7 @@
     "Funcom Token Changed Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1855,
+        "line": 1865,
         "nearby": [
           "Restarting Server",
           "Checking Funcom Token",
@@ -33995,7 +34008,7 @@
     "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 895,
+        "line": 900,
         "nearby": [
           "Edit",
           "Warnings / Missing Values",
@@ -34007,7 +34020,7 @@
     "Funcom/FLS": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 213,
+        "line": 214,
         "nearby": [
           "Battlegroup Services",
           "Game Servers",
@@ -34137,7 +34150,7 @@
     "Game File Install Failed": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 126,
+        "line": 128,
         "nearby": [
           "Restoring Backup",
           "Game Files Installed",
@@ -34171,7 +34184,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 125,
+        "line": 127,
         "nearby": [
           "Restarting Dune Services",
           "Restoring Backup",
@@ -34183,7 +34196,7 @@
     "Game Map Ports": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 844,
+        "line": 849,
         "nearby": [
           "the Dune Docker Console (",
           "More About Ports",
@@ -34250,7 +34263,7 @@
     "Game Servers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 212,
+        "line": 213,
         "nearby": [
           "Messaging",
           "Battlegroup Services",
@@ -34282,7 +34295,7 @@
     "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 943,
+        "line": 948,
         "nearby": [
           "The Battlegroup did not start:",
           "Start it from Home once the console is back.",
@@ -34306,7 +34319,7 @@
     "Game UDP ports start at": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 845,
+        "line": 850,
         "nearby": [
           "More About Ports",
           "Game Map Ports",
@@ -34338,7 +34351,7 @@
     "Game Update Available": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 650,
+        "line": 651,
         "nearby": [
           "Loading Restart History",
           "Checking Game Updates and Docker Storage",
@@ -34397,7 +34410,7 @@
     "Gateway": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 92,
+        "line": 93,
         "nearby": [
           "them",
           "queued.",
@@ -34439,7 +34452,7 @@
     "Gateway DB monitoring not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2031,
+        "line": 2041,
         "nearby": [
           "Director heartbeat not recently observed",
           "Check Director logs if readiness is unhealthy.",
@@ -34735,7 +34748,7 @@
     "Getting Ready": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2606,
+        "line": 2616,
         "nearby": [
           "Stopped",
           "Needs Review",
@@ -34757,12 +34770,12 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 602,
+        "line": 606,
         "nearby": [
           "Welcome to Dune Docker Console",
           "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
           "Discord",
-          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom."
+          "What Should This Host Do?"
         ]
       }
     ],
@@ -35267,7 +35280,7 @@
     "Go to self-hosting and create a token.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 795,
+        "line": 800,
         "nearby": [
           "Open",
           "and sign in.",
@@ -35935,22 +35948,32 @@
     "Growth": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 245,
+        "line": 260,
         "nearby": [
           "Wallet",
           "No balance is stored.",
-          "Intel",
-          "No progress is stored."
+          "Level",
+          "XP"
         ]
       }
     ],
     "Guided Setup": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 631,
+        "line": 578,
         "nearby": [
-          "servers.",
-          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "Copy",
+          "Dune Docker Console",
+          "Setup steps",
+          "Step"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 639,
+        "nearby": [
+          "Funcom self-host token",
+          "and a server with enough CPU, memory, disk, and open game ports.",
           "Checks this host and walks you through every value.",
           "Maps and Players"
         ]
@@ -36263,7 +36286,7 @@
     "Health": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 969,
+        "line": 970,
         "nearby": [
           "Control",
           "Connection",
@@ -36273,7 +36296,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3054,
+        "line": 3064,
         "nearby": [
           "Ports",
           "Maps"
@@ -36281,7 +36304,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3060,
+        "line": 3070,
         "nearby": [
           "Maps",
           "Unavailable"
@@ -36289,14 +36312,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3067,
+        "line": 3077,
         "nearby": [
           "Unavailable"
         ]
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 238,
+        "line": 253,
         "nearby": [
           "Processed Ice",
           "Vitals",
@@ -36516,7 +36539,7 @@
     "Highest Difficulty": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 265,
+        "line": 285,
         "nearby": [
           "Dungeon Runs",
           "Dungeons",
@@ -36595,7 +36618,7 @@
     "Hold to Clear History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1740,
+        "line": 1750,
         "nearby": [
           "Refresh",
           "Permanently deletes all restart records",
@@ -36674,7 +36697,7 @@
     "Hold to Stop": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 674,
+        "line": 675,
         "nearby": [
           "Start Battlegroup",
           "Restart Battlegroup",
@@ -36684,7 +36707,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1614,
+        "line": 1615,
         "nearby": [
           "Loading Server Status and Readiness",
           "Start Battlegroup",
@@ -36758,7 +36781,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 596,
+        "line": 597,
         "nearby": [
           "battlegroup",
           "Restart queued",
@@ -36880,7 +36903,7 @@
     "Host Check": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 21,
+        "line": 23,
         "nearby": [
           "Welcome",
           "Server Identity",
@@ -36889,7 +36912,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 41,
+        "line": 43,
         "nearby": [
           "Finish",
           "Welcome",
@@ -36899,7 +36922,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 713,
+        "line": 718,
         "nearby": [
           "Start Restore",
           "The archive's admin password replaces this one. You may need to sign in again.",
@@ -36923,7 +36946,7 @@
     "Host network setting for public servers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1598,
+        "line": 1599,
         "nearby": [
           "Redeploy Services",
           "Fix Binding",
@@ -36935,7 +36958,7 @@
     "Host Processor Load": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 890,
+        "line": 891,
         "nearby": [
           "Readiness and health",
           "CPU Usage",
@@ -36969,7 +36992,7 @@
     "Host Uptime": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 913,
+        "line": 914,
         "nearby": [
           "Waiting for Sample",
           "Uptime",
@@ -37127,7 +37150,7 @@
     "How to Get One": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 792,
+        "line": 797,
         "nearby": [
           "Funcom Token",
           "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.",
@@ -37175,7 +37198,7 @@
     "Hydration": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 239,
+        "line": 254,
         "nearby": [
           "Health",
           "(Estimated Max)",
@@ -37231,7 +37254,7 @@
     "Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 261,
+        "line": 281,
         "nearby": [
           "K/D",
           "No fight has been recorded for this character.",
@@ -37417,7 +37440,7 @@
     "IGW/S2S UDP ports start at": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 853,
+        "line": 858,
         "nearby": [
           "Optional Direct Listing Ping",
           "Internal Map Traffic",
@@ -37429,7 +37452,7 @@
     "Image Cleanup Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1241,
+        "line": 1242,
         "nearby": [
           "Action completed.",
           "Build Cache Cleanup Failed",
@@ -37438,7 +37461,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1249,
+        "line": 1250,
         "nearby": [
           "Review the task details before trying again.",
           "Build Cache Cleanup Failed",
@@ -38202,7 +38225,7 @@
     "Info": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2700,
+        "line": 2710,
         "nearby": [
           "Needs Review",
           "Getting Ready",
@@ -38332,7 +38355,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 26,
+        "line": 28,
         "nearby": [
           "Ports",
           "Review",
@@ -38342,7 +38365,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 33,
+        "line": 35,
         "nearby": [
           "Funcom Token",
           "Review",
@@ -38415,7 +38438,7 @@
     "Install Mode: Local": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 765,
+        "line": 770,
         "nearby": [
           "Everyone on the Internet",
           "Listed publicly. You forward game ports on your router next.",
@@ -38427,7 +38450,7 @@
     "Install Mode: Public": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 759,
+        "line": 764,
         "nearby": [
           "Who Should Be Able to Join?",
           "Sets the address your server announces.",
@@ -38620,7 +38643,7 @@
     "Installing game files": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 53,
+        "line": 55,
         "nearby": [
           "Restore",
           "Finish",
@@ -38632,7 +38655,7 @@
     "Installing Game Files": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 127,
+        "line": 129,
         "nearby": [
           "Game Files Installed",
           "Game File Install Failed",
@@ -38700,7 +38723,7 @@
     "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 689,
+        "line": 694,
         "nearby": [
           "At least 12 characters and 5 different characters.",
           "Restore",
@@ -38805,7 +38828,7 @@
     "Instructions for Your Setup": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 828,
+        "line": 833,
         "nearby": [
           "This Host",
           "Docker",
@@ -38827,10 +38850,10 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 245,
+        "line": 264,
         "nearby": [
-          "No balance is stored.",
-          "Growth",
+          "XP",
+          "Free Skill Points",
           "No progress is stored.",
           "Allegiance"
         ]
@@ -38851,7 +38874,7 @@
     "Internal Map Traffic": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 852,
+        "line": 857,
         "nearby": [
           "range covers normal map growth.",
           "Optional Direct Listing Ping",
@@ -38873,7 +38896,7 @@
     "Internet": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 813,
+        "line": 818,
         "nearby": [
           "Local network mode needs no port forwarding. Keep this list for when you go public.",
           "Players",
@@ -39205,7 +39228,7 @@
     "it": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "queued across all maps. Restarting the battlegroup applies",
           "them",
@@ -40202,7 +40225,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 258,
+        "line": 278,
         "nearby": [
           "Kills",
           "Deaths",
@@ -40319,7 +40342,7 @@
     "Keep Enough Free Disk Space": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 904,
+        "line": 909,
         "nearby": [
           "Downloads the Game Server Files",
           "First Deployment Can Take a While",
@@ -40671,7 +40694,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 258,
+        "line": 278,
         "nearby": [
           "No standing with a House yet.",
           "Combat",
@@ -41575,7 +41598,7 @@
     "Leave empty to keep the current token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1525,
+        "line": 1526,
         "nearby": [
           "New Funcom Token",
           "Funcom token",
@@ -41599,7 +41622,7 @@
     "Leave on": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 776,
+        "line": 781,
         "nearby": [
           "Advanced Settings",
           "Server IP",
@@ -41669,7 +41692,7 @@
     "Left over from older versions. Running services do not use it.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1981,
         "nearby": [
           "Up to",
           "Can Be Freed",
@@ -41802,6 +41825,16 @@
           "Update Available",
           "Open Player",
           "All Maps"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerSummary.tsx",
+        "line": 261,
+        "nearby": [
+          "No balance is stored.",
+          "Growth",
+          "XP",
+          "Free Skill Points"
         ]
       }
     ],
@@ -41941,7 +41974,7 @@
     "Listed in the server browser for everyone.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1627,
         "nearby": [
           "Save Token",
           "Players connect to",
@@ -41953,7 +41986,7 @@
     "Listed publicly. You forward game ports on your router next.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 763,
+        "line": 768,
         "nearby": [
           "Install Mode: Public",
           "Everyone on the Internet",
@@ -42089,9 +42122,9 @@
     "Live from the Dune Docker Community": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 611,
+        "line": 646,
         "nearby": [
-          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
+          "Encrypted system backups and one-click updates.",
           "Servers running Dune Docker",
           "See All Servers",
           "Servers Running Dune Docker"
@@ -42973,7 +43006,7 @@
     "Loading Home Overview": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 631,
+        "line": 632,
         "nearby": [
           "Server Status Unavailable",
           "Retry Status Check",
@@ -43412,7 +43445,7 @@
     "Loading Restart History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 632,
+        "line": 633,
         "nearby": [
           "Retry Status Check",
           "Loading Home Overview",
@@ -43422,7 +43455,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1745,
+        "line": 1755,
         "nearby": [
           "Permanently deletes all restart records",
           "Hold to Clear History",
@@ -43512,7 +43545,7 @@
     "Loading Server Status and Readiness": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 598,
+        "line": 599,
         "nearby": [
           "Restart queued",
           "Home",
@@ -43522,7 +43555,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1607,
+        "line": 1608,
         "nearby": [
           "Copy Failed",
           "Server Control sections",
@@ -43815,7 +43848,7 @@
     "Local": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1628,
         "nearby": [
           "Not saved yet.",
           "Public",
@@ -43847,7 +43880,7 @@
     "Local network mode needs no port forwarding. Keep this list for when you go public.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 810,
+        "line": 815,
         "nearby": [
           "Ports and Firewall",
           "For players to reach you, these three rules have to point at this Docker host.",
@@ -43859,7 +43892,7 @@
     "Local Network Only": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 750,
+        "line": 755,
         "nearby": [
           "· Dune Docker ·",
           "Public",
@@ -45006,7 +45039,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1734,
+        "line": 1744,
         "nearby": [
           "All",
           "Battlegroup",
@@ -45016,7 +45049,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3034,
+        "line": 3044,
         "nearby": [
           "Containers",
           "Ports",
@@ -45076,7 +45109,7 @@
     "Maps and Players": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 632,
+        "line": 640,
         "nearby": [
           "Guided Setup",
           "Checks this host and walks you through every value.",
@@ -45088,7 +45121,7 @@
     "Maps come back one after another. Players can join once they are ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 735,
+        "line": 736,
         "nearby": [
           "Reset Widget Order",
           "Nobody can join until you start the Battlegroup.",
@@ -45603,7 +45636,7 @@
     "Memory": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 893,
+        "line": 894,
         "nearby": [
           "CPU Usage",
           "Host Processor Load",
@@ -46242,7 +46275,7 @@
     "Messaging": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 210,
+        "line": 211,
         "nearby": [
           "Stopping services, then starting them again.",
           "Database",
@@ -46433,7 +46466,7 @@
     "Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2197,
+        "line": 2207,
         "nearby": [
           "Title",
           "Region",
@@ -46624,7 +46657,7 @@
     "More About Ports": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 841,
+        "line": 846,
         "nearby": [
           "Do Not Publicly Expose",
           "the Dune Docker Console (",
@@ -46759,12 +46792,12 @@
     "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 657,
+        "line": 626,
         "nearby": [
           "Creates a fresh world and a new Battlegroup identity.",
           "Restore a Dune Docker System Backup",
-          "Backup Archive",
-          "The encrypted archive this console produced on the old server, downloaded from its Backups page."
+          "Before You Start",
+          "Best experience: run it directly on a Linux server."
         ]
       }
     ],
@@ -47088,7 +47121,7 @@
     "Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2599,
+        "line": 2609,
         "nearby": [
           "Starting",
           "Stopped",
@@ -47098,7 +47131,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2776,
+        "line": 2786,
         "nearby": [
           "Server status is unavailable.",
           "Unknown"
@@ -47106,35 +47139,35 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2845,
+        "line": 2855,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2846,
+        "line": 2856,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2857,
+        "line": 2867,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2862,
+        "line": 2872,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2884,
+        "line": 2894,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -47142,7 +47175,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2915,
+        "line": 2925,
         "nearby": [
           "Unknown",
           "{count0} of {count1}",
@@ -47152,7 +47185,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2924,
+        "line": 2934,
         "nearby": [
           "Warming",
           "Waiting",
@@ -47162,7 +47195,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2947,
+        "line": 2957,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -47170,14 +47203,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2956,
+        "line": 2966,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2964,
+        "line": 2974,
         "nearby": [
           "Unknown"
         ]
@@ -47253,7 +47286,7 @@
     "Network / Ports": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 874,
+        "line": 879,
         "nearby": [
           "Server Identity",
           "Edit",
@@ -47449,7 +47482,7 @@
     "New Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1525,
+        "line": 1526,
         "nearby": [
           "Service Restarted Successfully",
           "Funcom token",
@@ -47711,7 +47744,7 @@
     "Next": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1755,
+        "line": 1765,
         "nearby": [
           "Page",
           "of",
@@ -47741,7 +47774,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 947,
+        "line": 952,
         "nearby": [
           "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
           "Back"
@@ -48130,12 +48163,12 @@
     "No balance is stored.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 244,
+        "line": 259,
         "nearby": [
           "No saved vitals.",
           "Wallet",
           "Growth",
-          "Intel"
+          "Level"
         ]
       }
     ],
@@ -48305,7 +48338,7 @@
     "No Changes to Save": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1121,
+        "line": 1122,
         "nearby": [
           "Settings Save Failed",
           "Server title cannot be empty.",
@@ -48689,7 +48722,7 @@
     "No fight has been recorded for this character.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 258,
+        "line": 278,
         "nearby": [
           "Deaths",
           "K/D",
@@ -49197,7 +49230,7 @@
     "No Matching Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1746,
+        "line": 1756,
         "nearby": [
           "Hold to Clear History",
           "Loading Restart History",
@@ -49209,7 +49242,7 @@
     "No matching restarts have been recorded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1746,
+        "line": 1756,
         "nearby": [
           "Loading Restart History",
           "No Matching Restarts",
@@ -49763,9 +49796,9 @@
     "No progress is stored.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 245,
+        "line": 265,
         "nearby": [
-          "Growth",
+          "Free Skill Points",
           "Intel",
           "Allegiance",
           "Faction standings are not available."
@@ -50083,7 +50116,7 @@
     "No saved vitals.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 243,
+        "line": 258,
         "nearby": [
           "(Active)",
           "Frostbite",
@@ -50223,7 +50256,7 @@
     "No standing with a House yet.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 255,
+        "line": 275,
         "nearby": [
           "Player Must Be Offline",
           "Repair Faction",
@@ -50442,7 +50475,7 @@
     "Nobody can join until you start the Battlegroup.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 734,
+        "line": 735,
         "nearby": [
           "Widget Order Reset",
           "Reset Widget Order",
@@ -50868,7 +50901,7 @@
     "Not Enough Disk Space": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 113,
+        "line": 115,
         "nearby": [
           "{count0} warnings",
           "Deployment Complete!",
@@ -51211,7 +51244,7 @@
     "Not saved yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1627,
         "nearby": [
           "Listed in the server browser for everyone.",
           "Only reachable from your own network.",
@@ -51524,7 +51557,7 @@
     "Nothing to Clean Up": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1981,
         "nearby": [
           "Diagnostic Note",
           "Storage Can Be Cleaned Up",
@@ -51789,7 +51822,7 @@
     "of": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1754,
+        "line": 1764,
         "nearby": [
           "Completed",
           "Showing",
@@ -51799,7 +51832,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1755,
+        "line": 1765,
         "nearby": [
           "Previous",
           "Page",
@@ -52471,7 +52504,7 @@
     "One last look, then the deployment starts.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 860,
+        "line": 865,
         "nearby": [
           "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
           "Review",
@@ -52662,7 +52695,7 @@
     "Online Right Now": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 616,
+        "line": 651,
         "nearby": [
           "See All Servers",
           "Servers Running Dune Docker",
@@ -52674,7 +52707,7 @@
     "Online, player and region numbers cover the first": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 627,
+        "line": 662,
         "nearby": [
           "Players Online",
           "Regions",
@@ -52743,7 +52776,7 @@
     "Only My Network": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 768,
+        "line": 773,
         "nearby": [
           "Listed publicly. You forward game ports on your router next.",
           "Install Mode: Local",
@@ -52767,7 +52800,7 @@
     "Only reachable from your own network.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1627,
         "nearby": [
           "Players connect to",
           "Listed in the server browser for everyone.",
@@ -52885,7 +52918,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 794,
+        "line": 799,
         "nearby": [
           "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.",
           "How to Get One",
@@ -53220,7 +53253,7 @@
     "Open the Console Now": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 939,
+        "line": 944,
         "nearby": [
           "seconds.",
           "Ready to Explore?",
@@ -53244,7 +53277,7 @@
     "Open the relevant service logs for recent context.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2057,
+        "line": 2067,
         "nearby": [
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
           "Diagnostic Warning",
@@ -53299,7 +53332,7 @@
     "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 834,
+        "line": 839,
         "nearby": [
           "Instructions for Your Setup",
           "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.",
@@ -53311,7 +53344,7 @@
     "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 832,
+        "line": 837,
         "nearby": [
           "Docker",
           "Instructions for Your Setup",
@@ -53335,7 +53368,7 @@
     "Opens the setup to change values and redeploy": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1593,
+        "line": 1594,
         "nearby": [
           "Cleaning Docker Storage",
           "Server Control",
@@ -53391,7 +53424,7 @@
     "Optional Direct Listing Ping": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 848,
+        "line": 853,
         "nearby": [
           ". The",
           "range covers normal map growth.",
@@ -53690,7 +53723,7 @@
     "Overall": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2194,
+        "line": 2204,
         "nearby": [
           "Open the relevant service logs for recent context.",
           "Token Mismatch Detected",
@@ -53790,7 +53823,7 @@
     "Overmap": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 96,
+        "line": 97,
         "nearby": [
           "Text Router",
           "Survival 1",
@@ -54360,7 +54393,7 @@
     "Page": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1755,
+        "line": 1765,
         "nearby": [
           "of",
           "Previous",
@@ -54510,7 +54543,7 @@
     "Partition": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1749,
+        "line": 1759,
         "nearby": [
           "Duration",
           "Result",
@@ -54655,7 +54688,7 @@
     "passed ·": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 720,
+        "line": 725,
         "nearby": [
           "Ready, with Warnings",
           "Everything Is Ready",
@@ -54687,7 +54720,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 43,
+        "line": 45,
         "nearby": [
           "Host Check",
           "Backup Archive",
@@ -54697,7 +54730,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 680,
+        "line": 685,
         "nearby": [
           "Stored as",
           ". Nothing is applied until you confirm.",
@@ -54934,7 +54967,7 @@
     "Paste a new one only if you want to replace it.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 802,
+        "line": 807,
         "nearby": [
           "Paste token",
           "Existing Token Already Saved",
@@ -54946,7 +54979,7 @@
     "Paste token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 800,
+        "line": 805,
         "nearby": [
           "Copy the token and paste it here.",
           "Token",
@@ -54958,7 +54991,7 @@
     "Paste your Funcom self-host token to continue to deployment.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 804,
+        "line": 809,
         "nearby": [
           "Paste a new one only if you want to replace it.",
           "Ready to Save",
@@ -55377,7 +55410,7 @@
     "Performance": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 693,
+        "line": 694,
         "nearby": [
           "Hold to Stop",
           "Readiness & Health",
@@ -55387,7 +55420,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 916,
+        "line": 917,
         "nearby": [
           "Uptime",
           "Host Uptime",
@@ -55411,7 +55444,7 @@
     "Permanently deletes all restart records": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1739,
+        "line": 1749,
         "nearby": [
           "Restart Type",
           "Refresh",
@@ -55931,7 +55964,7 @@
     "Platform ID": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 172,
+        "line": 187,
         "nearby": [
           "Funcom ID",
           "FLS ID"
@@ -56128,7 +56161,7 @@
     "Player Controller": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 183,
+        "line": 198,
         "nearby": [
           "DB Player",
           "Account",
@@ -56187,7 +56220,7 @@
     "Player Must Be Offline": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 254,
+        "line": 274,
         "nearby": [
           "Restore earned faction progression and synchronize reputation.",
           "Repairing...",
@@ -56278,7 +56311,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 184,
+        "line": 199,
         "nearby": [
           "Account",
           "Player Controller",
@@ -56468,7 +56501,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 813,
+        "line": 818,
         "nearby": [
           "For players to reach you, these three rules have to point at this Docker host.",
           "Local network mode needs no port forwarding. Keep this list for when you go public.",
@@ -56580,7 +56613,7 @@
     "Players connect to": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1626,
+        "line": 1627,
         "nearby": [
           "Change Funcom Token",
           "Save Token",
@@ -56652,7 +56685,7 @@
     "Players Online": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 617,
+        "line": 652,
         "nearby": [
           "Servers Running Dune Docker",
           "Online Right Now",
@@ -56726,7 +56759,7 @@
     "Players see this name in the server browser.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1557,
+        "line": 1558,
         "nearby": [
           "Server Settings",
           "Server Title",
@@ -56810,7 +56843,7 @@
     "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1883,
+        "line": 1893,
         "nearby": [
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
           "Authorization Failed"
@@ -56818,7 +56851,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1892,
+        "line": 1902,
         "nearby": [
           "Authorization Failed",
           "Doctor Diagnostics",
@@ -56881,7 +56914,7 @@
     "Population": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2200,
+        "line": 2210,
         "nearby": [
           "Server IP",
           "Battlegroup",
@@ -56893,7 +56926,7 @@
     "Port": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2011,
+        "line": 2021,
         "nearby": [
           "Test Ports",
           "Used For",
@@ -56959,7 +56992,7 @@
     "Ports": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2009,
+        "line": 2019,
         "nearby": [
           "Run Checks",
           "Readiness has not been checked yet.",
@@ -56969,7 +57002,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3012,
+        "line": 3022,
         "nearby": [
           "Needs Review",
           "Containers",
@@ -56979,7 +57012,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 24,
+        "line": 26,
         "nearby": [
           "Server Identity",
           "Funcom Token",
@@ -57001,7 +57034,7 @@
     "Ports and Firewall": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 809,
+        "line": 814,
         "nearby": [
           "Ready to Save",
           "Paste your Funcom self-host token to continue to deployment.",
@@ -57088,7 +57121,7 @@
     "Postgres": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 99,
+        "line": 100,
         "nearby": [
           "RabbitMQ Admin",
           "RabbitMQ Game",
@@ -57259,7 +57292,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 162,
+        "line": 164,
         "nearby": [
           "Stopping Dune services before the database restore.",
           "Creating a pre-restore safety backup.",
@@ -57271,7 +57304,7 @@
     "Preparing deployment.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 184,
+        "line": 186,
         "nearby": [
           "Downloading or updating Dune server files.",
           "Preparing Dune database and world data.",
@@ -57283,7 +57316,7 @@
     "Preparing Dune database and world data.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Downloading required Docker images.",
           "Downloading or updating Dune server files.",
@@ -57295,7 +57328,7 @@
     "Preparing local runtime files.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 179,
+        "line": 181,
         "nearby": [
           "Starting Dune services.",
           "Saving server settings and token.",
@@ -57347,7 +57380,7 @@
     "Preparing the database volume.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 180,
+        "line": 182,
         "nearby": [
           "Saving server settings and token.",
           "Preparing local runtime files.",
@@ -57397,7 +57430,7 @@
     "Preparing the server workspace.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 196,
+        "line": 198,
         "nearby": [
           "Starting deployment tools.",
           "Saving setup settings.",
@@ -57581,7 +57614,7 @@
     "Previous": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1755,
+        "line": 1765,
         "nearby": [
           "Showing",
           "of",
@@ -57981,7 +58014,7 @@
     "Processed Ice": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 192,
+        "line": 207,
         "nearby": [
           "Solari Credit",
           "Solari Coin",
@@ -58084,7 +58117,7 @@
     "Public": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1628,
         "nearby": [
           "Only reachable from your own network.",
           "Not saved yet.",
@@ -58094,7 +58127,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 750,
+        "line": 755,
         "nearby": [
           "Unnamed Server",
           "· Dune Docker ·",
@@ -58116,7 +58149,7 @@
     "Public IP": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "Address",
           "Server IP",
@@ -58128,7 +58161,7 @@
     "Public IP bind detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2019,
+        "line": 2029,
         "nearby": [
           "Type",
           "State",
@@ -58762,7 +58795,7 @@
     "queued across all maps. Restarting the battlegroup applies": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "it",
           "them"
@@ -58849,7 +58882,7 @@
     "queued.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "it",
           "them",
@@ -58942,7 +58975,7 @@
     "RabbitMQ Admin": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 97,
+        "line": 98,
         "nearby": [
           "Survival 1",
           "Overmap",
@@ -58994,7 +59027,7 @@
     "RabbitMQ Game": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "Overmap",
           "RabbitMQ Admin",
@@ -59084,7 +59117,7 @@
     "range covers normal map growth.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 845,
+        "line": 850,
         "nearby": [
           "and Survival_1 commonly uses",
           ". The",
@@ -59239,7 +59272,7 @@
     "Readiness & Health": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 690,
+        "line": 691,
         "nearby": [
           "Restart Battlegroup",
           "Hold to Stop",
@@ -59251,7 +59284,7 @@
     "Readiness and health": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 829,
+        "line": 830,
         "nearby": [
           "Server IP",
           "Battlegroup",
@@ -59275,7 +59308,7 @@
     "Readiness Checks": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1994,
+        "line": 2004,
         "nearby": [
           "Clean Build Cache",
           "Clean Up Storage",
@@ -59287,7 +59320,7 @@
     "Readiness has not been checked yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1996,
+        "line": 2006,
         "nearby": [
           "Checked",
           "Run Checks",
@@ -59309,7 +59342,7 @@
     "Readiness is unavailable right now. The server may be starting, stopping, or stopped.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2754,
+        "line": 2764,
         "nearby": [
           "Stopped",
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
@@ -59333,7 +59366,7 @@
     "Reading setup details.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 197,
+        "line": 199,
         "nearby": [
           "Saving setup settings.",
           "Preparing the server workspace.",
@@ -59357,7 +59390,7 @@
     "Ready": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 786,
+        "line": 787,
         "nearby": [
           "Server details are still loading.",
           "Something needs your attention. The list below says what.",
@@ -59367,7 +59400,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3160,
+        "line": 3170,
         "nearby": [
           "Failed",
           "Attention Needed",
@@ -59396,7 +59429,7 @@
     "Ready to Explore?": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 939,
+        "line": 944,
         "nearby": [
           "Redirecting to the full console in",
           "seconds.",
@@ -59408,7 +59441,7 @@
     "Ready to Save": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 803,
+        "line": 808,
         "nearby": [
           "Existing Token Already Saved",
           "Paste a new one only if you want to replace it.",
@@ -59420,7 +59453,7 @@
     "Ready, with Warnings": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 719,
+        "line": 724,
         "nearby": [
           "Checking This Host",
           "Fix the Failed Checks Before Continuing",
@@ -59480,7 +59513,7 @@
     "Reason": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1747,
+        "line": 1757,
         "nearby": [
           "Restart History",
           "Target",
@@ -59490,7 +59523,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1750,
+        "line": 1760,
         "nearby": [
           "Result",
           "Partition",
@@ -59668,7 +59701,7 @@
     "Recent Runs": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 294,
+        "line": 314,
         "nearby": [
           "Best Time by Difficulty",
           "Show Fewer Items",
@@ -59738,7 +59771,7 @@
     "Recommended": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 648,
+        "line": 616,
         "nearby": [
           "What Should This Host Do?",
           "Switching later sends you back to this step.",
@@ -60122,7 +60155,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 159,
+        "line": 161,
         "nearby": [
           "Adapting imported backup to this Docker battlegroup.",
           "Restoring database contents from the selected backup.",
@@ -60158,7 +60191,7 @@
     "Redeploy Complete": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 918,
+        "line": 923,
         "nearby": [
           "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.",
           "Deployment Complete",
@@ -60170,7 +60203,7 @@
     "Redeploy Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 912,
+        "line": 917,
         "nearby": [
           "Advanced Review Data",
           "Deploy Server",
@@ -60182,7 +60215,7 @@
     "Redeploy Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1594,
+        "line": 1595,
         "nearby": [
           "Server Control",
           "Opens the setup to change values and redeploy",
@@ -60194,7 +60227,7 @@
     "Redeploying...": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 920,
+        "line": 925,
         "nearby": [
           "Redeploy Complete",
           "Deploying...",
@@ -60206,7 +60239,7 @@
     "Redirecting to the full console in": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 938,
+        "line": 943,
         "nearby": [
           "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
           "Restarting the console in",
@@ -60741,7 +60774,7 @@
     "Refresh": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1737,
+        "line": 1747,
         "nearby": [
           "Services",
           "Restart Type",
@@ -60984,7 +61017,7 @@
     "Refresh Status": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 667,
+        "line": 668,
         "nearby": [
           "Clean Up",
           "Refreshing",
@@ -61051,7 +61084,7 @@
     "Refreshing": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 667,
+        "line": 668,
         "nearby": [
           "Review Update",
           "Clean Up",
@@ -61073,7 +61106,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 176,
+        "line": 178,
         "nearby": [
           "Starting the deployment container.",
           "Downloading server assets, loading Funcom images, and preparing the database.",
@@ -61083,7 +61116,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 192,
+        "line": 194,
         "nearby": [
           "Deployment stopped.",
           "Starting game services.",
@@ -61095,7 +61128,7 @@
     "Refreshing Server Status": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1148,
+        "line": 1149,
         "nearby": [
           "Saving Settings",
           "Settings Saved — Battlegroup Restart Required",
@@ -61220,7 +61253,7 @@
     "Region": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "Server IP",
           "Public IP",
@@ -61230,7 +61263,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2196,
+        "line": 2206,
         "nearby": [
           "Overall",
           "Title",
@@ -61240,7 +61273,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 739,
+        "line": 744,
         "nearby": [
           "This is how players will see your server.",
           "Server Title",
@@ -61262,7 +61295,7 @@
     "Regions": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 618,
+        "line": 653,
         "nearby": [
           "Online Right Now",
           "Players Online",
@@ -61474,7 +61507,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 156,
+        "line": 158,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Database restore completed successfully. Restarting Dune services.",
@@ -62125,7 +62158,7 @@
     "Removes unused images and build cache.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1580,
+        "line": 1581,
         "nearby": [
           "Docker Storage",
           "Clean Up Every Week",
@@ -62192,7 +62225,7 @@
     "Removing unused Docker build cache.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1224,
+        "line": 1225,
         "nearby": [
           "Cleaning Docker Build Cache",
           "Clean Images",
@@ -62270,7 +62303,7 @@
     "Repair Faction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 254,
+        "line": 274,
         "nearby": [
           "Repairing...",
           "Player Must Be Offline",
@@ -62468,7 +62501,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 254,
+        "line": 274,
         "nearby": [
           "The player must be fully offline before their faction state can be repaired.",
           "Restore earned faction progression and synchronize reputation.",
@@ -62725,7 +62758,7 @@
     "reputation": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 252,
+        "line": 272,
         "nearby": [
           "Allegiance",
           "Faction standings are not available.",
@@ -63382,7 +63415,7 @@
     "Reset Widget Order": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 717,
+        "line": 718,
         "nearby": [
           "Performance",
           "Widget Order Reset",
@@ -63438,16 +63471,6 @@
     ],
     "Restart": [
       {
-        "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1676,
-        "nearby": [
-          "Copy Failed",
-          "Copy Address",
-          "Details",
-          "Restart History"
-        ]
-      },
-      {
         "file": "console/web/src/features/server/HomeHorizon.tsx",
         "line": 114,
         "nearby": [
@@ -63500,7 +63523,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 672,
+        "line": 673,
         "nearby": [
           "Start Battlegroup",
           "Hold to Stop",
@@ -63509,7 +63532,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1552,
+        "line": 1553,
         "nearby": [
           "Saving a new token restarts the services, and the token is checked afterwards.",
           "Start Battlegroup",
@@ -63541,7 +63564,7 @@
     "Restart command finished. Waiting for services to become ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 120,
+        "line": 121,
         "nearby": [
           "Services reported ready once. Confirming they stay ready.",
           "Waiting for Battlegroup Readiness",
@@ -63553,7 +63576,7 @@
     "Restart Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1364,
+        "line": 1365,
         "nearby": [
           "Restart queued",
           "Service Restarted Successfully",
@@ -63562,7 +63585,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1370,
+        "line": 1371,
         "nearby": [
           "Restarting",
           "Service Restarted Successfully"
@@ -63595,17 +63618,17 @@
     "Restart History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1733,
+        "line": 1743,
         "nearby": [
-          "Restart",
-          "Details",
+          "Copy Failed",
+          "Copy Address",
           "All",
           "Battlegroup"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1747,
+        "line": 1757,
         "nearby": [
           "No Matching Restarts",
           "No matching restarts have been recorded yet.",
@@ -63779,7 +63802,7 @@
     "Restart queued": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 394,
+        "line": 395,
         "nearby": [
           "Battlegroup Restart Failed",
           "battlegroup",
@@ -63789,7 +63812,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1296,
+        "line": 1297,
         "nearby": [
           "Battlegroup Restart Failed",
           "battlegroup",
@@ -63798,7 +63821,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1352,
+        "line": 1353,
         "nearby": [
           "Restarting",
           "Service Restarted Successfully",
@@ -63927,7 +63950,7 @@
     "Restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1199,
+        "line": 1200,
         "nearby": [
           "Fixing Binding",
           "Binding Fixed",
@@ -64030,7 +64053,7 @@
     "Restart Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1734,
+        "line": 1744,
         "nearby": [
           "Maps",
           "Services",
@@ -64054,7 +64077,7 @@
     "Restarting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1346,
+        "line": 1347,
         "nearby": [
           "battlegroup",
           "Restart queued",
@@ -64063,7 +64086,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1366,
+        "line": 1367,
         "nearby": [
           "Service Restarted Successfully",
           "Restart Failed"
@@ -64103,7 +64126,7 @@
     "Restarting Battlegroup": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 121,
+        "line": 122,
         "nearby": [
           "Waiting for Battlegroup Readiness",
           "Restart command finished. Waiting for services to become ready.",
@@ -64124,7 +64147,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 121,
+        "line": 123,
         "nearby": [
           "Restore Completed",
           "Backup Restore Failed",
@@ -64136,7 +64159,7 @@
     "Restarting Server": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1177,
+        "line": 1178,
         "nearby": [
           "Funcom token cannot be empty.",
           "Saving Funcom Token...",
@@ -64146,7 +64169,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1832,
+        "line": 1842,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Checking Funcom Token",
@@ -64155,7 +64178,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1863,
+        "line": 1873,
         "nearby": [
           "Funcom Token Changed Successfully",
           "The Funcom token was changed successfully and the server is up and running.",
@@ -64194,7 +64217,7 @@
     "Restarting the console": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 57,
+        "line": 59,
         "nearby": [
           "Restoring",
           "Starting the Battlegroup",
@@ -64218,7 +64241,7 @@
     "Restarting the console in": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 938,
+        "line": 943,
         "nearby": [
           "Dune Docker Console",
           "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
@@ -64254,7 +64277,7 @@
     "Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 970,
+        "line": 971,
         "nearby": [
           "Connection",
           "Health",
@@ -64317,7 +64340,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 44,
+        "line": 46,
         "nearby": [
           "Backup Archive",
           "Passphrase",
@@ -64327,7 +64350,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 688,
+        "line": 693,
         "nearby": [
           "Archive passphrase",
           "At least 12 characters and 5 different characters.",
@@ -64358,12 +64381,12 @@
     "Restore a Dune Docker System Backup": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 656,
+        "line": 625,
         "nearby": [
           "Deploy a New Server",
           "Creates a fresh world and a new Battlegroup identity.",
           "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
-          "Backup Archive"
+          "Before You Start"
         ]
       }
     ],
@@ -64406,7 +64429,7 @@
     "Restore Complete": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 73,
+        "line": 75,
         "nearby": [
           "Restarting the console",
           "assets",
@@ -64428,7 +64451,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 119,
+        "line": 121,
         "nearby": [
           "Deployment Failed",
           "Deploying Dune Server",
@@ -64531,7 +64554,7 @@
     "Restore earned faction progression and synchronize reputation.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 254,
+        "line": 274,
         "nearby": [
           "reputation",
           "The player must be fully offline before their faction state can be repaired.",
@@ -64625,7 +64648,7 @@
     "Restore Steps": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 75,
+        "line": 77,
         "nearby": [
           "Restore Stopped",
           "Restoring",
@@ -64637,7 +64660,7 @@
     "Restore Stopped": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 74,
+        "line": 76,
         "nearby": [
           "assets",
           "Restore Complete",
@@ -64684,7 +64707,7 @@
     "Restoring": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 55,
+        "line": 57,
         "nearby": [
           "Installing game files",
           "Checking the archive",
@@ -64694,7 +64717,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 75,
+        "line": 77,
         "nearby": [
           "Restore Complete",
           "Restore Stopped",
@@ -64706,7 +64729,7 @@
     "Restoring Backup": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 122,
+        "line": 124,
         "nearby": [
           "Backup Restore Failed",
           "Restarting Dune Services",
@@ -64761,7 +64784,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 158,
+        "line": 160,
         "nearby": [
           "Relinking restored characters to current Docker player identities.",
           "Adapting imported backup to this Docker battlegroup.",
@@ -64797,7 +64820,7 @@
     "Restoring System Backup": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 132,
+        "line": 134,
         "nearby": [
           "System Backup Restored",
           "System Backup Restore Failed",
@@ -64821,7 +64844,7 @@
     "Result": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1747,
+        "line": 1757,
         "nearby": [
           "When",
           "Duration",
@@ -65110,7 +65133,7 @@
     "Retry Restore": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 695,
+        "line": 700,
         "nearby": [
           "Restore",
           "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
@@ -65134,7 +65157,7 @@
     "Retry Status Check": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 609,
+        "line": 610,
         "nearby": [
           "Checking the battlegroup and its services. Server controls will appear when the check finishes.",
           "Server Status Unavailable",
@@ -65254,7 +65277,7 @@
     "Review": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 25,
+        "line": 27,
         "nearby": [
           "Funcom Token",
           "Ports",
@@ -65264,7 +65287,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 32,
+        "line": 34,
         "nearby": [
           "Server Identity",
           "Funcom Token",
@@ -65274,7 +65297,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 859,
+        "line": 864,
         "nearby": [
           "IGW/S2S UDP ports start at",
           "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
@@ -65354,7 +65377,7 @@
     "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2039,
+        "line": 2049,
         "nearby": [
           "Check Gateway logs if readiness is unhealthy.",
           "Advertised IP Warning",
@@ -65390,7 +65413,7 @@
     "Review the task details before trying again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1242,
+        "line": 1243,
         "nearby": [
           "Build Cache Cleanup Failed",
           "Image Cleanup Failed"
@@ -65400,7 +65423,7 @@
     "Review Update": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 650,
+        "line": 651,
         "nearby": [
           "Checking Game Updates and Docker Storage",
           "Game Update Available",
@@ -65539,7 +65562,7 @@
     "Router / Firewall": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 815,
+        "line": 820,
         "nearby": [
           "Players",
           "Internet",
@@ -65770,7 +65793,7 @@
     "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 600,
+        "line": 604,
         "nearby": [
           "Community Project · Led by RedBlink",
           "Welcome to Dune Docker Console",
@@ -65817,7 +65840,7 @@
     "Run Checks": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1994,
+        "line": 2004,
         "nearby": [
           "Checking…",
           "Checked",
@@ -65827,7 +65850,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 722,
+        "line": 727,
         "nearby": [
           "warnings ·",
           "failed",
@@ -65836,7 +65859,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 724,
+        "line": 729,
         "nearby": [
           "failed",
           "Server Identity",
@@ -66013,7 +66036,7 @@
     "Run the command shown in Doctor manually, then restart the battlegroup.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1200,
+        "line": 1201,
         "nearby": [
           "Restart the battlegroup so game sockets bind to the local IP.",
           "Fix Failed",
@@ -66116,7 +66139,7 @@
     "Running Doctor Diagnostics": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1951,
+        "line": 1961,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Doctor Diagnostics",
@@ -66140,7 +66163,7 @@
     "Running maps restart when you save.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1561,
+        "line": 1562,
         "nearby": [
           "Server Title",
           "Players see this name in the server browser.",
@@ -66511,7 +66534,7 @@
     "Save": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1571,
+        "line": 1572,
         "nearby": [
           "Region",
           "Battlegroup ID",
@@ -67057,7 +67080,7 @@
     "Save Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1561,
+        "line": 1562,
         "nearby": [
           "Players see this name in the server browser.",
           "Running maps restart when you save.",
@@ -67067,7 +67090,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1628,
+        "line": 1629,
         "nearby": [
           "Local",
           "Server Mode",
@@ -67111,7 +67134,7 @@
     "Save Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1624,
+        "line": 1625,
         "nearby": [
           "Hold to Stop",
           "Change Funcom Token",
@@ -67356,7 +67379,7 @@
     "Saving a new token restarts the services, and the token is checked afterwards.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1525,
+        "line": 1526,
         "nearby": [
           "Funcom token",
           "Leave empty to keep the current token",
@@ -67461,7 +67484,7 @@
     "Saving Funcom Token...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1172,
+        "line": 1173,
         "nearby": [
           "Token Save Failed",
           "Funcom token cannot be empty.",
@@ -67623,7 +67646,7 @@
     "Saving server settings and token.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 178,
+        "line": 180,
         "nearby": [
           "Refreshing generated map catalogs.",
           "Starting Dune services.",
@@ -67647,7 +67670,7 @@
     "Saving Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1130,
+        "line": 1131,
         "nearby": [
           "Server title cannot be empty.",
           "No Changes to Save",
@@ -67657,7 +67680,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1806,
+        "line": 1816,
         "nearby": [
           "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
@@ -67669,7 +67692,7 @@
     "Saving setup settings.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 195,
+        "line": 197,
         "nearby": [
           "Downloading assets and preparing game data.",
           "Starting deployment tools.",
@@ -68925,7 +68948,7 @@
     "seconds.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 938,
+        "line": 943,
         "nearby": [
           "Restarting the console in",
           "Redirecting to the full console in",
@@ -69000,7 +69023,7 @@
     "See All Servers": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 612,
+        "line": 647,
         "nearby": [
           "Servers running Dune Docker",
           "Live from the Dune Docker Community",
@@ -70174,7 +70197,7 @@
     "Server Browser Preview": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 745,
+        "line": 750,
         "nearby": [
           "Server Title",
           "Region",
@@ -70208,7 +70231,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1591,
+        "line": 1592,
         "nearby": [
           "Removes unused images and build cache.",
           "Cleaning Docker Storage",
@@ -70239,7 +70262,7 @@
     "Server Control sections": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1603,
+        "line": 1604,
         "nearby": [
           "Battlegroup ID Copied",
           "Copy Failed",
@@ -70263,7 +70286,7 @@
     "Server details are still loading.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 737,
+        "line": 738,
         "nearby": [
           "Maps come back one after another. Players can join once they are ready.",
           "World state is saved before the maps close.",
@@ -70297,7 +70320,7 @@
     "Server Hostname (Datacenter ID)": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 777,
+        "line": 782,
         "nearby": [
           "Leave on",
           "to detect it.",
@@ -70309,7 +70332,7 @@
     "Server Identity": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 22,
+        "line": 24,
         "nearby": [
           "Welcome",
           "Host Check",
@@ -70319,7 +70342,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 30,
+        "line": 32,
         "nearby": [
           "Install",
           "Finish",
@@ -70329,7 +70352,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 734,
+        "line": 739,
         "nearby": [
           "Run Checks",
           "This is how players will see your server.",
@@ -70338,7 +70361,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 863,
+        "line": 868,
         "nearby": [
           "Review",
           "One last look, then the deployment starts.",
@@ -70350,7 +70373,7 @@
     "Server IP": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 792,
+        "line": 793,
         "nearby": [
           "Something needs your attention. The list below says what.",
           "Ready",
@@ -70360,7 +70383,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1567,
+        "line": 1568,
         "nearby": [
           "Save Settings",
           "Address",
@@ -70370,7 +70393,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2198,
+        "line": 2208,
         "nearby": [
           "Region",
           "Mode",
@@ -70380,7 +70403,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 776,
+        "line": 781,
         "nearby": [
           "For LAN parties and testing. No port forwarding needed.",
           "Advanced Settings",
@@ -70392,7 +70415,7 @@
     "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 896,
+        "line": 901,
         "nearby": [
           "Warnings / Missing Values",
           "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.",
@@ -70464,7 +70487,7 @@
     "Server Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1628,
         "nearby": [
           "Public",
           "Local",
@@ -70510,7 +70533,7 @@
     "Server Settings": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1555,
+        "line": 1556,
         "nearby": [
           "Start Battlegroup",
           "Restart Battlegroup",
@@ -70546,7 +70569,7 @@
     "Server status is unavailable.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2756,
+        "line": 2766,
         "nearby": [
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
@@ -70558,7 +70581,7 @@
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2755,
+        "line": 2765,
         "nearby": [
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
@@ -70570,7 +70593,7 @@
     "Server Status Unavailable": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 606,
+        "line": 607,
         "nearby": [
           "Loading Server Status and Readiness",
           "Checking the battlegroup and its services. Server controls will appear when the check finishes.",
@@ -70582,7 +70605,7 @@
     "Server Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1557,
+        "line": 1558,
         "nearby": [
           "Restart Battlegroup",
           "Server Settings",
@@ -70602,7 +70625,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 737,
+        "line": 742,
         "nearby": [
           "Server Identity",
           "This is how players will see your server.",
@@ -70614,7 +70637,7 @@
     "Server title cannot be empty.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1112,
+        "line": 1113,
         "nearby": [
           "Restarts",
           "Settings Save Failed",
@@ -70658,10 +70681,10 @@
     "Servers running Dune Docker": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 608,
+        "line": 643,
         "nearby": [
-          "Discord",
-          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
+          "Backups and Updates",
+          "Encrypted system backups and one-click updates.",
           "Live from the Dune Docker Community",
           "See All Servers"
         ]
@@ -70670,7 +70693,7 @@
     "Servers Running Dune Docker": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 615,
+        "line": 650,
         "nearby": [
           "Live from the Dune Docker Community",
           "See All Servers",
@@ -70682,19 +70705,19 @@
     "servers.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 627,
+        "line": 662,
         "nearby": [
           "Regions",
           "Online, player and region numbers cover the first",
           "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
-          "Guided Setup"
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom."
         ]
       }
     ],
     "Service Restarted Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1361,
+        "line": 1362,
         "nearby": [
           "Restarting",
           "Restart queued",
@@ -70703,7 +70726,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1479,
+        "line": 1480,
         "nearby": [
           "Restarting",
           "Restart Failed",
@@ -70712,7 +70735,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1491,
+        "line": 1492,
         "nearby": [
           "Restart Failed",
           "New Funcom Token",
@@ -70723,7 +70746,7 @@
     "Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1734,
+        "line": 1744,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -70774,7 +70797,7 @@
     "Services reported ready once. Confirming they stay ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 115,
+        "line": 116,
         "nearby": [
           "Stopping battlegroup services.",
           "Finalizing Startup",
@@ -70784,7 +70807,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 119,
+        "line": 120,
         "nearby": [
           "Starting battlegroup services.",
           "Finalizing Battlegroup Restart",
@@ -71179,7 +71202,7 @@
     "Sets the address your server announces.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 757,
+        "line": 762,
         "nearby": [
           "Local Network Only",
           "Who Should Be Able to Join?",
@@ -71335,7 +71358,7 @@
     "Settings Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1112,
+        "line": 1113,
         "nearby": [
           "Health",
           "Restarts",
@@ -71345,7 +71368,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1159,
+        "line": 1160,
         "nearby": [
           "Settings Saved — Battlegroup Restart Required",
           "Settings Saved Successfully",
@@ -71354,7 +71377,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1161,
+        "line": 1162,
         "nearby": [
           "Settings Saved Successfully",
           "Token Save Failed",
@@ -71365,7 +71388,7 @@
     "Settings Saved — Battlegroup Restart Required": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1135,
+        "line": 1136,
         "nearby": [
           "No Changes to Save",
           "Saving Settings",
@@ -71374,7 +71397,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1158,
+        "line": 1159,
         "nearby": [
           "Refreshing Server Status",
           "Settings Saved Successfully",
@@ -71385,7 +71408,7 @@
     "Settings Saved Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1158,
+        "line": 1159,
         "nearby": [
           "Refreshing Server Status",
           "Settings Saved — Battlegroup Restart Required",
@@ -71420,7 +71443,7 @@
     "Setup completed successfully. The server has been redeployed and the full console is still available.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 930,
+        "line": 935,
         "nearby": [
           "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
           "The server was installed successfully. The full console is ready to open.",
@@ -71432,10 +71455,10 @@
     "Setup steps": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 576,
+        "line": 580,
         "nearby": [
-          "Copy Failed",
-          "Copy",
+          "Dune Docker Console",
+          "Guided Setup",
           "Step",
           "of"
         ]
@@ -71654,7 +71677,7 @@
     "Show All {count0} Items": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 320,
+        "line": 340,
         "nearby": [
           "Unknown Character",
           "Show Fewer Items"
@@ -71801,7 +71824,7 @@
     "Show Fewer Items": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 292,
+        "line": 312,
         "nearby": [
           "Showing the latest {count0} runs.",
           "Best Time by Difficulty",
@@ -71811,7 +71834,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 320,
+        "line": 340,
         "nearby": [
           "Recent Runs",
           "Unknown Character",
@@ -72008,7 +72031,7 @@
     "Showing": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1754,
+        "line": 1764,
         "nearby": [
           "Duration",
           "Completed",
@@ -72130,7 +72153,7 @@
     "Showing the latest {count0} runs.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 268,
+        "line": 288,
         "nearby": [
           "Highest Difficulty",
           "Fastest Clear",
@@ -73214,7 +73237,7 @@
     "Solari Coin": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 191,
+        "line": 206,
         "nearby": [
           "Player State",
           "Solari Credit",
@@ -73274,7 +73297,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 190,
+        "line": 205,
         "nearby": [
           "Player Controller",
           "Player State",
@@ -73416,7 +73439,7 @@
     "Something needs your attention. The list below says what.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 738,
+        "line": 739,
         "nearby": [
           "World state is saved before the maps close.",
           "Server details are still loading.",
@@ -73790,7 +73813,7 @@
     "Spice Addiction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 240,
+        "line": 255,
         "nearby": [
           "(Estimated Max)",
           "Hydration",
@@ -74008,7 +74031,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 669,
+        "line": 670,
         "nearby": [
           "Refreshing",
           "Refresh Status",
@@ -74017,7 +74040,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 671,
+        "line": 672,
         "nearby": [
           "Refresh Status",
           "Restart Battlegroup",
@@ -74026,7 +74049,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1551,
+        "line": 1552,
         "nearby": [
           "Leave empty to keep the current token",
           "Saving a new token restarts the services, and the token is checked afterwards.",
@@ -74036,7 +74059,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1612,
+        "line": 1613,
         "nearby": [
           "Server Control sections",
           "Loading Server Status and Readiness",
@@ -74060,7 +74083,7 @@
     "Start command finished. Waiting for services to become ready.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 116,
+        "line": 117,
         "nearby": [
           "Services reported ready once. Confirming they stay ready.",
           "Waiting for Server Readiness",
@@ -74072,7 +74095,7 @@
     "Start Deployment": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 921,
+        "line": 926,
         "nearby": [
           "Deploying...",
           "Redeploying...",
@@ -74096,7 +74119,7 @@
     "Start it from Home once the console is back.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 942,
+        "line": 947,
         "nearby": [
           "The archive's admin password is now this host's, so you may be asked to sign in again.",
           "The Battlegroup did not start:",
@@ -74120,7 +74143,7 @@
     "Start maps, manage players and admin work in one place.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 632,
+        "line": 640,
         "nearby": [
           "Checks this host and walks you through every value.",
           "Maps and Players",
@@ -74132,7 +74155,7 @@
     "Start Redeploy": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 921,
+        "line": 926,
         "nearby": [
           "Redeploying...",
           "Start Deployment",
@@ -74144,7 +74167,7 @@
     "Start Restore": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 695,
+        "line": 700,
         "nearby": [
           "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
           "Retry Restore",
@@ -74192,7 +74215,7 @@
     "Starting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 117,
+        "line": 118,
         "nearby": [
           "Waiting for Server Readiness",
           "Start command finished. Waiting for services to become ready.",
@@ -74202,7 +74225,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2591,
+        "line": 2601,
         "nearby": [
           "Battlegroup",
           "Population",
@@ -74244,7 +74267,7 @@
     "Starting battlegroup services.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 117,
+        "line": 118,
         "nearby": [
           "Start command finished. Waiting for services to become ready.",
           "Starting",
@@ -74256,7 +74279,7 @@
     "Starting deployment tools.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 194,
+        "line": 196,
         "nearby": [
           "Refreshing generated map catalogs.",
           "Downloading assets and preparing game data.",
@@ -74268,7 +74291,7 @@
     "Starting deployment.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 198,
+        "line": 200,
         "nearby": [
           "Preparing the server workspace.",
           "Reading setup details.",
@@ -74280,7 +74303,7 @@
     "Starting Dune services.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 177,
+        "line": 179,
         "nearby": [
           "Downloading server assets, loading Funcom images, and preparing the database.",
           "Refreshing generated map catalogs.",
@@ -74292,7 +74315,7 @@
     "Starting game services.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 191,
+        "line": 193,
         "nearby": [
           "Deployment complete.",
           "Deployment stopped.",
@@ -74316,7 +74339,7 @@
     "Starting the Battlegroup": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 56,
+        "line": 58,
         "nearby": [
           "Checking the archive",
           "Restoring",
@@ -74328,7 +74351,7 @@
     "Starting the deployment container.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 174,
+        "line": 176,
         "nearby": [
           "Deployment finished. The game services are starting and may need several minutes before they are ready.",
           "Deployment failed. Open the deployment log to see the last server output.",
@@ -74420,7 +74443,7 @@
     "State": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2011,
+        "line": 2021,
         "nearby": [
           "Port",
           "Type",
@@ -74589,7 +74612,7 @@
     "Steam App ID": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 778,
+        "line": 783,
         "nearby": [
           "to detect it.",
           "Server Hostname (Datacenter ID)",
@@ -74601,7 +74624,7 @@
     "Steam could not download the Dune server files from its selected content host. This is usually temporary; retry deployment later so Steam can select another host.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 234,
+        "line": 236,
         "nearby": [
           "Starting deployment.",
           "There is not enough free disk space for a safe Dune server deployment. Free up disk space or move Docker's data-root to a larger disk, then retry."
@@ -74623,7 +74646,7 @@
     "Steam Download Failed": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 114,
+        "line": 116,
         "nearby": [
           "Deployment Complete!",
           "Not Enough Disk Space",
@@ -74646,9 +74669,9 @@
     "Step": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 593,
+        "line": 597,
         "nearby": [
-          "Copy",
+          "Guided Setup",
           "Setup steps",
           "of",
           "Dune Docker Console logo"
@@ -74762,7 +74785,7 @@
     "Stopped": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2598,
+        "line": 2608,
         "nearby": [
           "Population",
           "Starting",
@@ -74772,7 +74795,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2719,
+        "line": 2729,
         "nearby": [
           "Failed",
           "Warming",
@@ -74822,7 +74845,7 @@
     "Stopping": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 113,
+        "line": 114,
         "nearby": [
           "RabbitMQ Game",
           "Postgres",
@@ -74844,7 +74867,7 @@
     "Stopping battlegroup services.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 113,
+        "line": 114,
         "nearby": [
           "Postgres",
           "Stopping",
@@ -74866,7 +74889,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 160,
+        "line": 162,
         "nearby": [
           "Restoring database contents from the selected backup.",
           "Recreating the Dune database before import.",
@@ -74890,7 +74913,7 @@
     "Stopping services, then starting them again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 121,
+        "line": 122,
         "nearby": [
           "Restart command finished. Waiting for services to become ready.",
           "Restarting Battlegroup",
@@ -74971,7 +74994,7 @@
     "Storage Can Be Cleaned Up": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1981,
         "nearby": [
           "Fix Binding",
           "Diagnostic Note",
@@ -75040,7 +75063,7 @@
     "Stored as": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 675,
+        "line": 680,
         "nearby": [
           "System backup archive",
           "Uploading...",
@@ -75306,7 +75329,7 @@
     "Sunstroke": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 241,
+        "line": 256,
         "nearby": [
           "Hydration",
           "Spice Addiction",
@@ -75354,7 +75377,7 @@
     "Survival 1": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 95,
+        "line": 96,
         "nearby": [
           "Director",
           "Text Router",
@@ -75563,9 +75586,9 @@
     "Switching later sends you back to this step.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 645,
+        "line": 613,
         "nearby": [
-          "and a server with enough CPU, memory, disk, and open game ports.",
+          "Discord",
           "What Should This Host Do?",
           "Recommended",
           "Deploy a New Server"
@@ -75646,7 +75669,7 @@
     "System backup archive": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 667,
+        "line": 672,
         "nearby": [
           "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
           "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.",
@@ -75715,7 +75738,7 @@
     "System Backup Restore Failed": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 131,
+        "line": 133,
         "nearby": [
           "Installing Game Files",
           "System Backup Restored",
@@ -75737,7 +75760,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 130,
+        "line": 132,
         "nearby": [
           "Game File Install Failed",
           "Installing Game Files",
@@ -76061,7 +76084,7 @@
     "Target": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1747,
+        "line": 1757,
         "nearby": [
           "No matching restarts have been recorded yet.",
           "Restart History",
@@ -76150,7 +76173,7 @@
     "Technical details": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 961,
+        "line": 962,
         "nearby": [
           "Performance",
           "0 B",
@@ -76188,7 +76211,7 @@
       },
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 66,
+        "line": 68,
         "nearby": [
           "This can take a while on a fresh server. Elapsed time:",
           "Deployment Log",
@@ -76686,7 +76709,7 @@
     "Test Ports": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2009,
+        "line": 2019,
         "nearby": [
           "Testing…",
           "Tested",
@@ -76710,7 +76733,7 @@
     "Tested": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2009,
+        "line": 2019,
         "nearby": [
           "Ports",
           "Testing…",
@@ -76734,7 +76757,7 @@
     "Testing…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2009,
+        "line": 2019,
         "nearby": [
           "Readiness has not been checked yet.",
           "Ports",
@@ -76746,7 +76769,7 @@
     "Text Router": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 94,
+        "line": 95,
         "nearby": [
           "Gateway",
           "Director",
@@ -76845,7 +76868,7 @@
     "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 304,
+        "line": 308,
         "nearby": [
           "Restoring",
           "Restore Steps",
@@ -76965,7 +76988,7 @@
     "The archive's admin password is now this host's, so you may be asked to sign in again.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 941,
+        "line": 946,
         "nearby": [
           "Ready to Explore?",
           "Open the Console Now",
@@ -76977,7 +77000,7 @@
     "The archive's admin password replaces this one. You may need to sign in again.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 707,
+        "line": 712,
         "nearby": [
           "Retry Restore",
           "Start Restore",
@@ -77024,7 +77047,7 @@
     "The Battlegroup did not start:": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 942,
+        "line": 947,
         "nearby": [
           "Open the Console Now",
           "The archive's admin password is now this host's, so you may be asked to sign in again.",
@@ -77486,7 +77509,7 @@
     "the Dune Docker Console (": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 838,
+        "line": 843,
         "nearby": [
           "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
           "Do Not Publicly Expose",
@@ -77510,9 +77533,9 @@
     "The encrypted archive this console produced on the old server, downloaded from its Backups page.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 664,
+        "line": 669,
         "nearby": [
-          "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
           "Backup Archive",
           "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.",
           "System backup archive"
@@ -77628,7 +77651,7 @@
     "The Funcom token was changed successfully and the server is up and running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1856,
+        "line": 1866,
         "nearby": [
           "Checking Funcom Token",
           "Funcom Token Changed Successfully",
@@ -78210,7 +78233,7 @@
     "The passphrase set when this archive was created. There is no way to open it without that passphrase.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 681,
+        "line": 686,
         "nearby": [
           ". Nothing is applied until you confirm.",
           "Passphrase",
@@ -78281,7 +78304,7 @@
     "The player must be fully offline before their faction state can be repaired.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 254,
+        "line": 274,
         "nearby": [
           "Faction standings are not available.",
           "reputation",
@@ -78566,7 +78589,7 @@
     "The server was installed successfully. The full console is ready to open.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 930,
+        "line": 935,
         "nearby": [
           "Congratulations",
           "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
@@ -78701,7 +78724,7 @@
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 929,
+        "line": 934,
         "nearby": [
           "Start Redeploy",
           "Congratulations",
@@ -78713,7 +78736,7 @@
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1874,
+        "line": 1884,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Needs Review",
@@ -78725,7 +78748,7 @@
     "The token was saved, but the server restart failed. Check the task details and try again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1181,
+        "line": 1182,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Failed",
@@ -78734,7 +78757,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1819,
+        "line": 1829,
         "nearby": [
           "Saving Settings",
           "Funcom Token Change Failed",
@@ -78875,7 +78898,7 @@
     "them": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "queued across all maps. Restarting the battlegroup applies",
           "it",
@@ -78898,7 +78921,7 @@
     "There is not enough free disk space for a safe Dune server deployment. Free up disk space or move Docker's data-root to a larger disk, then retry.": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 228,
+        "line": 230,
         "nearby": [
           "Reading setup details.",
           "Starting deployment.",
@@ -79196,7 +79219,7 @@
     "This can take a while on a fresh server. Elapsed time:": [
       {
         "file": "console/web/src/components/TaskProgress.tsx",
-        "line": 55,
+        "line": 57,
         "nearby": [
           "Dismiss",
           "Deployment Log",
@@ -79489,7 +79512,7 @@
     "This Host": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 817,
+        "line": 822,
         "nearby": [
           "Router / Firewall",
           "Forward Here",
@@ -79548,7 +79571,7 @@
     "This is how players will see your server.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 735,
+        "line": 740,
         "nearby": [
           "Run Checks",
           "Server Identity",
@@ -79762,7 +79785,7 @@
     "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 915,
+        "line": 920,
         "nearby": [
           "Redeploy Server",
           "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
@@ -79822,7 +79845,7 @@
     "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 914,
+        "line": 919,
         "nearby": [
           "Deploy Server",
           "Redeploy Server",
@@ -80232,7 +80255,7 @@
     "Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2195,
+        "line": 2205,
         "nearby": [
           "Token Mismatch Detected",
           "Overall",
@@ -80327,7 +80350,7 @@
     "to detect it.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 776,
+        "line": 781,
         "nearby": [
           "Server IP",
           "Leave on",
@@ -80402,7 +80425,7 @@
     "Token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 800,
+        "line": 805,
         "nearby": [
           "Go to self-hosting and create a token.",
           "Copy the token and paste it here.",
@@ -80462,7 +80485,7 @@
     "Token Mismatch Detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2172,
+        "line": 2182,
         "nearby": [
           "Diagnostic Warning",
           "Open the relevant service logs for recent context.",
@@ -80474,7 +80497,7 @@
     "Token Save Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1167,
+        "line": 1168,
         "nearby": [
           "Settings Save Failed",
           "Funcom token cannot be empty.",
@@ -81540,7 +81563,7 @@
     "Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2011,
+        "line": 2021,
         "nearby": [
           "Used For",
           "Port",
@@ -81716,7 +81739,7 @@
     "Unavailable": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3123,
+        "line": 3133,
         "nearby": [
           "Health",
           "Unknown"
@@ -81724,7 +81747,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3124,
+        "line": 3134,
         "nearby": [
           "Health",
           "Unknown",
@@ -82155,7 +82178,7 @@
     "Unknown": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1751,
+        "line": 1761,
         "nearby": [
           "Reason",
           "When",
@@ -82165,7 +82188,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1771,
         "nearby": [
           "of",
           "Next",
@@ -82175,7 +82198,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2770,
+        "line": 2780,
         "nearby": [
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
           "Server status is unavailable.",
@@ -82184,21 +82207,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2843,
+        "line": 2853,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2873,
+        "line": 2883,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2904,
+        "line": 2914,
         "nearby": [
           "Needs Review",
           "{count0} of {count1}"
@@ -82206,7 +82229,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2941,
+        "line": 2951,
         "nearby": [
           "Waiting",
           "Needs Review",
@@ -82215,7 +82238,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2953,
+        "line": 2963,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review"
@@ -82223,21 +82246,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2961,
+        "line": 2971,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2969,
+        "line": 2979,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2977,
+        "line": 2987,
         "nearby": [
           "Needs Review",
           "Containers"
@@ -82245,7 +82268,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3157,
+        "line": 3167,
         "nearby": [
           "Unavailable",
           "Failed",
@@ -82266,7 +82289,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 311,
+        "line": 331,
         "nearby": [
           "Show Fewer Items",
           "Recent Runs",
@@ -82522,7 +82545,7 @@
     "Unnamed Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 749,
+        "line": 754,
         "nearby": [
           "Region",
           "Server Browser Preview",
@@ -82782,7 +82805,7 @@
     "Unused Docker build cache can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2049,
+        "line": 2059,
         "nearby": [
           "Unused Docker images can be cleaned",
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
@@ -82794,7 +82817,7 @@
     "Unused Docker build cache was cleaned.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1236,
+        "line": 1237,
         "nearby": [
           "Build Cache Cleaned",
           "Clean Images",
@@ -82806,7 +82829,7 @@
     "Unused Docker images can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2043,
+        "line": 2053,
         "nearby": [
           "Advertised IP Warning",
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
@@ -82818,7 +82841,7 @@
     "Unused Images": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1972,
+        "line": 1982,
         "nearby": [
           "Left over from older versions. Running services do not use it.",
           "Docker only holds what the server needs.",
@@ -82907,7 +82930,7 @@
     "Up to": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1971,
+        "line": 1981,
         "nearby": [
           "Storage Can Be Cleaned Up",
           "Nothing to Clean Up",
@@ -83501,7 +83524,7 @@
     "Uploading...": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 674,
+        "line": 679,
         "nearby": [
           "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.",
           "System backup archive",
@@ -83536,7 +83559,7 @@
     "Uptime": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 907,
+        "line": 908,
         "nearby": [
           "Disk",
           "Waiting for Sample",
@@ -83607,7 +83630,7 @@
     "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2021,
+        "line": 2031,
         "nearby": [
           "State",
           "Public IP bind detected",
@@ -83713,7 +83736,7 @@
     "Used For": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2011,
+        "line": 2021,
         "nearby": [
           "Tested",
           "Test Ports",
@@ -84801,7 +84824,7 @@
     "Vitals": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 237,
+        "line": 252,
         "nearby": [
           "Solari Coin",
           "Processed Ice",
@@ -84975,7 +84998,7 @@
     "Waiting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2920,
+        "line": 2930,
         "nearby": [
           "Needs Review",
           "Warming",
@@ -85006,7 +85029,7 @@
     "Waiting for Battlegroup Readiness": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 120,
+        "line": 121,
         "nearby": [
           "Finalizing Battlegroup Restart",
           "Services reported ready once. Confirming they stay ready.",
@@ -85061,7 +85084,7 @@
     "Waiting for Sample": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 897,
+        "line": 898,
         "nearby": [
           "Host Processor Load",
           "Memory",
@@ -85070,7 +85093,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 904,
+        "line": 905,
         "nearby": [
           "Disk",
           "Uptime",
@@ -85100,7 +85123,7 @@
     "Waiting for Server Readiness": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 116,
+        "line": 117,
         "nearby": [
           "Finalizing Startup",
           "Services reported ready once. Confirming they stay ready.",
@@ -85182,7 +85205,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 244,
+        "line": 259,
         "nearby": [
           "Frostbite",
           "No saved vitals.",
@@ -85270,7 +85293,7 @@
     "Warming": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2718,
+        "line": 2728,
         "nearby": [
           "Info",
           "Failed",
@@ -85280,7 +85303,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2919,
+        "line": 2929,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review",
@@ -85337,7 +85360,7 @@
     "warnings ·": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 720,
+        "line": 725,
         "nearby": [
           "Everything Is Ready",
           "passed ·",
@@ -85349,7 +85372,7 @@
     "Warnings / Missing Values": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 893,
+        "line": 898,
         "nearby": [
           "Auth / Token",
           "Edit",
@@ -85652,7 +85675,7 @@
     "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 714,
+        "line": 719,
         "nearby": [
           "The archive's admin password replaces this one. You may need to sign in again.",
           "Host Check",
@@ -85775,7 +85798,7 @@
     "Welcome": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 20,
+        "line": 22,
         "nearby": [
           "Host Check",
           "Server Identity"
@@ -85783,7 +85806,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 40,
+        "line": 42,
         "nearby": [
           "Install",
           "Finish",
@@ -85817,7 +85840,7 @@
     "Welcome to Dune Docker Console": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 599,
+        "line": 603,
         "nearby": [
           "Dune Docker Console logo",
           "Community Project · Led by RedBlink",
@@ -85944,10 +85967,10 @@
     "What Should This Host Do?": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 644,
+        "line": 612,
         "nearby": [
-          "Funcom self-host token",
-          "and a server with enough CPU, memory, disk, and open game ports.",
+          "GitHub",
+          "Discord",
           "Switching later sends you back to this step.",
           "Recommended"
         ]
@@ -86004,7 +86027,7 @@
     "When": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1747,
+        "line": 1757,
         "nearby": [
           "Target",
           "Reason",
@@ -86014,7 +86037,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1751,
+        "line": 1761,
         "nearby": [
           "Partition",
           "Reason",
@@ -86234,7 +86257,7 @@
     "Who Should Be Able to Join?": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 756,
+        "line": 761,
         "nearby": [
           "Public",
           "Local Network Only",
@@ -86282,7 +86305,7 @@
     "Widget Order Reset": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 716,
+        "line": 717,
         "nearby": [
           "Readiness & Health",
           "Performance",
@@ -86670,7 +86693,7 @@
     "World state is saved before the maps close.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 736,
+        "line": 737,
         "nearby": [
           "Nobody can join until you start the Battlegroup.",
           "Maps come back one after another. Players can join once they are ready.",
@@ -86817,6 +86840,16 @@
           "Actions",
           "Add XP…"
         ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerSummary.tsx",
+        "line": 262,
+        "nearby": [
+          "Growth",
+          "Level",
+          "Free Skill Points",
+          "Intel"
+        ]
       }
     ],
     "XP Change": [
@@ -86937,7 +86970,7 @@
     "You will need your": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 640,
+        "line": 635,
         "nearby": [
           "Best experience: run it directly on a Linux server.",
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
@@ -87059,12 +87092,12 @@
     "Your server can appear here too once it is deployed and listed on DuneDocker.app.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 628,
+        "line": 663,
         "nearby": [
           "Online, player and region numbers cover the first",
           "servers.",
-          "Guided Setup",
-          "Checks this host and walks you through every value."
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
+          "Backup Archive"
         ]
       }
     ],

@@ -5,12 +5,12 @@
 .sp-gd .sp-gd-note { margin: 0; color: var(--text-subtle); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .sp-gd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .sp-gd-stats .sp-stat { align-content: start; }
 .sp-gd-faces { display: flex; align-items: center; } .sp-gd-faces > span:not(:first-child) { margin-inline-start: -3px; } .sp-gd-faces .sp-avatar { box-shadow: 0 0 0 3px var(--panel); border-radius: 50%; opacity: .6; } .sp-gd-faces .on .sp-avatar { opacity: 1; border-color: var(--success-text); } .sp-gd-faces > span.muted { margin-inline-start: 8px; }
 .sp-gd-face .sp-avatar { opacity: .7; } .sp-gd-face.on .sp-avatar { opacity: 1; border-color: var(--success-text); }
-.sp-gd-line { flex-wrap: nowrap; } .sp-gd-line > .sp-seg { flex: 0 1 auto; min-width: 0; } .sp-gd p { margin: 0; } .sp-expanded.sp-gd .sp-row { padding-inline: 2px; } .sp-gd-acts { flex-wrap: nowrap; justify-content: flex-end; }
+.sp-gd-line { flex-wrap: nowrap; } .sp-gd-line > .sp-seg { flex: 0 1 auto; min-width: 0; } .sp-gd p { margin: 0; } .sp-expanded.sp-gd .sp-row { padding-inline: 2px; } .sp-gd-acts { flex-wrap: nowrap; justify-content: flex-start; }
 .sp-gd-ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--sp-tint); color: var(--accent-strong); } .sp-gd-power { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
 button.sp-gd-link { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; } button.sp-gd-link:hover { color: var(--title); text-decoration: underline; text-underline-offset: 3px; }
 .sp-gd-items { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } button.sp-gd-item { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 16px 10px 14px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-align: center; } button.sp-gd-item:hover { border-color: var(--sp-line-strong); } .sp-gd-item .game-picture, .sp-gd-item img { width: 64px; height: 64px; object-fit: contain; } .sp-gd-item .game-picture { padding: 0; border: 0; background: none; margin-bottom: 4px; } .sp-gd-item strong { font-size: 13px; color: var(--text-strong); font-weight: 600; overflow-wrap: anywhere; } .sp-gd-item span.muted { font-weight: 400; }
 .sp-gd-danger { margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--border); border-bottom: 0; }
-.sp-gd-log { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; } .sp-gd-log svg { color: var(--muted); } .sp-gd-log span { overflow-wrap: anywhere; } .sp-gd-log small { color: var(--text-faint); } .sp-gd-all { justify-self: start; }
+.sp-gd-log { display: grid; align-items: center; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; } .sp-gd-log svg { color: var(--muted); } .sp-gd-log span { overflow-wrap: anywhere; } .sp-gd-log small { grid-column: 2; color: var(--text-faint); } .sp-gd-all { justify-self: start; }
 .sp-gd-freelist { display: grid; gap: 12px; max-height: 430px; overflow-y: auto; }
 .sp-gd-notice { align-items: center; flex-wrap: wrap; } .sp-gd-notice span { flex: 1 1 240px; } .sp-gd-places dt small { display: block; color: var(--text-faint); }
 
@@ -46,11 +46,11 @@ button.sp-gd-link { min-height: 0; padding: 0; border: 0; border-radius: 4px; ba
 .guild-track { height: 8px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .guild-track i { display: block; height: 100%; background: var(--accent); }
 .guild-list { margin: 0; }
-.guild-list > div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.guild-list > div { gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); }
 .guild-list > div:last-child { border-bottom: 0; }
-.guild-list dt { flex: none; max-width: 45%; color: var(--muted); overflow-wrap: anywhere; }
-.guild-list dd { min-width: 0; margin: 0; text-align: right; overflow-wrap: anywhere; }
-.guild-list dd .guild-presence { display: flex; justify-content: flex-end; margin-left: auto; color: var(--text-faint); font-size: 13px; }
+.guild-list dt { color: var(--muted); overflow-wrap: anywhere; }
+.guild-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: start; }
+.guild-list dd .guild-presence { display: flex; color: var(--text-faint); font-size: 13px; justify-content: flex-start; }
 .guild-list dd .guild-presence.online { color: var(--success-text); }
 .guild-bulk { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--sp-z4); box-shadow: var(--sp-sh2); }
 .guild-bulk b { flex: 1 1 200px; }
@@ -93,7 +93,7 @@ button.sp-gd-link { min-height: 0; padding: 0; border: 0; border-radius: 4px; ba
 .sp-gd-nav .sp-btn { scroll-margin-block-start: 5rem; }
 .sp-gd-nav .sp-gd-head { flex: 1 1 16rem; }
 .sp-gd-nav:dir(rtl) > button:first-child svg, .sp-gd-paging:dir(rtl) svg { transform: rotate(180deg); }
-.sp-gd .sp-gd-sections { display: grid; inline-size: 100%; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.sp-gd .sp-gd-sections { display: grid; justify-self: start; inline-size: min(100%, 60rem); grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .sp-gd-sections[role=tablist] > button { padding-inline: .35rem; min-inline-size: 0; }
 .sp-gd .sp-gd-line, .sp-gd .sp-gd-acts { flex-wrap: wrap; }
 .sp-gd .sp-gd-member { padding-inline: .25rem; overflow-wrap: anywhere; }

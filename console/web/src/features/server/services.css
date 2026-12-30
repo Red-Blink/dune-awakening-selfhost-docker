@@ -1,0 +1,49 @@
+/* Parts of the battlegroup: state, the services inside with their restart, and details that open below. */
+.sp-services { container-type: inline-size; }
+.sp-service + .sp-service { border-block-start: 1px solid var(--sp-rule); }
+.sp-service-line {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  align-items: center;
+  gap: .25rem 1rem;
+  padding: .3rem var(--ui-inset, 1rem);
+}
+.sp-service-line:is(:hover, :focus-within) { background: var(--sp-tint); }
+.sp-service .sp-service-name {
+  display: grid;
+  grid-template-columns: 1rem 1.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: .6rem;
+  min-height: 2.9rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+.sp-service .sp-service-name:disabled { opacity: 1; cursor: default; } .sp-service-name:disabled > .turn { visibility: hidden; }
+.sp-service-name > .turn { color: var(--title); transition: transform .18s var(--sp-out); }
+.sp-service-name[aria-expanded=true] > .turn { transform: rotate(90deg); }
+[dir=rtl] .sp-service-name[aria-expanded=false] > .turn { transform: rotate(180deg); }
+.sp-service-name strong { display: block; color: var(--text-strong); font-size: .92rem; font-weight: 650; overflow-wrap: anywhere; }
+.sp-service-name small { display: flex; flex-wrap: wrap; gap: 0 .5rem; color: var(--text-subtle); font-size: .8rem; font-weight: 400; }
+.sp-service-name > .mark { color: var(--muted); }
+.sp-service.pass .mark { color: var(--success-text); }
+.sp-service.fail .mark { color: var(--danger-text); }
+.sp-service.warn .mark { color: var(--title); }
+.sp-service-detail { padding: .2rem var(--ui-inset, 1rem) 1rem calc(var(--ui-inset, 1rem) + 3.7rem); }
+.sp-service-detail .home-detail { grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1rem 2rem; font-size: .85rem; }
+.sp-service-detail .home-detail-group { align-content: start; }
+.sp-service-detail .home-detail-row { padding-block: .2rem; }
+
+.sp-units { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: 0; padding: 0; list-style: none; }
+.sp-units > li { display: inline-flex; align-items: center; gap: .15rem; color: var(--text); font-size: .85rem; }
+.sp-units .sp-unit-restart { padding: 0; justify-content: center; width: 2.25rem; min-width: 2.25rem; height: 2.25rem; min-height: 2.25rem; border-color: transparent; background: none; color: var(--title); }
+.sp-units .sp-unit-restart:hover:not(:disabled) { border-color: var(--accent); background: var(--sp-tint); }
+
+@container (max-width: 46rem) {
+  .sp-service-line { grid-template-columns: minmax(0, 1fr); padding-block: .3rem .45rem; }
+  .sp-service-line > .sp-units { padding-inline-start: 3.7rem; }
+  .sp-service-detail { padding-inline-start: var(--ui-inset, 1rem); }
+}
+@media (pointer: coarse) { .sp-units .sp-unit-restart { padding: 0; justify-content: center; width: 2.75rem; min-width: 2.75rem; height: 2.75rem; min-height: 2.75rem; } }

@@ -28,7 +28,6 @@ export const ROLE_TOKENS: readonly RoleToken[] = [
   { name: "--ink-as", kind: "ink", from: "text-strong", to: "accent-strong", mix: 0.75, on: "--tint-s" },
   { name: "--ink-at", kind: "ink", from: "danger-text", to: "danger", mix: 0.5 },
   { name: "--ink-b", kind: "ink", from: "text-strong", to: "muted", mix: 0.5 },
-  { name: "--ink-ba", kind: "ink", from: "bg", to: "text-strong", mix: 0.75 },
   { name: "--ink-bb", kind: "ink", from: "text", to: "accent-strong", mix: 0.25, on: "--surface-e" },
   { name: "--ink-bd", kind: "ink", from: "text", to: "text-strong", mix: 0.25 },
   { name: "--ink-bh", kind: "ink", from: "text", to: "accent-strong", mix: 0.5, on: "--tint-h" },

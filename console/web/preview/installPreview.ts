@@ -1,5 +1,6 @@
 import { previewVersionTask, sampleLogs, sampleResponse } from './sampleData';
 import { sampleTransferAnalysis, sampleTransferReport } from './data/serverTransfer';
+import { SetupUpload, setupPreview, setupResponse } from './data/setup';
 const notice='Explore the Console with sample data. Server management actions are disabled.';
 const previewDetails='This preview is close to v1.4.59. Some values and details are simplified or not yet populated.';
 const mutation=/^(start|stop|restart|save|delete|install|uninstall|update|rebuild|redeploy|deploy|restore|grant|give|send|create|add|remove|apply|reset|wipe|purge|clean|clear|repair|fix|kick|ban|unban|teleport|upload|import|export|download|run|execute|enable|disable|set|refill|unlock|complete|promote|demote|revoke|transfer|purchase|buy|sell|check for updates|prepare|sync|suggest|fill missing|reseed|hide seller|sign out|log out|logout|login|qa tester login|hold to)\b/i;
@@ -23,6 +24,8 @@ export function installPreview(){
   const url=new URL(request?.url||String(input),location.href);
   if(url.origin!==location.origin)throw new Error('External requests are disabled in the preview.');
   const method=options?.method||request?.method||'GET';
+  const setup=setupResponse(url.pathname,method.toUpperCase());
+  if(setup!==undefined)return new Response(JSON.stringify(setup),{headers:{'content-type':'application/json'}});
   if(interactive&&url.pathname.startsWith('/api/')&&!['GET','HEAD'].includes(method.toUpperCase())&&!url.pathname.startsWith('/api/backups/transfer/')&&!url.pathname.startsWith('/api/updates/check'))return new Response(JSON.stringify({ok:true,supported:true,message:'Accepted in the preview.',task:{...previewVersionTask('stack'),id:'preview-task'}}),{headers:{'content-type':'application/json'}});
   if(url.pathname.startsWith('/api/')&&!['GET','HEAD'].includes(method.toUpperCase()))return previewApiResponse(url,method,options?.body);
   if(url.pathname==='/api/i18n/languages')return nativeFetch('/preview-data/languages.json');
@@ -35,9 +38,10 @@ export function installPreview(){
   return nativeFetch(input,options);
  };
  // No EventSource request or upload can ever reach a management backend.
+ // The log viewer gets sample lines. Tasks are read again by the page itself, so their stream stays silent.
  class PreviewEventSource extends EventTarget {
   onmessage: ((event:MessageEvent)=>void)|null=null;onerror: (()=>void)|null=null;readyState=1;
-  constructor(_url:string){super();queueMicrotask(()=>this.onmessage?.(new MessageEvent('message',{data:JSON.stringify({line:sampleLogs,stream:'stdout'})})));}
+  constructor(url:string){super();if(/^\/api\/setup\/tasks\//.test(url))return;queueMicrotask(()=>this.onmessage?.(new MessageEvent('message',{data:JSON.stringify({line:sampleLogs,stream:'stdout'})})));}
   close(){this.readyState=2;}
  }
  window.EventSource=PreviewEventSource as unknown as typeof EventSource;
@@ -46,6 +50,7 @@ export function installPreview(){
   if(new URL(String(url),location.href).pathname.startsWith('/api/'))throw new Error('Uploads are disabled in the preview.');
   return Reflect.apply(originalOpen,this,[method,url,...rest]);
  } as typeof XMLHttpRequest.prototype.open;
+ if(setupPreview)window.XMLHttpRequest=SetupUpload as unknown as typeof XMLHttpRequest;
  if(interactive)return;
  const banner=document.createElement('aside');banner.className='console-preview-notice';banner.setAttribute('role','note');
  const message=document.createElement('div');message.className='console-preview-copy';

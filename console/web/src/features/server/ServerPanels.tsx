@@ -10,11 +10,12 @@ import { nextBackupAt, nextDailyAt } from "./homeTimelineData";
 import { Actions, CheckDraw, Empty, Facts, HoldButton, PageHead, RunButton, Segments, Setting, toast } from "../../spatial";
 import { LoadingStatus } from "../../spatial/LoadingStatus";
 import "./spatial.css";
+import "./services.css";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
 import type { Tab } from "../../App";
-import { Activity, Box, Copy, Database, Globe, HardDrive, History, House, LayoutGrid, ListChecks, Map as MapIcon, MessageCircle, Minus, Network, Package, Play, Plug, Power, RefreshCw, RotateCw, Satellite, Save, Server, Square, Stethoscope, Trash2, TriangleAlert, Waypoints, Wrench, X } from "lucide-react";
+import { Activity, Box, ChevronRight, Copy, Database, Globe, HardDrive, History, House, LayoutGrid, ListChecks, Map as MapIcon, MessageCircle, Minus, Network, Package, Play, Plug, Power, RefreshCw, RotateCw, Satellite, Save, Server, Square, Stethoscope, Trash2, TriangleAlert, Waypoints, Wrench, X } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { serverApi, type DockerCleanupSchedule, type PerformanceSnapshot, type RestartHistoryPage, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
 import { ServerHostnameSetting, useServerHostname } from "./ServerHostnameSetting";
@@ -1652,34 +1653,43 @@ export function lifeSentence(value: unknown, { parts, ready, upFor, step }: { pa
 const CHAIN_ICONS: Record<string, typeof Database> = { database: Database, messaging: MessageCircle, battlegroup: Waypoints, games: MapIcon, fls: Satellite };
 const CHAIN_SERVICES: Record<string, string[]> = { database: ["postgres"], messaging: ["rmq-admin", "rmq-game", "text-router"], battlegroup: ["gateway", "director"], games: ["survival-1", "overmap"] };
 
-/** Keep restart commands beside their subsystem. Technical details open in place. */
+/** The services inside one part, each with its own restart. */
+function ServiceUnits({ part, disabled, onRestart }: { part: string; disabled: boolean; onRestart: (service: string, trigger: HTMLButtonElement) => void }) {
+  const services = CHAIN_SERVICES[part];
+  if (!services) return null;
+  return <ul className="sp-units">{services.map((service) => {
+    const label = RESTARTABLE_SERVICES.find((target) => target.value === service)?.label || service;
+    return <li key={service}><span>{label}</span><button type="button" className="sp-btn sp-unit-restart" aria-label={`Restart ${label}`} title={`Restart ${label}`} disabled={disabled}
+      onClick={(event) => onRestart(service, event.currentTarget)}><RotateCw size={15} aria-hidden="true" /></button></li>;
+  })}</ul>;
+}
+
+/** One line per part. Its name opens and closes the details, so the control never moves. */
 function ServiceChain({ items, details, disabled, onRestart }: {
   items: HomeHealthRow[];
   details: Record<string, HomeDetailGroup[]>;
   disabled: boolean;
   onRestart: (service: string, trigger: HTMLButtonElement) => void;
 }) {
-  return <div className="sp-card flush sp-chain">
+  const [open, setOpen] = useState<readonly string[]>([]);
+  return <div className="sp-card flush sp-services">
     {items.map((item) => {
       const Icon = CHAIN_ICONS[item.id] || Database;
       const groups = details[item.id] || [];
-      return <article key={item.id} aria-label={item.label} className={`sp-chain-link ${normalizeStatus(item.status)}`}>
-        <div className="sp-chain-head">
-          <span className="sp-chain-mark"><Icon size={18} aria-hidden="true" /></span>
-          <div><h3>{item.label}</h3>
-            <small><span>{formatDisplayValue(item.value)}</span>{item.detail && <span>{item.detail}</span>}</small>
-          </div>
+      const shown = groups.length > 0 && open.includes(item.id);
+      return <article key={item.id} aria-label={item.label} className={`sp-service ${normalizeStatus(item.status)}`}>
+        <div className="sp-service-line">
+          <button type="button" className="sp-service-name" aria-label={`${item.label} details`} aria-expanded={shown} aria-controls={shown ? `sp-service-${item.id}` : undefined} disabled={!groups.length}
+            onClick={() => setOpen((current) => shown ? current.filter((id) => id !== item.id) : [...current, item.id])}>
+            <ChevronRight className="turn" size={16} aria-hidden="true" />
+            <Icon className="mark" size={18} aria-hidden="true" />
+            <span><strong>{item.label}</strong>
+              <small><span>{formatDisplayValue(item.value)}</span>{item.detail && <span>{item.detail}</span>}</small>
+            </span>
+          </button>
+          <ServiceUnits part={item.id} disabled={disabled} onRestart={onRestart} />
         </div>
-        {CHAIN_SERVICES[item.id] && <div className="sp-chain-services">
-          {CHAIN_SERVICES[item.id].map((service) => <button type="button" key={service} className="sp-btn sm" disabled={disabled}
-            onClick={(event) => onRestart(service, event.currentTarget)}>
-            <RotateCw size={14} aria-hidden="true" /><span>Restart {RESTARTABLE_SERVICES.find((target) => target.value === service)?.label}</span>
-          </button>)}
-        </div>}
-        {groups.length > 0 && <details className="sp-chain-details">
-          <summary aria-label={`${item.label} details`}>Details</summary>
-          <HomeDetailList groups={groups} />
-        </details>}
+        {shown && <div className="sp-service-detail" id={`sp-service-${item.id}`}><HomeDetailList groups={groups} /></div>}
       </article>;
     })}
   </div>;

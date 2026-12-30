@@ -172,12 +172,17 @@
   position: static; width: 100%; max-width: 100%; height: auto; max-height: none; overflow: visible;
   border-radius: var(--sp-r); background: var(--panel); box-shadow: none;
 }
-.sp-record .sp-record-nav { padding: 16px 18px 0; }
-.sp-record.sp-expanded > .sp-expanded-head { min-width: 0; padding: 14px 18px; }
+/* Back, the name and its state share one line. */
+.sp-record.sp-expanded { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.sp-record > .sp-expanded-body { grid-column: 1 / -1; }
+.sp-record > :is(.sp-record-nav, .sp-expanded-head) { border-bottom: 1px solid var(--border); }
+.sp-record .sp-record-nav { padding: 16px 0 14px 18px; }
+.sp-record.sp-expanded > .sp-expanded-head { align-content: center; min-width: 0; padding: 14px 18px; }
 .sp-record.sp-expanded > .sp-expanded-body { flex: auto; min-width: 0; overflow: visible; }
 [dir=rtl] .sp-record-nav svg { transform: scaleX(-1); }
 @media (max-width: 600px) {
-  .sp-record .sp-record-nav { padding: 12px 12px 0; }
+  .sp-record.sp-expanded { grid-template-columns: minmax(0, 1fr); }
+  .sp-record .sp-record-nav { padding: 12px 12px 0; border-bottom: 0; }
   .sp-record.sp-expanded > .sp-expanded-head { padding: 12px; }
 }
 
