@@ -39,6 +39,7 @@
   border-block: 1px solid var(--sp-line);
 }
 .sp-home-facts .sp-facts > div {
+  display: flex;
   min-inline-size: 0;
   max-inline-size: 100%;
   justify-content: flex-start;
@@ -55,7 +56,8 @@
   .sp-home-facts .sp-facts > div, .sp-home-facts .sp-facts > div + div {
     padding-inline: 0;
     border: 0;
-    justify-content: space-between;
+    display: grid;
+    gap: .9rem;
   }
 }
 
