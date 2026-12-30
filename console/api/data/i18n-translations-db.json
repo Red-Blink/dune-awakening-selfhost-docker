@@ -57,6 +57,7 @@
     "ZH-HANT"
   ],
   "sourceStrings": [
+    "Daily Report Schedule",
     "Checks Without Problems",
     "passed",
     "Choose a time and save to start the schedule.",
@@ -6615,7 +6616,9 @@
     "Subtract",
     "Subtract Currency",
     "Subtract this amount from the player's wallet?",
-    "Use a minus sign to subtract. Changes apply on next login."
+    "Use a minus sign to subtract. Changes apply on next login.",
+    "Daily Report",
+    "Loading Webhooks"
   ],
   "translations": {
     "FR": {

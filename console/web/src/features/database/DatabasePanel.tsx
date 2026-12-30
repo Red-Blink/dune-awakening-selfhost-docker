@@ -622,7 +622,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     </div>
     </LayoutWidget>}
     {shows("database.controls") && <LayoutWidget id="database.controls" widgetTitle="Database Access">
-    <div className="sp-cols" style={{ "--sp-a": "1.5fr", "--sp-b": "1fr" } as CSSProperties}>
+    <div className="sp-stack">
       <section className="sp-card sp-stack"><div className="sp-card-head"><Terminal size={18} aria-hidden="true" /><h2>Connect DBeaver or Another App</h2></div>
         <p className="muted">The database only listens on the server itself. An SSH tunnel brings it to your computer without opening a port.</p>
         {databaseStatusLoading ? <p className="muted">Checking the database listener...</p>
@@ -639,10 +639,10 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
         </>}</section>
       <form className="sp-card sp-stack" onSubmit={(event) => { event.preventDefault(); void changeDatabasePassword(); }}><div className="sp-card-head"><Key size={18} aria-hidden="true" /><h2>Database Password</h2></div>
         <p className="muted">All services restart once to use the new password.{showDefaultDatabasePasswordNote && <> <span>The default password is "dune".</span></>}</p>
-        <label className="sp-field"><span>New Password</span><SecretInput value={databasePassword} onChange={(event) => setDatabasePassword(event.target.value)} /><small>At least 4 characters.</small></label>
+        <div className="sp-form sp-database-password"><label className="sp-field"><span>New Password</span><SecretInput value={databasePassword} onChange={(event) => setDatabasePassword(event.target.value)} /><small>At least 4 characters.</small></label>
         <label className="sp-field"><span>Repeat Password</span><SecretInput value={databasePasswordConfirm} onChange={(event) => setDatabasePasswordConfirm(event.target.value)} /></label>
-        {passwordNote}
-        <button type="submit" className="sp-btn" disabled={passwordRunning || !databasePassword}>Change Password</button></form>
+        <button type="submit" className="sp-btn" disabled={passwordRunning || !databasePassword}>Change Password</button></div>
+        {passwordNote}</form>
     </div>
     </LayoutWidget>}
     </LayoutZone>

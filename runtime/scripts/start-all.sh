@@ -63,6 +63,12 @@ if [ -f "$MANUAL_STOP_FILE" ] && [ "${DUNE_IGNORE_MANUAL_STOP:-0}" != "1" ]; the
   rm -f "$MANUAL_STOP_FILE"
 fi
 
+# Reported only while a restart is running; a plain start has no progress file.
+report_restart_phase() {
+  runtime/scripts/restart-progress.sh phase "$1" 2>/dev/null || true
+}
+
+report_restart_phase services
 if [ "${DUNE_START_KEEP_INFRA:-0}" = "1" ]; then
   echo
   echo "=== Retaining Stateful Infrastructure ==="
@@ -154,6 +160,7 @@ if [ "${DUNE_PARALLEL_CORE_MAP_STARTUP:-0}" = "1" ]; then
     echo "Parallel core startup deferred: starting sequentially within the host's CPU and RAM budget."
   fi
 fi
+report_restart_phase maps
 if [ "$core_parallel" = "1" ]; then
   echo
   echo "=== Starting Core Maps (Survival_1 + Overmap in parallel) ==="
@@ -173,6 +180,7 @@ else
   run_timed_step "Starting Overmap" runtime/scripts/start-server-overmap.sh
 fi
 
+report_restart_phase finishing
 run_timed_step "Reapplying Spice Field Overrides After Core Startup" runtime/scripts/spicefield-overrides.sh apply
 
 run_timed_step "Starting Spice Field Override Reconciler" runtime/scripts/spicefield-overrides.sh restart

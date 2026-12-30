@@ -9,6 +9,24 @@ const MAX_ROWS = 5000; // Shared with runtime/scripts/restart-history.sh.
 const DEFAULT_REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 const execFileAsync = promisify(execFile);
 
+const RESTART_TRIGGERS = {
+  Console: "Manual (Console)",
+  Scheduled: "Automatic (scheduled restart)",
+  Automatic: "Automatic (recovery)",
+  "Game Update": "Game update",
+  Runtime: "Runtime (CLI or script)"
+};
+
+export function restartTrigger(source) {
+  return RESTART_TRIGGERS[source] || source || "Unknown";
+}
+
+export function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const minutes = Math.floor(total / 60);
+  return minutes ? `${minutes}m ${total % 60}s` : `${total}s`;
+}
+
 export function restartDescriptor(operation, payload = {}) {
   if (operation === "restartAll" || payload.restartMode === "stack") {
     return { scope: "battlegroup", target: "Battlegroup", map: "", partitionId: "", reason: restartReason(operation) };
@@ -47,9 +65,22 @@ export function recordTaskRestart(config, task, payload = {}) {
   return row;
 }
 
-function historyCommand(file, repoRoot, args) {
-  const script = resolve(repoRoot || DEFAULT_REPO, "runtime/scripts/restart-history.sh");
-  return ["bash", [existsSync(script) ? script : resolve(DEFAULT_REPO, "runtime/scripts/restart-history.sh"), ...args], {
+// Tells webhooks that a battlegroup restart is running (restart-progress.sh).
+// Best effort: the restart itself must never depend on it.
+export async function beginTaskRestart(config, task, payload = {}) {
+  const descriptor = restartDescriptor(task.operation, payload);
+  if (descriptor?.scope !== "battlegroup" || !config?.restartHistoryFile) return;
+  try {
+    await execFileAsync(...historyCommand(config.restartHistoryFile, config.repoRoot,
+      ["begin", "stopping", "Console", descriptor.reason, task.startedAt], "restart-progress.sh"));
+  } catch (error) {
+    console.warn(`Restart progress could not be saved: ${error?.message || "Unexpected error."}`);
+  }
+}
+
+function historyCommand(file, repoRoot, args, name = "restart-history.sh") {
+  const script = resolve(repoRoot || DEFAULT_REPO, "runtime/scripts", name);
+  return ["bash", [existsSync(script) ? script : resolve(DEFAULT_REPO, "runtime/scripts", name), ...args], {
     env: { ...process.env, DUNE_RESTART_HISTORY_FILE: resolve(file) }, timeout: 7000
   }];
 }
@@ -71,7 +102,7 @@ export async function clearRestartHistory(config) {
 }
 
 export function readRestartHistory(config, { limit = 100, page = 1, scope = "all" } = {}) {
-  const allRows = readRows(config.restartHistoryFile).slice(-MAX_ROWS).reverse();
+  const allRows = readRestartRows(config.restartHistoryFile).slice(-MAX_ROWS).reverse();
   const filtered = scope === "all" ? allRows : allRows.filter((row) => row.scope === scope);
   const pageSize = Math.max(1, Math.min(MAX_ROWS, Math.trunc(Number(limit)) || 100));
   const currentPage = Math.min(Math.max(1, Math.trunc(Number(page)) || 1), Math.max(1, Math.ceil(filtered.length / pageSize)));
@@ -93,7 +124,7 @@ export function readRestartRowsSince(file, cursor = {}, { maxRows = 20 } = {}) {
   return readJournalRowsSince(file, cursor, { normalize: normalizeRow, keyOf: restartRowKey, timeOf: (row) => row.finishedAt, maxRows });
 }
 
-function readRows(file) {
+export function readRestartRows(file) {
   return readJournalRows(file, normalizeRow);
 }
 

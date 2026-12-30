@@ -18,20 +18,24 @@ import { SaveBar, type PendingChange } from "./SaveBar";
 import { SecretField } from "./SecretField";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { formatAbsoluteDateTime } from "../../lib/display";
+import { browserTimezone, supportedTimezones } from "../../lib/timezones";
 
 const ALL_SCOPES: RestartScope[] = ["battlegroup", "map", "service"];
 const ALL_TRIGGERS: TriggerKind[] = ["manual", "automatic"];
 const SCOPE_LABELS: Record<RestartScope, string> = { battlegroup: "Battlegroup", map: "Maps", service: "Services" };
 const TRIGGER_LABELS: Record<TriggerKind, string> = { manual: "Manual", automatic: "Automatic" };
 const MENTION_LABELS: Record<MentionMode, string> = { never: "Never", failures: "On Failures", always: "Always" };
-const EVENT_ORDER: WebhookEvent[] = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate"];
+const EVENT_ORDER: WebhookEvent[] = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate", "dailyReport"];
 const EVENTS: Record<WebhookEvent, [string, string]> = {
   serverRestart: ["Server Restarts", "When a restart finishes, started by hand or automatically."],
   mapStarted: ["Map Started", "A dynamic map the autoscaler or an admin brings up."],
   mapStopped: ["Map Stopped", "A dynamic map goes to sleep or is stopped."],
   gameUpdate: ["Game Update Available", "Funcom has published a new build. Each version is announced once."],
-  consoleUpdate: ["Console Update Available", "A new Dune Docker release is out. Each version is announced once."]
+  consoleUpdate: ["Console Update Available", "A new Dune Docker release is out. Each version is announced once."],
+  dailyReport: ["Daily Report", "One summary a day: map starts, restarts, failures and the most started maps of the last 24 hours."]
 };
+// One list for all webhooks; as a constant, React skips it when the form changes.
+const TIMEZONES = <datalist id="webhook-timezones">{supportedTimezones().map((timezone) => <option key={timezone} value={timezone} />)}</datalist>;
 const TYPES = [{ id: "discord" as WebhookType, label: "Discord" }, { id: "generic" as WebhookType, label: "Generic JSON" }];
 const INTERVALS: [number, string][] = [[15, "Every 15 Minutes"], [30, "Every 30 Minutes"], [60, "Every Hour"], [360, "Every 6 Hours"], [1440, "Once a Day"]];
 // Shown until the server reports its own list.
@@ -59,6 +63,7 @@ function newDraft(categories: MapCategoryOption[]): Draft {
     events: ["serverRestart", "gameUpdate", "consoleUpdate"],
     restartScopes: ["battlegroup"], restartTriggers: [...ALL_TRIGGERS], restartFailuresOnly: false,
     mapCategories: categories.map((category) => category.id), mapTriggers: [...ALL_TRIGGERS],
+    dailyReportTime: "09:00", dailyReportTimezone: browserTimezone(),
     discordMentionRoleId: "", discordMentionOn: "never",
     hasUrl: false, urlHint: "", hasSigningSecret: false, lastDelivery: null, signingSecret: "", removeSigningSecret: false
   };
@@ -139,7 +144,16 @@ export function WebhooksSection() {
   }
 
   function toggleEvent(draft: Draft, event: WebhookEvent) {
-    update(draft.key, { events: toggled(draft.events, event, EVENT_ORDER) });
+    const events = toggled(draft.events, event, EVENT_ORDER);
+    if (event !== "dailyReport") return update(draft.key, { events });
+    // Turning the report off must also discard unfinished edits in the hidden fields.
+    const enabled = events.includes(event);
+    const schedule = enabled ? draft : settings?.webhooks.find((hook) => hook.id === draft.id);
+    update(draft.key, {
+      events,
+      dailyReportTime: schedule?.dailyReportTime || "09:00",
+      dailyReportTimezone: enabled ? schedule?.dailyReportTimezone || browserTimezone() : schedule?.dailyReportTimezone ?? browserTimezone()
+    });
   }
 
   function addWebhook(type: WebhookType, name: string, url: string) {
@@ -180,6 +194,8 @@ export function WebhooksSection() {
         restartFailuresOnly: draft.restartFailuresOnly,
         mapCategories: draft.mapCategories,
         mapTriggers: draft.mapTriggers,
+        dailyReportTime: draft.dailyReportTime,
+        dailyReportTimezone: draft.dailyReportTimezone,
         discordMentionRoleId: draft.type === "discord" ? draft.discordMentionRoleId : "",
         discordMentionOn: draft.type === "discord" && draft.discordMentionRoleId ? draft.discordMentionOn : "never",
         ...(draft.url.trim() ? { url: draft.url.trim() } : {}),
@@ -256,6 +272,7 @@ export function WebhooksSection() {
   const openDraft = drafts.find((draft) => draft.key === opened?.key);
 
   return <div className="sp-stack">
+    {TIMEZONES}
     <section className="sp-card flush">
       <div className="sp-card-head"><h2>Webhooks</h2><span className="sp-set-hint">Post to Discord or any HTTPS endpoint when something happens on the server.</span>
         <button type="button" className="sp-btn primary sp-push" disabled={busy || drafts.length >= limits.maxWebhooks} title={drafts.length >= limits.maxWebhooks ? `At most ${limits.maxWebhooks} webhooks.` : undefined} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add Webhook</button></div>
@@ -302,6 +319,10 @@ export function WebhooksSection() {
               <ChipGroup label="Trigger" options={triggerOptions} selected={draft.mapTriggers} onToggle={(trigger) => update(draft.key, { mapTriggers: toggled(draft.mapTriggers, trigger, ALL_TRIGGERS) })} />
               {(!draft.mapCategories.length || !draft.mapTriggers.length) && <p className="sp-set-warn">Pick at least one map type and one trigger, or no map message is sent.</p>}
             </div>}
+            {event === "dailyReport" && draft.events.includes(event) && <div className="sp-set-sub" role="group" aria-label="Daily Report Schedule"><div className="sp-form">
+              <label className="sp-field"><span>Time</span><input type="time" step="60" required value={draft.dailyReportTime} onChange={(change) => update(draft.key, { dailyReportTime: change.target.value })} /></label>
+              <label className="sp-field"><span>Timezone</span><input list="webhook-timezones" required value={draft.dailyReportTimezone} placeholder="UTC" onChange={(change) => update(draft.key, { dailyReportTimezone: change.target.value })} /></label>
+            </div></div>}
           </div>)}</section>
         </div>
         <div className="sp-flex between sp-set-barspace">

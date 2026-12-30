@@ -1,6 +1,6 @@
 # Webhook Notifications
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 > Deutsche Fassung: [README_de.md](README_de.md)
 
@@ -12,6 +12,7 @@ The Console can post a message to Discord, or to any HTTPS endpoint, when:
 | **Map started / Map stopped** | A dynamic map instance (Landsraad, dungeon, story, Deep Desert, social hub …) was started, failed to start, or was stopped, usually by the autoscaler. Off by default. |
 | **Game update available** | The Steam update check finds a newer Dune: Awakening server build than the installed one. |
 | **Console update available** | A newer Dune Docker release is published on GitHub. |
+| **Daily report** | Once a day at the time you choose: map starts, restarts, failures and the most started maps of the last 24 hours. Off by default. |
 
 Webhooks are configured in **Settings → Notifications**. No `.env` change and no restart are needed.
 
@@ -29,7 +30,10 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 ### Discord details
 
 - **Mention role (ID, optional):** the Console can ping a Discord role. Copy the role's ID in Discord (**Server Settings → Roles**, right-click the role, **Copy Role ID**; Developer Mode must be on) and choose **On failures** (failed restarts and maps that failed to start) or **Always**. Only that role is pinged; `@everyone` and `@here` in a map name or reason never ping. With **Never** (the default) nothing pings. Otherwise a test message always pings the role, so you can check it.
-- Messages are Discord cards ("Components V2"): a colored accent bar (green for a successful restart, red for a failed one, gold for updates, blue for the test), a heading with an icon, the Dune Docker logo, the details, and a small footer with the version and a timestamp shown in each reader's own time zone. The sender name is "Dune Docker" with the logo as avatar. Discord loads the logo from the public GitHub repository.
+- Messages are Discord cards ("Components V2") with a colored accent bar: green for a successful restart, red for a failure, gold for updates and running restarts, teal for running maps, gray for stopped ones. Restarts of the battlegroup, updates and the daily report have a banner; maps show their own picture, and the logo if there is none. Times are shown in each reader's own language and time zone, for example "2 minutes ago". The sender name is "Dune Docker" with the logo as avatar. Discord loads all pictures from the public GitHub repository.
+- **Maps share one message.** Maps that start within ten minutes of each other are added to the same message, up to six. When one of them stops, the message that announced it is updated instead of sending a new one. Stops of maps that no message announced are sent on their own. A map that fails to start always gets its own message.
+- **A battlegroup restart is one message** that is updated from phase to phase (stopping, services, maps, finishing) and then shows the result. The Console checks every 15 seconds, so very short phases can be skipped. Webhooks with **Only failed restarts** get no progress message.
+- **Discord does not notify about updated messages.** That is why a failed restart is also sent as a new message, which can mention the role. If someone deletes a message in Discord, the next event starts a new one.
 - **Forum and media channels** need a thread: append `?thread_id=<thread id>` to the webhook URL. Without it, Discord rejects the message (HTTP 400), and the Console shows the error under the webhook.
 - The Console sends with `wait=true`, so Discord confirms that the message was actually saved. A message Discord refuses shows up as an error instead of "delivered".
 - **Console update** messages have a **View release** button that opens the release on GitHub. It is a Discord link button. Update messages show the version change, for example `v1.4.69 ➜ v1.4.70`.
@@ -47,6 +51,7 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 | **Server restarts** | **Server restart** switches the event on. **Scope**: Battlegroup, Maps (single maps and Sietches) and/or Services (default: Battlegroup only). **Trigger**: Manual (Console, CLI) and/or Automatic (schedule, game update, recovery). **Only failed restarts** sends nothing for successful ones. |
 | **Map instances** | **Map started** and **Map stopped** switch the events on (off by default). **Map types**: which kinds of maps (see [Map instances](#map-instances)). **Trigger**: Manual and/or Automatic (autoscaler, Always On, Deep Desert). |
 | **Updates** | **Game update available** and **Console update available**. |
+| **Daily Report** | **Daily Report** switches the event on. **Time** and **Timezone**: when it is sent. It starts in your browser's timezone, and it follows daylight saving time. |
 | **Mention role** / **Mention the role** | Discord only, see [Discord details](#discord-details). |
 | **Update check interval (minutes)** | How often the Console checks for game and Console updates for webhooks (30 to 1440, default 60). |
 
@@ -117,6 +122,13 @@ Each new version is announced once per webhook:
 
 Update messages only say that an update is **available**. Installing it, and the restart that follows, is still done by you or by automatic updates. That restart then appears as a separate **Server restart** message with the trigger **Game update**.
 
+### Daily report
+
+The report is built from the restart journal and the map journal. It covers the 24 hours before the chosen time and the whole server: the map type, scope and trigger filters of the webhook do not apply. **Failures** counts failed restarts and maps that failed to start; **restarts** counts the successful ones, single maps and services included.
+
+- Switching the report on, or changing its time, never sends one at once. The first report comes at the next occurrence of that time.
+- If the Console is down or the webhook cannot be reached at that time, the report is still sent within an hour. After that it is skipped until the next day.
+
 ## Generic JSON Format
 
 Webhooks of type **Generic JSON** receive a `POST` with `content-type: application/json`:
@@ -159,9 +171,10 @@ Webhooks of type **Generic JSON** receive a `POST` with `content-type: applicati
 | `mapStarted`, `mapStopped` | Map type, Trigger, Reason | `id`, `at`, `action` (`started`, `start-failed`, `stopped`), `map`, `mapName`, `category`, `partitionId`, `label`, `source`, `reason` |
 | `gameUpdate` | Installed build, New build | `installed`, `latest` |
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
+| `dailyReport` | Map starts, Restarts, Failures | `from`, `to`, `mapsStarted`, `restarts`, `failures`, `topMaps` (`name`, `count`; at most three) |
 | `test` | none | `{}` |
 
-- `id` identifies the event and stays the same when a message is retried, so a receiver can use it to ignore duplicates: `serverRestart:<restart id>`, `mapStarted:<entry id>`, `mapStopped:<entry id>`, `gameUpdate:<build>`, `consoleUpdate:<version>`, `test:<random>`.
+- `id` identifies the event and stays the same when a message is retried, so a receiver can use it to ignore duplicates: `serverRestart:<restart id>`, `mapStarted:<entry id>`, `mapStopped:<entry id>`, `gameUpdate:<build>`, `consoleUpdate:<version>`, `dailyReport:<time>`, `test:<random>`.
 - `timestamp` is when the event happened (for a restart, when it finished). `sentAt` is set anew on every delivery attempt; a retried restart message can be hours newer than its `timestamp`.
 
 A `2xx` answer counts as delivered. Redirects are not followed. The request times out after 10 seconds. On HTTP `429` the Console waits for `Retry-After` (up to 30 seconds; 2 seconds if the header is missing) and tries once more.

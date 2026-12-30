@@ -9,7 +9,7 @@ import { summarizeMapWriteFlush } from "./services/mapWriteSummary.js";
 import { withTimeout } from "./services/withTimeout.js";
 import { clampInt } from "./jsonStore.js";
 import { redactDbError } from "./db.js";
-import { recordTaskRestart } from "./services/restartHistory.js";
+import { beginTaskRestart, recordTaskRestart } from "./services/restartHistory.js";
 import { resolveHostIdentity } from "./services/hostIdentity.js";
 import { downloadFailureMessage } from "./services/downloadFailure.js";
 
@@ -167,6 +167,7 @@ export class TaskManager {
 
       const operations = taskOperations(task.operation, payload);
       let lastCode = 0;
+      await beginTaskRestart(this.config, task, payload);
       const runOperation = (operation, operationPayload = payload) => runDune(this.config, buildDuneArgs(operation, operationPayload), {
         allowedExitCodes: operation === "selfUpdateCheck" ? [0, 100] : [0],
         env: { ...(operation === "init" ? { DUNE_INIT_ASSUME_YES: "1" } : {}), ...(env || {}) },

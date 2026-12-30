@@ -49,6 +49,15 @@ else:
 with path.open("a", encoding="utf-8") as handle:
     handle.write(json.dumps(row, separators=(",", ":")) + "\n")
 os.chmod(path, 0o600)
+# The restart has a result now, so it is no longer in progress (restart-progress.sh).
+# A restart that was refused because another one is running leaves that one's file alone.
+if row.get("scope") == "battlegroup":
+    progress = path.with_name("restart-progress.json")
+    try:
+        if json.loads(progress.read_text(encoding="utf-8")).get("startedAt") == row.get("startedAt"):
+            progress.unlink()
+    except (OSError, ValueError, AttributeError):
+        pass
 with path.open(encoding="utf-8") as handle:
     lines = handle.readlines()
 if len(lines) > MAX_ROWS:

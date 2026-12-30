@@ -4,10 +4,13 @@ import { Empty, Expand, RowActions, openable, Skeleton, useContextMenu, type Men
 import { backupWeek, momentLabel, type BackupEntry } from "./backupDays";
 
 /** The archives of one kind. Rows open into their own detail view, where a restore is reviewed first. */
-export function BackupList({ kind, entries, loading, busy, week = false, everything = false, selecting, selected, onSelect, onSelectAll, downloadUrl, onDelete, holdDelete = false, onOpen, onClose, aside, children }: {
+/** Rows of the list before the rest is asked for. */
+const PREVIEW = 10;
+
+export function BackupList({ kind, entries, loading, busy, week = false, selecting, selected, onSelect, onSelectAll, downloadUrl, onDelete, holdDelete = false, onOpen, onClose, aside, children }: {
   kind: "database" | "system"; entries: BackupEntry[]; loading: boolean; busy: boolean;
-  /** Seven days above the list, one of them picked; everything shows the archives of all days. */
-  week?: boolean; everything?: boolean;
+  /** Seven days above the list, each of them filters the list. */
+  week?: boolean;
   selecting: boolean; selected: Set<string>; onSelect: (name: string, checked: boolean) => void; onSelectAll: (names: string[]) => void;
   downloadUrl: (name: string) => string; onDelete: (entry: BackupEntry) => void; holdDelete?: boolean;
   /** Beside the list, below the week. */
@@ -19,10 +22,11 @@ export function BackupList({ kind, entries, loading, busy, week = false, everyth
   const [open, setOpen] = useState<{ name: string; origin: HTMLElement } | null>(null);
   const menu = useContextMenu();
   const days = week ? backupWeek(entries) : [];
-  // Without a choice of its own the list starts on the newest day that has a backup.
-  const newest = [...days].reverse().find((item) => item.entries.length)?.day;
-  const day = everything ? "" : days.some((item) => item.day === picked) ? picked : newest || (entries.length ? "" : days.at(-1)?.day || "");
-  const shown = day ? [...(days.find((item) => item.day === day)?.entries || [])].reverse() : entries;
+  const [long, setLong] = useState(false);
+  // The newest backups of all days come first. A day in the strip narrows the list, and a second click widens it again.
+  const day = days.some((item) => item.day === picked) ? picked : "";
+  const matching = day ? [...(days.find((item) => item.day === day)?.entries || [])].reverse() : entries;
+  const shown = week && !long && matching.length > PREVIEW ? matching.slice(0, PREVIEW) : matching;
   const names = shown.map((entry) => entry.name);
   const current = open && entries.find((entry) => entry.name === open.name);
   const system = kind === "system", Icon = system ? Lock : Database;
@@ -42,7 +46,7 @@ export function BackupList({ kind, entries, loading, busy, week = false, everyth
     "-",
     { icon: Trash2, label: "Delete Backup", danger: true, hold: holdDelete, disabled: busy, run: () => onDelete(entry) }
   ];
-  const strip = week && <div className="sp-backups-week" role="group" aria-label="Restore Points by Day">{days.map((item) => <button type="button" key={item.day} aria-pressed={day === item.day} onClick={() => setPicked(item.day)}>
+  const strip = week && <div className="sp-backups-week" role="group" aria-label="Restore Points by Day">{days.map((item) => <button type="button" key={item.day} aria-pressed={day === item.day} onClick={() => setPicked(day === item.day ? "" : item.day)}>
     <span className="sp-backups-bars" aria-hidden="true">{item.entries.slice(-12).map((entry) => <i key={entry.name} className={entry.source === "Scheduled" ? "" : "special"} />)}</span>
     <strong>{item.today ? "Today" : item.date.toLocaleDateString(undefined, { weekday: "short" })}</strong><small>{item.date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}<span className="sr-only">, {item.entries.length}</span></small>
   </button>)}</div>;
@@ -56,6 +60,7 @@ export function BackupList({ kind, entries, loading, busy, week = false, everyth
           {head(entry)}<span className="sp-mono sp-backups-file" data-no-translate title={entry.name}>{entry.name}</span><span className="sp-num sp-backups-size" data-no-translate>{entry.size}</span>
           <span className="right"><RowActions label={`Actions for ${entry.name}`} items={items(entry)} /></span>
         </div>)}
+        {shown.length < matching.length && <button type="button" className="sp-btn ghost sp-backups-all" onClick={() => setLong(true)}>Show All {matching.length} Backups</button>}
       </div>}</div>;
   return <>
     {strip}

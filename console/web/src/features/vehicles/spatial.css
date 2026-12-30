@@ -6,16 +6,28 @@
 .sp-vehicles-ride img { position: relative; width: 128px; height: 128px; object-fit: contain; filter: brightness(1.25) drop-shadow(0 10px 8px rgba(0, 0, 0, .55)); transition: translate .4s var(--sp-out); } .sp-vehicles-nopic { position: relative; color: var(--muted); }
 .sp-vehicles-card:hover .sp-vehicles-ride img { translate: 0 -5px; } .sp-vehicles-card.stored .sp-vehicles-ride img { filter: brightness(.75) saturate(.3); }
 .sp-vehicles-state { position: absolute; inset-inline-start: 12px; top: 12px; z-index: 1; display: flex; }
-.sp-vehicles-text { display: grid; gap: 12px; padding: 14px 18px 12px; min-width: 0; } .sp-vehicles-text h2 { overflow-wrap: anywhere; } .sp-vehicles-ride + .sp-vehicles-text p.sp-vehicles-line { margin: 0; color: var(--muted); font-size: 12.5px; }
-.sp-vehicles-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .sp-vehicles-gauge { display: grid; gap: 5px; min-width: 0; } .sp-vehicles-gauge > span { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; color: var(--muted); } .sp-vehicles-gauge b { color: var(--text-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sp-vehicles-text { display: grid; gap: 12px; padding: 14px 18px 12px; min-width: 0; } .sp-vehicles-text h2 { overflow-wrap: anywhere; } .sp-vehicles-ride + .sp-vehicles-text p.sp-vehicles-line { margin: 0; color: var(--muted); font-size: var(--sp-fs-s); }
+.sp-vehicles-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .sp-vehicles-gauge { display: grid; gap: 5px; min-width: 0; } .sp-vehicles-gauge > span { display: flex; justify-content: space-between; gap: 6px; font-size: var(--sp-fs-s); color: var(--muted); } .sp-vehicles-gauge b { color: var(--text-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sp-vehicles-foot { margin-top: auto; padding: 0 18px 16px; }
 
 .sp-vehicles-open .sp-expanded-head { padding: 0; } .sp-vehicles-open .sp-expanded-body { grid-auto-rows: max-content; padding: 20px 26px 26px; }
-.sp-vehicles-live { display: grid; grid-template-columns: 250px minmax(0, 1fr); } .sp-vehicles-live .sp-vehicles-ride { height: 172px; border: 0; } .sp-vehicles-live .sp-vehicles-text { align-content: center; padding: 24px 64px 20px 26px; } .sp-vehicles-open .sp-vehicles-live .sp-vehicles-text h2 { font-size: 20px; }
+.sp-vehicles-live { display: grid; grid-template-columns: 250px minmax(0, 1fr); } .sp-vehicles-live .sp-vehicles-ride { height: 172px; border: 0; } .sp-vehicles-live .sp-vehicles-text { align-content: center; padding: 24px 64px 20px 26px; } .sp-vehicles-open .sp-vehicles-live .sp-vehicles-text h2 { font-size: var(--sp-fs-xl); }
 .sp-vehicles-overview { --sp-a: 1fr; gap: 26px 36px; } .sp-vehicles-overview p { margin: 0; } .sp-vehicles-shared { display: block; }
-.sp-vehicles-danger { display: flex; align-items: center; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border); justify-content: flex-start; gap: 14px 28px; } .sp-vehicles-danger strong { display: block; color: var(--text-strong); } .sp-vehicles-danger small { color: var(--text-faint); font-size: 12.5px; } .sp-vehicles-danger .sp-btn[aria-disabled] { opacity: .45; cursor: not-allowed; }
+.sp-vehicles-danger { display: flex; align-items: center; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border); justify-content: flex-start; gap: 14px 28px; } .sp-vehicles-danger strong { display: block; color: var(--text-strong); } .sp-vehicles-danger small { color: var(--text-faint); font-size: var(--sp-fs-s); } .sp-vehicles-danger .sp-btn[aria-disabled] { opacity: .45; cursor: not-allowed; }
 .sp-vehicles-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 4px 26px; }
-.sp-vehicles-module { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 13px; padding: 12px 0 6px; border-bottom: 1px solid var(--sp-rule); } .sp-vehicles-module > div { display: grid; gap: 6px; align-content: start; min-width: 0; } .sp-vehicles-module strong { color: var(--text-strong); font-weight: 600; } .sp-vehicles-module .sp-flex { flex-wrap: nowrap; gap: 6px; } .sp-vehicles-module small { color: var(--text-faint); font-size: 12px; }
+.sp-vehicles-module { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 13px; padding: 12px 0 6px; border-bottom: 1px solid var(--sp-rule); } .sp-vehicles-module > div { display: grid; gap: 6px; align-content: start; min-width: 0; } .sp-vehicles-module strong { color: var(--text-strong); font-weight: 600; } .sp-vehicles-module .sp-flex { flex-wrap: nowrap; gap: 6px; } .sp-vehicles-module small { color: var(--text-faint); font-size: var(--sp-fs-xs); }
 .sp-vehicles-module-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--sp-tint); color: var(--accent-strong); } .sp-vehicles-module-foot { min-height: 26px; } .sp-vehicles-augments { display: flex; align-items: center; gap: 5px; padding-bottom: 4px; }
 .sp-vehicles-psu { align-items: flex-start; flex-wrap: wrap; }
 @media (max-width: 760px) { .sp-vehicles-live { grid-template-columns: 110px minmax(0, 1fr); } .sp-vehicles-live .sp-vehicles-ride { height: auto; } .sp-vehicles-live img { width: 92px; height: 92px; } .sp-vehicles-live .sp-vehicles-ride::before { width: 80px; inset-inline-start: calc(50% - 40px); } .sp-vehicles-live .sp-vehicles-text { padding: 18px 16px 16px; } .sp-vehicles-live h2 { padding-inline-end: 40px; } .sp-vehicles-live .sp-vehicles-gauges { gap: 14px; } .sp-vehicles-open .sp-expanded-body { padding: 14px 16px 20px; } }
+
+/* Phones: picture and text side by side, so more vehicles fit on the screen. */
+@media (max-width: 760px) {
+  .sp-vehicles-grid > .sp-vehicles-card { display: grid; grid-template-columns: 108px minmax(0, 1fr); }
+  .sp-vehicles-card > .sp-vehicles-ride { grid-row: 1 / span 2; height: 100%; min-height: 132px; border-bottom: 0; border-inline-end: 1px solid var(--border); }
+  .sp-vehicles-card > .sp-vehicles-ride::before { inset-inline-start: calc(50% - 42px); width: 84px; height: 16px; box-shadow: none; }
+  .sp-vehicles-card > .sp-vehicles-ride img { width: 92px; height: 92px; }
+  .sp-vehicles-card .sp-vehicles-state { inset-inline-start: 6px; top: 6px; max-width: 96px; }
+  .sp-vehicles-card .sp-vehicles-state .sp-badge { padding-inline: 6px; white-space: normal; }
+  .sp-vehicles-card > .sp-vehicles-text { gap: 8px; padding: 10px 12px 8px; }
+  .sp-vehicles-card > .sp-vehicles-foot { padding: 0 12px 10px; }
+}

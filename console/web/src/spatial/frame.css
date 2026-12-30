@@ -4,10 +4,10 @@
 
 .sp-shell:not(.sp-floating) { width: 100%; max-width: var(--sp-frame); margin-inline: auto; }
 
-/* ---------- Large windows: everything grows together instead of getting wider ---------- */
-@media (min-width: 2400px) and (min-height: 1100px) { :root { --sp-zoom: 1.15; } }
-@media (min-width: 3000px) and (min-height: 1200px) { :root { --sp-zoom: 1.25; } }
-@media (min-width: 3600px) and (min-height: 1800px) { :root { --sp-zoom: 1.5; } }
+/* ---------- Large windows: a little more room, then more columns inside the pages ---------- */
+@media (min-width: 2200px) { :root { --sp-frame: 1760px; } }
+/* 4K without display scaling: the text would be too small to read, so everything grows together. */
+@media (min-width: 3600px) and (min-height: 1500px) { :root { --sp-zoom: 1.45; } }
 
 /* ---------- Boxes side by side ---------- */
 .sp-shell .sp-cols,
@@ -20,7 +20,7 @@
 /* Titles stand on one line, with or without a switch beside them. */
 .sp-shell .sp-card-head { min-height: 2rem; }
 /* Older dialogs grow with the page too and still fit into the window. */
-@media (min-width: 2400px) and (min-height: 1100px) {
+@media (min-width: 3600px) and (min-height: 1500px) {
   body > .modal-overlay > :not(.sp-dialog, .sp-expanded) { zoom: var(--sp-zoom, 1); }
   .modal-overlay > :not(.sp-dialog, .sp-expanded) { max-height: calc(var(--sp-view) - 40px); }
 }

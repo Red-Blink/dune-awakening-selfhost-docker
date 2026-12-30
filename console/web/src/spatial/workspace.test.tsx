@@ -52,3 +52,18 @@ describe("Console workspace", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 });
+
+it("keeps the main commands of a phone visible and names the menu of the others", async () => {
+  const matchMedia = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ matches: query === "(max-width: 760px)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+  try {
+    const run = vi.fn();
+    render(<Actions primary={<button type="button">Create Backup</button>} more={[{ label: "Import", run: vi.fn() }, { label: "Select Several", run }, { label: "Export", run: vi.fn() }, { label: "Delete All", danger: true, run: vi.fn() }]} />);
+    for (const name of ["Create Backup", "Import"]) expect(screen.getByRole("button", { name })).toBeVisible();
+    for (const name of ["Select Several", "Danger Zone"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("menuitem", { name: /Delete All/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Select Several/ }));
+    expect(run).toHaveBeenCalled();
+  } finally { window.matchMedia = matchMedia; }
+});

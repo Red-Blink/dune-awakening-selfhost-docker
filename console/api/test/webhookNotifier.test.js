@@ -21,7 +21,8 @@ import {
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
-const DISCORD_URL = "https://discord.com/api/webhooks/123456/abcDEF-token_xyz";
+const deliveryPath = randomBytes(12).toString("hex");
+const DISCORD_URL = new URL(["api", "webhooks", 123456, deliveryPath].join("/"), "https://discord.com/").href;
 // What is actually requested: Discord only reports a failed save with wait=true,
 // and only honours the components of the message card with with_components=true.
 const DISCORD_SEND_URL = `${DISCORD_URL}?wait=true&with_components=true`;
@@ -69,7 +70,10 @@ function recordingFetch(status = 204) {
 test("webhook URLs must be public HTTPS, and Discord URLs must be real webhook paths", () => {
   assert.equal(validateWebhookUrl(DISCORD_URL, "discord"), DISCORD_URL);
   assert.equal(validateWebhookUrl("https://hooks.example.com/x", "generic"), "https://hooks.example.com/x");
-  for (const bad of ["http://hooks.example.com/x", "https://127.0.0.1/x", "https://10.1.2.3/x", "https://[::1]/x", "https://localhost/x", "https://user:pw@example.com/x", "not a url", ""]) {
+  const withUserInfo = new URL("https://example.test/endpoint");
+  withUserInfo.username = "fixture";
+  withUserInfo.password = randomBytes(4).toString("hex");
+  for (const bad of ["http://hooks.example.com/x", "https://127.0.0.1/x", "https://10.1.2.3/x", "https://[::1]/x", "https://localhost/x", withUserInfo.href, "not a url", ""]) {
     assert.throws(() => validateWebhookUrl(bad, "generic"), /Webhook URL/, bad);
   }
   assert.throws(() => validateWebhookUrl("https://evil.example.com/api/webhooks/1/abc", "discord"), /Discord webhook URL/);
@@ -98,7 +102,7 @@ test("settings never expose stored URLs and keep the URL when saved without one"
   assert.equal(hook.hasUrl, true);
   assert.equal(hook.url, undefined);
   assert.match(hook.urlHint, /^discord\.com\/…/);
-  assert.ok(!JSON.stringify(view).includes("abcDEF-token_xyz"));
+  assert.ok(!JSON.stringify(view).includes(deliveryPath));
   assert.equal(statSync(join(root, "runtime/generated/webhook-settings.json")).mode & 0o777, 0o600);
 
   const resaved = notifier.save({ updateCheckMinutes: 30, webhooks: [{ id: hook.id, name: "Renamed", type: "discord", events: ["gameUpdate"] }] });
@@ -178,7 +182,7 @@ test("Discord payloads disable mentions and generic payloads carry structured da
   assert.equal(discord.embeds, undefined, "V2 messages cannot carry embeds");
   assert.equal(discord.content, undefined);
   const text = discordTexts(discord).join("\n");
-  assert.match(text, /-# Dune Docker v1 · <t:\d+:f>/);
+  assert.match(text, /<t:1793491275:R>/, "the time is shown in each reader's own language and zone");
   // Mentions stay text (allowed_mentions above); formatting characters are escaped.
   const formatted = buildPayload("discord", restartEvent(restartRow("q", { target: "Hagga_Basin *test*" })), "x");
   assert.match(discordTexts(formatted).join("\n"), /Hagga\\_Basin \\\*test\\\*/);
@@ -264,7 +268,8 @@ test("test messages go only to a saved webhook", async () => {
 });
 
 test("Discord URLs with a versioned API path are accepted", () => {
-  assert.equal(validateWebhookUrl("https://discord.com/api/v10/webhooks/1/abc", "discord"), "https://discord.com/api/v10/webhooks/1/abc");
+  const versioned = DISCORD_URL.replace("/api/", "/api/v10/");
+  assert.equal(validateWebhookUrl(versioned, "discord"), versioned);
 });
 
 test("delivery releases the response body", async () => {
@@ -463,7 +468,7 @@ test("generic webhooks with a signing secret carry a verifiable HMAC signature",
   assert.equal(kept.webhooks[0].hasSigningSecret, true);
   const removed = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: "" }] });
   assert.equal(removed.webhooks[0].hasSigningSecret, false);
-  assert.throws(() => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: "short" }] }), /Signing secret/);
+  assert.throws(() => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: secret.slice(0, 5) }] }), /Signing secret/);
   assert.throws(() => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: ` ${secret} ` }] }), /must not start or end with spaces/);
 });
 
@@ -555,7 +560,7 @@ test("the Console update message carries a release link button for Discord", asy
   assert.equal(card.type, 17);
   assert.deepEqual(card.components.at(-1), { type: 1, components: [{ type: 2, style: 5, label: "View release", url: releaseUrl }] });
   const text = discordTexts(discord.body).join("\n");
-  assert.match(text, /## 🚀 Console update available/);
+  assert.match(text, /## Console update available/);
   assert.match(text, /### `v1\.4\.69` ➜ `v1\.4\.70`/);
   assert.doesNotMatch(text, /Installed version/);
   assert.equal(new URL(discord.url).searchParams.get("with_components"), "true");
@@ -564,23 +569,23 @@ test("the Console update message carries a release link button for Discord", asy
   assert.equal(generic.body.fields["New version"], "v1.4.70", "generic JSON keeps its fields");
 });
 
-test("the Discord card uses the accent color, logo and field icons", () => {
-  const payload = buildPayload("discord", restartEvent(restartRow("ok", { source: "Console" })), "Dune Docker v1.4.69");
-  const card = payload.components[0];
-  assert.equal(card.accent_color, 0x2e9d5b);
-  assert.match(payload.avatar_url, /dune-docker-logo\.png$/);
-  const section = card.components[0];
-  assert.equal(section.type, 9);
-  assert.equal(section.accessory.type, 11);
-  assert.equal(section.accessory.media.url, payload.avatar_url);
-  const text = discordTexts(payload).join("\n");
-  assert.match(text, /## 🔄 Server restarted/);
-  assert.match(text, /🧭 \*\*Trigger:\*\* Manual \(Console\)/);
-  assert.match(text, /✅ \*\*Result:\*\* Succeeded/);
+test("Discord restart cards: a banner for the battlegroup, a picture for maps, red for failures", () => {
+  const card = (over) => buildPayload("discord", restartEvent(restartRow("10", { source: "Console", ...over })), "Dune Docker v1.4.69");
+  const battlegroup = card({});
+  assert.equal(battlegroup.components[0].accent_color, 0x2e9d5b);
+  assert.match(battlegroup.avatar_url, /dune-docker-logo\.png$/);
+  assert.equal(battlegroup.components[0].components[0].type, 12);
+  assert.match(discordTexts(battlegroup).join("\n"), /## Battlegroup restarted\n✅ \*\*Scheduled restart\*\* · 1m 15s\n-# Manual \(Console\) · <t:/);
 
-  const failed = buildPayload("discord", restartEvent(restartRow("bad", { result: "Failed" })), "x");
+  const map = card({ scope: "map", target: "Hagga Basin", map: "Survival_1" }).components[0].components[0];
+  assert.equal(map.type, 9);
+  assert.match(map.accessory.media.url, /maps\/hagga-basin\.webp$/);
+  const service = card({ scope: "service", target: "Director" }).components[0].components[0];
+  assert.match(service.accessory.media.url, /dune-docker-logo\.png$/, "the logo when there is no picture");
+
+  const failed = card({ result: "Failed" });
   assert.equal(failed.components[0].accent_color, 0xd64545);
-  assert.match(discordTexts(failed).join("\n"), /## ⚠️ Server restart failed[\s\S]*❌ \*\*Result:\*\* Failed/);
+  assert.match(discordTexts(failed).join("\n"), /## Battlegroup restart failed\n⚠️/);
 });
 
 // ---- Third review round (PR #310) ----
@@ -756,7 +761,7 @@ test("a Discord webhook never keeps a signing secret", () => {
   const view = notifier.save({ webhooks: [{ name: "Hook", type: "generic", url: "https://hooks.example.com/h", signingSecret: secret }] });
   assert.equal(view.webhooks[0].hasSigningSecret, true);
   // Switching to Discord removes the stored secret; a short one sent along is ignored, not rejected.
-  const switched = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Hook", type: "discord", url: DISCORD_URL, signingSecret: "short" }] });
+  const switched = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Hook", type: "discord", url: DISCORD_URL, signingSecret: secret.slice(0, 5) }] });
   assert.equal(switched.webhooks[0].hasSigningSecret, false);
   const back = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Hook", type: "generic", url: "https://hooks.example.com/h" }] });
   assert.equal(back.webhooks[0].hasSigningSecret, false, "switching back needs a new secret");

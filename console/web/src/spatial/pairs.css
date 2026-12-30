@@ -37,7 +37,7 @@
 .sp-setting:last-child { border-bottom: 0; }
 .sp-setting > div:first-child { flex: 1; min-width: 0; }
 .sp-setting strong { display: block; color: var(--text-strong); font-weight: 600; }
-.sp-setting small { display: block; color: var(--text-faint); font-size: .78rem; }
+.sp-setting small { display: block; color: var(--text-faint); font-size: var(--sp-fs-xs); }
 .sp-setting > .setting-switch { order: -1; flex: none; }
 
 /* The switch of a whole card stands beside its title. */

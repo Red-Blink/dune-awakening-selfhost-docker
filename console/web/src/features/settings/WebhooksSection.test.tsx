@@ -26,6 +26,7 @@ const saved = {
   id: "hook-1", name: "Ops", type: "discord", enabled: true, events: ["serverRestart", "gameUpdate", "consoleUpdate"],
   restartScopes: ["battlegroup"], restartTriggers: ["manual", "automatic"], restartFailuresOnly: false,
   mapCategories: CATEGORIES.map((category) => category.id), mapTriggers: ["manual", "automatic"],
+  dailyReportTime: "09:00", dailyReportTimezone: "",
   discordMentionRoleId: "", discordMentionOn: "never",
   hasUrl: true, urlHint: "discord.com/…abcd", hasSigningSecret: false, lastDelivery: null
 };
@@ -66,6 +67,7 @@ test("adds a webhook and saves it with its URL and sensible defaults", async () 
     events: ["serverRestart", "gameUpdate", "consoleUpdate"],
     restartScopes: ["battlegroup"], restartTriggers: ["manual", "automatic"], restartFailuresOnly: false,
     mapCategories: CATEGORIES.map((category) => category.id), mapTriggers: ["manual", "automatic"],
+    dailyReportTime: "09:00", dailyReportTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     discordMentionRoleId: "", discordMentionOn: "never",
     url: "https://discord.com/api/webhooks/1/abcd"
   }]);
@@ -277,4 +279,32 @@ test("Discard Changes restores the saved webhooks without a request", async () =
   expect(screen.getByRole("switch", { name: "Game Update Available" })).toBeChecked();
   expect(screen.queryByRole("button", { name: "Save Webhooks" })).toBeNull();
   expect(mockedPost).not.toHaveBeenCalled();
+});
+
+test("turning a report off keeps invalid hidden fields out of the save", async () => {
+  mockedApi.mockResolvedValue(settings([{ ...saved, events: ["serverRestart", "dailyReport"], dailyReportTime: "11:30", dailyReportTimezone: "UTC" }]));
+  mockedPost.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  await openHook();
+  fireEvent.change(screen.getByLabelText("Time"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: "Unfinished" } });
+  fireEvent.click(screen.getByRole("switch", { name: "Daily Report" }));
+  save();
+  await waitFor(() => expect(lastSavedHooks()[0]).toMatchObject({ events: ["serverRestart"], dailyReportTime: "11:30", dailyReportTimezone: "UTC" }));
+});
+
+test("the daily report has its own time and starts in the user's timezone", async () => {
+  mockedApi.mockResolvedValue(settings([saved]));
+  mockedPost.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  await openHook();
+  expect(screen.queryByLabelText("Time")).toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Daily Report" }));
+  expect(screen.getByLabelText("Timezone")).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  fireEvent.change(screen.getByLabelText("Time"), { target: { value: "21:30" } });
+  fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: "Europe/Berlin" } });
+  save();
+  await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({
+    events: ["serverRestart", "gameUpdate", "consoleUpdate", "dailyReport"], dailyReportTime: "21:30", dailyReportTimezone: "Europe/Berlin"
+  }));
 });

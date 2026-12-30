@@ -1,13 +1,6 @@
 import type { ScheduledMapMessage } from "../api/admin";
 
-export function browserTimezone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
-export function supportedTimezones() {
-  const supportedValuesOf = (Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }).supportedValuesOf;
-  return [...new Set(["UTC", browserTimezone(), ...(supportedValuesOf ? supportedValuesOf("timeZone") : [])])];
-}
+export { browserTimezone, supportedTimezones } from "./timezones";
 
 export function lastResultLabel(schedule: ScheduledMapMessage) {
   if (schedule.lastStatus === "never") return "Not sent yet";

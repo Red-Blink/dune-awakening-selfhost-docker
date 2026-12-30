@@ -1368,6 +1368,8 @@
     "Daily",
     "Daily Bonus Refresh",
     "Daily Contract Bonus",
+    "Daily Report",
+    "Daily Report Schedule",
     "Daily Restart",
     "Daily Restart Time",
     "Daily Sessions",
@@ -6938,7 +6940,7 @@
     ", and this is the only copy of what is inside it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 868,
+        "line": 866,
         "nearby": [
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
           "nobody can ever decrypt",
@@ -7258,7 +7260,7 @@
     ". What is replaced is copied to": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 827,
         "nearby": [
           "and",
           "the entire database",
@@ -7656,7 +7658,7 @@
     "{count0} files, this cannot be undone.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 740,
+        "line": 738,
         "nearby": [
           "Delete All System Backups",
           "Delete All Database Backups",
@@ -7758,7 +7760,7 @@
     "{count0} of {count1}": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2941,
+        "line": 2940,
         "nearby": [
           "Needs Review",
           "Unknown",
@@ -7767,7 +7769,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2973,
+        "line": 2972,
         "nearby": [
           "Needs Review",
           "Unknown"
@@ -8033,7 +8035,7 @@
     "{count0}m": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1797,
+        "line": 1796,
         "nearby": [
           "Next",
           "Unknown",
@@ -8569,7 +8571,7 @@
     "A database backup holds characters, bases, vehicles, inventories and world state. It has no settings and no credentials.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 818,
+        "line": 816,
         "nearby": [
           "Backup type",
           "Import Backup",
@@ -8848,7 +8850,7 @@
     "A system backup holds the database, all settings and credentials. It is encrypted, and there is no way to recover it without the passphrase. Keep the passphrase somewhere durable and separate from the archive.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 848,
+        "line": 846,
         "nearby": [
           "Preview Restore",
           "Apply Restore",
@@ -9623,7 +9625,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 157,
+        "line": 156,
         "nearby": [
           "Server Transfer",
           "Unavailable",
@@ -9810,7 +9812,7 @@
     "Adapting imported backup to this Docker battlegroup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 963,
+        "line": 961,
         "nearby": [
           "Relinking restored characters to current Docker player identities.",
           "Changing Docker to use the backup battlegroup ID.",
@@ -9934,7 +9936,7 @@
     "Add Instant Buyback Item": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 285,
+        "line": 284,
         "nearby": [
           "Saving…",
           "Save Changes",
@@ -10052,7 +10054,7 @@
     "Add one to hear about restarts and updates in Discord.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 262,
+        "line": 279,
         "nearby": [
           "Add Webhook",
           "No Webhooks Yet",
@@ -10170,7 +10172,7 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 261,
+        "line": 278,
         "nearby": [
           "Webhooks",
           "Post to Discord or any HTTPS endpoint when something happens on the server.",
@@ -10180,7 +10182,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 329,
+        "line": 350,
         "nearby": [
           "Send Test Message",
           "Remove Webhook",
@@ -10545,7 +10547,7 @@
     "Address": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1567,
+        "line": 1566,
         "nearby": [
           "Running maps restart when you save.",
           "Save Settings",
@@ -10604,7 +10606,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 288,
+        "line": 305,
         "nearby": [
           "Mention the Role",
           "Signing Secret",
@@ -10927,7 +10929,7 @@
     "Advertised IP Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2064,
+        "line": 2063,
         "nearby": [
           "Gateway DB monitoring not recently observed",
           "Check Gateway logs if readiness is unhealthy.",
@@ -10939,7 +10941,7 @@
     "After": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 404,
+        "line": 403,
         "nearby": [
           "Backup",
           "Replaces",
@@ -10994,7 +10996,7 @@
     "After the Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 780,
         "nearby": [
           "Now",
           "Current World",
@@ -11039,7 +11041,7 @@
     "All": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1760,
         "nearby": [
           "Services",
           "Restart History",
@@ -11921,7 +11923,7 @@
     "Also settings and credentials, encrypted": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 863,
+        "line": 861,
         "nearby": [
           "Characters, bases and world state",
           "Whole System",
@@ -11933,7 +11935,7 @@
     "Always": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Never",
           "On Failures",
@@ -12128,7 +12130,7 @@
     "and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 827,
         "nearby": [
           "Database, Settings and Credentials",
           "Restoring replaces this server's",
@@ -12749,7 +12751,7 @@
     "Apply Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 835,
+        "line": 833,
         "nearby": [
           "Download",
           "Preview Restore",
@@ -13403,7 +13405,7 @@
     "Attention Needed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3186,
+        "line": 3185,
         "nearby": [
           "Unknown",
           "Failed",
@@ -13423,7 +13425,7 @@
     "Attention Required": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 920,
+        "line": 918,
         "nearby": [
           "What went wrong",
           "Technical details",
@@ -13693,7 +13695,7 @@
     "Authorization Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1909,
+        "line": 1908,
         "nearby": [
           "Funcom Token Change Needs Review",
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
@@ -13702,7 +13704,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1918,
+        "line": 1917,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Doctor Diagnostics"
@@ -13906,7 +13908,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "Services",
           "Manual",
@@ -13973,7 +13975,7 @@
     "Automatic Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1041,
+        "line": 1039,
         "nearby": [
           "Unknown",
           "Market Bot Backup",
@@ -13997,7 +13999,7 @@
     "Automatic Backup Settings Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 512,
+        "line": 511,
         "nearby": [
           "Saving Automatic Backup Settings...",
           "Creating Backup...",
@@ -14009,7 +14011,7 @@
     "Automatic Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 761,
+        "line": 759,
         "nearby": [
           "Keep For",
           "Saving Automatic Backup Settings",
@@ -14042,7 +14044,7 @@
     "Automatic Backups Turned Off": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 536,
+        "line": 535,
         "nearby": [
           "Backup Schedule Saved",
           "Automatic Backups Turned On",
@@ -14054,7 +14056,7 @@
     "Automatic Backups Turned On": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 536,
+        "line": 535,
         "nearby": [
           "Keep For",
           "Backup Schedule Saved",
@@ -14604,7 +14606,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 402,
+        "line": 401,
         "nearby": [
           "Restore System Backup",
           "Restore",
@@ -14614,7 +14616,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 679,
+        "line": 678,
         "nearby": [
           "Restore Backup",
           "Restore",
@@ -14669,7 +14671,7 @@
     "Backup Created": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 730,
+        "line": 729,
         "nearby": [
           "Delete All",
           "Last one:",
@@ -14727,7 +14729,7 @@
     "Backup Imported Successfully": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 549,
+        "line": 548,
         "nearby": [
           "Automatic Backups Turned Off",
           "Importing Backup",
@@ -14739,7 +14741,7 @@
     "Backup List Unavailable": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 570,
+        "line": 569,
         "nearby": [
           "Backup Imported Successfully",
           "Import Failed",
@@ -14841,7 +14843,7 @@
     "Backup Restore Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 930,
+        "line": 928,
         "nearby": [
           "Restore Completed",
           "Database restore finished and the Dune console restart completed.",
@@ -14863,7 +14865,7 @@
     "Backup Schedule Saved": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 536,
+        "line": 535,
         "nearby": [
           "Save Schedule",
           "Keep For",
@@ -14875,7 +14877,7 @@
     "Backup type": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 809,
+        "line": 807,
         "nearby": [
           "Backups",
           "Go back to an earlier world, or bring players over from another server.",
@@ -14887,7 +14889,7 @@
     "Backup Type": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 861,
+        "line": 859,
         "nearby": [
           "Creating…",
           "Create Backup",
@@ -14949,12 +14951,20 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 806,
+        "line": 804,
         "nearby": [
           "Cancel the console restart",
           "Cancel",
           "Go back to an earlier world, or bring players over from another server.",
           "Backup type"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/BackupList.tsx",
+        "line": 63,
+        "nearby": [
+          "Size",
+          "Show All"
         ]
       }
     ],
@@ -15881,7 +15891,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1760,
         "nearby": [
           "Restart History",
           "All",
@@ -15891,7 +15901,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2226,
+        "line": 2225,
         "nearby": [
           "Mode",
           "Server IP",
@@ -15901,7 +15911,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 680,
+        "line": 679,
         "nearby": [
           "Restore",
           "Backup",
@@ -15911,7 +15921,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 779,
         "nearby": [
           "Size",
           "Source",
@@ -15921,7 +15931,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "Source",
           "Server Title",
@@ -15931,7 +15941,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "Maps",
           "Services"
@@ -15941,7 +15951,7 @@
     "Battlegroup ID": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1568,
+        "line": 1567,
         "nearby": [
           "Public IP",
           "Region",
@@ -15963,7 +15973,7 @@
     "Battlegroup ID Copied": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1600,
+        "line": 1599,
         "nearby": [
           "Host network setting for public servers",
           "Copy Battlegroup ID",
@@ -16928,7 +16938,7 @@
           "Item",
           "Highest Price",
           "Buy",
-          "Instant Buyback Settings"
+          "Recent Instant Purchases"
         ]
       }
     ],
@@ -17100,7 +17110,7 @@
     "Build Cache": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1999,
+        "line": 1998,
         "nearby": [
           "Docker only holds what the server needs.",
           "Unused Images",
@@ -17383,8 +17393,8 @@
         "nearby": [
           "Highest Price",
           "Bought Today",
-          "Instant Buyback Settings",
-          "Instant Buyback"
+          "Recent Instant Purchases",
+          "Recent Purchases"
         ]
       }
     ],
@@ -17592,7 +17602,7 @@
     "Buys fair player offers seconds after they appear.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 255,
+        "line": 258,
         "nearby": [
           "Instant Buyback Settings",
           "Instant Buyback",
@@ -17615,7 +17625,7 @@
     "Can Be Freed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1998,
+        "line": 1997,
         "nearby": [
           "Nothing to Clean Up",
           "Up to",
@@ -17658,7 +17668,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 799,
+        "line": 797,
         "nearby": [
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
           "Cancel the console restart",
@@ -17668,7 +17678,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 855,
+        "line": 853,
         "nearby": [
           "Selected Backups",
           "Selected",
@@ -17678,7 +17688,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 859,
+        "line": 857,
         "nearby": [
           "Delete Selected",
           "Create Backup",
@@ -17688,7 +17698,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 875,
+        "line": 873,
         "nearby": [
           "Makes backups much larger.",
           "Import Backup",
@@ -17946,7 +17956,7 @@
     "Cancel the console restart": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 799,
+        "line": 797,
         "nearby": [
           "Restarting The Console",
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
@@ -18405,7 +18415,7 @@
     "Change Backup Retention": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 522,
+        "line": 521,
         "nearby": [
           "Creating Backup...",
           "Automatic Backup Settings Failed",
@@ -18446,7 +18456,7 @@
     "Change Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1625,
+        "line": 1624,
         "nearby": [
           "Start Battlegroup",
           "Hold to Stop",
@@ -18482,7 +18492,7 @@
     "Change Password": [
       {
         "file": "console/web/src/features/database/DatabasePanel.tsx",
-        "line": 645,
+        "line": 644,
         "nearby": [
           "At least 4 characters.",
           "Repeat Password",
@@ -18594,7 +18604,7 @@
     "Changes apply when you turn on automatic backups.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 767,
+        "line": 765,
         "nearby": [
           "Next backup:",
           "Turned off. New backups are only made when you create them.",
@@ -18676,7 +18686,7 @@
     "Changing Docker to use the backup battlegroup ID.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 962,
+        "line": 960,
         "nearby": [
           "Database restore completed successfully. Restarting Dune services.",
           "Relinking restored characters to current Docker player identities.",
@@ -18712,7 +18722,7 @@
     "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1824,
+        "line": 1823,
         "nearby": [
           "Unknown",
           "{count0}m",
@@ -18735,7 +18745,7 @@
     "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1825,
+        "line": 1824,
         "nearby": [
           "{count0}m",
           "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
@@ -19016,7 +19026,7 @@
     "Characters, bases and world state": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 862,
+        "line": 860,
         "nearby": [
           "Backup Type",
           "Database",
@@ -19369,7 +19379,7 @@
     "Check Director logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2053,
+        "line": 2052,
         "nearby": [
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
           "Director heartbeat not recently observed",
@@ -19494,7 +19504,7 @@
     "Check Gateway logs if readiness is unhealthy.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2059,
+        "line": 2058,
         "nearby": [
           "Check Director logs if readiness is unhealthy.",
           "Gateway DB monitoring not recently observed",
@@ -19575,7 +19585,7 @@
     "Checked": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2021,
+        "line": 2020,
         "nearby": [
           "Readiness Checks",
           "Checking…",
@@ -19720,7 +19730,7 @@
     "Checking Funcom Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1853,
+        "line": 1852,
         "nearby": [
           "Funcom Token Change Failed",
           "The token was saved, but the server restart failed. Check the task details and try again.",
@@ -19729,7 +19739,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1876,
+        "line": 1875,
         "nearby": [
           "Restarting Server",
           "Funcom Token Changed Successfully",
@@ -19866,7 +19876,7 @@
     "Checking…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2021,
+        "line": 2020,
         "nearby": [
           "Clean Up Storage",
           "Readiness Checks",
@@ -20512,7 +20522,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2001,
+        "line": 2000,
         "nearby": [
           "Clean Images",
           "Cleaning...",
@@ -20524,7 +20534,7 @@
     "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2078,
+        "line": 2077,
         "nearby": [
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
           "Unused Docker build cache can be cleaned",
@@ -20593,7 +20603,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2000,
+        "line": 1999,
         "nearby": [
           "Free Disk Space",
           "Cleaning...",
@@ -20604,7 +20614,7 @@
     "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2072,
+        "line": 2071,
         "nearby": [
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
           "Unused Docker images can be cleaned",
@@ -20640,7 +20650,7 @@
     "Clean Up Every Week": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1581,
+        "line": 1580,
         "nearby": [
           "Save",
           "Docker Storage",
@@ -20652,7 +20662,7 @@
     "Clean Up Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2002,
+        "line": 2001,
         "nearby": [
           "Cleaning...",
           "Clean Build Cache",
@@ -20675,7 +20685,7 @@
     "Cleaning Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1583,
+        "line": 1582,
         "nearby": [
           "Clean Up Every Week",
           "Removes unused images and build cache.",
@@ -20696,7 +20706,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2000,
+        "line": 1999,
         "nearby": [
           "Build Cache",
           "Free Disk Space",
@@ -20705,7 +20715,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2001,
+        "line": 2000,
         "nearby": [
           "Clean Images",
           "Clean Build Cache",
@@ -20959,7 +20969,7 @@
     "Clear Search": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 83,
+        "line": 91,
         "nearby": [
           "Danger Zone",
           "Close Search"
@@ -21333,7 +21343,7 @@
     "Close Search": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 80,
+        "line": 88,
         "nearby": [
           "Danger Zone",
           "Clear Search"
@@ -22043,7 +22053,7 @@
     "Completed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1780,
+        "line": 1779,
         "nearby": [
           "Unknown",
           "Duration",
@@ -22182,7 +22192,7 @@
     "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 431,
+        "line": 430,
         "nearby": [
           "After",
           "System Backup Restored",
@@ -22281,7 +22291,7 @@
     "Confirm Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 870,
+        "line": 868,
         "nearby": [
           ", and this is the only copy of what is inside it.",
           "Passphrase",
@@ -22498,7 +22508,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 280,
+        "line": 297,
         "nearby": [
           "Minutes",
           "Webhook",
@@ -23012,7 +23022,7 @@
     "Containers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3030,
+        "line": 3029,
         "nearby": [
           "Unknown",
           "Needs Review",
@@ -23086,7 +23096,7 @@
     "Contains": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 779,
         "nearby": [
           "Source",
           "Battlegroup",
@@ -23096,7 +23106,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "Battlegroup",
           "Encryption",
@@ -23450,7 +23460,7 @@
     "Copied": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1630,
+        "line": 1629,
         "nearby": [
           "Server Mode",
           "Save Settings",
@@ -23596,7 +23606,7 @@
     "Copy Address": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1630,
+        "line": 1629,
         "nearby": [
           "Copying…",
           "Copy Failed",
@@ -23641,7 +23651,7 @@
     "Copy Battlegroup ID": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1600,
+        "line": 1599,
         "nearby": [
           "Fix Binding",
           "Host network setting for public servers",
@@ -23676,7 +23686,7 @@
     "Copy Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1600,
+        "line": 1599,
         "nearby": [
           "Copy Battlegroup ID",
           "Battlegroup ID Copied",
@@ -23686,7 +23696,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1630,
+        "line": 1629,
         "nearby": [
           "Copied",
           "Copying…",
@@ -23855,7 +23865,7 @@
     "Copying…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1630,
+        "line": 1629,
         "nearby": [
           "Save Settings",
           "Copied",
@@ -24089,7 +24099,7 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 224,
+        "line": 240,
         "nearby": [
           "Webhook Removed",
           "It is gone for good once you save.",
@@ -24149,7 +24159,7 @@
     "Counts from midnight UTC": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 256,
+        "line": 259,
         "nearby": [
           "Buys fair player offers seconds after they appear.",
           "Instant Buyback",
@@ -24277,7 +24287,7 @@
     "Create a system backup to protect settings and credentials too.": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 51,
+        "line": 55,
         "nearby": [
           "No Backups Yet",
           "Pick another day, or create a backup now.",
@@ -24324,7 +24334,7 @@
     "Create Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 732,
+        "line": 731,
         "nearby": [
           "Last one:",
           "Backup Created",
@@ -24334,7 +24344,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 859,
+        "line": 857,
         "nearby": [
           "Cancel",
           "Delete Selected",
@@ -24343,7 +24353,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 860,
+        "line": 858,
         "nearby": [
           "Create the system backup",
           "Creating…",
@@ -24435,7 +24445,7 @@
     "Create the system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 860,
+        "line": 858,
         "nearby": [
           "Create Backup",
           "Cancel",
@@ -24456,7 +24466,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 53,
+        "line": 57,
         "nearby": [
           "Select all backups",
           "Select All",
@@ -24543,7 +24553,7 @@
     "Creating a pre-restore safety backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 967,
+        "line": 965,
         "nearby": [
           "Recreating the Dune database before import.",
           "Stopping Dune services before the database restore.",
@@ -24565,7 +24575,7 @@
     "Creating Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 470,
+        "line": 469,
         "nearby": [
           "Deleting Backup...",
           "Saving Automatic Backup Settings...",
@@ -24577,7 +24587,7 @@
     "Creating System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 195,
+        "line": 194,
         "nearby": [
           "Active",
           "Inactive",
@@ -24586,7 +24596,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 226,
+        "line": 225,
         "nearby": [
           "System Backup Failed",
           "The two passphrases do not match.",
@@ -24619,7 +24629,7 @@
     "Creating…": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 860,
+        "line": 858,
         "nearby": [
           "Cancel",
           "Create the system backup",
@@ -24906,7 +24916,7 @@
     "Current World": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 780,
         "nearby": [
           "Game Database",
           "Now",
@@ -24918,7 +24928,7 @@
     "Custom": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 271,
+        "line": 288,
         "nearby": [
           "Update Check Interval",
           "How often the Console looks for game and Console updates to report.",
@@ -25183,11 +25193,23 @@
     "Daily limit reached": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 258,
+        "line": 261,
         "nearby": [
           "Unknown",
           "Spent Today (UTC)",
           "Daily Solari Limit"
+        ]
+      }
+    ],
+    "Daily Report Schedule": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 322,
+        "nearby": [
+          "Trigger",
+          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Time",
+          "Timezone"
         ]
       }
     ],
@@ -25218,7 +25240,7 @@
     "Daily Solari Limit": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 259,
+        "line": 262,
         "nearby": [
           "Spent Today (UTC)",
           "Daily limit reached",
@@ -25251,9 +25273,9 @@
       },
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 55,
+        "line": 63,
         "nearby": [
-          "Options",
+          "More",
           "Close Search"
         ]
       }
@@ -25369,7 +25391,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 862,
+        "line": 860,
         "nearby": [
           "Create Backup",
           "Backup Type",
@@ -25505,7 +25527,7 @@
     "Database restore completed successfully. Dune services are restarting.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 941,
+        "line": 939,
         "nearby": [
           "Backup Restore Failed",
           "Restore Successful",
@@ -25515,7 +25537,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 959,
+        "line": 957,
         "nearby": [
           "Restarting Dune Services",
           "Restoring Backup...",
@@ -25537,7 +25559,7 @@
     "Database restore completed successfully. Restarting Dune services.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 960,
+        "line": 958,
         "nearby": [
           "Restoring Backup...",
           "Database restore completed successfully. Dune services are restarting.",
@@ -25571,7 +25593,7 @@
     "Database restore finished and the Dune console restart completed.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 927,
+        "line": 925,
         "nearby": [
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
           "Restore Completed",
@@ -25617,7 +25639,7 @@
     "Database, Settings and Credentials": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "Encryption",
           "Contains",
@@ -25885,7 +25907,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 40,
+        "line": 44,
         "nearby": [
           "Dungeon",
           "Story",
@@ -26124,7 +26146,7 @@
     "Delete": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 687,
+        "line": 686,
         "nearby": [
           "Battlegroup",
           "Delete System Backup",
@@ -26133,7 +26155,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 693,
+        "line": 692,
         "nearby": [
           "Delete System Backups",
           "Delete Selected"
@@ -26141,7 +26163,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 700,
+        "line": 699,
         "nearby": [
           "Delete Selected",
           "Selected Backups",
@@ -26242,7 +26264,7 @@
     "Delete All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 709,
+        "line": 708,
         "nearby": [
           "Selected Backups",
           "Delete All Database Backups",
@@ -26251,7 +26273,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 714,
+        "line": 713,
         "nearby": [
           "Delete All System Backups",
           "Last one:",
@@ -26299,7 +26321,7 @@
     "Delete All Database Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 709,
+        "line": 708,
         "nearby": [
           "Delete",
           "Selected Backups",
@@ -26309,7 +26331,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 740,
+        "line": 738,
         "nearby": [
           "Select Several",
           "Delete All System Backups",
@@ -26353,7 +26375,7 @@
     "Delete All System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 714,
+        "line": 713,
         "nearby": [
           "Delete All Database Backups",
           "Delete All",
@@ -26362,9 +26384,9 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 740,
+        "line": 738,
         "nearby": [
-          "Show All Days",
+          "Refresh List",
           "Select Several",
           "Delete All Database Backups",
           "{count0} files, this cannot be undone."
@@ -26373,6 +26395,16 @@
     ],
     "Delete Backup": [
       {
+        "file": "console/web/src/features/backups/BackupList.tsx",
+        "line": 47,
+        "nearby": [
+          "Restore",
+          "Review first",
+          "Restore Points by Day",
+          "Today"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
         "line": 569,
         "nearby": [
@@ -26380,16 +26412,6 @@
           "Name, owner and map",
           "Upload Base File",
           "Cancel"
-        ]
-      },
-      {
-        "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 43,
-        "nearby": [
-          "Restore",
-          "Review first",
-          "Restore Points by Day",
-          "Today"
         ]
       }
     ],
@@ -26630,7 +26652,7 @@
     "Delete Selected": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 700,
+        "line": 699,
         "nearby": [
           "Delete System Backups",
           "Delete",
@@ -26639,7 +26661,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 856,
+        "line": 854,
         "nearby": [
           "Selected",
           "Cancel",
@@ -26767,7 +26789,7 @@
     "Delete System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 687,
+        "line": 686,
         "nearby": [
           "Backup",
           "Battlegroup",
@@ -26779,7 +26801,7 @@
     "Delete System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 693,
+        "line": 692,
         "nearby": [
           "Delete System Backup",
           "Delete",
@@ -26933,7 +26955,7 @@
     "Deleting Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 470,
+        "line": 469,
         "nearby": [
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
           "Restoring Backup...",
@@ -27067,7 +27089,7 @@
     "Delivery failed": [
       {
         "file": "console/web/src/lib/mapSchedules.ts",
-        "line": 17,
+        "line": 10,
         "nearby": [
           "Missed while offline",
           "Sending..."
@@ -27516,7 +27538,7 @@
     "Diagnostic Note": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1984,
+        "line": 1983,
         "nearby": [
           "Fixing...",
           "Fix Binding",
@@ -27528,7 +27550,7 @@
     "Diagnostic Warning": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2082,
+        "line": 2081,
         "nearby": [
           "Unused Docker build cache can be cleaned",
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
@@ -27655,7 +27677,7 @@
     "Director heartbeat not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2052,
+        "line": 2051,
         "nearby": [
           "Public IP bind detected",
           "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.",
@@ -27999,7 +28021,7 @@
     "Discard Changes": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 281,
+        "line": 280,
         "nearby": [
           "Unsaved Changes",
           "The bot keeps using the saved settings until you save.",
@@ -28217,7 +28239,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 35,
+        "line": 39,
         "nearby": [
           "On Failures",
           "Always",
@@ -28229,7 +28251,7 @@
     "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 285,
+        "line": 302,
         "nearby": [
           "Webhook URL",
           "Saved. Leave empty to keep it.",
@@ -28442,7 +28464,7 @@
     "Docker only holds what the server needs.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1998,
+        "line": 1997,
         "nearby": [
           "Can Be Freed",
           "Left over from older versions. Running services do not use it.",
@@ -28454,7 +28476,7 @@
     "Docker status is unavailable. Check that Docker is running and the web admin has access.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2780,
+        "line": 2779,
         "nearby": [
           "Warming",
           "Stopped",
@@ -28466,7 +28488,7 @@
     "Docker Storage": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1578,
+        "line": 1577,
         "nearby": [
           "Battlegroup ID",
           "Save",
@@ -28478,7 +28500,7 @@
     "Doctor Diagnostics": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1977,
+        "line": 1976,
         "nearby": [
           "Authorization Failed",
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
@@ -28490,7 +28512,7 @@
     "Doctor diagnostics have not loaded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1978,
+        "line": 1977,
         "nearby": [
           "Doctor Diagnostics",
           "Running Doctor Diagnostics",
@@ -28640,7 +28662,7 @@
     "Download": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 784,
+        "line": 782,
         "nearby": [
           "This Backup",
           "Restoring replaces the current Battlegroup database. Progress made since then is lost. If the database contains tables, a safety backup must succeed first.",
@@ -28650,7 +28672,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 833,
+        "line": 831,
         "nearby": [
           "Saved",
           "Download archive and metadata (.tar)",
@@ -28660,7 +28682,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 37,
+        "line": 41,
         "nearby": [
           "Restore",
           "Review first"
@@ -28690,7 +28712,7 @@
     "Download archive and metadata (.tar)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 833,
+        "line": 831,
         "nearby": [
           "This archive was encrypted with the saved scheduled-backup passphrase.",
           "Saved",
@@ -29284,7 +29306,7 @@
     "Dungeon": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 39,
+        "line": 43,
         "nearby": [
           "Generic JSON",
           "Landsraad",
@@ -29507,7 +29529,7 @@
     "Duration": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1774,
+        "line": 1773,
         "nearby": [
           "Reason",
           "When",
@@ -29517,7 +29539,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1779,
+        "line": 1778,
         "nearby": [
           "When",
           "Unknown",
@@ -30291,7 +30313,7 @@
     "Encryption": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "Server Title",
           "Battlegroup",
@@ -30700,7 +30722,7 @@
     "Event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 42,
+        "line": 46,
         "nearby": [
           "Social Hub",
           "Overland",
@@ -30710,7 +30732,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 251,
+        "line": 267,
         "nearby": [
           "Loading Webhooks",
           "Update Check Interval",
@@ -30745,7 +30767,7 @@
     "Events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 251,
+        "line": 267,
         "nearby": [
           "Update Check Interval",
           "Event",
@@ -30755,7 +30777,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 292,
+        "line": 309,
         "nearby": [
           "Optional, at least 16 characters",
           "Remove Signing Secret",
@@ -31169,7 +31191,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 261,
+        "line": 264,
         "nearby": [
           "Pause After Purchases per Hour",
           "Protects against sudden floods of offers.",
@@ -31589,7 +31611,7 @@
     "Export 30 Days": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 273,
+        "line": 253,
         "nearby": [
           "Recent Instant Purchases",
           "Recent Purchases",
@@ -31601,12 +31623,12 @@
     "Export 30 Days as CSV": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 273,
+        "line": 253,
         "nearby": [
           "Recent Purchases",
           "Export 30 Days",
           "Nothing was bought yet.",
-          "Unsaved Changes"
+          "Instant Buyback Settings"
         ]
       }
     ],
@@ -31905,7 +31927,7 @@
     "Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2739,
+        "line": 2738,
         "nearby": [
           "Getting Ready",
           "Info",
@@ -31915,7 +31937,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3185,
+        "line": 3184,
         "nearby": [
           "Unavailable",
           "Unknown",
@@ -32057,7 +32079,7 @@
     "File": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 779,
         "nearby": [
           "Timer",
           "Last Run",
@@ -32067,7 +32089,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "Import Backup",
           "A database backup holds characters, bases, vehicles, inventories and world state. It has no settings and no credentials.",
@@ -32077,11 +32099,12 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 53,
+        "line": 57,
         "nearby": [
           "Select All",
           "Created",
-          "Size"
+          "Size",
+          "Show All"
         ]
       }
     ],
@@ -32918,7 +32941,7 @@
     "First Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 754,
+        "line": 752,
         "nearby": [
           "Delete All Database Backups",
           "{count0} files, this cannot be undone.",
@@ -32927,7 +32950,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 770,
+        "line": 768,
         "nearby": [
           "Last Run and Timer",
           "Schedule",
@@ -33042,7 +33065,7 @@
     "first.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 827,
         "nearby": [
           "the entire database",
           ". What is replaced is copied to",
@@ -33075,7 +33098,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1599,
+        "line": 1598,
         "nearby": [
           "Opens the setup to change values and redeploy",
           "Redeploy Services",
@@ -33085,7 +33108,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1982,
+        "line": 1981,
         "nearby": [
           "Doctor diagnostics have not loaded yet.",
           "Fixing...",
@@ -33165,7 +33188,7 @@
     "Fixing...": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1982,
+        "line": 1981,
         "nearby": [
           "Running Doctor Diagnostics",
           "Doctor diagnostics have not loaded yet.",
@@ -33745,7 +33768,7 @@
     "Free Disk Space": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1999,
+        "line": 1998,
         "nearby": [
           "Unused Images",
           "Build Cache",
@@ -34051,7 +34074,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1845,
+        "line": 1844,
         "nearby": [
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
           "Saving Settings",
@@ -34063,7 +34086,7 @@
     "Funcom Token Change Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1900,
+        "line": 1899,
         "nearby": [
           "The Funcom token was changed successfully and the server is up and running.",
           "Restarting Server",
@@ -34075,7 +34098,7 @@
     "Funcom Token Changed Successfully": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1882,
+        "line": 1881,
         "nearby": [
           "Restarting Server",
           "Checking Funcom Token",
@@ -34086,7 +34109,7 @@
     "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 921,
+        "line": 919,
         "nearby": [
           "Technical details",
           "Attention Required",
@@ -34216,7 +34239,7 @@
     "Game Database": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 779,
         "nearby": [
           "Battlegroup",
           "Contains",
@@ -34542,7 +34565,7 @@
     "Gateway DB monitoring not recently observed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2058,
+        "line": 2057,
         "nearby": [
           "Director heartbeat not recently observed",
           "Check Director logs if readiness is unhealthy.",
@@ -34814,7 +34837,7 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 35,
+        "line": 39,
         "nearby": [
           "Always",
           "Discord",
@@ -34838,7 +34861,7 @@
     "Getting Ready": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2633,
+        "line": 2632,
         "nearby": [
           "Stopped",
           "Needs Review",
@@ -35348,7 +35371,7 @@
     "Go back to an earlier world, or bring players over from another server.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 806,
+        "line": 804,
         "nearby": [
           "Cancel",
           "Backups",
@@ -36386,7 +36409,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3081,
+        "line": 3080,
         "nearby": [
           "Ports",
           "Maps"
@@ -36394,7 +36417,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3087,
+        "line": 3086,
         "nearby": [
           "Maps",
           "Unavailable"
@@ -36402,7 +36425,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3094,
+        "line": 3093,
         "nearby": [
           "Unavailable"
         ]
@@ -36708,7 +36731,7 @@
     "Hold to Clear History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1767,
+        "line": 1766,
         "nearby": [
           "Refresh",
           "Permanently deletes all restart records",
@@ -36797,7 +36820,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1615,
+        "line": 1614,
         "nearby": [
           "Loading Server Status and Readiness",
           "Start Battlegroup",
@@ -37036,7 +37059,7 @@
     "Host network setting for public servers": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1599,
+        "line": 1598,
         "nearby": [
           "Redeploy Services",
           "Fix Binding",
@@ -37216,7 +37239,7 @@
     "How often the Console looks for game and Console updates to report.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 266,
+        "line": 283,
         "nearby": [
           "Webhooks",
           "Update Check Interval",
@@ -37697,7 +37720,7 @@
     "Import Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 816,
+        "line": 814,
         "nearby": [
           "Go back to an earlier world, or bring players over from another server.",
           "Backup type",
@@ -37707,7 +37730,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 875,
+        "line": 873,
         "nearby": [
           "Include Diagnostic Logs",
           "Makes backups much larger.",
@@ -37719,12 +37742,12 @@
     "Import Backup File": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 734,
+        "line": 733,
         "nearby": [
           "Backup Created",
           "Create Backup",
           "Refresh List",
-          "Show All Days"
+          "Select Several"
         ]
       }
     ],
@@ -37743,7 +37766,7 @@
     "Import Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 296,
+        "line": 295,
         "nearby": [
           "System Backup Failed",
           "Uploading System Backup",
@@ -37752,7 +37775,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 315,
+        "line": 314,
         "nearby": [
           "System Backup Imported",
           "Install Game Files",
@@ -37761,7 +37784,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 555,
+        "line": 554,
         "nearby": [
           "Importing Backup",
           "Backup Imported Successfully",
@@ -37842,7 +37865,7 @@
     "Imported Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1046,
+        "line": 1044,
         "nearby": [
           "Pre-update Backup",
           "SQL Safety Backup",
@@ -37890,7 +37913,7 @@
     "Importing Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 541,
+        "line": 540,
         "nearby": [
           "Automatic Backups Turned On",
           "Automatic Backups Turned Off",
@@ -38163,7 +38186,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 157,
+        "line": 156,
         "nearby": [
           "Unavailable",
           "Active",
@@ -38207,7 +38230,7 @@
     "Include Diagnostic Logs": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 871,
+        "line": 869,
         "nearby": [
           "Passphrase",
           "Confirm Passphrase",
@@ -38315,7 +38338,7 @@
     "Info": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2727,
+        "line": 2726,
         "nearby": [
           "Needs Review",
           "Getting Ready",
@@ -38507,7 +38530,7 @@
     "Install Game Files": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 356,
+        "line": 355,
         "nearby": [
           "System Backup Imported",
           "Import Failed",
@@ -38859,9 +38882,9 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 255,
+        "line": 258,
         "nearby": [
-          "Buy",
+          "Nothing was bought yet.",
           "Instant Buyback Settings",
           "Buys fair player offers seconds after they appear."
         ]
@@ -38894,10 +38917,10 @@
     "Instant Buyback Settings": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 254,
+        "line": 257,
         "nearby": [
-          "Bought Today",
-          "Buy",
+          "Export 30 Days as CSV",
+          "Nothing was bought yet.",
           "Instant Buyback",
           "Buys fair player offers seconds after they appear."
         ]
@@ -38998,7 +39021,7 @@
     "Interval": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 771,
+        "line": 769,
         "nearby": [
           "Schedule",
           "First Backup",
@@ -39374,7 +39397,7 @@
     "It is gone for good once you save.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 154,
+        "line": 168,
         "nearby": [
           "Other",
           "Webhook Removed",
@@ -40466,7 +40489,7 @@
     "Keep For": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 523,
+        "line": 522,
         "nearby": [
           "Change Backup Retention",
           "Save Schedule",
@@ -40476,7 +40499,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 754,
         "nearby": [
           "Repeat",
           "Automatic Backups"
@@ -40959,7 +40982,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 39,
+        "line": 43,
         "nearby": [
           "Discord",
           "Generic JSON",
@@ -41249,7 +41272,7 @@
     "Last one:": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 723,
+        "line": 722,
         "nearby": [
           "Delete All System Backups",
           "Delete All",
@@ -41319,7 +41342,7 @@
     "Last Run": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 774,
+        "line": 772,
         "nearby": [
           "Retention",
           "Timer",
@@ -41353,7 +41376,7 @@
     "Last Run and Timer": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 769,
+        "line": 767,
         "nearby": [
           "Turned off. New backups are only made when you create them.",
           "Changes apply when you turn on automatic backups.",
@@ -41782,7 +41805,7 @@
     "Left over from older versions. Running services do not use it.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1998,
+        "line": 1997,
         "nearby": [
           "Up to",
           "Can Be Freed",
@@ -42064,7 +42087,7 @@
     "Listed in the server browser for everyone.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1626,
         "nearby": [
           "Save Token",
           "Players connect to",
@@ -42605,7 +42628,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 50,
+        "line": 54,
         "nearby": [
           "Restore Points by Day",
           "Today",
@@ -43545,7 +43568,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1772,
+        "line": 1771,
         "nearby": [
           "Permanently deletes all restart records",
           "Hold to Clear History",
@@ -43645,7 +43668,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1608,
+        "line": 1607,
         "nearby": [
           "Copy Failed",
           "Server Control sections",
@@ -43914,7 +43937,7 @@
     "Loading Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 225,
+        "line": 241,
         "nearby": [
           "It is gone for good once you save.",
           "Could not load webhook settings:",
@@ -43938,7 +43961,7 @@
     "Local": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1628,
+        "line": 1627,
         "nearby": [
           "Not saved yet.",
           "Public",
@@ -44521,7 +44544,7 @@
     "Makes backups much larger.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 871,
+        "line": 869,
         "nearby": [
           "Confirm Passphrase",
           "Include Diagnostic Logs",
@@ -44579,7 +44602,7 @@
     "Manual": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "Maps",
           "Services",
@@ -44591,7 +44614,7 @@
     "Manual Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1047,
+        "line": 1045,
         "nearby": [
           "SQL Safety Backup",
           "Imported Backup",
@@ -44909,7 +44932,7 @@
     "Map Filters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 300,
+        "line": 317,
         "nearby": [
           "Only Failed Restarts",
           "Pick at least one scope and one trigger, or no restart is sent.",
@@ -45015,7 +45038,7 @@
     "Map Types": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 301,
+        "line": 318,
         "nearby": [
           "Pick at least one scope and one trigger, or no restart is sent.",
           "Map Filters",
@@ -45105,7 +45128,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1760,
         "nearby": [
           "All",
           "Battlegroup",
@@ -45115,7 +45138,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3061,
+        "line": 3060,
         "nearby": [
           "Containers",
           "Ports",
@@ -45154,7 +45177,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "Battlegroup",
           "Services",
@@ -45289,7 +45312,7 @@
     "Market Bot Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1040,
+        "line": 1038,
         "nearby": [
           "Unknown",
           "Automatic Backup",
@@ -46078,7 +46101,7 @@
     "Mention Role": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 285,
+        "line": 302,
         "nearby": [
           "Saved. Leave empty to keep it.",
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
@@ -46090,7 +46113,7 @@
     "Mention the Role": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 286,
+        "line": 303,
         "nearby": [
           "Mention Role",
           "Role ID, optional",
@@ -46408,7 +46431,7 @@
     "Minutes": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 273,
+        "line": 290,
         "nearby": [
           "How often the Console looks for game and Console updates to report.",
           "Custom",
@@ -46452,7 +46475,7 @@
     "Missed while offline": [
       {
         "file": "console/web/src/lib/mapSchedules.ts",
-        "line": 16,
+        "line": 9,
         "nearby": [
           "Not sent yet",
           "No players online",
@@ -46520,7 +46543,7 @@
     "Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2224,
+        "line": 2223,
         "nearby": [
           "Title",
           "Region",
@@ -46705,6 +46728,16 @@
           "Open",
           "Storage",
           "Permissions"
+        ]
+      }
+    ],
+    "More": [
+      {
+        "file": "console/web/src/spatial/controls.tsx",
+        "line": 61,
+        "nearby": [
+          "Options",
+          "Danger Zone"
         ]
       }
     ],
@@ -46900,7 +46933,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 282,
+        "line": 299,
         "nearby": [
           "Type",
           "Webhook URL",
@@ -46909,7 +46942,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 332,
+        "line": 353,
         "nearby": [
           "Type",
           "Webhook URL",
@@ -47175,7 +47208,7 @@
     "Needs Review": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2626,
+        "line": 2625,
         "nearby": [
           "Starting",
           "Stopped",
@@ -47185,9 +47218,16 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2803,
+        "line": 2802,
         "nearby": [
           "Server status is unavailable.",
+          "Unknown"
+        ]
+      },
+      {
+        "file": "console/web/src/features/server/ServerPanels.tsx",
+        "line": 2871,
+        "nearby": [
           "Unknown"
         ]
       },
@@ -47200,28 +47240,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2873,
+        "line": 2883,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2884,
+        "line": 2888,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2889,
-        "nearby": [
-          "Unknown"
-        ]
-      },
-      {
-        "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2911,
+        "line": 2910,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -47229,7 +47262,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2942,
+        "line": 2941,
         "nearby": [
           "Unknown",
           "{count0} of {count1}",
@@ -47239,7 +47272,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2951,
+        "line": 2950,
         "nearby": [
           "Warming",
           "Waiting",
@@ -47249,7 +47282,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2974,
+        "line": 2973,
         "nearby": [
           "Unknown",
           "{count0} of {count1}"
@@ -47257,14 +47290,14 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2983,
+        "line": 2982,
         "nearby": [
           "Unknown"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2991,
+        "line": 2990,
         "nearby": [
           "Unknown"
         ]
@@ -47383,7 +47416,7 @@
     "Never": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Manual",
           "Automatic",
@@ -47798,7 +47831,7 @@
     "Next": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1782,
+        "line": 1781,
         "nearby": [
           "Page",
           "of",
@@ -47908,7 +47941,7 @@
     "Next backup:": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 765,
+        "line": 763,
         "nearby": [
           "The first backup runs at the time below.",
           "Turned on, but the host timer is not running. Turn it off and on again.",
@@ -48193,7 +48226,7 @@
     "No Backups Here": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 51,
+        "line": 55,
         "nearby": [
           "Today",
           "Loading Backups",
@@ -48205,7 +48238,7 @@
     "No Backups Yet": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 51,
+        "line": 55,
         "nearby": [
           "Loading Backups",
           "No Backups Here",
@@ -48645,7 +48678,7 @@
     "No database backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 51,
+        "line": 55,
         "nearby": [
           "Pick another day, or create a backup now.",
           "Create a system backup to protect settings and credentials too.",
@@ -49284,7 +49317,7 @@
     "No Matching Restarts": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1773,
+        "line": 1772,
         "nearby": [
           "Hold to Clear History",
           "Loading Restart History",
@@ -49296,7 +49329,7 @@
     "No matching restarts have been recorded yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1773,
+        "line": 1772,
         "nearby": [
           "Loading Restart History",
           "No Matching Restarts",
@@ -49380,7 +49413,7 @@
     "No message sent since the Console started.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 252,
+        "line": 268,
         "nearby": [
           "Event",
           "Events",
@@ -49795,7 +49828,7 @@
     "No players online": [
       {
         "file": "console/web/src/lib/mapSchedules.ts",
-        "line": 15,
+        "line": 8,
         "nearby": [
           "Not sent yet",
           "Missed while offline",
@@ -50505,7 +50538,7 @@
     "No Webhooks Yet": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 262,
+        "line": 279,
         "nearby": [
           "Post to Discord or any HTTPS endpoint when something happens on the server.",
           "Add Webhook",
@@ -50517,7 +50550,7 @@
     "nobody can ever decrypt": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 868,
+        "line": 866,
         "nearby": [
           "The archive is encrypted with the passphrase saved under Automatic Backups. You need that passphrase to restore it.",
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
@@ -51286,7 +51319,7 @@
     "Not saved yet": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 252,
+        "line": 268,
         "nearby": [
           "Events",
           "No message sent since the Console started.",
@@ -51298,7 +51331,7 @@
     "Not saved yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1626,
         "nearby": [
           "Listed in the server browser for everyone.",
           "Only reachable from your own network.",
@@ -51364,7 +51397,7 @@
     "Not sent yet": [
       {
         "file": "console/web/src/lib/mapSchedules.ts",
-        "line": 13,
+        "line": 6,
         "nearby": [
           "No players online",
           "Missed while offline"
@@ -51434,7 +51467,7 @@
     "Nothing changes until you apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 827,
         "nearby": [
           ". What is replaced is copied to",
           "first.",
@@ -51623,7 +51656,7 @@
     "Nothing to Clean Up": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1998,
+        "line": 1997,
         "nearby": [
           "Diagnostic Note",
           "Storage Can Be Cleaned Up",
@@ -51657,12 +51690,12 @@
     "Nothing was bought yet.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 275,
+        "line": 255,
         "nearby": [
           "Export 30 Days",
           "Export 30 Days as CSV",
-          "Unsaved Changes",
-          "The bot keeps using the saved settings until you save."
+          "Instant Buyback Settings",
+          "Instant Buyback"
         ]
       }
     ],
@@ -51715,7 +51748,7 @@
     "Now": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 780,
         "nearby": [
           "Contains",
           "Game Database",
@@ -51888,7 +51921,7 @@
     "of": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1781,
+        "line": 1780,
         "nearby": [
           "Completed",
           "Showing",
@@ -51898,7 +51931,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1782,
+        "line": 1781,
         "nearby": [
           "Previous",
           "Page",
@@ -51908,7 +51941,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2023,
+        "line": 2022,
         "nearby": [
           "Checked",
           "Run Checks",
@@ -52453,7 +52486,7 @@
     "On Failures": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Automatic",
           "Never",
@@ -52797,7 +52830,7 @@
     "Only Failed Restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 297,
+        "line": 314,
         "nearby": [
           "Scope",
           "Trigger",
@@ -52866,7 +52899,7 @@
     "Only reachable from your own network.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1626,
         "nearby": [
           "Players connect to",
           "Listed in the server browser for everyone.",
@@ -53343,7 +53376,7 @@
     "Open the relevant service logs for recent context.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2084,
+        "line": 2083,
         "nearby": [
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
           "Diagnostic Warning",
@@ -53434,7 +53467,7 @@
     "Opens the setup to change values and redeploy": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1594,
+        "line": 1593,
         "nearby": [
           "Cleaning Docker Storage",
           "Server Control",
@@ -53514,7 +53547,7 @@
     "Optional, at least 16 characters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 288,
+        "line": 305,
         "nearby": [
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
           "Saved. Leave empty to keep it.",
@@ -53550,9 +53583,9 @@
     "Options": [
       {
         "file": "console/web/src/spatial/controls.tsx",
-        "line": 54,
+        "line": 56,
         "nearby": [
-          "Danger Zone"
+          "More"
         ]
       }
     ],
@@ -53690,7 +53723,7 @@
     "Other": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 42,
+        "line": 46,
         "nearby": [
           "Overland",
           "Event",
@@ -53789,7 +53822,7 @@
     "Overall": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2221,
+        "line": 2220,
         "nearby": [
           "Open the relevant service logs for recent context.",
           "Token Mismatch Detected",
@@ -53811,7 +53844,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 41,
+        "line": 45,
         "nearby": [
           "Polar Sink",
           "Social Hub",
@@ -54459,7 +54492,7 @@
     "Page": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1782,
+        "line": 1781,
         "nearby": [
           "of",
           "Previous",
@@ -54609,7 +54642,7 @@
     "Partition": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1776,
+        "line": 1775,
         "nearby": [
           "Duration",
           "Result",
@@ -54754,7 +54787,7 @@
     "passed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2023,
+        "line": 2022,
         "nearby": [
           "Run Checks",
           "of",
@@ -54778,7 +54811,7 @@
     "Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 830,
+        "line": 828,
         "nearby": [
           "first.",
           "Nothing changes until you apply.",
@@ -54788,7 +54821,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 869,
+        "line": 867,
         "nearby": [
           "nobody can ever decrypt",
           ", and this is the only copy of what is inside it.",
@@ -55129,7 +55162,7 @@
     "Pause After Purchases per Hour": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 260,
+        "line": 263,
         "nearby": [
           "Daily Solari Limit",
           "Required to turn on",
@@ -55151,12 +55184,12 @@
     "Pause Now": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 271,
+        "line": 274,
         "nearby": [
           "Select an Exchange",
           "Resume",
-          "Recent Instant Purchases",
-          "Recent Purchases"
+          "Unsaved Changes",
+          "The bot keeps using the saved settings until you save."
         ]
       }
     ],
@@ -55522,7 +55555,7 @@
     "Permanently deletes all restart records": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1766,
+        "line": 1765,
         "nearby": [
           "Restart Type",
           "Refresh",
@@ -55677,7 +55710,7 @@
     "Pick an item players can sell to the bot. Items the game keeps off the Exchange are not selectable.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 285,
+        "line": 284,
         "nearby": [
           "Save Changes",
           "Add Instant Buyback Item"
@@ -55687,7 +55720,7 @@
     "Pick another day, or create a backup now.": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 51,
+        "line": 55,
         "nearby": [
           "No Backups Here",
           "No Backups Yet",
@@ -55699,19 +55732,19 @@
     "Pick at least one map type and one trigger, or no map message is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 303,
+        "line": 320,
         "nearby": [
           "Map Types",
           "Trigger",
-          "Save this webhook to send a test.",
-          "Save your changes first."
+          "Daily Report Schedule",
+          "Time"
         ]
       }
     ],
     "Pick at least one scope and one trigger, or no restart is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 298,
+        "line": 315,
         "nearby": [
           "Trigger",
           "Only Failed Restarts",
@@ -56668,7 +56701,7 @@
     "Players can keep playing while the backup is made.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 865,
+        "line": 863,
         "nearby": [
           "Whole System",
           "Also settings and credentials, encrypted",
@@ -56680,7 +56713,7 @@
     "Players connect to": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1627,
+        "line": 1626,
         "nearby": [
           "Change Funcom Token",
           "Save Token",
@@ -56910,7 +56943,7 @@
     "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1910,
+        "line": 1909,
         "nearby": [
           "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
           "Authorization Failed"
@@ -56918,7 +56951,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1919,
+        "line": 1918,
         "nearby": [
           "Authorization Failed",
           "Doctor Diagnostics",
@@ -56929,7 +56962,7 @@
     "Polar Sink": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 40,
+        "line": 44,
         "nearby": [
           "Story",
           "Deep Desert",
@@ -56981,7 +57014,7 @@
     "Population": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2227,
+        "line": 2226,
         "nearby": [
           "Server IP",
           "Battlegroup",
@@ -56993,7 +57026,7 @@
     "Port": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2038,
+        "line": 2037,
         "nearby": [
           "Test Ports",
           "Used For",
@@ -57059,7 +57092,7 @@
     "Ports": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2036,
+        "line": 2035,
         "nearby": [
           "passed",
           "Readiness has not been checked yet.",
@@ -57069,7 +57102,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3039,
+        "line": 3038,
         "nearby": [
           "Needs Review",
           "Containers",
@@ -57176,7 +57209,7 @@
     "Post to Discord or any HTTPS endpoint when something happens on the server.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 260,
+        "line": 277,
         "nearby": [
           "Not saved yet",
           "Webhooks",
@@ -57314,7 +57347,7 @@
     "Pre-update Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1044,
+        "line": 1042,
         "nearby": [
           "Restore Safety Backup",
           "Vehicle Delete Safety Backup",
@@ -57350,7 +57383,7 @@
     "Preparing database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 968,
+        "line": 966,
         "nearby": [
           "Stopping Dune services before the database restore.",
           "Creating a pre-restore safety backup.",
@@ -57622,7 +57655,7 @@
     "Preview Only - Nothing Changed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 378,
+        "line": 377,
         "nearby": [
           "Import Failed",
           "Install Game Files",
@@ -57646,7 +57679,7 @@
     "Preview Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 834,
+        "line": 832,
         "nearby": [
           "Download archive and metadata (.tar)",
           "Download",
@@ -57681,7 +57714,7 @@
     "Previous": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1782,
+        "line": 1781,
         "nearby": [
           "Showing",
           "of",
@@ -58149,7 +58182,7 @@
     "Protects against sudden floods of offers.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 260,
+        "line": 263,
         "nearby": [
           "Pause After Purchases per Hour",
           "Exchange",
@@ -58184,7 +58217,7 @@
     "Public": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1628,
+        "line": 1627,
         "nearby": [
           "Only reachable from your own network.",
           "Not saved yet.",
@@ -58216,7 +58249,7 @@
     "Public IP": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1568,
+        "line": 1567,
         "nearby": [
           "Address",
           "Server IP",
@@ -58228,7 +58261,7 @@
     "Public IP bind detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2046,
+        "line": 2045,
         "nearby": [
           "Type",
           "State",
@@ -59375,7 +59408,7 @@
     "Readiness Checks": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2021,
+        "line": 2020,
         "nearby": [
           "Clean Build Cache",
           "Clean Up Storage",
@@ -59387,7 +59420,7 @@
     "Readiness has not been checked yet.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2023,
+        "line": 2022,
         "nearby": [
           "of",
           "passed",
@@ -59409,7 +59442,7 @@
     "Readiness is unavailable right now. The server may be starting, stopping, or stopped.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2781,
+        "line": 2780,
         "nearby": [
           "Stopped",
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
@@ -59467,7 +59500,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3187,
+        "line": 3186,
         "nearby": [
           "Failed",
           "Attention Needed",
@@ -59580,7 +59613,7 @@
     "Reason": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1774,
+        "line": 1773,
         "nearby": [
           "Restart History",
           "Target",
@@ -59590,7 +59623,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1777,
+        "line": 1776,
         "nearby": [
           "Result",
           "Partition",
@@ -59683,10 +59716,10 @@
     "Recent Instant Purchases": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 273,
+        "line": 253,
         "nearby": [
-          "Resume",
-          "Pause Now",
+          "Bought Today",
+          "Buy",
           "Recent Purchases",
           "Export 30 Days"
         ]
@@ -59756,9 +59789,9 @@
     "Recent Purchases": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 273,
+        "line": 253,
         "nearby": [
-          "Pause Now",
+          "Buy",
           "Recent Instant Purchases",
           "Export 30 Days",
           "Export 30 Days as CSV"
@@ -60212,7 +60245,7 @@
     "Recreating the Dune database before import.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 965,
+        "line": 963,
         "nearby": [
           "Adapting imported backup to this Docker battlegroup.",
           "Restoring database contents from the selected backup.",
@@ -60282,7 +60315,7 @@
     "Redeploy Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1595,
+        "line": 1594,
         "nearby": [
           "Server Control",
           "Opens the setup to change values and redeploy",
@@ -60841,7 +60874,7 @@
     "Refresh": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1764,
+        "line": 1763,
         "nearby": [
           "Services",
           "Restart Type",
@@ -60973,12 +61006,12 @@
     "Refresh List": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 735,
+        "line": 734,
         "nearby": [
           "Create Backup",
           "Import Backup File",
-          "Show All Days",
-          "Select Several"
+          "Select Several",
+          "Delete All System Backups"
         ]
       }
     ],
@@ -61320,7 +61353,7 @@
     "Region": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1568,
+        "line": 1567,
         "nearby": [
           "Server IP",
           "Public IP",
@@ -61330,7 +61363,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2223,
+        "line": 2222,
         "nearby": [
           "Overall",
           "Title",
@@ -61564,7 +61597,7 @@
     "Relinking restored characters to current Docker player identities.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 961,
+        "line": 959,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Database restore completed successfully. Restarting Dune services.",
@@ -62106,7 +62139,7 @@
     "Remove Signing Secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 289,
+        "line": 306,
         "nearby": [
           "Saved. Leave empty to keep it.",
           "Optional, at least 16 characters",
@@ -62165,7 +62198,7 @@
     "Remove Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 310,
+        "line": 331,
         "nearby": [
           "Save your changes first.",
           "Send Test Message",
@@ -62225,7 +62258,7 @@
     "Removes unused images and build cache.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1581,
+        "line": 1580,
         "nearby": [
           "Docker Storage",
           "Clean Up Every Week",
@@ -62613,7 +62646,7 @@
     "Repeat": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 753,
         "nearby": [
           "{count0} files, this cannot be undone.",
           "First Backup",
@@ -62724,7 +62757,7 @@
     "Replaces": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 403,
+        "line": 402,
         "nearby": [
           "Restore",
           "Backup",
@@ -62948,7 +62981,7 @@
     "Required to turn on": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 259,
+        "line": 262,
         "nearby": [
           "Daily Solari Limit",
           "Pause After Purchases per Hour"
@@ -63665,7 +63698,7 @@
     "Restart Filters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 294,
+        "line": 311,
         "nearby": [
           "Events",
           "Scope",
@@ -63688,7 +63721,7 @@
     "Restart History": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1760,
+        "line": 1759,
         "nearby": [
           "Services",
           "All",
@@ -63697,7 +63730,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1774,
+        "line": 1773,
         "nearby": [
           "No Matching Restarts",
           "No matching restarts have been recorded yet.",
@@ -64122,7 +64155,7 @@
     "Restart Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1760,
         "nearby": [
           "Maps",
           "Services",
@@ -64207,7 +64240,7 @@
     "Restarting Dune Services": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 953,
+        "line": 951,
         "nearby": [
           "Restore Successful",
           "Database restore completed successfully. Dune services are restarting.",
@@ -64238,7 +64271,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1859,
+        "line": 1858,
         "nearby": [
           "The token was saved, but the server restart failed. Check the task details and try again.",
           "Checking Funcom Token",
@@ -64247,7 +64280,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1890,
+        "line": 1889,
         "nearby": [
           "Funcom Token Changed Successfully",
           "The Funcom token was changed successfully and the server is up and running.",
@@ -64298,7 +64331,7 @@
     "Restarting The Console": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 793,
+        "line": 791,
         "nearby": [
           "Download",
           "Restore",
@@ -64369,7 +64402,7 @@
     "Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 399,
+        "line": 398,
         "nearby": [
           "The passphrase opened the archive. Review what it would replace below, then apply.",
           "Restore System Backup",
@@ -64379,7 +64412,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 676,
+        "line": 675,
         "nearby": [
           "Backup List Unavailable",
           "Restore Backup",
@@ -64389,12 +64422,21 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 785,
+        "line": 783,
         "nearby": [
           "Restoring replaces the current Battlegroup database. Progress made since then is lost. If the database contains tables, a safety backup must succeed first.",
           "Download",
           "Restarting The Console",
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again."
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/BackupList.tsx",
+        "line": 42,
+        "nearby": [
+          "Download",
+          "Review first",
+          "Delete Backup"
         ]
       },
       {
@@ -64425,15 +64467,6 @@
           "At least 12 characters and 5 different characters.",
           "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
           "Retry Restore"
-        ]
-      },
-      {
-        "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 38,
-        "nearby": [
-          "Download",
-          "Review first",
-          "Delete Backup"
         ]
       },
       {
@@ -64474,7 +64507,7 @@
     "Restore Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 675,
+        "line": 674,
         "nearby": [
           "Import Failed",
           "Backup List Unavailable",
@@ -64510,7 +64543,7 @@
     "Restore Completed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 927,
+        "line": 925,
         "nearby": [
           "Attention Required",
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
@@ -64647,7 +64680,7 @@
     "Restore passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 830,
+        "line": 828,
         "nearby": [
           "Nothing changes until you apply.",
           "Passphrase",
@@ -64659,7 +64692,7 @@
     "Restore Points by Day": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 45,
+        "line": 49,
         "nearby": [
           "Review first",
           "Delete Backup",
@@ -64683,7 +64716,7 @@
     "Restore Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1042,
+        "line": 1040,
         "nearby": [
           "Market Bot Backup",
           "Automatic Backup",
@@ -64741,7 +64774,7 @@
     "Restore Successful": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 940,
+        "line": 938,
         "nearby": [
           "Database restore finished and the Dune console restart completed.",
           "Backup Restore Failed",
@@ -64753,7 +64786,7 @@
     "Restore System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 398,
+        "line": 397,
         "nearby": [
           "Preview Only - Nothing Changed",
           "The passphrase opened the archive. Review what it would replace below, then apply.",
@@ -64810,7 +64843,7 @@
     "Restoring Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 470,
+        "line": 469,
         "nearby": [
           "System Backup Restored",
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
@@ -64820,7 +64853,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 954,
+        "line": 952,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Restarting Dune Services",
@@ -64843,7 +64876,7 @@
     "Restoring database contents from the selected backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 964,
+        "line": 962,
         "nearby": [
           "Changing Docker to use the backup battlegroup ID.",
           "Adapting imported backup to this Docker battlegroup.",
@@ -64865,7 +64898,7 @@
     "Restoring replaces the current Battlegroup database. Progress made since then is lost. If the database contains tables, a safety backup must succeed first.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 783,
+        "line": 781,
         "nearby": [
           "World of",
           "This Backup",
@@ -64877,7 +64910,7 @@
     "Restoring replaces this server's": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 827,
         "nearby": [
           "Contains",
           "Database, Settings and Credentials",
@@ -64913,7 +64946,7 @@
     "Result": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1774,
+        "line": 1773,
         "nearby": [
           "When",
           "Duration",
@@ -64967,12 +65000,12 @@
     "Resume": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 270,
+        "line": 273,
         "nearby": [
           "Exchange",
           "Select an Exchange",
           "Pause Now",
-          "Recent Instant Purchases"
+          "Unsaved Changes"
         ]
       }
     ],
@@ -65011,7 +65044,7 @@
     "Retention": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 772,
+        "line": 770,
         "nearby": [
           "First Backup",
           "Interval",
@@ -65422,7 +65455,7 @@
     "Review first": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 38,
+        "line": 42,
         "nearby": [
           "Download",
           "Restore",
@@ -65446,7 +65479,7 @@
     "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2066,
+        "line": 2065,
         "nearby": [
           "Check Gateway logs if readiness is unhealthy.",
           "Advertised IP Warning",
@@ -65597,7 +65630,7 @@
     "Role ID, optional": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 285,
+        "line": 302,
         "nearby": [
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
           "Mention Role",
@@ -65909,7 +65942,7 @@
     "Run Checks": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2021,
+        "line": 2020,
         "nearby": [
           "Checking…",
           "Checked",
@@ -66208,7 +66241,7 @@
     "Running Doctor Diagnostics": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1978,
+        "line": 1977,
         "nearby": [
           "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
           "Doctor Diagnostics",
@@ -66603,7 +66636,7 @@
     "Save": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1572,
+        "line": 1571,
         "nearby": [
           "Region",
           "Battlegroup ID",
@@ -66802,7 +66835,7 @@
     "Save Changes": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 282,
+        "line": 281,
         "nearby": [
           "Discard Changes",
           "Saving…",
@@ -67127,7 +67160,7 @@
     "Save Schedule": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 522,
+        "line": 521,
         "nearby": [
           "Automatic Backup Settings Failed",
           "Change Backup Retention",
@@ -67169,7 +67202,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1629,
+        "line": 1628,
         "nearby": [
           "Local",
           "Server Mode",
@@ -67191,10 +67224,10 @@
     "Save this webhook to send a test.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 308,
+        "line": 329,
         "nearby": [
-          "Trigger",
-          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Time",
+          "Timezone",
           "Save your changes first.",
           "Send Test Message"
         ]
@@ -67213,7 +67246,7 @@
     "Save Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1625,
+        "line": 1624,
         "nearby": [
           "Hold to Stop",
           "Change Funcom Token",
@@ -67237,9 +67270,9 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 308,
+        "line": 329,
         "nearby": [
-          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Timezone",
           "Save this webhook to send a test.",
           "Send Test Message",
           "Remove Webhook"
@@ -67269,7 +67302,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 831,
+        "line": 829,
         "nearby": [
           "Restore passphrase",
           "This archive was encrypted with the saved scheduled-backup passphrase.",
@@ -67414,7 +67447,7 @@
     "Saved. Leave empty to keep it.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 283,
+        "line": 300,
         "nearby": [
           "Name",
           "Webhook URL",
@@ -67424,7 +67457,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 288,
+        "line": 305,
         "nearby": [
           "Signing Secret",
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
@@ -67516,7 +67549,7 @@
     "Saving Automatic Backup Settings": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 764,
+        "line": 762,
         "nearby": [
           "Keep For",
           "Automatic Backups",
@@ -67528,7 +67561,7 @@
     "Saving Automatic Backup Settings...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 470,
+        "line": 469,
         "nearby": [
           "Restoring Backup...",
           "Deleting Backup...",
@@ -67759,7 +67792,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1833,
+        "line": 1832,
         "nearby": [
           "Changing network settings restarts Director, Gateway, Survival_1, and Overmap if running. Players on affected maps will disconnect. The change can take several minutes.",
           "Changing the title restarts Director and Gateway if running. Restarting Director also restarts a running Survival_1 and disconnects its players.",
@@ -67961,7 +67994,7 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 282,
+        "line": 281,
         "nearby": [
           "The bot keeps using the saved settings until you save.",
           "Discard Changes",
@@ -68081,7 +68114,7 @@
     "Schedule": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 769,
+        "line": 767,
         "nearby": [
           "Changes apply when you turn on automatic backups.",
           "Last Run and Timer",
@@ -68403,7 +68436,7 @@
     "Scope": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 295,
+        "line": 312,
         "nearby": [
           "Events",
           "Restart Filters",
@@ -69309,7 +69342,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 53,
+        "line": 57,
         "nearby": [
           "Select all system backups",
           "Select all backups",
@@ -69331,7 +69364,7 @@
     "Select all backups": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 53,
+        "line": 57,
         "nearby": [
           "No database backups have been created yet.",
           "Select all system backups",
@@ -69367,7 +69400,7 @@
     "Select all system backups": [
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 53,
+        "line": 57,
         "nearby": [
           "Create a system backup to protect settings and credentials too.",
           "No database backups have been created yet.",
@@ -69403,7 +69436,7 @@
     "Select an Exchange": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 262,
+        "line": 265,
         "nearby": [
           "Protects against sudden floods of offers.",
           "Exchange",
@@ -69543,10 +69576,10 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 738,
+        "line": 736,
         "nearby": [
+          "Import Backup File",
           "Refresh List",
-          "Show All Days",
           "Delete All System Backups",
           "Delete All Database Backups"
         ]
@@ -69708,7 +69741,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 854,
+        "line": 852,
         "nearby": [
           "A system backup holds the database, all settings and credentials. It is encrypted, and there is no way to recover it without the passphrase. Keep the passphrase somewhere durable and separate from the archive.",
           "Selected Backups",
@@ -69750,7 +69783,7 @@
     "Selected Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 701,
+        "line": 700,
         "nearby": [
           "Delete Selected",
           "Delete",
@@ -69760,7 +69793,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 854,
+        "line": 852,
         "nearby": [
           "Apply Restore",
           "A system backup holds the database, all settings and credentials. It is encrypted, and there is no way to recover it without the passphrase. Keep the passphrase somewhere durable and separate from the archive.",
@@ -70062,7 +70095,7 @@
     "Send Test Message": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 308,
+        "line": 329,
         "nearby": [
           "Save this webhook to send a test.",
           "Save your changes first.",
@@ -70106,7 +70139,7 @@
       },
       {
         "file": "console/web/src/lib/mapSchedules.ts",
-        "line": 17,
+        "line": 10,
         "nearby": [
           "No players online",
           "Missed while offline",
@@ -70310,7 +70343,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1592,
+        "line": 1591,
         "nearby": [
           "Removes unused images and build cache.",
           "Cleaning Docker Storage",
@@ -70341,7 +70374,7 @@
     "Server Control sections": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1604,
+        "line": 1603,
         "nearby": [
           "Battlegroup ID Copied",
           "Copy Failed",
@@ -70463,7 +70496,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1568,
+        "line": 1567,
         "nearby": [
           "Save Settings",
           "Address",
@@ -70473,7 +70506,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2225,
+        "line": 2224,
         "nearby": [
           "Region",
           "Mode",
@@ -70567,7 +70600,7 @@
     "Server Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1628,
+        "line": 1627,
         "nearby": [
           "Public",
           "Local",
@@ -70649,7 +70682,7 @@
     "Server status is unavailable.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2783,
+        "line": 2782,
         "nearby": [
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
@@ -70661,7 +70694,7 @@
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2782,
+        "line": 2781,
         "nearby": [
           "Docker status is unavailable. Check that Docker is running and the web admin has access.",
           "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
@@ -70695,7 +70728,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "Size",
           "Source",
@@ -70826,7 +70859,7 @@
     "Services": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1666,
+        "line": 1665,
         "nearby": [
           "Copy Failed",
           "Copy Address",
@@ -70835,7 +70868,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1672,
+        "line": 1671,
         "nearby": [
           "Copy Address",
           "Restart History",
@@ -70844,7 +70877,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1761,
+        "line": 1760,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -70854,7 +70887,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "Battlegroup",
           "Maps",
@@ -71015,7 +71048,7 @@
     "Set a passphrase for the new archive. It is entered twice because a typo produces an archive": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 868,
+        "line": 866,
         "nearby": [
           "Use Saved Passphrase",
           "The archive is encrypted with the passphrase saved under Automatic Backups. You need that passphrase to restore it.",
@@ -71728,6 +71761,15 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/BackupList.tsx",
+        "line": 63,
+        "nearby": [
+          "File",
+          "Size",
+          "Backups"
+        ]
+      },
+      {
         "file": "console/web/src/features/guilds/GuildsPanel.tsx",
         "line": 311,
         "nearby": [
@@ -71779,18 +71821,6 @@
         "nearby": [
           "Unknown Character",
           "Show Fewer Items"
-        ]
-      }
-    ],
-    "Show All Days": [
-      {
-        "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 737,
-        "nearby": [
-          "Import Backup File",
-          "Refresh List",
-          "Select Several",
-          "Delete All System Backups"
         ]
       }
     ],
@@ -72129,7 +72159,7 @@
     "Showing": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1781,
+        "line": 1780,
         "nearby": [
           "Duration",
           "Completed",
@@ -72666,7 +72696,7 @@
     "Signing Secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 288,
+        "line": 305,
         "nearby": [
           "Role ID, optional",
           "Mention the Role",
@@ -72815,7 +72845,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 779,
         "nearby": [
           "Last Run",
           "File",
@@ -72825,7 +72855,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "A database backup holds characters, bases, vehicles, inventories and world state. It has no settings and no credentials.",
           "File",
@@ -72835,10 +72865,12 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 53,
+        "line": 57,
         "nearby": [
           "Created",
-          "File"
+          "File",
+          "Show All",
+          "Backups"
         ]
       },
       {
@@ -73249,7 +73281,7 @@
     "Social Hub": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 41,
+        "line": 45,
         "nearby": [
           "Deep Desert",
           "Polar Sink",
@@ -73701,7 +73733,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 779,
         "nearby": [
           "File",
           "Size",
@@ -73711,7 +73743,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 826,
         "nearby": [
           "File",
           "Size",
@@ -73897,7 +73929,7 @@
     "Spent Today": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 256,
+        "line": 259,
         "nearby": [
           "Instant Buyback",
           "Counts from midnight UTC",
@@ -73909,7 +73941,7 @@
     "Spent Today (UTC)": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 257,
+        "line": 260,
         "nearby": [
           "Spent Today",
           "Unknown",
@@ -74047,7 +74079,7 @@
     "SQL Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1045,
+        "line": 1043,
         "nearby": [
           "Vehicle Delete Safety Backup",
           "Pre-update Backup",
@@ -74167,7 +74199,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1613,
+        "line": 1612,
         "nearby": [
           "Server Control sections",
           "Loading Server Status and Readiness",
@@ -74333,7 +74365,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2618,
+        "line": 2617,
         "nearby": [
           "Battlegroup",
           "Population",
@@ -74551,7 +74583,7 @@
     "State": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2038,
+        "line": 2037,
         "nearby": [
           "Port",
           "Type",
@@ -74893,7 +74925,7 @@
     "Stopped": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2625,
+        "line": 2624,
         "nearby": [
           "Population",
           "Starting",
@@ -74903,7 +74935,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2746,
+        "line": 2745,
         "nearby": [
           "Failed",
           "Warming",
@@ -74987,7 +75019,7 @@
     "Stopping Dune services before the database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 966,
+        "line": 964,
         "nearby": [
           "Restoring database contents from the selected backup.",
           "Recreating the Dune database before import.",
@@ -75102,7 +75134,7 @@
     "Storage Can Be Cleaned Up": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1998,
+        "line": 1997,
         "nearby": [
           "Fix Binding",
           "Diagnostic Note",
@@ -75239,7 +75271,7 @@
     "Stored on the server. It is never shown again after saving.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 333,
+        "line": 354,
         "nearby": [
           "Name",
           "Webhook URL"
@@ -75282,7 +75314,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 39,
+        "line": 43,
         "nearby": [
           "Landsraad",
           "Dungeon",
@@ -75835,7 +75867,7 @@
     "System Backup Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 204,
+        "line": 203,
         "nearby": [
           "Inactive",
           "Creating System Backup",
@@ -75844,7 +75876,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 213,
+        "line": 212,
         "nearby": [
           "Creating System Backup",
           "The passphrase must be at least 12 characters."
@@ -75852,7 +75884,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 218,
+        "line": 217,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "The passphrase must use at least 5 different characters."
@@ -75860,7 +75892,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 222,
+        "line": 221,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "The two passphrases do not match.",
@@ -75869,7 +75901,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 237,
+        "line": 236,
         "nearby": [
           "The two passphrases do not match.",
           "Creating System Backup",
@@ -75881,7 +75913,7 @@
     "System Backup Imported": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 307,
+        "line": 306,
         "nearby": [
           "Uploading System Backup",
           "Import Failed",
@@ -75904,7 +75936,7 @@
     "System Backup Restored": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 427,
+        "line": 426,
         "nearby": [
           "Replaces",
           "After",
@@ -76238,7 +76270,7 @@
     "Target": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1774,
+        "line": 1773,
         "nearby": [
           "No matching restarts have been recorded yet.",
           "Restart History",
@@ -76337,7 +76369,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 907,
+        "line": 905,
         "nearby": [
           "Cancel",
           "What went wrong",
@@ -76863,7 +76895,7 @@
     "Test Ports": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2036,
+        "line": 2035,
         "nearby": [
           "Testing…",
           "Tested",
@@ -76887,7 +76919,7 @@
     "Tested": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2036,
+        "line": 2035,
         "nearby": [
           "Ports",
           "Testing…",
@@ -76911,7 +76943,7 @@
     "Testing…": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2036,
+        "line": 2035,
         "nearby": [
           "Readiness has not been checked yet.",
           "Ports",
@@ -77130,7 +77162,7 @@
     "The archive is encrypted with the passphrase saved under Automatic Backups. You need that passphrase to restore it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 866,
+        "line": 864,
         "nearby": [
           "Players can keep playing while the backup is made.",
           "Use Saved Passphrase",
@@ -77249,9 +77281,9 @@
     "The bot keeps using the saved settings until you save.": [
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 279,
+        "line": 278,
         "nearby": [
-          "Nothing was bought yet.",
+          "Pause Now",
           "Unsaved Changes",
           "Discard Changes",
           "Saving…"
@@ -77365,7 +77397,7 @@
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 793,
         "nearby": [
           "Restore",
           "Restarting The Console",
@@ -77699,7 +77731,7 @@
     "the entire database": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 827,
         "nearby": [
           "Restoring replaces this server's",
           "and",
@@ -77759,7 +77791,7 @@
     "The first backup runs at the time below.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 765,
+        "line": 763,
         "nearby": [
           "Automatic Backups",
           "Saving Automatic Backup Settings",
@@ -77805,7 +77837,7 @@
     "The Funcom token was changed successfully and the server is up and running.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1883,
+        "line": 1882,
         "nearby": [
           "Checking Funcom Token",
           "Funcom Token Changed Successfully",
@@ -78354,7 +78386,7 @@
     "The passphrase must be at least 12 characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 213,
+        "line": 212,
         "nearby": [
           "System Backup Failed",
           "The passphrase must use at least 5 different characters."
@@ -78364,7 +78396,7 @@
     "The passphrase must use at least 5 different characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 218,
+        "line": 217,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "System Backup Failed",
@@ -78375,7 +78407,7 @@
     "The passphrase opened the archive. Review what it would replace below, then apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 379,
+        "line": 378,
         "nearby": [
           "Install Game Files",
           "Preview Only - Nothing Changed",
@@ -78890,7 +78922,7 @@
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1901,
+        "line": 1900,
         "nearby": [
           "Restarting Server",
           "Funcom Token Change Needs Review",
@@ -78911,7 +78943,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1846,
+        "line": 1845,
         "nearby": [
           "Saving Settings",
           "Funcom Token Change Failed",
@@ -78923,7 +78955,7 @@
     "The two passphrases do not match.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 222,
+        "line": 221,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "System Backup Failed",
@@ -79302,7 +79334,7 @@
     "This archive was encrypted with the saved scheduled-backup passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 831,
+        "line": 829,
         "nearby": [
           "Passphrase",
           "Restore passphrase",
@@ -79314,7 +79346,7 @@
     "This Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 780,
         "nearby": [
           "After the Restore",
           "World of",
@@ -80222,6 +80254,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 323,
+        "nearby": [
+          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Daily Report Schedule",
+          "Timezone",
+          "Save this webhook to send a test."
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackageGrantHistory.tsx",
         "line": 48,
         "nearby": [
@@ -80333,7 +80375,7 @@
     "Timer": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 773,
+        "line": 771,
         "nearby": [
           "Interval",
           "Retention",
@@ -80386,6 +80428,16 @@
     ],
     "Timezone": [
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 324,
+        "nearby": [
+          "Daily Report Schedule",
+          "Time",
+          "Save this webhook to send a test.",
+          "Save your changes first."
+        ]
+      },
+      {
         "file": "console/web/src/features/chat/ChatAnnouncements.tsx",
         "line": 51,
         "nearby": [
@@ -80409,7 +80461,7 @@
     "Title": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2222,
+        "line": 2221,
         "nearby": [
           "Token Mismatch Detected",
           "Overall",
@@ -80550,7 +80602,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupList.tsx",
-        "line": 47,
+        "line": 51,
         "nearby": [
           "Delete Backup",
           "Restore Points by Day",
@@ -80639,7 +80691,7 @@
     "Token Mismatch Detected": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2199,
+        "line": 2198,
         "nearby": [
           "Diagnostic Warning",
           "Open the relevant service logs for recent context.",
@@ -81258,7 +81310,7 @@
     "Trigger": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 296,
+        "line": 313,
         "nearby": [
           "Restart Filters",
           "Scope",
@@ -81268,12 +81320,12 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 302,
+        "line": 319,
         "nearby": [
           "Map Filters",
           "Map Types",
           "Pick at least one map type and one trigger, or no map message is sent.",
-          "Save this webhook to send a test."
+          "Daily Report Schedule"
         ]
       }
     ],
@@ -81637,7 +81689,7 @@
     "Turned off. New backups are only made when you create them.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 766,
+        "line": 764,
         "nearby": [
           "Turned on, but the host timer is not running. Turn it off and on again.",
           "Next backup:",
@@ -81659,7 +81711,7 @@
     "Turned on, but the host timer is not running. Turn it off and on again.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 765,
+        "line": 763,
         "nearby": [
           "Saving Automatic Backup Settings",
           "The first backup runs at the time below.",
@@ -81717,7 +81769,7 @@
     "Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2038,
+        "line": 2037,
         "nearby": [
           "Used For",
           "Port",
@@ -81767,7 +81819,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 281,
+        "line": 298,
         "nearby": [
           "Connection",
           "Name"
@@ -81775,7 +81827,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 331,
+        "line": 352,
         "nearby": [
           "Cancel",
           "Add Webhook",
@@ -81893,7 +81945,7 @@
     "Unavailable": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3150,
+        "line": 3149,
         "nearby": [
           "Health",
           "Unknown"
@@ -81901,7 +81953,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3151,
+        "line": 3150,
         "nearby": [
           "Health",
           "Unknown",
@@ -81930,7 +81982,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 157,
+        "line": 156,
         "nearby": [
           "System",
           "Server Transfer",
@@ -82332,7 +82384,7 @@
     "Unknown": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1778,
+        "line": 1777,
         "nearby": [
           "Reason",
           "When",
@@ -82342,7 +82394,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1788,
+        "line": 1787,
         "nearby": [
           "of",
           "Next",
@@ -82352,7 +82404,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2797,
+        "line": 2796,
         "nearby": [
           "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
           "Server status is unavailable.",
@@ -82361,21 +82413,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2870,
+        "line": 2869,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2900,
+        "line": 2899,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2931,
+        "line": 2930,
         "nearby": [
           "Needs Review",
           "{count0} of {count1}"
@@ -82383,7 +82435,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2968,
+        "line": 2967,
         "nearby": [
           "Waiting",
           "Needs Review",
@@ -82392,7 +82444,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2980,
+        "line": 2979,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review"
@@ -82400,21 +82452,21 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2988,
+        "line": 2987,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2996,
+        "line": 2995,
         "nearby": [
           "Needs Review"
         ]
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3004,
+        "line": 3003,
         "nearby": [
           "Needs Review",
           "Containers"
@@ -82422,7 +82474,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 3184,
+        "line": 3183,
         "nearby": [
           "Unavailable",
           "Failed",
@@ -82855,10 +82907,10 @@
       },
       {
         "file": "console/web/src/features/exchange/InstantBuybackTab.tsx",
-        "line": 279,
+        "line": 278,
         "nearby": [
-          "Export 30 Days as CSV",
-          "Nothing was bought yet.",
+          "Resume",
+          "Pause Now",
           "The bot keeps using the saved settings until you save.",
           "Discard Changes"
         ]
@@ -82959,7 +83011,7 @@
     "Unused Docker build cache can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2076,
+        "line": 2075,
         "nearby": [
           "Unused Docker images can be cleaned",
           "Clean Images removes unused images across this Docker host, including development images. Container and startup images are protected.",
@@ -82983,7 +83035,7 @@
     "Unused Docker images can be cleaned": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2070,
+        "line": 2069,
         "nearby": [
           "Advertised IP Warning",
           "Review Setup -> Server Identity and Network/Ports for Local vs Public mode.",
@@ -82995,7 +83047,7 @@
     "Unused Images": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1999,
+        "line": 1998,
         "nearby": [
           "Left over from older versions. Running services do not use it.",
           "Docker only holds what the server needs.",
@@ -83084,7 +83136,7 @@
     "Up to": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1998,
+        "line": 1997,
         "nearby": [
           "Storage Can Be Cleaned Up",
           "Nothing to Clean Up",
@@ -83206,7 +83258,7 @@
     "Update Check Interval": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 240,
+        "line": 256,
         "nearby": [
           "Could not load webhook settings:",
           "Loading Webhooks",
@@ -83216,7 +83268,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 266,
+        "line": 283,
         "nearby": [
           "Add one to hear about restarts and updates in Discord.",
           "Webhooks",
@@ -83666,7 +83718,7 @@
     "Uploading System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 280,
+        "line": 279,
         "nearby": [
           "Creating System Backup",
           "System Backup Failed",
@@ -83796,7 +83848,7 @@
     "Use Fix Binding, then restart the battlegroup so game sockets bind to the local IP.": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2048,
+        "line": 2047,
         "nearby": [
           "State",
           "Public IP bind detected",
@@ -83866,7 +83918,7 @@
     "Use Saved Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 866,
+        "line": 864,
         "nearby": [
           "Also settings and credentials, encrypted",
           "Players can keep playing while the backup is made.",
@@ -83902,7 +83954,7 @@
     "Used For": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2038,
+        "line": 2037,
         "nearby": [
           "Tested",
           "Test Ports",
@@ -84279,7 +84331,7 @@
     "Vehicle Delete Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1043,
+        "line": 1041,
         "nearby": [
           "Automatic Backup",
           "Restore Safety Backup",
@@ -85164,7 +85216,7 @@
     "Waiting": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2947,
+        "line": 2946,
         "nearby": [
           "Needs Review",
           "Warming",
@@ -85459,7 +85511,7 @@
     "Warming": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2745,
+        "line": 2744,
         "nearby": [
           "Info",
           "Failed",
@@ -85469,7 +85521,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 2946,
+        "line": 2945,
         "nearby": [
           "{count0} of {count1}",
           "Needs Review",
@@ -85888,7 +85940,7 @@
     "Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 277,
+        "line": 294,
         "nearby": [
           "Custom",
           "Minutes",
@@ -85899,7 +85951,7 @@
     "Webhook Removed": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 154,
+        "line": 168,
         "nearby": [
           "Event",
           "Other",
@@ -85911,7 +85963,7 @@
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 283,
+        "line": 300,
         "nearby": [
           "Type",
           "Name",
@@ -85921,7 +85973,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 333,
+        "line": 354,
         "nearby": [
           "Type",
           "Name",
@@ -85932,7 +85984,7 @@
     "Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 260,
+        "line": 277,
         "nearby": [
           "No message sent since the Console started.",
           "Not saved yet",
@@ -85942,7 +85994,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 263,
+        "line": 280,
         "nearby": [
           "No Webhooks Yet",
           "Add one to hear about restarts and updates in Discord.",
@@ -86169,7 +86221,7 @@
     "What went wrong": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 907,
+        "line": 905,
         "nearby": [
           "Import Backup",
           "Cancel",
@@ -86193,7 +86245,7 @@
     "When": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1774,
+        "line": 1773,
         "nearby": [
           "Target",
           "Reason",
@@ -86203,7 +86255,7 @@
       },
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
-        "line": 1778,
+        "line": 1777,
         "nearby": [
           "Partition",
           "Reason",
@@ -86447,7 +86499,7 @@
     "Whole System": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 863,
+        "line": 861,
         "nearby": [
           "Database",
           "Characters, bases and world state",
@@ -86847,7 +86899,7 @@
     "World of": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 780,
         "nearby": [
           "Current World",
           "After the Restore",

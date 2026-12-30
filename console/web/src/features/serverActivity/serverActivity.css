@@ -33,7 +33,7 @@
 .activity-character-options li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
 .activity-character-options li:is(:hover, .active) { background: var(--panel-muted); }
 .activity-character-options li svg { flex-shrink: 0; color: var(--accent); }
-.activity-character-options p { padding: 8px 12px; color: var(--muted); font-size: .85rem; }
+.activity-character-options p { padding: 8px 12px; color: var(--muted); font-size: var(--sp-fs-s); }
 @container server-activity (max-width: 570px) {
   .activity-character-filter { grid-column: 1 / -1; }
 }
@@ -54,7 +54,7 @@
   overflow-wrap: anywhere;
 }
 .activity-player-heading > span {
-  font-size: .85rem;
+  font-size: var(--sp-fs-s);
 }
 .activity-profiles {
   display: grid;
@@ -79,7 +79,7 @@
 .activity-metrics dt,
 .activity-augments {
   color: var(--muted);
-  font-size: .85rem;
+  font-size: var(--sp-fs-s);
 }
 .activity-metrics dd {
   margin: 0;
@@ -145,7 +145,7 @@
 .sp-activity-transfers .activity-arrivals {
   padding: .5rem var(--ui-inset) var(--ui-inset);
 }
-.activity-arrivals > p { margin-block: .45rem .75rem; font-size: .875rem; line-height: 1.5; }
+.activity-arrivals > p { margin-block: .45rem .75rem; font-size: var(--sp-fs-s); line-height: 1.5; }
 .activity-arrivals .activity-table-wrap {
   max-block-size: min(60vh, 36rem);
   overflow-y: auto;
@@ -248,7 +248,7 @@
     text-align: start;
     color: var(--muted);
     overflow-wrap: anywhere;
-    font-size: .85rem;
+    font-size: var(--sp-fs-s);
   }
 }
 @container server-activity (max-width: 480px) {
@@ -260,7 +260,7 @@
     justify-content: center;
     gap: .35rem;
     padding-inline: .2rem;
-    font-size: .85rem;
+    font-size: var(--sp-fs-s);
     white-space: normal;
     overflow-wrap: anywhere;
   }
