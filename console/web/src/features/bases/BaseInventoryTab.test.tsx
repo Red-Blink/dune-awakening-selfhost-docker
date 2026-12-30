@@ -2071,6 +2071,23 @@ describe("BaseInventoryTab", () => {
     expect(notice).toMatch(/Fill again|repeat/i);
   });
 
+  it("dismisses item suggestions before closing the container on Escape", async () => {
+    mockInventory();
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+    const input = screen.getByRole("combobox", { name: "Item to give" });
+    fireEvent.change(input, { target: { value: "karp" } });
+    await screen.findByRole("option", { name: /Karpov 38/ });
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByDisplayValue("karp")).toBe(input);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("finds ordinary gear by ID, queues it with materials and submits catalog IDs", async () => {
     mockInventory();
     vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true } } as never);
