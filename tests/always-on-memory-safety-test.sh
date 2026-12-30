@@ -152,7 +152,8 @@ grep -Fq 'host-memory safety is disabled' <<<"$output"
 # live container has logged its definitive ready signal.
 grep -Fq "docker ps --format '{{.Names}}'" "$repo_root/runtime/scripts/map-modes.sh"
 grep -Fq 'grep -Fxq "$container" <<<"$running" || continue' "$repo_root/runtime/scripts/map-modes.sh"
-grep -Fq 'index($0, "Server farm is READY")' "$repo_root/runtime/scripts/map-modes.sh"
-grep -Fq 'partition $partition_id, server $server_id,' "$repo_root/runtime/scripts/map-modes.sh"
+grep -Fq 'dune_map_warmed "$container" "$partition_id" "$server_id"' "$repo_root/runtime/scripts/map-modes.sh"
+grep -Fq 'index($0, "Server farm is READY")' "$repo_root/runtime/scripts/lib/map-allocation.sh"
+grep -Fq 'partition $partition_id, server $server_id,' "$repo_root/runtime/scripts/lib/map-allocation.sh"
 
 echo "always-on startup respects host RAM headroom, effective map limits, and the emergency-only role of swap"

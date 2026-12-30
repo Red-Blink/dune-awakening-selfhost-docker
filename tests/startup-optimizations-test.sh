@@ -120,13 +120,20 @@ echo "One bounded pool schedules four partitions across two maps, joins failed j
 
 # Observed warming servers and jobs held by the parent must each count
 # exactly once, including a live container with no assignment yet.
+ln -s "$repo/runtime/scripts/lib" runtime/scripts/lib
+ln -s "$repo/runtime/scripts/filter-container-logs.py" runtime/scripts/
+source runtime/scripts/lib/map-allocation.sh
 source <(awk '/^warming_always_on_count\(\)/{on=1} /^run_spawn_server\(\)/{on=0} on' "$repo/runtime/scripts/map-modes.sh")
 dune_psql() { printf '%s\n' 'DeepDesert_1|11|pending' 'DeepDesert_1|12|' 'DeepDesert_1|13|ready' 'DeepDesert_1|14|dead'; }
 container_name_for_map_partition() { printf '%s\n' "$1-$2"; }
 docker() { printf '%s\n' DeepDesert_1-11 DeepDesert_1-12 DeepDesert_1-13; }
 timeout() {
-  if [ "${*: -1}" = "DeepDesert_1-13" ]; then
-    echo "Server farm is READY partition 13, server ready,"
+  if [[ "$*" == *"docker ps "* ]]; then
+    docker ps
+  elif [ "${*: -1}" = "DeepDesert_1-13" ]; then
+    echo "test-id|2026-01-01T00:00:00Z|true"
+  elif [ "${*: -1}" = test-id ]; then
+    echo "2026-01-01T00:00:01Z Server farm is READY partition 13, server ready,"
   fi
 }
 startup_job_partitions=(11)

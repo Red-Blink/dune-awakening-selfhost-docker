@@ -90,7 +90,7 @@ remember_demand_event() { :; }
 map_is_always_on() { return 1; }
 map_exists() { return 0; }
 map_is_disabled() { return 1; }
-map_assigned_count() { echo "$ASSIGNED"; }
+dune_reconcile_demand_assignments() { echo "$ASSIGNED"; }
 container_count_for_map() { echo "$RUNNING"; }
 occupied_dimensions_for_map() { echo "$OCCUPIED"; }
 max_dimensions_for_map() { echo "$MAX_DIMENSIONS"; }
