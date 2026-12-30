@@ -242,6 +242,9 @@ export function ItemCatalogCombobox({
         choose(results[highlighted]);
       }
     } else if (event.key === "Escape") {
+      // Dismiss only the open list. A second Escape can close the container.
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
     }
   }

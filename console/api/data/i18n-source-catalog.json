@@ -40961,7 +40961,7 @@
       },
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 296,
+        "line": 299,
         "nearby": [
           "The game has not given this item a final name. It is listed after the named items and can still be selected.",
           "Unfinished Name",
@@ -52622,7 +52622,7 @@
     "Resolved on grant": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 380,
+        "line": 383,
         "nearby": [
           "Start typing to search…",
           "Unknown"
@@ -62252,7 +62252,7 @@
     "Start typing to search…": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 296,
+        "line": 299,
         "nearby": [
           "Unfinished Name",
           "No matching items.",
