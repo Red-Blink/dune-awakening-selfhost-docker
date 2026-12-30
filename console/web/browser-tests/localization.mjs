@@ -78,7 +78,13 @@ try {
       // It moves between the rail and the top bar after a resize, so give it a moment.
       await shortcut.waitFor({ timeout: 5000 }).catch(() => assert.fail(`${lang}: language icon hidden at ${width}px`));
       assert.equal(await shortcut.innerText(), '', 'Language shortcut should be icon-only');
-      const icon = await shortcut.boundingBox();
+      // A reading taken while it moves finds nothing, so read again.
+      let icon = await shortcut.boundingBox();
+      for (let tries = 0; !icon && tries < 20; tries++) {
+        await page.waitForTimeout(50);
+        icon = await shortcut.boundingBox();
+      }
+      assert.ok(icon, `${lang}: language icon missing at ${width}px`);
       assert.ok(icon.width >= 44 && icon.height >= 44, 'Language icon needs a usable touch target');
       assert.ok(icon.x >= 0 && icon.x + icon.width <= width + 1, 'Language shortcut fits the viewport');
       await shortcut.click({ trial: true });

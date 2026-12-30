@@ -1711,7 +1711,18 @@ function fitMarkerPopup(popup: HTMLDivElement | null) {
     const dy = Math.max(top + 8 - rect.top, Math.min(0, top + frame.clientHeight - 8 - rect.bottom));
     popup.style.translate = dx + "px " + dy + "px";
   };
-  const observer = new ResizeObserver(align);
+  // The map can scroll to its new place some frames after the frame has resized, without another size change.
+  // Follow only those scrolls: while the user pans, the popup stays with its marker.
+  let following = 0;
+  const unfollow = () => { if (!following) return; window.clearTimeout(following); following = 0; frame.removeEventListener("scroll", align); };
+  const observer = new ResizeObserver((entries) => {
+    if (entries.some((entry) => entry.target === frame)) {
+      unfollow();
+      frame.addEventListener("scroll", align, { passive: true });
+      following = window.setTimeout(unfollow, 500);
+    }
+    align();
+  });
   observer.observe(frame);
   observer.observe(popup);
   // Fitting or zooming the map moves the anchor after the frame has resized.
@@ -1725,6 +1736,7 @@ function fitMarkerPopup(popup: HTMLDivElement | null) {
     position.observe(popup.parentElement, { attributeFilter: ["style", "class"] });
   }
   return () => {
+    unfollow();
     position.disconnect();
     observer.disconnect();
   };

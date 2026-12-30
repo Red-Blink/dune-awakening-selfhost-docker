@@ -207,6 +207,8 @@ try{
       await item.waitFor();
       for(const [width,action] of [[1440,'keyboard'],[1440,'pointer'],[390,'touch']]){
        await page.setViewportSize({width,height:900});
+       // A menu closes when its button moves away, so let the new width settle first.
+       await page.waitForTimeout(250);
        if(action==='keyboard')await item.press('Enter');
        else if(action==='touch')await item.tap();
        else await item.click();

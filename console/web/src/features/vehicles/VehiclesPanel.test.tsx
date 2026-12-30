@@ -786,7 +786,7 @@ describe("VehiclesPanel vehicle deletion", () => {
 
     renderPanel();
     await openVehicle("Sandcrawler Pending Delete");
-    expect(screen.getAllByText("Delete Queued").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Delete Queued")).length).toBeGreaterThan(0);
 
     expect(await screen.findByRole("button", { name: "Cancel queued delete for Sandcrawler Pending Delete" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete Sandcrawler Pending Delete" })).not.toBeInTheDocument();
